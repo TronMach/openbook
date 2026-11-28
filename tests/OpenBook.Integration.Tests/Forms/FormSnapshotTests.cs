@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using OpenBook.Application.Forms;
+using OpenBook.Application.Reporting;
 using OpenBook.Domain.Companies;
 using OpenBook.Infrastructure;
 
@@ -32,6 +34,38 @@ public sealed class FormSnapshotTests
     [MemberData(nameof(Presets))]
     public void Every_ready_made_design_prints_an_invoice_as_saved(string preset) =>
         Matches($"{preset}-invoice", Sales(preset, FormDocuments.Invoice, SampleLines()));
+
+    /// <summary>
+    /// Several people printing at once, as other tests do while these run: MigraDoc remembers the last font it turned
+    /// into a PDFsharp font in two static fields shared by the whole process, so without the renderers' lock one
+    /// document laid out its text with another's font and size (wrong widths, and even the other's font embedded).
+    /// Reports go to PDF at the same time, since they share the cache.
+    /// </summary>
+    [Fact]
+    public void Forms_printed_at_the_same_time_print_as_saved()
+    {
+        var presets = FormDesignPresets.All.Select(p => p.Key).ToArray();
+        var report = new ReportTable("Profit and loss", ["March 2026"], [new("Account"), new("Amount", ColumnFormat.Money)],
+            [Row.Of("Consulting income", 570m), new ReportTableRow(["Net income", 570m], style: ReportRowStyle.Total)]);
+        var exporter = Services.GetRequiredService<IReportExporter>();
+        var differences = new ConcurrentBag<string>();
+        Parallel.For(0, presets.Length * 6, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+        {
+            if (i % 3 == 2)
+            {
+                exporter.ToPdf(report);
+                return;
+            }
+
+            var preset = presets[i % presets.Length];
+            var actual = PdfSnapshot.Describe(Sales(preset, FormDocuments.Invoice, SampleLines()));
+            var expected = Saved($"{preset}-invoice");
+            if (actual != expected)
+                differences.Add($"{preset}: {PdfSnapshot.FirstDifference(expected, actual)}");
+        });
+
+        Assert.Empty(differences);
+    }
 
     [Theory]
     [InlineData("bold", FormDocuments.Estimate)]
@@ -181,10 +215,15 @@ public sealed class FormSnapshotTests
         _ => document.ToString().ToLowerInvariant(),
     };
 
-    private static void Matches(string name, byte[] pdf, [CallerFilePath] string source = "")
+    private static string SavedPath(string name, [CallerFilePath] string source = "") =>
+        Path.Combine(Path.GetDirectoryName(source)!, "Snapshots", name + ".txt");
+
+    private static string Saved(string name) => File.ReadAllText(SavedPath(name)).ReplaceLineEndings("\n");
+
+    private static void Matches(string name, byte[] pdf)
     {
         var actual = PdfSnapshot.Describe(pdf);
-        var saved = Path.Combine(Path.GetDirectoryName(source)!, "Snapshots", name + ".txt");
+        var saved = SavedPath(name);
         if (Environment.GetEnvironmentVariable("OPENBOOK_UPDATE_SNAPSHOTS") == "1")
         {
             Directory.CreateDirectory(Path.GetDirectoryName(saved)!);
