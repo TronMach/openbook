@@ -2,7 +2,6 @@ using System.Globalization;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Shapes;
 using MigraDoc.DocumentObjectModel.Tables;
-using MigraDoc.Rendering;
 using OpenBook.Application.Forms;
 using OpenBook.Domain.Companies;
 using PdfSharp.Drawing;
@@ -1009,14 +1008,7 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
         return stream.ToArray();
     }
 
-    private static byte[] Pdf(Document document)
-    {
-        var renderer = new PdfDocumentRenderer { Document = document };
-        renderer.RenderDocument();
-        using var stream = new MemoryStream();
-        renderer.PdfDocument.Save(stream, closeStream: false);
-        return stream.ToArray();
-    }
+    private static byte[] Pdf(Document document) => MigraDocPdf.Render(document);
 
     private static Unit ContentWidth(Section section) =>
         section.PageSetup.PageWidth - section.PageSetup.LeftMargin - section.PageSetup.RightMargin;

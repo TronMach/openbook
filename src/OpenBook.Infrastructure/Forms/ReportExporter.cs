@@ -2,7 +2,6 @@ using System.Globalization;
 using ClosedXML.Excel;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
-using MigraDoc.Rendering;
 using OpenBook.Application.Reporting;
 using PdfSharp.Fonts;
 
@@ -205,11 +204,7 @@ internal sealed class ReportExporter : IReportExporter
             p.Format.Font.Color = Grey;
         }
 
-        var renderer = new PdfDocumentRenderer { Document = document };
-        renderer.RenderDocument();
-        using var stream = new MemoryStream();
-        renderer.PdfDocument.Save(stream, closeStream: false);
-        return stream.ToArray();
+        return MigraDocPdf.Render(document);
     }
 
     private static string Text(object? value, ColumnFormat format) => value switch
