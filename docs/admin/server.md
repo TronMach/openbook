@@ -160,6 +160,7 @@ Set these as environment variables, with `__` in place of `:`.
 
 | Setting | What it does |
 |---|---|
+| `OpenBook__TrustedProxies` | The proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` OpenBook believes, separated by `,` (for example `127.0.0.1`, or `172.18.0.0/16` for a Docker network). With it, forwarded headers are on from those proxies only, so someone reaching OpenBook's port directly can't claim another address. Without it, `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` believes them from anyone. The client address decides the trusted devices rule, API keys' address lists and the rate limits. OpenBook doesn't start when the list can't be read. |
 | `AllowedHosts` | The names OpenBook answers to, separated by `;` (for example `books.example.com`). The default `*` answers any name; setting it refuses requests for other names, which stops a web page reaching the server under a name of its own (DNS rebinding). Desktop always answers only `localhost`, `127.0.0.1` and `[::1]`. |
 | `OpenBook:SetupCode` | The code the setup page asks for until a company exists. Without it, OpenBook makes one when it starts without a company and writes it to the log. |
 | `OpenBook:Ocr:TesseractPath` | The Tesseract program, for reading photos and scans of documents and receipts, and scanned settlement statements. The image doesn't include it; without it, photos are kept but not read. |

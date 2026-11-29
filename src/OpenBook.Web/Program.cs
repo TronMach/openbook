@@ -178,6 +178,7 @@ builder.Services
     .AddOpenBookApi()
     .AddOpenBookWebSecurity(installation.KeysFolder ?? builder.Configuration["OpenBook:DataProtectionKeys"]);
 builder.Services.AddOpenBookRateLimits(builder.Configuration);
+builder.Services.AddOpenBookTrustedProxies(builder.Configuration);
 builder.Services.Configure<FormOptions>(o =>
 {
     o.MultipartBodyLengthLimit = AccountEndpoints.MaxBackupUploadBytes;
@@ -188,6 +189,7 @@ builder.Services.AddScoped<OpenBook.Web.Components.LineFieldCache>();
 builder.Services.AddScoped<OpenBook.Web.Components.RenderTurn>();
 
 var app = builder.Build();
+app.UseOpenBookTrustedProxies();
 
 if (isResetPassword)
     return await ResetPasswordCommand.RunAsync(app.Services, args);

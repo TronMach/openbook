@@ -481,7 +481,7 @@ public sealed class AccessMiddleware(RequestDelegate next)
 }
 
 /// <summary><c>Authorization: Bearer obk_…</c>: an API key, acting as its user with the user's role.</summary>
-public sealed class ApiKeyAuthenticationHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, ApiKeyService keys)
+public sealed partial class ApiKeyAuthenticationHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, ApiKeyService keys)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "ApiKey";
@@ -495,8 +495,16 @@ public sealed class ApiKeyAuthenticationHandler(IOptionsMonitor<AuthenticationSc
         var header = Request.Headers.Authorization.ToString();
         if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             return AuthenticateResult.NoResult();
-        var signedIn = await keys.AuthenticateKeyAsync(header["Bearer ".Length..].Trim(), Context.RequestAborted);
-        if (signedIn is null)
+        var check = await keys.AuthenticateKeyAsync(header["Bearer ".Length..].Trim(), Context.Connection.RemoteIpAddress, Context.RequestAborted);
+        if (check.WrongAddress)
+        {
+            // A good key from somewhere it isn't allowed: perhaps copied. Worth a line in the log, and a clear answer.
+            LogWrongAddress(Logger, Context.Connection.RemoteIpAddress);
+            Context.Items[WrongAddressItem] = true;
+            return AuthenticateResult.Fail("This API key can't be used from this address.");
+        }
+
+        if (check.User is not { } signedIn)
             return AuthenticateResult.Fail("Invalid, expired or revoked API key.");
 
         var identity = new ClaimsIdentity(WebSecurity.Claims(signedIn.User), SchemeName);
@@ -505,10 +513,16 @@ public sealed class ApiKeyAuthenticationHandler(IOptionsMonitor<AuthenticationSc
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }
 
-    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+    private const string WrongAddressItem = "openbook:key-wrong-address";
+
+    protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.StatusCode = StatusCodes.Status401Unauthorized;
         Response.Headers.WWWAuthenticate = "Bearer";
-        return Task.CompletedTask;
+        if (Context.Items.ContainsKey(WrongAddressItem))
+            await Response.WriteAsJsonAsync(new { code = "auth.key_address", message = "This API key can only be used from the addresses listed on it." });
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An API key was refused from {Address}, outside the addresses listed on it")]
+    private static partial void LogWrongAddress(ILogger logger, System.Net.IPAddress? address);
 }

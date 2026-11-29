@@ -6,6 +6,8 @@
 @inject NavigationManager Navigation
 @inject OpenBook.Application.IRecordVersions Versions
 @inject TrustedDeviceService Devices
+@inject ApiKeyService ApiKeys
+@inject IConfiguration Configuration
 
 <PageTitle>@L["Sign-in and two-factor"] · OpenBook</PageTitle>
 
@@ -117,6 +119,10 @@
                 @L["OpenBook sees this browser at {0}: {1}.", _address.ToString(), _inside ? L["inside the trusted networks"] : L["outside the trusted networks"]]
             }
         </p>
+        @if (_trust == ForwardedTrust.Anyone)
+        {
+            <p class="hint">@L["Forwarded client addresses are believed from anyone who can reach OpenBook's port (forwarded headers are on, with no OpenBook:TrustedProxies). That's safe only while nothing but your proxy can reach it: list the proxy there."]</p>
+        }
         @if (_behindProxy)
         {
             <p class="hint">@L["Every visitor seems to come from the server itself, so OpenBook is behind a proxy that doesn't pass on their address. Until forwarded headers are on, everyone counts as outside: only approved devices everywhere works as meant."]</p>
@@ -137,6 +143,14 @@
             </div>
             <div class="actions"><button type="submit">@L["Save"]</button></div>
         </form>
+
+        @if (_outsideKeys.Count > 0)
+        {
+            <p class="hint">
+                @L["API keys aren't held to this rule; an address list on a key is. Used from outside the trusted networks in the last 30 days, with no list: {0}.",
+                    string.Join(", ", _outsideKeys.Select(k => $"{k.Name} ({_owners.GetValueOrDefault(k.UserId)}, {k.LastUsedAddress})"))]
+            </p>
+        }
 
         <h3>@L["Devices"]</h3>
         @if (_devices.Count == 0)
@@ -193,6 +207,9 @@
     private System.Net.IPAddress? _address;
     private bool _inside;
     private bool _behindProxy;
+    private ForwardedTrust _trust;
+    private IReadOnlyList<ApiKey> _outsideKeys = [];
+    private Dictionary<Guid, string> _owners = [];
 
     [SupplyParameterFromForm(Name = "From")] private string? PostedFrom { get; set; }
 
@@ -219,6 +236,15 @@
         // Opened at a name other than this computer's, yet from this computer: a proxy in front that hides the visitor.
         _behindProxy = _address is not null && System.Net.IPAddress.IsLoopback(_address)
             && !(HttpContext.Request.Host.Host is "localhost" or "127.0.0.1" or "[::1]" or "::1");
+        _trust = TrustedProxies.Trust(Configuration);
+        // Keys with no address list, last used from outside the trusted networks lately: candidates for one.
+        var since = DateTimeOffset.UtcNow.AddDays(-30);
+        var networks = _settings.TrustedNetworkList;
+        _outsideKeys = (await ApiKeys.ListAllAsync())
+            .Where(k => k.RevokedAt is null && k.AllowedNetworks is null && k.LastUsedAt >= since
+                && System.Net.IPAddress.TryParse(k.LastUsedAddress, out var at) && !System.Net.IPAddress.IsLoopback(at) && !NetworkList.Contains(networks, at))
+            .ToList();
+        _owners = _devices.Select(d => d.Owner).Concat(await UserService.ListAsync()).DistinctBy(u => u.Id).ToDictionary(u => u.Id, u => u.Username);
         _without = (await UserService.ListAsync())
             .Where(u => u.IsActive && !u.HasTwoFactor && _settings.RequiresTwoFactor(u.Role))
             .Select(u => u.Username).ToList();

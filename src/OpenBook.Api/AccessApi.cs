@@ -83,18 +83,21 @@ public sealed record InviteRequest(
 
 public sealed record ResendInviteRequest(int? Days = null, bool? SendEmail = null);
 
+/// <param name="AllowedNetworks">The only addresses it may be used from; null for anywhere.</param>
 public sealed record ApiKeyResponse(
     Guid Id, Guid UserId, string Name, string Hint, DateTimeOffset CreatedAt, DateTimeOffset? ExpiresAt, DateTimeOffset? LastUsedAt, DateTimeOffset? RevokedAt,
-    IReadOnlyList<string>? Scopes = null)
+    IReadOnlyList<string>? Scopes = null, IReadOnlyList<string>? AllowedNetworks = null, string? LastUsedAddress = null)
 {
-    public static ApiKeyResponse From(ApiKey k) => new(k.Id, k.UserId, k.Name, k.Hint, k.CreatedAt, k.ExpiresAt, k.LastUsedAt, k.RevokedAt, k.ScopeList);
+    public static ApiKeyResponse From(ApiKey k) => new(k.Id, k.UserId, k.Name, k.Hint, k.CreatedAt, k.ExpiresAt, k.LastUsedAt, k.RevokedAt, k.ScopeList,
+        k.AllowedNetworks?.Split('\n'), k.LastUsedAddress);
 }
 
 /// <param name="Token">Shown only in this response; store it somewhere safe.</param>
 public sealed record CreatedApiKeyResponse(ApiKeyResponse Key, string Token);
 
 /// <param name="Scopes">"area:read" / "area:write"; omit for a key that can do everything you can.</param>
-public sealed record CreateApiKeyRequest(string Name, DateOnly? ExpiresOn = null, IReadOnlyList<string>? Scopes = null);
+/// <param name="AllowedNetworks">The only addresses or networks it may be used from ("203.0.113.7", "198.51.100.0/24"); omit for anywhere.</param>
+public sealed record CreateApiKeyRequest(string Name, DateOnly? ExpiresOn = null, IReadOnlyList<string>? Scopes = null, IReadOnlyList<string>? AllowedNetworks = null);
 
 public sealed record WebhookResponse(Guid Id, string Url, string Events, string? Description, bool IsActive, DateTimeOffset CreatedAt)
 {
@@ -186,7 +189,7 @@ internal static class AccessApi
             (await s.ListAsync(UserId(principal), ct)).Select(ApiKeyResponse.From));
         keys.MapPost("/", async (CreateApiKeyRequest r, ClaimsPrincipal principal, ApiKeyService s, CancellationToken ct) =>
         {
-            var created = await s.CreateAsync(UserId(principal), r.Name, r.ExpiresOn, r.Scopes, ct);
+            var created = await s.CreateAsync(UserId(principal), r.Name, r.ExpiresOn, r.Scopes, r.AllowedNetworks is { } networks ? string.Join('\n', networks) : null, ct);
             return Results.Created($"/api/api-keys/{created.Key.Id}", new CreatedApiKeyResponse(ApiKeyResponse.From(created.Key), created.Token));
         });
         keys.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal, ApiKeyService s, CancellationToken ct) =>

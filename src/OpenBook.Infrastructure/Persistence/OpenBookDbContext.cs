@@ -1125,6 +1125,8 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasOne<User>().WithMany().HasForeignKey(k => k.UserId).OnDelete(DeleteBehavior.Restrict);
             b.Property(k => k.Scopes).HasMaxLength(500);
             b.Ignore(k => k.ScopeList);
+            b.Property(k => k.AllowedNetworks).HasMaxLength(NetworkList.MaxLength);
+            b.Property(k => k.LastUsedAddress).HasMaxLength(45);
         });
 
         modelBuilder.Entity<WebhookSubscription>(b =>

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -23,6 +24,8 @@ namespace OpenBook.Integration.Tests;
 public sealed class TrustedDeviceWebTests : IAsyncLifetime
 {
     private const string AddressHeader = "X-Test-Address";
+    private static readonly string[] ShopNetworks = ["203.0.113.0/24"];
+    private static readonly string[] Loopback = ["127.0.0.1"];
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"openbook-devices-{Guid.NewGuid():N}");
     private WebTestDatabase _database = null!;
     private WebApplicationFactory<Program> _app = null!;
@@ -317,6 +320,47 @@ public sealed class TrustedDeviceWebTests : IAsyncLifetime
         Assert.True(JsonDocument.Parse(await viaApi.Content.ReadAsStringAsync()).RootElement.GetProperty("approved").GetBoolean());
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.DeleteAsync($"/api/users/{tablet.UserId}/passkeys/{tablet.Id}")).StatusCode);
         Assert.DoesNotContain("Devices waiting for approval", await (await GetAsync("/")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    private async Task<HttpResponseMessage> WithKeyAsync(string token, string path, string? from, HttpContent? body = null)
+    {
+        using var client = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        using var request = new HttpRequestMessage(body is null ? HttpMethod.Get : HttpMethod.Post, path) { Content = body };
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        if (from is not null)
+            request.Headers.Add(AddressHeader, from);
+        return await client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task An_api_key_with_an_address_list_is_refused_anywhere_else()
+    {
+        var owner = await InScope(sp => sp.GetRequiredService<OpenBookDbContext>().Users.SingleAsync(u => u.Username == "owner"));
+        var listed = await InScope(sp => sp.GetRequiredService<ApiKeyService>().CreateAsync(owner.Id, "Shop", allowedNetworks: "198.51.100.0/24"));
+        var open = await InScope(sp => sp.GetRequiredService<ApiKeyService>().CreateAsync(owner.Id, "Script"));
+
+        Assert.Equal(HttpStatusCode.OK, (await WithKeyAsync(listed.Token, "/api/me", "198.51.100.5")).StatusCode);
+        var refused = await WithKeyAsync(listed.Token, "/api/me", "203.0.113.7");
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        Assert.Equal("auth.key_address", JsonDocument.Parse(await refused.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await WithKeyAsync(listed.Token, "/api/me", null)).StatusCode);
+        // Not held to the device rule, and noted where it was used.
+        await SetRuleAsync(DeviceRule.Everywhere);
+        Assert.Equal(HttpStatusCode.OK, (await WithKeyAsync(open.Token, "/api/me", "203.0.113.7")).StatusCode);
+        var keys = await InScope(sp => sp.GetRequiredService<OpenBookDbContext>().ApiKeys.AsNoTracking().ToListAsync());
+        Assert.Equal("198.51.100.5", keys.Single(k => k.Name == "Shop").LastUsedAddress);
+        Assert.Equal("203.0.113.7", keys.Single(k => k.Name == "Script").LastUsedAddress);
+
+        // The page suggests a list for the key used from outside; the API makes one.
+        var passkey = await AddPasskeyAsync("Office laptop", approved: true);
+        await UseOnBrowserSessionAsync(passkey.Id);
+        Assert.Contains("Script (owner, 203.0.113.7)", WebUtility.HtmlDecode(await (await GetAsync("/settings/sign-in")).Content.ReadAsStringAsync()), StringComparison.Ordinal);
+        var made = await WithKeyAsync(open.Token, "/api/api-keys", "203.0.113.7", JsonContent.Create(new { name = "Sync", allowedNetworks = ShopNetworks }));
+        Assert.Equal(HttpStatusCode.Created, made.StatusCode);
+        var key = JsonDocument.Parse(await made.Content.ReadAsStringAsync()).RootElement.GetProperty("key");
+        Assert.Equal("203.0.113.0/24", key.GetProperty("allowedNetworks")[0].GetString());
+        var bad = await WithKeyAsync(open.Token, "/api/api-keys", "203.0.113.7", JsonContent.Create(new { name = "Here", allowedNetworks = Loopback }));
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
     }
 
     [Fact]

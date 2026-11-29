@@ -32,7 +32,7 @@
     else
     {
         <table class="data">
-            <thead><tr><th>Name</th><th>Key</th><th>Can</th><th>Created</th><th>Expires</th><th>Last used</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+            <thead><tr><th>Name</th><th>Key</th><th>Can</th><th>From</th><th>Created</th><th>Expires</th><th>Last used</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
             <tbody>
                 @foreach (var key in _keys)
                 {
@@ -41,9 +41,10 @@
                         <td>@key.Name</td>
                         <td><code>@key.Hint</code></td>
                         <td>@(key.ScopeList is { } scopes ? string.Join(", ", scopes) : "Everything you can")</td>
+                        <td>@(key.AllowedNetworks is { } networks ? string.Join(", ", networks.Split('\n')) : "Anywhere")</td>
                         <td>@Day(key.CreatedAt)</td>
                         <td>@(key.ExpiresAt is { } e ? Day(e.AddSeconds(-1)) : "never")</td>
-                        <td>@(key.LastUsedAt is { } u ? Day(u) : "never")</td>
+                        <td>@(key.LastUsedAt is { } u ? Day(u) + (key.LastUsedAddress is { } at ? $" from {at}" : "") : "never")</td>
                         <td>
                             @if (key.RevokedAt is not null)
                             {
@@ -101,6 +102,11 @@
                 </table>
                 <p class="hint">A limited key never reaches users, keys, webhooks or admin settings, and never does more than your role allows. The data area includes backups and full exports.</p>
             </fieldset>
+            <div class="field">
+                <label for="networks">Only from these addresses <span class="muted">(optional)</span></label>
+                <InputTextArea id="networks" @bind-Value="Input.AllowedNetworks" rows="2" placeholder="203.0.113.7" />
+                <span class="hint">The addresses or networks the program using it connects from, one to a line, such as your shop's server. Anywhere else the key is refused, even if it's copied. Leave it empty for a key used on the server itself.</span>
+            </div>
             <div class="actions"><button type="submit">Create key</button></div>
         </EditForm>
     </div>
@@ -132,7 +138,7 @@
             var scopes = Input.Access == "limited"
                 ? Input.Levels.Where(l => l.Value is "read" or "write").Select(l => $"{l.Key}:{l.Value}").ToList()
                 : null;
-            _created = await Keys.CreateAsync(_userId, Input.Name, Input.ExpiresOn, scopes);
+            _created = await Keys.CreateAsync(_userId, Input.Name, Input.ExpiresOn, scopes, Input.AllowedNetworks);
             Input = new KeyModel();
             _keys = await Keys.ListAsync(_userId);
         }
@@ -160,6 +166,9 @@
 
         /// <summary>"full" or "limited".</summary>
         public string Access { get; set; } = "full";
+
+        /// <summary>The only addresses the key may be used from, one to a line; empty for anywhere.</summary>
+        public string? AllowedNetworks { get; set; }
 
         /// <summary>Area → "read" or "write" for a limited key.</summary>
         public Dictionary<string, string> Levels { get; set; } = [];

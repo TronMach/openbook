@@ -560,6 +560,9 @@
   <data name="API keys" xml:space="preserve">
     <value>API keys</value>
   </data>
+  <data name="API keys aren't held to this rule; an address list on a key is. Used from outside the trusted networks in the last 30 days, with no list: {0}." xml:space="preserve">
+    <value>API keys aren't held to this rule; an address list on a key is. Used from outside the trusted networks in the last 30 days, with no list: {0}.</value>
+  </data>
   <data name="Applied on" xml:space="preserve">
     <value>Applied on</value>
   </data>
@@ -1843,6 +1846,9 @@
   </data>
   <data name="Forgot your password? On the computer running OpenBook, run it with reset-password to set a new one." xml:space="preserve">
     <value>Forgot your password? On the computer running OpenBook, run it with reset-password to set a new one.</value>
+  </data>
+  <data name="Forwarded client addresses are believed from anyone who can reach OpenBook's port (forwarded headers are on, with no OpenBook:TrustedProxies). That's safe only while nothing but your proxy can reach it: list the proxy there." xml:space="preserve">
+    <value>Forwarded client addresses are believed from anyone who can reach OpenBook's port (forwarded headers are on, with no OpenBook:TrustedProxies). That's safe only while nothing but your proxy can reach it: list the proxy there.</value>
   </data>
   <data name="Found by the daily check of the books" xml:space="preserve">
     <value>Found by the daily check of the books</value>

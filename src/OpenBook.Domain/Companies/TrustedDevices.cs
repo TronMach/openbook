@@ -49,8 +49,12 @@ public static class NetworkList
     private static readonly char[] Separators = ['\r', '\n', ',', ';', ' ', '\t'];
 
     /// <summary>The networks in <paramref name="text"/>, without repeats; empty for no text.</summary>
+    /// <param name="allowLoopback">
+    /// For a list of proxies, where the one on the same computer is the usual case. Never for a list that lets people in:
+    /// everything such a proxy passes on comes from loopback.
+    /// </param>
     /// <exception cref="DomainException">An entry isn't an address or network, trusts every address, is loopback, or there are too many.</exception>
-    public static IReadOnlyList<IPNetwork> Parse(string? text)
+    public static IReadOnlyList<IPNetwork> Parse(string? text, bool allowLoopback = false)
     {
         if (string.IsNullOrWhiteSpace(text))
             return [];
@@ -59,7 +63,7 @@ public static class NetworkList
         var networks = new List<IPNetwork>();
         foreach (var entry in text.Split(Separators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            var network = ParseOne(entry);
+            var network = ParseOne(entry, allowLoopback);
             if (!networks.Contains(network))
                 networks.Add(network);
             if (networks.Count > MaxNetworks)
@@ -88,7 +92,7 @@ public static class NetworkList
         return false;
     }
 
-    private static IPNetwork ParseOne(string entry)
+    private static IPNetwork ParseOne(string entry, bool allowLoopback)
     {
         var slash = entry.IndexOf('/', StringComparison.Ordinal);
         var addressText = slash < 0 ? entry : entry[..slash];
@@ -114,7 +118,7 @@ public static class NetworkList
 
         if (prefix == 0)
             throw new DomainException("device.network_everything", $"{entry} would trust every address on the internet.");
-        if (IPAddress.IsLoopback(address))
+        if (!allowLoopback && IPAddress.IsLoopback(address))
             throw new DomainException("device.network_loopback",
                 $"{entry} is this computer's own address. Everything a proxy on the server passes on comes from it, so it can't be a trusted network.");
         return new IPNetwork(Masked(address, prefix), prefix);
