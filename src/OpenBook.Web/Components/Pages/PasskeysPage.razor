@@ -12,6 +12,16 @@
     </div>
     <p class="muted">@L["Sign in with your fingerprint, face or PIN instead of your password. The key stays on your device or security key; OpenBook keeps only its public half. A passkey also counts as two-factor sign-in."]</p>
 
+    @if (_deviceNeeded)
+    {
+        <div class="alert error" role="alert">
+            <p>@L["From where you are, OpenBook only lets in devices an admin has approved. Add a passkey on this device below: once an admin approves it, you can go on. If you have an approved passkey on this device, sign out and sign in with it."]</p>
+            <form method="post" action="/logout" class="inline">
+                <AntiforgeryToken />
+                <button type="submit" class="secondary">@L["Sign out"]</button>
+            </form>
+        </div>
+    }
     @if (Error is not null)
     {
         <div class="alert error" role="alert">@Error</div>
@@ -19,6 +29,10 @@
     @if (Done is "added" or "removed")
     {
         <div class="alert notice" role="status">@(Done == "added" ? L["Passkey added. You can sign in with it from now on."] : L["Passkey removed. Remove it on the device too, or it will go on being offered."])</div>
+    }
+    @if (Done == "waiting")
+    {
+        <div class="alert notice" role="status">@L["Passkey added. It waits for an admin to approve it; once they have, reload this page or sign in with it."]</div>
     }
 
     @if (_passkeys.Count == 0)
@@ -29,7 +43,7 @@
     {
         <div class="table-wrap">
             <table class="data">
-                <thead><tr><th>@L["Name"]</th><th>@L["Works at"]</th><th>@L["Added"]</th><th>@L["Last used"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+                <thead><tr><th>@L["Name"]</th><th>@L["Works at"]</th><th>@L["Added"]</th><th>@L["Last used"]</th><th>@L["Approved"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
                 <tbody>
                     @foreach (var passkey in _passkeys)
                     {
@@ -38,11 +52,19 @@
                             <td>@passkey.Site</td>
                             <td>@passkey.CreatedAt.InCompanyTime().ToString("g")</td>
                             <td>@(passkey.LastUsedAt is { } used ? used.InCompanyTime().ToString("g") : L["Not yet"])</td>
+                            <td>@(passkey.IsApproved ? L["Yes"] : L["Waiting for an admin"])</td>
                             <td>
-                                <PostForm Action="@($"/account/passkeys/{passkey.Id}/remove")" data-enhance="false" class="inline">
-                                    <AntiforgeryToken />
-                                    <button type="submit" class="link danger" data-confirm="@L["Remove this passkey? It can't be signed in with any more."]" aria-label="@L["Remove {0}", passkey.Name]">@L["Remove"]</button>
-                                </PostForm>
+                                @if (_deviceNeeded)
+                                {
+                                    <button type="button" class="link danger" disabled title="@L["Passkeys can only be removed from an approved device."]" aria-label="@L["Remove {0}", passkey.Name]">@L["Remove"]</button>
+                                }
+                                else
+                                {
+                                    <PostForm Action="@($"/account/passkeys/{passkey.Id}/remove")" data-enhance="false" class="inline">
+                                        <AntiforgeryToken />
+                                        <button type="submit" class="link danger" data-confirm="@L["Remove this passkey? It can't be signed in with any more."]" aria-label="@L["Remove {0}", passkey.Name]">@L["Remove"]</button>
+                                    </PostForm>
+                                }
                             </td>
                         </tr>
                     }
@@ -85,6 +107,7 @@
     private string _site = "";
     private string _userHandle = "";
     private string _userName = "";
+    private bool _deviceNeeded;
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -95,6 +118,7 @@
     protected override async Task OnInitializedAsync()
     {
         var user = HttpContext.User.GetUserId();
+        _deviceNeeded = HttpContext.User.NeedsApprovedDevice();
         _passkeys = (await Passkeys.ListAsync(user)).OrderBy(p => p.CreatedAt).ToList();
         (_challenge, _token) = Challenges.Make(user);
         _site = PasskeyEndpoints.Here(HttpContext.Request).Site;

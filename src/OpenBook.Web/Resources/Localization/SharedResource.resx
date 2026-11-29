@@ -1820,6 +1820,9 @@
   <data name="From Account Info" xml:space="preserve">
     <value>From Account Info</value>
   </data>
+  <data name="From where you are, OpenBook only lets in devices an admin has approved. Add a passkey on this device below: once an admin approves it, you can go on. If you have an approved passkey on this device, sign out and sign in with it." xml:space="preserve">
+    <value>From where you are, OpenBook only lets in devices an admin has approved. Add a passkey on this device below: once an admin approves it, you can go on. If you have an approved passkey on this device, sign out and sign in with it.</value>
+  </data>
   <data name="From your contract, in percent. When you enter what a load's customer was billed, the settlement's page says what you should have been paid and what's short. Leave blank what you don't want checked." xml:space="preserve">
     <value>From your contract, in percent. When you enter what a load's customer was billed, the settlement's page says what you should have been paid and what's short. Leave blank what you don't want checked.</value>
   </data>
@@ -3182,6 +3185,9 @@
   <data name="Part" xml:space="preserve">
     <value>Part</value>
   </data>
+  <data name="Passkey added. It waits for an admin to approve it; once they have, reload this page or sign in with it." xml:space="preserve">
+    <value>Passkey added. It waits for an admin to approve it; once they have, reload this page or sign in with it.</value>
+  </data>
   <data name="Passkey added. You can sign in with it from now on." xml:space="preserve">
     <value>Passkey added. You can sign in with it from now on.</value>
   </data>
@@ -3190,6 +3196,9 @@
   </data>
   <data name="Passkeys" xml:space="preserve">
     <value>Passkeys</value>
+  </data>
+  <data name="Passkeys can only be removed from an approved device." xml:space="preserve">
+    <value>Passkeys can only be removed from an approved device.</value>
   </data>
   <data name="Password" xml:space="preserve">
     <value>Password</value>
@@ -5147,6 +5156,9 @@
   <data name="Waiting" xml:space="preserve">
     <value>Waiting</value>
   </data>
+  <data name="Waiting for an admin" xml:space="preserve">
+    <value>Waiting for an admin</value>
+  </data>
   <data name="Waiting for approval" xml:space="preserve">
     <value>Waiting for approval</value>
   </data>
@@ -5377,6 +5389,9 @@
   </data>
   <data name="Yearly interest %" xml:space="preserve">
     <value>Yearly interest %</value>
+  </data>
+  <data name="Yes" xml:space="preserve">
+    <value>Yes</value>
   </data>
   <data name="You can save it now and finish later; it can't be posted until the lines add up to the net paid and what's carried forward." xml:space="preserve">
     <value>You can save it now and finish later; it can't be posted until the lines add up to the net paid and what's carried forward.</value>

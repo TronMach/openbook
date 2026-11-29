@@ -8,7 +8,7 @@ using OpenBook.Infrastructure.Persistence;
 namespace OpenBook.Web.Cli;
 
 /// <summary>
-/// <c>OpenBook.Web reset-password [username] [--clear-two-factor]</c>: recovery for a forgotten password. Runs against the same
+/// <c>OpenBook.Web reset-password [username] [--clear-two-factor] [--restore-admin] [--allow-any-device]</c>: recovery for a forgotten password. Runs against the same
 /// company file the web app would use (same configuration and arguments), then exits.
 /// Reads the new password from the keyboard without echoing it, or one line per prompt when input is piped.
 /// </summary>
@@ -22,12 +22,22 @@ public static class ResetPasswordCommand
     /// <summary>Also makes them an active admin with no end date, for a company left with none.</summary>
     public const string RestoreAdmin = "--restore-admin";
 
+    /// <summary>Also sets the device rule back to any device, for a company whose admins have no approved passkey left (2026-11-29).</summary>
+    public const string AllowAnyDevice = "--allow-any-device";
+
+    /// <summary>The command's own flags, which aren't configuration.</summary>
+    public static bool IsFlag(string arg) =>
+        string.Equals(arg, ClearTwoFactor, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(arg, RestoreAdmin, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(arg, AllowAnyDevice, StringComparison.OrdinalIgnoreCase);
+
     public static async Task<int> RunAsync(IServiceProvider services, string[] args)
     {
         // The username is the first bare word after the command; "--key=value" arguments are configuration.
         var username = args.Skip(1).FirstOrDefault(a => !a.StartsWith('-'));
         var clearTwoFactor = args.Contains(ClearTwoFactor, StringComparer.OrdinalIgnoreCase);
         var restoreAdmin = args.Contains(RestoreAdmin, StringComparer.OrdinalIgnoreCase);
+        var allowAnyDevice = args.Contains(AllowAnyDevice, StringComparer.OrdinalIgnoreCase);
 
         var storage = services.GetRequiredService<OpenBookStorage>();
         Console.WriteLine("OpenBook password reset");
@@ -53,10 +63,15 @@ public static class ResetPasswordCommand
             }
 
             await using var scope = services.CreateAsyncScope();
+            var actor = $"console:{Environment.UserName}";
             var reset = await scope.ServiceProvider.GetRequiredService<AuthService>()
-                .ResetPasswordAsync(username, password, $"console:{Environment.UserName}", clearTwoFactor, restoreAdmin: restoreAdmin);
+                .ResetPasswordAsync(username, password, actor, clearTwoFactor, restoreAdmin: restoreAdmin);
 
             Console.WriteLine($"Password reset for '{reset}'. Any signed-in sessions have been signed out.");
+            if (allowAnyDevice)
+                Console.WriteLine(await scope.ServiceProvider.GetRequiredService<TrustedDeviceService>().AllowAnyDeviceAsync(actor)
+                    ? "Any device may sign in again. Choose where approved devices are needed in Settings → Sign-in once you're in."
+                    : "Any device could already sign in.");
             if (restoreAdmin)
                 Console.WriteLine("They're an active admin now.");
             if (clearTwoFactor)

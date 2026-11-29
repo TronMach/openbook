@@ -63,6 +63,9 @@ public sealed class UserSession
 
     public void End(DateTimeOffset now) => EndedAt ??= now.ToUniversalTime();
 
+    /// <summary>A session that signed in without a passkey added one on this device: it goes on as signed in with it.</summary>
+    public void UsePasskey(Guid passkeyId) => PasskeyId ??= passkeyId;
+
     private static string? Trim(string? text, int max)
     {
         var t = text?.Trim();

@@ -215,7 +215,25 @@ public static class AccessRules
     public static bool AllowedBeforeTwoFactorSetup(PathString path, Endpoint? endpoint) =>
         path.StartsWithSegments("/account/two-factor", StringComparison.OrdinalIgnoreCase)
         || path.StartsWithSegments("/logout", StringComparison.OrdinalIgnoreCase)
-        || path.StartsWithSegments("/_framework", StringComparison.OrdinalIgnoreCase)
+        || IsStaticFile(path, endpoint);
+
+    /// <summary>
+    /// What a session without the approved device the device rule asks for may reach (2026-11-29): the passkeys page and
+    /// adding one (not removing one: someone with only the password mustn't be able to sign the owner's devices out),
+    /// signing in again with a passkey, signing out, static files, and the two-factor setup a role may require first.
+    /// </summary>
+    public static bool AllowedWithoutApprovedDevice(PathString path, string method, Endpoint? endpoint, bool mustSetUpTwoFactor) =>
+        (path.Equals("/account/passkeys", StringComparison.OrdinalIgnoreCase) && (HttpMethods.IsGet(method) || HttpMethods.IsHead(method)))
+        || (path.Equals("/account/passkeys/add", StringComparison.OrdinalIgnoreCase) && HttpMethods.IsPost(method))
+        || path.StartsWithSegments("/login", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWithSegments("/logout", StringComparison.OrdinalIgnoreCase)
+        || (mustSetUpTwoFactor && path.StartsWithSegments("/account/two-factor", StringComparison.OrdinalIgnoreCase))
+        || IsStaticFile(path, endpoint);
+
+    // The framework's and site's static files: a last segment with an extension, and no endpoint that asks for a sign-in
+    // (downloads such as /inventory/items.csv have an extension too).
+    private static bool IsStaticFile(PathString path, Endpoint? endpoint) =>
+        path.StartsWithSegments("/_framework", StringComparison.OrdinalIgnoreCase)
         || path.StartsWithSegments("/_content", StringComparison.OrdinalIgnoreCase)
         || (!path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) && Path.HasExtension(path.Value ?? string.Empty)
             && endpoint?.Metadata.GetMetadata<IAuthorizeData>() is null);
@@ -389,6 +407,22 @@ public sealed class AccessMiddleware(RequestDelegate next)
                 else
                 {
                     http.Response.Redirect("/account/two-factor?required=true");
+                }
+
+                return;
+            }
+
+            if (http.User.NeedsApprovedDevice()
+                && !AccessRules.AllowedWithoutApprovedDevice(http.Request.Path, http.Request.Method, http.GetEndpoint(), http.User.MustSetUpTwoFactor()))
+            {
+                if (http.Request.Path.StartsWithSegments("/api"))
+                {
+                    http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await http.Response.WriteAsJsonAsync(new { code = "auth.device_required", message = "From where you are, OpenBook needs a device an admin has approved. Sign in with an approved passkey." });
+                }
+                else
+                {
+                    http.Response.Redirect("/account/passkeys?device=required");
                 }
 
                 return;

@@ -97,17 +97,22 @@ public static class WebSecurity
     /// session; otherwise a new session is started, named by the cookie.
     /// </summary>
     /// <param name="mustSetUpTwoFactor">The role requires two-factor sign-in and it isn't set up: the session can only set it up.</param>
-    /// <param name="passkeyId">A new session's passkey, when it signed in with one (a re-issued cookie keeps its session's).</param>
+    /// <param name="passkeyId">
+    /// Signed in with this passkey: always a new session on it, so a browser held to the passkeys page that then signs in
+    /// with an approved passkey counts as on that device. Its old session ends.
+    /// </param>
     public static async Task SignInAsync(HttpContext http, AuthenticatedUser user, bool mustSetUpTwoFactor = false, Guid? passkeyId = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(user);
         var auth = http.RequestServices.GetRequiredService<AuthService>();
         var ct = http.RequestAborted;
-        var sessionId = AuthService.SessionIdOf(http.User) is { } current && http.User.FindFirstValue(ClaimTypes.NameIdentifier) == user.Id.ToString()
-            && await auth.RenewSessionAsync(current, user, ct)
-                ? current
-                : await auth.StartSessionAsync(user, UserAgents.Describe(http.Request.Headers.UserAgent), http.Connection.RemoteIpAddress?.ToString(), passkeyId, ct);
+        Guid? current = AuthService.SessionIdOf(http.User) is { } id && http.User.FindFirstValue(ClaimTypes.NameIdentifier) == user.Id.ToString() ? id : null;
+        if (current is { } old && passkeyId is not null)
+            await auth.EndSessionAsync(user.Id, old, audit: false, ct);
+        var sessionId = current is { } kept && passkeyId is null && await auth.RenewSessionAsync(kept, user, ct)
+            ? kept
+            : await auth.StartSessionAsync(user, UserAgents.Describe(http.Request.Headers.UserAgent), http.Connection.RemoteIpAddress?.ToString(), passkeyId, ct);
         Claim[] setup = mustSetUpTwoFactor ? [new Claim(TwoFactorSetupClaim, "required")] : [];
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
             [.. Claims(user), new Claim(AuthService.SessionClaim, sessionId.ToString()), .. setup], CookieAuthenticationDefaults.AuthenticationScheme));
@@ -164,7 +169,33 @@ public static class WebSecurity
         {
             ctx.RejectPrincipal();
             await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return;
         }
+
+        await MarkDeviceAsync(ctx);
+    }
+
+    /// <summary>
+    /// On a session that needs an approved device here and isn't on one: <see cref="AccessMiddleware"/> then lets it only
+    /// add a passkey or sign out. Worked out afresh on every request (a laptop carried out of the office, a passkey
+    /// removed, the rule changed), so a claim a renewed cookie happens to carry counts for nothing.
+    /// </summary>
+    public const string DeviceNeededClaim = "openbook:device-needed";
+
+    public static bool NeedsApprovedDevice(this ClaimsPrincipal principal) => principal.HasClaim(c => c.Type == DeviceNeededClaim);
+
+    private static async Task MarkDeviceAsync(CookieValidatePrincipalContext ctx)
+    {
+        var principal = ctx.Principal!;
+        var needs = AuthService.SessionIdOf(principal) is { } sessionId
+            && await ctx.HttpContext.RequestServices.GetRequiredService<TrustedDeviceService>()
+                .NeedsDeviceAsync(sessionId, ctx.HttpContext.Connection.RemoteIpAddress, ctx.HttpContext.RequestAborted);
+        if (needs == principal.NeedsApprovedDevice() || principal.Identity is not ClaimsIdentity identity)
+            return;
+        var marked = new ClaimsIdentity(identity.Claims.Where(c => c.Type != DeviceNeededClaim), identity.AuthenticationType, identity.NameClaimType, identity.RoleClaimType);
+        if (needs)
+            marked.AddClaim(new Claim(DeviceNeededClaim, "required"));
+        ctx.ReplacePrincipal(new ClaimsPrincipal(marked));
     }
 
     private static Task ApiAwareRedirect(RedirectContext<CookieAuthenticationOptions> ctx, int apiStatus)

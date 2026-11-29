@@ -33,8 +33,7 @@ var isWindowsService = Microsoft.Extensions.Hosting.WindowsServices.WindowsServi
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args.Where(a => !string.Equals(a, "--safe-mode", StringComparison.OrdinalIgnoreCase)
-        && !string.Equals(a, ResetPasswordCommand.ClearTwoFactor, StringComparison.OrdinalIgnoreCase)
-        && !string.Equals(a, ResetPasswordCommand.RestoreAdmin, StringComparison.OrdinalIgnoreCase)).ToArray(),
+        && !ResetPasswordCommand.IsFlag(a)).ToArray(),
     // A service starts in the system folder; the app's own is where its pages' files are.
     ContentRootPath = isWindowsService ? AppContext.BaseDirectory : null,
 });

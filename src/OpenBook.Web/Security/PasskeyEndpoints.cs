@@ -78,7 +78,7 @@ public static partial class PasskeyEndpoints
         }).AllowAnonymous();
 
         // Fields: token, password, name, clientData, authenticatorData, publicKey, algorithm.
-        app.MapPost("/account/passkeys/add", async (IFormCollection form, HttpContext http, PasskeyService passkeys, PasskeyChallenges challenges, CancellationToken ct) =>
+        app.MapPost("/account/passkeys/add", async (IFormCollection form, HttpContext http, PasskeyService passkeys, TrustedDeviceService devices, PasskeyChallenges challenges, CancellationToken ct) =>
         {
             var (origin, site) = Here(http.Request);
             var user = http.User.GetUserId();
@@ -86,8 +86,12 @@ public static partial class PasskeyEndpoints
             {
                 var challenge = challenges.Take(form["token"], user) ?? throw new DomainException("passkey.lapsed", "That took too long. Try again.");
                 _ = int.TryParse(form["algorithm"], System.Globalization.CultureInfo.InvariantCulture, out var algorithm);
-                await passkeys.AddAsync(user, form["password"].ToString(), form["name"], new NewPasskey(form["clientData"], form["authenticatorData"], form["publicKey"], algorithm), challenge, origin, site, ct);
-                return Results.LocalRedirect("/account/passkeys?done=added");
+                // Where an approved device is needed and this session isn't on one, an admin approves the new passkey first.
+                var session = http.User.GetSessionId();
+                var approved = session is { } id && await devices.ApprovesOwnPasskeysAsync(id, http.Connection.RemoteIpAddress, ct);
+                await passkeys.AddAsync(user, form["password"].ToString(), form["name"], new NewPasskey(form["clientData"], form["authenticatorData"], form["publicKey"], algorithm),
+                    challenge, origin, site, approved, session, ct);
+                return Results.LocalRedirect(approved ? "/account/passkeys?done=added" : "/account/passkeys?done=waiting");
             }
             catch (DomainException ex)
             {
@@ -99,7 +103,7 @@ public static partial class PasskeyEndpoints
         {
             try
             {
-                await passkeys.RemoveAsync(http.User.GetUserId(), id, ct);
+                await passkeys.RemoveAsync(http.User.GetUserId(), id, http.User.GetSessionId(), ct);
                 return Results.LocalRedirect("/account/passkeys?done=removed");
             }
             catch (DomainException ex)

@@ -126,6 +126,34 @@ public sealed class ConsoleCommandTests : IAsyncLifetime
         Assert.Equal(SignInStatus.Succeeded, await SignInAsync("a new long password"));
     }
 
+    /// <summary>A company whose admins have no approved device left gets back in from the console (2026-11-29).</summary>
+    [SqliteFact]
+    public async Task A_reset_from_the_console_can_let_any_device_in_again()
+    {
+        await using (var app = App())
+        {
+            _ = app.Server;
+            await using var scope = app.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<OpenBook.Infrastructure.Persistence.OpenBookDbContext>();
+            var settings = SignInSettings.Create();
+            settings.RequireDevices(DeviceRule.Everywhere, null);
+            db.SignInSettings.Add(settings);
+            await db.SaveChangesAsync();
+        }
+
+        SqliteConnection.ClearAllPools();
+        var reset = await RunAsync(["reset-password", "owner", "--allow-any-device"], "a new long password\na new long password\n");
+        Assert.True(reset.Code == 0, reset.Output);
+        Assert.Contains("Any device may sign in again", reset.Output, StringComparison.Ordinal);
+
+        await using (var app = App())
+        {
+            _ = app.Server;
+            await using var scope = app.Services.CreateAsyncScope();
+            Assert.Equal(DeviceRule.AnyDevice, (await scope.ServiceProvider.GetRequiredService<TwoFactorService>().SettingsAsync()).DeviceRule);
+        }
+    }
+
     private async Task<SignInStatus> SignInAsync(string password)
     {
         await using var app = App();

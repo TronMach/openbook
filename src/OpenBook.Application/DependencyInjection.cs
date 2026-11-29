@@ -105,6 +105,7 @@ public static class DependencyInjection
         services.AddScoped<EmailService>();
         services.AddScoped<MicrosoftMailService>();
         services.AddScoped<PasskeyService>();
+        services.AddScoped<TrustedDeviceService>();
         services.AddScoped<Documents.BillsMailboxService>();
         services.AddScoped<TextMessageService>();
         services.AddScoped<IEmailSource, SalesEmailSource>();
