@@ -255,6 +255,70 @@ public sealed class TrustedDeviceWebTests : IAsyncLifetime
         Assert.Null((await OwnerSessionAsync()).PasskeyId);
     }
 
+    private async Task<HttpResponseMessage> PostAsync(string path, Dictionary<string, string> fields, string? from = null)
+    {
+        var page = await (await GetAsync("/settings/sign-in", from)).Content.ReadAsStringAsync();
+        fields["__RequestVerificationToken"] = WebUtility.HtmlDecode(PageSmokeTests.Token().Match(page).Groups[1].Value);
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new FormUrlEncodedContent(fields) };
+        if (from is not null)
+            request.Headers.Add(AddressHeader, from);
+        return await _browser.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task The_settings_page_says_where_the_browser_is_and_saves_the_rule_only_if_it_lets_the_saver_in()
+    {
+        var page = await (await GetAsync("/settings/sign-in", "203.0.113.7")).Content.ReadAsStringAsync();
+        Assert.Contains("Trusted devices", page, StringComparison.Ordinal);
+        Assert.Contains("OpenBook sees this browser at 203.0.113.7: outside the trusted networks.", page, StringComparison.Ordinal);
+        Assert.Contains("Nobody has a passkey yet.", page, StringComparison.Ordinal);
+
+        var refused = await PostAsync("/settings/sign-in", new() { ["_handler"] = "devices", ["DeviceRule"] = "Everywhere", ["TrustedNetworks"] = "" }, "203.0.113.7");
+        Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
+        Assert.Contains("this would shut you out", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        var saved = await PostAsync("/settings/sign-in", new() { ["_handler"] = "devices", ["DeviceRule"] = "OutsideTrustedNetworks", ["TrustedNetworks"] = "192.168.1.9/24\n10.0.0.5" }, "192.168.1.20");
+        Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        Assert.EndsWith("/settings/sign-in?saved=true#devices", saved.Headers.Location?.OriginalString, StringComparison.Ordinal);
+        page = await (await GetAsync("/settings/sign-in", "192.168.1.20")).Content.ReadAsStringAsync();
+        Assert.Contains("192.168.1.20: inside the trusted networks.", page, StringComparison.Ordinal);
+        Assert.Contains("192.168.1.0/24\n10.0.0.5/32", WebUtility.HtmlDecode(page), StringComparison.Ordinal);
+        Assert.Matches("value=\"OutsideTrustedNetworks\" checked", page);
+
+        // The API reads it back; choosing it stays on the page, whose guard needs a browser session.
+        var api = JsonDocument.Parse(await (await GetAsync("/api/settings/sign-in", "192.168.1.20")).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("OutsideTrustedNetworks", api.GetProperty("deviceRule").GetString());
+    }
+
+    [Fact]
+    public async Task Admins_approve_and_remove_devices_on_the_page_and_through_the_api()
+    {
+        var phone = await AddPasskeyAsync("Phone", approved: false);
+        var tablet = await AddPasskeyAsync("Tablet", approved: false);
+
+        Assert.Contains("Devices waiting for approval", await (await GetAsync("/")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Contains("2 devices wait for an admin to approve them.", await (await GetAsync("/settings/users")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var page = await (await GetAsync("/settings/sign-in")).Content.ReadAsStringAsync();
+        Assert.Contains("Approve Phone for owner", page, StringComparison.Ordinal);
+
+        var approved = await PostAsync($"/settings/sign-in/devices/{phone.UserId}/{phone.Id}/approve", []);
+        Assert.Equal("/settings/sign-in?devices=approved#devices", approved.Headers.Location?.OriginalString);
+        var again = await PostAsync($"/settings/sign-in/devices/{phone.UserId}/{phone.Id}/approve", []);
+        Assert.StartsWith("/settings/sign-in?devicesError=", again.Headers.Location?.OriginalString, StringComparison.Ordinal);
+        var removed = await PostAsync($"/settings/sign-in/devices/{phone.UserId}/{phone.Id}/remove", []);
+        Assert.Equal("/settings/sign-in?devices=removed#devices", removed.Headers.Location?.OriginalString);
+
+        var list = JsonDocument.Parse(await (await GetAsync("/api/users/passkeys")).Content.ReadAsStringAsync()).RootElement;
+        var only = Assert.Single(list.EnumerateArray());
+        Assert.Equal(("Tablet", false, "owner"), (only.GetProperty("name").GetString(), only.GetProperty("approved").GetBoolean(), only.GetProperty("username").GetString()));
+        Assert.False(only.TryGetProperty("publicKey", out _));
+        var viaApi = await _browser.PostAsync($"/api/users/{tablet.UserId}/passkeys/{tablet.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, viaApi.StatusCode);
+        Assert.True(JsonDocument.Parse(await viaApi.Content.ReadAsStringAsync()).RootElement.GetProperty("approved").GetBoolean());
+        Assert.Equal(HttpStatusCode.NoContent, (await _browser.DeleteAsync($"/api/users/{tablet.UserId}/passkeys/{tablet.Id}")).StatusCode);
+        Assert.DoesNotContain("Devices waiting for approval", await (await GetAsync("/")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Passkeys_waiting_for_an_admin_are_listed_oldest_first()
     {

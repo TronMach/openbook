@@ -29,6 +29,12 @@
   <data name=" Already entered and left out: {0}." xml:space="preserve">
     <value> Already entered and left out: {0}.</value>
   </data>
+  <data name=" · approved devices only" xml:space="preserve">
+    <value> · approved devices only</value>
+  </data>
+  <data name=" · approved devices outside the trusted networks" xml:space="preserve">
+    <value> · approved devices outside the trusted networks</value>
+  </data>
   <data name=" · single sign-on on" xml:space="preserve">
     <value> · single sign-on on</value>
   </data>
@@ -545,6 +551,12 @@
   <data name="An owner-operator's settlement made this bill: to change or void it, void the settlement on its page." xml:space="preserve">
     <value>An owner-operator's settlement made this bill: to change or void it, void the settlement on its page.</value>
   </data>
+  <data name="Any device" xml:space="preserve">
+    <value>Any device</value>
+  </data>
+  <data name="Any device on the trusted networks; elsewhere only approved devices" xml:space="preserve">
+    <value>Any device on the trusted networks; elsewhere only approved devices</value>
+  </data>
   <data name="API keys" xml:space="preserve">
     <value>API keys</value>
   </data>
@@ -571,6 +583,12 @@
   </data>
   <data name="Approve and enter the bill" xml:space="preserve">
     <value>Approve and enter the bill</value>
+  </data>
+  <data name="Approve {0} for {1}" xml:space="preserve">
+    <value>Approve {0} for {1}</value>
+  </data>
+  <data name="Approve {0} for {1}? Only if you know it's theirs: once approved it can sign in from anywhere." xml:space="preserve">
+    <value>Approve {0} for {1}? Only if you know it's theirs: once approved it can sign in from anywhere.</value>
   </data>
   <data name="Approved" xml:space="preserve">
     <value>Approved</value>
@@ -1076,6 +1094,9 @@
   <data name="Choose where each goes; it's remembered for every settlement from this carrier. Suggestions come from the words on the statement, so check them." xml:space="preserve">
     <value>Choose where each goes; it's remembered for every settlement from this carrier. Suggestions come from the words on the statement, so check them.</value>
   </data>
+  <data name="Choose where only devices an admin has approved may sign in. An approved device is a passkey (Passkeys, under each person's account) that you've approved here: anyone signing in another way from there can only add one and wait. API keys aren't affected. If nobody can get in any more, reset-password --allow-any-device on the server turns this off." xml:space="preserve">
+    <value>Choose where only devices an admin has approved may sign in. An approved device is a passkey (Passkeys, under each person's account) that you've approved here: anyone signing in another way from there can only add one and wait. API keys aren't affected. If nobody can get in any more, reset-password --allow-any-device on the server turns this off.</value>
+  </data>
   <data name="Choose…" xml:space="preserve">
     <value>Choose…</value>
   </data>
@@ -1370,6 +1391,18 @@
   <data name="Device" xml:space="preserve">
     <value>Device</value>
   </data>
+  <data name="Device approved." xml:space="preserve">
+    <value>Device approved.</value>
+  </data>
+  <data name="Device removed. Browsers signed in with it are signed out." xml:space="preserve">
+    <value>Device removed. Browsers signed in with it are signed out.</value>
+  </data>
+  <data name="Devices" xml:space="preserve">
+    <value>Devices</value>
+  </data>
+  <data name="Devices waiting for approval" xml:space="preserve">
+    <value>Devices waiting for approval</value>
+  </data>
   <data name="Difference" xml:space="preserve">
     <value>Difference</value>
   </data>
@@ -1603,6 +1636,9 @@
   </data>
   <data name="Every report" xml:space="preserve">
     <value>Every report</value>
+  </data>
+  <data name="Every visitor seems to come from the server itself, so OpenBook is behind a proxy that doesn't pass on their address. Until forwarded headers are on, everyone counts as outside: only approved devices everywhere works as meant." xml:space="preserve">
+    <value>Every visitor seems to come from the server itself, so OpenBook is behind a proxy that doesn't pass on their address. Until forwarded headers are on, everyone counts as outside: only approved devices everywhere works as meant.</value>
   </data>
   <data name="Every {0} at {1:00}:00" xml:space="preserve">
     <value>Every {0} at {1:00}:00</value>
@@ -2089,6 +2125,9 @@
   </data>
   <data name="Income, year to date" xml:space="preserve">
     <value>Income, year to date</value>
+  </data>
+  <data name="inside the trusted networks" xml:space="preserve">
+    <value>inside the trusted networks</value>
   </data>
   <data name="Interest" xml:space="preserve">
     <value>Interest</value>
@@ -2756,6 +2795,9 @@
   <data name="Nobody (each person decides)" xml:space="preserve">
     <value>Nobody (each person decides)</value>
   </data>
+  <data name="Nobody has a passkey yet." xml:space="preserve">
+    <value>Nobody has a passkey yet.</value>
+  </data>
   <data name="Nobody here yet." xml:space="preserve">
     <value>Nobody here yet.</value>
   </data>
@@ -2954,6 +2996,9 @@
   <data name="Only administrators sign in with a password or passkey here. Use single sign-on." xml:space="preserve">
     <value>Only administrators sign in with a password or passkey here. Use single sign-on.</value>
   </data>
+  <data name="Only approved devices, everywhere (best when OpenBook can be reached from the internet)" xml:space="preserve">
+    <value>Only approved devices, everywhere (best when OpenBook can be reached from the internet)</value>
+  </data>
   <data name="Only invoices, estimates, credit memos and sales receipts can be sent by text." xml:space="preserve">
     <value>Only invoices, estimates, credit memos and sales receipts can be sent by text.</value>
   </data>
@@ -3014,6 +3059,9 @@
   <data name="Open: {0}. Received: {1}. Not needed: {2}." xml:space="preserve">
     <value>Open: {0}. Received: {1}. Not needed: {2}.</value>
   </data>
+  <data name="OpenBook can't tell where this browser is, so it counts as outside the trusted networks." xml:space="preserve">
+    <value>OpenBook can't tell where this browser is, so it counts as outside the trusted networks.</value>
+  </data>
   <data name="OpenBook couldn't finish that. Go back and try again; if it was a save, check whether it went through first." xml:space="preserve">
     <value>OpenBook couldn't finish that. Go back and try again; if it was a save, check whether it went through first.</value>
   </data>
@@ -3022,6 +3070,9 @@
   </data>
   <data name="OpenBook emails a problem to the people who look after it: a background job that fails twice in a row, a scheduled backup that fails, a books check that finds something wrong. The same problem isn't sent again within a day." xml:space="preserve">
     <value>OpenBook emails a problem to the people who look after it: a background job that fails twice in a row, a scheduled backup that fails, a books check that finds something wrong. The same problem isn't sent again within a day.</value>
+  </data>
+  <data name="OpenBook sees this browser at {0}: {1}." xml:space="preserve">
+    <value>OpenBook sees this browser at {0}: {1}.</value>
   </data>
   <data name="OpenBook Server backs up every day to the Backups folder beside the company file until you change it here. That folder is on the same computer as the books, so choose S3-compatible storage instead, or have the folder copied elsewhere. To save to another folder, give the service {0} permission to write there." xml:space="preserve">
     <value>OpenBook Server backs up every day to the Backups folder beside the company file until you change it here. That folder is on the same computer as the books, so choose S3-compatible storage instead, or have the folder copied elsewhere. To save to another folder, give the service {0} permission to write there.</value>
@@ -3097,6 +3148,9 @@
   </data>
   <data name="Ours" xml:space="preserve">
     <value>Ours</value>
+  </data>
+  <data name="outside the trusted networks" xml:space="preserve">
+    <value>outside the trusted networks</value>
   </data>
   <data name="Overdue" xml:space="preserve">
     <value>Overdue</value>
@@ -3196,6 +3250,9 @@
   </data>
   <data name="Passkeys" xml:space="preserve">
     <value>Passkeys</value>
+  </data>
+  <data name="Passkeys added where only approved devices may sign in" xml:space="preserve">
+    <value>Passkeys added where only approved devices may sign in</value>
   </data>
   <data name="Passkeys can only be removed from an approved device." xml:space="preserve">
     <value>Passkeys can only be removed from an approved device.</value>
@@ -3763,6 +3820,12 @@
   </data>
   <data name="Remove {0}" xml:space="preserve">
     <value>Remove {0}</value>
+  </data>
+  <data name="Remove {0} for {1}" xml:space="preserve">
+    <value>Remove {0} for {1}</value>
+  </data>
+  <data name="Remove {0} for {1}? Browsers signed in with it are signed out." xml:space="preserve">
+    <value>Remove {0} for {1}? Browsers signed in with it are signed out.</value>
   </data>
   <data name="Removed" xml:space="preserve">
     <value>Removed</value>
@@ -4646,6 +4709,9 @@
   <data name="The notes, files and custom fields on the record itself." xml:space="preserve">
     <value>The notes, files and custom fields on the record itself.</value>
   </data>
+  <data name="The office's own networks, one to a line, such as 192.168.1.0/24 or a single address. Not this computer's 127.0.0.1, and never a whole internet provider's." xml:space="preserve">
+    <value>The office's own networks, one to a line, such as 192.168.1.0/24 or a single address. Not this computer's 127.0.0.1, and never a whole internet provider's.</value>
+  </data>
   <data name="The owner's share of the customer's other charges, in percent; blank passes none of it. Tolls are paid as a reimbursement, the rest as earnings." xml:space="preserve">
     <value>The owner's share of the customer's other charges, in percent; blank passes none of it. Tolls are paid as a reimbursement, the rest as earnings.</value>
   </data>
@@ -4943,6 +5009,12 @@
   <data name="Trucks" xml:space="preserve">
     <value>Trucks</value>
   </data>
+  <data name="Trusted devices" xml:space="preserve">
+    <value>Trusted devices</value>
+  </data>
+  <data name="Trusted networks" xml:space="preserve">
+    <value>Trusted networks</value>
+  </data>
   <data name="Try again" xml:space="preserve">
     <value>Try again</value>
   </data>
@@ -5053,6 +5125,9 @@
   </data>
   <data name="Use account numbers" xml:space="preserve">
     <value>Use account numbers</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>User</value>
   </data>
   <data name="User guide" xml:space="preserve">
     <value>User guide</value>
@@ -5327,8 +5402,11 @@
   <data name="Who enters time, their cost and bill rates, roles and weekly hours." xml:space="preserve">
     <value>Who enters time, their cost and bill rates, roles and weekly hours.</value>
   </data>
-  <data name="Who must use an authenticator code when signing in, and single sign-on with Microsoft, Google or another provider." xml:space="preserve">
-    <value>Who must use an authenticator code when signing in, and single sign-on with Microsoft, Google or another provider.</value>
+  <data name="Who may sign in" xml:space="preserve">
+    <value>Who may sign in</value>
+  </data>
+  <data name="Who must use an authenticator code when signing in, single sign-on with Microsoft, Google or another provider, and where only approved devices may sign in." xml:space="preserve">
+    <value>Who must use an authenticator code when signing in, single sign-on with Microsoft, Google or another provider, and where only approved devices may sign in.</value>
   </data>
   <data name="Who Owes You" xml:space="preserve">
     <value>Who Owes You</value>

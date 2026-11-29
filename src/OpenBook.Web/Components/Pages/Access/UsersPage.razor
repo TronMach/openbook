@@ -8,6 +8,7 @@
 @inject NavigationManager Navigation
 @inject OpenBook.Web.Hosting.Installation Install
 @inject IConfiguration Configuration
+@inject TrustedDeviceService Devices
 
 <PageTitle>Users · OpenBook</PageTitle>
 
@@ -33,6 +34,13 @@
     @if (_error is not null)
     {
         <div class="alert error" role="alert">@_error</div>
+    }
+    @if (_waitingDevices > 0)
+    {
+        <div class="alert notice" role="status">
+            @(_waitingDevices == 1 ? "A device waits for an admin to approve it." : $"{_waitingDevices} devices wait for an admin to approve them.")
+            <ActionLink Href="/settings/sign-in#devices">Approve or remove them</ActionLink>
+        </div>
     }
     @if (_sent is not null)
     {
@@ -269,6 +277,7 @@
     {
         _users = await UserService.ListAsync();
         _sets = await PermissionSets.ListAsync();
+        _waitingDevices = await Devices.CountWaitingAsync();
         // Waiting ones first, then the last 30 days of the rest.
         var now = Clock.UtcNow;
         _invites = (await Invites.ListAsync()).Where(i => i.Status == InviteStatus.Pending || i.CreatedAt >= now.AddDays(-30))
@@ -276,6 +285,7 @@
     }
 
     private IReadOnlyList<UserInvite> _invites = [];
+    private int _waitingDevices;
     private IReadOnlyList<PermissionSet> _sets = [];
     private SentInvite? _sent;
 

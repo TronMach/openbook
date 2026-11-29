@@ -78,7 +78,8 @@ public static partial class PasskeyEndpoints
         }).AllowAnonymous();
 
         // Fields: token, password, name, clientData, authenticatorData, publicKey, algorithm.
-        app.MapPost("/account/passkeys/add", async (IFormCollection form, HttpContext http, PasskeyService passkeys, TrustedDeviceService devices, PasskeyChallenges challenges, CancellationToken ct) =>
+        app.MapPost("/account/passkeys/add", async (IFormCollection form, HttpContext http, PasskeyService passkeys, TrustedDeviceService devices, PasskeyChallenges challenges,
+            Diagnostics.AdminAlerts alerts, OpenBook.Application.IClock clock, CancellationToken ct) =>
         {
             var (origin, site) = Here(http.Request);
             var user = http.User.GetUserId();
@@ -89,13 +90,42 @@ public static partial class PasskeyEndpoints
                 // Where an approved device is needed and this session isn't on one, an admin approves the new passkey first.
                 var session = http.User.GetSessionId();
                 var approved = session is { } id && await devices.ApprovesOwnPasskeysAsync(id, http.Connection.RemoteIpAddress, ct);
-                await passkeys.AddAsync(user, form["password"].ToString(), form["name"], new NewPasskey(form["clientData"], form["authenticatorData"], form["publicKey"], algorithm),
+                var added = await passkeys.AddAsync(user, form["password"].ToString(), form["name"], new NewPasskey(form["clientData"], form["authenticatorData"], form["publicKey"], algorithm),
                     challenge, origin, site, approved, session, ct);
+                if (!approved)
+                    alerts.Raise($"device:{added.Id}", "OpenBook: a device waits for your approval", WaitingAlert(http, added), clock.UtcNow);
                 return Results.LocalRedirect(approved ? "/account/passkeys?done=added" : "/account/passkeys?done=waiting");
             }
             catch (DomainException ex)
             {
                 return Results.LocalRedirect($"/account/passkeys?error={Uri.EscapeDataString(ex.Message)}");
+            }
+        }).RequireAuthorization();
+
+        // An admin approves or removes someone's device (Settings > Sign-in > Trusted devices).
+        app.MapPost("/settings/sign-in/devices/{userId:guid}/{id:guid}/approve", async (Guid userId, Guid id, IFormCollection _, TrustedDeviceService devices, CancellationToken ct) =>
+        {
+            try
+            {
+                await devices.ApproveAsync(userId, id, ct);
+                return Results.LocalRedirect("/settings/sign-in?devices=approved#devices");
+            }
+            catch (DomainException ex)
+            {
+                return Results.LocalRedirect($"/settings/sign-in?devicesError={Uri.EscapeDataString(ex.Message)}#devices");
+            }
+        }).RequireAuthorization();
+
+        app.MapPost("/settings/sign-in/devices/{userId:guid}/{id:guid}/remove", async (Guid userId, Guid id, IFormCollection _, HttpContext http, PasskeyService passkeys, CancellationToken ct) =>
+        {
+            try
+            {
+                await passkeys.RemoveAsync(userId, id, http.User.GetSessionId(), ct);
+                return Results.LocalRedirect("/settings/sign-in?devices=removed#devices");
+            }
+            catch (DomainException ex)
+            {
+                return Results.LocalRedirect($"/settings/sign-in?devicesError={Uri.EscapeDataString(ex.Message)}#devices");
             }
         }).RequireAuthorization();
 
@@ -113,6 +143,17 @@ public static partial class PasskeyEndpoints
         }).RequireAuthorization();
         return app;
     }
+
+    // What the admins are told: enough to recognise the device (or not), nothing that signs anyone in.
+    private static string WaitingAlert(HttpContext http, Domain.Companies.UserPasskey passkey) => $"""
+        {http.User.Identity?.Name} added a passkey, "{passkey.Name}", that waits for an admin to approve it.
+
+        It works at: {passkey.Site}
+        Browser: {UserAgents.Describe(http.Request.Headers.UserAgent) ?? "not known"}
+        Address: {http.Connection.RemoteIpAddress?.ToString() ?? "not known"}
+
+        Approve it in OpenBook under Settings > Sign-in > Trusted devices only if you know it's theirs. If it isn't, remove it there and reset their password: someone else knows it.
+        """;
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Passkey accepted for {Username} from {Address}")]
     private static partial void LogAccepted(ILogger logger, string username, System.Net.IPAddress? address);

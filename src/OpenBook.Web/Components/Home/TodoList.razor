@@ -99,6 +99,9 @@
         }
 
         Add(bills.Count(b => b.Approval == OpenBook.Domain.Purchases.BillApproval.Pending), L["Bills waiting for approval"], "/purchases/approvals");
+        if (User.CanReach("/settings/sign-in"))
+            Add(await Get<TrustedDeviceService>().CountWaitingAsync(), L["Devices waiting for approval"], "/settings/sign-in#devices",
+                L["Passkeys added where only approved devices may sign in"], urgent: true);
         Add((await Get<OpenBook.Application.Reporting.ReportSubscriptionService>().ListAsync()).Count(r => r.IsActive && r.LastRunFailed),
             L["Scheduled reports that failed"], "/reports/schedules", urgent: true);
         Add(await Get<ISalesStore>().CountFailedScheduledEmailsAsync(default),

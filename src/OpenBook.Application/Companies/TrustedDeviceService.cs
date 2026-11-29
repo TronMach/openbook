@@ -86,14 +86,21 @@ public sealed class TrustedDeviceService(ICompanyStore store, IClock clock, ICur
     }
 
     /// <summary>Every passkey waiting for an admin, with whose it is, oldest first.</summary>
-    public async Task<IReadOnlyList<(User Owner, UserPasskey Passkey)>> WaitingAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<(User Owner, UserPasskey Passkey)>> WaitingAsync(CancellationToken ct = default) =>
+        [.. (await DevicesAsync(ct)).Where(d => !d.Passkey.IsApproved)];
+
+    /// <summary>How many passkeys wait for an admin (the home page's to-do list).</summary>
+    public async Task<int> CountWaitingAsync(CancellationToken ct = default) =>
+        (await store.ListAllPasskeysAsync(ct)).Count(p => !p.IsApproved);
+
+    /// <summary>Every user's passkeys with whose they are: those waiting first, then by user and when they were added.</summary>
+    public async Task<IReadOnlyList<(User Owner, UserPasskey Passkey)>> DevicesAsync(CancellationToken ct = default)
     {
-        var waiting = new List<(User, UserPasskey)>();
-        foreach (var user in await store.ListUsersAsync(ct))
-            foreach (var passkey in await store.ListPasskeysAsync(user.Id, ct))
-                if (!passkey.IsApproved)
-                    waiting.Add((user, passkey));
-        return [.. waiting.OrderBy(w => w.Item2.CreatedAt)];
+        var users = (await store.ListUsersAsync(ct)).ToDictionary(u => u.Id);
+        return [.. (await store.ListAllPasskeysAsync(ct))
+            .Where(p => users.ContainsKey(p.UserId))
+            .Select(p => (Owner: users[p.UserId], Passkey: p))
+            .OrderBy(d => d.Passkey.IsApproved).ThenBy(d => d.Owner.Username, StringComparer.Ordinal).ThenBy(d => d.Passkey.CreatedAt)];
     }
 
     /// <summary>

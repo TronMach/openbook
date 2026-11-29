@@ -86,6 +86,9 @@ internal sealed class EfCompanyStore(OpenBookDbContext db) : ICompanyStore
     public async Task<IReadOnlyList<UserPasskey>> ListPasskeysAsync(Guid userId, CancellationToken ct) =>
         await db.UserPasskeys.Where(p => p.UserId == userId).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<UserPasskey>> ListAllPasskeysAsync(CancellationToken ct) =>
+        await db.UserPasskeys.AsNoTracking().ToListAsync(ct);
+
     public Task<UserPasskey?> FindPasskeyAsync(string credentialId, CancellationToken ct) => db.UserPasskeys.SingleOrDefaultAsync(p => p.CredentialId == credentialId, ct);
 
     public void Add(UserPasskey passkey) => db.UserPasskeys.Add(passkey);
