@@ -113,6 +113,10 @@ if (!isConsoleCommand && installation.IsWindowsServer)
     }
 }
 
+// The port for customers' links and payment webhooks, beside the ordinary one (PublicPort).
+if (!isConsoleCommand && !installation.IsDesktop && !installation.IsWindowsServer)
+    OpenBook.Web.Security.PublicPort.Listen(builder);
+
 // Add services to the container.
 builder.Services.AddLocalization(o => o.ResourcesPath = "Resources");
 // A static form's list may be long: the batch change of products and services posts every ticked item (1,024 by default).
@@ -150,6 +154,10 @@ builder.Services.AddHttpClient(OpenBook.Web.Hosting.UpdateService.HttpClientName
     c.Timeout = TimeSpan.FromMinutes(15);
     c.DefaultRequestHeaders.UserAgent.ParseAdd($"OpenBook/{OpenBook.Web.Hosting.UpdateService.CurrentVersion}");
 });
+// The connection check opens the address in customers' links, which is typed in: public addresses only, unless allowed.
+builder.Services.AddSingleton<OpenBook.Web.Hosting.ConnectionCheck>();
+builder.Services.AddHttpClient(OpenBook.Web.Hosting.ConnectionCheck.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(sp => OpenBook.Infrastructure.Net.PublicNetwork.Handler(sp.GetRequiredService<OpenBook.Infrastructure.Net.OutboundPolicy>()));
 builder.Services.AddSingleton<OpenBook.Web.Diagnostics.AdminAlerts>();
 if (!isConsoleCommand)
     builder.Services.AddHostedService<OpenBook.Web.Diagnostics.AdminAlertSender>();
@@ -224,16 +232,20 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 app.UseMiddleware<SecurityHeadersMiddleware>();
+// The public port answers customers' pages only, before anything else looks at the request.
+app.UseMiddleware<OpenBook.Web.Security.PublicPort.Gate>();
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseMiddleware<OpenBook.Web.Diagnostics.ApiErrorMiddleware>();
 app.UseMiddleware<OpenBook.Web.Diagnostics.NotFoundMiddleware>();
-app.UseHttpsRedirection();
+// The tunnel or proxy in front of the public port gives customers HTTPS; a redirect there would go to the ordinary port.
+app.UseWhen(http => !http.CameInOnPublicPort(), branch => branch.UseHttpsRedirection());
 // Before anything reads the request: sign-in and anonymous links are limited per address (RateLimits).
 app.UseRateLimiter();
 app.UseRequestLocalization(OpenBook.Web.Localization.AppCulture.Options());
 
 app.UseMiddleware<SetupGateMiddleware>();
-app.UseAuthentication();
+// Nobody is signed in on the public port, whatever cookie the browser sends.
+app.UseWhen(http => !http.CameInOnPublicPort(), branch => branch.UseAuthentication());
 app.UseAuthorization();
 app.UseMiddleware<AccessMiddleware>();
 // API writes with an Idempotency-Key answer a repeat with the first response (after access is decided).
@@ -401,6 +413,7 @@ app.MapPrintEndpoints();
 app.MapEmailEndpoints();
 app.MapTextEndpoints();
 app.MapPortabilityEndpoints();
+app.MapConnectionEndpoints();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

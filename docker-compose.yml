@@ -1,7 +1,8 @@
 # OpenBook with PostgreSQL, for several users on a server:  docker compose up -d   then open http://localhost:8080
 # Change both change-me passwords below to one of your own first: OpenBook won't start with the sample one.
 # The first start logs a setup code (docker compose logs openbook) that /setup asks for. Put a TLS reverse proxy (Caddy, nginx, Traefik) in front for anything beyond a LAN;
-# ASPNETCORE_FORWARDEDHEADERS_ENABLED makes the app trust its X-Forwarded-* headers.
+# ASPNETCORE_FORWARDEDHEADERS_ENABLED makes the app trust its X-Forwarded-* headers. To reach it from outside the office
+# without opening a port, see the tailscale and cloudflare services at the end and docs/admin/remote-access.md.
 services:
   db:
     image: postgres:17
@@ -31,9 +32,48 @@ services:
     environment:
       ConnectionStrings__OpenBook: "Host=db;Database=openbook;Username=openbook;Password=change-me"
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      # The public port answers customers' links and payment webhooks only, for the cloudflare service below. It isn't
+      # published on this computer: only containers in this file reach it.
+      OpenBook__PublicPort: "8081"
+      # With either service below, believe forwarded addresses from this file's network only: its subnet is under
+      # IPAM > Config in "docker network inspect openbook_default" (docs/admin/remote-access.md).
+      # OpenBook__TrustedProxies: "172.18.0.0/16"
     volumes:
       - app-data:/data
+
+  # Optional: your own people reach OpenBook over your tailnet at https://openbook.<your tailnet>.ts.net, with no port
+  # open to the internet.   docker compose --profile tailscale up -d   with TS_AUTHKEY in a .env file beside this one.
+  # The tailnet needs MagicDNS and HTTPS certificates turned on (Tailscale's admin console, DNS).
+  tailscale:
+    image: tailscale/tailscale:latest
+    profiles: ["tailscale"]
+    restart: unless-stopped
+    hostname: openbook
+    depends_on:
+      - openbook
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: openbook
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./compose/tailscale:/config:ro
+
+  # Optional: customers' links and payment webhooks through a Cloudflare Tunnel to the public port, with no port open.
+  #   docker compose --profile cloudflare up -d   with CLOUDFLARE_TUNNEL_TOKEN in a .env file beside this one, and in
+  # the tunnel's settings a public hostname whose service is http://openbook:8081 (never 8080, which signs people in).
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["cloudflare"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    depends_on:
+      - openbook
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
 
 volumes:
   db-data:
   app-data:
+  tailscale-state:

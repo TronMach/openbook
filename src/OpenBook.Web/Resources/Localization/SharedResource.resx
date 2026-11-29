@@ -425,6 +425,9 @@
   <data name="Address for other computers" xml:space="preserve">
     <value>Address for other computers</value>
   </data>
+  <data name="Address in customers' links" xml:space="preserve">
+    <value>Address in customers' links</value>
+  </data>
   <data name="Adds the accounts settlements usually need that your chart doesn't have yet: freight revenue, fuel surcharge, fuel, tolls, truck rent, the carrier's reserves and so on. Nothing you have is changed." xml:space="preserve">
     <value>Adds the accounts settlements usually need that your chart doesn't have yet: freight revenue, fuel surcharge, fuel, tolls, truck rent, the carrier's reserves and so on. Nothing you have is changed.</value>
   </data>
@@ -557,6 +560,9 @@
   <data name="Any device on the trusted networks; elsewhere only approved devices" xml:space="preserve">
     <value>Any device on the trusted networks; elsewhere only approved devices</value>
   </data>
+  <data name="any device, from anywhere OpenBook can be reached" xml:space="preserve">
+    <value>any device, from anywhere OpenBook can be reached</value>
+  </data>
   <data name="API keys" xml:space="preserve">
     <value>API keys</value>
   </data>
@@ -595,6 +601,9 @@
   </data>
   <data name="Approved" xml:space="preserve">
     <value>Approved</value>
+  </data>
+  <data name="approved devices only, except on the trusted networks" xml:space="preserve">
+    <value>approved devices only, except on the trusted networks</value>
   </data>
   <data name="Area" xml:space="preserve">
     <value>Area</value>
@@ -745,6 +754,12 @@
   </data>
   <data name="Before you count, record each receipt in the box as spending from it. Anything spent and not recorded shows up as cash short when you count." xml:space="preserve">
     <value>Before you count, record each receipt in the box as spending from it. Anything spent and not recorded shows up as cash short when you count.</value>
+  </data>
+  <data name="believed from anyone who can reach the port: set OpenBook:TrustedProxies to your proxy" xml:space="preserve">
+    <value>believed from anyone who can reach the port: set OpenBook:TrustedProxies to your proxy</value>
+  </data>
+  <data name="believed from {0} only" xml:space="preserve">
+    <value>believed from {0} only</value>
   </data>
   <data name="Biggest expenses, year to date" xml:space="preserve">
     <value>Biggest expenses, year to date</value>
@@ -1046,6 +1061,9 @@
   <data name="Check or expense" xml:space="preserve">
     <value>Check or expense</value>
   </data>
+  <data name="Check the address" xml:space="preserve">
+    <value>Check the address</value>
+  </data>
   <data name="check the books against a bank statement" xml:space="preserve">
     <value>check the books against a bank statement</value>
   </data>
@@ -1057,6 +1075,9 @@
   </data>
   <data name="Checked against the statement by {0} on {1}." xml:space="preserve">
     <value>Checked against the statement by {0} on {1}.</value>
+  </data>
+  <data name="Checked {0}, in {1} ms." xml:space="preserve">
+    <value>Checked {0}, in {1} ms.</value>
   </data>
   <data name="Checked. Changing a line asks for it to be checked again." xml:space="preserve">
     <value>Checked. Changing a line asks for it to be checked again.</value>
@@ -1847,6 +1868,9 @@
   <data name="Forgot your password? On the computer running OpenBook, run it with reset-password to set a new one." xml:space="preserve">
     <value>Forgot your password? On the computer running OpenBook, run it with reset-password to set a new one.</value>
   </data>
+  <data name="Forwarded client addresses" xml:space="preserve">
+    <value>Forwarded client addresses</value>
+  </data>
   <data name="Forwarded client addresses are believed from anyone who can reach OpenBook's port (forwarded headers are on, with no OpenBook:TrustedProxies). That's safe only while nothing but your proxy can reach it: list the proxy there." xml:space="preserve">
     <value>Forwarded client addresses are believed from anyone who can reach OpenBook's port (forwarded headers are on, with no OpenBook:TrustedProxies). That's safe only while nothing but your proxy can reach it: list the proxy there.</value>
   </data>
@@ -2179,6 +2203,9 @@
   </data>
   <data name="It didn't go through" xml:space="preserve">
     <value>It didn't go through</value>
+  </data>
+  <data name="It isn't HTTPS: browsers will call it not secure, and online payments and passkeys need HTTPS. Let the tunnel or proxy in front give it a certificate." xml:space="preserve">
+    <value>It isn't HTTPS: browsers will call it not secure, and online payments and passkeys need HTTPS. Let the tunnel or proxy in front give it a certificate.</value>
   </data>
   <data name="It needs columns for the date, the truck's unit number (or plate or tag) and the amount; gallons, location and a reference are kept when it has them." xml:space="preserve">
     <value>It needs columns for the date, the truck's unit number (or plate or tag) and the amount; gallons, location and a reference are kept when it has them.</value>
@@ -2828,6 +2855,9 @@
   <data name="None yet" xml:space="preserve">
     <value>None yet</value>
   </data>
+  <data name="none: customers' links and payment webhooks use the ordinary port" xml:space="preserve">
+    <value>none: customers' links and payment webhooks use the ordinary port</value>
+  </data>
   <data name="None: everyone has one of the four roles" xml:space="preserve">
     <value>None: everyone has one of the four roles</value>
   </data>
@@ -2842,6 +2872,9 @@
   </data>
   <data name="Not allowed" xml:space="preserve">
     <value>Not allowed</value>
+  </data>
+  <data name="not believed: OpenBook goes by the address that connects to it" xml:space="preserve">
+    <value>not believed: OpenBook goes by the address that connects to it</value>
   </data>
   <data name="Not billable" xml:space="preserve">
     <value>Not billable</value>
@@ -2867,6 +2900,9 @@
   <data name="Not refunded" xml:space="preserve">
     <value>Not refunded</value>
   </data>
+  <data name="not set" xml:space="preserve">
+    <value>not set</value>
+  </data>
   <data name="Not set up" xml:space="preserve">
     <value>Not set up</value>
   </data>
@@ -2890,6 +2926,9 @@
   </data>
   <data name="Notes" xml:space="preserve">
     <value>Notes</value>
+  </data>
+  <data name="Nothing answered at {0} ({1}). Check that the tunnel or proxy is running and points at OpenBook." xml:space="preserve">
+    <value>Nothing answered at {0} ({1}). Check that the tunnel or proxy is running and points at OpenBook.</value>
   </data>
   <data name="Nothing changed." xml:space="preserve">
     <value>Nothing changed.</value>
@@ -3001,6 +3040,9 @@
   </data>
   <data name="Only administrators sign in with a password or passkey here. Use single sign-on." xml:space="preserve">
     <value>Only administrators sign in with a password or passkey here. Use single sign-on.</value>
+  </data>
+  <data name="only approved devices, everywhere" xml:space="preserve">
+    <value>only approved devices, everywhere</value>
   </data>
   <data name="Only approved devices, everywhere (best when OpenBook can be reached from the internet)" xml:space="preserve">
     <value>Only approved devices, everywhere (best when OpenBook can be reached from the internet)</value>
@@ -3491,6 +3533,9 @@
   <data name="Provider" xml:space="preserve">
     <value>Provider</value>
   </data>
+  <data name="Public port" xml:space="preserve">
+    <value>Public port</value>
+  </data>
   <data name="Purchase order" xml:space="preserve">
     <value>Purchase order</value>
   </data>
@@ -3571,6 +3616,9 @@
   </data>
   <data name="Ratios" xml:space="preserve">
     <value>Ratios</value>
+  </data>
+  <data name="Reaching OpenBook from outside" xml:space="preserve">
+    <value>Reaching OpenBook from outside</value>
   </data>
   <data name="Read a statement" xml:space="preserve">
     <value>Read a statement</value>
@@ -4373,6 +4421,9 @@
   <data name="so invoices and statements can be sent from OpenBook" xml:space="preserve">
     <value>so invoices and statements can be sent from OpenBook</value>
   </data>
+  <data name="Something answered at {0}, but not this OpenBook ({1}). Check where the tunnel or proxy points." xml:space="preserve">
+    <value>Something answered at {0}, but not this OpenBook ({1}). Check where the tunnel or proxy points.</value>
+  </data>
   <data name="Something went wrong" xml:space="preserve">
     <value>Something went wrong</value>
   </data>
@@ -4664,6 +4715,9 @@
   <data name="The check file some banks want before they'll cash your checks." xml:space="preserve">
     <value>The check file some banks want before they'll cash your checks.</value>
   </data>
+  <data name="The check opens the address in customers' links from this server, the way a customer's browser would, and says whether it came back to this OpenBook and by which port. How to set this up is in the remote access guide (docs/admin/remote-access.md)." xml:space="preserve">
+    <value>The check opens the address in customers' links from this server, the way a customer's browser would, and says whether it came back to this OpenBook and by which port. How to set this up is in the remote access guide (docs/admin/remote-access.md).</value>
+  </data>
   <data name="The code's account" xml:space="preserve">
     <value>The code's account</value>
   </data>
@@ -4681,6 +4735,9 @@
   </data>
   <data name="The guide isn't installed with this copy of OpenBook. You can read it online:" xml:space="preserve">
     <value>The guide isn't installed with this copy of OpenBook. You can read it online:</value>
+  </data>
+  <data name="The HTTPS certificate at {0} wasn't accepted ({1}). Customers' browsers would warn them too." xml:space="preserve">
+    <value>The HTTPS certificate at {0} wasn't accepted ({1}). Customers' browsers would warn them too.</value>
   </data>
   <data name="The journal entries, with the memos written when they were posted: posted entries never change." xml:space="preserve">
     <value>The journal entries, with the memos written when they were posted: posted entries never change.</value>
@@ -4711,6 +4768,9 @@
   </data>
   <data name="The name (lists and reports show a placeholder, such as Erased vendor 4F2A91), company, email, phone, address, account number, notes, tax ID and bank account." xml:space="preserve">
     <value>The name (lists and reports show a placeholder, such as Erased vendor 4F2A91), company, email, phone, address, account number, notes, tax ID and bank account.</value>
+  </data>
+  <data name="The name in {0} isn't found. Check its spelling, and that its DNS record has been made." xml:space="preserve">
+    <value>The name in {0} isn't found. Check its spelling, and that its DNS record has been made.</value>
   </data>
   <data name="The notes, files and custom fields on the record itself." xml:space="preserve">
     <value>The notes, files and custom fields on the record itself.</value>
@@ -4816,6 +4876,9 @@
   </data>
   <data name="There {0} h {1} min" xml:space="preserve">
     <value>There {0} h {1} min</value>
+  </data>
+  <data name="There's no address for customers' links yet: set one under Settings → Email (Address customers open OpenBook at) or Settings → Online payments (Public address of OpenBook)." xml:space="preserve">
+    <value>There's no address for customers' links yet: set one under Settings → Email (Address customers open OpenBook at) or Settings → Online payments (Public address of OpenBook).</value>
   </data>
   <data name="There's no bank account to write a check from yet." xml:space="preserve">
     <value>There's no bank account to write a check from yet.</value>
@@ -5633,6 +5696,9 @@
   <data name="{0} couldn't take the change and were left as they were." xml:space="preserve">
     <value>{0} couldn't take the change and were left as they were.</value>
   </data>
+  <data name="{0} didn't answer within 15 seconds." xml:space="preserve">
+    <value>{0} didn't answer within 15 seconds.</value>
+  </data>
   <data name="{0} due within a week" xml:space="preserve">
     <value>{0} due within a week</value>
   </data>
@@ -5656,6 +5722,12 @@
   </data>
   <data name="{0} is held back on this estimate's invoices." xml:space="preserve">
     <value>{0} is held back on this estimate's invoices.</value>
+  </data>
+  <data name="{0} is on a private or local network, so customers elsewhere can't open it. That's right for an address only your own people use over a VPN; customers' links need an address that a tunnel or proxy gives the public port." xml:space="preserve">
+    <value>{0} is on a private or local network, so customers elsewhere can't open it. That's right for an address only your own people use over a VPN; customers' links need an address that a tunnel or proxy gives the public port.</value>
+  </data>
+  <data name="{0} isn't a web address OpenBook can open: it should look like https://books.example.com." xml:space="preserve">
+    <value>{0} isn't a web address OpenBook can open: it should look like https://books.example.com.</value>
   </data>
   <data name="{0} item(s) changed." xml:space="preserve">
     <value>{0} item(s) changed.</value>
@@ -5702,8 +5774,17 @@
   <data name="{0} rates" xml:space="preserve">
     <value>{0} rates</value>
   </data>
+  <data name="{0} reaches OpenBook's public port: customers' links and payment webhooks work there, and nothing else answers." xml:space="preserve">
+    <value>{0} reaches OpenBook's public port: customers' links and payment webhooks work there, and nothing else answers.</value>
+  </data>
+  <data name="{0} reaches the whole of OpenBook, sign-in included. If your own people reach OpenBook over a private network, point the tunnel or proxy at the public port instead, so only customers' pages face the internet." xml:space="preserve">
+    <value>{0} reaches the whole of OpenBook, sign-in included. If your own people reach OpenBook over a private network, point the tunnel or proxy at the public port instead, so only customers' pages face the internet.</value>
+  </data>
   <data name="{0} rules" xml:space="preserve">
     <value>{0} rules</value>
+  </data>
+  <data name="{0} sends browsers on to {1}. Use that address instead, or point the tunnel or proxy straight at OpenBook." xml:space="preserve">
+    <value>{0} sends browsers on to {1}. Use that address instead, or point the tunnel or proxy straight at OpenBook.</value>
   </data>
   <data name="{0} sets" xml:space="preserve">
     <value>{0} sets</value>
@@ -5737,6 +5818,12 @@
   </data>
   <data name="{0} · year starts in {1} · {2} menu" xml:space="preserve">
     <value>{0} · year starts in {1} · {2} menu</value>
+  </data>
+  <data name="{0}, but OpenBook isn't listening on it: Kestrel:Endpoints in the settings needs an address on that port" xml:space="preserve">
+    <value>{0}, but OpenBook isn't listening on it: Kestrel:Endpoints in the settings needs an address on that port</value>
+  </data>
+  <data name="{0}: customers' pages and payment webhooks only" xml:space="preserve">
+    <value>{0}: customers' pages and payment webhooks only</value>
   </data>
   <data name="{0}: no tax agency set up there. Check whether to register." xml:space="preserve">
     <value>{0}: no tax agency set up there. Check whether to register.</value>
