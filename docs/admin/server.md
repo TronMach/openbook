@@ -51,6 +51,24 @@ with `map $http_upgrade $connection_upgrade { default upgrade; '' close; }` in t
 
 Once it's on HTTPS, use the public address wherever OpenBook asks for one: **Settings → Online payments → Public address of OpenBook** (customer portal links and Stripe's return pages) and the redirect address shown on **Settings → Sign-in** for single sign-on.
 
+## Reaching OpenBook from the internet
+
+HTTPS keeps what's sent private, but on its own it lets anyone who learns a password in, from anywhere. Before people sign in from outside the office, decide who may, and from which devices. The safest way leaves no port open at all; the rest of this section makes a server that does face the internet hold up.
+
+**1. Prefer a private network.** With a VPN such as WireGuard, Tailscale or its self-hosted coordination server Headscale, OpenBook stays off the internet: only devices you've added to the private network can reach it at all. Tailscale's `tailscale serve` also gives the server an HTTPS address with a real certificate, which passkeys need. A step-by-step guide for each of these is planned. Customers' links (portal, payment and document links, donation pages) and the payment providers' webhooks (`/hooks/stripe`, `/hooks/paypal`, `/hooks/square`) need to be reachable by people and services that aren't on your network, so if you use them, something has to stay public; until OpenBook can answer those paths on a port of their own, keep using the HTTPS proxy above for them.
+
+**2. Believe forwarded addresses only from your proxy.** OpenBook goes by the client's address for its rate limits, the trusted devices rule and API keys' address lists, so it must not believe an address anyone can make up. Set `OpenBook__TrustedProxies` to the address your proxy connects from: `127.0.0.1` for a proxy on the same computer outside Docker; with the compose file, the Docker network's gateway, which `docker network inspect <folder>_default` shows under `Gateway` (Compose names the network after the compose file's folder, so usually `openbook_default`) (for example `172.18.0.1`), or the network's subnet (`172.18.0.0/16`) when the proxy runs in the compose file too. Forwarded headers are then believed from those addresses only, even with `ASPNETCORE_FORWARDEDHEADERS_ENABLED` on, and someone reaching the port directly can't claim to be in the office. **Settings → Sign-in and two-factor → Trusted devices** shows the address OpenBook sees for your browser: through the proxy it should be your own, not the proxy's, and the page warns while forwarded addresses are believed from anyone.
+
+**3. Let only approved devices in.** Under **Settings → Sign-in and two-factor → Trusted devices**, choose **Only approved devices, everywhere** (or, for a server people also reach in the office, approved devices outside the office's networks only). An approved device is a passkey an administrator has approved. Anyone signing in another way can only add a passkey on that device and wait for an administrator to approve it, which the home page's to-do list and an email to the administrators announce. A stolen password is then not enough from a device of the thief's. Before choosing it:
+
+- Pick one address for OpenBook and use it everywhere, in the office too (point the name at the server on the office network's DNS). A passkey works only at the address it was made at, so one made at `openbook.local` won't sign in at `books.example.com`.
+- Add and approve your own passkey first, and sign in with it: OpenBook won't let you choose a setting that would shut you out, and with approved devices needed everywhere it won't remove the last administrator's last approved passkey.
+- If every administrator loses their devices, run `reset-password --allow-any-device` on the server (see [Other tasks](#other-tasks)): it resets the password and lets any device in again.
+
+**4. Hold API keys to where they're used.** Keys aren't held to the device rule, since programs have no passkeys. Give each key an expiry, the fewest areas that work, and an address list (**Only from these addresses**) naming where the program using it connects from; anywhere else it's refused, even if it's copied. The trusted devices section lists keys without a list that were used from outside the office lately.
+
+**5. The rest of the basics:** set `AllowedHosts` to the server's name, require two-factor sign-in at least for administrators and accountants (a passkey counts as two factors), keep the rate limits on, and never forward port 8080 from the router.
+
 ## Data Protection keys
 
 OpenBook encrypts with ASP.NET Data Protection keys kept in `/data/keys` (the `OpenBook:DataProtectionKeys` setting; the image sets it). They protect:
@@ -139,7 +157,7 @@ Nothing is changed when a check fails; the message says what differed. `move.tar
 
 ## Other tasks
 
-- **A forgotten password**: `docker compose exec openbook dotnet OpenBook.Web.dll reset-password <username>` (add `--restore-admin` when nobody can administer the company any more, `--clear-two-factor` for a lost phone).
+- **A forgotten password**: `docker compose exec openbook dotnet OpenBook.Web.dll reset-password <username>` (add `--restore-admin` when nobody can administer the company any more, `--clear-two-factor` for a lost phone, `--allow-any-device` when only approved devices may sign in and nobody has one left).
 - **Updating OpenBook**: take a backup, get the new source, then `docker compose build --pull` and `docker compose up -d`. New database changes are applied when OpenBook starts.
 - **Logs**: one file per day in `/data/logs`; **Settings → System** shows background jobs and recent problems, and **Download support file** there zips the last seven days of logs with addresses, usernames, passwords, keys and tokens taken out, for a bug report.
 - **Checking the audit trail**: `docker compose exec openbook dotnet OpenBook.Web.dll verify-audit` works out every audit record's fingerprint again (it reads only, so OpenBook keeps running). Each day the log records where the chain has reached (`Audit chain at position …`), and the accountant's package records it too; `verify-audit --fingerprint 1234:<first 16 or more characters>` checks that a fingerprint noted then is still the same, which shows a rewrite of the audit trail by someone with access to the database. For a SQLite company, `--against <backup file>` compares with a backup instead. Exit code 3 means the chain is broken or differs.

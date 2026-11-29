@@ -95,6 +95,8 @@ These need HTTPS, or work only in a browser on the server itself at `localhost`:
 
   Put the certificate in the folder, so only the service can read it, and restart the service. Change the Start menu shortcut's address by hand.
 
+**People working away from the office.** Don't forward the port from the router. Give them a VPN to the office (Tailscale, WireGuard or your router's own), and consider letting only approved devices sign in from outside: **Settings → Sign-in and two-factor → Trusted devices**, with the office's network (such as `192.168.1.0/24`) as a trusted network. In the office anyone signs in as before; from elsewhere only a passkey an administrator has approved gets in. Passkeys need HTTPS, and work only at the address they were made at, so use one name for the server everywhere. More in the server guide's [Reaching OpenBook from the internet](server.md#reaching-openbook-from-the-internet). If nobody can sign in any more, `reset-password --allow-any-device` (under Commands) lets any device in again.
+
 ## Settings
 
 `C:\ProgramData\OpenBook\settings.json`, opened as an administrator (Notepad → **Run as administrator**). Any OpenBook setting can go in it, as JSON (`"OpenBook": { "Alerts": { "To": "…" } }`; the list is in [the server guide](server.md#settings-worth-knowing)). Restart the service afterwards: **Services → OpenBook Server → Restart**, or `net stop OpenBook` and `net start OpenBook`.
@@ -108,7 +110,7 @@ The database, backup and key folder settings are ignored: they're always in `C:\
 
 From a command prompt opened with **Run as administrator**, in `C:\Program Files\OpenBook Server`. Those marked * need the service stopped first (`net stop OpenBook`, then `net start OpenBook`), and refuse otherwise.
 
-- `OpenBook.Web.exe reset-password <username>`: a forgotten password (`--clear-two-factor`, `--restore-admin`).
+- `OpenBook.Web.exe reset-password <username>`: a forgotten password (`--clear-two-factor`, `--restore-admin`, `--allow-any-device`).
 - `OpenBook.Web.exe verify-audit`: checks that the audit trail is as it was written.
 - `OpenBook.Web.exe restore-backup <file>`\*: a backup too large for the Backup page.
 - `OpenBook.Web.exe bring-desktop-company [--from <file>] [--keys <folder>]`\*: brings a company from OpenBook Desktop into a server that has none yet. The defaults are the person's own `Documents\OpenBook\openbook.db` and `%LOCALAPPDATA%\OpenBook\keys`; give both for another person's, or for copies from another computer. An encrypted file's key goes in `settings.json` first (`"OpenBook": { "EncryptionKey": "…" }`).
