@@ -1067,6 +1067,9 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(s => s.SsoClientId).HasMaxLength(200);
             b.Property(s => s.ProtectedSsoClientSecret).HasMaxLength(2000);
             b.Property(s => s.SsoButtonLabel).HasMaxLength(60);
+            b.Property(s => s.DeviceRule).HasConversion<string>().HasMaxLength(30);
+            b.Property(s => s.TrustedNetworks).HasMaxLength(NetworkList.MaxLength);
+            b.Ignore(s => s.TrustedNetworkList);
             b.Ignore(s => s.Authority);
             b.Ignore(s => s.ButtonText);
             b.Ignore(s => s.IsSsoReady);
@@ -1090,6 +1093,8 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasIndex(p => p.CredentialId).IsUnique();
             b.Property(p => p.Name).HasMaxLength(60);
             b.Property(p => p.Site).HasMaxLength(255);
+            b.Property(p => p.ApprovedBy).HasMaxLength(100);
+            b.Ignore(p => p.IsApproved);
             b.HasIndex(p => p.UserId);
             b.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -1103,6 +1108,9 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(s => s.Address).HasMaxLength(45);
             b.HasIndex(s => s.UserId);
             b.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Restrict);
+            // Removing a passkey leaves its sessions without one, so they no longer count as an approved device.
+            b.HasIndex(s => s.PasskeyId);
+            b.HasOne<UserPasskey>().WithMany().HasForeignKey(s => s.PasskeyId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<ApiKey>(b =>

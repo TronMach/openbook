@@ -169,6 +169,8 @@ public sealed class SingleSignOnService(
         HasClientSecret = s.ProtectedSsoClientSecret is not null,
         s.SsoButtonLabel,
         s.SsoOnly,
+        DeviceRule = s.DeviceRule.ToString(),
+        s.TrustedNetworks,
     });
 
     private async Task<User> AcceptInviteAsync(UserInvite invite, string login, DateTimeOffset now, CancellationToken ct)

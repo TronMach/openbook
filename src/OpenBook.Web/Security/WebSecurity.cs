@@ -97,7 +97,8 @@ public static class WebSecurity
     /// session; otherwise a new session is started, named by the cookie.
     /// </summary>
     /// <param name="mustSetUpTwoFactor">The role requires two-factor sign-in and it isn't set up: the session can only set it up.</param>
-    public static async Task SignInAsync(HttpContext http, AuthenticatedUser user, bool mustSetUpTwoFactor = false)
+    /// <param name="passkeyId">A new session's passkey, when it signed in with one (a re-issued cookie keeps its session's).</param>
+    public static async Task SignInAsync(HttpContext http, AuthenticatedUser user, bool mustSetUpTwoFactor = false, Guid? passkeyId = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(user);
@@ -106,7 +107,7 @@ public static class WebSecurity
         var sessionId = AuthService.SessionIdOf(http.User) is { } current && http.User.FindFirstValue(ClaimTypes.NameIdentifier) == user.Id.ToString()
             && await auth.RenewSessionAsync(current, user, ct)
                 ? current
-                : await auth.StartSessionAsync(user, UserAgents.Describe(http.Request.Headers.UserAgent), http.Connection.RemoteIpAddress?.ToString(), ct);
+                : await auth.StartSessionAsync(user, UserAgents.Describe(http.Request.Headers.UserAgent), http.Connection.RemoteIpAddress?.ToString(), passkeyId, ct);
         Claim[] setup = mustSetUpTwoFactor ? [new Claim(TwoFactorSetupClaim, "required")] : [];
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
             [.. Claims(user), new Claim(AuthService.SessionClaim, sessionId.ToString()), .. setup], CookieAuthenticationDefaults.AuthenticationScheme));
@@ -126,7 +127,7 @@ public static class WebSecurity
     {
         ArgumentNullException.ThrowIfNull(result);
         http.RequestServices.GetRequiredService<TwoFactorCookies>().EndPending(http);
-        await SignInAsync(http, result.User!, result.MustSetUpTwoFactor);
+        await SignInAsync(http, result.User!, result.MustSetUpTwoFactor, result.PasskeyId);
         var back = SafeReturnUrl(returnUrl);
         return result.MustSetUpTwoFactor ? "/account/two-factor?required=true" : back;
     }

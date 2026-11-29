@@ -16,8 +16,8 @@ public enum SsoProvider
 }
 
 /// <summary>
-/// How people sign in (one row, created on first save): who must use two-factor sign-in, and single sign-on through
-/// one OpenID Connect provider. The client secret is stored through the host's secret protector.
+/// How people sign in (one row, created on first save): who must use two-factor sign-in, single sign-on through
+/// one OpenID Connect provider, and where only approved devices may sign in. The client secret is stored through the host's secret protector.
 /// </summary>
 public sealed class SignInSettings
 {
@@ -53,7 +53,32 @@ public sealed class SignInSettings
     /// <summary>Everyone but admins must sign in through the provider; admins keep their password as a way in.</summary>
     public bool SsoOnly { get; private set; }
 
+    /// <summary>Where people may sign in from without a device an admin has approved (2026-11-29).</summary>
+    public DeviceRule DeviceRule { get; private set; }
+
+    /// <summary>The trusted networks of <see cref="DeviceRule.OutsideTrustedNetworks"/>, one to a line in standard form; null for none.</summary>
+    public string? TrustedNetworks { get; private set; }
+
     public static SignInSettings Create() => new() { Id = Guid.CreateVersion7() };
+
+    /// <summary>Sets where an approved device is needed; the networks are kept (tidied) whichever rule is chosen.</summary>
+    /// <exception cref="DomainException">An unknown rule, a network that can't be read, or trusted networks chosen with none listed.</exception>
+    public void RequireDevices(DeviceRule rule, string? trustedNetworks)
+    {
+        if (!Enum.IsDefined(rule))
+            throw new DomainException("device.rule_invalid", $"Unknown device rule {rule}.");
+        var networks = NetworkList.Normalize(trustedNetworks);
+        if (rule == DeviceRule.OutsideTrustedNetworks && networks is null)
+            throw new DomainException("device.networks_required", "List the trusted networks, such as the office's 192.168.1.0/24.");
+        (DeviceRule, TrustedNetworks) = (rule, networks);
+    }
+
+    /// <summary>The trusted networks, read from <see cref="TrustedNetworks"/>.</summary>
+    public IReadOnlyList<System.Net.IPNetwork> TrustedNetworkList => NetworkList.Parse(TrustedNetworks);
+
+    /// <summary>Whether a request from <paramref name="address"/> needs an approved device.</summary>
+    public bool NeedsApprovedDevice(System.Net.IPAddress? address) =>
+        DeviceRule != DeviceRule.AnyDevice && DeviceRules.NeedsApprovedDevice(DeviceRule, TrustedNetworkList, address);
 
     public void RequireTwoFactor(UserRole? from) =>
         TwoFactorRequiredFrom = from is null || Enum.IsDefined(from.Value)

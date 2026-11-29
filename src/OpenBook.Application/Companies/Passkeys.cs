@@ -238,6 +238,6 @@ public sealed class PasskeyService(ICompanyStore store, AuthService auth, IClock
         passkey.Used(count, now);
         owner.RecordSuccessfulLogin(now);
         await store.SaveChangesAsync(ct);
-        return new SignInResult(SignInStatus.Succeeded, await store.AuthenticatedAsync(owner, ct));
+        return new SignInResult(SignInStatus.Succeeded, await store.AuthenticatedAsync(owner, ct), PasskeyId: passkey.Id);
     }
 }

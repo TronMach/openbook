@@ -27,7 +27,11 @@ public sealed class UserSession
     public DateTimeOffset LastSeenAt { get; private set; }
     public DateTimeOffset? EndedAt { get; private set; }
 
-    public static UserSession Start(Guid userId, string securityStamp, string? device, string? address, DateTimeOffset now) => new()
+    /// <summary>The passkey the browser signed in with; null for a password, single sign-on or invitation (2026-11-29).</summary>
+    public Guid? PasskeyId { get; private set; }
+
+    /// <param name="passkeyId">The passkey it signed in with, if any.</param>
+    public static UserSession Start(Guid userId, string securityStamp, string? device, string? address, DateTimeOffset now, Guid? passkeyId = null) => new()
     {
         Id = Guid.CreateVersion7(),
         UserId = userId,
@@ -36,6 +40,7 @@ public sealed class UserSession
         Address = Trim(address, 45),
         CreatedAt = now.ToUniversalTime(),
         LastSeenAt = now.ToUniversalTime(),
+        PasskeyId = passkeyId,
     };
 
     public bool IsCurrent(User user, DateTimeOffset now)

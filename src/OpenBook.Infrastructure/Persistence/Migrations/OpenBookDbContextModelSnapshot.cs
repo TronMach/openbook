@@ -2022,6 +2022,11 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DeviceRule")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ProtectedSsoClientSecret")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
@@ -2051,6 +2056,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("SsoTenant")
                         .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TrustedNetworks")
+                        .HasMaxLength(2500)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("TwoFactorRequiredFrom")
@@ -2230,6 +2239,13 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<int>("Algorithm")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -2294,6 +2310,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("LastSeenAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("PasskeyId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SecurityStamp")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -2303,6 +2322,8 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PasskeyId");
 
                     b.HasIndex("UserId");
 
@@ -9929,6 +9950,11 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("OpenBook.Domain.Companies.UserSession", b =>
                 {
+                    b.HasOne("OpenBook.Domain.Companies.UserPasskey", null)
+                        .WithMany()
+                        .HasForeignKey("PasskeyId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("OpenBook.Domain.Companies.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
