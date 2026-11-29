@@ -21,12 +21,23 @@ public sealed record UserResponse(
 public sealed record SignInSettingsRequest(UserRole? TwoFactorRequiredFrom);
 
 /// <param name="HasClientSecret">The secret itself is never returned.</param>
+/// <param name="DeviceRule">Where only approved devices may sign in. Read here; chosen only on the settings page, whose guard needs the admin's own browser session.</param>
 public sealed record SignInSettingsResponse(
     UserRole? TwoFactorRequiredFrom, bool SsoEnabled = false, SsoProvider SsoProvider = SsoProvider.Microsoft, string? SsoTenant = null, string? SsoAuthority = null,
-    string? SsoClientId = null, bool HasClientSecret = false, string? SsoButtonLabel = null, bool SsoOnly = false)
+    string? SsoClientId = null, bool HasClientSecret = false, string? SsoButtonLabel = null, bool SsoOnly = false,
+    DeviceRule DeviceRule = DeviceRule.AnyDevice, string? TrustedNetworks = null)
 {
     public static SignInSettingsResponse From(SignInSettings s) => new(
-        s.TwoFactorRequiredFrom, s.SsoEnabled, s.SsoProvider, s.SsoTenant, s.SsoAuthority, s.SsoClientId, s.ProtectedSsoClientSecret is not null, s.SsoButtonLabel, s.SsoOnly);
+        s.TwoFactorRequiredFrom, s.SsoEnabled, s.SsoProvider, s.SsoTenant, s.SsoAuthority, s.SsoClientId, s.ProtectedSsoClientSecret is not null, s.SsoButtonLabel, s.SsoOnly,
+        s.DeviceRule, s.TrustedNetworks);
+}
+
+/// <summary>A passkey as the trusted devices list shows it (never its key).</summary>
+public sealed record DeviceResponse(
+    Guid Id, Guid UserId, string Username, string Name, string Site, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt, bool Approved, DateTimeOffset? ApprovedAt, string? ApprovedBy)
+{
+    public static DeviceResponse From(User owner, UserPasskey p) =>
+        new(p.Id, owner.Id, owner.Username, p.Name, p.Site, p.CreatedAt, p.LastUsedAt, p.IsApproved, p.ApprovedAt, p.ApprovedBy);
 }
 
 /// <param name="ClientSecret">Omit to keep the saved secret; empty clears it.</param>
@@ -72,18 +83,21 @@ public sealed record InviteRequest(
 
 public sealed record ResendInviteRequest(int? Days = null, bool? SendEmail = null);
 
+/// <param name="AllowedNetworks">The only addresses it may be used from; null for anywhere.</param>
 public sealed record ApiKeyResponse(
     Guid Id, Guid UserId, string Name, string Hint, DateTimeOffset CreatedAt, DateTimeOffset? ExpiresAt, DateTimeOffset? LastUsedAt, DateTimeOffset? RevokedAt,
-    IReadOnlyList<string>? Scopes = null)
+    IReadOnlyList<string>? Scopes = null, IReadOnlyList<string>? AllowedNetworks = null, string? LastUsedAddress = null)
 {
-    public static ApiKeyResponse From(ApiKey k) => new(k.Id, k.UserId, k.Name, k.Hint, k.CreatedAt, k.ExpiresAt, k.LastUsedAt, k.RevokedAt, k.ScopeList);
+    public static ApiKeyResponse From(ApiKey k) => new(k.Id, k.UserId, k.Name, k.Hint, k.CreatedAt, k.ExpiresAt, k.LastUsedAt, k.RevokedAt, k.ScopeList,
+        k.AllowedNetworks?.Split('\n'), k.LastUsedAddress);
 }
 
 /// <param name="Token">Shown only in this response; store it somewhere safe.</param>
 public sealed record CreatedApiKeyResponse(ApiKeyResponse Key, string Token);
 
 /// <param name="Scopes">"area:read" / "area:write"; omit for a key that can do everything you can.</param>
-public sealed record CreateApiKeyRequest(string Name, DateOnly? ExpiresOn = null, IReadOnlyList<string>? Scopes = null);
+/// <param name="AllowedNetworks">The only addresses or networks it may be used from ("203.0.113.7", "198.51.100.0/24"); omit for anywhere.</param>
+public sealed record CreateApiKeyRequest(string Name, DateOnly? ExpiresOn = null, IReadOnlyList<string>? Scopes = null, IReadOnlyList<string>? AllowedNetworks = null);
 
 public sealed record WebhookResponse(Guid Id, string Url, string Events, string? Description, bool IsActive, DateTimeOffset CreatedAt)
 {
@@ -142,6 +156,18 @@ internal static class AccessApi
         invites.MapDelete("/{id:guid}", async (Guid id, InviteService s, IClock clock, CancellationToken ct) =>
             InviteResponse.From(await s.RevokeAsync(id, ct), clock.UtcNow));
         users.MapDelete("/{id:guid}/two-factor", async (Guid id, UserService s, CancellationToken ct) => UserResponse.From(await s.ResetTwoFactorAsync(id, ct)));
+        // Trusted devices: everyone's passkeys, approving one that waits, and removing one (2026-11-29).
+        users.MapGet("/passkeys", async (TrustedDeviceService s, CancellationToken ct) => (await s.DevicesAsync(ct)).Select(d => DeviceResponse.From(d.Owner, d.Passkey)));
+        users.MapPost("/{id:guid}/passkeys/{passkeyId:guid}/approve", async (Guid id, Guid passkeyId, UserService people, TrustedDeviceService s, CancellationToken ct) =>
+        {
+            var passkey = await s.ApproveAsync(id, passkeyId, ct);
+            return DeviceResponse.From((await people.GetAsync(id, ct))!, passkey);
+        });
+        users.MapDelete("/{id:guid}/passkeys/{passkeyId:guid}", async (Guid id, Guid passkeyId, PasskeyService s, CancellationToken ct) =>
+        {
+            await s.RemoveAsync(id, passkeyId, ct: ct);
+            return Results.NoContent();
+        });
         // An admin's view of someone's keys, and revoking one (a leaver's, or one in the wrong hands).
         users.MapGet("/{id:guid}/api-keys", async (Guid id, ApiKeyService s, CancellationToken ct) => (await s.ListAsync(id, ct)).Select(ApiKeyResponse.From));
         users.MapDelete("/{id:guid}/api-keys/{keyId:guid}", async (Guid id, Guid keyId, ApiKeyService s, CancellationToken ct) =>
@@ -163,7 +189,7 @@ internal static class AccessApi
             (await s.ListAsync(UserId(principal), ct)).Select(ApiKeyResponse.From));
         keys.MapPost("/", async (CreateApiKeyRequest r, ClaimsPrincipal principal, ApiKeyService s, CancellationToken ct) =>
         {
-            var created = await s.CreateAsync(UserId(principal), r.Name, r.ExpiresOn, r.Scopes, ct);
+            var created = await s.CreateAsync(UserId(principal), r.Name, r.ExpiresOn, r.Scopes, r.AllowedNetworks is { } networks ? string.Join('\n', networks) : null, ct);
             return Results.Created($"/api/api-keys/{created.Key.Id}", new CreatedApiKeyResponse(ApiKeyResponse.From(created.Key), created.Token));
         });
         keys.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal, ApiKeyService s, CancellationToken ct) =>

@@ -153,14 +153,17 @@ public static class WebAuthn
 }
 
 /// <summary>Passkeys: adding them to one's own user, signing in with one, and removing them.</summary>
-public sealed class PasskeyService(ICompanyStore store, AuthService auth, IClock clock, ICurrentUser user)
+public sealed class PasskeyService(ICompanyStore store, AuthService auth, TrustedDeviceService devices, IClock clock, ICurrentUser user)
 {
     private const string EntityType = "user";
 
     public Task<IReadOnlyList<UserPasskey>> ListAsync(Guid userId, CancellationToken ct = default) => store.ListPasskeysAsync(userId, ct);
 
     /// <summary>Adds a passkey to the user, who gives their password again: someone at an unlocked screen mustn't be able to.</summary>
-    public async Task<UserPasskey> AddAsync(Guid userId, string password, string? name, NewPasskey made, string challenge, string origin, string site, CancellationToken ct = default)
+    /// <param name="approved">It counts as an approved device at once (<see cref="TrustedDeviceService.ApprovesOwnPasskeysAsync"/>); otherwise it waits for an admin.</param>
+    /// <param name="sessionId">The session adding it: one that signed in without a passkey goes on as signed in with this one, on this device.</param>
+    public async Task<UserPasskey> AddAsync(Guid userId, string password, string? name, NewPasskey made, string challenge, string origin, string site,
+        bool approved = true, Guid? sessionId = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(made);
         var owner = await store.GetUserAsync(userId, ct) ?? throw new EntityNotFoundException(EntityType, userId);
@@ -172,19 +175,25 @@ public sealed class PasskeyService(ICompanyStore store, AuthService auth, IClock
         var (id, key, count) = WebAuthn.Register(made, challenge, origin, site);
         if (await store.FindPasskeyAsync(id, ct) is not null)
             throw new DomainException("passkey.known", "That passkey is here already.");
-        var passkey = UserPasskey.Create(userId, id, key, made.Algorithm, count, name, site, clock.UtcNow);
+        var passkey = UserPasskey.Create(userId, id, key, made.Algorithm, count, name, site, clock.UtcNow, approved);
         store.Add(passkey);
-        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, EntityType, owner.Id, null, JsonSerializer.Serialize(new { owner.Username, PasskeyAdded = passkey.Name })));
+        if (sessionId is { } current && await store.GetSessionAsync(current, ct) is { PasskeyId: null, EndedAt: null } session && session.UserId == userId)
+            session.UsePasskey(passkey.Id);
+        // The audit record is what tells admins (and webhooks) a device waits for them.
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, EntityType, owner.Id, null, approved
+            ? JsonSerializer.Serialize(new { owner.Username, PasskeyAdded = passkey.Name })
+            : JsonSerializer.Serialize(new { owner.Username, PasskeyAdded = passkey.Name, WaitsForApproval = true, passkey.Site })));
         await store.SaveChangesAsync(ct);
         return passkey;
     }
 
     /// <summary>Removes one of the user's own passkeys.</summary>
-    public async Task RemoveAsync(Guid userId, Guid passkeyId, CancellationToken ct = default)
+    /// <param name="keepSession">The session removing it, which isn't signed out (it no longer counts as on that device).</param>
+    public async Task RemoveAsync(Guid userId, Guid passkeyId, Guid? keepSession = null, CancellationToken ct = default)
     {
         var owner = await store.GetUserAsync(userId, ct) ?? throw new EntityNotFoundException(EntityType, userId);
         var passkey = (await store.ListPasskeysAsync(userId, ct)).FirstOrDefault(p => p.Id == passkeyId) ?? throw new EntityNotFoundException("passkey", passkeyId);
-        await RemoveAsync(owner, [passkey], user.Actor, ct);
+        await RemoveAsync(owner, [passkey], user.Actor, keepSession, ct);
     }
 
     /// <summary>Removes all of a user's passkeys (an admin turning off how they sign in, or the console). Saves.</summary>
@@ -193,14 +202,24 @@ public sealed class PasskeyService(ICompanyStore store, AuthService auth, IClock
         var owner = await store.GetUserAsync(userId, ct) ?? throw new EntityNotFoundException(EntityType, userId);
         var all = await store.ListPasskeysAsync(userId, ct);
         if (all.Count > 0)
-            await RemoveAsync(owner, all, actor ?? user.Actor, ct);
+            await RemoveAsync(owner, all, actor ?? user.Actor, null, ct);
         return all.Count;
     }
 
-    private async Task RemoveAsync(User owner, IReadOnlyList<UserPasskey> passkeys, string actor, CancellationToken ct)
+    /// <exception cref="DomainException">Approved devices are needed everywhere and no admin would have one left.</exception>
+    private async Task RemoveAsync(User owner, IReadOnlyList<UserPasskey> passkeys, string actor, Guid? keepSession, CancellationToken ct)
     {
+        var ids = passkeys.Select(p => p.Id).ToHashSet();
+        if (!await devices.LeavesAnAdminDeviceAsync(ids, ct))
+            throw new DomainException("passkey.last_admin_device",
+                "Approved devices are needed everywhere, and this is the last approved passkey an admin has: nobody could sign in to change that. Approve another admin device first.");
         foreach (var passkey in passkeys)
             store.Remove(passkey);
+        // Other browsers signed in with them are signed out now, not only once approved devices are next asked for.
+        var now = clock.UtcNow;
+        foreach (var session in await store.ListOpenSessionsAsync(owner.Id, ct))
+            if (session.PasskeyId is { } used && ids.Contains(used) && session.Id != keepSession)
+                session.End(now);
         store.Add(AuditRecord.Create(clock.UtcNow, actor, AuditAction.Updated, EntityType, owner.Id, JsonSerializer.Serialize(new { owner.Username, Passkeys = passkeys.Select(p => p.Name) }),
             JsonSerializer.Serialize(new { owner.Username, PasskeysRemoved = passkeys.Count })));
         await store.SaveChangesAsync(ct);
@@ -238,6 +257,6 @@ public sealed class PasskeyService(ICompanyStore store, AuthService auth, IClock
         passkey.Used(count, now);
         owner.RecordSuccessfulLogin(now);
         await store.SaveChangesAsync(ct);
-        return new SignInResult(SignInStatus.Succeeded, await store.AuthenticatedAsync(owner, ct));
+        return new SignInResult(SignInStatus.Succeeded, await store.AuthenticatedAsync(owner, ct), PasskeyId: passkey.Id);
     }
 }

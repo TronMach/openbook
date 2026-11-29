@@ -43,7 +43,17 @@ public sealed class UserPasskey
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? LastUsedAt { get; private set; }
 
-    public static UserPasskey Create(Guid userId, string credentialId, byte[] publicKey, int algorithm, long signCount, string? name, string site, DateTimeOffset now) => new()
+    /// <summary>When an admin approved it as a trusted device; null while it waits (2026-11-29). Passkeys made before then count as approved.</summary>
+    public DateTimeOffset? ApprovedAt { get; private set; }
+
+    /// <summary>Who approved it; null for one approved when it was made, or made before approvals existed.</summary>
+    public string? ApprovedBy { get; private set; }
+
+    /// <summary>Whether it counts as an approved device where <see cref="SignInSettings.DeviceRule"/> asks for one.</summary>
+    public bool IsApproved => ApprovedAt is not null;
+
+    /// <param name="approved">Approved at once (no admin needs to look at it); otherwise it waits for <see cref="Approve"/>.</param>
+    public static UserPasskey Create(Guid userId, string credentialId, byte[] publicKey, int algorithm, long signCount, string? name, string site, DateTimeOffset now, bool approved = true) => new()
     {
         Id = Guid.CreateVersion7(),
         UserId = userId,
@@ -54,7 +64,18 @@ public sealed class UserPasskey
         Name = Text.Optional(name, 60, "passkey.name_too_long", "Name") ?? "Passkey",
         Site = site,
         CreatedAt = now.ToUniversalTime(),
+        ApprovedAt = approved ? now.ToUniversalTime() : null,
     };
+
+    /// <summary>An admin approves it as a trusted device.</summary>
+    /// <exception cref="DomainException">It's approved already.</exception>
+    public void Approve(string actor, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(actor);
+        if (IsApproved)
+            throw new DomainException("passkey.approved_already", "That device is approved already.");
+        (ApprovedAt, ApprovedBy) = (now.ToUniversalTime(), actor.Length > 100 ? actor[..100] : actor);
+    }
 
     public void Used(long signCount, DateTimeOffset now) => (SignCount, LastUsedAt) = (signCount, now.ToUniversalTime());
 }

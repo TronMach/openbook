@@ -215,7 +215,25 @@ public static class AccessRules
     public static bool AllowedBeforeTwoFactorSetup(PathString path, Endpoint? endpoint) =>
         path.StartsWithSegments("/account/two-factor", StringComparison.OrdinalIgnoreCase)
         || path.StartsWithSegments("/logout", StringComparison.OrdinalIgnoreCase)
-        || path.StartsWithSegments("/_framework", StringComparison.OrdinalIgnoreCase)
+        || IsStaticFile(path, endpoint);
+
+    /// <summary>
+    /// What a session without the approved device the device rule asks for may reach (2026-11-29): the passkeys page and
+    /// adding one (not removing one: someone with only the password mustn't be able to sign the owner's devices out),
+    /// signing in again with a passkey, signing out, static files, and the two-factor setup a role may require first.
+    /// </summary>
+    public static bool AllowedWithoutApprovedDevice(PathString path, string method, Endpoint? endpoint, bool mustSetUpTwoFactor) =>
+        (path.Equals("/account/passkeys", StringComparison.OrdinalIgnoreCase) && (HttpMethods.IsGet(method) || HttpMethods.IsHead(method)))
+        || (path.Equals("/account/passkeys/add", StringComparison.OrdinalIgnoreCase) && HttpMethods.IsPost(method))
+        || path.StartsWithSegments("/login", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWithSegments("/logout", StringComparison.OrdinalIgnoreCase)
+        || (mustSetUpTwoFactor && path.StartsWithSegments("/account/two-factor", StringComparison.OrdinalIgnoreCase))
+        || IsStaticFile(path, endpoint);
+
+    // The framework's and site's static files: a last segment with an extension, and no endpoint that asks for a sign-in
+    // (downloads such as /inventory/items.csv have an extension too).
+    private static bool IsStaticFile(PathString path, Endpoint? endpoint) =>
+        path.StartsWithSegments("/_framework", StringComparison.OrdinalIgnoreCase)
         || path.StartsWithSegments("/_content", StringComparison.OrdinalIgnoreCase)
         || (!path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) && Path.HasExtension(path.Value ?? string.Empty)
             && endpoint?.Metadata.GetMetadata<IAuthorizeData>() is null);
@@ -394,6 +412,22 @@ public sealed class AccessMiddleware(RequestDelegate next)
                 return;
             }
 
+            if (http.User.NeedsApprovedDevice()
+                && !AccessRules.AllowedWithoutApprovedDevice(http.Request.Path, http.Request.Method, http.GetEndpoint(), http.User.MustSetUpTwoFactor()))
+            {
+                if (http.Request.Path.StartsWithSegments("/api"))
+                {
+                    http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await http.Response.WriteAsJsonAsync(new { code = "auth.device_required", message = "From where you are, OpenBook needs a device an admin has approved. Sign in with an approved passkey." });
+                }
+                else
+                {
+                    http.Response.Redirect("/account/passkeys?device=required");
+                }
+
+                return;
+            }
+
             if (http.User.HasClaim(ApiKeyAuthenticationHandler.ScopedClaim, "true"))
             {
                 var scopes = http.User.FindAll(ApiKeyAuthenticationHandler.ScopeClaim).Select(c => c.Value).ToList();
@@ -447,7 +481,7 @@ public sealed class AccessMiddleware(RequestDelegate next)
 }
 
 /// <summary><c>Authorization: Bearer obk_…</c>: an API key, acting as its user with the user's role.</summary>
-public sealed class ApiKeyAuthenticationHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, ApiKeyService keys)
+public sealed partial class ApiKeyAuthenticationHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, ApiKeyService keys)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "ApiKey";
@@ -461,8 +495,16 @@ public sealed class ApiKeyAuthenticationHandler(IOptionsMonitor<AuthenticationSc
         var header = Request.Headers.Authorization.ToString();
         if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             return AuthenticateResult.NoResult();
-        var signedIn = await keys.AuthenticateKeyAsync(header["Bearer ".Length..].Trim(), Context.RequestAborted);
-        if (signedIn is null)
+        var check = await keys.AuthenticateKeyAsync(header["Bearer ".Length..].Trim(), Context.Connection.RemoteIpAddress, Context.RequestAborted);
+        if (check.WrongAddress)
+        {
+            // A good key from somewhere it isn't allowed: perhaps copied. Worth a line in the log, and a clear answer.
+            LogWrongAddress(Logger, Context.Connection.RemoteIpAddress);
+            Context.Items[WrongAddressItem] = true;
+            return AuthenticateResult.Fail("This API key can't be used from this address.");
+        }
+
+        if (check.User is not { } signedIn)
             return AuthenticateResult.Fail("Invalid, expired or revoked API key.");
 
         var identity = new ClaimsIdentity(WebSecurity.Claims(signedIn.User), SchemeName);
@@ -471,10 +513,16 @@ public sealed class ApiKeyAuthenticationHandler(IOptionsMonitor<AuthenticationSc
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }
 
-    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+    private const string WrongAddressItem = "openbook:key-wrong-address";
+
+    protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.StatusCode = StatusCodes.Status401Unauthorized;
         Response.Headers.WWWAuthenticate = "Bearer";
-        return Task.CompletedTask;
+        if (Context.Items.ContainsKey(WrongAddressItem))
+            await Response.WriteAsJsonAsync(new { code = "auth.key_address", message = "This API key can only be used from the addresses listed on it." });
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An API key was refused from {Address}, outside the addresses listed on it")]
+    private static partial void LogWrongAddress(ILogger logger, System.Net.IPAddress? address);
 }

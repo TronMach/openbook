@@ -11,6 +11,10 @@ public sealed record CreatedApiKey(ApiKey Key, string Token);
 /// <summary>Who an API key signs in as, and the scopes it's limited to (null: everything the user may do).</summary>
 public sealed record ApiKeyUser(AuthenticatedUser User, IReadOnlyList<string>? Scopes);
 
+/// <summary>A key's check: its user when it may be used, or why not when the reason is worth saying.</summary>
+/// <param name="WrongAddress">A good key used from an address outside its list.</param>
+public readonly record struct ApiKeyCheck(ApiKeyUser? User, bool WrongAddress = false);
+
 /// <summary>
 /// API keys: bearer tokens acting as their user, with the user's role. Users manage their own keys; admins can
 /// also see and revoke everyone's.
@@ -30,12 +34,17 @@ public sealed class ApiKeyService(ICompanyStore store, IClock clock, ICurrentUse
     public Task<IReadOnlyList<ApiKey>> ListAsync(Guid? userId, CancellationToken ct = default) => store.ListApiKeysAsync(userId, ct);
 
     /// <param name="scopes">"area:read" / "area:write" (<see cref="ApiScopes"/>); null for a key that can do everything its user can.</param>
-    public async Task<CreatedApiKey> CreateAsync(Guid userId, string name, DateOnly? expiresOn = null, IReadOnlyCollection<string>? scopes = null, CancellationToken ct = default)
+    /// <param name="allowedNetworks">The only addresses it may be used from (2026-11-29); null or empty for anywhere.</param>
+    /// <summary>Everyone's keys, revoked ones too (an admin's overview).</summary>
+    public Task<IReadOnlyList<ApiKey>> ListAllAsync(CancellationToken ct = default) => store.ListApiKeysAsync(null, ct);
+
+    public async Task<CreatedApiKey> CreateAsync(Guid userId, string name, DateOnly? expiresOn = null, IReadOnlyCollection<string>? scopes = null,
+        string? allowedNetworks = null, CancellationToken ct = default)
     {
         var user = await store.GetUserAsync(userId, ct) ?? throw new EntityNotFoundException("user", userId);
         var now = clock.UtcNow;
         DateTimeOffset? expires = expiresOn is { } d ? EndOf(d) : null;
-        var (key, token) = ApiKey.Create(user.Id, name, now, expires, scopes);
+        var (key, token) = ApiKey.Create(user.Id, name, now, expires, scopes, allowedNetworks);
         store.Add(key);
         store.Add(AuditRecord.Create(now, currentUser.Actor, AuditAction.Created, EntityType, key.Id, null, Snapshot(key, user)));
         await store.SaveChangesAsync(ct);
@@ -61,18 +70,30 @@ public sealed class ApiKeyService(ICompanyStore store, IClock clock, ICurrentUse
         (await AuthenticateKeyAsync(token, ct))?.User;
 
     /// <summary>The key's user and the scopes the key is limited to.</summary>
-    public async Task<ApiKeyUser?> AuthenticateKeyAsync(string? token, CancellationToken ct = default)
+    public async Task<ApiKeyUser?> AuthenticateKeyAsync(string? token, CancellationToken ct = default) =>
+        (await AuthenticateKeyAsync(token, null, checkAddress: false, ct)).User;
+
+    /// <summary>
+    /// The key's user and scopes, from <paramref name="address"/>: a key with an address list is refused anywhere else
+    /// (<see cref="ApiKeyCheck.WrongAddress"/>, so the caller can say why).
+    /// </summary>
+    public Task<ApiKeyCheck> AuthenticateKeyAsync(string? token, System.Net.IPAddress? address, CancellationToken ct = default) =>
+        AuthenticateKeyAsync(token, address, checkAddress: true, ct);
+
+    private async Task<ApiKeyCheck> AuthenticateKeyAsync(string? token, System.Net.IPAddress? address, bool checkAddress, CancellationToken ct)
     {
         if (token is null || !token.StartsWith(ApiKey.TokenPrefix, StringComparison.Ordinal) || token.Length > 200)
-            return null;
+            return default;
         var key = await store.FindApiKeyAsync(ApiKey.HashToken(token), ct);
         var now = clock.UtcNow;
         if (key is null || !key.IsUsable(now) || await store.GetUserAsync(key.UserId, ct) is not { IsActive: true } user
             || user.AccessEnded(CompanyTime.TodayAt(now, CompanyTime.Zone)))
-            return null;
-        if (key.RecordUse(now))
+            return default;
+        if (checkAddress && !key.AllowsAddress(address))
+            return new ApiKeyCheck(null, WrongAddress: true);
+        if (key.RecordUse(now, address?.ToString()))
             await store.SaveChangesAsync(ct);
-        return new ApiKeyUser(await store.AuthenticatedAsync(user, ct), key.ScopeList);
+        return new ApiKeyCheck(new ApiKeyUser(await store.AuthenticatedAsync(user, ct), key.ScopeList));
     }
 
     private static string Snapshot(ApiKey k, User? user) => JsonSerializer.Serialize(new
@@ -82,6 +103,7 @@ public sealed class ApiKeyService(ICompanyStore store, IClock clock, ICurrentUse
         k.Hint,
         k.ExpiresAt,
         k.Scopes,
+        k.AllowedNetworks,
         Revoked = k.RevokedAt is not null,
     });
 }

@@ -5,6 +5,9 @@
 @inject UserService UserService
 @inject NavigationManager Navigation
 @inject OpenBook.Application.IRecordVersions Versions
+@inject TrustedDeviceService Devices
+@inject ApiKeyService ApiKeys
+@inject IConfiguration Configuration
 
 <PageTitle>@L["Sign-in and two-factor"] · OpenBook</PageTitle>
 
@@ -94,6 +97,101 @@
             <div class="actions"><button type="submit">@L["Save"]</button></div>
         </form>
     </div>
+
+    <div class="card" id="devices">
+        <h2>@L["Trusted devices"]</h2>
+        <p class="muted">@L["Choose where only devices an admin has approved may sign in. An approved device is a passkey (Passkeys, under each person's account) that you've approved here: anyone signing in another way from there can only add one and wait. API keys aren't affected. If nobody can get in any more, reset-password --allow-any-device on the server turns this off."]</p>
+        @if (DevicesDone is "approved" or "removed")
+        {
+            <div class="alert notice" role="status">@(DevicesDone == "approved" ? L["Device approved."] : L["Device removed. Browsers signed in with it are signed out."])</div>
+        }
+        @if (DevicesError is not null)
+        {
+            <div class="alert error" role="alert">@DevicesError</div>
+        }
+        <p class="hint">
+            @if (_address is null)
+            {
+                @L["OpenBook can't tell where this browser is, so it counts as outside the trusted networks."]
+            }
+            else
+            {
+                @L["OpenBook sees this browser at {0}: {1}.", _address.ToString(), _inside ? L["inside the trusted networks"] : L["outside the trusted networks"]]
+            }
+        </p>
+        @if (_trust == ForwardedTrust.Anyone)
+        {
+            <p class="hint">@L["Forwarded client addresses are believed from anyone who can reach OpenBook's port (forwarded headers are on, with no OpenBook:TrustedProxies). That's safe only while nothing but your proxy can reach it: list the proxy there."]</p>
+        }
+        @if (_behindProxy)
+        {
+            <p class="hint">@L["Every visitor seems to come from the server itself, so OpenBook is behind a proxy that doesn't pass on their address. Until forwarded headers are on, everyone counts as outside: only approved devices everywhere works as meant."]</p>
+        }
+        <form method="post" @formname="devices" @onsubmit="SaveDevicesAsync">
+            <AntiforgeryToken />
+            <SettingsVersion TRecord="SignInSettings" />
+            <fieldset>
+                <legend>@L["Who may sign in"]</legend>
+                <label class="check"><input type="radio" name="DeviceRule" value="AnyDevice" checked="@(_settings?.DeviceRule is null or DeviceRule.AnyDevice)" /> <span>@L["Any device"]</span></label>
+                <label class="check"><input type="radio" name="DeviceRule" value="OutsideTrustedNetworks" checked="@(_settings?.DeviceRule == DeviceRule.OutsideTrustedNetworks)" /> <span>@L["Any device on the trusted networks; elsewhere only approved devices"]</span></label>
+                <label class="check"><input type="radio" name="DeviceRule" value="Everywhere" checked="@(_settings?.DeviceRule == DeviceRule.Everywhere)" /> <span>@L["Only approved devices, everywhere (best when OpenBook can be reached from the internet)"]</span></label>
+            </fieldset>
+            <div class="field">
+                <label for="networks">@L["Trusted networks"]</label>
+                <textarea id="networks" name="TrustedNetworks" rows="3" placeholder="192.168.1.0/24" autocomplete="off">@_settings?.TrustedNetworks</textarea>
+                <span class="hint">@L["The office's own networks, one to a line, such as 192.168.1.0/24 or a single address. Not this computer's 127.0.0.1, and never a whole internet provider's."]</span>
+            </div>
+            <div class="actions"><button type="submit">@L["Save"]</button></div>
+        </form>
+
+        @if (_outsideKeys.Count > 0)
+        {
+            <p class="hint">
+                @L["API keys aren't held to this rule; an address list on a key is. Used from outside the trusted networks in the last 30 days, with no list: {0}.",
+                    string.Join(", ", _outsideKeys.Select(k => $"{k.Name} ({_owners.GetValueOrDefault(k.UserId)}, {k.LastUsedAddress})"))]
+            </p>
+        }
+
+        <h3>@L["Devices"]</h3>
+        @if (_devices.Count == 0)
+        {
+            <p class="muted">@L["Nobody has a passkey yet."]</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data">
+                    <thead><tr><th>@L["User"]</th><th>@L["Device"]</th><th>@L["Works at"]</th><th>@L["Added"]</th><th>@L["Last used"]</th><th>@L["Approved"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var (owner, passkey) in _devices)
+                        {
+                            <tr>
+                                <td>@owner.Username</td>
+                                <td>@passkey.Name</td>
+                                <td>@passkey.Site</td>
+                                <td>@passkey.CreatedAt.InCompanyTime().ToString("g")</td>
+                                <td>@(passkey.LastUsedAt is { } used ? used.InCompanyTime().ToString("g") : L["Not yet"])</td>
+                                <td>@(passkey.IsApproved ? passkey.ApprovedAt!.Value.InCompanyTime().ToString("g") : L["Waiting for an admin"])</td>
+                                <td>
+                                    @if (!passkey.IsApproved)
+                                    {
+                                        <PostForm Action="@($"/settings/sign-in/devices/{owner.Id}/{passkey.Id}/approve")" data-enhance="false" class="inline">
+                                            <AntiforgeryToken />
+                                            <button type="submit" class="link" data-confirm="@L["Approve {0} for {1}? Only if you know it's theirs: once approved it can sign in from anywhere.", passkey.Name, owner.Username]" aria-label="@L["Approve {0} for {1}", passkey.Name, owner.Username]">@L["Approve"]</button>
+                                        </PostForm>
+                                    }
+                                    <PostForm Action="@($"/settings/sign-in/devices/{owner.Id}/{passkey.Id}/remove")" data-enhance="false" class="inline">
+                                        <AntiforgeryToken />
+                                        <button type="submit" class="link danger" data-confirm="@L["Remove {0} for {1}? Browsers signed in with it are signed out.", passkey.Name, owner.Username]" aria-label="@L["Remove {0} for {1}", passkey.Name, owner.Username]">@L["Remove"]</button>
+                                    </PostForm>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
 </div>
 
 @code {
@@ -102,6 +200,16 @@
     private string? _error;
 
     [SupplyParameterFromQuery] private bool Saved { get; set; }
+    [SupplyParameterFromQuery(Name = "devices")] private string? DevicesDone { get; set; }
+    [SupplyParameterFromQuery(Name = "devicesError")] private string? DevicesError { get; set; }
+
+    private IReadOnlyList<(User Owner, UserPasskey Passkey)> _devices = [];
+    private System.Net.IPAddress? _address;
+    private bool _inside;
+    private bool _behindProxy;
+    private ForwardedTrust _trust;
+    private IReadOnlyList<ApiKey> _outsideKeys = [];
+    private Dictionary<Guid, string> _owners = [];
 
     [SupplyParameterFromForm(Name = "From")] private string? PostedFrom { get; set; }
 
@@ -122,9 +230,43 @@
     private async Task LoadAsync()
     {
         _settings = await TwoFactor.SettingsAsync();
+        _devices = await Devices.DevicesAsync();
+        _address = HttpContext.Connection.RemoteIpAddress is { } seen && seen.IsIPv4MappedToIPv6 ? seen.MapToIPv4() : HttpContext.Connection.RemoteIpAddress;
+        _inside = _address is not null && NetworkList.Contains(_settings.TrustedNetworkList, _address);
+        // Opened at a name other than this computer's, yet from this computer: a proxy in front that hides the visitor.
+        _behindProxy = _address is not null && System.Net.IPAddress.IsLoopback(_address)
+            && !(HttpContext.Request.Host.Host is "localhost" or "127.0.0.1" or "[::1]" or "::1");
+        _trust = TrustedProxies.Trust(Configuration);
+        // Keys with no address list, last used from outside the trusted networks lately: candidates for one.
+        var since = DateTimeOffset.UtcNow.AddDays(-30);
+        var networks = _settings.TrustedNetworkList;
+        _outsideKeys = (await ApiKeys.ListAllAsync())
+            .Where(k => k.RevokedAt is null && k.AllowedNetworks is null && k.LastUsedAt >= since
+                && System.Net.IPAddress.TryParse(k.LastUsedAddress, out var at) && !System.Net.IPAddress.IsLoopback(at) && !NetworkList.Contains(networks, at))
+            .ToList();
+        _owners = _devices.Select(d => d.Owner).Concat(await UserService.ListAsync()).DistinctBy(u => u.Id).ToDictionary(u => u.Id, u => u.Username);
         _without = (await UserService.ListAsync())
             .Where(u => u.IsActive && !u.HasTwoFactor && _settings.RequiresTwoFactor(u.Role))
             .Select(u => u.Username).ToList();
+    }
+
+    private async Task SaveDevicesAsync()
+    {
+        var form = HttpContext.Request.Form;
+        try
+        {
+            await Versions.EnsureOnlyUnchangedAsync<SignInSettings>(SettingsVersions.Opened(form));
+            var rule = Enum.TryParse<DeviceRule>(form["DeviceRule"], out var r) && Enum.IsDefined(r) ? r
+                : throw new DomainException("device.rule_invalid", "Choose who may sign in.");
+            var session = HttpContext.User.GetSessionId() ?? throw new DomainException("device.no_session", "Sign in again first.");
+            await Devices.SetRuleAsync(rule, form["TrustedNetworks"], session, HttpContext.Connection.RemoteIpAddress);
+            Navigation.NavigateTo("/settings/sign-in?saved=true#devices");
+        }
+        catch (DomainException ex)
+        {
+            _error = ex.Message;
+            await LoadAsync();
+        }
     }
 
     private async Task SaveSsoAsync()

@@ -33,8 +33,7 @@ var isWindowsService = Microsoft.Extensions.Hosting.WindowsServices.WindowsServi
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args.Where(a => !string.Equals(a, "--safe-mode", StringComparison.OrdinalIgnoreCase)
-        && !string.Equals(a, ResetPasswordCommand.ClearTwoFactor, StringComparison.OrdinalIgnoreCase)
-        && !string.Equals(a, ResetPasswordCommand.RestoreAdmin, StringComparison.OrdinalIgnoreCase)).ToArray(),
+        && !ResetPasswordCommand.IsFlag(a)).ToArray(),
     // A service starts in the system folder; the app's own is where its pages' files are.
     ContentRootPath = isWindowsService ? AppContext.BaseDirectory : null,
 });
@@ -179,6 +178,7 @@ builder.Services
     .AddOpenBookApi()
     .AddOpenBookWebSecurity(installation.KeysFolder ?? builder.Configuration["OpenBook:DataProtectionKeys"]);
 builder.Services.AddOpenBookRateLimits(builder.Configuration);
+builder.Services.AddOpenBookTrustedProxies(builder.Configuration);
 builder.Services.Configure<FormOptions>(o =>
 {
     o.MultipartBodyLengthLimit = AccountEndpoints.MaxBackupUploadBytes;
@@ -189,6 +189,7 @@ builder.Services.AddScoped<OpenBook.Web.Components.LineFieldCache>();
 builder.Services.AddScoped<OpenBook.Web.Components.RenderTurn>();
 
 var app = builder.Build();
+app.UseOpenBookTrustedProxies();
 
 if (isResetPassword)
     return await ResetPasswordCommand.RunAsync(app.Services, args);

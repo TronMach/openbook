@@ -39,7 +39,9 @@ What OpenBook does:
 - **Cross-site requests**: every signed-in form post checks an antiforgery token (a test walks every route), on top of SameSite cookies.
 - **The database password**: a server won't start with the sample `change-me` from `docker-compose.yml` (`SamplePasswords`).
 
-Left to you: HTTPS from a reverse proxy, with nothing but the proxy able to reach port 8080 (OpenBook trusts `X-Forwarded-*` from whoever sends them when forwarded headers are on); a firewall; requiring two-factor sign-in for admins and accountants; setting `AllowedHosts` to the server's own name; setting up the company as soon as a new server starts, and keeping its log, which holds the setup code until then, from others.
+- **Trusted devices** (2026-11-29): an administrator can let only approved devices sign in, everywhere or outside listed office networks. An approved device is a passkey an administrator has approved, so a phished or guessed password alone gets a session that can only add a passkey and wait for approval (announced on the home page and by email). Checked on every request from the client's address, failing closed when it isn't known; the server's own address can never be a trusted network. Saving a rule that would shut out the admin saving it is refused, and `reset-password --allow-any-device` is the way back in. With `OpenBook:TrustedProxies`, forwarded client addresses are believed only from the listed proxies ([server guide](server.md#reaching-openbook-from-the-internet)).
+
+Left to you: HTTPS from a reverse proxy, with nothing but the proxy able to reach port 8080, or `OpenBook:TrustedProxies` naming it (otherwise OpenBook trusts `X-Forwarded-*` from whoever sends them when forwarded headers are on); preferably a VPN rather than an open port, and the trusted devices rule for anything that faces the internet; a firewall; requiring two-factor sign-in for admins and accountants; setting `AllowedHosts` to the server's own name; setting up the company as soon as a new server starts, and keeping its log, which holds the setup code until then, from others.
 
 ### Someone on the office network (Server for Windows)
 
@@ -69,9 +71,9 @@ Left to you: giving people the lowest role that lets them work, ending access (u
 
 ### A stolen or limited API key
 
-What OpenBook does: keys (`obk_…`, 256 random bits) are shown once and stored as SHA-256 hashes. They act as their user, with that user's role or permission set, and stop when the user is deactivated or their access ends. Keys can expire and be revoked, by their owner or an admin; last use is recorded. A **scoped key** ("area:read" / "area:write") is refused outside its areas before the role check and never reaches users, keys, webhooks, sign-in or email settings, or pages. Retries with an `Idempotency-Key` never store a response holding a one-time secret.
+What OpenBook does: keys (`obk_…`, 256 random bits) are shown once and stored as SHA-256 hashes. They act as their user, with that user's role or permission set, and stop when the user is deactivated or their access ends. Keys can expire and be revoked, by their owner or an admin; last use, and where from, is recorded. A key can be limited to a list of addresses, and is refused (and logged) anywhere else. A **scoped key** ("area:read" / "area:write") is refused outside its areas before the role check and never reaches users, keys, webhooks, sign-in or email settings, or pages. Retries with an `Idempotency-Key` never store a response holding a one-time secret.
 
-Left to you: scoping keys, giving them an expiry, keeping them out of scripts and repositories, revoking one that may have leaked. API keys skip two-factor sign-in by design.
+Left to you: scoping keys, giving them an expiry and an address list, keeping them out of scripts and repositories, revoking one that may have leaked. API keys skip two-factor sign-in and the trusted devices rule by design.
 
 ### A malicious uploaded or imported file
 
@@ -155,10 +157,11 @@ Server ([server.md](server.md)):
 2. Put an HTTPS reverse proxy in front, and let nothing else reach port 8080 ([HTTPS behind a reverse proxy](server.md#https-behind-a-reverse-proxy)).
 3. Back up the database **and** `/data/keys`, keep copies off the server, and try a restore now and then ([Backups with pg_dump](server.md#backups-with-pg_dump), [Data Protection keys](server.md#data-protection-keys)).
 4. Require two-factor sign-in for admins and accountants (Settings → Sign-in); give everyone the lowest role that works.
-5. Scope API keys and give them an expiry; revoke unused ones.
-6. Keep the host, Docker and PostgreSQL updated, and update OpenBook when a release appears ([Updates](server.md#updates)).
-7. Install add-ins only from people you trust; know `--safe-mode`.
-8. Note the audit chain fingerprint somewhere off the server and check it with `verify-audit` ([Other tasks](server.md#other-tasks)).
+5. Scope API keys and give them an expiry and an address list; revoke unused ones.
+6. Facing the internet: prefer a VPN to an open port; set `OpenBook__TrustedProxies` to your proxy; let only approved devices sign in (Settings → Sign-in → Trusted devices), with one address for OpenBook everywhere ([Reaching OpenBook from the internet](server.md#reaching-openbook-from-the-internet)).
+7. Keep the host, Docker and PostgreSQL updated, and update OpenBook when a release appears ([Updates](server.md#updates)).
+8. Install add-ins only from people you trust; know `--safe-mode`.
+9. Note the audit chain fingerprint somewhere off the server and check it with `verify-audit` ([Other tasks](server.md#other-tasks)).
 
 Desktop ([desktop.md](desktop.md)):
 

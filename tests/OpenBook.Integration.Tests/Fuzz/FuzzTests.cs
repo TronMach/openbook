@@ -143,6 +143,7 @@ public sealed class FuzzTests
         new("address", b => AddressParts.Parse(Text(b)), Seeds.Address),
         new("lots", b => { LotText.Parse(Text(b), ItemTracking.Lot, 5m, "Mug"); LotText.Parse(Text(b), ItemTracking.Serial, 3m, "Laptop"); }, Seeds.Lots),
         new("email-addresses", b => EmailAddresses.Parse(Text(b), "To"), Seeds.Emails),
+        new("trusted-networks", b => { _ = OpenBook.Domain.Companies.NetworkList.Normalize(Text(b)); }, Seeds.TrustedNetworks),
         new("font-cmap", b => OpenBook.Application.Forms.FontCoverage.Read(b).Missing(["Acme 山田 م 😀 Z"]))
         {
             Binary = [Seeds.MinimalFont(4), Seeds.MinimalFont(12)],

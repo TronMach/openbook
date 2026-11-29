@@ -93,6 +93,9 @@ public interface ICompanyStore
     /// <summary>Tracked.</summary>
     Task<IReadOnlyList<UserPasskey>> ListPasskeysAsync(Guid userId, CancellationToken ct);
 
+    /// <summary>Every user's passkeys, for the trusted devices list. Not tracked.</summary>
+    Task<IReadOnlyList<UserPasskey>> ListAllPasskeysAsync(CancellationToken ct);
+
     /// <summary>Tracked.</summary>
     Task<UserPasskey?> FindPasskeyAsync(string credentialId, CancellationToken ct);
 

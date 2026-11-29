@@ -473,4 +473,6 @@ internal static class Seeds
     public const string Lots = "A-1 x 3; B-2 x 2";
 
     public const string Emails = "ap@acme.test, \"Pat Lee\" <pat@acme.test>; billing@north.example";
+
+    public const string TrustedNetworks = "192.168.1.0/24\n10.0.0.5, 172.16.0.0/12; fd00::/8\n2001:db8::1/64 100.64.0.0/10";
 }

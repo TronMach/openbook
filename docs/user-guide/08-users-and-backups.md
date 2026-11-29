@@ -21,7 +21,23 @@ From the Users page an administrator can change someone's role, **reset their pa
 
 A passkey signs you in with your fingerprint, face or PIN, without typing a password, and nobody can phish it: it only works at the address OpenBook was opened at when it was made. Select your username in the top bar, then **Passkeys**: say what it's on, enter your password and **Add a passkey**. From then on the sign-in page's **Sign in with a passkey** is enough; it counts as two-factor sign-in, so no code is asked for. Your password goes on working.
 
-Passkeys need a recent browser and OpenBook opened at an https address (or on the same computer, as `localhost`). Remove one you no longer use on the same page. When an administrator resets your password, or it's reset with `reset-password`, your passkeys are removed too.
+Passkeys need a recent browser and OpenBook opened at an https address (or on the same computer, as `localhost`). Remove one you no longer use on the same page: any other browser signed in with it is signed out. When an administrator resets your password, or it's reset with `reset-password`, your passkeys are removed too.
+
+The **Approved** column matters only where your company lets in approved devices alone (next section). A passkey you add from such a place shows **Waiting for an admin** until an administrator approves it.
+
+### Trusted devices
+
+An administrator can let only approved devices sign in, which matters most when OpenBook can be reached from the internet. An approved device is a passkey an administrator has approved. Set it up under **Settings → Sign-in and two-factor → Trusted devices**, in **Who may sign in**:
+
+- **Any device**: as before; nothing is checked.
+- **Any device on the trusted networks; elsewhere only approved devices**: list the office's own networks under **Trusted networks**, such as `192.168.1.0/24`. In the office anyone signs in as usual; from anywhere else only an approved passkey gets in.
+- **Only approved devices, everywhere**: the safest choice when OpenBook is on the internet.
+
+The section says where OpenBook sees your browser and whether that's inside the trusted networks. You can't choose a setting that would shut you out: sign in with an approved passkey first. If every visitor seems to come from the server itself, OpenBook is behind a proxy that doesn't pass on their address, so ask whoever runs the server to turn forwarded headers on.
+
+**For everyone else:** someone who signs in with their password (or single sign-on, or an invitation) from somewhere only approved devices may sign in lands on **Passkeys**. There they add a passkey on that device and wait. They can't do anything else, nor remove passkeys, until an administrator approves it. Once it's approved, the same browser goes on; next time, they sign in with the passkey.
+
+**Approving:** the home page's to-do list shows **Devices waiting for approval**, and administrators with an email address get an email (when email is set up) naming the person, the device and where it was added from. The **Devices** list under **Trusted devices** shows everyone's passkeys: **Approve** one only if you know it's theirs, and **Remove** one that isn't (then reset that person's password, since someone else knows it). While only approved devices may sign in everywhere, the last administrator's last approved passkey can't be removed. If nobody can get in any more, whoever runs the server can run `reset-password --allow-any-device`, which lets any device in again.
 
 ## Two-factor sign-in
 

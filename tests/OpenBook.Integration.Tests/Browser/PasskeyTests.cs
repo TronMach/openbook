@@ -66,6 +66,80 @@ public sealed class PasskeyTests(BrowserApp app)
         await page.AssertCleanAsync();
     }
 
+    /// <summary>
+    /// Trusted devices (2026-11-29): with approved devices needed everywhere, a password sign-in lands on the passkeys page,
+    /// the passkey added there waits for an admin, and once approved the same browser goes on.
+    /// </summary>
+    [BrowserFact]
+    public async Task Where_approved_devices_are_needed_a_new_passkey_waits_for_an_admin()
+    {
+        await SetRuleAsync(Domain.Companies.DeviceRule.Everywhere);
+        try
+        {
+            await using var page = await app.OpenAsync();
+            var p = page.Page;
+            var devTools = await page.Context.NewCDPSessionAsync(p);
+            await devTools.SendAsync("WebAuthn.enable");
+            await devTools.SendAsync("WebAuthn.addVirtualAuthenticator", new Dictionary<string, object>
+            {
+                ["options"] = new Dictionary<string, object>
+                {
+                    ["protocol"] = "ctap2", ["transport"] = "internal", ["hasResidentKey"] = true, ["hasUserVerification"] = true, ["isUserVerified"] = true, ["automaticPresenceSimulation"] = true,
+                },
+            });
+
+            await SignInAsync(p);
+            await p.GotoAsync($"{Address}/");
+            await p.WaitForURLAsync(new Regex("/account/passkeys\\?device=required$"), new() { Timeout = Slow });
+            await Assertions.Expect(p.Locator(".alert.error").First).ToContainTextAsync("only lets in devices an admin has approved");
+
+            await p.GetByLabel("What is it on?").FillAsync("Laptop");
+            await p.GetByLabel("Your password").FillAsync(BrowserApp.Password);
+            await p.GetByRole(AriaRole.Button, new() { Name = "Add a passkey" }).ClickAsync();
+            await Assertions.Expect(p.Locator(".alert.notice")).ToContainTextAsync("waits for an admin", new() { Timeout = Slow });
+            await Assertions.Expect(p.Locator("table.data tbody tr")).ToContainTextAsync("Waiting for an admin");
+            await Assertions.Expect(p.GetByRole(AriaRole.Button, new() { Name = "Remove Laptop" })).ToBeDisabledAsync();
+            var waiting = await app.InScope(sp => sp.GetRequiredService<OpenBookDbContext>().UserPasskeys.AsNoTracking().SingleAsync());
+            Assert.False(waiting.IsApproved);
+            // The session that made it goes on as on that device.
+            Assert.Contains(waiting.Id, await app.InScope(sp => sp.GetRequiredService<OpenBookDbContext>().UserSessions.AsNoTracking()
+                .Where(s => s.EndedAt == null && s.PasskeyId != null).Select(s => s.PasskeyId!.Value).ToListAsync()));
+
+            await p.GotoAsync($"{Address}/settings");
+            await p.WaitForURLAsync(new Regex("/account/passkeys\\?device=required$"), new() { Timeout = Slow });
+
+            await app.InScope(async sp => await sp.GetRequiredService<TrustedDeviceService>().ApproveAsync(waiting.UserId, waiting.Id));
+            await p.GotoAsync($"{Address}/settings");
+            await p.WaitForURLAsync(new Regex("/settings$"), new() { Timeout = Slow });
+
+            // Signed in again with the password, it's held back; signing in with the approved passkey from there lets it in.
+            await SignOutAsync(page);
+            await SignInAsync(p);
+            await p.GotoAsync($"{Address}/settings");
+            await p.WaitForURLAsync(new Regex("/account/passkeys\\?device=required$"), new() { Timeout = Slow });
+            await p.GotoAsync($"{Address}/login?returnUrl=%2Fsettings");
+            await p.GetByRole(AriaRole.Button, new() { Name = "Sign in with a passkey" }).ClickAsync();
+            await p.WaitForURLAsync(new Regex("/settings$"), new() { Timeout = Slow });
+            await page.AssertCleanAsync();
+        }
+        finally
+        {
+            // The browser tests share one company: leave it as it was.
+            await SetRuleAsync(Domain.Companies.DeviceRule.AnyDevice);
+            await app.InScope(sp => sp.GetRequiredService<OpenBookDbContext>().UserPasskeys.ExecuteDeleteAsync());
+        }
+    }
+
+    private Task<int> SetRuleAsync(Domain.Companies.DeviceRule rule) => app.InScope(async sp =>
+    {
+        var db = sp.GetRequiredService<OpenBookDbContext>();
+        var settings = await db.SignInSettings.FirstOrDefaultAsync();
+        if (settings is null)
+            db.SignInSettings.Add(settings = Domain.Companies.SignInSettings.Create());
+        settings.RequireDevices(rule, null);
+        return await db.SaveChangesAsync();
+    });
+
     [Fact]
     public void An_answer_for_another_site_challenge_or_key_is_refused()
     {

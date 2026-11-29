@@ -113,6 +113,27 @@ public sealed class MigrationTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// Trusted devices (2026-11-29): passkeys made before approvals existed count as approved, the rule starts at any
+    /// device, and the sessions table, rebuilt for its new foreign key, keeps its rows.
+    /// </summary>
+    [Fact]
+    public async Task Passkeys_from_before_trusted_devices_count_as_approved()
+    {
+        await _db.GetService<IMigrator>().MigrateAsync("20261127182435_TruckReceipts");
+        var filled = await FillEveryTableAsync();
+        Assert.Contains("UserPasskeys", filled.Keys);
+        Assert.Contains("UserSessions", filled.Keys);
+        Assert.Contains("SignInSettings", filled.Keys);
+
+        await _db.Database.MigrateAsync();
+
+        Assert.Equal(["1"], await Strings("""SELECT COUNT(*) FROM "UserPasskeys" WHERE "ApprovedAt" = "CreatedAt" AND "ApprovedBy" IS NULL;"""));
+        Assert.Equal(["AnyDevice|"], await Strings("""SELECT "DeviceRule" || '|' || COALESCE("TrustedNetworks", '') FROM "SignInSettings";"""));
+        Assert.Equal(["1"], await Strings("""SELECT COUNT(*) FROM "UserSessions" WHERE "PasskeyId" IS NULL;"""));
+        Assert.Empty(await Strings("SELECT \"table\" FROM pragma_foreign_key_check;"));
+    }
+
+    /// <summary>
     /// One row per table, parents first: ids and foreign keys are GUIDs (or the parent's key), dates and times plausible,
     /// numbers 1 and amounts in minor units 0 (so the one journal line balances its entry), other text "A".
     /// </summary>

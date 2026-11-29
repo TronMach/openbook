@@ -39,8 +39,19 @@ public sealed class ApiKey
 
     public IReadOnlyList<string>? ScopeList => Scopes?.Split(',', StringSplitOptions.RemoveEmptyEntries);
 
+    /// <summary>
+    /// The only addresses the key may be used from (2026-11-29), one network to a line as <see cref="NetworkList"/> keeps
+    /// them; null for anywhere. A key used from the server itself takes no list: loopback can't be listed.
+    /// </summary>
+    public string? AllowedNetworks { get; private set; }
+
+    /// <summary>Where it was last used from, recorded with <see cref="LastUsedAt"/>.</summary>
+    public string? LastUsedAddress { get; private set; }
+
     /// <returns>The key and its token, which can't be recovered later.</returns>
-    public static (ApiKey Key, string Token) Create(Guid userId, string name, DateTimeOffset createdAt, DateTimeOffset? expiresAt = null, IEnumerable<string>? scopes = null)
+    /// <param name="allowedNetworks">The only addresses it may be used from; null or empty for anywhere.</param>
+    public static (ApiKey Key, string Token) Create(Guid userId, string name, DateTimeOffset createdAt, DateTimeOffset? expiresAt = null, IEnumerable<string>? scopes = null,
+        string? allowedNetworks = null)
     {
         if (expiresAt is { } expiry && expiry <= createdAt)
             throw new DomainException("apikey.expiry_past", "The expiry date must be in the future.");
@@ -55,6 +66,7 @@ public sealed class ApiKey
             CreatedAt = createdAt.ToUniversalTime(),
             ExpiresAt = expiresAt?.ToUniversalTime(),
             Scopes = scopes is null ? null : string.Join(',', ApiScopes.Normalize(scopes)),
+            AllowedNetworks = NetworkList.Normalize(allowedNetworks),
         };
         return (key, token);
     }
@@ -66,12 +78,17 @@ public sealed class ApiKey
 
     public void Revoke(DateTimeOffset now) => RevokedAt ??= now.ToUniversalTime();
 
-    /// <summary>Recorded at most once a minute, so every API call doesn't write to the database.</summary>
-    public bool RecordUse(DateTimeOffset now)
+    /// <summary>Whether it may be used from <paramref name="address"/>: anywhere without a list, and never from an unknown address with one.</summary>
+    public bool AllowsAddress(System.Net.IPAddress? address) =>
+        AllowedNetworks is null || (address is not null && NetworkList.Contains(NetworkList.Parse(AllowedNetworks), address));
+
+    /// <summary>Recorded at most once a minute, or when the address changes, so every API call doesn't write to the database.</summary>
+    public bool RecordUse(DateTimeOffset now, string? address = null)
     {
-        if (LastUsedAt is { } last && now - last < TimeSpan.FromMinutes(1))
+        address = address is { Length: > 45 } ? address[..45] : address;
+        if (LastUsedAt is { } last && now - last < TimeSpan.FromMinutes(1) && address == LastUsedAddress)
             return false;
-        LastUsedAt = now.ToUniversalTime();
+        (LastUsedAt, LastUsedAddress) = (now.ToUniversalTime(), address);
         return true;
     }
 }

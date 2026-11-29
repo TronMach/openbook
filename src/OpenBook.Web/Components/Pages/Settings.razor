@@ -250,16 +250,22 @@
                     await Status("/settings/permission-sets", async () => Count((await Get<PermissionSetService>().ListAsync()).Count(s => s.IsActive), L["None: everyone has one of the four roles"], L["1 set"], L["{0} sets"])),
                     Keywords: "roles areas access"),
                 new("/settings/sign-in", L["Sign-in and two-factor"],
-                    L["Who must use an authenticator code when signing in, and single sign-on with Microsoft, Google or another provider."],
+                    L["Who must use an authenticator code when signing in, single sign-on with Microsoft, Google or another provider, and where only approved devices may sign in."],
                     await Status("/settings/sign-in", async () =>
                     {
                         var signIn = await Get<TwoFactorService>().SettingsAsync();
                         var twoFactor = signIn.TwoFactorRequiredFrom is { } from
                             ? L["Two-factor required for {0} and up", AccessMiddleware.Describe(from)].Value
                             : L["Two-factor optional"].Value;
-                        return twoFactor + (signIn.SsoEnabled ? L[" · single sign-on on"].Value : "");
+                        var devices = signIn.DeviceRule switch
+                        {
+                            DeviceRule.OutsideTrustedNetworks => L[" · approved devices outside the trusted networks"].Value,
+                            DeviceRule.Everywhere => L[" · approved devices only"].Value,
+                            _ => "",
+                        };
+                        return twoFactor + (signIn.SsoEnabled ? L[" · single sign-on on"].Value : "") + devices;
                     }),
-                    Keywords: "2fa mfa authenticator sso microsoft google security"),
+                    Keywords: "2fa mfa authenticator sso microsoft google security trusted devices passkeys allowlist whitelist internet"),
                 new("/account/password", L["Your password and sessions"], L["Change your password and see where you're signed in."], Keywords: "password sessions sign out"),
                 new("/account/two-factor", L["Your two-factor sign-in"], L["Ask for a code from an authenticator app as well as your password."], Keywords: "2fa authenticator"),
             ]),
