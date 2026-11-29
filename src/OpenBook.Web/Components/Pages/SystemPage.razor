@@ -15,6 +15,11 @@
 @inject IConfiguration Configuration
 @inject IServiceProvider Services
 @inject OpenBook.Web.Hosting.UpdateService Updates
+@inject OpenBook.Web.Hosting.ConnectionCheck Check
+@inject OpenBook.Application.Forms.EmailService Email
+@inject TwoFactorService TwoFactor
+@using OpenBook.Domain.Companies
+@using OpenBook.Web.Hosting
 
 <PageTitle>System · OpenBook</PageTitle>
 
@@ -88,6 +93,97 @@
             <dt>Rate limits</dt><dd>@RateLimits.Describe(Configuration)</dd>
             <dt>Add-ins</dt><dd>@(Plugins.SafeMode ? "safe mode: none loaded" : $"{Plugins.Plugins.Count} found")</dd>
         </dl>
+    </div>
+
+    <div class="card" id="connection">
+        <h2>@L["Reaching OpenBook from outside"]</h2>
+        <dl class="facts">
+            <dt>@L["Public port"]</dt>
+            <dd>
+                @if (_publicPort is not { } open)
+                {
+                    @L["none: customers' links and payment webhooks use the ordinary port"]
+                }
+                else if (_bound.Count > 0 && !_bound.Contains(open))
+                {
+                    <span class="out-of-balance">@L["{0}, but OpenBook isn't listening on it: Kestrel:Endpoints in the settings needs an address on that port", open]</span>
+                }
+                else
+                {
+                    @L["{0}: customers' pages and payment webhooks only", open]
+                }
+            </dd>
+            <dt>@L["Forwarded client addresses"]</dt>
+            <dd>
+                @if (_trust == ForwardedTrust.Anyone)
+                {
+                    <span class="out-of-balance">@L["believed from anyone who can reach the port: set OpenBook:TrustedProxies to your proxy"]</span>
+                }
+                else if (_trust == ForwardedTrust.ListedProxies)
+                {
+                    @L["believed from {0} only", string.Join(", ", TrustedProxies.Read(Configuration))]
+                }
+                else
+                {
+                    @L["not believed: OpenBook goes by the address that connects to it"]
+                }
+            </dd>
+            <dt>@L["Who may sign in"]</dt>
+            <dd>
+                @(_rule switch
+                {
+                    DeviceRule.Everywhere => L["only approved devices, everywhere"],
+                    DeviceRule.OutsideTrustedNetworks => L["approved devices only, except on the trusted networks"],
+                    _ => L["any device, from anywhere OpenBook can be reached"],
+                })
+                <ActionLink Href="/settings/sign-in#devices">@L["Trusted devices"]</ActionLink>
+            </dd>
+            <dt>@L["Address in customers' links"]</dt>
+            <dd>
+                @if (_linkAddress is null)
+                {
+                    <span class="muted">@L["not set"]</span>
+                }
+                else
+                {
+                    <code>@_linkAddress</code>
+                }
+            </dd>
+        </dl>
+        @if (Check.Last is { } last)
+        {
+            var at = last.Address ?? "";
+            <div class="alert @(last.Outcome == ReachOutcome.PublicPort && last.Https ? "success" : last.Reached ? "notice" : "error")" role="status">
+                <p>
+                    @(last.Outcome switch
+                    {
+                        ReachOutcome.NoAddress => L["There's no address for customers' links yet: set one under Settings → Email (Address customers open OpenBook at) or Settings → Online payments (Public address of OpenBook)."],
+                        ReachOutcome.NotAnAddress => L["{0} isn't a web address OpenBook can open: it should look like https://books.example.com.", at],
+                        ReachOutcome.PrivateNetwork => L["{0} is on a private or local network, so customers elsewhere can't open it. That's right for an address only your own people use over a VPN; customers' links need an address that a tunnel or proxy gives the public port.", at],
+                        ReachOutcome.NameNotFound => L["The name in {0} isn't found. Check its spelling, and that its DNS record has been made.", at],
+                        ReachOutcome.NoAnswer => L["Nothing answered at {0} ({1}). Check that the tunnel or proxy is running and points at OpenBook.", at, last.Detail ?? ""],
+                        ReachOutcome.TimedOut => L["{0} didn't answer within 15 seconds.", at],
+                        ReachOutcome.Certificate => L["The HTTPS certificate at {0} wasn't accepted ({1}). Customers' browsers would warn them too.", at, last.Detail ?? ""],
+                        ReachOutcome.Redirected => L["{0} sends browsers on to {1}. Use that address instead, or point the tunnel or proxy straight at OpenBook.", at, last.Detail ?? ""],
+                        ReachOutcome.SomethingElse => L["Something answered at {0}, but not this OpenBook ({1}). Check where the tunnel or proxy points.", at, last.Detail ?? ""],
+                        ReachOutcome.OrdinaryPort => L["{0} reaches the whole of OpenBook, sign-in included. If your own people reach OpenBook over a private network, point the tunnel or proxy at the public port instead, so only customers' pages face the internet.", at],
+                        _ => L["{0} reaches OpenBook's public port: customers' links and payment webhooks work there, and nothing else answers.", at],
+                    })
+                </p>
+                @if (last.Reached && !last.Https)
+                {
+                    <p>@L["It isn't HTTPS: browsers will call it not secure, and online payments and passkeys need HTTPS. Let the tunnel or proxy in front give it a certificate."]</p>
+                }
+                <p class="muted">@L["Checked {0}, in {1} ms.", last.At.InCompanyTime().ToString("g"), (int)last.Took.TotalMilliseconds]</p>
+            </div>
+        }
+        <PostForm Action="/settings/system/connection-check" data-enhance="false">
+            <AntiforgeryToken />
+            <div class="actions">
+                <button type="submit" class="secondary">@L["Check the address"]</button>
+            </div>
+        </PostForm>
+        <p class="muted">@L["The check opens the address in customers' links from this server, the way a customer's browser would, and says whether it came back to this OpenBook and by which port. How to set this up is in the remote access guide (docs/admin/remote-access.md)."]</p>
     </div>
     }
 
@@ -317,5 +413,21 @@ docker compose up -d</pre>
 
     private static string Size(long bytes) => bytes >= 1 << 20 ? $"{bytes / (double)(1 << 20):0.0} MB" : $"{bytes / 1024.0:0} KB";
 
-    protected override void OnInitialized() => _log = Services.GetService<FileLoggerProvider>();
+    private int? _publicPort;
+    private IReadOnlyList<int> _bound = [];
+    private ForwardedTrust _trust;
+    private DeviceRule? _rule;
+    private string? _linkAddress;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _log = Services.GetService<FileLoggerProvider>();
+        if (Install.IsDesktop)
+            return;
+        _publicPort = PublicPort.Read(Configuration);
+        _bound = PublicPort.BoundPorts(Services);
+        _trust = TrustedProxies.Trust(Configuration);
+        _rule = (await TwoFactor.SettingsAsync()).DeviceRule;
+        _linkAddress = await Email.LinkBaseAsync();
+    }
 }

@@ -59,14 +59,26 @@ public static partial class WindowsServerHost
         return int.TryParse(configuration[PortSetting], out var port) && port is > 0 and <= IPEndPoint.MaxPort ? port : DefaultPort;
     }
 
-    /// <summary>Listens on every address, unless the settings give Kestrel endpoints of their own (HTTPS with a certificate, say).</summary>
+    /// <summary>
+    /// Listens on every address, and on the public port when there is one (<see cref="Security.PublicPort"/>), unless the
+    /// settings give Kestrel endpoints of their own (HTTPS with a certificate, say).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The public port is the ordinary one, or isn't a port number.</exception>
     public static void Listen(WebApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
         if (builder.Configuration.GetSection("Kestrel:Endpoints").GetChildren().Any())
             return;
         var port = Port(builder.Configuration);
-        builder.WebHost.ConfigureKestrel(o => o.ListenAnyIP(port));
+        var publicPort = Security.PublicPort.Read(builder.Configuration);
+        if (publicPort == port)
+            throw new InvalidOperationException(Security.PublicPort.SamePort(port));
+        builder.WebHost.ConfigureKestrel(o =>
+        {
+            o.ListenAnyIP(port);
+            if (publicPort is { } open)
+                o.ListenAnyIP(open);
+        });
     }
 
     /// <summary>
