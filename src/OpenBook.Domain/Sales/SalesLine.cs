@@ -31,10 +31,12 @@ public enum SalesLineKind
 /// <param name="Unit">Item lines: the unit the quantity and price are in (one of the item's <see cref="Item.Units"/>);
 /// null or the base unit's name for the base unit.</param>
 /// <param name="DropShip">Item lines of inventory products: the vendor ships it to the customer, so the line takes no stock (L17 W4).</param>
+/// <param name="WriteOff">Credit memo lines of inventory products: credited, but the goods don't come back into stock (damaged or
+/// kept), so their cost moves from cost of goods sold to Inventory Shrinkage (L17 W5). Kept on credit memos only.</param>
 public sealed record SalesLineDraft(
     Guid? ItemId, string? Description, decimal Quantity, decimal Rate, SalesLineKind Kind = SalesLineKind.Item, bool? Taxable = null,
     bool AutoPrice = false, string? PriceSource = null, Guid? ClassId = null, string? Lots = null, string? Group = null, Guid? OwnerCustomerId = null,
-    DateOnly? ServiceDate = null, string? Person = null, string? Unit = null, bool DropShip = false)
+    DateOnly? ServiceDate = null, string? Person = null, string? Unit = null, bool DropShip = false, bool WriteOff = false)
 {
     public bool IsDiscount => Kind is SalesLineKind.DiscountPercent or SalesLineKind.DiscountAmount;
 }
@@ -136,6 +138,12 @@ public sealed class SalesLine
     /// </summary>
     public bool DropShip { get; private set; }
 
+    /// <summary>
+    /// A credit memo line whose goods don't come back into stock (L17 W5): no stock moves, and their cost moves from cost of
+    /// goods sold to Inventory Shrinkage. Stored on credit memo lines only.
+    /// </summary>
+    public bool WriteOff { get; private set; }
+
     public void RecordLots(string? lots) => Lots = string.IsNullOrWhiteSpace(lots) ? null : lots.Length > 1000 ? lots[..1000] : lots;
 
     /// <param name="item">The draft's item, already looked up; null for a note line.</param>
@@ -171,6 +179,10 @@ public sealed class SalesLine
 
         if (draft.DropShip && item?.Type != ItemType.Inventory)
             throw new DomainException("sales.drop_ship_item", $"Line {lineNumber}: only inventory products can be drop shipped; {item?.Name ?? "a note"} isn't one.");
+        if (draft.WriteOff && item?.Type != ItemType.Inventory)
+            throw new DomainException("sales.write_off_item", $"Line {lineNumber}: only inventory products can be kept out of stock; {item?.Name ?? "a note"} isn't one.");
+        if (draft.WriteOff && draft.DropShip)
+            throw new DomainException("sales.write_off_drop_ship", $"Line {lineNumber}: a drop-shipped line never came from your stock, so it can't be written off.");
 
         return new SalesLine
         {
@@ -190,8 +202,9 @@ public sealed class SalesLine
             PriceSource = item is null ? null
                 : Text.Optional(draft.PriceSource, 200, "sales.price_source_too_long", "Price source") ?? (rate == listRate ? null : ManualPrice),
             // A drop-shipped line takes no stock, so it has no lots of ours to name.
-            Lots = item is null || draft.DropShip ? null : Text.Optional(draft.Lots, 1000, "sales.lots_too_long", "Lot or serial numbers"),
+            Lots = item is null || draft.DropShip || draft.WriteOff ? null : Text.Optional(draft.Lots, 1000, "sales.lots_too_long", "Lot or serial numbers"),
             DropShip = draft.DropShip,
+            WriteOff = draft.WriteOff,
             Group = Text.Optional(draft.Group, 100, "sales.group_too_long", "Line group"),
             OwnerCustomerId = draft.OwnerCustomerId,
             ServiceDate = draft.ServiceDate,
@@ -334,7 +347,7 @@ public sealed class SalesLine
     public static bool SameStock(IEnumerable<SalesLine> first, IEnumerable<SalesLine> second)
     {
         static IEnumerable<(Guid? ItemId, decimal Quantity, string? Lots)> Stock(IEnumerable<SalesLine> lines) =>
-            lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && !l.DropShip).OrderBy(l => l.LineNumber).Select(l => (l.ItemId, l.BaseQuantity, l.Lots));
+            lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && !l.DropShip).OrderBy(l => l.LineNumber).Select(l => (l.ItemId, l.WriteOff ? -l.BaseQuantity : l.BaseQuantity, l.Lots));
         return Stock(first).SequenceEqual(Stock(second));
     }
 
@@ -361,7 +374,7 @@ public sealed class SalesLine
             ? throw new InvalidOperationException("Tax lines are recalculated, not copied.")
             : new(ItemId, Description, Quantity, Rate, Kind == SalesLineKind.Note ? SalesLineKind.Item : Kind, Kind == SalesLineKind.Item && ItemId is not null ? Taxable : null,
                 PriceSource: PriceSource == ManualPrice ? null : PriceSource, ClassId: ClassId, Lots: Lots, Group: Group, OwnerCustomerId: OwnerCustomerId,
-                ServiceDate: ServiceDate, Person: Person, Unit: UnitName, DropShip: DropShip);
+                ServiceDate: ServiceDate, Person: Person, Unit: UnitName, DropShip: DropShip, WriteOff: WriteOff);
 
     /// <summary>The drafts for a document's lines, leaving out its tax lines.</summary>
     public static List<SalesLineDraft> Drafts(IEnumerable<SalesLine> lines) =>

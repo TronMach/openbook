@@ -531,6 +531,28 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
 
     public void Add(SalesOrder order) => db.SalesOrders.Add(order);
 
+    public void Add(ReturnAuthorization returnAuthorization) => db.ReturnAuthorizations.Add(returnAuthorization);
+
+    public Task<ReturnAuthorization?> GetReturnAuthorizationAsync(Guid id, CancellationToken ct) =>
+        db.ReturnAuthorizations.SingleOrDefaultAsync(r => r.Id == id, ct);
+
+    // SQLite can't ORDER BY DateTimeOffset, so newest-first ordering happens in memory.
+    public async Task<IReadOnlyList<ReturnAuthorization>> ListReturnAuthorizationsAsync(Guid? customerId, CancellationToken ct) =>
+        (await db.ReturnAuthorizations.AsNoTracking().Where(r => customerId == null || r.CustomerId == customerId).ToListAsync(ct))
+            .OrderByDescending(r => r.Date)
+            .ThenByDescending(r => r.CreatedAt)
+            .ToList();
+
+    public async Task<IReadOnlyList<ReturnAuthorization>> ListReturnAuthorizationsForInvoiceAsync(Guid invoiceId, CancellationToken ct) =>
+        await db.ReturnAuthorizations.AsNoTracking().Where(r => r.InvoiceId == invoiceId).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<string>> ListReturnAuthorizationNumbersAsync(CancellationToken ct) =>
+        await db.ReturnAuthorizations.Select(r => r.Number).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<CreditMemo>> ListCreditMemosForReturnAsync(Guid returnAuthorizationId, CancellationToken ct) =>
+        (await db.CreditMemos.AsNoTracking().Where(c => c.ReturnAuthorizationId == returnAuthorizationId).ToListAsync(ct))
+            .OrderBy(c => c.Date).ThenBy(c => c.CreatedAt).ToList();
+
     public void Add(OnlinePaymentSettings settings) => db.OnlinePaymentSettings.Add(settings);
 
     public void Add(PaymentLink link) => db.PaymentLinks.Add(link);

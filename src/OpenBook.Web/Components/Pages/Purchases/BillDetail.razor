@@ -36,6 +36,10 @@
         else if (_bill.Status == DocumentStatus.Posted)
         {
             <ActionLink Class="button secondary" Href="@($"/purchases/bills/{_bill.Id}/edit")">Change</ActionLink>
+            @if (_bill.Status == DocumentStatus.Posted && _bill.Lines.Any(l => l.ItemId is not null && l.Quantity > 0m))
+            {
+                <ActionLink Class="button secondary" Href="@($"/purchases/returns/new?bill={_bill.Id}")">@L["Return to vendor"]</ActionLink>
+            }
         }
         @if (_bill.IsOpen)
         {

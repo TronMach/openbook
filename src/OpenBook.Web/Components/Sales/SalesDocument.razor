@@ -43,6 +43,10 @@
                         {
                             <div class="muted no-print">@L["Drop shipped by the vendor"]</div>
                         }
+                        @if (line.WriteOff)
+                        {
+                            <div class="muted no-print">@L["Not back in stock: written off"]</div>
+                        }
                         @if (DocumentId is { } documentId)
                         {
                             <LineFields DocumentId="documentId" LineNumber="line.LineNumber" />

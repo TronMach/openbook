@@ -330,6 +330,27 @@ internal sealed class EfPurchasesStore(OpenBookDbContext db) : IPurchasesStore
 
     public void Add(VendorCredit credit) => db.VendorCredits.Add(credit);
 
+    public void Add(VendorReturn vendorReturn) => db.VendorReturns.Add(vendorReturn);
+
+    public Task<VendorReturn?> GetVendorReturnAsync(Guid id, CancellationToken ct) => db.VendorReturns.SingleOrDefaultAsync(r => r.Id == id, ct);
+
+    // SQLite can't ORDER BY DateTimeOffset, so newest-first ordering happens in memory.
+    public async Task<IReadOnlyList<VendorReturn>> ListVendorReturnsAsync(Guid? vendorId, CancellationToken ct) =>
+        (await db.VendorReturns.AsNoTracking().Where(r => vendorId == null || r.VendorId == vendorId).ToListAsync(ct))
+            .OrderByDescending(r => r.Date)
+            .ThenByDescending(r => r.CreatedAt)
+            .ToList();
+
+    public async Task<IReadOnlyList<VendorReturn>> ListVendorReturnsForBillAsync(Guid billId, CancellationToken ct) =>
+        await db.VendorReturns.AsNoTracking().Where(r => r.BillId == billId).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<string>> ListVendorReturnNumbersAsync(CancellationToken ct) =>
+        await db.VendorReturns.Select(r => r.Number).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<VendorCredit>> ListVendorCreditsForReturnAsync(Guid vendorReturnId, CancellationToken ct) =>
+        (await db.VendorCredits.AsNoTracking().Where(c => c.VendorReturnId == vendorReturnId).ToListAsync(ct))
+            .OrderBy(c => c.Date).ThenBy(c => c.CreatedAt).ToList();
+
     public void Add(VendorDeposit deposit) => db.VendorDeposits.Add(deposit);
 
     public Task<VendorDeposit?> GetVendorDepositAsync(Guid id, CancellationToken ct) => db.VendorDeposits.SingleOrDefaultAsync(d => d.Id == id, ct);

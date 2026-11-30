@@ -116,6 +116,12 @@ internal static class EveryRecordKind
         var east = await In<WarehouseService, Warehouse>(s => s.CreateAsync("East"));
         await Do<StockTransferService>(s => s.CreateAsync(new CreateStockTransferCommand(d.AddDays(1), [new StockTransferLineDraft(part.Id, 4m, StockPlace.Default, new StockPlace(east.Id, null))])));
 
+        // Returns (L17 W5): one coming back from a customer, one going back to the vendor, both still open.
+        var sold = await In<InvoiceService, Invoice>(s => s.CreateAsync(new CreateInvoiceCommand(customer.Id, d.AddDays(2), [new SalesLineDraft(part.Id, null, 3m, 20m)])));
+        await Do<ReturnService>(s => s.CreateAsync(new SaveReturnCommand(customer.Id, d.AddDays(3),
+            [sold.Lines.Single(l => l.ItemId == part.Id).ToDraft() with { Quantity = 1m }], "Damaged in transit", sold.Id, RestockingFeePercent: 10m)));
+        await Do<VendorReturnService>(s => s.CreateAsync(new SaveVendorReturnCommand(vendor.Id, d.AddDays(3), [new VendorReturnLineDraft(part.Id, 2m, 5m)], "Wrong colour", stockBill.Id)));
+
         // Banking.
         await Do<BankingService>(s => s.TransferAsync(new TransferCommand(checking, savings.Id, d, 100m)));
         var expense = await In<BankingService, BankTransaction>(s => s.RecordAsync(new RecordBankTransactionCommand(

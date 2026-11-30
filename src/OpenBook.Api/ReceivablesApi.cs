@@ -26,11 +26,27 @@ public sealed record EstimateResponse(
 public sealed record CreditMemoResponse(
     Guid Id, string Number, Guid CustomerId, DateOnly Date, string? Memo, decimal Total, decimal AmountApplied, decimal AmountRefunded,
     decimal Balance, DocumentStatus Status, Guid JournalEntryId, IReadOnlyList<SalesLineResponse> Lines,
-    Guid? TaxCodeId = null, string? TaxExemption = null, decimal Subtotal = 0m, decimal TaxTotal = 0m, Guid? SalesRepId = null)
+    Guid? TaxCodeId = null, string? TaxExemption = null, decimal Subtotal = 0m, decimal TaxTotal = 0m, Guid? SalesRepId = null, Guid? ReturnAuthorizationId = null)
 {
     public static CreditMemoResponse From(CreditMemo c) => new(
         c.Id, c.Number, c.CustomerId, c.Date, c.Memo, c.Total, c.AmountApplied, c.AmountRefunded, c.Balance, c.Status, c.JournalEntryId,
-        c.Lines.Select(SalesLineResponse.From).ToList(), c.TaxCodeId, c.TaxExemption, c.Subtotal, c.TaxTotal, c.SalesRepId);
+        c.Lines.Select(SalesLineResponse.From).ToList(), c.TaxCodeId, c.TaxExemption, c.Subtotal, c.TaxTotal, c.SalesRepId, c.ReturnAuthorizationId);
+}
+
+/// <summary>A customer's return authorization (L17 W5).</summary>
+public sealed record ReturnAuthorizationResponse(
+    Guid Id, string Number, Guid CustomerId, DateOnly Date, Guid? InvoiceId, string? CustomerReference, string Reason, string? Memo,
+    decimal RestockingFeePercent, decimal Total, ReturnStatus Status, Guid? TaxCodeId, Guid? WarehouseId, IReadOnlyList<SalesLineResponse> Lines)
+{
+    public static ReturnAuthorizationResponse From(ReturnAuthorization r) => new(
+        r.Id, r.Number, r.CustomerId, r.Date, r.InvoiceId, r.CustomerReference, r.Reason, r.Memo, r.RestockingFeePercent, r.Total, r.Status,
+        r.TaxCodeId, r.WarehouseId, r.Lines.Select(SalesLineResponse.From).ToList());
+}
+
+public sealed record ReturnProgressResponse(IReadOnlyList<Guid> CreditMemoIds, IReadOnlyDictionary<int, decimal> Returned, IReadOnlyDictionary<int, decimal> Remaining)
+{
+    public static ReturnProgressResponse From(ReturnProgress p) =>
+        new(p.CreditMemos.Where(c => c.Status == DocumentStatus.Posted).Select(c => c.Id).ToList(), p.Returned, p.Remaining);
 }
 
 public sealed record CommissionRunLineResponse(CommissionSource Source, Guid DocumentId, CommissionEvent Kind, Guid SettlementId, DateOnly Date, string Document,
@@ -302,6 +318,26 @@ internal static class ReceivablesApi
         {
             var invoice = await s.ProgressInvoiceAsync(id, r, ct);
             return Results.Created($"/api/sales/invoices/{invoice.Id}", InvoiceResponse.From(invoice));
+        });
+
+        sales.MapGet("/returns", async (Guid? customerId, ReturnService s, CancellationToken ct) =>
+            (await s.ListAsync(customerId, ct)).Select(ReturnAuthorizationResponse.From));
+        sales.MapGet("/returns/{id:guid}", async (Guid id, ReturnService s, CancellationToken ct) =>
+            await s.GetAsync(id, ct) is { } r ? Results.Ok(ReturnAuthorizationResponse.From(r)) : Results.NotFound());
+        sales.MapPost("/returns", async (SaveReturnCommand r, ReturnService s, CancellationToken ct) =>
+        {
+            var made = await s.CreateAsync(r, ct);
+            return Results.Created($"/api/sales/returns/{made.Id}", ReturnAuthorizationResponse.From(made));
+        });
+        sales.MapPut("/returns/{id:guid}", async (Guid id, SaveReturnCommand r, ReturnService s, CancellationToken ct) =>
+            ReturnAuthorizationResponse.From(await s.UpdateAsync(id, r, ct)));
+        sales.MapPost("/returns/{id:guid}/close", async (Guid id, ReturnService s, CancellationToken ct) => ReturnAuthorizationResponse.From(await s.CloseAsync(id, ct)));
+        sales.MapGet("/returns/{id:guid}/progress", async (Guid id, ReturnService s, CancellationToken ct) =>
+            ReturnProgressResponse.From(await s.ProgressAsync(id, ct)));
+        sales.MapPost("/returns/{id:guid}/receive", async (Guid id, ReceiveReturnCommand r, ReturnService s, CancellationToken ct) =>
+        {
+            var credit = await s.ReceiveAsync(id, r, ct);
+            return Results.Created($"/api/sales/credit-memos/{credit.Id}", CreditMemoResponse.From(credit));
         });
 
         sales.MapGet("/retainers", async (Guid? customerId, RetainerService s, CancellationToken ct) =>

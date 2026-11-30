@@ -167,6 +167,28 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
         return await CreateAsync(new ItemDetails(ShippingItemName, ItemType.Service, account.Id, 0m, "Shipping and delivery charged to customers.", Taxable: false), ct);
     }
 
+    public const string RestockingFeeItemName = "Restocking fee";
+    public const string RestockingFeeAccountName = "Restocking Fees";
+
+    /// <summary>
+    /// The item a return's restocking fee goes on (L17 W5): the company's own service or non-inventory item named
+    /// "Restocking fee" (made active again if need be), else a new untaxed service on "Restocking Fees" income.
+    /// </summary>
+    public async Task<Item> RestockingFeeItemAsync(CancellationToken ct = default)
+    {
+        if ((await store.ListItemsAsync(ct)).FirstOrDefault(i => string.Equals(i.Name, RestockingFeeItemName, StringComparison.OrdinalIgnoreCase)) is { } named)
+        {
+            if (named.Type is not (ItemType.Service or ItemType.NonInventory))
+                throw new DomainException("item.restocking_not_service", $"Your item \"{named.Name}\" isn't a service or non-inventory product, so a restocking fee can't go on it. Change its type, or rename it.");
+            return named.IsActive ? named : await SetActiveAsync(named.Id, true, ct);
+        }
+
+        var account = (await accounts.GetChartAsync(ct)).FindByFullName(RestockingFeeAccountName) is { Type: AccountType.Income, IsActive: true } income
+            ? income
+            : await accounts.CreateUsualAsync(new CreateAccountCommand(RestockingFeeAccountName, AccountType.Income), ct);
+        return await CreateAsync(new ItemDetails(RestockingFeeItemName, ItemType.Service, account.Id, 0m, "Kept back from the credit for goods returned.", Taxable: false), ct);
+    }
+
     public async Task<Item> UpdateAsync(Guid id, ItemDetails details, CancellationToken ct = default)
     {
         var item = await GetAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);

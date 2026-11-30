@@ -50,6 +50,9 @@ public sealed record ChangeCreditMemoCommand(
     bool WorkOutTax = false,
     Guid? SalesRepId = null);
 
+/// <summary>A credit memo made when a return authorization's goods come back (L17 W5).</summary>
+internal sealed record CreditFromReturn(Guid ReturnAuthorizationId, IReadOnlyList<ReturnSourceLine> Lines, bool Completes);
+
 public enum CreditKind
 {
     CreditMemo,
@@ -89,6 +92,7 @@ public sealed class CreditService(
     ILedgerStore ledger,
     Projects.IProjectStore projects,
     SalesReps salesReps,
+    InventoryAccounts inventoryAccounts,
     IUnitOfWork unitOfWork,
     IClock clock,
     ICurrentUser user)
@@ -116,7 +120,13 @@ public sealed class CreditService(
         return memos.Concat(payments).OrderBy(c => c.Date).ToList();
     }
 
-    public async Task<CreditMemo> CreateCreditMemoAsync(CreateCreditMemoCommand command, CancellationToken ct = default)
+    public Task<CreditMemo> CreateCreditMemoAsync(CreateCreditMemoCommand command, CancellationToken ct = default) =>
+        CreateCreditMemoAsync(command, null, ct);
+
+    /// <summary>Where written-off returns' cost goes: Inventory Shrinkage, as stock counts use.</summary>
+    private async Task<Guid> ShrinkageAsync(CancellationToken ct) => (await inventoryAccounts.GetOrCreateShrinkageAsync(ct)).Id;
+
+    internal async Task<CreditMemo> CreateCreditMemoAsync(CreateCreditMemoCommand command, CreditFromReturn? fromReturn, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -136,7 +146,18 @@ public sealed class CreditService(
         var receivables = await salesAccounts.GetOrCreateReceivablesAsync(ct);
         var warehouseId = await warehouses.CheckAsync(command.WarehouseId, ct);
         var salesRepId = await salesReps.ForNewAsync(command.SalesRepId, customer.Id, ct);
-        var stock = await inventory.PlanReturnAsync(lines, command.Date, warehouseId, ct);
+        ReturnAuthorization? authorization = null;
+        if (fromReturn is not null)
+        {
+            authorization = await store.GetReturnAuthorizationAsync(fromReturn.ReturnAuthorizationId, ct)
+                ?? throw new EntityNotFoundException(ReturnAuthorization.EntityType, fromReturn.ReturnAuthorizationId);
+            if (authorization.Status != ReturnStatus.Open)
+                throw new DomainException("return.not_open", $"Return {authorization.Number} is {authorization.Status.ToString().ToLowerInvariant()}.");
+            if (authorization.CustomerId != customer.Id)
+                throw new DomainException("return.wrong_customer", $"Return {authorization.Number} is for a different customer.");
+        }
+
+        var stock = await inventory.PlanReturnAsync(lines, command.Date, warehouseId, ct, ShrinkageAsync);
         var id = Guid.CreateVersion7();
         var memo = $"Credit memo {number} · {customer.DisplayName}";
         var entry = await engine.StageAsync(
@@ -148,9 +169,17 @@ public sealed class CreditService(
         credit.SetLocation(command.LocationId);
         credit.SetWarehouse(warehouseId);
         credit.SetSalesRep(salesRepId);
+        if (fromReturn is not null)
+            credit.SetReturn(fromReturn.ReturnAuthorizationId, fromReturn.Lines);
         await SalesAddresses.KeepAsync(store, credit.CustomerId, credit.KeepAddresses, ct);
         store.Add(credit);
         store.Add(Audit(AuditAction.Created, CreditMemoType, credit.Id, null, Snapshot(credit)));
+        if (authorization is not null && fromReturn!.Completes)
+        {
+            var returnBefore = ReturnService.Snapshot(authorization);
+            authorization.Close();
+            store.Add(Audit(AuditAction.Updated, ReturnAuthorization.EntityType, authorization.Id, returnBefore, ReturnService.Snapshot(authorization)));
+        }
         await customFields.StampAsync(CreditMemoType, credit.Id, customer.Id, credit.Lines.Select(l => (l.LineNumber, l.ItemId)), ct);
         await store.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
@@ -187,6 +216,10 @@ public sealed class CreditService(
         var drafts = command.Lines.ToList();
         var (lines, taxCodeId, exemption) = await lineBuilder.BuildCorrectionAsync(drafts, customer, command.TaxCodeId, command.Date,
             new TaxAsCharged(credit.TaxCodeId, credit.TaxExemption, credit.CustomerId, credit.Lines, command.FromLines), command.TaxAmount, command.WorkOutTax, ct);
+        // What came back against a return authorization is counted there: prices and wording may change, the goods may not.
+        if (credit.ReturnAuthorizationId is not null && !SameGoods(credit.Lines, lines))
+            throw new DomainException("creditmemo.from_return",
+                $"Credit memo {credit.Number} was made when a return's goods came back, so what came back can't change here. Void it and receive the goods again.");
         if (credit.AmountRefunded > 0m && (await store.ListRefundsAsync(credit.CustomerId, ct)).Any(r => r.CreditMemoId == credit.Id && r.Status == DocumentStatus.Posted && r.Date < command.Date))
             throw new DomainException("refund.before_source", "This credit memo has a refund dated before that, and a refund can't come before its credit.");
         var used = credit.AmountApplied + credit.AmountRefunded;
@@ -210,7 +243,7 @@ public sealed class CreditService(
         var back = await inventory.PlanReversalAsync(InventorySources.CreditMemo, credit.Id, credit.Date, $"credit memo {credit.Number}", ct);
         await engine.StageVoidAsync(credit.JournalEntryId, $"Credit memo changed: {command.Reason.Trim()}", fromDocument: true, ct);
         inventory.Apply(back, InventorySources.CreditMemo, credit.Id);
-        var stock = await inventory.PlanReturnAsync(lines, command.Date, warehouseId, ct);
+        var stock = await inventory.PlanReturnAsync(lines, command.Date, warehouseId, ct, ShrinkageAsync);
         var memo = $"Credit memo {number} · {customer.DisplayName}";
         var entry = await engine.StageAsync(
             new PostJournalEntryCommand(command.Date, [.. CreditMemo.Postings(credit.ReceivableAccountId, lines, memo), .. stock.Postings], memo, CreditMemo.Source, credit.Id,
@@ -256,6 +289,13 @@ public sealed class CreditService(
         inventory.Apply(stock, InventorySources.CreditMemo, credit.Id);
         credit.Void();
         store.Add(Audit(AuditAction.Voided, CreditMemoType, credit.Id, before, Snapshot(credit)));
+        // The goods it took back are waiting on the return authorization again.
+        if (credit.ReturnAuthorizationId is { } returnId && await store.GetReturnAuthorizationAsync(returnId, ct) is { Status: ReturnStatus.Closed } authorization)
+        {
+            var returnBefore = ReturnService.Snapshot(authorization);
+            authorization.Reopen();
+            store.Add(Audit(AuditAction.Updated, ReturnAuthorization.EntityType, authorization.Id, returnBefore, ReturnService.Snapshot(authorization)));
+        }
         foreach (var t in taken)
         {
             var timeBefore = Projects.TimeService.Snapshot(t);
@@ -462,6 +502,17 @@ public sealed class CreditService(
         return refund;
     }
 
+    /// <summary>The same goods came back: each item's quantity, kept in stock or not, drop shipped or not.</summary>
+    private static bool SameGoods(IEnumerable<SalesLine> a, IEnumerable<SalesLine> b)
+    {
+        static Dictionary<(Guid, bool, bool), decimal> Goods(IEnumerable<SalesLine> lines) =>
+            lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null)
+                .GroupBy(l => (l.ItemId!.Value, l.WriteOff, l.DropShip))
+                .ToDictionary(g => g.Key, g => g.Sum(l => l.BaseQuantity));
+        var (first, second) = (Goods(a), Goods(b));
+        return first.Count == second.Count && first.All(f => second.TryGetValue(f.Key, out var q) && q == f.Value);
+    }
+
     private AuditRecord Audit(AuditAction action, string type, Guid id, string? before, string after) =>
         AuditRecord.Create(clock.UtcNow, user.Actor, action, type, id, before, after);
 
@@ -477,7 +528,8 @@ public sealed class CreditService(
         c.TaxCodeId,
         c.TaxExemption,
         c.SalesRepId,
-        Lines = c.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.UnitName, l.Rate, l.Amount, l.Taxable, l.TaxRateId }),
+        c.ReturnAuthorizationId,
+        Lines = c.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.UnitName, l.Rate, l.Amount, l.Taxable, l.TaxRateId, l.DropShip, l.WriteOff }),
         Applications = c.Applications.Select(a => new { a.InvoiceId, a.Amount, a.AppliedOn }),
     });
 

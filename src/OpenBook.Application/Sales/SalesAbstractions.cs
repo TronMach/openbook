@@ -255,6 +255,20 @@ public interface ISalesStore
 
     Task<IReadOnlyList<string>> ListSalesOrderNumbersAsync(CancellationToken ct);
 
+    /// <summary>Tracked, with lines (L17 W5).</summary>
+    Task<ReturnAuthorization?> GetReturnAuthorizationAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Untracked, with lines, newest first.</summary>
+    Task<IReadOnlyList<ReturnAuthorization>> ListReturnAuthorizationsAsync(Guid? customerId, CancellationToken ct);
+
+    /// <summary>Untracked: those made from the invoice.</summary>
+    Task<IReadOnlyList<ReturnAuthorization>> ListReturnAuthorizationsForInvoiceAsync(Guid invoiceId, CancellationToken ct);
+
+    Task<IReadOnlyList<string>> ListReturnAuthorizationNumbersAsync(CancellationToken ct);
+
+    /// <summary>Untracked: the credit memos made from the return authorization, voided ones too.</summary>
+    Task<IReadOnlyList<CreditMemo>> ListCreditMemosForReturnAsync(Guid returnAuthorizationId, CancellationToken ct);
+
     /// <summary>Tracked, with applications and refunds.</summary>
     Task<Retainer?> GetRetainerAsync(Guid id, CancellationToken ct);
 
@@ -332,6 +346,7 @@ public interface ISalesStore
     void Add(BankDeposit deposit);
     void Add(BadDebtWriteOff writeOff);
     void Add(SalesOrder order);
+    void Add(ReturnAuthorization returnAuthorization);
     void Add(OnlinePaymentSettings settings);
     void Add(PaymentLink link);
     void Add(PortalAccess access);

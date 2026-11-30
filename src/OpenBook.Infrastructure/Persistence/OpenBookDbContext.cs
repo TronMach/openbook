@@ -85,6 +85,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<CustomerRefund> CustomerRefunds => Set<CustomerRefund>();
     public DbSet<BadDebtWriteOff> BadDebtWriteOffs => Set<BadDebtWriteOff>();
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
+    public DbSet<ReturnAuthorization> ReturnAuthorizations => Set<ReturnAuthorization>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
     public DbSet<OnlinePaymentSettings> OnlinePaymentSettings => Set<OnlinePaymentSettings>();
     public DbSet<PaymentLink> PaymentLinks => Set<PaymentLink>();
@@ -160,6 +161,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<Bill> Bills => Set<Bill>();
     public DbSet<BillPayment> BillPayments => Set<BillPayment>();
     public DbSet<VendorCredit> VendorCredits => Set<VendorCredit>();
+    public DbSet<VendorReturn> VendorReturns => Set<VendorReturn>();
     public DbSet<VendorDeposit> VendorDeposits => Set<VendorDeposit>();
     public DbSet<OpenBook.Domain.Accounts.Partner> Partners => Set<OpenBook.Domain.Accounts.Partner>();
     public DbSet<OpenBook.Domain.Accounts.PartnerAllocation> PartnerAllocations => Set<OpenBook.Domain.Accounts.PartnerAllocation>();
@@ -2516,6 +2518,11 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
         void SalesLines<TOwner>(OwnedNavigationBuilder<TOwner, SalesLine> l, string table, string ownerKey)
             where TOwner : class
         {
+            // Written-off returns (L17 W5) are a credit memo's only.
+            if (table == "CreditMemoLines")
+                l.Property(x => x.WriteOff);
+            else
+                l.Ignore(x => x.WriteOff);
             l.ToTable(table);
             l.WithOwner().HasForeignKey(ownerKey);
             l.HasKey(ownerKey, nameof(SalesLine.LineNumber));
@@ -2685,6 +2692,16 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasOne<JournalEntry>().WithMany().HasForeignKey(c => c.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
             b.OwnsMany(c => c.Lines, l => SalesLines(l, "CreditMemoLines", "CreditMemoId"));
             b.Navigation(c => c.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+            // No foreign key (SQLite would rebuild the table for it); a return authorization is never deleted.
+            b.HasIndex(c => c.ReturnAuthorizationId);
+            b.OwnsMany(c => c.ReturnLines, l =>
+            {
+                l.ToTable("CreditMemoReturnLines");
+                l.WithOwner().HasForeignKey("CreditMemoId");
+                l.HasKey("CreditMemoId", nameof(ReturnSourceLine.LineNumber));
+                l.Property(x => x.Quantity).HasColumnName("QuantityTenThousandths").HasConversion(TenThousandths);
+            });
+            b.Navigation(c => c.ReturnLines).UsePropertyAccessMode(PropertyAccessMode.Field);
             b.OwnsMany(c => c.Applications, a =>
             {
                 a.ToTable("CreditApplications");
@@ -3240,6 +3257,62 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Navigation(o => o.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
         });
 
+        modelBuilder.Entity<ReturnAuthorization>(b =>
+        {
+            b.ToTable("ReturnAuthorizations");
+            b.HasKey(r => r.Id);
+            b.Property(r => r.Number).HasMaxLength(20);
+            b.HasIndex(r => r.Number).IsUnique();
+            b.HasIndex(r => new { r.CustomerId, r.Date });
+            b.HasIndex(r => r.InvoiceId);
+            b.Property(r => r.CustomerReference).HasMaxLength(30);
+            b.Property(r => r.Reason).HasMaxLength(500);
+            b.Property(r => r.Memo).HasMaxLength(1000);
+            b.Property(r => r.RestockingFeePercent).HasColumnName("RestockingFeePercentTenThousandths").HasConversion(TenThousandths);
+            b.Property(r => r.Total).HasColumnName("TotalMinor").HasConversion(MinorUnits);
+            b.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+            b.HasOne<Customer>().WithMany().HasForeignKey(r => r.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Invoice>().WithMany().HasForeignKey(r => r.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<TaxCode>().WithMany().HasForeignKey(r => r.TaxCodeId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Warehouse>().WithMany().HasForeignKey(r => r.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            b.OwnsMany(r => r.Lines, l => SalesLines(l, "ReturnAuthorizationLines", "ReturnAuthorizationId"));
+            b.Navigation(r => r.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<VendorReturn>(b =>
+        {
+            b.ToTable("VendorReturns");
+            b.HasKey(r => r.Id);
+            b.Property(r => r.Number).HasMaxLength(20);
+            b.HasIndex(r => r.Number).IsUnique();
+            b.HasIndex(r => new { r.VendorId, r.Date });
+            b.HasIndex(r => r.BillId);
+            b.Property(r => r.VendorReference).HasMaxLength(30);
+            b.Property(r => r.Reason).HasMaxLength(500);
+            b.Property(r => r.Memo).HasMaxLength(1000);
+            b.Property(r => r.RestockingFeePercent).HasColumnName("RestockingFeePercentTenThousandths").HasConversion(TenThousandths);
+            b.Property(r => r.Total).HasColumnName("TotalMinor").HasConversion(MinorUnits);
+            b.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+            b.HasOne<Vendor>().WithMany().HasForeignKey(r => r.VendorId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Bill>().WithMany().HasForeignKey(r => r.BillId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Warehouse>().WithMany().HasForeignKey(r => r.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+            b.OwnsMany(r => r.Lines, l =>
+            {
+                l.ToTable("VendorReturnLines");
+                l.WithOwner().HasForeignKey("VendorReturnId");
+                l.HasKey("VendorReturnId", nameof(VendorReturnLine.LineNumber));
+                l.Property(x => x.Description).HasMaxLength(1000);
+                l.Property(x => x.Quantity).HasColumnName("QuantityTenThousandths").HasConversion(TenThousandths);
+                l.Property(x => x.Cost).HasColumnName("CostTenThousandths").HasConversion(TenThousandths);
+                l.Property(x => x.Amount).HasColumnName("AmountMinor").HasConversion(MinorUnits);
+                l.Property(x => x.UnitName).HasMaxLength(Item.MaxUnitLength);
+                l.Property(x => x.UnitFactor).HasColumnName("UnitFactorTenThousandths").HasConversion(TenThousandths);
+                l.Ignore(x => x.BaseQuantity);
+                l.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
+            });
+            b.Navigation(r => r.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
         modelBuilder.Entity<Retainer>(b =>
         {
             b.ToTable("Retainers");
@@ -3718,6 +3791,16 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasOne<JournalEntry>().WithMany().HasForeignKey(x => x.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
             b.OwnsMany(x => x.Lines, l => BillLines(l, "VendorCreditLines", "VendorCreditId"));
             b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+            // No foreign key (SQLite would rebuild the table for it); a vendor return is never deleted.
+            b.HasIndex(x => x.VendorReturnId);
+            b.OwnsMany(x => x.ReturnLines, l =>
+            {
+                l.ToTable("VendorCreditReturnLines");
+                l.WithOwner().HasForeignKey("VendorCreditId");
+                l.HasKey("VendorCreditId", nameof(ReturnSourceLine.LineNumber));
+                l.Property(x => x.Quantity).HasColumnName("QuantityTenThousandths").HasConversion(TenThousandths);
+            });
+            b.Navigation(x => x.ReturnLines).UsePropertyAccessMode(PropertyAccessMode.Field);
             b.OwnsMany(x => x.Applications, a =>
             {
                 a.ToTable("VendorCreditApplications");

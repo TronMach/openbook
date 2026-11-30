@@ -1,0 +1,64 @@
+@page "/purchases/returns"
+@inject VendorReturnService Returns
+@inject VendorService VendorService
+
+@* Goods going back to vendors (L17 W5); shipping them makes the vendor credit. *@
+
+<PageTitle>@L["Vendor returns"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Vendor returns"]</h1>
+        <ActionLink Class="button secondary" Href="/purchases">@L["Back to purchases"]</ActionLink>
+        <a class="button secondary" href="@(ShowAll ? "/purchases/returns" : "/purchases/returns?showAll=true")">@(ShowAll ? L["Open only"] : L["Show all"])</a>
+        <ActionLink Class="button" Href="/purchases/returns/new">@L["New vendor return"]</ActionLink>
+    </div>
+    <p class="muted">@L["A vendor return records goods you're sending back, with the vendor's return number and the restocking fee they keep; it posts nothing. When the goods go, ship them on it: that makes the vendor credit, the stock leaving at its cost. To return goods from a bill, open the bill and choose Return to vendor."]</p>
+
+    @if (_returns.Count == 0)
+    {
+        <div class="card"><p>@(ShowAll ? L["No vendor returns yet."] : L["No open vendor returns."]) <ActionLink Href="/purchases/returns/new">@L["Enter one"]</ActionLink>.</p></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data">
+                <thead><tr><th>@L["No."]</th><th>@L["Date"]</th><th>@L["Vendor"]</th><th>@L["Vendor's RA no."]</th><th>@L["Reason"]</th><th>@L["Status"]</th><th class="num">@L["Total"]</th></tr></thead>
+                <tbody>
+                    @foreach (var r in _returns)
+                    {
+                        <tr class="@(r.Status == ReturnStatus.Cancelled ? "inactive" : null)">
+                            <td><a href="/purchases/returns/@r.Id">@r.Number</a></td>
+                            <td>@Labels.Date(r.Date)</td>
+                            <td>@_names.GetValueOrDefault(r.VendorId)</td>
+                            <td>@r.VendorReference</td>
+                            <td>@r.Reason</td>
+                            <td>@StatusLabel(r.Status)</td>
+                            <td class="num">@Labels.Amount(r.Total)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<VendorReturn> _returns = [];
+    private Dictionary<Guid, string> _names = [];
+
+    [SupplyParameterFromQuery] private bool ShowAll { get; set; }
+
+    private string StatusLabel(ReturnStatus status) => status switch
+    {
+        ReturnStatus.Open => L["Open"],
+        ReturnStatus.Closed => L["Closed"],
+        _ => L["Cancelled"],
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _returns = (await Returns.ListAsync()).Where(r => ShowAll || r.Status == ReturnStatus.Open).ToList();
+        _names = (await VendorService.ListRecordsAsync(includeInactive: true)).ToDictionary(v => v.Id, v => v.DisplayName);
+    }
+}

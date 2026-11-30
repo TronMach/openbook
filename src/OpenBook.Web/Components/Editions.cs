@@ -139,6 +139,7 @@ public static class Editions
             new("/purchases/reorder", "Reorder stock", "Purchase orders for what's running low, by vendor"),
             new("/purchases/orders", "Purchase orders", "What's on order from vendors, and receiving it"),
             new("/reports/open-sales-orders", "Open sales orders", "Every order not fully invoiced, by customer"),
+            new("/sales/returns", "Returns", "Goods customers are sending back, and the credit when they arrive"),
             new("/pricing", "Pricing", "Price levels, quantity breaks and price rules"),
         ],
         _ => [],

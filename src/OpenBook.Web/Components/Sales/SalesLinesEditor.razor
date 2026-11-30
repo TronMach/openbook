@@ -58,7 +58,11 @@
                             {
                                 <label class="check small" title="@L["The vendor ships it straight to the customer: no stock of yours moves."]"><input type="checkbox" checked="@line.DropShip" @onchange="e => SetDropShip(line, e)" /> @L["Drop ship"]</label>
                             }
-                            @if (!line.DropShip && line.ItemId is { } tracked && TrackingOf(tracked) is var tracking and not ItemTracking.None)
+                            @if (WriteOff && !line.DropShip && line.ItemId is { } offOf && Items.FirstOrDefault(i => i.Id == offOf)?.Type == ItemType.Inventory)
+                            {
+                                <label class="check small" title="@L["Credited, but the goods don't come back into stock: their cost moves to Inventory Shrinkage."]"><input type="checkbox" checked="@line.WriteOff" @onchange="e => SetWriteOff(line, e)" /> @L["Not back in stock"]</label>
+                            }
+                            @if (!line.DropShip && !line.WriteOff && line.ItemId is { } tracked && TrackingOf(tracked) is var tracking and not ItemTracking.None)
                             {
                                 <input class="lots" @bind="line.Lots" aria-label="@(tracking == ItemTracking.Serial ? "Serial numbers" : "Lots")"
                                        placeholder="@(tracking == ItemTracking.Serial ? "Serial numbers (blank: oldest)" : "Lots, e.g. A-1 x 3 (blank: oldest)")" />
@@ -263,6 +267,10 @@
     [Parameter]
     public bool DropShip { get; set; }
 
+    /// <summary>Credit memo lines can be kept out of stock (L17 W5): a tick on inventory product lines.</summary>
+    [Parameter]
+    public bool WriteOff { get; set; }
+
     // What the customer calls each item (L17 W4): their description fills a picked item's line, their number shows under it.
     private IReadOnlyDictionary<Guid, CustomerItem> _theirs = new Dictionary<Guid, CustomerItem>();
 
@@ -381,8 +389,17 @@
             line.PriceSource = null;
             line.Unit = null;
             line.DropShip = false;
+            line.WriteOff = false;
         }
 
+        return Changed();
+    }
+
+    private Task SetWriteOff(SalesLineModel line, ChangeEventArgs e)
+    {
+        line.WriteOff = e.Value is true || (e.Value is string text && bool.TryParse(text, out var on) && on);
+        if (line.WriteOff)
+            line.Lots = null;
         return Changed();
     }
 

@@ -76,6 +76,7 @@ Developer notes moved out of `CLAUDE.md` (index there). Read this file before ch
 - `PricingService`: level/rule CRUD with audit (`price_level`, `price_rule`), quantity breaks (audited on the item), rounding (audited on the company), per item level CSV import (Item + Price columns, all or nothing) and export, `QuoteAsync`, `LastPricesAsync` (posted invoices and receipts). Grids, uploads and rounding post to `Web/Endpoints/PricingEndpoints.cs` (`IFormCollection`); rounding needs the accountant role. API under `/api/pricing`.
 - Reports: `price-list` (customer or level, as of a date; `ReportInputs.PriceFor`; L17 W4 added the customer's item numbers, unit rows, case pack and minimum, see `inventory.md`) and `discounts-given` (by pricing source, or each line) in `PricingReports`.
 - Customer item numbers and drop-ship sales lines (L17 W4): `CustomerItem`, `SalesLine.DropShip`; see `inventory.md`, Customer terms.
+- Return authorizations and written-off credit memo lines (L17 W5): `ReturnAuthorization`, `ReturnService`, `SalesLine.WriteOff`, `CreditMemo.ReturnAuthorizationId`; see `inventory.md`, Returns.
 - Static forms: a multi-select with nothing chosen binds as null; guard array properties (`set => field = value ?? []`). Numbers in plain form fields go through `FormNumbers` (Web/Endpoints): blank is null, unreadable text is refused, never read as blank.
 
 ## Everyday depth (2026-11-02)

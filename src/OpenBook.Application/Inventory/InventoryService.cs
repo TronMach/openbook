@@ -179,6 +179,9 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
     /// </summary>
     internal async Task<InventoryPlan> PlanSaleAsync(IReadOnlyList<SalesLine> lines, DateOnly date, Guid? warehouseId, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(lines);
+        if (lines.Any(l => l.WriteOff))
+            throw new DomainException("sales.write_off_not_return", "Only a credit memo's lines can be kept out of stock.");
         var parts = await StockPartsAsync(lines, ct);
         if (parts.Count == 0)
             return InventoryPlan.None;
@@ -257,10 +260,38 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
     /// line must name for tracked items), at the unit cost of the item's latest sale (else its average cost on hand,
     /// else its purchase cost), and that cost comes off cost of goods sold.
     /// </summary>
-    internal async Task<InventoryPlan> PlanReturnAsync(IReadOnlyList<SalesLine> lines, DateOnly date, Guid? warehouseId, CancellationToken ct)
+    /// <param name="shrinkageAccountId">Where written-off lines' cost goes (L17 W5); asked for only when there are any.</param>
+    internal async Task<InventoryPlan> PlanReturnAsync(
+        IReadOnlyList<SalesLine> lines, DateOnly date, Guid? warehouseId, CancellationToken ct, Func<CancellationToken, Task<Guid>>? shrinkageAccountId = null)
     {
         var parts = await StockPartsAsync(lines, ct);
         var postings = new List<JournalLineDraft>();
+
+        // Written off (L17 W5): credited but not back in stock, so the cost the sale took moves to shrinkage; no stock moves.
+        var writtenOff = lines.Where(l => l.WriteOff && l.ItemId is not null && l.BaseQuantity != 0m).ToList();
+        if (writtenOff.Count > 0)
+        {
+            var account = shrinkageAccountId is null
+                ? throw new InvalidOperationException("Written-off returns need the shrinkage account.")
+                : await shrinkageAccountId(ct);
+            var written = await sales.GetItemsAsync(writtenOff.Select(l => l.ItemId!.Value).Distinct().ToList(), ct);
+            foreach (var group in writtenOff.GroupBy(l => l.ItemId!.Value))
+            {
+                var item = InventoryItem(written, group.Key, group.Select(l => l.ItemId!.Value).ToHashSet());
+                if (group.Any(l => l.BaseQuantity < 0m))
+                    throw new DomainException("inventory.negative_return", $"{item.Name}: a credit memo returns stock, so the quantity must be positive.");
+                var unitCost = UnitCostForReturn(item, await store.ListMovementsAsync(item.Id, ct));
+                foreach (var byClass in group.GroupBy(l => l.ClassId))
+                {
+                    var cost = decimal.Round(byClass.Sum(l => l.BaseQuantity) * unitCost, 2, MidpointRounding.AwayFromZero);
+                    if (cost == 0m)
+                        continue;
+                    postings.Add(JournalLineDraft.Dr(account, cost, $"{item.Name} returned, not back in stock", byClass.Key));
+                    postings.Add(JournalLineDraft.Cr(item.CostAccountId!.Value, cost, $"{item.Name} returned, not back in stock", byClass.Key));
+                }
+            }
+        }
+
         var movements = new List<Func<string, Guid, DateTimeOffset, InventoryMovement>>();
         var place = new StockPlace(warehouseId, null);
         foreach (var group in parts.Where(p => p.Quantity != 0m).GroupBy(p => p.Item.Id))
@@ -760,8 +791,9 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
     private async Task<List<Part>> StockPartsAsync(IReadOnlyList<SalesLine> lines, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        // Drop-shipped lines (L17 W4) go from the vendor to the customer: no stock of ours moves.
-        var itemLines = lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && !l.DropShip).ToList();
+        // Drop-shipped lines (L17 W4) go from the vendor to the customer, and written-off returns (W5) stay out of stock:
+        // no stock of ours moves.
+        var itemLines = lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && !l.DropShip && !l.WriteOff).ToList();
         if (itemLines.Count == 0)
             return [];
         var items = (await sales.GetItemsAsync(itemLines.Select(l => l.ItemId!.Value).Distinct().ToList(), ct)).ToDictionary();

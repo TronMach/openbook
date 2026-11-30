@@ -93,10 +93,10 @@ public sealed record CustomerItemsRequest(IReadOnlyList<CustomerItemDraft>? Item
 /// <param name="Rate">For a tax line, the percentage charged.</param>
 public sealed record SalesLineResponse(
     int LineNumber, Guid? ItemId, string? Description, decimal Quantity, decimal Rate, decimal Amount, SalesLineKind Kind, bool Taxable = false, Guid? TaxRateId = null,
-    decimal? ListRate = null, string? PriceSource = null, Guid? ClassId = null, string? Unit = null, decimal UnitFactor = 1m, bool DropShip = false)
+    decimal? ListRate = null, string? PriceSource = null, Guid? ClassId = null, string? Unit = null, decimal UnitFactor = 1m, bool DropShip = false, bool WriteOff = false)
 {
     public static SalesLineResponse From(SalesLine l) =>
-        new(l.LineNumber, l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Kind, l.Taxable, l.TaxRateId, l.ListRate, l.PriceSource, l.ClassId, l.UnitName, l.UnitFactor, l.DropShip);
+        new(l.LineNumber, l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Kind, l.Taxable, l.TaxRateId, l.ListRate, l.PriceSource, l.ClassId, l.UnitName, l.UnitFactor, l.DropShip, l.WriteOff);
 }
 
 public sealed record InvoiceResponse(

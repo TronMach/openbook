@@ -41,6 +41,10 @@
         @if (_invoice.Status == DocumentStatus.Posted)
         {
             <ActionLink Class="button secondary" Href="@($"/sales/invoices/{_invoice.Id}/edit")">@L["Change"]</ActionLink>
+            @if (_invoice.Lines.Any(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && l.Quantity > 0m))
+            {
+                <ActionLink Class="button secondary" Href="@($"/sales/returns/new?invoice={_invoice.Id}")">@L["Return goods"]</ActionLink>
+            }
         }
         @if (_invoice.IsOpen)
         {

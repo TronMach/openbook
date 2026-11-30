@@ -171,6 +171,26 @@ internal static class PurchasesApi
         });
         purchases.MapPost("/drop-ship/{salesOrderId:guid}", async (Guid salesOrderId, DropShipOrderCommand r, DropShipService s, CancellationToken ct) =>
             (await s.CreateOrdersAsync(salesOrderId, r, ct)).Select(o => PurchaseOrderResponse.From(o)));
+        // L17 W5: goods going back to vendors; shipping them makes the vendor credit.
+        purchases.MapGet("/returns", async (Guid? vendorId, VendorReturnService s, CancellationToken ct) =>
+            (await s.ListAsync(vendorId, ct)).Select(VendorReturnResponse.From));
+        purchases.MapGet("/returns/{id:guid}", async (Guid id, VendorReturnService s, CancellationToken ct) =>
+            await s.GetAsync(id, ct) is { } r ? Results.Ok(VendorReturnResponse.From(r)) : Results.NotFound());
+        purchases.MapPost("/returns", async (SaveVendorReturnCommand r, VendorReturnService s, CancellationToken ct) =>
+        {
+            var made = await s.CreateAsync(r, ct);
+            return Results.Created($"/api/purchases/returns/{made.Id}", VendorReturnResponse.From(made));
+        });
+        purchases.MapPut("/returns/{id:guid}", async (Guid id, SaveVendorReturnCommand r, VendorReturnService s, CancellationToken ct) =>
+            VendorReturnResponse.From(await s.UpdateAsync(id, r, ct)));
+        purchases.MapPost("/returns/{id:guid}/close", async (Guid id, VendorReturnService s, CancellationToken ct) => VendorReturnResponse.From(await s.CloseAsync(id, ct)));
+        purchases.MapGet("/returns/{id:guid}/progress", async (Guid id, VendorReturnService s, CancellationToken ct) =>
+            VendorReturnProgressResponse.From(await s.ProgressAsync(id, ct)));
+        purchases.MapPost("/returns/{id:guid}/ship", async (Guid id, ShipVendorReturnCommand r, VendorReturnService s, CancellationToken ct) =>
+        {
+            var credit = await s.ShipAsync(id, r, ct);
+            return Results.Created($"/api/purchases/vendor-credits/{credit.Id}", VendorCreditResponse.From(credit));
+        });
         purchases.MapPost("/orders", async (SavePurchaseOrderCommand r, PurchaseOrderService s, CancellationToken ct) =>
         {
             var order = await s.CreateAsync(r, ct);

@@ -34,6 +34,9 @@ public sealed class SalesLineModel
     /// <summary>Shipped by the vendor straight to the customer (L17 W4): takes no stock.</summary>
     public bool DropShip { get; set; }
 
+    /// <summary>A credit memo line whose goods don't come back into stock (L17 W5).</summary>
+    public bool WriteOff { get; set; }
+
     /// <summary>Lot or serial numbers, for lot- and serial-tracked items; blank takes the oldest on a sale.</summary>
     public string? Lots { get; set; }
 
@@ -128,8 +131,8 @@ public sealed class SalesLineModel
         .Select(l => new SalesLineDraft(l.ItemId, l.Description, l.IsDiscount ? 1m : l.Quantity ?? 0m, l.Rate ?? 0m,
             l.IsDiscount ? l.Kind : SalesLineKind.Item, l.IsDiscount || l.ItemId is null ? null : l.Taxable,
             AutoPrice: l.AutoPrice && !l.IsDiscount && l.ItemId is not null, PriceSource: l.AutoPrice ? null : l.PriceSource, ClassId: l.ClassId,
-            Lots: l.IsDiscount || l.ItemId is null || l.DropShip ? null : l.Lots, Unit: l.IsDiscount || l.ItemId is null ? null : l.Unit,
-            DropShip: l.DropShip && !l.IsDiscount && l.ItemId is not null))
+            Lots: l.IsDiscount || l.ItemId is null || l.DropShip || l.WriteOff ? null : l.Lots, Unit: l.IsDiscount || l.ItemId is null ? null : l.Unit,
+            DropShip: l.DropShip && !l.IsDiscount && l.ItemId is not null, WriteOff: l.WriteOff && !l.DropShip && !l.IsDiscount && l.ItemId is not null))
         .ToList();
 
     /// <summary>
@@ -174,6 +177,7 @@ public sealed class SalesLineModel
             Lots = draft.Lots,
             Unit = draft.Unit,
             DropShip = draft.DropShip,
+            WriteOff = draft.WriteOff,
         };
     }
 }

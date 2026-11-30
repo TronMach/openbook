@@ -101,6 +101,24 @@ To correct a credit memo, use **Change** at the top of its page: the number, dat
 - If it was refunded in a closed period, changing its lines needs the closing date password (the cash basis report spreads the refund over them).
 - Returned stock is taken out and put back as corrected, which isn't possible once some of it has been sold again.
 
+Returned goods come back into stock at what they cost when sold. When they won't go back on the shelf (damaged, or the customer kept them), tick **Not back in stock** under the line: the customer is still credited, no stock comes back, and the goods' cost moves from cost of goods sold to **Inventory Shrinkage**. **Drop ship** marks goods the customer sends back to your vendor instead of to you.
+
+## Returns
+
+A *return authorization* (RA) is your agreement that a customer may send goods back: which goods, how many, why, and what they'll be credited. It posts nothing; the credit memo is made when the goods arrive. Returns are numbered RA-1001, RA-1002 and so on.
+
+- **From an invoice**: on the invoice choose **Return goods**. Each product line shows how many were sold and how many can still come back (less what the invoice's other returns cover); enter how many are **Coming back**. They're credited at the invoice's prices, units and tax code.
+- **On its own**: **Sales → Returns → New return**, choose the customer and up to five items per save; leave **Price** blank to credit the customer's own price.
+- Fill in the **Reason** (required), **Their reference** (their return or PO number), a **Restocking fee (%)** you keep back from the credit, and a **Message to the customer**. With more than one warehouse, **Back into warehouse** says where the goods go.
+- **Print** the return for the customer to put in the box: it asks them to write the return number on the outside.
+
+When the goods arrive, open the return (**Sales → Returns**) and fill in **Receive the goods**: for each line, how many go **Back in stock** and how many are **Written off** (damaged; their cost moves to Inventory Shrinkage), and the lot or serial numbers for tracked items. **Receive and make the credit memo** makes the credit memo at the return's prices, with a "Restocking fee" line taking off the percentage (on the item "Restocking fee", posted to "Restocking Fees" income; both are made the first time). Apply or refund the credit as usual.
+
+- Part of a return can come back at a time: each receipt makes its own credit memo, and the return closes once everything has come back.
+- **Close the rest of the return** when nothing more will come; one nothing came back on is cancelled instead.
+- A return can be edited until goods come back on it. Voiding a credit memo made from it opens the return again. Changing such a credit memo may change its prices, date and wording, but not what came back: void it and receive the goods again.
+- Drop-shipped goods go back to your vendor: their credit memo line is drop ship too, so nothing comes into stock. Record what the vendor takes back as a [vendor return](15-purchase-orders.md#vendor-returns).
+
 ## Refunds
 
 To pay a credit back, open the credit memo or the payment and choose **Refund**. Enter the amount (up to what's left), **paid from** (a bank or card account), the date and a check number or reference, then **Record refund**.
