@@ -6934,6 +6934,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<string>("ShipToAddress")
                         .HasColumnType("text");
 
+                    b.Property<string>("ShipVia")
+                        .HasColumnType("text");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -6949,6 +6952,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<long>("Total")
                         .HasColumnType("bigint")
                         .HasColumnName("TotalMinor");
+
+                    b.Property<string>("TrackingNumber")
+                        .HasColumnType("text");
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()

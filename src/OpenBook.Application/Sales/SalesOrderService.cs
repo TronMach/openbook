@@ -28,7 +28,12 @@ public sealed record InvoiceFromSourceCommand(
     string? Number = null,
     DateOnly? DueDate = null,
     // A progress invoice from an estimate may hold back this share as retainage (C338); orders ignore it.
-    decimal? RetainagePercent = null);
+    decimal? RetainagePercent = null,
+    // A sales order's shipment (L17 W2): how it went, its tracking number and the shipping charged on a line of its
+    // own (ItemService.ShippingItemAsync). Estimates ignore them.
+    string? ShipVia = null,
+    string? TrackingNumber = null,
+    decimal? ShippingCharge = null);
 
 /// <summary>A sales order or estimate with what's been invoiced of it so far.</summary>
 /// <param name="Remaining">By line number: what's left of each item line (and amount discount, 1 or 0).</param>
@@ -41,7 +46,7 @@ public sealed record InvoicingProgress(IReadOnlyList<Invoice> Invoices, IReadOnl
 }
 
 /// <summary>Sales orders: what customers have ordered, invoiced in full or in parts as it's delivered.</summary>
-public sealed class SalesOrderService(ISalesStore store, SalesLineBuilder lineBuilder, InvoiceService invoices, WarehouseService warehouses, CustomFields.CustomFieldStamper customFields, IUnitOfWork unitOfWork, IClock clock, ICurrentUser user)
+public sealed class SalesOrderService(ISalesStore store, SalesLineBuilder lineBuilder, InvoiceService invoices, ItemService items, WarehouseService warehouses, CustomFields.CustomFieldStamper customFields, IUnitOfWork unitOfWork, IClock clock, ICurrentUser user)
 {
     internal const string EntityType = "sales_order";
 
@@ -110,9 +115,20 @@ public sealed class SalesOrderService(ISalesStore store, SalesLineBuilder lineBu
         var picks = Picks(order.Lines, progress.Remaining, command);
         var (drafts, sources, completes) = PartialInvoicing.Build(order.Lines, progress.Remaining, picks, PartialInvoicing.Billed(order.Lines, progress.Invoices));
         var memo = order.CustomerReference is null ? order.Memo : $"Your PO {order.CustomerReference}" + (order.Memo is null ? "" : $"\n{order.Memo}");
+        Invoice.Shipping(command.ShipVia, command.TrackingNumber);
+        if (command.ShippingCharge is { } charge && charge != 0m)
+        {
+            // Charged for this shipment, on its own line after the order's (not part of the order, so nothing tracks it there).
+            if (charge < 0m || charge > Money.MaxAmount || decimal.Round(charge, 2) != charge)
+                throw new DomainException("invoice.shipping_invalid", "Enter the shipping charged as an amount of money above zero.");
+            var shipping = await items.ShippingItemAsync(ct);
+            drafts = [.. drafts, new SalesLineDraft(shipping.Id, command.ShipVia is { Length: > 0 } via ? $"Shipping · {via.Trim()}" : shipping.Description ?? shipping.Name, 1m, charge)];
+        }
+
         return await invoices.CreateAsync(
             new CreateInvoiceCommand(order.CustomerId, command.Date, drafts, command.DueDate, command.Number, memo,
-                TaxCodeId: order.TaxCodeId ?? Guid.Empty, LocationId: order.LocationId, WarehouseId: order.WarehouseId),
+                TaxCodeId: order.TaxCodeId ?? Guid.Empty, LocationId: order.LocationId, WarehouseId: order.WarehouseId,
+                ShipVia: command.ShipVia, TrackingNumber: command.TrackingNumber),
             recurringInvoiceId: null, ct, source: new InvoiceSource(order.Id, sources, completes));
     }
 

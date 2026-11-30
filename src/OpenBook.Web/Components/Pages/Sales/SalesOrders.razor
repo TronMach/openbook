@@ -1,6 +1,7 @@
 @page "/sales/orders"
 @inject SalesOrderService Orders
 @inject CustomerService CustomerService
+@inject OpenBook.Application.Inventory.StockReservations Stock
 
 <PageTitle>Sales orders · OpenBook</PageTitle>
 
@@ -9,9 +10,12 @@
         <h1>Sales orders</h1>
         <ActionLink Class="button secondary" Href="/sales">Back to sales</ActionLink>
         <a class="button secondary" href="@(ShowAll ? "/sales/orders" : "/sales/orders?showAll=true")">@(ShowAll ? "Open only" : "Show all")</a>
+        <a class="button secondary" href="/sales/orders/pick">@L["Pick list"]</a>
+        <a class="button secondary" href="/reports/backorders">@L["Backorders"]</a>
         <ActionLink Class="button" Href="/sales/orders/new">New sales order</ActionLink>
     </div>
     <p class="muted">Orders post nothing. Invoice them in full or in parts as you deliver; an order closes once every line is invoiced.</p>
+    <p class="muted">@L["Stock goes to the oldest orders first: Ready means everything an order still needs is in stock for it, Part that some is (the rest is backordered), Waiting that none is."]</p>
 
     @if (_orders.Count == 0)
     {
@@ -19,31 +23,58 @@
     }
     else
     {
+        <form method="get" action="/sales/orders/pick">
         <div class="table-wrap">
             <table class="data">
-                <thead><tr><th>No.</th><th>Date</th><th>Customer</th><th>Customer PO</th><th>Expected</th><th>Status</th><th class="num">Total</th></tr></thead>
+                <thead><tr><th><span class="visually-hidden">@L["Pick"]</span></th><th>No.</th><th>Date</th><th>Customer</th><th>Customer PO</th><th>Expected</th><th>Status</th><th>@L["Stock"]</th><th class="num">Total</th></tr></thead>
                 <tbody>
                     @foreach (var o in _orders)
                     {
+                        var shipping = _shipping.GetValueOrDefault(o.Id);
                         <tr class="@(o.Status == SalesOrderStatus.Cancelled ? "inactive" : null)">
+                            <td>
+                                @if (shipping is { Status: not OpenBook.Application.Inventory.ShipStatus.Waiting })
+                                {
+                                    <input type="checkbox" name="order" value="@o.Id" aria-label="@L["Pick order {0}", o.Number]" />
+                                }
+                            </td>
                             <td><a href="/sales/orders/@o.Id">@o.Number</a></td>
                             <td>@Labels.Date(o.Date)</td>
                             <td>@_names.GetValueOrDefault(o.CustomerId)</td>
                             <td>@o.CustomerReference</td>
                             <td>@(o.ExpectedDate is { } e ? Labels.Date(e) : "")</td>
                             <td>@o.Status</td>
+                            <td>
+                                @if (shipping is not null)
+                                {
+                                    <span class="badge @(shipping.Status switch { OpenBook.Application.Inventory.ShipStatus.Ready => "ok", OpenBook.Application.Inventory.ShipStatus.Part => "warn", _ => null })">@ShipLabel(shipping.Status)</span>
+                                }
+                            </td>
                             <td class="num">@Labels.Amount(o.Total)</td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
+        @if (_shipping.Values.Any(s => s.Status != OpenBook.Application.Inventory.ShipStatus.Waiting))
+        {
+            <div class="actions"><button type="submit" class="secondary">@L["Pick list for the ticked orders"]</button></div>
+        }
+        </form>
     }
 </div>
 
 @code {
     private IReadOnlyList<SalesOrder> _orders = [];
     private IReadOnlyDictionary<Guid, string> _names = new Dictionary<Guid, string>();
+    private IReadOnlyDictionary<Guid, OpenBook.Application.Inventory.OrderShipping> _shipping = new Dictionary<Guid, OpenBook.Application.Inventory.OrderShipping>();
+
+    private string ShipLabel(OpenBook.Application.Inventory.ShipStatus status) => status switch
+    {
+        OpenBook.Application.Inventory.ShipStatus.Ready => L["Ready"],
+        OpenBook.Application.Inventory.ShipStatus.Part => L["Part"],
+        _ => L["Waiting"],
+    };
 
     [SupplyParameterFromQuery] private bool ShowAll { get; set; }
 
@@ -51,5 +82,6 @@
     {
         _orders = (await Orders.ListAsync()).Where(o => ShowAll || o.Status == SalesOrderStatus.Open).ToList();
         _names = await CustomerService.FullNamesAsync();
+        _shipping = (await Stock.ShippingAsync()).ToDictionary(o => o.Order.Id);
     }
 }

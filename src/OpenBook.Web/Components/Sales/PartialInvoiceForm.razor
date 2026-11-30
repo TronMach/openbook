@@ -1,11 +1,12 @@
 @* Invoices part of a sales order or estimate: everything left, a percentage of every line, or chosen quantities.
-   Posts mode (rest/percent/lines), percent, qty:{lineNumber}, date and ClosingPassword to Action. *@
+   Posts mode (rest/percent/lines), percent, qty:{lineNumber}, date and ClosingPassword to Action. For a sales order's
+   shipment (Shipping set) also mode "ready" (what's in stock for it now), shipVia, tracking and shipping. *@
 
 <div class="card no-print" id="invoice">
     <h2>@Title</h2>
     <div class="table-wrap">
         <table class="data">
-            <thead><tr><th>Line</th><th class="num">Ordered</th><th class="num">Invoiced</th><th class="num">Left</th><th class="num">Invoice now</th></tr></thead>
+            <thead><tr><th>Line</th><th class="num">Ordered</th><th class="num">Invoiced</th><th class="num">Left</th>@if (Shipping is not null) { <th class="num">@L["In stock for it"]</th> }<th class="num">Invoice now</th></tr></thead>
             <tbody>
                 @foreach (var line in Lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null).OrderBy(l => l.LineNumber))
                 {
@@ -15,6 +16,10 @@
                         <td class="num">@Labels.Quantity(line.Quantity)</td>
                         <td class="num">@Labels.Quantity(Progress.Invoiced.GetValueOrDefault(line.LineNumber))</td>
                         <td class="num">@Labels.Quantity(left)</td>
+                        @if (Shipping is not null)
+                        {
+                            <td class="num">@(Shipping.Lines.FirstOrDefault(s => s.Line.LineNumber == line.LineNumber) is { } ship ? Labels.Quantity(ship.CanShip) : "")</td>
+                        }
                         <td class="num">
                             @if (left != 0m)
                             {
@@ -31,7 +36,11 @@
         <AntiforgeryToken />
         <fieldset>
             <legend>Invoice</legend>
-            <label class="check"><input type="radio" name="mode" value="rest" checked /> <span>Everything that's left</span></label>
+            @if (Shipping is not null)
+            {
+                <label class="check"><input type="radio" name="mode" value="ready" checked="@(Shipping.Status == OpenBook.Application.Inventory.ShipStatus.Part)" disabled="@(Shipping.Status == OpenBook.Application.Inventory.ShipStatus.Waiting)" /> <span>@L["What's in stock for it now (the rest stays on the order as a backorder)"]</span></label>
+            }
+            <label class="check"><input type="radio" name="mode" value="rest" checked="@(Shipping is null || Shipping.Status != OpenBook.Application.Inventory.ShipStatus.Part)" /> <span>Everything that's left</span></label>
             @if (AllowPercent)
             {
                 <label class="check">
@@ -55,6 +64,27 @@
                 </div>
             }
         </div>
+        @if (Shipping is not null)
+        {
+            <fieldset>
+                <legend>@L["Shipment"] <span class="muted">@L["(optional)"]</span></legend>
+                <div class="row">
+                    <div class="field">
+                        <label for="partial-ship-via">@L["Ship via"]</label>
+                        <input id="partial-ship-via" name="shipVia" maxlength="@Invoice.MaxShipViaLength" placeholder="UPS Ground" />
+                    </div>
+                    <div class="field">
+                        <label for="partial-tracking">@L["Tracking number"]</label>
+                        <input id="partial-tracking" name="tracking" maxlength="@Invoice.MaxTrackingNumberLength" />
+                    </div>
+                    <div class="field">
+                        <label for="partial-shipping">@L["Shipping charged"]</label>
+                        <input id="partial-shipping" name="shipping" class="amount" inputmode="decimal" />
+                        <span class="hint">@L["Added as a Shipping line on the invoice."]</span>
+                    </div>
+                </div>
+            </fieldset>
+        }
         <ClosedPeriodPassword Visible="Password" Interactive="false" />
         <p class="hint">@Hint</p>
         <div class="actions"><button type="submit">Create invoice</button></div>
@@ -73,6 +103,9 @@
     /// <summary>Estimates' progress invoices may hold back retainage (C338).</summary>
     [Parameter] public bool AllowRetainage { get; set; }
     [Parameter] public bool Password { get; set; }
+
+    /// <summary>A sales order's stock for its shipment (StockReservations.ShippingAsync); null for an estimate.</summary>
+    [Parameter] public OpenBook.Application.Inventory.OrderShipping? Shipping { get; set; }
 
     [Parameter]
     public string Hint { get; set; } =

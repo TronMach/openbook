@@ -20,6 +20,10 @@
         <ActionLink Class="button secondary" Href="/sales/orders">Back to sales orders</ActionLink>
         <ActionLink Class="button secondary" Href="@($"/sales/orders/new?copy={_order.Id}")">Copy</ActionLink>
         <ActionLink Class="button secondary" Href="@($"/audit?entityId={_order.Id}")">History</ActionLink>
+        @if (_order.Status == SalesOrderStatus.Open)
+        {
+            <a class="button secondary" href="@($"/sales/orders/pick?order={_order.Id}")">@L["Pick list"]</a>
+        }
         @if (_order.Status == SalesOrderStatus.Open && !_progress.Started)
         {
             <ActionLink Class="button secondary" Href="@($"/sales/orders/{_order.Id}/edit")">Edit</ActionLink>
@@ -56,7 +60,8 @@
     {
         <StockWarning Hold="_hold" Items="_items" Wanted="StillToDeliver" Title="@L["Not enough free stock for the rest of this order:"].Value" />
 
-        <PartialInvoiceForm Lines="_order.Lines" Progress="_progress" Action="@($"/sales/orders/{_order.Id}/invoice")" AllowPercent="true" Title="Invoice this order" Password="Password" />
+        <PartialInvoiceForm Lines="_order.Lines" Progress="_progress" Action="@($"/sales/orders/{_order.Id}/invoice")" AllowPercent="true" Title="@L["Ship and invoice"].Value" Password="Password"
+                            Shipping="_shipping" Hint="@L["Each shipment is an invoice: its stock leaves with it, and what's left stays on the order. Priced as on the order; an amount discount goes on the first invoice, percent discounts and notes on each one, and tax is worked out on each invoice. Print the invoice with a packing slip design to go in the box."].Value" />
 
         <PostForm Action="@($"/sales/orders/{_order.Id}/cancel")" data-enhance="false" class="no-print actions">
             <AntiforgeryToken />
@@ -79,6 +84,9 @@
     private InvoicingProgress? _progress;
     private OpenBook.Application.Inventory.StockHold? _hold;
     private IReadOnlyList<Item> _items = [];
+
+    // What stock lets it ship now, oldest orders served first; null once nothing is left to deliver.
+    private OpenBook.Application.Inventory.OrderShipping? _shipping;
 
     // What each item line still has to deliver; the order's own held stock is its to take.
     private IEnumerable<(Guid ItemId, decimal Quantity)> StillToDeliver =>
@@ -113,6 +121,8 @@
         _customer = await CustomerService.GetAsync(_order.CustomerId);
         _company = await Settings.GetAsync();
         _progress = await Orders.ProgressAsync(Id);
+        if (_order.Status == SalesOrderStatus.Open)
+            _shipping = (await Reservations.ShippingAsync()).FirstOrDefault(o => o.Order.Id == _order.Id);
         if (_order.Status == SalesOrderStatus.Open && (_hold = await Reservations.HoldAsync(_order.WarehouseId, _order.Id)) is not null)
             _items = await ItemService.ListAsync(includeInactive: true);
     }

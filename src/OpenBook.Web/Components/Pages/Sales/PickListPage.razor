@@ -1,0 +1,106 @@
+@page "/sales/orders/pick"
+@using OpenBook.Application.Inventory
+@inject StockReservations Stock
+@inject CustomerService CustomerService
+
+@* What to take off the shelves for open sales orders (StockReservations.PickListAsync): the ticked orders, or every one
+   that can ship something. Stock goes to the oldest orders first; a print of the page goes to the warehouse. *@
+
+<PageTitle>@L["Pick list"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Pick list"]</h1>
+        <a class="button secondary no-print" href="/sales/orders">@L["Back to sales orders"]</a>
+        @if (_list.Rows.Count > 0)
+        {
+            <button type="button" class="secondary no-print" onclick="window.print()">@L["Print"]</button>
+        }
+    </div>
+
+    @if (_list.Orders.Count == 0)
+    {
+        <div class="card"><p>@(OrderIds is { Length: > 0 } ? L["Those orders have nothing left to deliver."] : L["No open sales order has anything in stock to ship yet."]) <a href="/reports/backorders">@L["See what's backordered"]</a>.</p></div>
+    }
+    else
+    {
+        <p class="muted">@L["{0} orders · made {1} · stock goes to the oldest orders first, from each order's warehouse, bin by bin and oldest lot first.", _list.Orders.Count, Labels.Date(CompanyTime.Today)]</p>
+
+        @if (_byBin.Count > 0)
+        {
+            <h2>@L["By bin"]</h2>
+            <div class="table-wrap">
+                <table class="data">
+                    <thead><tr><th>@L["Where"]</th><th>@L["Item"]</th><th>@L["Lot"]</th><th class="num">@L["Pick"]</th><th>@L["For orders"]</th><th><span class="visually-hidden">@L["Picked"]</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var row in _byBin)
+                        {
+                            <tr>
+                                <td>@row.Place</td>
+                                <td>@row.Item</td>
+                                <td>@row.Lot</td>
+                                <td class="num">@Labels.Quantity(row.Quantity)</td>
+                                <td>@string.Join(", ", row.Orders)</td>
+                                <td>☐</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <h2>@L["By order"]</h2>
+        @foreach (var order in _list.Orders)
+        {
+            var customer = _customers.GetValueOrDefault(order.Order.CustomerId);
+            <div class="card">
+                <h3><a href="/sales/orders/@order.Order.Id">@L["Sales order {0}", order.Order.Number]</a> · @(customer?.DisplayName)</h3>
+                @if ((customer?.ShippingAddress ?? customer?.BillingAddress) is { } address)
+                {
+                    <p class="muted" style="white-space: pre-line">@address</p>
+                }
+                <div class="table-wrap">
+                    <table class="data">
+                        <thead><tr><th>@L["Line"]</th><th class="num">@L["Pick now"]</th><th class="num">@L["Backordered"]</th><th>@L["Where"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var line in order.Lines)
+                            {
+                                var picks = _list.Rows.Where(r => r.Order.Id == order.Order.Id && r.Line.LineNumber == line.Line.LineNumber).ToList();
+                                <tr>
+                                    <td>@line.Line.Description</td>
+                                    <td class="num">@Labels.Quantity(line.CanShip)</td>
+                                    <td class="num">@(line.Backordered > 0m ? Labels.Quantity(line.Backordered) : "")</td>
+                                    <td>@string.Join("; ", picks.Select(p => $"{(picks.Any(o => o.Item.Id != line.Line.ItemId) ? p.Item.Name + ": " : "")}{p.Place}{(p.Lot is { } lot ? $" ({lot})" : "")} × {Labels.Quantity(p.Quantity)}"))</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="no-print"><a href="/sales/orders/@order.Order.Id#invoice">@L["Ship and invoice it"]</a></p>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private sealed record BinRow(string Place, string Item, string? Lot, decimal Quantity, IReadOnlyList<string> Orders);
+
+    /// <summary>The orders ticked on the list (none: every open order that can ship something).</summary>
+    [SupplyParameterFromQuery(Name = "order")]
+    private Guid[]? OrderIds { get; set; }
+
+    private PickList _list = new([], []);
+    private IReadOnlyList<BinRow> _byBin = [];
+    private IReadOnlyDictionary<Guid, Customer> _customers = new Dictionary<Guid, Customer>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _list = await Stock.PickListAsync(OrderIds ?? []);
+        _byBin = _list.Rows
+            .GroupBy(r => (r.Place, r.Item.Id, r.Lot))
+            .Select(g => new BinRow(g.Key.Place, g.First().Item.Name, g.Key.Lot, g.Sum(r => r.Quantity), [.. g.Select(r => r.Order.Number).Distinct()]))
+            .OrderBy(r => r.Place, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Item, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Lot)
+            .ToList();
+        _customers = (await CustomerService.ListRecordsAsync(includeInactive: true)).Select(e => e.Customer).ToDictionary(c => c.Id);
+    }
+}

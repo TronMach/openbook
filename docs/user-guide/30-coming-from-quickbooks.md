@@ -26,7 +26,8 @@ The paths below are for the full view, with the simple view's menu item where it
 | Make Deposits / Undeposited Funds | **Banking → Make deposit** (simple view: **Banking → Make Deposits**) | The button shows how many payments are waiting. **Deposit slip** prints from the deposit's page |
 | Sales Receipts | **Sales → Sales receipt** | [Customers and sales](04-sales.md) |
 | Estimates | **Sales → Estimate** | Turned into an invoice whole, by percentage or by chosen quantities. [Estimates, orders, credits and recurring invoices](09-more-sales.md) |
-| Sales orders | **Sales → Sales orders** | They post nothing and don't hold stock. [Chapter 9](09-more-sales.md) |
+| Sales orders | **Sales → Sales orders** | They post nothing; stock is held for them only when the company chooses. [Chapter 9](09-more-sales.md) |
+| Pick lists, backorders, ship via and tracking (Enterprise) | **Pick list** on **Sales → Sales orders**; **Reports → Backorders**; **Shipment** when invoicing an order | Each shipment is an invoice; the rest stays on the order. [Chapter 9](09-more-sales.md#shipping-orders-and-backorders) |
 | Credit memos and refunds | **Sales → Credit memo**; **Refund** on the credit memo or payment | [Chapter 9](09-more-sales.md) |
 | Customer deposits or retainers | **Sales → Retainers** | [Chapter 9](09-more-sales.md) |
 | Memorized or recurring invoices | **Sales → Recurring invoices** | Automatic, or waiting for you to create them |

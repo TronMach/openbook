@@ -19,13 +19,51 @@ public sealed record StockShortage(Item Item, decimal Wanted, decimal OnHand, de
     public decimal Free => OnHand - Promised;
 }
 
+/// <summary>How far an open order's stock lets it ship now.</summary>
+public enum ShipStatus
+{
+    /// <summary>Everything still to deliver is in stock for it.</summary>
+    Ready,
+
+    /// <summary>Some of it is; the rest is backordered.</summary>
+    Part,
+
+    /// <summary>Nothing it still needs is in stock for it.</summary>
+    Waiting,
+}
+
+/// <summary>One item line of an open order: what's left to deliver and how much of that the stock covers now.</summary>
+public sealed record ShipLine(SalesLine Line, decimal Left, decimal CanShip)
+{
+    public decimal Backordered => Left - CanShip;
+}
+
+/// <summary>An open order with what each of its item lines can ship now (<see cref="StockReservations.ShippingAsync"/>).</summary>
+public sealed record OrderShipping(SalesOrder Order, IReadOnlyList<ShipLine> Lines)
+{
+    public ShipStatus Status =>
+        Lines.All(l => l.Backordered <= 0m) ? ShipStatus.Ready
+        : Lines.Any(l => l.CanShip > 0m) ? ShipStatus.Part
+        : ShipStatus.Waiting;
+
+    /// <summary>The quantities to invoice to ship what's in stock, by the order's line numbers.</summary>
+    public IReadOnlyList<InvoiceSourceLine> ReadyLines => [.. Lines.Where(l => l.CanShip > 0m).Select(l => new InvoiceSourceLine(l.Line.LineNumber, l.CanShip))];
+}
+
+/// <summary>One thing to take off a shelf for an order: a tracked item (a bundle line's part) from a place, in a lot.</summary>
+/// <param name="Place">The warehouse and bin as people read it ("Main · A-1").</param>
+public sealed record PickRow(SalesOrder Order, SalesLine Line, Item Item, string Place, string? Lot, decimal Quantity);
+
+/// <summary>The orders on a pick list and what to take for them, in order (<see cref="StockReservations.PickListAsync"/>).</summary>
+public sealed record PickList(IReadOnlyList<OrderShipping> Orders, IReadOnlyList<PickRow> Rows);
+
 /// <summary>
 /// Stock held for open sales orders (<see cref="Domain.Companies.Company.ReservesStockForOrders"/>): what each open order
 /// still has to deliver (its lines less what's been invoiced; bundles as their components) is promised to it. Worked out
 /// from the orders each time, never stored, so invoicing, cancelling or closing an order frees its stock with nothing to
 /// undo. Only warns: sales still take what they take.
 /// </summary>
-public sealed class StockReservations(ISalesStore sales, SalesOrderService orders, InventoryService inventory, ICompanyStore companies)
+public sealed class StockReservations(ISalesStore sales, SalesOrderService orders, InventoryService inventory, ICompanyStore companies, WarehouseService warehouses)
 {
     /// <summary>
     /// Units still to deliver on open sales orders, by tracked item: in every warehouse when <paramref name="allWarehouses"/>,
@@ -81,6 +119,98 @@ public sealed class StockReservations(ISalesStore sales, SalesOrderService order
             .Select(w => new StockShortage(items[w.Key], w.Value, hold.OnHand.GetValueOrDefault(w.Key), hold.Promised.GetValueOrDefault(w.Key)))
             .OrderBy(s => s.Item.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+    }
+
+    /// <summary>
+    /// Every open order with something left to deliver, oldest first, with what each item line can ship now: each
+    /// warehouse's stock goes to its orders in order date (then number) order, so an older order is filled before a
+    /// newer one and what's short is backordered. A bundle line ships as many whole sets' worth as all its parts allow;
+    /// services and non-inventory items always can. Works whatever <see cref="Domain.Companies.Company.ReservesStockForOrders"/> says.
+    /// </summary>
+    public async Task<IReadOnlyList<OrderShipping>> ShippingAsync(CancellationToken ct = default)
+    {
+        var items = (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Id);
+        var free = (await inventory.StockByPlaceAsync(null, null, ct))
+            .GroupBy(s => (s.Item.Id, s.Place.WarehouseId)).ToDictionary(g => g.Key, g => Math.Max(0m, g.Sum(s => s.Quantity)));
+        var result = new List<OrderShipping>();
+        foreach (var order in (await sales.ListOpenSalesOrdersAsync(ct)).OrderBy(o => o.Date).ThenBy(o => o.Number, StringComparer.OrdinalIgnoreCase))
+        {
+            var progress = await orders.ProgressAsync(order, ct);
+            var lines = new List<ShipLine>();
+            foreach (var line in order.Lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null).OrderBy(l => l.LineNumber))
+            {
+                if (progress.Remaining.GetValueOrDefault(line.LineNumber) is not (> 0m and var left))
+                    continue;
+                var parts = new Dictionary<Guid, decimal>();
+                Add(parts, items, line.ItemId!.Value, 1m);
+                var canShip = left;
+                foreach (var (part, per) in parts.Where(p => p.Value > 0m))
+                    canShip = Math.Min(canShip, Math.Floor(free.GetValueOrDefault((part, order.WarehouseId)) / per * 10000m) / 10000m);
+                // Sets ordered in whole numbers ship in whole sets.
+                if (items.GetValueOrDefault(line.ItemId!.Value) is { IsBundle: true } && left == Math.Floor(left))
+                    canShip = Math.Floor(canShip);
+                foreach (var (part, per) in parts)
+                    free[(part, order.WarehouseId)] = free.GetValueOrDefault((part, order.WarehouseId)) - canShip * per;
+                lines.Add(new ShipLine(line, left, canShip));
+            }
+
+            if (lines.Count > 0)
+                result.Add(new OrderShipping(order, lines));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// What to pick for <paramref name="orderIds"/> (every open order that can ship something when empty), oldest order
+    /// first: each line's quantity that can ship now (<see cref="ShippingAsync"/>), its tracked items (a bundle's parts)
+    /// taken from the order's warehouse bin by bin in name order, oldest lot first, as a sale takes them. Orders
+    /// share the shelves, so an earlier order's picks leave less for a later one's.
+    /// </summary>
+    public async Task<PickList> PickListAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(orderIds);
+        var orders = (await ShippingAsync(ct))
+            .Where(o => orderIds.Count == 0 ? o.Status != ShipStatus.Waiting : orderIds.Contains(o.Order.Id)).ToList();
+        var items = (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Id);
+        var name = await warehouses.NamerAsync(ct);
+        var shelves = (await inventory.StockByPlaceAsync(null, null, ct)).Where(s => s.Quantity > 0m)
+            .GroupBy(s => (s.Item.Id, s.Place.WarehouseId))
+            .ToDictionary(g => g.Key, g => g.OrderBy(s => name(s.Place), StringComparer.CurrentCultureIgnoreCase).ThenBy(s => s.Received).ThenBy(s => s.Lot)
+                .Select(s => new Shelf(s.Place, s.Lot, s.Quantity)).ToList());
+        var rows = new List<PickRow>();
+        foreach (var order in orders)
+        {
+            foreach (var line in order.Lines.Where(l => l.CanShip > 0m))
+            {
+                var parts = new Dictionary<Guid, decimal>();
+                Add(parts, items, line.Line.ItemId!.Value, line.CanShip);
+                foreach (var (part, wanted) in parts.OrderBy(p => items[p.Key].Name, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    var need = wanted;
+                    foreach (var shelf in shelves.GetValueOrDefault((part, order.Order.WarehouseId)) ?? [])
+                    {
+                        if (need <= 0m)
+                            break;
+                        var take = Math.Min(need, shelf.Left);
+                        if (take <= 0m)
+                            continue;
+                        shelf.Left -= take;
+                        need -= take;
+                        rows.Add(new PickRow(order.Order, line.Line, items[part], name(shelf.Place), shelf.Lot, take));
+                    }
+                }
+            }
+        }
+
+        return new PickList(orders, rows);
+    }
+
+    private sealed class Shelf(StockPlace place, string? lot, decimal left)
+    {
+        public StockPlace Place { get; } = place;
+        public string? Lot { get; } = lot;
+        public decimal Left { get; set; } = left;
     }
 
     // Tracked items count as themselves, bundles as their components (a bundle holds no stock of its own).

@@ -6927,6 +6927,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<string>("ShipToAddress")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ShipVia")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -6942,6 +6945,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<long>("Total")
                         .HasColumnType("INTEGER")
                         .HasColumnName("TotalMinor");
+
+                    b.Property<string>("TrackingNumber")
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()

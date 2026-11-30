@@ -143,6 +143,29 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
         return account is null ? null : await CreateAsync(new ItemDetails("Services", ItemType.Service, account.Id), ct);
     }
 
+    public const string ShippingItemName = "Shipping";
+    public const string ShippingAccountName = "Shipping and Delivery Income";
+
+    /// <summary>
+    /// The item a shipping charge goes on: the company's own service or non-inventory item named "Shipping" (made active
+    /// again if need be), else a new untaxed service on "Shipping and Delivery Income" (made on first use). Whether
+    /// shipping is taxed is the item's Taxable box.
+    /// </summary>
+    public async Task<Item> ShippingItemAsync(CancellationToken ct = default)
+    {
+        if ((await store.ListItemsAsync(ct)).FirstOrDefault(i => string.Equals(i.Name, ShippingItemName, StringComparison.OrdinalIgnoreCase)) is { } named)
+        {
+            if (named.Type is not (ItemType.Service or ItemType.NonInventory))
+                throw new DomainException("item.shipping_not_service", $"Your item \"{named.Name}\" isn't a service or non-inventory product, so a shipping charge can't go on it. Change its type, or rename it.");
+            return named.IsActive ? named : await SetActiveAsync(named.Id, true, ct);
+        }
+
+        var account = (await accounts.GetChartAsync(ct)).FindByFullName(ShippingAccountName) is { Type: AccountType.Income, IsActive: true } income
+            ? income
+            : await accounts.CreateUsualAsync(new CreateAccountCommand(ShippingAccountName, AccountType.Income), ct);
+        return await CreateAsync(new ItemDetails(ShippingItemName, ItemType.Service, account.Id, 0m, "Shipping and delivery charged to customers.", Taxable: false), ct);
+    }
+
     public async Task<Item> UpdateAsync(Guid id, ItemDetails details, CancellationToken ct = default)
     {
         var item = await GetAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);

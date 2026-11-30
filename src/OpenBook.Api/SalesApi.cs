@@ -103,12 +103,28 @@ public sealed record InvoiceResponse(
     decimal Subtotal = 0m,
     decimal TaxTotal = 0m,
     Guid? LocationId = null,
-    Guid? SalesRepId = null)
+    Guid? SalesRepId = null,
+    string? ShipVia = null,
+    string? TrackingNumber = null)
 {
     public static InvoiceResponse From(Invoice i) => new(
         i.Id, i.Number, i.CustomerId, i.Date, i.DueDate, i.Memo, i.Total, i.AmountPaid, i.Balance, i.Status, i.JournalEntryId,
         i.Lines.Select(SalesLineResponse.From).ToList(), i.EarlyPaymentDiscountDate, i.EarlyPaymentDiscountPercent, i.EstimateId,
-        i.RecurringInvoiceId, i.LastEmailedAt, i.TaxCodeId, i.TaxExemption, i.Subtotal, i.TaxTotal, i.LocationId, i.SalesRepId);
+        i.RecurringInvoiceId, i.LastEmailedAt, i.TaxCodeId, i.TaxExemption, i.Subtotal, i.TaxTotal, i.LocationId, i.SalesRepId, i.ShipVia, i.TrackingNumber);
+}
+
+/// <summary>How an invoice's goods went; either may be blank.</summary>
+public sealed record InvoiceShippingRequest(string? ShipVia, string? TrackingNumber);
+
+/// <summary>An open sales order line: what's left to deliver, what stock covers now and what's backordered.</summary>
+public sealed record ShipLineResponse(int LineNumber, Guid ItemId, string? Description, decimal Left, decimal CanShip, decimal Backordered);
+
+/// <summary>An open sales order and how far stock lets it ship now (Ready, Part or Waiting), oldest order first.</summary>
+public sealed record OrderShippingResponse(Guid SalesOrderId, string Number, Guid CustomerId, DateOnly Date, string Status, IReadOnlyList<ShipLineResponse> Lines)
+{
+    public static OrderShippingResponse From(OpenBook.Application.Inventory.OrderShipping o) => new(
+        o.Order.Id, o.Order.Number, o.Order.CustomerId, o.Order.Date, o.Status.ToString(),
+        [.. o.Lines.Select(l => new ShipLineResponse(l.Line.LineNumber, l.Line.ItemId!.Value, l.Line.Description, l.Left, l.CanShip, l.Backordered))]);
 }
 
 public sealed record PaymentResponse(
@@ -266,6 +282,8 @@ internal static class SalesApi
             return Results.Created($"/api/sales/invoices/{i.Id}", InvoiceResponse.From(i));
         });
         // Correct a posted invoice in place: its entry reversed and a new one posted, same id and number.
+        sales.MapPut("/invoices/{id:guid}/shipping", async (Guid id, InvoiceShippingRequest r, InvoiceService s, CancellationToken ct) =>
+            InvoiceResponse.From(await s.SetShippingAsync(id, r.ShipVia, r.TrackingNumber, ct)));
         sales.MapPut("/invoices/{id:guid}", async (Guid id, ChangeInvoiceCommand r, InvoiceService s, CancellationToken ct) =>
             InvoiceResponse.From(await s.ChangeAsync(id, Kept(r, await s.GetAsync(id, ct)), ct)));
         sales.MapPost("/invoices/{id:guid}/void", async (Guid id, VoidRequest r, InvoiceService s, CancellationToken ct) =>

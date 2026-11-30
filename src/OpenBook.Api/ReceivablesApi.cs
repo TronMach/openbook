@@ -287,6 +287,8 @@ internal static class ReceivablesApi
         sales.MapPut("/orders/{id:guid}", async (Guid id, SaveSalesOrderCommand r, SalesOrderService s, CancellationToken ct) =>
             SalesOrderResponse.From(await s.UpdateAsync(id, r, ct)));
         sales.MapPost("/orders/{id:guid}/cancel", async (Guid id, SalesOrderService s, CancellationToken ct) => SalesOrderResponse.From(await s.CancelAsync(id, ct)));
+        sales.MapGet("/orders/shipping", async (OpenBook.Application.Inventory.StockReservations s, CancellationToken ct) =>
+            (await s.ShippingAsync(ct)).Select(OrderShippingResponse.From));
         sales.MapGet("/orders/{id:guid}/progress", async (Guid id, SalesOrderService s, CancellationToken ct) =>
             InvoicingProgressResponse.From(await s.ProgressAsync(id, ct)));
         sales.MapPost("/orders/{id:guid}/invoice", async (Guid id, InvoiceFromSourceCommand r, SalesOrderService s, CancellationToken ct) =>

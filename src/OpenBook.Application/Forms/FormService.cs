@@ -124,6 +124,10 @@ public sealed class FormService(
             ("Terms", new PaymentTerms(invoice.DueDate.DayNumber - invoice.Date.DayNumber, invoice.EarlyPaymentDiscountPercent,
                 invoice.EarlyPaymentDiscountDate is { } d ? d.DayNumber - invoice.Date.DayNumber : 0).Label),
         };
+        if (invoice.ShipVia is { } via)
+            facts.Add(("Ship via", via));
+        if (invoice.TrackingNumber is { } tracking)
+            facts.Add(("Tracking", tracking));
         // Time billed on it: the hours, whatever the lines' format.
         if ((await projects.ListTimeForInvoiceAsync(invoice.Id, ct)).Sum(t => t.Hours) is var hours and > 0m)
             facts.Add(("Hours", hours.ToString("0.##", CultureInfo.CurrentCulture)));

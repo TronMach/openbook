@@ -101,6 +101,7 @@ Contributors: a change to anything under "What's covered" that isn't additive ne
 
 ## Change log
 
+- **2026-11-29**: shipping sales orders (L17 W2): `POST /api/sales/orders/{id}/invoice` takes optional `shipVia`, `trackingNumber` and `shippingCharge` (estimates' progress invoices ignore them); invoices have `shipVia` and `trackingNumber` (also on `POST /api/sales/invoices`) and `PUT /api/sales/invoices/{id}/shipping`; `GET /api/sales/orders/shipping` lists open orders with what each line can ship now (`Ready`, `Part`, `Waiting`); report `backorders`; new codes `invoice.ship_via_too_long`, `invoice.tracking_too_long`, `invoice.shipping_invalid`, `item.shipping_not_service`, `salesorder.nothing_in_stock`. Additive.
 - **2026-11-29**: wholesale edition (L17 W1): edition `Wholesale`; `reservesStockForOrders` on `GET|PUT /api/company` (null on a PUT keeps it; choosing the wholesale edition turns it on). Additive.
 - **2026-11-27**: report `truck-fixed-costs` (`asOf`), fixed costs by truck. Additive.
 - **2026-11-27**: trucking receipts. `GET /api/settlements/receipts?from=&to=`, `GET /api/settlements/receipts/fuel-by-state?from=&to=`, `GET /api/settlements/receipts/{id}`, `POST /api/settlements/receipts` (kind, date, amount, paidFromAccountId; accountId, classId, vendorId, payee, gallons, jurisdiction, city, number, memo, receiptId optional; records a spend), `POST /api/settlements/receipts/{id}/void`. Additive.

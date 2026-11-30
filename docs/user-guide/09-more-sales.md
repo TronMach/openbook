@@ -46,6 +46,17 @@ A *sales order* records what a customer has ordered, with their PO number, befor
 
 Invoice it from its page in the same three ways as an estimate: everything left, a percentage, or chosen quantities, for example only what you've shipped this week. The order is **Open** until everything is invoiced, then **Closed**. If the customer cancels the rest, use **Cancel the rest of the order**. An order can be edited until its first invoice. When stock is held for orders, an open order's page lists anything there isn't enough free stock for, to fill the rest of it.
 
+### Shipping orders and backorders
+
+Each shipment from an order is an invoice: its stock leaves with it, and what isn't shipped stays on the order as a *backorder*. Stock in an order's warehouse goes to the oldest orders first (by order date), so an older order is filled before a newer one.
+
+- **Sales → Sales orders** shows each open order's **Stock**: **Ready** (everything it still needs is in stock for it), **Part** (some is; the rest is backordered) or **Waiting** (none is).
+- **Pick list** (on the list, or on an order's page) shows what to take off the shelves for the ticked orders, or for every order that can ship something: **By bin**, each warehouse and bin in name order with the item, lot, quantity and orders, and **By order**, each order's lines with what to pick now, what's backordered and where it comes from. Lots are picked oldest first, as the sale takes them. **Print** it for the warehouse.
+- On the order's page, **Ship and invoice** has **What's in stock for it now (the rest stays on the order as a backorder)** beside the other choices, and an **In stock for it** column. Under **Shipment** you can add **Ship via** (the carrier and service), the **Tracking number** and **Shipping charged**, which goes on the invoice as a **Shipping** line. OpenBook uses your own service or non-inventory product named "Shipping" if you have one, else makes an untaxed one on a "Shipping and Delivery Income" account; tick **Taxable** on it if your state taxes shipping.
+- An invoice's page shows **Ship via** and **Tracking**, and **Shipping details** lets you add or change them later (a parcel booked after the invoice, say). They print on the invoice and change nothing in the books.
+- To put a packing slip in the box, print the shipment's invoice with a packing slip design (**Print with…**; see [Printed forms](27-printed-forms.md)).
+- **Reports → Backorders** lists every order line stock doesn't cover yet, oldest order first, with what's in stock for it and how many days it has waited.
+
 ## Retainers and deposits
 
 A *retainer* is money a customer pays before you've invoiced anything. It isn't income yet: OpenBook holds it in a "Customer Deposits" liability account until you apply it to an invoice.
