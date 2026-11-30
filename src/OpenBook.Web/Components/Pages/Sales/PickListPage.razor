@@ -68,8 +68,8 @@
                                 var picks = _list.Rows.Where(r => r.Order.Id == order.Order.Id && r.Line.LineNumber == line.Line.LineNumber).ToList();
                                 <tr>
                                     <td>@line.Line.Description</td>
-                                    <td class="num">@Labels.Quantity(line.CanShip)</td>
-                                    <td class="num">@(line.Backordered > 0m ? Labels.Quantity(line.Backordered) : "")</td>
+                                    <td class="num">@Labels.Quantity(line.CanShip) @line.Line.UnitName</td>
+                                    <td class="num">@(line.Backordered > 0m ? $"{Labels.Quantity(line.Backordered)} {line.Line.UnitName}".Trim() : "")</td>
                                     <td>@string.Join("; ", picks.Select(p => $"{(picks.Any(o => o.Item.Id != line.Line.ItemId) ? p.Item.Name + ": " : "")}{p.Place}{(p.Lot is { } lot ? $" ({lot})" : "")} × {Labels.Quantity(p.Quantity)}"))</td>
                                 </tr>
                             }

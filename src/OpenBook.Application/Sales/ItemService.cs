@@ -36,7 +36,8 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
     public async Task<Item?> FindByBarcodeAsync(string barcode, CancellationToken ct = default)
     {
         var code = barcode?.Trim();
-        return string.IsNullOrEmpty(code) ? null : (await store.ListItemsAsync(ct)).FirstOrDefault(i => string.Equals(i.Barcode, code, StringComparison.OrdinalIgnoreCase));
+        return string.IsNullOrEmpty(code) ? null : (await store.ListItemsAsync(ct))
+            .FirstOrDefault(i => string.Equals(i.Barcode, code, StringComparison.OrdinalIgnoreCase) || i.UnitByBarcode(code) is not null);
     }
 
     public async Task<Item> CreateAsync(ItemDetails details, CancellationToken ct = default)
@@ -93,7 +94,7 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
             var name = Item.NormalizeName($"{style.Name} - {string.Join(" / ", values)}");
             if (items.Any(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)) || created.Any(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)))
                 continue;
-            var variant = Item.Create(style.Details() with { Name = name, Barcode = null });
+            var variant = Item.Create(style.Details() with { Name = name, Barcode = null, Units = [.. style.Units.Select(u => u with { Barcode = null })] });
             variant.SetQuantityBreaks(style.QuantityBreaks.Select(b => (b.FromQuantity, b.Kind, b.Value)));
             variant.MakeVariantOf(style, string.Join(", ", cleaned.Select((o, i) => $"{o.Name}: {values[i]}")));
             created.Add(variant);
@@ -264,6 +265,14 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
     /// Sets a bundle's or assembly's components. Bundles take any items but bundles; assemblies take tracked items
     /// (inventory products and other assemblies), never one that contains this assembly.
     /// </summary>
+    /// <summary>Replaces the item's other units (L17 W3), checked as any change to the item is; audited with it.</summary>
+    public async Task<Item> SetUnitsAsync(Guid id, IReadOnlyList<ItemUnit> units, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(units);
+        var item = await GetAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        return await UpdateAsync(id, item.Details() with { Units = units }, ct);
+    }
+
     public async Task<Item> SetComponentsAsync(Guid id, IReadOnlyList<(Guid ItemId, decimal Quantity)> components, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(components);
@@ -310,8 +319,13 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
         var items = await store.ListItemsAsync(ct);
         if (items.Any(i => i.Id != except && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)))
             throw new DomainException("item.name_taken", $"There's already a product or service named '{name}'.");
-        if (Item.NormalizeBarcode(details.Barcode) is { } barcode && items.FirstOrDefault(i => i.Id != except && string.Equals(i.Barcode, barcode, StringComparison.OrdinalIgnoreCase)) is { } other)
-            throw new DomainException("item.barcode_taken", $"{other.Name} already has the barcode {barcode}.");
+        // A barcode is one item's (or one of its units') only: the item's own and its units' are checked against every other item's.
+        var others = items.Where(i => i.Id != except).ToList();
+        foreach (var barcode in new[] { Item.NormalizeBarcode(details.Barcode) }.Concat((details.Units ?? []).Select(u => Item.NormalizeBarcode(u.Barcode))).OfType<string>())
+        {
+            if (others.FirstOrDefault(i => string.Equals(i.Barcode, barcode, StringComparison.OrdinalIgnoreCase) || i.UnitByBarcode(barcode) is not null) is { } other)
+                throw new DomainException("item.barcode_taken", $"{other.Name} already has the barcode {barcode}.");
+        }
         var chart = await accounts.GetChartAsync(ct);
         Item.EnsureIncomeAccount(chart.Get(details.IncomeAccountId), details.Type);
         if (Item.IsTracked(details.Type))
@@ -373,5 +387,6 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
         i.IsRetainage,
         Components = i.Components.Select(c => new { c.ComponentItemId, c.Quantity }).ToList(),
         QuantityBreaks = i.QuantityBreaks.Select(b => new { b.FromQuantity, Kind = b.Kind.ToString(), b.Value }).ToList(),
+        Units = i.Units.Select(u => new { u.Name, u.Factor, u.Price, u.Barcode }).ToList(),
     });
 }

@@ -33,6 +33,19 @@ A converted item starts with nothing on hand. When you change many at once, the 
 
 Sales made before the change stay as they were: they recorded no cost of goods sold. From the change on, sales take their cost from stock.
 
+## Units: buying by the case, selling by the each
+
+An item's **Unit** (such as "each") is its *base unit*: stock, cost and quantity reports always count in it. Under **Units** on the item's page you can add other units it's bought or sold in, up to 10:
+
+- **Unit**: its name, such as "case" or "box".
+- **How many**: how many base units are in one, such as 12. It can be less than one, such as a "half" of 0.5.
+- **Price** (optional): the price of one. Blank charges the item's price times how many are in it, so a case of 12 at 1.00 each is 12.00. A lower case price gives a case discount.
+- **Barcode** (optional): scanning it into an item picker finds the item. No two items or units can share a barcode.
+
+On invoices, sales receipts, estimates, sales orders and credit memos, and on purchase orders, bills and vendor credits, a line for such an item has a unit choice beside its quantity. The quantity and price (or cost) are then per that unit: "2 case at 11.00" is 22.00 and takes 24 each from stock. Picking a unit puts in its price; automatic prices (price levels, quantity breaks and price rules) move a unit's price by the same share as the item's, and quantity breaks count base units across the document's lines. Documents and printed forms show the unit beside the line, for example "Widget (case of 12 each)", with the unit's barcode in the SKU column.
+
+A unit's size is kept on each line as it was entered, so changing it later only affects new documents. A purchase order in cases is received and billed in cases. Stock held and backordered for sales orders is counted in base units too, and an order in cases ships whole cases. Recurring invoices and the items spreadsheet don't carry units yet: lines made from them are in the base unit.
+
 ## Selling more than is on hand
 
 If you don't keep exact counts, tick **Allow selling more than is on hand** under **Stock** on **Settings → Company details**. Each item's **Selling more than is on hand** setting follows the company or makes an exception: **Always allowed** or **Never allowed**. Items with lot or serial numbers are never sold beyond what's on hand, because each unit sold needs its number. Neither are stock transfers and quantity adjustments.

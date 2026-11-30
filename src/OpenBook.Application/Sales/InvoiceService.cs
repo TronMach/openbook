@@ -504,6 +504,6 @@ public sealed class InvoiceService(
         i.SalesRepId,
         i.ShipVia,
         i.TrackingNumber,
-        Lines = i.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Taxable, l.TaxRateId }),
+        Lines = i.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.UnitName, l.Rate, l.Amount, l.Taxable, l.TaxRateId }),
     });
 }

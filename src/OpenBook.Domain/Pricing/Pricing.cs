@@ -294,6 +294,20 @@ public sealed record PriceQuote(decimal ListPrice, decimal Price, IReadOnlyList<
 
     /// <summary>What a sales line holds of it: only a label, so it's cut rather than refusing the document.</summary>
     private const int MaxSourceLength = 200;
+
+    /// <summary>
+    /// The quote for one of <paramref name="unit"/> (L17 W3): its list price (its own, else the item's × its factor),
+    /// moved by the same share as the item's (levels, breaks and rules); unchanged for the base unit.
+    /// </summary>
+    public PriceQuote InUnit(Sales.Item item, string? unit)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.UnitFor(unit).Name is not { } name)
+            return this;
+        var list = item.PriceIn(name);
+        var price = ListPrice > 0m ? decimal.Round(list * Price / ListPrice, Sales.SalesLine.Precision, MidpointRounding.AwayFromZero) : list;
+        return this with { ListPrice = list, Price = price };
+    }
 }
 
 public static class Prices

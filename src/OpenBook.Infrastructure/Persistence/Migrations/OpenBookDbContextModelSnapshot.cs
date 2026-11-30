@@ -11557,6 +11557,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("QuantityTenThousandths");
 
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
+
                             b1.HasKey("BillId", "LineNumber");
 
                             b1.HasIndex("AccountId");
@@ -11743,6 +11751,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<long>("UnitCost")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("UnitCostTenThousandths");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
 
                             b1.HasKey("PurchaseOrderId", "LineNumber");
 
@@ -11984,6 +12000,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<long?>("Quantity")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("QuantityTenThousandths");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
 
                             b1.HasKey("VendorCreditId", "LineNumber");
 
@@ -12686,6 +12710,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("INTEGER");
 
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
+
                             b1.HasKey("CreditMemoId", "LineNumber");
 
                             b1.HasIndex("ClassId");
@@ -12955,6 +12987,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("INTEGER");
 
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
+
                             b1.HasKey("EstimateId", "LineNumber");
 
                             b1.HasIndex("ClassId");
@@ -13125,6 +13165,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("INTEGER");
 
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
+
                             b1.HasKey("InvoiceId", "LineNumber");
 
                             b1.HasIndex("ClassId");
@@ -13268,9 +13316,43 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasForeignKey("ItemId");
                         });
 
+                    b.OwnsMany("OpenBook.Domain.Sales.ItemUnit", "Units", b1 =>
+                        {
+                            b1.Property<Guid>("ItemId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Name")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Barcode")
+                                .HasMaxLength(50)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<long>("Factor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("FactorTenThousandths");
+
+                            b1.Property<long?>("Price")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("PriceTenThousandths");
+
+                            b1.HasKey("ItemId", "Name");
+
+                            b1.HasIndex("Barcode")
+                                .IsUnique();
+
+                            b1.ToTable("ItemUnits", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ItemId");
+                        });
+
                     b.Navigation("Components");
 
                     b.Navigation("QuantityBreaks");
+
+                    b.Navigation("Units");
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Sales.OnlinePaymentNotice", b =>
@@ -13643,6 +13725,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("INTEGER");
 
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
+
                             b1.HasKey("SalesOrderId", "LineNumber");
 
                             b1.HasIndex("ClassId");
@@ -13796,6 +13886,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("INTEGER");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
 
                             b1.HasKey("SalesReceiptId", "LineNumber");
 

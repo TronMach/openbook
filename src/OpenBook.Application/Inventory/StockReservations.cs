@@ -79,7 +79,7 @@ public sealed class StockReservations(ISalesStore sales, SalesOrderService order
             var progress = await orders.ProgressAsync(order, ct);
             foreach (var line in order.Lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null))
                 if (progress.Remaining.GetValueOrDefault(line.LineNumber) is > 0m and var left)
-                    Add(promised, items, line.ItemId!.Value, left);
+                    Add(promised, items, line.ItemId!.Value, left * line.UnitFactor);
         }
 
         return promised;
@@ -141,13 +141,14 @@ public sealed class StockReservations(ISalesStore sales, SalesOrderService order
             {
                 if (progress.Remaining.GetValueOrDefault(line.LineNumber) is not (> 0m and var left))
                     continue;
+                // Base units of each tracked part in one of the line's unit (a case of 12, a set's parts).
                 var parts = new Dictionary<Guid, decimal>();
-                Add(parts, items, line.ItemId!.Value, 1m);
+                Add(parts, items, line.ItemId!.Value, line.UnitFactor);
                 var canShip = left;
                 foreach (var (part, per) in parts.Where(p => p.Value > 0m))
                     canShip = Math.Min(canShip, Math.Floor(free.GetValueOrDefault((part, order.WarehouseId)) / per * 10000m) / 10000m);
-                // Sets ordered in whole numbers ship in whole sets.
-                if (items.GetValueOrDefault(line.ItemId!.Value) is { IsBundle: true } && left == Math.Floor(left))
+                // Sets (and cases) ordered in whole numbers ship whole.
+                if ((items.GetValueOrDefault(line.ItemId!.Value) is { IsBundle: true } || line.UnitFactor != 1m) && left == Math.Floor(left))
                     canShip = Math.Floor(canShip);
                 foreach (var (part, per) in parts)
                     free[(part, order.WarehouseId)] = free.GetValueOrDefault((part, order.WarehouseId)) - canShip * per;
@@ -184,7 +185,7 @@ public sealed class StockReservations(ISalesStore sales, SalesOrderService order
             foreach (var line in order.Lines.Where(l => l.CanShip > 0m))
             {
                 var parts = new Dictionary<Guid, decimal>();
-                Add(parts, items, line.Line.ItemId!.Value, line.CanShip);
+                Add(parts, items, line.Line.ItemId!.Value, line.CanShip * line.Line.UnitFactor);
                 foreach (var (part, wanted) in parts.OrderBy(p => items[p.Key].Name, StringComparer.CurrentCultureIgnoreCase))
                 {
                     var need = wanted;

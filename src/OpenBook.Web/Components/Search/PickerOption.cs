@@ -89,7 +89,9 @@ public static class PickerOptions
         vendors.Select(v => new PickerOption(v.Id, v.DisplayName, Keywords: string.Join(' ', new[] { v.CompanyName, v.Email, v.AccountNumber }.OfType<string>()))).ToList();
 
     public static IReadOnlyList<PickerOption> Items(IEnumerable<Item> items) =>
-        items.Select(i => new PickerOption(i.Id, i.Name, i.Description is { } d && d != i.Name ? d : null, Keywords: i.Barcode)).ToList();
+        // Scanning a unit's barcode (a case) finds the item too; the line's unit is then chosen beside its quantity.
+        items.Select(i => new PickerOption(i.Id, i.Name, i.Description is { } d && d != i.Name ? d : null,
+            Keywords: string.Join(' ', new[] { i.Barcode }.Concat(i.Units.Select(u => u.Barcode)).OfType<string>()) is { Length: > 0 } codes ? codes : null)).ToList();
 
     /// <summary>Accounts grouped by class, named as the chart shows them (with numbers when the company uses them).</summary>
     public static IReadOnlyList<PickerOption> Accounts(IEnumerable<Account> accounts, ChartOfAccounts chart, bool useNumbers)

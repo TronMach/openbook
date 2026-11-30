@@ -68,6 +68,16 @@
                                     @if (line.ItemId is not null)
                                     {
                                         <input class="quantity" type="number" step="any" min="0" aria-label="Quantity" @bind="line.Quantity" />
+                                        @if (_items.FirstOrDefault(i => i.Id == line.ItemId) is { Units.Count: > 0 } withUnits)
+                                        {
+                                            <select class="unit" aria-label="Unit" value="@(line.Unit ?? "")" @onchange="e => SetUnit(line, withUnits, e)">
+                                                <option value="">@(withUnits.Unit ?? L["each"])</option>
+                                                @foreach (var u in withUnits.Units)
+                                                {
+                                                    <option value="@u.Name">@u.Name (@Labels.Quantity(u.Factor))</option>
+                                                }
+                                            </select>
+                                        }
                                     }
                                 </td>
                                 <td><input class="amount" type="number" step="any" min="0" aria-label="Unit cost or amount" @bind="line.UnitCost" /></td>
@@ -232,7 +242,18 @@
         Description = l.Description,
         Quantity = l.IsItem ? l.Quantity : null,
         UnitCost = l.UnitCost,
+        Unit = l.UnitName,
     }).ToList();
+
+    // Another unit: the cost becomes the item's purchase cost for that many (as typed costs are per the line's unit).
+    private void SetUnit(LineModel line, Item item, ChangeEventArgs e)
+    {
+        var before = item.UnitFor(line.Unit).Factor;
+        line.Unit = e.Value as string is { Length: > 0 } unit ? unit : null;
+        var after = item.UnitFor(line.Unit).Factor;
+        if (line.UnitCost is { } cost)
+            line.UnitCost = decimal.Round(cost / before * after, 4, MidpointRounding.AwayFromZero);
+    }
 
     private void ItemChanged(LineModel line)
     {
@@ -240,6 +261,7 @@
         {
             line.Description ??= item.Name;
             line.Quantity ??= 1m;
+            line.Unit = null;
             if (line.UnitCost is null or 0m && item.PurchaseCost > 0m)
                 line.UnitCost = item.PurchaseCost;
         }
@@ -254,7 +276,7 @@
         try
         {
             var drafts = _lines.Where(l => l.ItemId is not null || l.AccountId is not null || (l.UnitCost ?? 0m) != 0m)
-                .Select(l => new PurchaseOrderLineDraft(l.ItemId, l.ItemId is null ? l.AccountId : null, l.Description, l.Quantity ?? 1m, l.UnitCost ?? 0m))
+                .Select(l => new PurchaseOrderLineDraft(l.ItemId, l.ItemId is null ? l.AccountId : null, l.Description, l.Quantity ?? 1m, l.UnitCost ?? 0m, l.ItemId is null ? null : l.Unit))
                 .ToList();
             var command = new SavePurchaseOrderCommand(_vendorId!.Value, _date, drafts, _expectedDate, _number, _memo, _warehouseId, _locationId);
             var order = Id is { } id
@@ -281,6 +303,9 @@
         public string? Description { get; set; }
         public decimal? Quantity { get; set; }
         public decimal? UnitCost { get; set; }
+
+        /// <summary>The item's unit the quantity and cost are in; null for its base unit.</summary>
+        public string? Unit { get; set; }
 
         public decimal Total => ItemId is null
             ? UnitCost ?? 0m

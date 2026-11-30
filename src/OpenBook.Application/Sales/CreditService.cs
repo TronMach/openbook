@@ -477,7 +477,7 @@ public sealed class CreditService(
         c.TaxCodeId,
         c.TaxExemption,
         c.SalesRepId,
-        Lines = c.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Taxable, l.TaxRateId }),
+        Lines = c.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.UnitName, l.Rate, l.Amount, l.Taxable, l.TaxRateId }),
         Applications = c.Applications.Select(a => new { a.InvoiceId, a.Amount, a.AppliedOn }),
     });
 

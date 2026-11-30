@@ -103,7 +103,7 @@
                         }
                         @if (line.ItemId is { } itemId && line.Quantity is { } quantity)
                         {
-                            <span class="muted"> · <a href="/items/@itemId">@Labels.Quantity(quantity) received</a></span>
+                            <span class="muted"> · <a href="/items/@itemId">@Labels.Quantity(quantity) received</a>@if (line.UnitLabel is { } unit) { <text> (@Labels.Quantity(line.QuantityInUnit ?? 0m) × @unit)</text> }</span>
                         }
                         <LineFields DocumentId="_bill.Id" LineNumber="line.LineNumber" />
                     </td>

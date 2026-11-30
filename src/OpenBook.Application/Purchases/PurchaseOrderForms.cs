@@ -33,9 +33,12 @@ public sealed class PurchaseOrderForms(
         // An item bought in packs says how many packs the quantity is (C329).
         static string? WithPacks(string? description, Domain.Sales.Item? item, decimal quantity) =>
             item?.InPacks(quantity) is { } packs ? string.IsNullOrWhiteSpace(description) ? $"({packs})" : $"{description} ({packs})" : description;
+        // A line in another unit (L17 W3) says so instead: "Widget (case of 12)".
+        static string? Described(PurchaseOrderLine l, Domain.Sales.Item? item) =>
+            l.UnitLabel is { } unit ? $"{l.Description} ({unit}{(item?.Unit is { } u ? " " + u : "")})" : WithPacks(l.Description, item, l.Quantity);
         var lines = order.Lines.Select(l => l.IsItem
-            ? new FormLine(WithPacks(l.Description, l.ItemId is { } packed ? items.GetValueOrDefault(packed) : null, l.Quantity), l.Quantity, l.UnitCost, l.Amount, LineNumber: l.LineNumber,
-                Cells: FormService.Cells(l.ItemId is { } item ? items.GetValueOrDefault(item) : null, null, null, null))
+            ? new FormLine(Described(l, l.ItemId is { } packed ? items.GetValueOrDefault(packed) : null), l.Quantity, l.UnitCost, l.Amount, LineNumber: l.LineNumber,
+                Cells: FormService.Cells(l.ItemId is { } item ? items.GetValueOrDefault(item) : null, null, null, null, l.UnitName))
             : new FormLine(l.Description, null, null, l.Amount, LineNumber: l.LineNumber)).ToList();
         var party = new FormParty(vendor.CompanyName is { } name && name != vendor.DisplayName ? $"{vendor.DisplayName}\n{name}" : vendor.DisplayName,
             order.VendorAddress ?? vendor.Address, vendor.Email, vendor.Phone);

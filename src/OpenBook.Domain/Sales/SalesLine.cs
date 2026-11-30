@@ -28,10 +28,12 @@ public enum SalesLineKind
 /// <param name="AutoPrice">Item lines: ignore <paramref name="Rate"/> and charge the price the customer's level, the item's
 /// quantity breaks and the price rules give (see <c>Prices.Quote</c>). False keeps the rate as entered.</param>
 /// <param name="PriceSource">Set by the line builder for automatic prices, or kept when copying a line.</param>
+/// <param name="Unit">Item lines: the unit the quantity and price are in (one of the item's <see cref="Item.Units"/>);
+/// null or the base unit's name for the base unit.</param>
 public sealed record SalesLineDraft(
     Guid? ItemId, string? Description, decimal Quantity, decimal Rate, SalesLineKind Kind = SalesLineKind.Item, bool? Taxable = null,
     bool AutoPrice = false, string? PriceSource = null, Guid? ClassId = null, string? Lots = null, string? Group = null, Guid? OwnerCustomerId = null,
-    DateOnly? ServiceDate = null, string? Person = null)
+    DateOnly? ServiceDate = null, string? Person = null, string? Unit = null)
 {
     public bool IsDiscount => Kind is SalesLineKind.DiscountPercent or SalesLineKind.DiscountAmount;
 }
@@ -47,9 +49,24 @@ public sealed class SalesLine
     public SalesLineKind Kind { get; private set; }
     public Guid? ItemId { get; private set; }
     public string? Description { get; private set; }
+    /// <summary>In <see cref="UnitName"/>'s units when the line has one, as is <see cref="Rate"/>.</summary>
     public decimal Quantity { get; private set; }
+
     public decimal Rate { get; private set; }
     public decimal Amount { get; private set; }
+
+    /// <summary>The item's unit the line is in ("case"); null for the base unit (L17 W3).</summary>
+    public string? UnitName { get; private set; }
+
+    /// <summary>Base units in one of the line's unit; 1 for the base unit.</summary>
+    public decimal UnitFactor { get; private set; } = 1m;
+
+    /// <summary>"case of 12" (with the base unit's name when the item has one: "case of 12 each"); null for the base unit.</summary>
+    public string? UnitLabel(string? baseUnit = null) =>
+        UnitName is null ? null : $"{UnitName} of {UnitFactor.ToString("0.####", System.Globalization.CultureInfo.CurrentCulture)}{(string.IsNullOrWhiteSpace(baseUnit) ? "" : " " + baseUnit)}";
+
+    /// <summary>The quantity in the item's base units: what stock, cost and quantity reports count.</summary>
+    public decimal BaseQuantity => UnitFactor == 1m ? Quantity : Quantity * UnitFactor;
 
     /// <summary>
     /// Where the line posts: copied from the item when the line was created, the discounts account for a
@@ -126,6 +143,10 @@ public sealed class SalesLine
         var quantity = ValidQuantity(draft.Quantity);
         var rate = ValidRate(draft.Rate);
         var amount = decimal.Round(quantity * rate, 2, MidpointRounding.AwayFromZero);
+        var (unitName, factor) = item?.UnitFor(draft.Unit) ?? (null, 1m);
+        if (factor != 1m && decimal.Round(quantity * factor, Precision) != quantity * factor)
+            throw new DomainException("sales.unit_quantity_precision", $"Line {lineNumber}: {quantity:0.####} {unitName} is more than four decimals of {item!.Unit ?? "base units"}.");
+        var listRate = item?.PriceIn(unitName);
 
         if (item is null)
         {
@@ -152,10 +173,12 @@ public sealed class SalesLine
             Amount = amount,
             IncomeAccountId = item?.IncomeAccountId,
             Taxable = item is not null && (draft.Taxable ?? item.Taxable),
-            ListRate = item?.Rate,
+            ListRate = listRate,
+            UnitName = unitName,
+            UnitFactor = factor,
             ClassId = draft.ClassId == Guid.Empty ? null : draft.ClassId,
             PriceSource = item is null ? null
-                : Text.Optional(draft.PriceSource, 200, "sales.price_source_too_long", "Price source") ?? (rate == item.Rate ? null : ManualPrice),
+                : Text.Optional(draft.PriceSource, 200, "sales.price_source_too_long", "Price source") ?? (rate == listRate ? null : ManualPrice),
             Lots = item is null ? null : Text.Optional(draft.Lots, 1000, "sales.lots_too_long", "Lot or serial numbers"),
             Group = Text.Optional(draft.Group, 100, "sales.group_too_long", "Line group"),
             OwnerCustomerId = draft.OwnerCustomerId,
@@ -299,7 +322,7 @@ public sealed class SalesLine
     public static bool SameStock(IEnumerable<SalesLine> first, IEnumerable<SalesLine> second)
     {
         static IEnumerable<(Guid? ItemId, decimal Quantity, string? Lots)> Stock(IEnumerable<SalesLine> lines) =>
-            lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null).OrderBy(l => l.LineNumber).Select(l => (l.ItemId, l.Quantity, l.Lots));
+            lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null).OrderBy(l => l.LineNumber).Select(l => (l.ItemId, l.BaseQuantity, l.Lots));
         return Stock(first).SequenceEqual(Stock(second));
     }
 
@@ -311,8 +334,10 @@ public sealed class SalesLine
         ArgumentNullException.ThrowIfNull(original);
         if (keepAccount)
             IncomeAccountId = original.IncomeAccountId;
-        ListRate = original.ListRate;
-        PriceSource = Rate == original.Rate ? original.PriceSource : Rate == ListRate ? null : ManualPrice;
+        // A list price is per unit: kept only while the line stays in the same unit.
+        if (string.Equals(UnitName, original.UnitName, StringComparison.Ordinal))
+            ListRate = original.ListRate;
+        PriceSource = Rate == original.Rate && UnitName == original.UnitName ? original.PriceSource : Rate == ListRate ? null : ManualPrice;
     }
 
     /// <summary>
@@ -324,7 +349,7 @@ public sealed class SalesLine
             ? throw new InvalidOperationException("Tax lines are recalculated, not copied.")
             : new(ItemId, Description, Quantity, Rate, Kind == SalesLineKind.Note ? SalesLineKind.Item : Kind, Kind == SalesLineKind.Item && ItemId is not null ? Taxable : null,
                 PriceSource: PriceSource == ManualPrice ? null : PriceSource, ClassId: ClassId, Lots: Lots, Group: Group, OwnerCustomerId: OwnerCustomerId,
-                ServiceDate: ServiceDate, Person: Person);
+                ServiceDate: ServiceDate, Person: Person, Unit: UnitName);
 
     /// <summary>The drafts for a document's lines, leaving out its tax lines.</summary>
     public static List<SalesLineDraft> Drafts(IEnumerable<SalesLine> lines) =>

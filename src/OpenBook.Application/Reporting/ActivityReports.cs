@@ -111,7 +111,7 @@ public sealed class ActivityReports(
                 else if (line.Kind == SalesLineKind.Item && line.ItemId is { } itemId)
                 {
                     var (q, a) = byItem.GetValueOrDefault(itemId);
-                    byItem[itemId] = (q + sign * line.Quantity, a + sign * line.Amount);
+                    byItem[itemId] = (q + sign * line.BaseQuantity, a + sign * line.Amount);
                 }
             }
         }

@@ -61,12 +61,15 @@ public sealed record ItemResponse(
         i.QuantityBreaks.Select(b => new QuantityBreakDto(b.FromQuantity, b.Kind, b.Value)).ToList(), i.CostMethod, i.Components.ToList(), i.Tracking, i.Barcode, i.AutoBuild, i.SellShort)
     {
         PreferredVendorId = i.PreferredVendorId, ReorderQuantity = i.ReorderQuantity, LeadTimeDays = i.LeadTimeDays,
-        Unit = i.Unit, PackUnit = i.PackUnit, PackSize = i.PackSize, VariantOfId = i.VariantOfId, VariantOptions = i.VariantOptions,
+        Unit = i.Unit, PackUnit = i.PackUnit, PackSize = i.PackSize, VariantOfId = i.VariantOfId, VariantOptions = i.VariantOptions, Units = i.Units,
     };
 
     public string? Unit { get; init; }
     public string? PackUnit { get; init; }
     public decimal? PackSize { get; init; }
+
+    /// <summary>Other units it's sold or bought in (L17 W3): name, base units in one, own price (null: base price × that), barcode.</summary>
+    public IReadOnlyList<ItemUnit> Units { get; init; } = [];
     public Guid? VariantOfId { get; init; }
     public string? VariantOptions { get; init; }
 }
@@ -74,10 +77,10 @@ public sealed record ItemResponse(
 /// <param name="Rate">For a tax line, the percentage charged.</param>
 public sealed record SalesLineResponse(
     int LineNumber, Guid? ItemId, string? Description, decimal Quantity, decimal Rate, decimal Amount, SalesLineKind Kind, bool Taxable = false, Guid? TaxRateId = null,
-    decimal? ListRate = null, string? PriceSource = null, Guid? ClassId = null)
+    decimal? ListRate = null, string? PriceSource = null, Guid? ClassId = null, string? Unit = null, decimal UnitFactor = 1m)
 {
     public static SalesLineResponse From(SalesLine l) =>
-        new(l.LineNumber, l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Kind, l.Taxable, l.TaxRateId, l.ListRate, l.PriceSource, l.ClassId);
+        new(l.LineNumber, l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Kind, l.Taxable, l.TaxRateId, l.ListRate, l.PriceSource, l.ClassId, l.UnitName, l.UnitFactor);
 }
 
 public sealed record InvoiceResponse(

@@ -11604,6 +11604,14 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                                 .HasColumnType("bigint")
                                 .HasColumnName("QuantityTenThousandths");
 
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("bigint")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
                             b1.HasKey("BillId", "LineNumber");
 
                             b1.HasIndex("AccountId");
@@ -11794,6 +11802,14 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<long>("UnitCost")
                                 .HasColumnType("bigint")
                                 .HasColumnName("UnitCostTenThousandths");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("bigint")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
 
                             b1.HasKey("PurchaseOrderId", "LineNumber");
 
@@ -12039,6 +12055,14 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<long?>("Quantity")
                                 .HasColumnType("bigint")
                                 .HasColumnName("QuantityTenThousandths");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("bigint")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
 
                             b1.HasKey("VendorCreditId", "LineNumber");
 
@@ -12747,6 +12771,14 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("boolean");
 
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("bigint")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
                             b1.HasKey("CreditMemoId", "LineNumber");
 
                             b1.HasIndex("ClassId");
@@ -13018,6 +13050,14 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("boolean");
 
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("bigint")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
                             b1.HasKey("EstimateId", "LineNumber");
 
                             b1.HasIndex("ClassId");
@@ -13190,6 +13230,14 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("boolean");
 
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("bigint")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
                             b1.HasKey("InvoiceId", "LineNumber");
 
                             b1.HasIndex("ClassId");
@@ -13335,9 +13383,43 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                                 .HasForeignKey("ItemId");
                         });
 
+                    b.OwnsMany("OpenBook.Domain.Sales.ItemUnit", "Units", b1 =>
+                        {
+                            b1.Property<Guid>("ItemId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Name")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
+                            b1.Property<string>("Barcode")
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)");
+
+                            b1.Property<long>("Factor")
+                                .HasColumnType("bigint")
+                                .HasColumnName("FactorTenThousandths");
+
+                            b1.Property<long?>("Price")
+                                .HasColumnType("bigint")
+                                .HasColumnName("PriceTenThousandths");
+
+                            b1.HasKey("ItemId", "Name");
+
+                            b1.HasIndex("Barcode")
+                                .IsUnique();
+
+                            b1.ToTable("ItemUnits", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ItemId");
+                        });
+
                     b.Navigation("Components");
 
                     b.Navigation("QuantityBreaks");
+
+                    b.Navigation("Units");
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Sales.OnlinePaymentNotice", b =>
@@ -13714,6 +13796,14 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("boolean");
 
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("bigint")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
                             b1.HasKey("SalesOrderId", "LineNumber");
 
                             b1.HasIndex("ClassId");
@@ -13869,6 +13959,14 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
 
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("boolean");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("bigint")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
 
                             b1.HasKey("SalesReceiptId", "LineNumber");
 

@@ -91,7 +91,7 @@
     // What each item line still has to deliver; the order's own held stock is its to take.
     private IEnumerable<(Guid ItemId, decimal Quantity)> StillToDeliver =>
         _order!.Lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && _progress!.Remaining.GetValueOrDefault(l.LineNumber) > 0m)
-            .Select(l => (l.ItemId!.Value, _progress!.Remaining[l.LineNumber]));
+            .Select(l => (l.ItemId!.Value, _progress!.Remaining[l.LineNumber] * l.UnitFactor));
 
     [Parameter] public Guid Id { get; set; }
     [SupplyParameterFromQuery] private string? Error { get; set; }

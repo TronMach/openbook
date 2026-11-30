@@ -31,6 +31,10 @@
                 <tr>
                     <td>
                         @line.Description
+                        @if (line.UnitLabel() is { } unit)
+                        {
+                            <span class="muted">(@unit)</span>
+                        }
                         @if (line.Lots is { } lots)
                         {
                             <div class="muted">@lots</div>

@@ -82,7 +82,7 @@ public sealed class ReorderService(
             {
                 // Units come into stock on delivery (received into stock) or with the bill's item lines.
                 var inStock = order.InStock(line.Line.LineNumber).Quantity + (line.BilledQuantity - line.BilledFromStock);
-                var waiting = line.Line.Quantity - inStock;
+                var waiting = (line.Line.Quantity - inStock) * line.Line.UnitFactor;
                 if (waiting > 0m)
                     onOrder[line.Line.ItemId!.Value] = onOrder.GetValueOrDefault(line.Line.ItemId!.Value) + waiting;
             }

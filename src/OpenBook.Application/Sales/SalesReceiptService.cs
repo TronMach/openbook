@@ -268,6 +268,6 @@ public sealed class SalesReceiptService(
         r.TaxCodeId,
         r.TaxExemption,
         r.SalesRepId,
-        Lines = r.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Taxable, l.TaxRateId }),
+        Lines = r.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.UnitName, l.Rate, l.Amount, l.Taxable, l.TaxRateId }),
     });
 }

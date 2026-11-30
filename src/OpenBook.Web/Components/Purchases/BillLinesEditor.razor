@@ -30,6 +30,16 @@
                             @if (line.ItemId is not null)
                             {
                                 <input class="quantity" type="number" step="any" min="0" aria-label="Quantity" @bind="line.Quantity" @bind:after="() => QuantityChangedAsync(line)" />
+                                @if (Items.FirstOrDefault(i => i.Id == line.ItemId) is { Units.Count: > 0 } withUnits)
+                                {
+                                    <select class="unit" aria-label="Unit" value="@(line.Unit ?? "")" @onchange="e => SetUnitAsync(line, withUnits, e)">
+                                        <option value="">@(withUnits.Unit ?? L["each"])</option>
+                                        @foreach (var u in withUnits.Units)
+                                        {
+                                            <option value="@u.Name">@u.Name (@Labels.Quantity(u.Factor))</option>
+                                        }
+                                    </select>
+                                }
                             }
                         </td>
                     }
@@ -139,6 +149,7 @@
         {
             line.AccountId = null;
             line.Quantity ??= 1m;
+            (line.Unit, line.UnitFactor) = (null, null);
             line.Description ??= item.Name;
             line.Amount ??= decimal.Round(line.Quantity.Value * item.PurchaseCost, 2, MidpointRounding.AwayFromZero);
         }
@@ -152,9 +163,17 @@
 
     private Task QuantityChangedAsync(BillLineModel line)
     {
+        // The purchase cost is per base unit: a line in cases costs the eaches in them.
         if (line.ItemId is { } id && Items.FirstOrDefault(i => i.Id == id) is { PurchaseCost: > 0m } item && line.Quantity is { } q)
-            line.Amount = decimal.Round(q * item.PurchaseCost, 2, MidpointRounding.AwayFromZero);
+            line.Amount = decimal.Round(q * (line.UnitFactor ?? item.UnitFor(line.Unit).Factor) * item.PurchaseCost, 2, MidpointRounding.AwayFromZero);
         return Changed.InvokeAsync();
+    }
+
+    private Task SetUnitAsync(BillLineModel line, Item item, ChangeEventArgs e)
+    {
+        line.Unit = e.Value as string is { Length: > 0 } unit ? unit : null;
+        line.UnitFactor = null;
+        return QuantityChangedAsync(line);
     }
 
     private Task AddAsync()

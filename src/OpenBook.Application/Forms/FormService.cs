@@ -295,8 +295,10 @@ public sealed class FormService(
                     SalesLineKind.Note => new FormLine(l.Description, null, null, null, LineNumber: l.LineNumber),
                     SalesLineKind.DiscountPercent or SalesLineKind.DiscountAmount => new FormLine(l.Description, null, null, l.Amount, LineNumber: l.LineNumber,
                         Cells: Cells(null, null, ClassOf(l), null)),
-                    _ => new FormLine(l.Description, l.Quantity, l.Rate, l.Amount, LineNumber: l.LineNumber,
-                        Cells: Work(Cells(l.ItemId is { } item ? items.GetValueOrDefault(item) : null, l.Lots, ClassOf(l), taxCodeId is null ? null : l.Taxable), l)),
+                    _ => new FormLine(
+                        l.UnitLabel(l.ItemId is { } unitOf ? items.GetValueOrDefault(unitOf)?.Unit : null) is { } unit ? $"{l.Description} ({unit})" : l.Description,
+                        l.Quantity, l.Rate, l.Amount, LineNumber: l.LineNumber,
+                        Cells: Work(Cells(l.ItemId is { } item ? items.GetValueOrDefault(item) : null, l.Lots, ClassOf(l), taxCodeId is null ? null : l.Taxable, l.UnitName), l)),
                 })
             .ToList();
     }
@@ -327,12 +329,13 @@ public sealed class FormService(
         return cells;
     }
 
-    internal static Dictionary<string, string> Cells(Item? item, string? lots, string? className, bool? taxable)
+    internal static Dictionary<string, string> Cells(Item? item, string? lots, string? className, bool? taxable, string? unit = null)
     {
         var cells = new Dictionary<string, string>();
         if (item is not null)
             cells[FormColumns.Item] = item.Name;
-        if (item?.Barcode is { } barcode)
+        // A line in another unit prints that unit's barcode when it has one.
+        if ((item?.Units.FirstOrDefault(u => u.Name == unit)?.Barcode ?? item?.Barcode) is { } barcode)
             cells[FormColumns.Sku] = barcode;
         if (!string.IsNullOrWhiteSpace(lots))
             cells[FormColumns.Lots] = lots;

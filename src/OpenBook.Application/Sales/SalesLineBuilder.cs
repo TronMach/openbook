@@ -131,12 +131,14 @@ public sealed class SalesLineBuilder(ISalesStore store, SalesAccounts salesAccou
             return drafts;
         var context = await pricing.ContextAsync(customer, ct);
         var items = await store.GetItemsAsync(drafts.Where(d => d.ItemId is not null).Select(d => d.ItemId!.Value).Distinct().ToList(), ct);
-        var quantities = PricingContext.Quantities(drafts.Where(d => d.Kind == SalesLineKind.Item).Select(d => (d.ItemId, d.Quantity)));
+        // Breaks and rule ranges count base units, whatever unit each line is in.
+        decimal Factor(SalesLineDraft d) => d.ItemId is { } id && items.TryGetValue(id, out var item) ? item.UnitFor(d.Unit).Factor : 1m;
+        var quantities = PricingContext.Quantities(drafts.Where(d => d.Kind == SalesLineKind.Item).Select(d => (d.ItemId, d.Quantity * Factor(d))));
         return drafts.Select(d =>
         {
             if (!d.AutoPrice || d.Kind != SalesLineKind.Item || d.ItemId is not { } id || !items.TryGetValue(id, out var item))
                 return d;
-            var quote = context.Quote(item, date, quantities[id]);
+            var quote = context.Quote(item, date, quantities[id]).InUnit(item, d.Unit);
             return d with { Rate = quote.Price, PriceSource = quote.Source };
         }).ToList();
     }

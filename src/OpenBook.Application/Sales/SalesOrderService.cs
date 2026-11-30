@@ -174,6 +174,6 @@ public sealed class SalesOrderService(ISalesStore store, SalesLineBuilder lineBu
         o.TaxExemption,
         o.LocationId,
         o.WarehouseId,
-        Lines = o.Lines.Select(l => new { l.LineNumber, Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Taxable }),
+        Lines = o.Lines.Select(l => new { l.LineNumber, Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.UnitName, l.Rate, l.Amount, l.Taxable }),
     });
 }

@@ -27,6 +27,7 @@ The paths below are for the full view, with the simple view's menu item where it
 | Sales Receipts | **Sales → Sales receipt** | [Customers and sales](04-sales.md) |
 | Estimates | **Sales → Estimate** | Turned into an invoice whole, by percentage or by chosen quantities. [Estimates, orders, credits and recurring invoices](09-more-sales.md) |
 | Sales orders | **Sales → Sales orders** | They post nothing; stock is held for them only when the company chooses. [Chapter 9](09-more-sales.md) |
+| Units of measure (multiple U/M) | **Units** on the item's page | A price and barcode per unit; stock counts the base unit. [Inventory](14-inventory.md#units-buying-by-the-case-selling-by-the-each) |
 | Pick lists, backorders, ship via and tracking (Enterprise) | **Pick list** on **Sales → Sales orders**; **Reports → Backorders**; **Shipment** when invoicing an order | Each shipment is an invoice; the rest stays on the order. [Chapter 9](09-more-sales.md#shipping-orders-and-backorders) |
 | Credit memos and refunds | **Sales → Credit memo**; **Refund** on the credit memo or payment | [Chapter 9](09-more-sales.md) |
 | Customer deposits or retainers | **Sales → Retainers** | [Chapter 9](09-more-sales.md) |

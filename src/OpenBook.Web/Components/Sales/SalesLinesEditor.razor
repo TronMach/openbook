@@ -56,7 +56,19 @@
                                        placeholder="@(tracking == ItemTracking.Serial ? "Serial numbers (blank: oldest)" : "Lots, e.g. A-1 x 3 (blank: oldest)")" />
                             }
                         </td>
-                        <td><input class="amount" type="number" step="any" aria-label="Quantity" @bind="line.Quantity" @bind:after="Changed" /></td>
+                        <td>
+                            <input class="amount" type="number" step="any" aria-label="Quantity" @bind="line.Quantity" @bind:after="Changed" />
+                            @if (line.ItemId is { } unitsOf && Items.FirstOrDefault(i => i.Id == unitsOf) is { Units.Count: > 0 } withUnits)
+                            {
+                                <select class="unit" aria-label="Unit" value="@(line.Unit ?? "")" @onchange="e => SetUnit(line, withUnits, e)">
+                                    <option value="">@(withUnits.Unit ?? L["each"])</option>
+                                    @foreach (var u in withUnits.Units)
+                                    {
+                                        <option value="@u.Name">@u.Name (@Labels.Quantity(u.Factor))</option>
+                                    }
+                                </select>
+                            }
+                        </td>
                         <td>
                             <input class="amount" type="number" step="any" aria-label="Rate" @bind="line.Rate" @bind:after="() => TypedRate(line)" />
                             @if (line.ItemId is { } itemId)
@@ -280,12 +292,13 @@
     {
         if (_context is null || Date is not { } date)
             return;
-        var quantities = PricingContext.Quantities(Lines.Where(l => !l.IsDiscount).Select(l => (l.ItemId, l.Quantity ?? 0m)));
+        // Breaks count base units, whatever unit each line is in.
+        var quantities = PricingContext.Quantities(SalesLineModel.Stock(Lines.Where(l => !l.IsDiscount), Items).Select(l => ((Guid?)l.ItemId, l.Quantity)));
         foreach (var line in Lines.Where(l => l.AutoPrice && !l.IsDiscount))
         {
             if (line.ItemId is not { } id || Items.FirstOrDefault(i => i.Id == id) is not { } item)
                 continue;
-            var quote = _context.Quote(item, date, quantities.GetValueOrDefault(id));
+            var quote = _context.Quote(item, date, quantities.GetValueOrDefault(id)).InUnit(item, line.Unit);
             line.Rate = quote.Price;
             line.ListRate = quote.ListPrice;
             line.PriceSource = quote.Source;
@@ -342,8 +355,19 @@
             line.AutoPrice = _context is not null;
             line.ListRate = item.Rate;
             line.PriceSource = null;
+            line.Unit = null;
         }
 
+        return Changed();
+    }
+
+    // Another unit: its list price, and the automatic price again when there is one.
+    private Task SetUnit(SalesLineModel line, Item item, ChangeEventArgs e)
+    {
+        line.Unit = e.Value as string is { Length: > 0 } unit ? unit : null;
+        line.Rate = line.ListRate = item.PriceIn(line.Unit);
+        line.AutoPrice = _context is not null;
+        line.PriceSource = null;
         return Changed();
     }
 

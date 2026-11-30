@@ -358,10 +358,12 @@ public sealed class PurchaseOrderService(
                     if (accruedBilled != accruedAmount)
                         drafts.Add(new Domain.Purchases.BillLineDraft((await PriceVarianceAsync(ct)).Id, accruedBilled - accruedAmount, $"{line.Description}: price difference"));
                     if (pick.Quantity > accruedQuantity)
-                        drafts.Add(new Domain.Purchases.BillLineDraft(Guid.Empty, amount - accruedBilled, line.Description, line.ItemId, pick.Quantity - accruedQuantity, Lots: pick.Lots));
+                        drafts.Add(new Domain.Purchases.BillLineDraft(Guid.Empty, amount - accruedBilled, line.Description, line.ItemId, pick.Quantity - accruedQuantity, Lots: pick.Lots,
+                            Unit: line.UnitName, UnitFactor: line.UnitFactor));
                 }
                 else
-                    drafts.Add(new Domain.Purchases.BillLineDraft(Guid.Empty, amount, line.Description, line.ItemId, pick.Quantity, Lots: pick.Lots));
+                    drafts.Add(new Domain.Purchases.BillLineDraft(Guid.Empty, amount, line.Description, line.ItemId, pick.Quantity, Lots: pick.Lots,
+                        Unit: line.UnitName, UnitFactor: line.UnitFactor));
                 sources.Add(new BillSourceLine(line.LineNumber, pick.Quantity, amount, accruedQuantity, accruedAmount));
 
                 var billed = status.BilledQuantity + pick.Quantity;
@@ -408,7 +410,8 @@ public sealed class PurchaseOrderService(
             return;
         var lines = order.Lines.ToDictionary(l => l.LineNumber);
         var values = rows.ToDictionary(r => r.Id, r => decimal.Round(r.Quantity * lines[r.LineNumber].UnitCost, 2, MidpointRounding.AwayFromZero));
-        var drafts = rows.Select(r => new Domain.Purchases.BillLineDraft(Guid.Empty, values[r.Id], lines[r.LineNumber].Description, lines[r.LineNumber].ItemId, r.Quantity)).ToList();
+        var drafts = rows.Select(r => new Domain.Purchases.BillLineDraft(Guid.Empty, values[r.Id], lines[r.LineNumber].Description, lines[r.LineNumber].ItemId, r.Quantity,
+            Unit: lines[r.LineNumber].UnitName, UnitFactor: lines[r.LineNumber].UnitFactor)).ToList();
         var (posted, plan) = await inventory.PlanPurchaseAsync(drafts, date, order.WarehouseId, ct);
 
         var stockId = Guid.CreateVersion7();
@@ -515,7 +518,9 @@ public sealed class PurchaseOrderService(
         foreach (var accountId in lines.Where(l => l.ItemId is null && l.AccountId is { } a && a != Guid.Empty).Select(l => l.AccountId!.Value).Distinct())
             Bill.EnsureCategoryAccount(chart.Get(accountId));
         var warehouseId = await warehouses.CheckAsync(command.WarehouseId, ct);
-        var named = lines.Select(l => l.ItemId is { } i && l.Description is null ? l with { Description = items[i].Name } : l).ToList();
+        var named = lines.Select(l => l.ItemId is { } i && l.Description is null ? l with { Description = items[i].Name } : l)
+            // A line in another unit keeps the unit's size as ordered: receipts and bills from it count in it.
+            .Select(l => l.ItemId is { } i && items[i].UnitFor(l.Unit) is var (unit, factor) ? l with { Unit = unit, UnitFactor = factor } : l).ToList();
         var vendorChanged = order.VendorId != vendor.Id;
         order.Update(vendor.Id, command.Date, command.ExpectedDate, named, command.Memo, warehouseId, command.LocationId);
         if (vendorChanged || order.VendorAddress is null)
@@ -536,7 +541,7 @@ public sealed class PurchaseOrderService(
         o.Memo,
         o.WarehouseId,
         o.LocationId,
-        Lines = o.Lines.Select(l => new { l.LineNumber, l.ItemId, l.AccountId, l.Description, l.Quantity, l.UnitCost, l.Amount }),
+        Lines = o.Lines.Select(l => new { l.LineNumber, l.ItemId, l.AccountId, l.Description, l.Quantity, l.UnitName, l.UnitFactor, l.UnitCost, l.Amount }),
         Receipts = o.Receipts.Select(r => new { r.ReceiptNumber, r.Date, r.LineNumber, r.Quantity, r.Note, r.IsVoided, r.InStock, r.Value }),
     });
 }

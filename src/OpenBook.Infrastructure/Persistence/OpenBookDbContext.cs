@@ -2327,6 +2327,18 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
                 c.HasOne<Item>().WithMany().HasForeignKey(x => x.ComponentItemId).OnDelete(DeleteBehavior.Restrict);
             });
             b.Navigation(i => i.Components).UsePropertyAccessMode(PropertyAccessMode.Field);
+            b.OwnsMany(i => i.Units, u =>
+            {
+                u.ToTable("ItemUnits");
+                u.WithOwner().HasForeignKey("ItemId");
+                u.HasKey("ItemId", nameof(ItemUnit.Name));
+                u.Property(x => x.Name).HasMaxLength(Item.MaxUnitLength);
+                u.Property(x => x.Factor).HasColumnName("FactorTenThousandths").HasConversion(TenThousandths);
+                u.Property(x => x.Price).HasColumnName("PriceTenThousandths").HasConversion(NullableTenThousandths);
+                u.Property(x => x.Barcode).HasMaxLength(50);
+                u.HasIndex(x => x.Barcode).IsUnique();
+            });
+            b.Navigation(i => i.Units).UsePropertyAccessMode(PropertyAccessMode.Field);
             b.HasOne<Account>().WithMany().HasForeignKey(i => i.IncomeAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(i => i.InventoryAssetAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(i => i.CostAccountId).OnDelete(DeleteBehavior.Restrict);
@@ -2515,6 +2527,9 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             l.Property(x => x.Lots).HasMaxLength(1000);
             l.Property(x => x.Group).HasMaxLength(100);
             l.Property(x => x.Person).HasMaxLength(100);
+            l.Property(x => x.UnitName).HasMaxLength(Item.MaxUnitLength);
+            l.Property(x => x.UnitFactor).HasColumnName("UnitFactorTenThousandths").HasConversion(TenThousandths);
+            l.Ignore(x => x.BaseQuantity);
             l.Ignore(x => x.Saved);
             l.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             l.HasOne<Account>().WithMany().HasForeignKey(x => x.IncomeAccountId).OnDelete(DeleteBehavior.Restrict);
@@ -3121,6 +3136,9 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
                 l.Property(x => x.Quantity).HasColumnName("QuantityTenThousandths").HasConversion(TenThousandths);
                 l.Property(x => x.UnitCost).HasColumnName("UnitCostTenThousandths").HasConversion(TenThousandths);
                 l.Property(x => x.Amount).HasColumnName("AmountMinor").HasConversion(MinorUnits);
+                l.Property(x => x.UnitName).HasMaxLength(Item.MaxUnitLength);
+                l.Property(x => x.UnitFactor).HasColumnName("UnitFactorTenThousandths").HasConversion(TenThousandths);
+                l.Ignore(x => x.UnitLabel);
                 l.Ignore(x => x.IsItem);
                 l.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
                 l.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
@@ -3546,6 +3564,10 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             l.Property(x => x.Amount).HasColumnName("AmountMinor").HasConversion(MinorUnits);
             l.Property(x => x.Quantity).HasColumnName("QuantityTenThousandths").HasConversion(NullableTenThousandths);
             l.Property(x => x.Lots).HasMaxLength(1000);
+            l.Property(x => x.UnitName).HasMaxLength(Item.MaxUnitLength);
+            l.Property(x => x.UnitFactor).HasColumnName("UnitFactorTenThousandths").HasConversion(TenThousandths);
+            l.Ignore(x => x.UnitLabel);
+            l.Ignore(x => x.QuantityInUnit);
             l.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
             l.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             l.HasOne<Segment>().WithMany().HasForeignKey(x => x.ClassId).OnDelete(DeleteBehavior.Restrict);

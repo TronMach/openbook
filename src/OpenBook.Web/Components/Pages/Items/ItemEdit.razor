@@ -251,6 +251,43 @@
     </div>
 }
 
+@if (_item is not null)
+{
+    <div class="card" id="units">
+        <h2>@L["Units"]</h2>
+        @if (UnitError is not null)
+        {
+            <div class="alert error" role="alert">@UnitError</div>
+        }
+        else if (UnitsSaved == "saved")
+        {
+            <div class="alert notice" role="status">@L["Units saved."]</div>
+        }
+        <p class="muted">@L["Other units {0} is sold or bought in, such as a case of 12. Lines in a unit count its base units in stock and cost; leave the price blank to charge the base price times the number in it.", _item.Name]</p>
+        <PostForm Action="@($"/items/{_item.Id}/units")">
+            <AntiforgeryToken />
+            <div class="table-wrap">
+                <table class="data entry">
+                    <thead><tr><th>@L["Unit"]</th><th class="num">@L["How many {0}", _item.Unit ?? L["base units"]]</th><th class="num">@L["Price"]</th><th>@L["Barcode"]</th></tr></thead>
+                    <tbody>
+                        @for (var n = 0; n < Math.Min(_item.Units.Count + 2, Item.MaxUnits); n++)
+                        {
+                            var u = n < _item.Units.Count ? _item.Units[n] : null;
+                            <tr>
+                                <td><input name="unitName@(n)" aria-label="@L["Unit"]" value="@u?.Name" maxlength="@Item.MaxUnitLength" class="short" placeholder="case" /></td>
+                                <td><input class="amount" name="unitFactor@(n)" aria-label="@L["How many base units"]" inputmode="decimal" value="@(u?.Factor.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))" placeholder="12" /></td>
+                                <td><input class="amount" name="unitPrice@(n)" aria-label="@L["Price of one"]" inputmode="decimal" value="@(u?.Price?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))" placeholder="@(u is null ? "" : _item.PriceIn(u.Name).ToString("0.00##", System.Globalization.CultureInfo.CurrentCulture))" /></td>
+                                <td><input name="unitBarcode@(n)" aria-label="@L["Barcode"]" value="@u?.Barcode" maxlength="50" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="actions"><button type="submit" class="secondary">@L["Save units"]</button></div>
+        </PostForm>
+    </div>
+}
+
 @if (_style is not null)
 {
     <div class="card">
@@ -533,6 +570,12 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
 
     [SupplyParameterFromQuery(Name = "error")]
     public string? BreakError { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? UnitError { get; set; }
+
+    [SupplyParameterFromQuery(Name = "units")]
+    public string? UnitsSaved { get; set; }
 
     [SupplyParameterFromQuery]
     public string? ComponentError { get; set; }

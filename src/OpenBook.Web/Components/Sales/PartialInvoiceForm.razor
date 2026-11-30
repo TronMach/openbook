@@ -12,7 +12,7 @@
                 {
                     var left = Progress.Remaining.GetValueOrDefault(line.LineNumber);
                     <tr class="@(left == 0m ? "inactive" : null)">
-                        <td>@line.Description</td>
+                        <td>@line.Description@if (line.UnitLabel() is { } unit) { <span class="muted"> (@unit)</span> }</td>
                         <td class="num">@Labels.Quantity(line.Quantity)</td>
                         <td class="num">@Labels.Quantity(Progress.Invoiced.GetValueOrDefault(line.LineNumber))</td>
                         <td class="num">@Labels.Quantity(left)</td>

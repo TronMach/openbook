@@ -340,13 +340,14 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
             }
 
             var item = InventoryItem(items, itemId);
+            var draftInUnit = WithUnit(draft, item);
             if (item.Tracking != ItemTracking.None)
                 throw new DomainException("vendorcredit.tracked_item", $"{item.Name} is tracked by lot or serial number. Send it back with a quantity adjustment naming them, and credit the amount on a category line.");
-            if (draft.Quantity is not { } quantity || quantity <= 0m || draft.Amount <= 0m)
+            if (draftInUnit.BaseQuantity is not { } quantity || quantity <= 0m || draft.Amount <= 0m)
                 throw new DomainException("vendorcredit.item_line", $"{item.Name}: a line sending stock back needs the quantity and the amount credited, both above zero.");
 
             var asset = item.InventoryAssetAccountId!.Value;
-            result.Add(draft with { AccountId = asset, Description = draft.Description ?? item.Name });
+            result.Add(draftInUnit with { AccountId = asset, Description = draft.Description ?? item.Name });
             var history = await SharedHistoryAsync(histories, item.Id, ct);
             var takes = TakeAndSimulate(item, history, quantity, date, StockFilter.In(warehouseId));
             var difference = draft.Amount - takes.Sum(t => t.Cost);
@@ -362,6 +363,18 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
         }
 
         return (result, new InventoryPlan(postings, movements));
+    }
+
+    /// <summary>
+    /// A bill or credit line with its unit resolved (L17 W3): the item's unit by name and its size, unless the draft brings
+    /// its own size (a purchase order's line, as ordered). Quantity stays in that unit; <see cref="BillLineDraft.BaseQuantity"/> is stock.
+    /// </summary>
+    private static BillLineDraft WithUnit(BillLineDraft draft, Item item)
+    {
+        if (draft.UnitFactor is { } given && !string.IsNullOrWhiteSpace(draft.Unit))
+            return given == 1m ? draft with { Unit = null, UnitFactor = null } : draft;
+        var (unit, factor) = item.UnitFor(draft.Unit);
+        return unit is null ? draft with { Unit = null, UnitFactor = null } : draft with { Unit = unit, UnitFactor = factor };
     }
 
     internal async Task<(IReadOnlyList<BillLineDraft> Drafts, InventoryPlan Plan)> PlanPurchaseAsync(
@@ -388,9 +401,11 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
             }
 
             var item = InventoryItem(items, itemId, carried);
-            var lots = item.Tracking == ItemTracking.None || draft.Quantity is not > 0m
+            var inUnit = WithUnit(draft, item);
+            var baseQuantity = inUnit.BaseQuantity;
+            var lots = item.Tracking == ItemTracking.None || baseQuantity is not > 0m
                 ? []
-                : Required(LotText.Parse(draft.Lots, item.Tracking, draft.Quantity.Value, item.Name), item);
+                : Required(LotText.Parse(draft.Lots, item.Tracking, baseQuantity.Value, item.Name), item);
             if (item.Tracking == ItemTracking.Serial)
             {
                 EnsureNewSerials(item, lots, await store.ListMovementsAsync(item.Id, ct));
@@ -398,13 +413,13 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
                     throw new DomainException("lot.duplicate", $"{item.Name}: a serial number appears twice on this bill.");
             }
 
-            result.Add(draft with
+            result.Add(inUnit with
             {
                 AccountId = item.InventoryAssetAccountId!.Value,
                 Description = draft.Description ?? item.Name,
                 Lots = item.Tracking == ItemTracking.None ? null : LotText.Format(lots, item.Tracking),
             });
-            if (draft.Quantity is not { } q || q <= 0m || draft.Amount < 0m)
+            if (baseQuantity is not { } q || q <= 0m || draft.Amount < 0m)
                 continue;
             var receipts = lots.Count > 0 ? lots.Select(l => (l.Quantity, (string?)l.Lot)).ToList() : [(q, (string?)null)];
             if (!histories.TryGetValue(item.Id, out var history))
@@ -735,11 +750,11 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
             if (!items.TryGetValue(line.ItemId!.Value, out var item))
                 continue;
             if (item.IsInventory)
-                parts.Add(new Part(item, line.Quantity, line.ClassId, line));
+                parts.Add(new Part(item, line.BaseQuantity, line.ClassId, line));
             else if (item.IsBundle)
                 parts.AddRange(item.Components
                     .Where(c => items.TryGetValue(c.ComponentItemId, out var component) && component.IsInventory)
-                    .Select(c => new Part(items[c.ComponentItemId], decimal.Round(line.Quantity * c.Quantity, SalesLine.Precision, MidpointRounding.AwayFromZero), line.ClassId, null)));
+                    .Select(c => new Part(items[c.ComponentItemId], decimal.Round(line.BaseQuantity * c.Quantity, SalesLine.Precision, MidpointRounding.AwayFromZero), line.ClassId, null)));
         }
 
         return parts;

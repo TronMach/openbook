@@ -300,33 +300,35 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
 
     public async Task<ItemDocuments> ListDocumentsWithItemAsync(Guid itemId, DateOnly? since, CancellationToken ct)
     {
+        // Quantities in base units (a line in cases counts its eaches), multiplied here: the columns are stored scaled.
+
         // The item's lines (from the lines' own tables, by their owners' keys), then only those documents' headings.
-        var invoiceLines = await db.Invoices.Where(i => since == null || i.Date >= since).SelectMany(i => i.Lines).Where(l => l.ItemId == itemId)
-            .Select(l => new ItemLinePart(EF.Property<Guid>(l, "InvoiceId"), l.Amount, l.Quantity)).ToListAsync(ct);
+        var invoiceLines = (await db.Invoices.Where(i => since == null || i.Date >= since).SelectMany(i => i.Lines).Where(l => l.ItemId == itemId)
+            .Select(l => new { Id = EF.Property<Guid>(l, "InvoiceId"), l.Amount, l.Quantity, l.UnitFactor }).ToListAsync(ct)).Select(l => new ItemLinePart(l.Id, l.Amount, l.Quantity * l.UnitFactor)).ToList();
         var invoiceIds = invoiceLines.Select(l => l.DocumentId).Distinct().ToList();
         var invoices = invoiceIds.Count == 0 ? [] : await db.Invoices.Where(i => invoiceIds.Contains(i.Id))
             .Select(i => new ItemDocumentRow<DocumentStatus>(i.Id, i.Date, i.Number, i.Memo, i.Status, 0m, 0m)).ToListAsync(ct);
 
-        var receiptLines = await db.SalesReceipts.Where(r => since == null || r.Date >= since).SelectMany(r => r.Lines).Where(l => l.ItemId == itemId)
-            .Select(l => new ItemLinePart(EF.Property<Guid>(l, "SalesReceiptId"), l.Amount, l.Quantity)).ToListAsync(ct);
+        var receiptLines = (await db.SalesReceipts.Where(r => since == null || r.Date >= since).SelectMany(r => r.Lines).Where(l => l.ItemId == itemId)
+            .Select(l => new { Id = EF.Property<Guid>(l, "SalesReceiptId"), l.Amount, l.Quantity, l.UnitFactor }).ToListAsync(ct)).Select(l => new ItemLinePart(l.Id, l.Amount, l.Quantity * l.UnitFactor)).ToList();
         var receiptIds = receiptLines.Select(l => l.DocumentId).Distinct().ToList();
         var receipts = receiptIds.Count == 0 ? [] : await db.SalesReceipts.Where(r => receiptIds.Contains(r.Id))
             .Select(r => new ItemDocumentRow<DocumentStatus>(r.Id, r.Date, r.Number, r.Memo, r.Status, 0m, 0m)).ToListAsync(ct);
 
-        var memoLines = await db.CreditMemos.Where(c => since == null || c.Date >= since).SelectMany(c => c.Lines).Where(l => l.ItemId == itemId)
-            .Select(l => new ItemLinePart(EF.Property<Guid>(l, "CreditMemoId"), l.Amount, l.Quantity)).ToListAsync(ct);
+        var memoLines = (await db.CreditMemos.Where(c => since == null || c.Date >= since).SelectMany(c => c.Lines).Where(l => l.ItemId == itemId)
+            .Select(l => new { Id = EF.Property<Guid>(l, "CreditMemoId"), l.Amount, l.Quantity, l.UnitFactor }).ToListAsync(ct)).Select(l => new ItemLinePart(l.Id, l.Amount, l.Quantity * l.UnitFactor)).ToList();
         var memoIds = memoLines.Select(l => l.DocumentId).Distinct().ToList();
         var memos = memoIds.Count == 0 ? [] : await db.CreditMemos.Where(c => memoIds.Contains(c.Id))
             .Select(c => new ItemDocumentRow<DocumentStatus>(c.Id, c.Date, c.Number, c.Memo, c.Status, 0m, 0m)).ToListAsync(ct);
 
-        var estimateLines = await db.Estimates.Where(e => since == null || e.Date >= since).SelectMany(e => e.Lines).Where(l => l.ItemId == itemId)
-            .Select(l => new ItemLinePart(EF.Property<Guid>(l, "EstimateId"), l.Amount, l.Quantity)).ToListAsync(ct);
+        var estimateLines = (await db.Estimates.Where(e => since == null || e.Date >= since).SelectMany(e => e.Lines).Where(l => l.ItemId == itemId)
+            .Select(l => new { Id = EF.Property<Guid>(l, "EstimateId"), l.Amount, l.Quantity, l.UnitFactor }).ToListAsync(ct)).Select(l => new ItemLinePart(l.Id, l.Amount, l.Quantity * l.UnitFactor)).ToList();
         var estimateIds = estimateLines.Select(l => l.DocumentId).Distinct().ToList();
         var estimates = estimateIds.Count == 0 ? [] : await db.Estimates.Where(e => estimateIds.Contains(e.Id))
             .Select(e => new ItemDocumentRow<EstimateStatus>(e.Id, e.Date, e.Number, e.Memo, e.Status, 0m, 0m)).ToListAsync(ct);
 
-        var orderLines = await db.SalesOrders.Where(o => since == null || o.Date >= since).SelectMany(o => o.Lines).Where(l => l.ItemId == itemId)
-            .Select(l => new ItemLinePart(EF.Property<Guid>(l, "SalesOrderId"), l.Amount, l.Quantity)).ToListAsync(ct);
+        var orderLines = (await db.SalesOrders.Where(o => since == null || o.Date >= since).SelectMany(o => o.Lines).Where(l => l.ItemId == itemId)
+            .Select(l => new { Id = EF.Property<Guid>(l, "SalesOrderId"), l.Amount, l.Quantity, l.UnitFactor }).ToListAsync(ct)).Select(l => new ItemLinePart(l.Id, l.Amount, l.Quantity * l.UnitFactor)).ToList();
         var orderIds = orderLines.Select(l => l.DocumentId).Distinct().ToList();
         var orders = orderIds.Count == 0 ? [] : await db.SalesOrders.Where(o => orderIds.Contains(o.Id))
             .Select(o => new ItemDocumentRow<SalesOrderStatus>(o.Id, o.Date, o.Number, o.Memo, o.Status, 0m, 0m)).ToListAsync(ct);

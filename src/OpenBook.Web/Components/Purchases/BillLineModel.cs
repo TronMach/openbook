@@ -17,6 +17,12 @@ public sealed class BillLineModel
 
     public Guid? ClassId { get; set; }
 
+    /// <summary>The item's unit the quantity is in ("case"); null for its base unit (L17 W3).</summary>
+    public string? Unit { get; set; }
+
+    /// <summary>A purchase order's own unit size for a line from it; null takes the item's.</summary>
+    public decimal? UnitFactor { get; set; }
+
     /// <summary>Lot or serial numbers received, for lot- and serial-tracked items.</summary>
     public string? Lots { get; set; }
 
@@ -40,7 +46,7 @@ public sealed class BillLineModel
     public static List<BillLineDraft> Drafts(IEnumerable<BillLineModel> lines) =>
         lines.Where(l => l.IsFilled)
             .Select(l => l.ItemId is { } item
-                ? new BillLineDraft(Guid.Empty, l.Amount ?? 0m, l.Description, item, l.Quantity, l.ClassId, l.Lots)
+                ? new BillLineDraft(Guid.Empty, l.Amount ?? 0m, l.Description, item, l.Quantity, l.ClassId, l.Lots, l.Unit, l.Unit is null ? null : l.UnitFactor)
                 : new BillLineDraft(l.AccountId!.Value, l.Amount!.Value, l.Description, ClassId: l.ClassId))
             .ToList();
 
@@ -58,7 +64,7 @@ public sealed class BillLineModel
         return new BillLineModel
         {
             AccountId = draft.AccountId, Amount = draft.Amount, Description = draft.Description, ItemId = draft.ItemId, Quantity = draft.Quantity,
-            ClassId = draft.ClassId, Lots = draft.Lots,
+            ClassId = draft.ClassId, Lots = draft.Lots, Unit = draft.Unit, UnitFactor = draft.UnitFactor,
         };
     }
 
