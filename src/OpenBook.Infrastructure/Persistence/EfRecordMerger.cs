@@ -32,6 +32,8 @@ internal sealed class EfRecordMerger(OpenBookDbContext db) : IRecordMerger
         ("CustomFieldValues", "EntityId", ["FieldId", "LineNumber"]),
         ("PriceRuleTargets", "TargetId", ["PriceRuleId", "Kind"]),
         ("DocumentItemCodes", "PartyId", ["Code"]),
+        ("CustomerItems", "CustomerId", ["ItemId"]),
+        ("CustomerItems", "ItemId", ["CustomerId"]),
         ("ItemComponents", "ComponentItemId", ["ItemId"]),
         ("PriceLevelItems", "ItemId", ["PriceLevelId"]),
         ("VendorBankAccounts", "VendorId", []),
@@ -46,7 +48,7 @@ internal sealed class EfRecordMerger(OpenBookDbContext db) : IRecordMerger
             ?? throw new InvalidOperationException("Merging needs an open transaction.");
         var (principal, names) = kind switch
         {
-            MergeKind.Customer => (typeof(Customer), new[] { "CustomerId", "OwnerCustomerId", "DonorId", "FunderId", "PartyId", "TargetId" }),
+            MergeKind.Customer => (typeof(Customer), new[] { "CustomerId", "OwnerCustomerId", "DropShipCustomerId", "DonorId", "FunderId", "PartyId", "TargetId" }),
             MergeKind.Vendor => (typeof(Vendor), ["VendorId", "PreferredVendorId", "PartyId", "TargetId"]),
             _ => (typeof(Item), ["ItemId", "TargetId"]),
         };

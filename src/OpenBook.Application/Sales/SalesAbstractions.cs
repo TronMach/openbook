@@ -67,6 +67,9 @@ public interface ISalesStore
     Task<IReadOnlyList<Customer>> ListCustomersAsync(CancellationToken ct);
     Task<Customer?> GetCustomerAsync(Guid id, CancellationToken ct);
 
+    /// <summary>A customer's item numbers and descriptions (L17 W4); every customer's when <paramref name="customerId"/> is null.</summary>
+    Task<IReadOnlyList<CustomerItem>> ListCustomerItemsAsync(Guid? customerId, CancellationToken ct);
+
     Task<IReadOnlyList<Item>> ListItemsAsync(CancellationToken ct);
     Task<IReadOnlyDictionary<Guid, Item>> GetItemsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 
@@ -316,6 +319,8 @@ public interface ISalesStore
     Task<PortalAccess?> FindPortalAccessAsync(string tokenHash, CancellationToken ct);
 
     void Add(Customer customer);
+    void Add(CustomerItem customerItem);
+    void Remove(CustomerItem customerItem);
     void Add(Item item);
     void Add(Invoice invoice);
     void Add(CustomerPayment payment);

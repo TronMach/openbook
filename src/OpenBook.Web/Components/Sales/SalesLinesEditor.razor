@@ -50,7 +50,15 @@
                         </td>
                         <td>
                             <input @bind="line.Description" aria-label="Description" />
-                            @if (line.ItemId is { } tracked && TrackingOf(tracked) is var tracking and not ItemTracking.None)
+                            @if (line.ItemId is { } theirsOf && _theirs.GetValueOrDefault(theirsOf)?.Number is { } theirNumber)
+                            {
+                                <div class="price-note muted">@L["Their item no. {0}", theirNumber]</div>
+                            }
+                            @if (DropShip && line.ItemId is { } shipOf && Items.FirstOrDefault(i => i.Id == shipOf)?.Type == ItemType.Inventory)
+                            {
+                                <label class="check small" title="@L["The vendor ships it straight to the customer: no stock of yours moves."]"><input type="checkbox" checked="@line.DropShip" @onchange="e => SetDropShip(line, e)" /> @L["Drop ship"]</label>
+                            }
+                            @if (!line.DropShip && line.ItemId is { } tracked && TrackingOf(tracked) is var tracking and not ItemTracking.None)
                             {
                                 <input class="lots" @bind="line.Lots" aria-label="@(tracking == ItemTracking.Serial ? "Serial numbers" : "Lots")"
                                        placeholder="@(tracking == ItemTracking.Serial ? "Serial numbers (blank: oldest)" : "Lots, e.g. A-1 x 3 (blank: oldest)")" />
@@ -251,6 +259,13 @@
     public IReadOnlyList<OpenBook.Application.Segments.SegmentChoice>? Classes { get; set; }
 
 
+    /// <summary>Lines can be drop shipped (L17 W4): a tick on inventory product lines; sales orders and invoices.</summary>
+    [Parameter]
+    public bool DropShip { get; set; }
+
+    // What the customer calls each item (L17 W4): their description fills a picked item's line, their number shows under it.
+    private IReadOnlyDictionary<Guid, CustomerItem> _theirs = new Dictionary<Guid, CustomerItem>();
+
     /// <summary>The document's customer; prices follow their level. Null prices at list (plus rules for all customers).</summary>
     [Parameter]
     public Guid? CustomerId { get; set; }
@@ -264,8 +279,17 @@
     private Guid? _loadedFor;
     private bool _loaded;
 
+    private Guid? _theirsFor;
+    private bool _theirsLoaded;
+
     protected override async Task OnParametersSetAsync()
     {
+        if (!_theirsLoaded || _theirsFor != CustomerId)
+        {
+            (_theirsLoaded, _theirsFor) = (true, CustomerId);
+            _theirs = await Ops.RunAsync(sp => sp.GetRequiredService<CustomerItemService>().ForCustomerAsync(CustomerId));
+        }
+
         if (Date is null)
         {
             _context = null;
@@ -293,7 +317,7 @@
         if (_context is null || Date is not { } date)
             return;
         // Breaks count base units, whatever unit each line is in.
-        var quantities = PricingContext.Quantities(SalesLineModel.Stock(Lines.Where(l => !l.IsDiscount), Items).Select(l => ((Guid?)l.ItemId, l.Quantity)));
+        var quantities = PricingContext.Quantities(SalesLineModel.Ordered(Lines.Where(l => !l.IsDiscount), Items).Select(l => ((Guid?)l.ItemId, l.Quantity)));
         foreach (var line in Lines.Where(l => l.AutoPrice && !l.IsDiscount))
         {
             if (line.ItemId is not { } id || Items.FirstOrDefault(i => i.Id == id) is not { } item)
@@ -348,7 +372,7 @@
         line.ItemId = Guid.TryParse(e.Value as string, out var id) ? id : null;
         if ((_justAdded?.Id == line.ItemId ? _justAdded : Items.FirstOrDefault(i => i.Id == line.ItemId)) is { } item)
         {
-            line.Description = item.Description ?? item.Name;
+            line.Description = _theirs.GetValueOrDefault(item.Id)?.Description ?? item.Description ?? item.Name;
             line.Rate = item.Rate;
             line.Quantity ??= 1m;
             line.Taxable = item.Taxable;
@@ -356,8 +380,17 @@
             line.ListRate = item.Rate;
             line.PriceSource = null;
             line.Unit = null;
+            line.DropShip = false;
         }
 
+        return Changed();
+    }
+
+    private Task SetDropShip(SalesLineModel line, ChangeEventArgs e)
+    {
+        line.DropShip = e.Value is true || (e.Value is string text && bool.TryParse(text, out var on) && on);
+        if (line.DropShip)
+            line.Lots = null;
         return Changed();
     }
 

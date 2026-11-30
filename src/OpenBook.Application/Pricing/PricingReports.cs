@@ -8,7 +8,7 @@ using OpenBook.Domain.Sales;
 namespace OpenBook.Application.Pricing;
 
 /// <summary>The price list (what a customer or level pays for each item) and what levels, breaks and rules gave away.</summary>
-public sealed class PricingReports(PricingService pricing, ISalesStore sales, ICompanyStore companies)
+public sealed class PricingReports(PricingService pricing, ISalesStore sales, ICompanyStore companies, CustomerItemService customerItems)
 {
     /// <summary>
     /// Each active item's list price and the price for one unit on <paramref name="asOf"/>: for the customer (their level
@@ -39,31 +39,72 @@ public sealed class PricingReports(PricingService pricing, ISalesStore sales, IC
             scope = "List prices, with rules for all customers";
         }
 
-        var rows = (await sales.ListItemsAsync(ct))
-            .Where(i => i.IsActive)
-            .OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(item =>
+        var items = (await sales.ListItemsAsync(ct)).Where(i => i.IsActive).OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        // L17 W4: what the customer calls each item, and each item's units, pack and minimum, in columns only when some item has them.
+        var theirs = await customerItems.ForCustomerAsync(customer?.Id, ct);
+        var theirNumbers = items.Any(i => theirs.GetValueOrDefault(i.Id)?.Number is not null);
+        var theirDescriptions = items.Any(i => theirs.GetValueOrDefault(i.Id)?.Description is not null);
+        var units = items.Any(i => i.Unit is not null || i.Units.Count > 0);
+        var packs = items.Any(i => i.PackSize is not null);
+        var minimums = items.Any(i => i.MinimumOrder is not null);
+        var c = System.Globalization.CultureInfo.CurrentCulture;
+
+        var rows = new List<ReportTableRow>();
+        foreach (var item in items)
+        {
+            var their = theirs.GetValueOrDefault(item.Id);
+            var quote = context.Quote(item, asOf, 1m);
+            rows.Add(Row(new ReportCell(item.Name, new ReportLink("item", item.Id)), item.Unit, quote, item.QuantityBreaks.Count == 0 ? null : string.Join(", ", item.QuantityBreaks.Select(b => b.Describe())),
+                their, depth: 0));
+            // Each other unit at its price: one of it counts its base units towards quantity breaks.
+            foreach (var unit in item.Units)
+                rows.Add(Row($"{unit.Name} of {unit.Factor.ToString("#,##0.####", c)}", unit.Name, context.Quote(item, asOf, unit.Factor).InUnit(item, unit.Name), null, null, depth: 1));
+
+            ReportTableRow Row(ReportCell name, string? unitName, PriceQuote q, string? breaks, CustomerItem? customerItem, int depth)
             {
-                var quote = context.Quote(item, asOf, 1m);
-                return new ReportTableRow(
-                [
-                    new ReportCell(item.Name, new ReportLink("item", item.Id)),
-                    item.Rate,
-                    quote.Price,
-                    new ReportCell(item.Rate == 0m || quote.Price == item.Rate ? null : decimal.Round((quote.Price - item.Rate) / item.Rate * 100m, 1)),
-                    item.QuantityBreaks.Count == 0 ? null : string.Join(", ", item.QuantityBreaks.Select(b => b.Describe())),
-                    quote.Source,
-                ]);
-            })
-            .ToList();
+                var list = q.ListPrice;
+                var cells = new List<ReportCell?> { name };
+                if (theirNumbers)
+                    cells.Add(customerItem?.Number);
+                if (theirDescriptions)
+                    cells.Add(customerItem?.Description);
+                if (units)
+                    cells.Add(unitName);
+                cells.Add(list);
+                cells.Add(q.Price);
+                cells.Add(new ReportCell(list == 0m || q.Price == list ? null : decimal.Round((q.Price - list) / list * 100m, 1)));
+                cells.Add(breaks);
+                if (packs)
+                    cells.Add(depth == 0 && item.PackUnit is { } pack && item.PackSize is { } size
+                        ? $"{pack} of {size.ToString("#,##0.####", c)}{(item.SellsInWholePacks ? ", whole only" : "")}" : null);
+                if (minimums)
+                    cells.Add(depth == 0 && item.MinimumOrder is { } minimum ? new ReportCell(minimum) : null);
+                cells.Add(q.Source);
+                return new ReportTableRow(cells, depth);
+            }
+        }
+
+        var columns = new List<ReportColumn> { new("Product or service") };
+        if (theirNumbers)
+            columns.Add(new("Your item no."));
+        if (theirDescriptions)
+            columns.Add(new("Your description"));
+        if (units)
+            columns.Add(new("Unit"));
+        columns.AddRange([new("List price", ColumnFormat.Money), new("Price", ColumnFormat.Money), new("Change", ColumnFormat.Percent), new("Quantity breaks")]);
+        if (packs)
+            columns.Add(new("Case pack"));
+        if (minimums)
+            columns.Add(new("Minimum order", ColumnFormat.Number));
+        columns.Add(new("Priced by"));
 
         return new ReportTable(
             "Price list",
             [company.Name, $"{scope} · {asOf:MMM d, yyyy}"],
-            [new("Product or service"), new("List price", ColumnFormat.Money), new("Price", ColumnFormat.Money), new("Change", ColumnFormat.Percent),
-             new("Quantity breaks"), new("Priced by")],
+            columns,
             rows,
-            Note: "Prices for one unit. Quantity breaks and quantity-based rules lower them on larger orders; manual prices on documents always win.");
+            Note: "Prices for one of each unit. Quantity breaks and quantity-based rules lower them on larger orders; manual prices on documents always win."
+                + (packs || minimums ? " Case packs and minimum orders are in base units." : ""));
     }
 
     /// <summary>

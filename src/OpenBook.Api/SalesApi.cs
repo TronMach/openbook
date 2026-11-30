@@ -62,7 +62,14 @@ public sealed record ItemResponse(
     {
         PreferredVendorId = i.PreferredVendorId, ReorderQuantity = i.ReorderQuantity, LeadTimeDays = i.LeadTimeDays,
         Unit = i.Unit, PackUnit = i.PackUnit, PackSize = i.PackSize, VariantOfId = i.VariantOfId, VariantOptions = i.VariantOptions, Units = i.Units,
+        MinimumOrder = i.MinimumOrder, SellsInWholePacks = i.SellsInWholePacks,
     };
+
+    /// <summary>L17 W4: the least ordered at once, in base units; null for none.</summary>
+    public decimal? MinimumOrder { get; init; }
+
+    /// <summary>L17 W4: sold only in whole packs (the pack is the case pack).</summary>
+    public bool SellsInWholePacks { get; init; }
 
     public string? Unit { get; init; }
     public string? PackUnit { get; init; }
@@ -74,13 +81,22 @@ public sealed record ItemResponse(
     public string? VariantOptions { get; init; }
 }
 
+/// <summary>One of a customer's item numbers (L17 W4).</summary>
+public sealed record CustomerItemResponse(Guid ItemId, string ItemName, string? Number, string? Description)
+{
+    public static CustomerItemResponse From(CustomerItemRow r) => new(r.Item.Id, r.Item.Name, r.Number, r.Description);
+}
+
+/// <param name="ReplaceAll">Removes the customer's numbers for items not in <paramref name="Items"/>.</param>
+public sealed record CustomerItemsRequest(IReadOnlyList<CustomerItemDraft>? Items, bool ReplaceAll = false);
+
 /// <param name="Rate">For a tax line, the percentage charged.</param>
 public sealed record SalesLineResponse(
     int LineNumber, Guid? ItemId, string? Description, decimal Quantity, decimal Rate, decimal Amount, SalesLineKind Kind, bool Taxable = false, Guid? TaxRateId = null,
-    decimal? ListRate = null, string? PriceSource = null, Guid? ClassId = null, string? Unit = null, decimal UnitFactor = 1m)
+    decimal? ListRate = null, string? PriceSource = null, Guid? ClassId = null, string? Unit = null, decimal UnitFactor = 1m, bool DropShip = false)
 {
     public static SalesLineResponse From(SalesLine l) =>
-        new(l.LineNumber, l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Kind, l.Taxable, l.TaxRateId, l.ListRate, l.PriceSource, l.ClassId, l.UnitName, l.UnitFactor);
+        new(l.LineNumber, l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Kind, l.Taxable, l.TaxRateId, l.ListRate, l.PriceSource, l.ClassId, l.UnitName, l.UnitFactor, l.DropShip);
 }
 
 public sealed record InvoiceResponse(
@@ -235,6 +251,12 @@ internal static class SalesApi
         }).Accepts<CustomerDetails>("application/json");
         api.MapPut("/customers/{id:guid}/active", async (Guid id, SetActiveRequest r, CustomerService s, CancellationToken ct) =>
             CustomerResponse.From(await s.SetActiveAsync(id, r.Active, ct)));
+        // L17 W4: what the customer calls your items. PUT changes the items given (blank number and description remove one);
+        // replaceAll removes the ones left out.
+        api.MapGet("/customers/{id:guid}/items", async (Guid id, CustomerItemService s, CancellationToken ct) =>
+            (await s.ListAsync(id, ct)).Select(CustomerItemResponse.From));
+        api.MapPut("/customers/{id:guid}/items", async (Guid id, CustomerItemsRequest r, CustomerItemService s, CancellationToken ct) =>
+            (await s.SetAsync(id, r.Items ?? [], r.ReplaceAll, ct)).Select(CustomerItemResponse.From));
         api.MapPost("/customers/import", async (HttpRequest request, bool? dryRun, CustomerImportService s, CancellationToken ct) =>
         {
             var csv = await Body(request, ct);

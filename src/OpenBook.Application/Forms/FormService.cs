@@ -23,7 +23,7 @@ public sealed record RenderedForm(string FileName, byte[] Pdf, Guid CustomerId, 
 /// <summary>Builds printable invoices, estimates, credit memos, sales receipts and statements, and renders them to PDF.</summary>
 public sealed class FormService(
     ICompanyStore companies, ISalesStore store, ReceivablesService receivables, IFormRenderer renderer, CustomFields.CustomFieldService customFields,
-    FormDesignService designs, Segments.SegmentService segments, Projects.IProjectStore projects)
+    FormDesignService designs, Segments.SegmentService segments, Projects.IProjectStore projects, CustomerItemService customerItems)
 {
     /// <summary>The label of the totals row <see cref="FormParts.Savings"/> shows or hides.</summary>
     public const string SavingsLabel = "You saved";
@@ -158,7 +158,7 @@ public sealed class FormService(
             await AddAccountBalanceAsync(totals, invoice, customer.Id, ct);
         AddSavings(totals, invoice.Lines);
         var title = invoice.Status == DocumentStatus.Voided ? "Invoice (void)" : "Invoice";
-        return (Form(company, customer, title, invoice.Number, facts, await LinesAsync(invoice.Lines, invoice.TaxCodeId, ct), totals, invoice.Memo, job, invoice.BillToAddress, invoice.ShipToAddress), customer.Id);
+        return (Form(company, customer, title, invoice.Number, facts, await LinesAsync(invoice.Lines, invoice.TaxCodeId, invoice.CustomerId, ct), totals, invoice.Memo, job, invoice.BillToAddress, invoice.ShipToAddress), customer.Id);
     }
 
     /// <summary>
@@ -203,7 +203,7 @@ public sealed class FormService(
             facts.Add(("Valid until", D(expires)));
         List<FormTotal> totals = [.. TaxTotals(estimate.Lines, estimate.TaxCodeId, estimate.TaxExemption), new FormTotal("Total", estimate.Total, Emphasis: true)];
         AddSavings(totals, estimate.Lines);
-        return (Form(company, customer, "Estimate", estimate.Number, facts, await LinesAsync(estimate.Lines, estimate.TaxCodeId, ct), totals, estimate.Memo, job, estimate.BillToAddress, estimate.ShipToAddress), customer.Id);
+        return (Form(company, customer, "Estimate", estimate.Number, facts, await LinesAsync(estimate.Lines, estimate.TaxCodeId, estimate.CustomerId, ct), totals, estimate.Memo, job, estimate.BillToAddress, estimate.ShipToAddress), customer.Id);
     }
 
     private async Task<(SalesForm Form, Guid CustomerId)> CreditMemoAsync(Company company, Guid id, CancellationToken ct)
@@ -220,7 +220,7 @@ public sealed class FormService(
             totals.Add(new FormTotal("Credit remaining", credit.Balance, Emphasis: true));
         }
 
-        return (Form(company, customer, voided ? "Credit memo (void)" : "Credit memo", credit.Number, [("Date", D(credit.Date))], await LinesAsync(credit.Lines, credit.TaxCodeId, ct), totals, credit.Memo, job, credit.BillToAddress, credit.ShipToAddress), customer.Id);
+        return (Form(company, customer, voided ? "Credit memo (void)" : "Credit memo", credit.Number, [("Date", D(credit.Date))], await LinesAsync(credit.Lines, credit.TaxCodeId, credit.CustomerId, ct), totals, credit.Memo, job, credit.BillToAddress, credit.ShipToAddress), customer.Id);
     }
 
     private async Task<(SalesForm Form, Guid CustomerId)> ReceiptAsync(Company company, Guid id, CancellationToken ct)
@@ -233,7 +233,7 @@ public sealed class FormService(
         var party = customer is null ? new FormParty("Cash sale") : CustomerParty(customer, receipt.BillToAddress);
         List<FormTotal> totals = [.. TaxTotals(receipt.Lines, receipt.TaxCodeId, receipt.TaxExemption), new FormTotal("Total paid", receipt.Total, Emphasis: true)];
         AddSavings(totals, receipt.Lines);
-        var form = new SalesForm(receipt.Status == DocumentStatus.Voided ? "Sales receipt (void)" : "Sales receipt", receipt.Number, CompanyParty(company), party, facts, await LinesAsync(receipt.Lines, receipt.TaxCodeId, ct),
+        var form = new SalesForm(receipt.Status == DocumentStatus.Voided ? "Sales receipt (void)" : "Sales receipt", receipt.Number, CompanyParty(company), party, facts, await LinesAsync(receipt.Lines, receipt.TaxCodeId, receipt.CustomerId, ct),
             totals, receipt.Memo, company.HomeCurrency.Code, Unstyled, ShipTo: customer is null ? null : Kept(customer, receipt.ShipToAddress) ?? ShipToParty(customer));
         return (form, customer?.Id ?? Guid.Empty);
     }
@@ -278,8 +278,10 @@ public sealed class FormService(
     /// the description unless the design has a column for them, so a customer's copy shows what was shipped), class, and
     /// whether each line is taxed (only on documents that charge tax).
     /// </summary>
-    private async Task<List<FormLine>> LinesAsync(IReadOnlyList<SalesLine> lines, Guid? taxCodeId, CancellationToken ct)
+    /// <param name="customerId">Whose item numbers (L17 W4) print on the item lines; null for none.</param>
+    private async Task<List<FormLine>> LinesAsync(IReadOnlyList<SalesLine> lines, Guid? taxCodeId, Guid? customerId, CancellationToken ct)
     {
+        var theirs = await customerItems.ForCustomerAsync(customerId, ct);
         var itemIds = lines.Select(l => l.ItemId).OfType<Guid>().Distinct().ToList();
         var items = itemIds.Count == 0 ? new Dictionary<Guid, Item>() : await store.GetItemsAsync(itemIds, ct);
         var classes = lines.Any(l => l.ClassId is not null)
@@ -298,9 +300,17 @@ public sealed class FormService(
                     _ => new FormLine(
                         l.UnitLabel(l.ItemId is { } unitOf ? items.GetValueOrDefault(unitOf)?.Unit : null) is { } unit ? $"{l.Description} ({unit})" : l.Description,
                         l.Quantity, l.Rate, l.Amount, LineNumber: l.LineNumber,
-                        Cells: Work(Cells(l.ItemId is { } item ? items.GetValueOrDefault(item) : null, l.Lots, ClassOf(l), taxCodeId is null ? null : l.Taxable, l.UnitName), l)),
+                        Cells: Their(Work(Cells(l.ItemId is { } item ? items.GetValueOrDefault(item) : null, l.Lots, ClassOf(l), taxCodeId is null ? null : l.Taxable, l.UnitName), l), l)),
                 })
             .ToList();
+
+        // The line's item's number as the customer knows it, when they've given one.
+        Dictionary<string, string> Their(Dictionary<string, string> cells, SalesLine line)
+        {
+            if (line.ItemId is { } id && theirs.GetValueOrDefault(id)?.Number is { } number)
+                cells[FormColumns.CustomerItem] = number;
+            return cells;
+        }
     }
 
     /// <summary>The built-in column values of a line (blank ones left out).</summary>

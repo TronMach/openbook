@@ -5191,6 +5191,13 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DropShipAddress")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("DropShipCustomerId")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateOnly?>("ExpectedDate")
                         .HasColumnType("TEXT");
 
@@ -5204,6 +5211,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<string>("Number")
                         .IsRequired()
                         .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("SalesOrderId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Status")
@@ -5233,6 +5243,8 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("SalesOrderId");
 
                     b.HasIndex("VendorId", "Date");
 
@@ -6591,6 +6603,36 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.ToTable("Customers", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Sales.CustomerItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("CustomerId", "ItemId")
+                        .IsUnique();
+
+                    b.ToTable("CustomerItems", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Sales.CustomerPayment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7064,6 +7106,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<int?>("LeadTimeDays")
                         .HasColumnType("INTEGER");
 
+                    b.Property<long?>("MinimumOrder")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("MinimumOrderTenThousandths");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -7100,6 +7146,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("SellsInWholePacks")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("Taxable")
                         .HasColumnType("INTEGER");
@@ -11546,6 +11595,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasMaxLength(1000)
                                 .HasColumnType("TEXT");
 
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
+
                             b1.Property<Guid?>("ItemId")
                                 .HasColumnType("TEXT");
 
@@ -11989,6 +12041,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<string>("Description")
                                 .HasMaxLength(1000)
                                 .HasColumnType("TEXT");
+
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
 
                             b1.Property<Guid?>("ItemId")
                                 .HasColumnType("TEXT");
@@ -12659,6 +12714,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasMaxLength(1000)
                                 .HasColumnType("TEXT");
 
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
+
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)
                                 .HasColumnType("TEXT");
@@ -12780,6 +12838,21 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TaxCodeId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Sales.CustomerItem", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Sales.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OpenBook.Domain.Sales.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Sales.CustomerPayment", b =>
@@ -12935,6 +13008,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<string>("Description")
                                 .HasMaxLength(1000)
                                 .HasColumnType("TEXT");
+
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
 
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)
@@ -13113,6 +13189,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<string>("Description")
                                 .HasMaxLength(1000)
                                 .HasColumnType("TEXT");
+
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
 
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)
@@ -13674,6 +13753,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasMaxLength(1000)
                                 .HasColumnType("TEXT");
 
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
+
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)
                                 .HasColumnType("TEXT");
@@ -13835,6 +13917,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<string>("Description")
                                 .HasMaxLength(1000)
                                 .HasColumnType("TEXT");
+
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
 
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)

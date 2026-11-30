@@ -17,7 +17,8 @@ If you sell goods you keep in stock, make them **inventory** items. OpenBook the
 - **Inventory asset account** and **cost of goods sold account**: leave them on *Default* to use "Inventory Asset" and "Cost of Goods Sold" (created when first needed).
 - **Purchase cost**: the default unit cost for stock added by adjustments.
 - **Reorder point**: at or below this quantity on hand the item shows **Low**. [Reordering stock](15-purchase-orders.md#reordering-stock) also counts what's on order and promised, so it can differ.
-- **Reorder quantity** and **Preferred vendor**: what [reordering stock](15-purchase-orders.md#reordering-stock) suggests, and whom it orders from. Leave the quantity blank to order just enough to bring it back above the reorder point. A product bought in packs is suggested in whole packs.
+- **Reorder quantity** and **Preferred vendor**: what [reordering stock](15-purchase-orders.md#reordering-stock) suggests, and whom it orders from. Leave the quantity blank to order just enough to bring it back above the reorder point. A product that **Comes in packs of** (a carton of 24, say) is suggested in whole packs. The preferred vendor is also who a [drop-ship order](09-more-sales.md#drop-shipping) goes to.
+- **Minimum order** and **Sold only in whole packs** (below).
 - **Costing**: **FIFO (first in, first out)**, or **Weighted average**, which costs every sale at the average of what's on hand.
 - **Lot or serial numbers**: none, lots, or serial numbers (below).
 - **Barcode**: scanning it into any item picker chooses the item.
@@ -45,6 +46,12 @@ An item's **Unit** (such as "each") is its *base unit*: stock, cost and quantity
 On invoices, sales receipts, estimates, sales orders and credit memos, and on purchase orders, bills and vendor credits, a line for such an item has a unit choice beside its quantity. The quantity and price (or cost) are then per that unit: "2 case at 11.00" is 22.00 and takes 24 each from stock. Picking a unit puts in its price; automatic prices (price levels, quantity breaks and price rules) move a unit's price by the same share as the item's, and quantity breaks count base units across the document's lines. Documents and printed forms show the unit beside the line, for example "Widget (case of 12 each)", with the unit's barcode in the SKU column.
 
 A unit's size is kept on each line as it was entered, so changing it later only affects new documents. A purchase order in cases is received and billed in cases. Stock held and backordered for sales orders is counted in base units too, and an order in cases ships whole cases. Recurring invoices and the items spreadsheet don't carry units yet: lines made from them are in the base unit.
+
+## Case packs and minimum orders
+
+The pack an item **Comes in packs of** is also its *case pack*. Tick **Sold only in whole packs (the pack is its case pack)** when customers must buy whole cartons, and enter a **Minimum order** (in single units) when there's a least they may order at once.
+
+On the new invoice, sales receipt, estimate and sales order forms, OpenBook adds up each item's lines (in single units, whatever unit each line is in) and warns under the lines, for example "Widget: 30 ordered, below the minimum order of 48, and not whole packs of 24 (next is 48)." It's only a warning: you can still save, for a sample or an exception you've agreed. Credit memos don't warn. The [price list](13-pricing.md#reports) shows each item's case pack and minimum.
 
 ## Selling more than is on hand
 
@@ -106,7 +113,7 @@ To change many items at once, or keep a list outside OpenBook, use **Inventory â
 
 - **Item ID** and **Item** (the name), then **Type**, **Active**, **Description**, **Category** and **Barcode**.
 - Pricing: **Price**, **Purchase cost**, **Quantity breaks** (written like `10: 5%; 50: 8.00`, meaning 5% off from 10 units and 8.00 each from 50), and a **Price level:** column for each per-item price level.
-- **Taxable**, the accounts (full name or number), **Cost method**, **Tracking**, **Preferred vendor**, the reorder settings, **Weight** and **Volume** per unit, and **Unit**, **Pack** and **Pack size** (a blank cell clears them; a blank **Pack** clears the size too).
+- **Taxable**, the accounts (full name or number), **Cost method**, **Tracking**, **Preferred vendor**, the reorder settings, **Weight** and **Volume** per unit, and **Unit**, **Pack** and **Pack size** (a blank cell clears them; a blank **Pack** clears the size too), **Whole packs only** (Yes or No) and **Minimum order** (blank for none).
 - **On hand** in the warehouse you choose.
 - A column for each item custom field.
 

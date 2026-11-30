@@ -136,6 +136,15 @@ public sealed class Item
     public decimal? PackSize { get; private set; }
 
     /// <summary>
+    /// Sold only in whole packs (L17 W4): the pack is the case pack, and a sale of some other quantity is warned about
+    /// (<see cref="OrderQuantities"/>). Needs a pack.
+    /// </summary>
+    public bool SellsInWholePacks { get; private set; }
+
+    /// <summary>The least a customer orders at once, in base units (L17 W4); warned about, never refused. Null for none.</summary>
+    public decimal? MinimumOrder { get; private set; }
+
+    /// <summary>
     /// The item progress invoices hold retainage back with (C338): known by this, not its name, so it can be renamed. It
     /// stays a service on its account, where the money held waits.
     /// </summary>
@@ -173,7 +182,7 @@ public sealed class Item
     public decimal UpToPacks(decimal quantity) =>
         PackSize is { } size && quantity > 0m ? Math.Ceiling(quantity / size) * size : quantity;
 
-    private static string Plural(string unit) =>
+    internal static string Plural(string unit) =>
         unit.EndsWith('s') || unit.EndsWith('x') || unit.EndsWith("ch", StringComparison.Ordinal) ? unit + "es"
         : unit.EndsWith('y') && unit.Length > 1 && !"aeiou".Contains(unit[^2], StringComparison.Ordinal) ? unit[..^1] + "ies"
         : unit + "s";
@@ -212,7 +221,7 @@ public sealed class Item
     public ItemDetails Details() => new(
         Name, Type, IncomeAccountId, Rate, Description, Taxable, InventoryAssetAccountId, CostAccountId, ReorderPoint, PurchaseCost,
         CostMethod, Tracking, Barcode, AutoBuild, SellShort, PreferredVendorId, ReorderQuantity, LeadTimeDays, Category, Weight, Volume,
-        Unit ?? "", PackUnit ?? "", PackSize, Units);
+        Unit ?? "", PackUnit ?? "", PackSize, Units, MinimumOrder, SellsInWholePacks);
 
     /// <summary>Replaces the components. The service checks what they are (no bundles in bundles, assemblies take tracked items, no cycles).</summary>
     public void SetComponents(IEnumerable<(Guid ItemId, decimal Quantity)> components)
@@ -346,6 +355,14 @@ public sealed class Item
                 : details.PackSize is { } size && size > 1m && size <= 1_000_000m && decimal.Round(size, SalesLine.Precision) == size ? size
                 : throw new DomainException("item.pack_size", $"Say how many units come in a {PackUnit}: more than one, to four decimals.");
         }
+        if (details.MinimumOrder is { } minimum)
+            MinimumOrder = minimum == 0m ? null
+                : minimum > 0m && minimum <= SalesLine.MaxRateOrQuantity && decimal.Round(minimum, SalesLine.Precision) == minimum ? minimum
+                : throw new DomainException("item.minimum_order", "The minimum order is a quantity above zero, to four decimals (0 for none).");
+        if (details.SellsInWholePacks is { } whole)
+            SellsInWholePacks = whole;
+        if (SellsInWholePacks && PackSize is null)
+            throw new DomainException("item.whole_packs_without_pack", $"Say what {Name} is packed in (the pack and how many to a pack) before selling it only in whole packs.");
         Taxable = details.Taxable;
         PreferredVendorId = details.PreferredVendorId is { } vendor && vendor != Guid.Empty ? vendor : null;
         IncomeAccountId = details.IncomeAccountId == Guid.Empty
@@ -514,4 +531,7 @@ public sealed record ItemDetails(
     string? PackUnit = null,
     decimal? PackSize = null,
     // L17 W3: the item's other units; null leaves them as they are, an empty list removes them.
-    IReadOnlyList<ItemUnit>? Units = null);
+    IReadOnlyList<ItemUnit>? Units = null,
+    // L17 W4: the least ordered at once, in base units (null leaves it, 0 clears it), and whether it sells only in whole packs (null leaves it).
+    decimal? MinimumOrder = null,
+    bool? SellsInWholePacks = null);

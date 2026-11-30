@@ -112,6 +112,8 @@ public static class DependencyInjection
         services.AddScoped<IEmailSource, GiftEmailSource>();
         services.AddScoped<IEmailSource, OpenBook.Application.Settlements.OwnerSettlementEmailSource>();
         services.AddScoped<CustomerService>();
+        services.AddScoped<CustomerItemService>();
+        services.AddScoped<OpenBook.Application.Purchases.DropShipService>();
         services.AddScoped<ItemService>();
         services.AddScoped<InventoryAccounts>();
         services.AddScoped<InventoryService>();

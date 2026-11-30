@@ -42,9 +42,20 @@ public sealed class PurchaseOrderForms(
             : new FormLine(l.Description, null, null, l.Amount, LineNumber: l.LineNumber)).ToList();
         var party = new FormParty(vendor.CompanyName is { } name && name != vendor.DisplayName ? $"{vendor.DisplayName}\n{name}" : vendor.DisplayName,
             order.VendorAddress ?? vendor.Address, vendor.Email, vendor.Phone);
+        // A drop-ship order (L17 W4) ships to the customer, at the address kept when it was made: first line the name.
+        FormParty? shipTo = null;
+        if (order.DropShipAddress is { } dropShip)
+        {
+            var parts = dropShip.Split('\n', 2);
+            shipTo = new FormParty(parts[0], parts.Length > 1 ? parts[1] : null);
+            facts.Add(("Drop ship", "Ship directly to the customer"));
+        }
         var form = new SalesForm(order.Status == PurchaseOrderStatus.Cancelled ? "Purchase order (cancelled)" : "Purchase order", order.Number, FormService.CompanyParty(company), party, facts, lines,
-            [new FormTotal("Total", order.Total, Emphasis: true)], order.Memo, company.HomeCurrency.Code, FormService.Unstyled, PartyLabel: "VENDOR");
+            [new FormTotal("Total", order.Total, Emphasis: true)], order.Memo, company.HomeCurrency.Code, FormService.Unstyled, PartyLabel: "VENDOR", ShipTo: shipTo);
         form = await designs.ApplyAsync(form, await designs.ChosenAsync(FormDocuments.PurchaseOrder, null, designId, ct), FormDocuments.PurchaseOrder, ct);
+        // Where a drop-ship order goes prints whatever the design says about ship-to addresses: the vendor needs it.
+        if (shipTo is not null)
+            form = form with { ShipTo = shipTo };
         form = await customFields.DecorateAsync(form, order.Id, ct);
         return new RenderedForm(FormService.FileName(company, form.Title, order.Number), renderer.Render(form), Guid.Empty, $"{form.Title} {order.Number}");
     }

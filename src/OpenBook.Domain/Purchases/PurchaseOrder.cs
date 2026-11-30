@@ -146,6 +146,36 @@ public sealed class PurchaseOrder
 
     public Guid? WarehouseId { get; private set; }
     public Guid? LocationId { get; private set; }
+
+    /// <summary>
+    /// Drop shipping (L17 W4): the customer the vendor ships this order to. Its deliveries never come into stock, and its
+    /// bill's item lines post to each item's cost of goods sold. Null for an order shipped to you.
+    /// </summary>
+    public Guid? DropShipCustomerId { get; private set; }
+
+    /// <summary>Where the vendor ships a drop-ship order: the customer's shipping address when it was made, printed as the ship-to.</summary>
+    public string? DropShipAddress { get; private set; }
+
+    /// <summary>The sales order whose drop-ship lines this order buys, when it was made from one.</summary>
+    public Guid? SalesOrderId { get; private set; }
+
+    public bool IsDropShip => DropShipCustomerId is not null;
+
+    /// <summary>
+    /// Ships the order to a customer (or, with null, to you again), with the address to ship to. Only before anything is
+    /// received or billed (the service checks billing): what's come in has gone into stock or not by now.
+    /// </summary>
+    public void ShipTo(Guid? customerId, string? address, Guid? salesOrderId)
+    {
+        if (customerId == Guid.Empty)
+            customerId = null;
+        if (customerId != DropShipCustomerId && _receipts.Any(r => !r.IsVoided))
+            throw new DomainException("purchaseorder.received", $"Purchase order {Number} has goods received, so where it ships can't change.");
+        DropShipCustomerId = customerId;
+        DropShipAddress = customerId is null ? null : Text.Optional(address, 1000, "purchaseorder.ship_to_too_long", "Ship-to address");
+        SalesOrderId = customerId is null || salesOrderId == Guid.Empty ? null : salesOrderId;
+    }
+
     public decimal Total { get; private set; }
     public PurchaseOrderStatus Status { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }

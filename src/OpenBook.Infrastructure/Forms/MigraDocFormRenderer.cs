@@ -690,6 +690,7 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
         if (columns.Count == 0)
             columns = [FormTableColumn.For(FormColumns.Description)];
         var lots = columns.Any(c => c.Key == FormColumns.Lots);
+        var theirs = columns.Any(c => c.Key == FormColumns.CustomerItem);
         var work = columns.Any(c => c.Key is FormColumns.Date or FormColumns.Person);
         // Without a description or item column, the first column of words takes the text. Where there's only figures,
         // lines keep them and the first column shows notes and headings.
@@ -703,7 +704,7 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
         var rows = form.Lines.Select(line =>
         {
             int? n = line.Style == FormLineStyle.Normal && line.Quantity is not null ? ++number : null;
-            return columns.Select(c => c.Key == text && (words is not null || line.Quantity is null && line.Amount is null) ? TextOf(line, text, lots, work) : Value(line, c.Key, n)).ToArray();
+            return columns.Select(c => c.Key == text && (words is not null || line.Quantity is null && line.Amount is null) ? TextOf(line, text, lots, work, theirs) : Value(line, c.Key, n)).ToArray();
         }).ToList();
 
         var table = columns.Any(c => c.AutoWidth)
@@ -762,12 +763,15 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
         })];
     }
 
-    private static string TextOf(FormLine line, string key, bool lotsColumn, bool workColumns)
+    private static string TextOf(FormLine line, string key, bool lotsColumn, bool workColumns, bool theirColumn)
     {
         var description = workColumns ? line.Cell(FormColumns.ShortDescription) ?? line.Description : line.Description;
         var text = key == FormColumns.Item ? line.Cell(FormColumns.Item) ?? description ?? ""
             : key == FormColumns.Description ? description ?? ""
             : line.Cell(key) ?? line.Description ?? "";
+        // The customer's item number (L17 W4) and lots follow the text when the design has no column for them.
+        if (!theirColumn && line.Cell(FormColumns.CustomerItem) is { } theirs)
+            text = $"{text} · Your item no. {theirs}";
         return !lotsColumn && line.Cell(FormColumns.Lots) is { } lots ? $"{text} · {lots}" : text;
     }
 

@@ -141,6 +141,9 @@ public interface IPurchasesStore
     /// <summary>Untracked, newest first.</summary>
     Task<IReadOnlyList<PurchaseOrder>> ListPurchaseOrdersAsync(Guid? vendorId, CancellationToken ct);
 
+    /// <summary>The drop-ship purchase orders made from a sales order (L17 W4), cancelled ones too; untracked.</summary>
+    Task<IReadOnlyList<PurchaseOrder>> ListPurchaseOrdersForSalesOrderAsync(Guid salesOrderId, CancellationToken ct);
+
     /// <summary>Purchase orders dated in the range, whatever their status, untracked, newest first.</summary>
     Task<IReadOnlyList<PurchaseOrder>> ListPurchaseOrdersDatedAsync(DateOnly fromDate, DateOnly toDate, CancellationToken ct);
 

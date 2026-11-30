@@ -64,5 +64,5 @@ Each line keeps its list price and where its price came from, so invoices, estim
 
 ## Reports
 
-- **Price list**: every item's price for one customer or one price level, as of a date. Handy to send to a customer.
+- **Price list**: every item's price for one customer or one price level, as of a date. Handy to send to a customer: export it as PDF, Excel or CSV, or email it, from the report's page. For a customer it shows **Your item no.** and **Your description** where they have their own (see [Their item numbers](04-sales.md#their-item-numbers)). Each of an item's other units (a case of 12) has a row of its own at its price, and the **Case pack** and **Minimum order** columns show an item's pack and least order. These columns appear only when some item has them. A customer's page and a price level's page both have a **Price list** button.
 - **Discounts given**: how much was taken off list prices, by pricing source or line by line.

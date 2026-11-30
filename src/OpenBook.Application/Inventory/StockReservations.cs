@@ -77,7 +77,8 @@ public sealed class StockReservations(ISalesStore sales, SalesOrderService order
         foreach (var order in (await sales.ListOpenSalesOrdersAsync(ct)).Where(o => o.Id != exceptOrderId && (allWarehouses || o.WarehouseId == warehouseId)))
         {
             var progress = await orders.ProgressAsync(order, ct);
-            foreach (var line in order.Lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null))
+            // Drop-shipped lines (L17 W4) come from the vendor, not from stock.
+            foreach (var line in order.Lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && !l.DropShip))
                 if (progress.Remaining.GetValueOrDefault(line.LineNumber) is > 0m and var left)
                     Add(promised, items, line.ItemId!.Value, left * line.UnitFactor);
         }
@@ -141,6 +142,13 @@ public sealed class StockReservations(ISalesStore sales, SalesOrderService order
             {
                 if (progress.Remaining.GetValueOrDefault(line.LineNumber) is not (> 0m and var left))
                     continue;
+                // The vendor ships a drop-ship line (L17 W4): never waiting for stock of ours, never picked.
+                if (line.DropShip)
+                {
+                    lines.Add(new ShipLine(line, left, left));
+                    continue;
+                }
+
                 // Base units of each tracked part in one of the line's unit (a case of 12, a set's parts).
                 var parts = new Dictionary<Guid, decimal>();
                 Add(parts, items, line.ItemId!.Value, line.UnitFactor);
@@ -182,7 +190,7 @@ public sealed class StockReservations(ISalesStore sales, SalesOrderService order
         var rows = new List<PickRow>();
         foreach (var order in orders)
         {
-            foreach (var line in order.Lines.Where(l => l.CanShip > 0m))
+            foreach (var line in order.Lines.Where(l => l.CanShip > 0m && !l.Line.DropShip))
             {
                 var parts = new Dictionary<Guid, decimal>();
                 Add(parts, items, line.Line.ItemId!.Value, line.CanShip * line.Line.UnitFactor);

@@ -3,6 +3,7 @@
 @inject ItemService ItemService
 @inject VendorService VendorService
 @inject BillApprovalService Approvals
+@inject SalesOrderService SalesOrders
 
 <PageTitle>Purchase order @(_order?.Number) · OpenBook</PageTitle>
 
@@ -54,6 +55,15 @@
             <dt>Date</dt><dd>@Labels.Date(_order.Date)</dd>
             @if (_order.ExpectedDate is { } expected) { <dt>Expected</dt><dd>@Labels.Date(expected)</dd> }
             @if (_order.Memo is not null) { <dt>Message</dt><dd style="white-space: pre-line">@_order.Memo</dd> }
+            @if (_order.DropShipCustomerId is { } shipTo)
+            {
+                <dt>@L["Drop ship to"]</dt>
+                <dd style="white-space: pre-line"><a href="/customers/@shipTo">@(_order.DropShipAddress ?? L["the customer"])</a></dd>
+            }
+            @if (_order.SalesOrderId is { } salesOrderId)
+            {
+                <dt>@L["For sales order"]</dt><dd><a href="/sales/orders/@salesOrderId">@(_salesOrderNumber ?? L["Open it"])</a></dd>
+            }
             <dt>Total</dt><dd>@Labels.Amount(_order.Total)</dd>
         </dl>
         <table class="data" style="margin-top: 1rem">
@@ -137,7 +147,15 @@
     {
         <div class="card" style="margin-top: 1.5rem" id="receive">
             <h2>Receive goods</h2>
-            <p class="muted">Record what arrived, to match against the vendor's bill. Stock goes into the books @(_settings?.ReceiveIntoStock == true ? "as it's received" : "when the bill is entered").
+            <p class="muted">
+                @if (_order.IsDropShip)
+                {
+                    @L["A drop-ship order goes straight to the customer: record what the vendor says it shipped, to match against their bill. Nothing comes into stock, and the bill posts to cost of goods sold."]
+                }
+                else
+                {
+                    @:Record what arrived, to match against the vendor's bill. Stock goes into the books @(_settings?.ReceiveIntoStock == true ? "as it's received" : "when the bill is entered").
+                }
                 Have the packing slip as a file? <ActionLink Href="@($"/documents?kind=PackingSlip&order={_order.Id}")">Upload it</ActionLink> and OpenBook reads the quantities.</p>
             <PostForm Action="@($"/purchases/orders/{_order.Id}/receive")" data-enhance="false">
                 <AntiforgeryToken />
@@ -251,7 +269,11 @@
         _tracked = (await ItemService.ListAsync(includeInactive: true)).Where(i => i.Tracking != OpenBook.Domain.Inventory.ItemTracking.None).Select(i => i.Id).ToHashSet();
         _settings = await Approvals.GetSettingsAsync();
         _vendorName = (await VendorService.GetAsync(_order.VendorId))?.DisplayName;
+        if (_order.SalesOrderId is { } salesOrderId)
+            _salesOrderNumber = (await SalesOrders.GetAsync(salesOrderId))?.Number;
     }
+
+    private string? _salesOrderNumber;
 
     private string MatchRule() =>
         (_settings!.RequireReceipt ? "Billing more than has arrived" : "Billing more than was ordered")

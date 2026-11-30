@@ -379,6 +379,11 @@ public sealed class DocumentCaptureService(
         var codes = (vendorId ?? customerId) is { } partyId
             ? (await store.ListItemCodesAsync(partyId, ct)).Where(c => items.Any(i => i.Id == c.ItemId)).ToDictionary(c => c.Code, c => c.ItemId, StringComparer.Ordinal)
             : [];
+        // A customer's own item numbers (L17 W4) match their purchase orders too, after what was learned from them.
+        if (customerId is { } customer)
+            foreach (var their in await sales.ListCustomerItemsAsync(customer, ct))
+                if (their.Number is { } number && items.Any(i => i.Id == their.ItemId))
+                    codes.TryAdd(DocumentItemCode.Normalize(number), their.ItemId);
         document.Review(new DocumentReview(
             document.Party, vendorId, customerId, document.Number, document.Date, document.DueDate, document.OrderReference, order?.Id,
             document.Subtotal, document.Tax, document.Shipping, document.Total,

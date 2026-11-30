@@ -31,6 +31,9 @@ public sealed class SalesLineModel
     /// <summary>The item's unit the quantity and price are in ("case"); null for its base unit (L17 W3).</summary>
     public string? Unit { get; set; }
 
+    /// <summary>Shipped by the vendor straight to the customer (L17 W4): takes no stock.</summary>
+    public bool DropShip { get; set; }
+
     /// <summary>Lot or serial numbers, for lot- and serial-tracked items; blank takes the oldest on a sale.</summary>
     public string? Lots { get; set; }
 
@@ -39,8 +42,12 @@ public sealed class SalesLineModel
 
     public bool IsDiscount => Kind is SalesLineKind.DiscountPercent or SalesLineKind.DiscountAmount;
 
-    /// <summary>Each item line's item and quantity in base units, for the stock warning (StockWarning).</summary>
+    /// <summary>Each item line's item and quantity in base units, for the stock warning (StockWarning); drop-ship lines take no stock.</summary>
     public static IEnumerable<(Guid ItemId, decimal Quantity)> Stock(IEnumerable<SalesLineModel> lines, IReadOnlyList<Item> items) =>
+        Ordered(lines.Where(l => !l.DropShip), items);
+
+    /// <summary>Each item line's item and quantity in base units, drop-ship lines too: what's ordered (OrderQuantityWarning).</summary>
+    public static IEnumerable<(Guid ItemId, decimal Quantity)> Ordered(IEnumerable<SalesLineModel> lines, IReadOnlyList<Item> items) =>
         lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && l.Quantity is not null)
             .Select(l => (l.ItemId!.Value, l.Quantity!.Value * (items.FirstOrDefault(i => i.Id == l.ItemId)?.Units.FirstOrDefault(u => u.Name == l.Unit)?.Factor ?? 1m)));
 
@@ -121,7 +128,8 @@ public sealed class SalesLineModel
         .Select(l => new SalesLineDraft(l.ItemId, l.Description, l.IsDiscount ? 1m : l.Quantity ?? 0m, l.Rate ?? 0m,
             l.IsDiscount ? l.Kind : SalesLineKind.Item, l.IsDiscount || l.ItemId is null ? null : l.Taxable,
             AutoPrice: l.AutoPrice && !l.IsDiscount && l.ItemId is not null, PriceSource: l.AutoPrice ? null : l.PriceSource, ClassId: l.ClassId,
-            Lots: l.IsDiscount || l.ItemId is null ? null : l.Lots, Unit: l.IsDiscount || l.ItemId is null ? null : l.Unit))
+            Lots: l.IsDiscount || l.ItemId is null || l.DropShip ? null : l.Lots, Unit: l.IsDiscount || l.ItemId is null ? null : l.Unit,
+            DropShip: l.DropShip && !l.IsDiscount && l.ItemId is not null))
         .ToList();
 
     /// <summary>
@@ -165,6 +173,7 @@ public sealed class SalesLineModel
             ClassId = draft.ClassId,
             Lots = draft.Lots,
             Unit = draft.Unit,
+            DropShip = draft.DropShip,
         };
     }
 }

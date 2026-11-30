@@ -75,7 +75,8 @@ public sealed class ReorderService(
         bool Counts(Guid? warehouseId) => warehouse is null || warehouseId == warehouse.Key;
 
         var onOrder = new Dictionary<Guid, decimal>();
-        foreach (var order in (await purchases.ListOpenPurchaseOrdersAsync(ct)).Where(o => Counts(o.WarehouseId)))
+        // A drop-ship order (L17 W4) goes straight to its customer: none of it comes into stock.
+        foreach (var order in (await purchases.ListOpenPurchaseOrdersAsync(ct)).Where(o => Counts(o.WarehouseId) && !o.IsDropShip))
         {
             var progress = await orders.ProgressAsync(order, ct);
             foreach (var line in progress.Lines.Where(l => l.Line.ItemId is not null))

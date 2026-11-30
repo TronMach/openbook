@@ -97,6 +97,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<OpenBook.Domain.Documents.BillsMailboxProgress> BillsMailboxProgress => Set<OpenBook.Domain.Documents.BillsMailboxProgress>();
     public DbSet<OpenBook.Domain.Documents.CapturedDocument> CapturedDocuments => Set<OpenBook.Domain.Documents.CapturedDocument>();
     public DbSet<OpenBook.Domain.Documents.DocumentItemCode> DocumentItemCodes => Set<OpenBook.Domain.Documents.DocumentItemCode>();
+    public DbSet<CustomerItem> CustomerItems => Set<CustomerItem>();
     public DbSet<OpenBook.Domain.Documents.DocumentReadingSettings> DocumentReadingSettings => Set<OpenBook.Domain.Documents.DocumentReadingSettings>();
     public DbSet<OpenBook.Domain.CustomFields.CustomField> CustomFields => Set<OpenBook.Domain.CustomFields.CustomField>();
     public DbSet<FormDesign> FormDesigns => Set<FormDesign>();
@@ -2311,6 +2312,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(i => i.Unit).HasMaxLength(Item.MaxUnitLength);
             b.Property(i => i.PackUnit).HasMaxLength(Item.MaxUnitLength);
             b.Property(i => i.PackSize).HasColumnName("PackSizeTenThousandths").HasConversion(NullableTenThousandths);
+            b.Property(i => i.MinimumOrder).HasColumnName("MinimumOrderTenThousandths").HasConversion(NullableTenThousandths);
             b.Property(i => i.VariantOptions).HasMaxLength(Item.MaxVariantOptionsLength);
             b.HasIndex(i => i.VariantOfId); // no foreign key: SQLite would rebuild Items for one to itself; merging refuses a style
             b.Property(i => i.Volume).HasColumnName("VolumeTenThousandths").HasConversion(NullableTenThousandths);
@@ -2529,6 +2531,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             l.Property(x => x.Person).HasMaxLength(100);
             l.Property(x => x.UnitName).HasMaxLength(Item.MaxUnitLength);
             l.Property(x => x.UnitFactor).HasColumnName("UnitFactorTenThousandths").HasConversion(TenThousandths);
+            l.Property(x => x.DropShip);
             l.Ignore(x => x.BaseQuantity);
             l.Ignore(x => x.Saved);
             l.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
@@ -2935,6 +2938,18 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Navigation(d => d.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
         });
 
+        modelBuilder.Entity<CustomerItem>(b =>
+        {
+            b.ToTable("CustomerItems");
+            b.HasKey(c => c.Id);
+            b.Property(c => c.Number).HasMaxLength(CustomerItem.MaxNumberLength);
+            b.Property(c => c.Description).HasMaxLength(CustomerItem.MaxDescriptionLength);
+            b.HasIndex(c => new { c.CustomerId, c.ItemId }).IsUnique();
+            b.HasIndex(c => c.ItemId);
+            b.HasOne<Customer>().WithMany().HasForeignKey(c => c.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Item>().WithMany().HasForeignKey(c => c.ItemId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<OpenBook.Domain.Documents.DocumentItemCode>(b =>
         {
             b.ToTable("DocumentItemCodes");
@@ -3126,6 +3141,10 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(o => o.Total).HasColumnName("TotalMinor").HasConversion(MinorUnits);
             b.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
             b.Ignore(o => o.Received);
+            // No foreign keys (SQLite would rebuild the table for them): the merger knows DropShipCustomerId by name.
+            b.Property(o => o.DropShipAddress).HasMaxLength(1000);
+            b.HasIndex(o => o.SalesOrderId);
+            b.Ignore(o => o.IsDropShip);
             b.HasOne<Vendor>().WithMany().HasForeignKey(o => o.VendorId).OnDelete(DeleteBehavior.Restrict);
             b.OwnsMany(o => o.Lines, l =>
             {
@@ -3568,6 +3587,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             l.Property(x => x.UnitFactor).HasColumnName("UnitFactorTenThousandths").HasConversion(TenThousandths);
             l.Ignore(x => x.UnitLabel);
             l.Ignore(x => x.QuantityInUnit);
+            l.Property(x => x.DropShip);
             l.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
             l.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             l.HasOne<Segment>().WithMany().HasForeignKey(x => x.ClassId).OnDelete(DeleteBehavior.Restrict);

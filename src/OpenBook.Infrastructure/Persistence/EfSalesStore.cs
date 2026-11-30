@@ -13,6 +13,9 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
 
     public Task<Customer?> GetCustomerAsync(Guid id, CancellationToken ct) => db.Customers.SingleOrDefaultAsync(c => c.Id == id, ct);
 
+    public async Task<IReadOnlyList<CustomerItem>> ListCustomerItemsAsync(Guid? customerId, CancellationToken ct) =>
+        await (customerId is { } id ? db.CustomerItems.Where(c => c.CustomerId == id) : db.CustomerItems).ToListAsync(ct);
+
     public async Task<IReadOnlyList<Item>> ListItemsAsync(CancellationToken ct) => await db.Items.ToListAsync(ct);
 
     public async Task<IReadOnlyDictionary<Guid, Item>> GetItemsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
@@ -503,6 +506,8 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
     public Task<PortalAccess?> FindPortalAccessAsync(string tokenHash, CancellationToken ct) => db.PortalAccess.SingleOrDefaultAsync(a => a.TokenHash == tokenHash, ct);
 
     public void Add(Customer customer) => db.Customers.Add(customer);
+    public void Add(CustomerItem customerItem) => db.CustomerItems.Add(customerItem);
+    public void Remove(CustomerItem customerItem) => db.CustomerItems.Remove(customerItem);
 
     public void Add(Item item) => db.Items.Add(item);
 

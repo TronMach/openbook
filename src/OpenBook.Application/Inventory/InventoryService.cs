@@ -341,6 +341,13 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
 
             var item = InventoryItem(items, itemId);
             var draftInUnit = WithUnit(draft, item);
+            if (draft.DropShip)
+            {
+                // Drop-shipped goods sent back (L17 W4) were never in stock: the credit comes off their cost of goods sold.
+                result.Add(DropShipped(draftInUnit, item));
+                continue;
+            }
+
             if (item.Tracking != ItemTracking.None)
                 throw new DomainException("vendorcredit.tracked_item", $"{item.Name} is tracked by lot or serial number. Send it back with a quantity adjustment naming them, and credit the amount on a category line.");
             if (draftInUnit.BaseQuantity is not { } quantity || quantity <= 0m || draft.Amount <= 0m)
@@ -363,6 +370,16 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
         }
 
         return (result, new InventoryPlan(postings, movements));
+    }
+
+    /// <summary>A drop-shipped bill or credit line (L17 W4): the item's cost of goods sold account, no lots, no stock.</summary>
+    private static BillLineDraft DropShipped(BillLineDraft draft, Item item)
+    {
+        if (item.IsAssembly)
+            throw new DomainException("bill.drop_ship_item", $"{item.Name} is an assembly, built here, so it can't be drop shipped.");
+        if (draft.BaseQuantity is not > 0m)
+            throw new DomainException("bill.line_quantity", $"{item.Name}: enter the quantity the vendor shipped, more than zero.");
+        return draft with { AccountId = item.CostAccountId!.Value, Description = draft.Description ?? item.Name, Lots = null };
     }
 
     /// <summary>
@@ -402,6 +419,13 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
 
             var item = InventoryItem(items, itemId, carried);
             var inUnit = WithUnit(draft, item);
+            if (draft.DropShip)
+            {
+                // Shipped by the vendor straight to the customer (L17 W4): cost of goods sold now, no stock.
+                result.Add(DropShipped(inUnit, item));
+                continue;
+            }
+
             var baseQuantity = inUnit.BaseQuantity;
             var lots = item.Tracking == ItemTracking.None || baseQuantity is not > 0m
                 ? []
@@ -736,7 +760,8 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
     private async Task<List<Part>> StockPartsAsync(IReadOnlyList<SalesLine> lines, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var itemLines = lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null).ToList();
+        // Drop-shipped lines (L17 W4) go from the vendor to the customer: no stock of ours moves.
+        var itemLines = lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && !l.DropShip).ToList();
         if (itemLines.Count == 0)
             return [];
         var items = (await sales.GetItemsAsync(itemLines.Select(l => l.ItemId!.Value).Distinct().ToList(), ct)).ToDictionary();

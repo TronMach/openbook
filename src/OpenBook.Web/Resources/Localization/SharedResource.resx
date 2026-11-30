@@ -77,6 +77,9 @@
   <data name="(set at setup; can't be changed)" xml:space="preserve">
     <value>(set at setup; can't be changed)</value>
   </data>
+  <data name="(ship to us)" xml:space="preserve">
+    <value>(ship to us)</value>
+  </data>
   <data name="(switched off)" xml:space="preserve">
     <value>(switched off)</value>
   </data>
@@ -172,6 +175,9 @@
   </data>
   <data name="A drop-down per area listing its pages, so most pages are one click away" xml:space="preserve">
     <value>A drop-down per area listing its pages, so most pages are one click away</value>
+  </data>
+  <data name="A drop-ship order goes straight to the customer: record what the vendor says it shipped, to match against their bill. Nothing comes into stock, and the bill posts to cost of goods sold." xml:space="preserve">
+    <value>A drop-ship order goes straight to the customer: record what the vendor says it shipped, to match against their bill. Nothing comes into stock, and the bill posts to cost of goods sold.</value>
   </data>
   <data name="A flat amount a load" xml:space="preserve">
     <value>A flat amount a load</value>
@@ -1052,6 +1058,9 @@
   <data name="Check the scan against the statement" xml:space="preserve">
     <value>Check the scan against the statement</value>
   </data>
+  <data name="Check these quantities:" xml:space="preserve">
+    <value>Check these quantities:</value>
+  </data>
   <data name="Check this" xml:space="preserve">
     <value>Check this</value>
   </data>
@@ -1070,11 +1079,17 @@
   <data name="Choose a person…" xml:space="preserve">
     <value>Choose a person…</value>
   </data>
+  <data name="Choose a vendor…" xml:space="preserve">
+    <value>Choose a vendor…</value>
+  </data>
   <data name="Choose accounts for single lines" xml:space="preserve">
     <value>Choose accounts for single lines</value>
   </data>
   <data name="Choose an account for each code below before posting." xml:space="preserve">
     <value>Choose an account for each code below before posting.</value>
+  </data>
+  <data name="Choose an item…" xml:space="preserve">
+    <value>Choose an item…</value>
   </data>
   <data name="Choose the item each charge is invoiced with first." xml:space="preserve">
     <value>Choose the item each charge is invoiced with first.</value>
@@ -1123,6 +1138,9 @@
   </data>
   <data name="Claude reads documents" xml:space="preserve">
     <value>Claude reads documents</value>
+  </data>
+  <data name="Clear both boxes of a row to remove it." xml:space="preserve">
+    <value>Clear both boxes of a row to remove it.</value>
   </data>
   <data name="Client" xml:space="preserve">
     <value>Client</value>
@@ -1448,6 +1466,21 @@
   <data name="Driver" xml:space="preserve">
     <value>Driver</value>
   </data>
+  <data name="Drop ship" xml:space="preserve">
+    <value>Drop ship</value>
+  </data>
+  <data name="Drop ship to" xml:space="preserve">
+    <value>Drop ship to</value>
+  </data>
+  <data name="Drop ship to a customer" xml:space="preserve">
+    <value>Drop ship to a customer</value>
+  </data>
+  <data name="Drop shipped by the vendor" xml:space="preserve">
+    <value>Drop shipped by the vendor</value>
+  </data>
+  <data name="Drop-ship purchase orders" xml:space="preserve">
+    <value>Drop-ship purchase orders</value>
+  </data>
   <data name="Due" xml:space="preserve">
     <value>Due</value>
   </data>
@@ -1718,6 +1751,9 @@
   <data name="Find a customer" xml:space="preserve">
     <value>Find a customer</value>
   </data>
+  <data name="Find a customer…" xml:space="preserve">
+    <value>Find a customer…</value>
+  </data>
   <data name="Find a setting" xml:space="preserve">
     <value>Find a setting</value>
   </data>
@@ -1810,6 +1846,9 @@
   </data>
   <data name="For payouts posted before a state's tax agency was set up (or before their orders came in): the tax each one put in the channel's tax account moves to the agency of the state it was shipped to, by an entry on the date chosen. The bank isn't touched; voiding a payout takes its move back too." xml:space="preserve">
     <value>For payouts posted before a state's tax agency was set up (or before their orders came in): the tax each one put in the channel's tax account moves to the agency of the state it was shipped to, by an entry on the date chosen. The bank isn't touched; voiding a payout takes its move back too.</value>
+  </data>
+  <data name="For sales order" xml:space="preserve">
+    <value>For sales order</value>
   </data>
   <data name="For someone who asks for their data to be erased, once you're done with them. It can't be undone: nobody can bring the details back, and the record can't be changed or used again." xml:space="preserve">
     <value>For someone who asks for their data to be erased, once you're done with them. It can't be undone: nobody can bring the details back, and the record can't be changed or used again.</value>
@@ -2192,6 +2231,9 @@
   <data name="Item Center" xml:space="preserve">
     <value>Item Center</value>
   </data>
+  <data name="Item for new row {0}" xml:space="preserve">
+    <value>Item for new row {0}</value>
+  </data>
   <data name="Items" xml:space="preserve">
     <value>Items</value>
   </data>
@@ -2449,6 +2491,9 @@
   </data>
   <data name="Make new recovery codes" xml:space="preserve">
     <value>Make new recovery codes</value>
+  </data>
+  <data name="Make purchase orders" xml:space="preserve">
+    <value>Make purchase orders</value>
   </data>
   <data name="Make the settlements" xml:space="preserve">
     <value>Make the settlements</value>
@@ -3128,6 +3173,9 @@
   <data name="Order" xml:space="preserve">
     <value>Order</value>
   </data>
+  <data name="Order date" xml:space="preserve">
+    <value>Order date</value>
+  </data>
   <data name="Order stock from vendors" xml:space="preserve">
     <value>Order stock from vendors</value>
   </data>
@@ -3446,6 +3494,9 @@
   <data name="Posting" xml:space="preserve">
     <value>Posting</value>
   </data>
+  <data name="Preferred vendor" xml:space="preserve">
+    <value>Preferred vendor</value>
+  </data>
   <data name="Preview" xml:space="preserve">
     <value>Preview</value>
   </data>
@@ -3514,6 +3565,9 @@
   </data>
   <data name="Purchase orders and receiving" xml:space="preserve">
     <value>Purchase orders and receiving</value>
+  </data>
+  <data name="Purchase orders made: {0}." xml:space="preserve">
+    <value>Purchase orders made: {0}.</value>
   </data>
   <data name="Purchase orders still to receive" xml:space="preserve">
     <value>Purchase orders still to receive</value>
@@ -4072,6 +4126,9 @@
   </data>
   <data name="Save invoice" xml:space="preserve">
     <value>Save invoice</value>
+  </data>
+  <data name="Save item numbers" xml:space="preserve">
+    <value>Save item numbers</value>
   </data>
   <data name="Save load" xml:space="preserve">
     <value>Save load</value>
@@ -4712,6 +4769,9 @@
   <data name="The code's account" xml:space="preserve">
     <value>The code's account</value>
   </data>
+  <data name="the customer" xml:space="preserve">
+    <value>the customer</value>
+  </data>
   <data name="The fee in parts, each billed when the work reaches it. Together they can be at most the fee." xml:space="preserve">
     <value>The fee in parts, each billed when the work reaches it. Together they can be at most the fee.</value>
   </data>
@@ -4820,6 +4880,12 @@
   <data name="The usual wording" xml:space="preserve">
     <value>The usual wording</value>
   </data>
+  <data name="The vendor ships it straight to the customer: no stock of yours moves." xml:space="preserve">
+    <value>The vendor ships it straight to the customer: no stock of yours moves.</value>
+  </data>
+  <data name="The vendor ships to the customer's shipping address. Nothing comes into stock: the bill posts each item to its cost of goods sold." xml:space="preserve">
+    <value>The vendor ships to the customer's shipping address. Nothing comes into stock: the bill posts each item to its cost of goods sold.</value>
+  </data>
   <data name="The vendor's default category" xml:space="preserve">
     <value>The vendor's default category</value>
   </data>
@@ -4829,11 +4895,38 @@
   <data name="Their code" xml:space="preserve">
     <value>Their code</value>
   </data>
+  <data name="Their description" xml:space="preserve">
+    <value>Their description</value>
+  </data>
+  <data name="Their description of {0}" xml:space="preserve">
+    <value>Their description of {0}</value>
+  </data>
+  <data name="Their description, new row {0}" xml:space="preserve">
+    <value>Their description, new row {0}</value>
+  </data>
   <data name="Their documents, with their numbers, dates, amounts, lines, memos, files and the addresses printed on them, because tax law makes you keep them. Printed again, they show the placeholder as the name." xml:space="preserve">
     <value>Their documents, with their numbers, dates, amounts, lines, memos, files and the addresses printed on them, because tax law makes you keep them. Printed again, they show the placeholder as the name.</value>
   </data>
   <data name="Their invoices, estimates, credit memos and receipts can be texted here. Numbers from abroad start with + and the country code." xml:space="preserve">
     <value>Their invoices, estimates, credit memos and receipts can be texted here. Numbers from abroad start with + and the country code.</value>
+  </data>
+  <data name="Their item no. {0}" xml:space="preserve">
+    <value>Their item no. {0}</value>
+  </data>
+  <data name="Their item number" xml:space="preserve">
+    <value>Their item number</value>
+  </data>
+  <data name="Their item number for {0}" xml:space="preserve">
+    <value>Their item number for {0}</value>
+  </data>
+  <data name="Their item number prints on their invoices, estimates, sales receipts and credit memos, and their description starts the item's lines. Their purchase orders read into the document inbox match these numbers too." xml:space="preserve">
+    <value>Their item number prints on their invoices, estimates, sales receipts and credit memos, and their description starts the item's lines. Their purchase orders read into the document inbox match these numbers too.</value>
+  </data>
+  <data name="Their item number, new row {0}" xml:space="preserve">
+    <value>Their item number, new row {0}</value>
+  </data>
+  <data name="Their item numbers ({0})" xml:space="preserve">
+    <value>Their item numbers ({0})</value>
   </data>
   <data name="Their pay and charges aren't in the books until they are" xml:space="preserve">
     <value>Their pay and charges aren't in the books until they are</value>
@@ -4843,6 +4936,9 @@
   </data>
   <data name="Their portal links and the links to documents sent to them, which stop working." xml:space="preserve">
     <value>Their portal links and the links to documents sent to them, which stop working.</value>
+  </data>
+  <data name="Their price list" xml:space="preserve">
+    <value>Their price list</value>
   </data>
   <data name="Their product codes ({0})" xml:space="preserve">
     <value>Their product codes ({0})</value>
@@ -4873,6 +4969,9 @@
   </data>
   <data name="There's nothing to settle: enter what at least one owner-operator earned." xml:space="preserve">
     <value>There's nothing to settle: enter what at least one owner-operator earned.</value>
+  </data>
+  <data name="These lines are shipped by the vendor straight to the customer. Order them on purchase orders that ship to the customer's shipping address; their bills post to cost of goods sold, and no stock passes through your warehouse." xml:space="preserve">
+    <value>These lines are shipped by the vendor straight to the customer. Order them on purchase orders that ship to the customer's shipping address; their bills post to cost of goods sold, and no stock passes through your warehouse.</value>
   </data>
   <data name="These lines need a careful look. Tick each one that's right, and use Change above to fix the ones that aren't." xml:space="preserve">
     <value>These lines need a careful look. Tick each one that's right, and use Change above to fix the ones that aren't.</value>
@@ -4987,6 +5086,9 @@
   </data>
   <data name="To move to a new phone, turn it off and set it up again. Browsers remembered for 30 days are forgotten." xml:space="preserve">
     <value>To move to a new phone, turn it off and set it up again. Browsers remembered for 30 days are forgotten.</value>
+  </data>
+  <data name="To order" xml:space="preserve">
+    <value>To order</value>
   </data>
   <data name="To pay" xml:space="preserve">
     <value>To pay</value>
@@ -5215,6 +5317,9 @@
   </data>
   <data name="Vendor credit" xml:space="preserve">
     <value>Vendor credit</value>
+  </data>
+  <data name="Vendor for items without a preferred vendor" xml:space="preserve">
+    <value>Vendor for items without a preferred vendor</value>
   </data>
   <data name="Vendor invoices, orders and packing slips uploaded and read" xml:space="preserve">
     <value>Vendor invoices, orders and packing slips uploaded and read</value>
@@ -5791,6 +5896,15 @@
   </data>
   <data name="{0}: no tax agency set up there. Check whether to register." xml:space="preserve">
     <value>{0}: no tax agency set up there. Check whether to register.</value>
+  </data>
+  <data name="{0}: {1} ordered, below the minimum order of {2}, and not whole packs of {3} (next is {4})." xml:space="preserve">
+    <value>{0}: {1} ordered, below the minimum order of {2}, and not whole packs of {3} (next is {4}).</value>
+  </data>
+  <data name="{0}: {1} ordered, below the minimum order of {2}." xml:space="preserve">
+    <value>{0}: {1} ordered, below the minimum order of {2}.</value>
+  </data>
+  <data name="{0}: {1} ordered, not whole packs of {2} (next is {3})." xml:space="preserve">
+    <value>{0}: {1} ordered, not whole packs of {2} (next is {3}).</value>
   </data>
   <data name="{0}: {1} wanted, {2} on hand, {3} held for other sales orders, so {4} free." xml:space="preserve">
     <value>{0}: {1} wanted, {2} on hand, {3} held for other sales orders, so {4} free.</value>

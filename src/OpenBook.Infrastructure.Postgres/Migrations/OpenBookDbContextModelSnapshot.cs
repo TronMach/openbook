@@ -5198,6 +5198,13 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
+                    b.Property<string>("DropShipAddress")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("DropShipCustomerId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateOnly?>("ExpectedDate")
                         .HasColumnType("date");
 
@@ -5212,6 +5219,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("SalesOrderId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -5240,6 +5250,8 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
 
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("SalesOrderId");
 
                     b.HasIndex("VendorId", "Date");
 
@@ -6598,6 +6610,36 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.ToTable("Customers", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Sales.CustomerItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("CustomerId", "ItemId")
+                        .IsUnique();
+
+                    b.ToTable("CustomerItems", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Sales.CustomerPayment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7071,6 +7113,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<int?>("LeadTimeDays")
                         .HasColumnType("integer");
 
+                    b.Property<long?>("MinimumOrder")
+                        .HasColumnType("bigint")
+                        .HasColumnName("MinimumOrderTenThousandths");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -7107,6 +7153,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("SellsInWholePacks")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("Taxable")
                         .HasColumnType("boolean");
@@ -11593,6 +11642,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                                 .HasMaxLength(1000)
                                 .HasColumnType("character varying(1000)");
 
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("boolean");
+
                             b1.Property<Guid?>("ItemId")
                                 .HasColumnType("uuid");
 
@@ -12044,6 +12096,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<string>("Description")
                                 .HasMaxLength(1000)
                                 .HasColumnType("character varying(1000)");
+
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("boolean");
 
                             b1.Property<Guid?>("ItemId")
                                 .HasColumnType("uuid");
@@ -12720,6 +12775,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                                 .HasMaxLength(1000)
                                 .HasColumnType("character varying(1000)");
 
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("boolean");
+
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)
                                 .HasColumnType("character varying(100)");
@@ -12841,6 +12899,21 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .WithMany()
                         .HasForeignKey("TaxCodeId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Sales.CustomerItem", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Sales.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OpenBook.Domain.Sales.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Sales.CustomerPayment", b =>
@@ -12998,6 +13071,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<string>("Description")
                                 .HasMaxLength(1000)
                                 .HasColumnType("character varying(1000)");
+
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("boolean");
 
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)
@@ -13178,6 +13254,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<string>("Description")
                                 .HasMaxLength(1000)
                                 .HasColumnType("character varying(1000)");
+
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("boolean");
 
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)
@@ -13745,6 +13824,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                                 .HasMaxLength(1000)
                                 .HasColumnType("character varying(1000)");
 
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("boolean");
+
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)
                                 .HasColumnType("character varying(100)");
@@ -13908,6 +13990,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<string>("Description")
                                 .HasMaxLength(1000)
                                 .HasColumnType("character varying(1000)");
+
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("boolean");
 
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)

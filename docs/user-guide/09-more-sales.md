@@ -58,6 +58,14 @@ Each shipment from an order is an invoice: its stock leaves with it, and what is
 - To put a packing slip in the box, print the shipment's invoice with a packing slip design (**Print with…**; see [Printed forms](27-printed-forms.md)).
 - **Reports → Backorders** lists every order line stock doesn't cover yet, oldest order first, with what's in stock for it and how many days it has waited.
 
+### Drop shipping
+
+When a vendor ships goods straight to your customer, the goods never pass through your warehouse. Tick **Drop ship** under a line's description on the sales order (or on an invoice) for an inventory product; one order can mix lines from your shelves and drop-shipped lines.
+
+- A drop-ship line takes no stock: it isn't held, backordered or put on a pick list, and invoicing it posts only the sale (the cost comes with the vendor's bill).
+- On the order's page, **Drop ship** lists what's still to order from vendors. Choose the **Order date** (and a **Vendor for items without a preferred vendor**) and **Make purchase orders**: one purchase order per vendor, at the item's purchase cost, shipping to the customer's shipping address, with the order's number (and their PO number) in its message. The order's page lists them under **Drop-ship purchase orders**.
+- The rest happens on the purchase order: see [Drop-ship purchase orders](15-purchase-orders.md#drop-ship-purchase-orders). Invoice the customer from the sales order as usual once the vendor has shipped.
+
 ## Retainers and deposits
 
 A *retainer* is money a customer pays before you've invoiced anything. It isn't income yet: OpenBook holds it in a "Customer Deposits" liability account until you apply it to an invoice.

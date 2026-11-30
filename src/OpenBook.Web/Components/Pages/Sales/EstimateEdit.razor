@@ -56,6 +56,7 @@
                 <div class="alert notice" role="status">@_creditWarning</div>
             }
             <SalesLinesEditor Classes="_segments.ClassColumn" Lines="_lines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnChange="StateHasChanged" CustomerId="_customerId" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" />
+            <OrderQuantityWarning Items="_items" Ordered="SalesLineModel.Ordered(_lines, _items)" />
 
             <MoreOptions HasContent="@(_segments.Locations.Count > 0)" Open="@(_locationId is not null)">
                 <LocationField Options="_segments" @bind-Value="_locationId" />

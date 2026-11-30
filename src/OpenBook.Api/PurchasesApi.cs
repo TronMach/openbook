@@ -55,6 +55,11 @@ public sealed record BillResponse(
         b.Lines.Select(l => l.ToDraft()).ToList(), b.Approval, b.HoldReason, b.PurchaseOrderId, b.OwnerSettlementId);
 }
 
+/// <summary>L17 W4: a sales order's drop-ship lines still to order (base units) and its drop-ship purchase orders.</summary>
+public sealed record DropShipResponse(IReadOnlyList<DropShipNeedResponse> ToOrder, IReadOnlyList<PurchaseOrderResponse> PurchaseOrders);
+
+public sealed record DropShipNeedResponse(int LineNumber, Guid ItemId, string ItemName, decimal Quantity, Guid? PreferredVendorId);
+
 public sealed record PurchaseOrderResponse(
     Guid Id, string Number, Guid VendorId, DateOnly Date, DateOnly? ExpectedDate, string? Memo, decimal Total, PurchaseOrderStatus Status,
     IReadOnlyList<PurchaseOrderLineResponse> Lines)
@@ -66,7 +71,15 @@ public sealed record PurchaseOrderResponse(
             var status = progress?.Lines.FirstOrDefault(s => s.Line.LineNumber == l.LineNumber);
             return new PurchaseOrderLineResponse(l.LineNumber, l.ItemId, l.AccountId, l.Description, l.Quantity, l.UnitCost, l.Amount,
                 status?.Received, status?.BilledQuantity, status?.BilledAmount, l.UnitName, l.UnitFactor);
-        }).ToList());
+        }).ToList())
+    {
+        DropShipCustomerId = o.DropShipCustomerId, DropShipAddress = o.DropShipAddress, SalesOrderId = o.SalesOrderId,
+    };
+
+    /// <summary>L17 W4: the customer a drop-ship order ships to (null: to you), where, and the sales order it was made from.</summary>
+    public Guid? DropShipCustomerId { get; init; }
+    public string? DropShipAddress { get; init; }
+    public Guid? SalesOrderId { get; init; }
 }
 
 /// <param name="Received">Null where the answer doesn't work it out (lists and changes): GET one order for these three.</param>
@@ -148,6 +161,16 @@ internal static class PurchasesApi
             (await s.ListAsync(vendorId, ct)).Select(o => PurchaseOrderResponse.From(o)));
         purchases.MapGet("/orders/{id:guid}", async (Guid id, PurchaseOrderService s, CancellationToken ct) =>
             await s.GetAsync(id, ct) is { } o ? Results.Ok(PurchaseOrderResponse.From(o, await s.ProgressAsync(id, ct))) : Results.NotFound());
+        // L17 W4: a sales order's drop-ship lines still to buy, and the purchase orders made for them; POST makes one per vendor.
+        purchases.MapGet("/drop-ship/{salesOrderId:guid}", async (Guid salesOrderId, DropShipService s, CancellationToken ct) =>
+        {
+            var status = await s.StatusAsync(salesOrderId, ct);
+            return new DropShipResponse(
+                [.. status.ToOrder.Select(n => new DropShipNeedResponse(n.Line.LineNumber, n.Item.Id, n.Item.Name, n.Quantity, n.VendorId))],
+                [.. status.Orders.Select(o => PurchaseOrderResponse.From(o))]);
+        });
+        purchases.MapPost("/drop-ship/{salesOrderId:guid}", async (Guid salesOrderId, DropShipOrderCommand r, DropShipService s, CancellationToken ct) =>
+            (await s.CreateOrdersAsync(salesOrderId, r, ct)).Select(o => PurchaseOrderResponse.From(o)));
         purchases.MapPost("/orders", async (SavePurchaseOrderCommand r, PurchaseOrderService s, CancellationToken ct) =>
         {
             var order = await s.CreateAsync(r, ct);

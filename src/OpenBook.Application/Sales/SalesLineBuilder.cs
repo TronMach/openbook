@@ -21,7 +21,7 @@ public sealed record TaxAsCharged(Guid? TaxCodeId, string? TaxExemption, Guid? C
 /// Turns line drafts into validated sales lines: prices automatically priced lines for the customer, looks up the
 /// items and, when needed, the discounts account; then adds the sales tax lines.
 /// </summary>
-public sealed class SalesLineBuilder(ISalesStore store, SalesAccounts salesAccounts, ISalesTaxStore taxes, PricingService pricing)
+public sealed class SalesLineBuilder(ISalesStore store, SalesAccounts salesAccounts, ISalesTaxStore taxes, PricingService pricing, CustomerItemService customerItems)
 {
     /// <summary>Lines without sales tax.</summary>
     /// <summary>The items on the document being corrected, in this scope; they may have been deactivated since.</summary>
@@ -127,6 +127,7 @@ public sealed class SalesLineBuilder(ISalesStore store, SalesAccounts salesAccou
     /// <summary>Automatic item lines get the quoted price and its source; quantity breaks see the item's total on the document.</summary>
     private async Task<IReadOnlyList<SalesLineDraft>> PriceAsync(IReadOnlyList<SalesLineDraft> drafts, Customer? customer, DateOnly date, CancellationToken ct)
     {
+        drafts = await TheirDescriptionsAsync(drafts, customer, ct);
         if (!drafts.Any(d => d.AutoPrice && d.Kind == SalesLineKind.Item && d.ItemId is not null))
             return drafts;
         var context = await pricing.ContextAsync(customer, ct);
@@ -141,5 +142,17 @@ public sealed class SalesLineBuilder(ISalesStore store, SalesAccounts salesAccou
             var quote = context.Quote(item, date, quantities[id]).InUnit(item, d.Unit);
             return d with { Rate = quote.Price, PriceSource = quote.Source };
         }).ToList();
+    }
+
+    /// <summary>Item lines that come without a description take the customer's own for the item, when they have one (L17 W4).</summary>
+    private async Task<IReadOnlyList<SalesLineDraft>> TheirDescriptionsAsync(IReadOnlyList<SalesLineDraft> drafts, Customer? customer, CancellationToken ct)
+    {
+        if (customer is null || !drafts.Any(d => d.Kind == SalesLineKind.Item && d.ItemId is not null && string.IsNullOrWhiteSpace(d.Description)))
+            return drafts;
+        var theirs = await customerItems.ForCustomerAsync(customer.Id, ct);
+        return theirs.Count == 0 ? drafts : drafts.Select(d =>
+            d.Kind == SalesLineKind.Item && d.ItemId is { } id && string.IsNullOrWhiteSpace(d.Description) && theirs.GetValueOrDefault(id)?.Description is { } description
+                ? d with { Description = description }
+                : d).ToList();
     }
 }

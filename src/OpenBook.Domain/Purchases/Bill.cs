@@ -10,9 +10,11 @@ namespace OpenBook.Domain.Purchases;
 /// <param name="Lots">Lot or serial numbers of the stock received, for lot- and serial-tracked items (see Domain.Inventory.LotText).</param>
 /// <param name="Unit">L17 W3: the item's unit <paramref name="Quantity"/> is in ("case"); null for its base unit.</param>
 /// <param name="UnitFactor">Base units in one of <paramref name="Unit"/>; null takes the item's (a purchase order passes its own line's).</param>
+/// <param name="DropShip">L17 W4: goods the vendor shipped straight to a customer: the line posts to the item's cost of goods
+/// sold and no stock comes in (or, on a vendor credit, goes out).</param>
 public sealed record BillLineDraft(
     Guid AccountId, decimal Amount, string? Description = null, Guid? ItemId = null, decimal? Quantity = null, Guid? ClassId = null, string? Lots = null,
-    string? Unit = null, decimal? UnitFactor = null)
+    string? Unit = null, decimal? UnitFactor = null, bool DropShip = false)
 {
     /// <summary>The quantity in the item's base units, once <see cref="UnitFactor"/> is known.</summary>
     public decimal? BaseQuantity => Quantity is { } q && UnitFactor is { } f && f != 1m ? q * f : Quantity;
@@ -23,8 +25,9 @@ public sealed class BillLine
     private BillLine() { }
 
     internal BillLine(int lineNumber, Guid accountId, decimal amount, string? description, Guid? itemId = null, decimal? quantity = null, Guid? classId = null, string? lots = null,
-        string? unitName = null, decimal unitFactor = 1m)
+        string? unitName = null, decimal unitFactor = 1m, bool dropShip = false)
     {
+        DropShip = itemId is not null && dropShip;
         UnitName = itemId is null ? null : unitName;
         UnitFactor = UnitName is null ? 1m : unitFactor;
         Lots = itemId is null ? null : lots;
@@ -38,6 +41,10 @@ public sealed class BillLine
     }
 
     public int LineNumber { get; private set; }
+
+    /// <summary>Drop-shipped goods (L17 W4): posted to the item's cost of goods sold, with no stock.</summary>
+    public bool DropShip { get; private set; }
+
     public Guid AccountId { get; private set; }
     public string? Description { get; private set; }
     public decimal Amount { get; private set; }
@@ -68,7 +75,7 @@ public sealed class BillLine
     /// <summary>Reclassifying the document's entry changes its lines' class too, so cash basis follows.</summary>
     public void SetClass(Guid? classId) => ClassId = classId == Guid.Empty ? null : classId;
 
-    public BillLineDraft ToDraft() => new(AccountId, Amount, Description, ItemId, QuantityInUnit, ClassId, Lots, UnitName, UnitName is null ? null : UnitFactor);
+    public BillLineDraft ToDraft() => new(AccountId, Amount, Description, ItemId, QuantityInUnit, ClassId, Lots, UnitName, UnitName is null ? null : UnitFactor, DropShip);
 }
 
 /// <summary>
@@ -268,7 +275,7 @@ public sealed class Bill
                 throw new DomainException("bill.unit_quantity_precision", $"Line {index}: that many {draft.Unit} is more than four decimals of base units.");
             lines.Add(new BillLine(index, draft.AccountId, draft.Amount, Text.Optional(draft.Description, 1000, "bill.description_too_long", "Description"),
                 draft.ItemId, quantity, draft.ClassId, Text.Optional(draft.Lots, 1000, "bill.lots_too_long", "Lot or serial numbers"),
-                draft.Unit is { Length: > 0 } unit && draft.UnitFactor is { } factor && factor != 1m ? unit : null, draft.UnitFactor ?? 1m));
+                draft.Unit is { Length: > 0 } unit && draft.UnitFactor is { } factor && factor != 1m ? unit : null, draft.UnitFactor ?? 1m, draft.DropShip));
         }
 
         if (lines.Sum(l => l.Amount) <= 0m)

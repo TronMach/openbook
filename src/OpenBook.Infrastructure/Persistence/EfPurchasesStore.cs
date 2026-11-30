@@ -243,6 +243,10 @@ internal sealed class EfPurchasesStore(OpenBookDbContext db) : IPurchasesStore
         (await db.PurchaseOrders.AsNoTracking().AsSplitQuery().Where(o => o.Date >= fromDate && o.Date <= toDate).ToListAsync(ct))
             .OrderByDescending(o => o.Date).ThenByDescending(o => o.CreatedAt).ToList();
 
+    public async Task<IReadOnlyList<PurchaseOrder>> ListPurchaseOrdersForSalesOrderAsync(Guid salesOrderId, CancellationToken ct) =>
+        (await db.PurchaseOrders.AsNoTracking().AsSplitQuery().Where(o => o.SalesOrderId == salesOrderId).ToListAsync(ct))
+            .OrderBy(o => o.Date).ThenBy(o => o.CreatedAt).ToList();
+
     public async Task<IReadOnlyList<PurchaseOrder>> ListPurchaseOrdersAsync(Guid? vendorId, CancellationToken ct) =>
         (await db.PurchaseOrders.AsNoTracking().AsSplitQuery().Where(o => vendorId == null || o.VendorId == vendorId).ToListAsync(ct))
             .OrderByDescending(o => o.Date)

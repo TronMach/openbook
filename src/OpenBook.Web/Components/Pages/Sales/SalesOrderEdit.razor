@@ -59,8 +59,9 @@
             {
                 <div class="alert notice" role="status">@_creditWarning</div>
             }
-            <SalesLinesEditor Classes="_segments.ClassColumn" Lines="_lines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnChange="StateHasChanged" CustomerId="_customerId" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" />
+            <SalesLinesEditor DropShip="true" Classes="_segments.ClassColumn" Lines="_lines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnChange="StateHasChanged" CustomerId="_customerId" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" />
             <StockWarning Hold="_hold" Items="_items" Wanted="SalesLineModel.Stock(_lines, _items)" />
+            <OrderQuantityWarning Items="_items" Ordered="SalesLineModel.Ordered(_lines, _items)" />
 
             <LocationField Options="_segments" @bind-Value="_locationId" />
             <WarehouseField Warehouses="_warehouses" @bind-Value="_warehouseId" @bind-Value:after="LoadHoldAsync" />
