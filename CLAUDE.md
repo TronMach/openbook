@@ -137,4 +137,5 @@ Each area's rules, names and decisions, by milestone. Read the file for the area
 - `install-and-moving-in.md`: company setup, backup and restore, imports (IIF, journal CSV, every migration reader), the data export, notes, registers, theme and shortcuts, scheduled backups, desktop and server installs, updates, moving to PostgreSQL, the QuickBooks Desktop export helper.
 - `ui.md`: the simple view, centers, simpler forms and setup, access on pages, settings index, help, top bar and menus, home to-do list, phones, pickers, accessibility checks.
 - `lists-and-fields.md`: custom fields and merging duplicates.
+- `entry-and-pricing-plan.md`: the L20 plan (2026-11-30), not built yet: shortcuts page, line grids, custom fields on entry, item pop-up, saved drafts, paged lists, price lists. Move each step's rules into its area's file as it's built.
 - `api-stability.md`: what API, webhook, CLI and add-in users can rely on, how breaking changes are announced, and the add-in API version (`PluginApi.Version`/`Oldest`; raise `Version` when the add-in contract grows). Update its change log with any such change.
