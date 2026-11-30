@@ -1604,6 +1604,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("ReservesStockForOrders")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("TaxId")
                         .HasColumnType("TEXT");
 

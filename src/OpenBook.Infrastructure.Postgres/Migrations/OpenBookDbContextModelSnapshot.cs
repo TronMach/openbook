@@ -1611,6 +1611,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
+                    b.Property<bool>("ReservesStockForOrders")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("TaxId")
                         .HasColumnType("text");
 

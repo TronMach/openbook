@@ -60,9 +60,10 @@
                 <div class="alert notice" role="status">@_creditWarning</div>
             }
             <SalesLinesEditor Classes="_segments.ClassColumn" Lines="_lines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnChange="StateHasChanged" CustomerId="_customerId" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" />
+            <StockWarning Hold="_hold" Items="_items" Wanted="SalesLineModel.Stock(_lines)" />
 
             <LocationField Options="_segments" @bind-Value="_locationId" />
-            <WarehouseField Warehouses="_warehouses" @bind-Value="_warehouseId" />
+            <WarehouseField Warehouses="_warehouses" @bind-Value="_warehouseId" @bind-Value:after="LoadHoldAsync" />
             <div class="field" style="margin-top: 1rem">
                 <label for="memo">Message to customer <span class="muted">(optional, copied onto its invoices)</span></label>
                 <textarea id="memo" rows="2" @bind="_memo" maxlength="1000"></textarea>
@@ -91,6 +92,17 @@
     private string? _customerReference;
     private string? _memo;
     private Guid? _warehouseId;
+
+    // The warehouse's stock beside what open sales orders hold, when the company holds stock for them (an order being changed holds its own).
+    private OpenBook.Application.Inventory.StockHold? _hold;
+
+    private async Task LoadHoldAsync()
+    {
+        var warehouse = _warehouseId;
+        var hold = await Ops.RunAsync<OpenBook.Application.Inventory.StockReservations, OpenBook.Application.Inventory.StockHold?>(s => s.HoldAsync(warehouse, Id));
+        if (warehouse == _warehouseId)
+            _hold = hold;
+    }
     private Guid? _locationId;
     private List<SalesLineModel> _lines = [new()];
 
@@ -111,6 +123,7 @@
         _taxCodeId = _taxCodes.Any(c => c.Code.Id == draft.TaxCodeId) ? draft.TaxCodeId : null;
         _lines = draft.Lines.Count > 0 ? draft.Lines : [new()];
         await DateChangedAsync();
+        await LoadHoldAsync();
     }
 
     private bool _loaded;
@@ -220,6 +233,7 @@
             _taxCodeId = order.TaxCodeId;
         }
 
+        await LoadHoldAsync();
         _loaded = true;
         await CheckCreditAsync();
     }

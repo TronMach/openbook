@@ -49,6 +49,17 @@ So on hand, the inventory value and the inventory asset account always agree, an
 
 A sale whose shortfall has since been filled can't be voided directly, because the stock that came in afterwards is tied to it. Void that bill, return or adjustment first, or enter a credit memo for the return instead. Voiding the bill reopens the shortfall.
 
+## Holding stock for sales orders
+
+A distributor taking orders ahead of delivery needs to know what's still free to sell. Tick **Hold stock for open sales orders** under **Stock** on **Settings → Company details** (the wholesale edition turns it on). Then what an open sales order still has to deliver (its lines less what's been invoiced) is *held* for it, in the order's warehouse:
+
+- **Available** is on hand less what's held. The item's page says how much is held and how much is available, the **Inventory stock status** report shows both for every item, and **Purchases → Reorder stock** counts what's held.
+- A new invoice, sales receipt or sales order that wants more than is available lists each such item before you save, for example "Widget: 12 wanted, 10 on hand, 6 held for other sales orders, so 4 free." An invoice made from an order can use that order's own held stock.
+- An open order's page lists what there isn't enough free stock for, to fill the rest of the order.
+- A bundle holds its parts. Services and non-inventory products aren't held.
+
+It's a warning, not a lock: you can still save, and the sale takes the stock. Nothing is stored either: invoicing, cancelling or closing an order frees what it held at once. Turning the setting off changes nothing in the books.
+
 ## Getting stock in
 
 - **On a bill**: add an *item line* with the item and quantity; the line's amount is the cost. See [Vendors and purchases](05-purchases.md#bills).

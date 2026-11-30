@@ -52,6 +52,7 @@
             <SalesTaxField Choices="_taxCodes" @bind-Value="_taxCodeId" CustomerCodeOff="@(TaxCustomer?.TaxCodeId is { } own && _taxCodes.All(c => c.Code.Id != own))" Exemption="@TaxExemption" Expired="TaxExemptionExpired" />
 
             <SalesLinesEditor Classes="_segments.ClassColumn" Lines="_lines" Also="TickedLines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnChange="StateHasChanged" CustomerId="_customerId" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" TypedTax="true" @bind-TaxAmount="_taxAmount" />
+            <StockWarning Hold="_hold" Items="_items" Wanted="SalesLineModel.Stock(_lines)" />
 
             @if (_billable.Count > 0)
             {
@@ -92,7 +93,7 @@
 
             <MoreOptions HasContent="@(_segments.Locations.Count > 0 || _warehouses.Count > 1 || _reps.Count > 0)" Open="@(_locationId is not null || _warehouseId is not null || _salesRepId != _defaultRepId)">
                 <LocationField Options="_segments" @bind-Value="_locationId" />
-                <WarehouseField Warehouses="_warehouses" @bind-Value="_warehouseId" />
+                <WarehouseField Warehouses="_warehouses" @bind-Value="_warehouseId" @bind-Value:after="LoadHoldAsync" />
                 <SalesRepField People="_reps" @bind-Value="_salesRepId" />
             </MoreOptions>
             <div class="field" style="margin-top: 1rem">
@@ -134,6 +135,7 @@
         _chosenTime.UnionWith(draft.Time.Where(id => _time.Any(t => t.Id == id)));
         _chosenTrips.UnionWith(draft.Trips.Where(id => _trips.Any(t => t.Id == id)));
         await DateChangedAsync();
+        await LoadHoldAsync();
     }
 
     private IReadOnlyList<Customer> _customers = [];
@@ -236,6 +238,17 @@
 
     private Guid? _locationId;
 
+    // The warehouse's stock beside what open sales orders hold, when the company holds stock for them.
+    private OpenBook.Application.Inventory.StockHold? _hold;
+
+    private async Task LoadHoldAsync()
+    {
+        var warehouse = _warehouseId;
+        var hold = await Ops.RunAsync<OpenBook.Application.Inventory.StockReservations, OpenBook.Application.Inventory.StockHold?>(s => s.HoldAsync(warehouse));
+        if (warehouse == _warehouseId)
+            _hold = hold;
+    }
+
     // Who the sale is credited to: the customer's responsible person, unless changed.
     private IReadOnlyList<Worker> _reps = [];
     private Guid? _salesRepId;
@@ -276,6 +289,7 @@
             await SetCustomerAsync(preset);
         if (Copy is null && _items.FirstOrDefault(i => i.Id == PresetItem && i.IsActive) is { } presetItem)
             _lines = [SalesLineModel.ForItem(presetItem)];
+        await LoadHoldAsync();
         _loaded = true;
     }
 

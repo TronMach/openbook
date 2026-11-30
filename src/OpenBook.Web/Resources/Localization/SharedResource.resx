@@ -1964,6 +1964,9 @@
   <data name="History" xml:space="preserve">
     <value>History</value>
   </data>
+  <data name="Hold stock for open sales orders" xml:space="preserve">
+    <value>Hold stock for open sales orders</value>
+  </data>
   <data name="Hold: leave out of this run" xml:space="preserve">
     <value>Hold: leave out of this run</value>
   </data>
@@ -2504,6 +2507,9 @@
   <data name="More options" xml:space="preserve">
     <value>More options</value>
   </data>
+  <data name="More than is free in stock:" xml:space="preserve">
+    <value>More than is free in stock:</value>
+  </data>
   <data name="Move in from another program" xml:space="preserve">
     <value>Move in from another program</value>
   </data>
@@ -2801,6 +2807,9 @@
   <data name="Not closed: every date is open" xml:space="preserve">
     <value>Not closed: every date is open</value>
   </data>
+  <data name="Not enough free stock for the rest of this order:" xml:space="preserve">
+    <value>Not enough free stock for the rest of this order:</value>
+  </data>
   <data name="Not in the menu for this edition:" xml:space="preserve">
     <value>Not in the menu for this edition:</value>
   </data>
@@ -2989,6 +2998,9 @@
   </data>
   <data name="Open loads only" xml:space="preserve">
     <value>Open loads only</value>
+  </data>
+  <data name="Open sales orders" xml:space="preserve">
+    <value>Open sales orders</value>
   </data>
   <data name="Open the capture page" xml:space="preserve">
     <value>Open the capture page</value>
@@ -5249,6 +5261,9 @@
   <data name="What you sell and buy" xml:space="preserve">
     <value>What you sell and buy</value>
   </data>
+  <data name="What's available is then what's on hand less what open sales orders still have to deliver, and an invoice, sales receipt or order that would use stock held for another order says so before you save. Nothing is refused. The wholesale edition turns this on." xml:space="preserve">
+    <value>What's available is then what's on hand less what open sales orders still have to deliver, and an invoice, sales receipt or order that would use stock held for another order says so before you save. Nothing is refused. The wholesale edition turns this on.</value>
+  </data>
   <data name="What's in it" xml:space="preserve">
     <value>What's in it</value>
   </data>
@@ -5546,6 +5561,9 @@
   <data name="{0} goes to an account of the Loans page, whose schedule doesn't count it. Record the payment there instead, or use another account." xml:space="preserve">
     <value>{0} goes to an account of the Loans page, whose schedule doesn't count it. Record the payment there instead, or use another account.</value>
   </data>
+  <data name="{0} held for open sales orders, so {1} available." xml:space="preserve">
+    <value>{0} held for open sales orders, so {1} available.</value>
+  </data>
   <data name="{0} invited {1} to these books as {2}. Choose a username and password to sign in with." xml:space="preserve">
     <value>{0} invited {1} to these books as {2}. Choose a username and password to sign in with.</value>
   </data>
@@ -5641,6 +5659,12 @@
   </data>
   <data name="{0}: no tax agency set up there. Check whether to register." xml:space="preserve">
     <value>{0}: no tax agency set up there. Check whether to register.</value>
+  </data>
+  <data name="{0}: {1} wanted, {2} on hand, {3} held for other sales orders, so {4} free." xml:space="preserve">
+    <value>{0}: {1} wanted, {2} on hand, {3} held for other sales orders, so {4} free.</value>
+  </data>
+  <data name="{0}: {1} wanted, {2} on hand." xml:space="preserve">
+    <value>{0}: {1} wanted, {2} on hand.</value>
   </data>
   <data name="{0}s are off" xml:space="preserve">
     <value>{0}s are off</value>

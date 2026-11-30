@@ -83,6 +83,7 @@ The paths below are for the full view, with the simple view's menu item where it
 | Physical inventory worksheet | **Inventory → Count sheet**, then **Count stock** | |
 | Inventory sites | **Inventory → Warehouses and bins** | **Transfer stock** moves stock between them |
 | Reorder reminders | **Purchases → Reorder stock** | Counts what's on order and what open sales orders still need |
+| Quantity on sales orders reduces available | **Hold stock for open sales orders** under **Stock** in **Settings → Company details** | Warns, as QuickBooks does; nothing is refused. On in the wholesale edition. [Inventory](14-inventory.md#holding-stock-for-sales-orders) |
 
 ### Reports
 
@@ -153,7 +154,7 @@ The paths below are for the full view, with the simple view's menu item where it
 
 **Several people work at once.** There's no single-user mode to switch to. If two of you save the same record at the same moment, OpenBook either fits both in or tells you to reload.
 
-**The edition and the view only change what's on screen.** The edition (general, professional services, e-commerce or nonprofit) decides which areas the menu leads with, and in some editions customers are called **Clients** or **Donors**. Neither the edition nor the simple view turns anything off or changes your books.
+**The edition and the view only change what's on screen.** The edition (general, professional services, e-commerce, nonprofit, trucking or wholesale) decides which areas the menu leads with, and in some editions customers are called **Clients** or **Donors**. Neither the edition nor the simple view turns anything off or changes your books.
 
 **Imported history is journal entries.** If you brought years of QuickBooks history in, those transactions are journal entries, not invoices and bills, so the aging reports only list the open documents you entered yourself. See [What to expect](24-moving-in.md#what-to-expect).
 

@@ -123,6 +123,7 @@ public static class DependencyInjection
         services.AddScoped<LandedCostService>();
         services.AddScoped<InventoryReports>();
         services.AddScoped<ReorderService>();
+        services.AddScoped<StockReservations>();
         services.AddScoped<InvoiceService>();
         services.AddScoped<PaymentService>();
         services.AddScoped<SalesReceiptService>();

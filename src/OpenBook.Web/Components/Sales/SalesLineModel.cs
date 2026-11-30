@@ -36,6 +36,10 @@ public sealed class SalesLineModel
 
     public bool IsDiscount => Kind is SalesLineKind.DiscountPercent or SalesLineKind.DiscountAmount;
 
+    /// <summary>Each item line's item and quantity, for the stock warning (StockWarning).</summary>
+    public static IEnumerable<(Guid ItemId, decimal Quantity)> Stock(IEnumerable<SalesLineModel> lines) =>
+        lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && l.Quantity is not null).Select(l => (l.ItemId!.Value, l.Quantity!.Value));
+
     public bool IsBlank => !IsDiscount && ItemId is null && string.IsNullOrWhiteSpace(Description) && ItemAmount == 0m;
 
     private decimal ItemAmount => decimal.Round((Quantity ?? 0m) * (Rate ?? 0m), 2, MidpointRounding.AwayFromZero);

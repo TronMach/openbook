@@ -40,11 +40,11 @@ Once part of an estimate is invoiced it can't be edited any more. Voiding one of
 
 ## Sales orders
 
-A *sales order* records what a customer has ordered, with their PO number, before you deliver and bill it. Like an estimate, it posts nothing and doesn't reserve stock.
+A *sales order* records what a customer has ordered, with their PO number, before you deliver and bill it. Like an estimate, it posts nothing. Stock isn't set aside for it unless the company holds stock for open sales orders (on in the wholesale edition; see [Inventory](14-inventory.md#holding-stock-for-sales-orders)).
 
 **Sales → Sales orders → New sales order**: customer, **order number** (its own sequence), **date**, **expected** delivery date, the **customer PO number** and the lines. The customer's PO number is copied into the memo of every invoice from the order ("Your PO …").
 
-Invoice it from its page in the same three ways as an estimate: everything left, a percentage, or chosen quantities, for example only what you've shipped this week. The order is **Open** until everything is invoiced, then **Closed**. If the customer cancels the rest, use **Cancel the rest of the order**. An order can be edited until its first invoice.
+Invoice it from its page in the same three ways as an estimate: everything left, a percentage, or chosen quantities, for example only what you've shipped this week. The order is **Open** until everything is invoiced, then **Closed**. If the customer cancels the rest, use **Cancel the rest of the order**. An order can be edited until its first invoice. When stock is held for orders, an open order's page lists anything there isn't enough free stock for, to fill the rest of it.
 
 ## Retainers and deposits
 

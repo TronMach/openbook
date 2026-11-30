@@ -9,6 +9,7 @@
 @inject AccountService AccountService
 @inject InventoryService Inventory
 @inject WarehouseService WarehouseService
+@inject StockReservations Reservations
 @inject ViewModeService Views
 @inject ICompanyStore Companies
 @inject OpenBook.Application.SalesTax.SalesTaxService Taxes
@@ -386,6 +387,13 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
                 <span class="badge warn">Low</span>
             }
         </p>
+        @if (_promised is { } promised)
+        {
+            <p>
+                @L["{0} held for open sales orders, so {1} available.", Labels.Quantity(promised), Labels.Quantity(_stock.Quantity - promised)]
+                <a href="/reports/open-sales-orders">@L["Open sales orders"]</a>
+            </p>
+        }
         @if (_byPlace.Count > 0 && (_byPlace.Count > 1 || _byPlace[0].Lot is not null || _byPlace[0].Place != OpenBook.Domain.Inventory.StockPlace.Default))
         {
             <table class="data">
@@ -503,6 +511,9 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
     private List<Account> _assetAccounts = [];
     private List<Account> _costAccounts = [];
     private StockLevel? _stock;
+
+    // What open sales orders still need of it, in every warehouse, when the company holds stock for them.
+    private decimal? _promised;
     private IReadOnlyList<InventoryMovement> _movements = [];
     private List<Item> _componentChoices = [];
     private IReadOnlyList<StockAt> _byPlace = [];
@@ -672,6 +683,8 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
         if (_item is { IsInventory: true })
         {
             _stock = await Inventory.StockForAsync(_item.Id);
+            if ((await Companies.GetCompanyAsync(default))?.ReservesStockForOrders == true)
+                _promised = (await Reservations.PromisedAsync(null, allWarehouses: true)).GetValueOrDefault(_item.Id);
             _movements = await Inventory.MovementsAsync(_item.Id);
             _byPlace = await Inventory.StockByPlaceAsync(_item.Id);
             _expiries = await Inventory.ExpiriesAsync(_item.Id);
