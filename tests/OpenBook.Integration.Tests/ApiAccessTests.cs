@@ -379,6 +379,11 @@ public sealed class AccessRulesTests
     [InlineData("/settings/company", "POST", UserRole.Accountant)]
     [InlineData("/settings/api-keys", "POST", UserRole.ViewOnly)]
     [InlineData("/settings/users", "GET", UserRole.Admin)]
+    [InlineData("/drafts", "GET", UserRole.ViewOnly)]
+    [InlineData("/drafts/discard", "POST", UserRole.ViewOnly)]
+    [InlineData("/drafts/restore", "POST", UserRole.ViewOnly)]
+    [InlineData("/drafts/everyone", "GET", UserRole.Admin)]
+    [InlineData("/drafts/give", "POST", UserRole.Admin)]
     [InlineData("/settings/permission-sets/new", "GET", UserRole.Admin)]
     [InlineData("/api/settings/sign-in/sso", "PUT", UserRole.Admin)]
     [InlineData("/login/sso", "GET", UserRole.ViewOnly)]
@@ -751,7 +756,7 @@ public sealed class AccessRulesTests
     {
         string[] withoutArea =
         [
-            "/", "/Error", "/access-denied", "/not-found", "/login", "/setup", "/search", "/account", "/invite", "/portal", "/pay", "/give", "/help", "/shortcuts",
+            "/", "/Error", "/access-denied", "/not-found", "/login", "/setup", "/search", "/account", "/invite", "/portal", "/pay", "/give", "/help", "/shortcuts", "/drafts",
             "/settings", // the index only; its subpages have areas
             "/settings/api-keys", "/settings/users", "/settings/sign-in", "/settings/permission-sets", "/settings/webhooks",
             "/settings/plugins", "/settings/system", "/settings/email", "/settings/online-payments", "/settings/document-reading", "/settings/plaid",

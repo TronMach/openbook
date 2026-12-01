@@ -246,7 +246,7 @@
             var command = new CreateSalesReceiptCommand(_customerId, _date, _depositAccountId, SalesLineModel.Drafts(_lines), _number, _reference, _memo, _taxCodeId ?? Guid.Empty, LocationId: _locationId, WarehouseId: _warehouseId, Method: _method, TaxAmount: TypedTaxAmount, SalesRepId: _salesRepId ?? Guid.Empty);
             var receipt = await SuggestedNumber.SaveAsync(_number, _suggestedNumber,
                 number => Ops.RunAsync<SalesReceiptService, SalesReceipt>(s => s.CreateAsync(command with { Number = number }), _closingPassword));
-            await _draft!.ClearAsync();
+            await _draft!.ClearAsync($"sales receipt {receipt.Number}");
             Navigation.NavigateTo($"/sales/receipts/{receipt.Id}");
         }
         catch (DomainException ex)

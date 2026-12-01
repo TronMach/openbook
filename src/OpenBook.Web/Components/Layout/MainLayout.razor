@@ -3,6 +3,7 @@
 @inherits OrderedLayout
 @inject OpenBook.Application.Companies.ViewModeService Views
 @inject NavigationManager Navigation
+@inject OpenBook.Application.Drafts.DraftService DraftService
 
 <a class="skip-link" href="#main">@L["Skip to content"]</a>
 <AuthorizeView>
@@ -30,6 +31,13 @@
             <form class="search" method="get" action="/search" data-enhance="false" role="search" aria-label="@L["Search the books"]">
                 <input name="q" type="search" placeholder="@L["Search…"]" aria-label="@L["Search"]" />
             </form>
+            @if (_drafts.Yours + _drafts.Others > 0)
+            {
+                @* Saved drafts (L20 E6): your own; admins see everyone else's beside them. *@
+                <a class="top-drafts" href="@(_drafts.Yours == 0 ? "/drafts/everyone" : "/drafts")" title="@L["Documents started and not saved yet"]">
+                    @(_drafts.Others == 0 ? L["Drafts ({0})", _drafts.Yours] : L["Drafts: {0} yours · {1} others", _drafts.Yours, _drafts.Others])
+                </a>
+            }
             <details class="menu help-menu">
                 <summary title="@L["The user guide and the keyboard shortcuts"]">@L["Help"] ▾</summary>
                 <div class="menu-list">
@@ -164,7 +172,10 @@ else
         _simple = view.Mode == ViewMode.Simple;
         _menu = view.Menu;
         _icons = view.Icons;
+        _drafts = await DraftService.CountAsync(HttpContext.User.CanReach("/drafts/everyone"), HttpContext.RequestAborted);
     }
+
+    private (int Yours, int Others) _drafts;
 
     // Each label is written out so the string catalog finds it.
     private RenderFragment MenuLink(string href) => href switch

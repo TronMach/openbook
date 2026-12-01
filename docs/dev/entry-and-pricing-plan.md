@@ -1,6 +1,6 @@
 # Entry, lists and pricing (L20, planned 2026-11-30)
 
-The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1–E5 (2026-11-30), E7–E10 (2026-12-01). E6 is left. Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
+The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built: E1–E5 (2026-11-30), E6–E10 (2026-12-01). Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
 L17–L19 are the wholesale edition (on its own branch), so this is L20.
 
@@ -13,7 +13,7 @@ L17–L19 are the wholesale edition (on its own branch), so this is L20.
 | E3 | Line grids: a blank line always ready, arrow keys, line shortcuts (**done** 2026-11-30, `ui.md`) | M | — |
 | E4 | Item custom fields on document entry (**done** 2026-11-30, `lists-and-fields.md`) | M | E3 |
 | E5 | Edit an item in a pop-up from the document (**done** 2026-11-30, `ui.md`, `sales.md`) | M | E3 |
-| E6 | Saved drafts on the server | L | — |
+| E6 | Saved drafts on the server (**done** 2026-12-01, `ui.md`) | L | — |
 | E7 | Lists 100 at a time, with search (**done** 2026-12-01, `ui.md`) | M–L | — |
 | E8 | Price lists that show only what differs (**done** 2026-12-01, `sales.md`) | M–L | E3 |
 | E9 | Custom fields changed on a price list (**done** 2026-12-01, `lists-and-fields.md`) | M | E4, E8 |
@@ -74,9 +74,9 @@ Built as planned for the sales forms (`SalesLinesEditor`); the rules are in `ui.
 - Saves through `Operations.RunAsync` with the item's version (`IRecordVersions`): someone else's change refuses it. Greyed out for people who can't change items (`CanPost`).
 - After saving: the page's item list updates; automatic-price lines reprice; "Also update this line" copies a changed description, taxable setting and fields onto the line.
 
-## E6 Saved drafts (L)
+## E6 Saved drafts (L) — done 2026-12-01
 
-**Paused 2026-12-01 before starting** (usage window), on branch `claude/l20-lists-and-drafts-9d8442` after E7 (d525eaf3). Nothing of E6 is built. Next, in order: (1) `DocumentDraft` entity and `DocumentDrafts` table, migrations in both providers (check for `ef_temp_`), left out of the data export (like `CaptureDrafts`, but the whole table) and the books check, removed by `EfRecordEraser` for an erased customer or vendor; (2) a `DraftService` (save, keep on leaving, list own / all for admins, give to, discard and the 7-day "Recently discarded", open and take over, mark "became invoice 1043", delete on the real save) with its `AccessRules` cases; (3) `FormDraft<T>` (16 forms, `grep -rln "<FormDraft" Components`) keeps its API (`Key`, `Snapshot`, `OnRestore`, `ClearAsync`) but stores through `Operations.RunAsync` instead of sessionStorage (`obDrafts.*`), plus "Save as draft" and a summary (party, total, lines) per form; (4) finding them: top bar count, "Unfinished" tabs on Sales and Purchases (`Pager` from E7), the home to-do list, the offer on a new form; (5) tests on both providers (own only, admin all, give to, takeover, draft → document, erasure), guide sections, then the full SQLite and PostgreSQL suites together.
+Built 2026-12-01 as planned; the rules are in `ui.md` (Saved drafts). Decided while building: drafts are kept every 5 seconds while they change and when the page is left (not every 2); the same person's other page (often one left behind whose connection hasn't closed) is taken over without asking; a saved draft keeps only a "became invoice 1043" note for 7 days, then goes, with discarded ones, when the drafts page loads; the list's amount is before tax (from the lines); erasure also deletes drafts whose typing mentions the record's id.
 
 `FormDraft<T>` keeps typing in the tab's sessionStorage only: lost with the tab and invisible. Drafts move to the server, for every form that uses `FormDraft` (invoices, receipts, estimates, credit memos, sales orders, bills, vendor credits, purchase orders, journal entries, payments, bank spends and receives, deposits).
 

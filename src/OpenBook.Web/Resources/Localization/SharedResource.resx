@@ -212,6 +212,9 @@
   <data name="A mailbox bills are forwarded to: what's attached goes in the document inbox by itself." xml:space="preserve">
     <value>A mailbox bills are forwarded to: what's attached goes in the document inbox by itself.</value>
   </data>
+  <data name="A new document you leave before saving is kept here, and so is one you save as a draft. Continue it to finish it; it disappears once it's saved. Drafts aren't in the books or reports and take no number until they're saved." xml:space="preserve">
+    <value>A new document you leave before saving is kept here, and so is one you save as a draft. Continue it to finish it; it disappears once it's saved. Drafts aren't in the books or reports and take no number until they're saved.</value>
+  </data>
   <data name="A new owner or class applies to what's entered from now on." xml:space="preserve">
     <value>A new owner or class applies to what's entered from now on.</value>
   </data>
@@ -238,6 +241,9 @@
   </data>
   <data name="a receipt is for sales paid on the spot" xml:space="preserve">
     <value>a receipt is for sales paid on the spot</value>
+  </data>
+  <data name="a saved {0}" xml:space="preserve">
+    <value>a saved {0}</value>
   </data>
   <data name="A service" xml:space="preserve">
     <value>A service</value>
@@ -608,6 +614,9 @@
   <data name="any device, from anywhere OpenBook can be reached" xml:space="preserve">
     <value>any device, from anywhere OpenBook can be reached</value>
   </data>
+  <data name="Anyone" xml:space="preserve">
+    <value>Anyone</value>
+  </data>
   <data name="Anywhere" xml:space="preserve">
     <value>Anywhere</value>
   </data>
@@ -715,6 +724,9 @@
   </data>
   <data name="Back" xml:space="preserve">
     <value>Back</value>
+  </data>
+  <data name="Back to drafts" xml:space="preserve">
+    <value>Back to drafts</value>
   </data>
   <data name="Back to expense claims" xml:space="preserve">
     <value>Back to expense claims</value>
@@ -899,14 +911,17 @@
   <data name="Bought at" xml:space="preserve">
     <value>Bought at</value>
   </data>
+  <data name="Bring back" xml:space="preserve">
+    <value>Bring back</value>
+  </data>
+  <data name="Bring back the {0} draft" xml:space="preserve">
+    <value>Bring back the {0} draft</value>
+  </data>
   <data name="Bring bank and card transactions in automatically (through SimpleFIN) instead of importing statement files." xml:space="preserve">
     <value>Bring bank and card transactions in automatically (through SimpleFIN) instead of importing statement files.</value>
   </data>
   <data name="Bring in the gift list from your old system so each donor's page shows their whole history and this year's giving statements include the gifts made before you moved. These gifts aren't posted: their money is already in your opening balances." xml:space="preserve">
     <value>Bring in the gift list from your old system so each donor's page shows their whole history and this year's giving statements include the gifts made before you moved. These gifts aren't posted: their money is already in your opening balances.</value>
-  </data>
-  <data name="Bring it back" xml:space="preserve">
-    <value>Bring it back</value>
   </data>
   <data name="Brings billable time that isn't invoiced yet to the rate the card gives now. Rates typed on an entry and time written up or down are left as they are." xml:space="preserve">
     <value>Brings billable time that isn't invoiced yet to the rate the card gives now. Rates typed on an entry and time written up or down are left as they are.</value>
@@ -940,6 +955,9 @@
   </data>
   <data name="By the mile counts empty miles too" xml:space="preserve">
     <value>By the mile counts empty miles too</value>
+  </data>
+  <data name="by {0}" xml:space="preserve">
+    <value>by {0}</value>
   </data>
   <data name="Can't scan it? Type this key into the app instead:" xml:space="preserve">
     <value>Can't scan it? Type this key into the app instead:</value>
@@ -1325,6 +1343,12 @@
   <data name="Contents" xml:space="preserve">
     <value>Contents</value>
   </data>
+  <data name="Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="Continue it" xml:space="preserve">
+    <value>Continue it</value>
+  </data>
   <data name="Copies every item, open again, with its due date moved on by the years between." xml:space="preserve">
     <value>Copies every item, open again, with its due date moved on by the years between.</value>
   </data>
@@ -1535,6 +1559,24 @@
   <data name="Difference" xml:space="preserve">
     <value>Difference</value>
   </data>
+  <data name="Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="Discard the {0} draft" xml:space="preserve">
+    <value>Discard the {0} draft</value>
+  </data>
+  <data name="Discard this {0} draft? You can bring it back within 7 days." xml:space="preserve">
+    <value>Discard this {0} draft? You can bring it back within 7 days.</value>
+  </data>
+  <data name="Discard {0}'s {1} draft? They can bring it back within 7 days." xml:space="preserve">
+    <value>Discard {0}'s {1} draft? They can bring it back within 7 days.</value>
+  </data>
+  <data name="Discarded" xml:space="preserve">
+    <value>Discarded</value>
+  </data>
+  <data name="Discarded drafts can be brought back for 7 days." xml:space="preserve">
+    <value>Discarded drafts can be brought back for 7 days.</value>
+  </data>
   <data name="Disconnect" xml:space="preserve">
     <value>Disconnect</value>
   </data>
@@ -1555,6 +1597,9 @@
   </data>
   <data name="Document reading" xml:space="preserve">
     <value>Document reading</value>
+  </data>
+  <data name="Documents started and not saved yet" xml:space="preserve">
+    <value>Documents started and not saved yet</value>
   </data>
   <data name="Documents to check" xml:space="preserve">
     <value>Documents to check</value>
@@ -1588,6 +1633,18 @@
   </data>
   <data name="Download support file" xml:space="preserve">
     <value>Download support file</value>
+  </data>
+  <data name="Draft kept at {0}." xml:space="preserve">
+    <value>Draft kept at {0}.</value>
+  </data>
+  <data name="Drafts" xml:space="preserve">
+    <value>Drafts</value>
+  </data>
+  <data name="Drafts ({0})" xml:space="preserve">
+    <value>Drafts ({0})</value>
+  </data>
+  <data name="Drafts: {0} yours · {1} others" xml:space="preserve">
+    <value>Drafts: {0} yours · {1} others</value>
   </data>
   <data name="Driver" xml:space="preserve">
     <value>Driver</value>
@@ -1790,6 +1847,12 @@
   <data name="Everyone pays the item's price" xml:space="preserve">
     <value>Everyone pays the item's price</value>
   </data>
+  <data name="Everyone's" xml:space="preserve">
+    <value>Everyone's</value>
+  </data>
+  <data name="Everyone's drafts" xml:space="preserve">
+    <value>Everyone's drafts</value>
+  </data>
   <data name="Everything else" xml:space="preserve">
     <value>Everything else</value>
   </data>
@@ -1879,6 +1942,9 @@
   </data>
   <data name="Filter charges" xml:space="preserve">
     <value>Filter charges</value>
+  </data>
+  <data name="Filter drafts" xml:space="preserve">
+    <value>Filter drafts</value>
   </data>
   <data name="Find a customer" xml:space="preserve">
     <value>Find a customer</value>
@@ -2116,6 +2182,9 @@
   </data>
   <data name="Give the starting stock date as a date." xml:space="preserve">
     <value>Give the starting stock date as a date.</value>
+  </data>
+  <data name="Give the {0} draft to" xml:space="preserve">
+    <value>Give the {0} draft to</value>
   </data>
   <data name="Give them" xml:space="preserve">
     <value>Give them</value>
@@ -2539,6 +2608,9 @@
   </data>
   <data name="Last active" xml:space="preserve">
     <value>Last active</value>
+  </data>
+  <data name="Last changed" xml:space="preserve">
+    <value>Last changed</value>
   </data>
   <data name="Last quarter" xml:space="preserve">
     <value>Last quarter</value>
@@ -3098,6 +3170,9 @@
   <data name="No trucks yet." xml:space="preserve">
     <value>No trucks yet.</value>
   </data>
+  <data name="No unfinished documents. A new invoice, bill or other document you leave before saving is kept here." xml:space="preserve">
+    <value>No unfinished documents. A new invoice, bill or other document you leave before saving is kept here.</value>
+  </data>
   <data name="No." xml:space="preserve">
     <value>No.</value>
   </data>
@@ -3308,6 +3383,9 @@
   <data name="Offline capture on your phone" xml:space="preserve">
     <value>Offline capture on your phone</value>
   </data>
+  <data name="Old" xml:space="preserve">
+    <value>Old</value>
+  </data>
   <data name="Older" xml:space="preserve">
     <value>Older</value>
   </data>
@@ -3389,6 +3467,9 @@
   <data name="Open" xml:space="preserve">
     <value>Open</value>
   </data>
+  <data name="Open anyway" xml:space="preserve">
+    <value>Open anyway</value>
+  </data>
   <data name="Open balance" xml:space="preserve">
     <value>Open balance</value>
   </data>
@@ -3409,6 +3490,9 @@
   </data>
   <data name="Open loads only" xml:space="preserve">
     <value>Open loads only</value>
+  </data>
+  <data name="open now by {0}" xml:space="preserve">
+    <value>open now by {0}</value>
   </data>
   <data name="Open the capture page" xml:space="preserve">
     <value>Open the capture page</value>
@@ -4085,6 +4169,9 @@
   <data name="Received {0}" xml:space="preserve">
     <value>Received {0}</value>
   </data>
+  <data name="Recently discarded" xml:space="preserve">
+    <value>Recently discarded</value>
+  </data>
   <data name="Reconcile" xml:space="preserve">
     <value>Reconcile</value>
   </data>
@@ -4490,6 +4577,9 @@
   <data name="Save and hand in again" xml:space="preserve">
     <value>Save and hand in again</value>
   </data>
+  <data name="Save as draft" xml:space="preserve">
+    <value>Save as draft</value>
+  </data>
   <data name="Save budget lines" xml:space="preserve">
     <value>Save budget lines</value>
   </data>
@@ -4546,6 +4636,12 @@
   </data>
   <data name="Save the times" xml:space="preserve">
     <value>Save the times</value>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+  <data name="Saved as a draft. Continue it from Drafts at the top of any page." xml:space="preserve">
+    <value>Saved as a draft. Continue it from Drafts at the top of any page.</value>
   </data>
   <data name="Saved." xml:space="preserve">
     <value>Saved.</value>
@@ -4633,6 +4729,9 @@
   </data>
   <data name="See what will change" xml:space="preserve">
     <value>See what will change</value>
+  </data>
+  <data name="See your drafts" xml:space="preserve">
+    <value>See your drafts</value>
   </data>
   <data name="Send a test" xml:space="preserve">
     <value>Send a test</value>
@@ -4850,6 +4949,9 @@
   <data name="so invoices and statements can be sent from OpenBook" xml:space="preserve">
     <value>so invoices and statements can be sent from OpenBook</value>
   </data>
+  <data name="Someone" xml:space="preserve">
+    <value>Someone</value>
+  </data>
   <data name="Something answered at {0}, but not this OpenBook ({1}). Check where the tunnel or proxy points." xml:space="preserve">
     <value>Something answered at {0}, but not this OpenBook ({1}). Check where the tunnel or proxy points.</value>
   </data>
@@ -4888,6 +4990,15 @@
   </data>
   <data name="Start with your carrier" xml:space="preserve">
     <value>Start with your carrier</value>
+  </data>
+  <data name="Started and not saved yet: continue or discard them" xml:space="preserve">
+    <value>Started and not saved yet: continue or discard them</value>
+  </data>
+  <data name="Started by" xml:space="preserve">
+    <value>Started by</value>
+  </data>
+  <data name="started by {0}" xml:space="preserve">
+    <value>started by {0}</value>
   </data>
   <data name="Starting balances when you move your books to OpenBook." xml:space="preserve">
     <value>Starting balances when you move your books to OpenBook.</value>
@@ -5342,6 +5453,9 @@
   <data name="There's no such record." xml:space="preserve">
     <value>There's no such record.</value>
   </data>
+  <data name="There's nothing to keep yet: choose a customer or vendor, or fill in a line." xml:space="preserve">
+    <value>There's nothing to keep yet: choose a customer or vendor, or fill in a line.</value>
+  </data>
   <data name="There's nothing to pay yet: these come off what's earned next." xml:space="preserve">
     <value>There's nothing to pay yet: these come off what's earned next.</value>
   </data>
@@ -5381,6 +5495,12 @@
   <data name="This claim is approved and billed. Void its bill to change it." xml:space="preserve">
     <value>This claim is approved and billed. Void its bill to change it.</value>
   </data>
+  <data name="This draft became {0}." xml:space="preserve">
+    <value>This draft became {0}.</value>
+  </data>
+  <data name="This draft was discarded or saved by someone else." xml:space="preserve">
+    <value>This draft was discarded or saved by someone else.</value>
+  </data>
   <data name="This invitation has expired, been withdrawn or already been used. Ask whoever invited you for a new one." xml:space="preserve">
     <value>This invitation has expired, been withdrawn or already been used. Ask whoever invited you for a new one.</value>
   </data>
@@ -5416,9 +5536,6 @@
   </data>
   <data name="This rule also reaches: {0}." xml:space="preserve">
     <value>This rule also reaches: {0}.</value>
-  </data>
-  <data name="This tab still has what you were typing here, not yet saved. The connection may have dropped." xml:space="preserve">
-    <value>This tab still has what you were typing here, not yet saved. The connection may have dropped.</value>
   </data>
   <data name="Through" xml:space="preserve">
     <value>Through</value>
@@ -5633,6 +5750,9 @@
   <data name="Typed in" xml:space="preserve">
     <value>Typed in</value>
   </data>
+  <data name="Unfinished documents" xml:space="preserve">
+    <value>Unfinished documents</value>
+  </data>
   <data name="Unit" xml:space="preserve">
     <value>Unit</value>
   </data>
@@ -5653,6 +5773,9 @@
   </data>
   <data name="Until" xml:space="preserve">
     <value>Until</value>
+  </data>
+  <data name="Untouched for more than 30 days. It stays until someone discards it." xml:space="preserve">
+    <value>Untouched for more than 30 days. It stays until someone discards it.</value>
   </data>
   <data name="Up to" xml:space="preserve">
     <value>Up to</value>
@@ -5963,6 +6086,9 @@
   <data name="Who you are and how your books are kept." xml:space="preserve">
     <value>Who you are and how your books are kept.</value>
   </data>
+  <data name="Whose drafts" xml:space="preserve">
+    <value>Whose drafts</value>
+  </data>
   <data name="Why" xml:space="preserve">
     <value>Why</value>
   </data>
@@ -6035,6 +6161,9 @@
   <data name="You have 1 key" xml:space="preserve">
     <value>You have 1 key</value>
   </data>
+  <data name="You have an unfinished {0} from {1}." xml:space="preserve">
+    <value>You have an unfinished {0} from {1}.</value>
+  </data>
   <data name="You have no keys" xml:space="preserve">
     <value>You have no keys</value>
   </data>
@@ -6104,6 +6233,9 @@
   <data name="Your devices" xml:space="preserve">
     <value>Your devices</value>
   </data>
+  <data name="Your drafts" xml:space="preserve">
+    <value>Your drafts</value>
+  </data>
   <data name="Your EIN and who signs acknowledgment letters and year-end giving statements." xml:space="preserve">
     <value>Your EIN and who signs acknowledgment letters and year-end giving statements.</value>
   </data>
@@ -6155,6 +6287,9 @@
   <data name="Your two-factor sign-in" xml:space="preserve">
     <value>Your two-factor sign-in</value>
   </data>
+  <data name="Yours" xml:space="preserve">
+    <value>Yours</value>
+  </data>
   <data name="{0} (made on first use)" xml:space="preserve">
     <value>{0} (made on first use)</value>
   </data>
@@ -6203,6 +6338,9 @@
   <data name="{0} goes to an account of the Loans page, whose schedule doesn't count it. Record the payment there instead, or use another account." xml:space="preserve">
     <value>{0} goes to an account of the Loans page, whose schedule doesn't count it. Record the payment there instead, or use another account.</value>
   </data>
+  <data name="{0} has this draft open since {1}." xml:space="preserve">
+    <value>{0} has this draft open since {1}.</value>
+  </data>
   <data name="{0} invited {1} to these books as {2}. Choose a username and password to sign in with." xml:space="preserve">
     <value>{0} invited {1} to these books as {2}. Choose a username and password to sign in with.</value>
   </data>
@@ -6247,6 +6385,9 @@
   </data>
   <data name="{0} open · {1} on open invoices" xml:space="preserve">
     <value>{0} open · {1} on open invoices</value>
+  </data>
+  <data name="{0} opened this draft on another page, so what you type here is kept as a new draft." xml:space="preserve">
+    <value>{0} opened this draft on another page, so what you type here is kept as a new draft.</value>
   </data>
   <data name="{0} orders to receive" xml:space="preserve">
     <value>{0} orders to receive</value>

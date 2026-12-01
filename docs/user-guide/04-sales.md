@@ -93,7 +93,7 @@ Turning products into inventory products, with the stock you have now, is in [In
 
 ## Invoices
 
-An *invoice* records a sale the customer will pay for later. It increases what they owe you (accounts receivable) and records the income.
+An *invoice* records a sale the customer will pay for later. It increases what they owe you (accounts receivable) and records the income. A new invoice, like every new sales document, is kept as a draft while you type until you save it; see [Unfinished documents](02-finding-your-way.md#unfinished-documents-drafts).
 
 **Sales → New invoice** (or `n` then `i`):
 

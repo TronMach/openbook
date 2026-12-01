@@ -1,38 +1,84 @@
 @typeparam T where T : class
-@implements IDisposable
+@implements IAsyncDisposable
 @using System.Text.Json
-@inject IJSRuntime JS
+@using OpenBook.Application.Drafts
+@using OpenBook.Domain.Drafts
+@inject Operations Ops
+@inject NavigationManager Navigation
 
-@* Keeps what's being typed on an interactive form in this tab's sessionStorage, every couple of seconds while the page
-   is connected. A circuit doesn't survive a long sleep or a server restart, and the page then reloads empty; this offers
-   the typing back. Only in this tab, under this person's name, and gone when the tab closes or the form is saved.
-   Interop fails harmlessly once the circuit has gone, which is when the copy in the tab is needed. *@
-@if (_found is not null)
-{
-    <div class="alert notice draft-found" role="status">
-        <span>@L["This tab still has what you were typing here, not yet saved. The connection may have dropped."]</span>
-        <button type="button" @onclick="BringBackAsync">@L["Bring it back"]</button>
-        <button type="button" class="secondary" @onclick="DiscardAsync">@L["Start fresh"]</button>
-    </div>
-}
+@* Saved drafts (L20 E6): what's typed on a new document is kept on the server, every few seconds while it changes and
+   when the page is left, so it outlives the tab, a lost connection and a restart. "Save as draft" keeps it at once.
+   Each person continues their own drafts (admins anyone's) from Drafts in the top bar, the Unfinished tabs or a new
+   form's offer; one page has a draft open at a time. The real save turns the draft into the document. *@
+<div class="draft-bar" role="status">
+    @if (_ended is not null)
+    {
+        <div class="alert notice">@_ended <a href="/drafts">@L["See your drafts"]</a></div>
+    }
+    else if (_heldBy is { } heldBy)
+    {
+        <div class="alert notice">
+            <span>@L["{0} has this draft open since {1}.", heldBy, _heldSince?.InCompanyTime().ToString("t") ?? ""]</span>
+            <button type="button" @onclick="OpenAnywayAsync">@L["Open anyway"]</button>
+            <a class="button secondary" href="/drafts">@L["Back to drafts"]</a>
+        </div>
+    }
+    else if (_offer is { } offer)
+    {
+        <div class="alert notice draft-found">
+            <span>@L["You have an unfinished {0} from {1}.", L[DraftForms.Of(offer.FormKey).Label].Value.ToLower(System.Globalization.CultureInfo.CurrentCulture), offer.ChangedAt.InCompanyTime().ToString("g")]</span>
+            <button type="button" @onclick="ContinueOfferAsync">@L["Continue it"]</button>
+            <button type="button" class="secondary" @onclick="() => _offer = null">@L["Start fresh"]</button>
+        </div>
+    }
+    @if (_notice is not null)
+    {
+        <p class="muted">@_notice</p>
+    }
+    @if (_ended is null && _heldBy is null)
+    {
+        <p class="draft-status muted">
+            <button type="button" class="secondary small" @onclick="SaveNowAsync" disabled="@_saving">@L["Save as draft"]</button>
+            @if (_keptAt is { } at)
+            {
+                <span>@L["Draft kept at {0}.", at.InCompanyTime().ToString("t")]</span>
+                <a href="/drafts">@L["Drafts"]</a>
+            }
+        </p>
+    }
+</div>
 
 @code {
-    private static readonly TimeSpan Every = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
     private readonly CancellationTokenSource _stop = new();
-    private string? _storageKey;
-    private string? _found;
+    private readonly Guid _holder = Guid.NewGuid();
+    private Guid _draftId = Guid.NewGuid();
     private string? _kept;
+    private DateTimeOffset? _keptAt;
+    private DocumentDraft? _offer;
+    private string? _heldBy;
+    private DateTimeOffset? _heldSince;
+    private string? _ended;
+    private string? _notice;
+    private bool _saving;
+    private bool _seesAll;
+    private bool _started;
+    private bool _cleared;
 
-    /// <summary>Which form; a page has one draft per tab.</summary>
+    /// <summary>Which form; drafts of one form are offered on it.</summary>
     [Parameter, EditorRequired]
     public string Key { get; set; } = string.Empty;
 
-    /// <summary>What's on the form now, or null when there's nothing worth keeping.</summary>
+    /// <summary>What's on the form now, or null when there's nothing worth keeping (no customer and no lines).</summary>
     [Parameter, EditorRequired]
     public Func<T?> Snapshot { get; set; } = default!;
 
     [Parameter, EditorRequired]
     public EventCallback<T> OnRestore { get; set; }
+
+    /// <summary>The document's total so far, for the drafts list.</summary>
+    [Parameter]
+    public Func<decimal?>? Total { get; set; }
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
@@ -41,20 +87,86 @@
     {
         if (!firstRender)
             return;
-        var user = AuthState is null ? null : (await AuthState).User.Identity?.Name;
-        _storageKey = $"{user}:{Key}";
+        _started = true;
+        _seesAll = AuthState is not null && (await AuthState).User.CanReach("/drafts/everyone");
         try
         {
-            _found = await JS.InvokeAsync<string?>("obDrafts.read", _storageKey);
+            if (DraftInAddress() is { } id)
+                await OpenAsync(id, takeOver: false);
+            else if (await Ops.RunAsync<DraftService, DocumentDraft?>(s => s.LatestAsync(Key)) is { } latest)
+                _offer = latest;
         }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or OperationCanceledException or InvalidOperationException)
+        catch (DomainException ex)
         {
+            _notice = ex.Message;
+        }
+
+        StateHasChanged();
+        _ = KeepAsync();
+    }
+
+    private Guid? DraftInAddress()
+    {
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query);
+        return Guid.TryParse(query.GetValueOrDefault("draft").ToString(), out var id) ? id : null;
+    }
+
+    private async Task OpenAsync(Guid id, bool takeOver)
+    {
+        var held = await Ops.RunAsync<DraftService, HoldResult>(s => s.HoldAsync(id, _holder, _seesAll, takeOver));
+        if (!held.Held)
+        {
+            (_heldBy, _heldSince) = (held.HeldBy, held.HeldSince);
+            _draftId = id;
             return;
         }
 
-        if (_found is not null)
-            StateHasChanged();
-        _ = KeepAsync();
+        (_heldBy, _heldSince, _offer) = (null, null, null);
+        _draftId = id;
+        _kept = held.Draft.Data;
+        _keptAt = held.Draft.ChangedAt;
+        T? draft = null;
+        try
+        {
+            draft = JsonSerializer.Deserialize<T>(held.Draft.Data);
+        }
+        catch (JsonException)
+        {
+        }
+
+        if (draft is not null)
+        {
+            await OnRestore.InvokeAsync(draft);
+            // Restoring drops what's gone meanwhile, so what's kept is what the form now shows.
+            _kept = Serialize();
+        }
+    }
+
+    private async Task OpenAnywayAsync()
+    {
+        try
+        {
+            await OpenAsync(_draftId, takeOver: true);
+        }
+        catch (DomainException ex)
+        {
+            _notice = ex.Message;
+        }
+    }
+
+    private async Task ContinueOfferAsync()
+    {
+        if (_offer is not { } offer)
+            return;
+        _offer = null;
+        try
+        {
+            await OpenAsync(offer.Id, takeOver: false);
+        }
+        catch (DomainException ex)
+        {
+            _notice = ex.Message;
+        }
     }
 
     private async Task KeepAsync()
@@ -63,72 +175,128 @@
         try
         {
             while (await timer.WaitForNextTickAsync(_stop.Token))
-                await InvokeAsync(KeepNowAsync);
+                await InvokeAsync(() => KeepNowAsync(saved: false));
         }
         catch (OperationCanceledException)
         {
         }
     }
 
-    private async Task KeepNowAsync()
-    {
-        // While a draft waits for an answer, a blank form mustn't overwrite it.
-        if (_found is not null || _stop.IsCancellationRequested)
-            return;
-        var snapshot = Snapshot();
-        var json = snapshot is null ? null : JsonSerializer.Serialize(snapshot);
-        if (json == _kept)
-            return;
-        _kept = json;
-        await TryAsync(json is null ? "obDrafts.clear" : "obDrafts.save", json is null ? [_storageKey] : [_storageKey, json]);
-    }
+    private string? Serialize() => Snapshot() is { } snapshot ? JsonSerializer.Serialize(snapshot) : null;
 
-    private async Task TryAsync(string function, object?[] args)
+    private async Task SaveNowAsync()
     {
+        if (_saving)
+            return;
+        _saving = true;
         try
         {
-            await JS.InvokeVoidAsync(function, args);
+            if (!await KeepNowAsync(saved: true))
+                _notice = L["There's nothing to keep yet: choose a customer or vendor, or fill in a line."];
         }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or OperationCanceledException or InvalidOperationException)
+        finally
         {
+            _saving = false;
         }
     }
 
-    private async Task BringBackAsync()
+    /// <summary>Keeps the form if it changed (or always, when saved on purpose); false when there was nothing to keep.</summary>
+    private async Task<bool> KeepNowAsync(bool saved)
     {
-        var found = _found;
-        _found = null;
-        if (found is null)
-            return;
-        T? draft = null;
+        // While a draft waits for an answer (an offer, someone else's page), a blank form mustn't start another.
+        if (_stop.IsCancellationRequested || _ended is not null || _heldBy is not null || _cleared)
+            return false;
+        var json = Serialize();
+        if (json is null)
+            return false;
+        if (json == _kept && !saved)
+            return true;
+        var (party, lines, amount) = DraftForms.Summary(Snapshot()!);
+        var href = "/" + Navigation.ToBaseRelativePath(Navigation.GetUriWithQueryParameter("draft", (string?)null));
         try
         {
-            draft = JsonSerializer.Deserialize<T>(found);
+            var result = await Ops.RunAsync<DraftService, KeepResult>(s => s.KeepAsync(
+                new KeepDraftCommand(_draftId, _holder, Key, href, json, party, Total?.Invoke() ?? amount, lines, saved)));
+            switch (result.Outcome)
+            {
+                case KeepOutcome.Kept:
+                    _kept = json;
+                    _keptAt = DateTimeOffset.UtcNow;
+                    if (saved)
+                        _notice = L["Saved as a draft. Continue it from Drafts at the top of any page."];
+                    break;
+                case KeepOutcome.TakenOver:
+                    // Someone else's page has it now: this page's typing goes on as a draft of its own.
+                    _notice = L["{0} opened this draft on another page, so what you type here is kept as a new draft.", result.By ?? L["Someone"]];
+                    _draftId = Guid.NewGuid();
+                    _kept = null;
+                    return await KeepNowAsync(saved);
+                case KeepOutcome.Ended:
+                    _ended = result.Became is { } became ? L["This draft became {0}.", became] : L["This draft was discarded or saved by someone else."];
+                    await _stop.CancelAsync();
+                    break;
+            }
+            StateHasChanged();
+            return true;
         }
-        catch (JsonException)
+        catch (DomainException ex)
         {
+            _notice = ex.Message;
+            return false;
         }
-
-        if (draft is not null)
-            await OnRestore.InvokeAsync(draft);
     }
 
-    private async Task DiscardAsync()
+    /// <summary>
+    /// For when the form has been saved as a document: the draft becomes it (<paramref name="became"/>, such as
+    /// "invoice 1043"), so anyone still on the draft sees what it became.
+    /// </summary>
+    public async Task ClearAsync(string? became = null)
     {
-        _found = null;
-        await TryAsync("obDrafts.clear", [_storageKey]);
-    }
-
-    /// <summary>For when the form has been saved.</summary>
-    public async Task ClearAsync()
-    {
+        _cleared = true;
         await _stop.CancelAsync();
-        await TryAsync("obDrafts.clear", [_storageKey]);
+        var label = became ?? L["a saved {0}", L[DraftForms.Of(Key).Label].Value.ToLower(System.Globalization.CultureInfo.CurrentCulture)];
+        try
+        {
+            await Ops.RunAsync<DraftService, bool>(async s =>
+            {
+                await s.BecomeAsync(_draftId, label);
+                return true;
+            });
+        }
+        catch (DomainException)
+        {
+            // The document is saved; a draft left behind can be discarded from the list.
+        }
     }
 
-    public void Dispose()
+    // Leaving the page keeps what's typed (a draft with nothing chosen isn't kept) and lets others open it.
+    public async ValueTask DisposeAsync()
     {
-        _stop.Cancel();
+        if (!_stop.IsCancellationRequested)
+            await _stop.CancelAsync();
+        if (_started && !_cleared && _ended is null && _heldBy is null)
+        {
+            try
+            {
+                var json = Serialize();
+                if (json is not null && json != _kept)
+                {
+                    var (party, lines, amount) = DraftForms.Summary(Snapshot()!);
+                    var href = "/" + Navigation.ToBaseRelativePath(Navigation.GetUriWithQueryParameter("draft", (string?)null));
+                    await Ops.RunAsync<DraftService, KeepResult>(s => s.KeepAsync(new KeepDraftCommand(_draftId, _holder, Key, href, json, party, Total?.Invoke() ?? amount, lines)));
+                }
+
+                await Ops.RunAsync<DraftService, bool>(async s =>
+                {
+                    await s.ReleaseAsync(_draftId, _holder);
+                    return true;
+                });
+            }
+            catch (Exception ex) when (ex is DomainException or ObjectDisposedException or InvalidOperationException or OperationCanceledException)
+            {
+            }
+        }
+
         _stop.Dispose();
         GC.SuppressFinalize(this);
     }

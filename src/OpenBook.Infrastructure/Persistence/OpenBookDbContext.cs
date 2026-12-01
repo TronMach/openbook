@@ -142,6 +142,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<AuditRequest> AuditRequests => Set<AuditRequest>();
     public DbSet<OpenBook.Domain.Capture.CaptureDevice> CaptureDevices => Set<OpenBook.Domain.Capture.CaptureDevice>();
     public DbSet<OpenBook.Domain.Capture.CaptureDraft> CaptureDrafts => Set<OpenBook.Domain.Capture.CaptureDraft>();
+    public DbSet<OpenBook.Domain.Drafts.DocumentDraft> DocumentDrafts => Set<OpenBook.Domain.Drafts.DocumentDraft>();
     public DbSet<CollectionSettings> CollectionSettings => Set<CollectionSettings>();
     public DbSet<CommissionSettings> CommissionSettings => Set<CommissionSettings>();
     public DbSet<CommissionRate> CommissionRates => Set<CommissionRate>();
@@ -227,6 +228,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     [
         typeof(Invoice), typeof(CreditMemo), typeof(CustomerPayment), typeof(SalesReceipt), typeof(Estimate), typeof(SalesOrder), typeof(Retainer),
         typeof(PaymentLink), typeof(ScheduledEmail), typeof(RecurringInvoice), typeof(OnlineRefund), typeof(SavedCard), typeof(CardCharge),
+        typeof(OpenBook.Domain.Drafts.DocumentDraft),
         typeof(Bill), typeof(BillPayment), typeof(VendorCredit), typeof(VendorDeposit), typeof(ReceiptCapture), typeof(PurchaseOrder), typeof(RecurringBill), typeof(RecurringExpense),
         typeof(BankFeedItem), typeof(RecurringEntry), typeof(Reconciliation),
         typeof(Domain.Nonprofit.Donation), typeof(Domain.Nonprofit.Pledge), typeof(Domain.Nonprofit.Grant), typeof(Domain.Nonprofit.RecurringGift),
@@ -3352,6 +3354,25 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(d => d.Error).HasMaxLength(500);
             b.Property(d => d.ResultType).HasMaxLength(50);
             b.HasOne<OpenBook.Domain.Capture.CaptureDevice>().WithMany().HasForeignKey(d => d.DeviceId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Saved drafts of documents (L20 E6): not books, so no triggers; Versioned, since two pages may keep one at once.
+        modelBuilder.Entity<OpenBook.Domain.Drafts.DocumentDraft>(b =>
+        {
+            b.ToTable("DocumentDrafts");
+            b.HasKey(d => d.Id);
+            b.Property(d => d.Id).ValueGeneratedNever();
+            b.HasIndex(d => new { d.Owner, d.FormKey });
+            b.HasIndex(d => d.PartyId);
+            b.Property(d => d.FormKey).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxFormKey);
+            b.Property(d => d.Href).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxHref);
+            b.Property(d => d.Owner).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxName);
+            b.Property(d => d.StartedBy).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxName);
+            b.Property(d => d.ChangedBy).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxName);
+            b.Property(d => d.DiscardedBy).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxName);
+            b.Property(d => d.HolderName).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxName);
+            b.Property(d => d.Became).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxName);
+            b.Property(d => d.Total).HasColumnName("TotalMinor").HasConversion(NullableMinorUnits);
         });
 
         modelBuilder.Entity<AdjustingEntry>(b =>

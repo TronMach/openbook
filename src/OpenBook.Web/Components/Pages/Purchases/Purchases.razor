@@ -1,4 +1,5 @@
 @page "/purchases"
+@inject OpenBook.Application.Drafts.DraftService Drafts
 @inject IPurchasesStore PurchasesStore
 @inject BankingService BankingService
 
@@ -55,11 +56,19 @@
         }
     </nav>
 
+    @if (Show == "unfinished")
+    {
+        @* Saved drafts of this area's documents (L20 E6): your own; admins everyone's. *@
+        <DraftList Drafts="_unfinished" Names="_vendors" Me="@(HttpContext?.User.Identity?.Name ?? "")" ShowOwner="_seesAllDrafts" Back="/purchases?show=unfinished" PageNumber="PageNumber" />
+    }
+    else
+    {
     <form method="get" action="/purchases" class="toolbar" role="search" aria-label="@L["Search this list"]">
         <input type="hidden" name="show" value="@Show" />
         <ListSearch Value="@_q" Id="purchases-q" Placeholder="@L["Vendor, reference, memo or amount"]" />
         <button type="submit" class="secondary">@L["Search"]</button>
     </form>
+    }
 
     @switch (Show)
     {
@@ -126,6 +135,8 @@
             </table>
             <Pager Total="_total" Page="_pageNumber" />
             break;
+        case "unfinished":
+            break;
         default:
             var shown = Show == "all-bills" ? _bills : _openPage.Rows;
             @if (shown.Count == 0)
@@ -167,7 +178,7 @@
 
 @code {
     private static readonly (string Key, string Label)[] Tabs =
-        [("open", "Unpaid bills"), ("all-bills", "All bills"), ("payments", "Bill payments"), ("credits", "Vendor credits"), ("expenses", "Expenses")];
+        [("open", "Unpaid bills"), ("all-bills", "All bills"), ("payments", "Bill payments"), ("credits", "Vendor credits"), ("expenses", "Expenses"), ("unfinished", "Unfinished")];
 
     private readonly DateOnly _today = CompanyTime.Today;
     private IReadOnlyList<Bill> _open = [];
@@ -191,6 +202,8 @@
     private string? Query { get; set; }
 
     private string? _q;
+    private IReadOnlyList<OpenBook.Domain.Drafts.DocumentDraft> _unfinished = [];
+    private bool _seesAllDrafts;
     private int _pageNumber = 1;
     private ListPage<Bill> _openPage = ListPaging.None<Bill>();
 
@@ -225,6 +238,10 @@
             case "expenses":
                 (_expenses, _total, _pageNumber) = await ListPaging.LoadAsync(PurchasesStore.ListRecentExpensesAsync, PageNumber, _q,
                     e => [e.Reference, e.Payee, e.Memo, Labels.Amount(e.Amount)], ct);
+                break;
+            case "unfinished":
+                _seesAllDrafts = HttpContext?.User.CanReach("/drafts/everyone") == true;
+                _unfinished = [.. (await Drafts.ListAsync(_seesAllDrafts, ct)).Where(d => DraftForms.Of(d.FormKey).Area == DraftForms.Area.Purchases)];
                 break;
             default:
                 _openPage = ListPaging.Page(_open.Where(b => ListPaging.Matches(_q, b.Reference, Vendor(b.VendorId), b.Memo, Labels.Amount(b.Balance))).ToList(), PageNumber);

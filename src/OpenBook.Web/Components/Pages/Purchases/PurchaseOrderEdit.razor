@@ -284,7 +284,7 @@
                 ? await Ops.ChangeAsync<PurchaseOrder, PurchaseOrderService, PurchaseOrder>(id, _version, s => s.UpdateAsync(id, command))
                 : await SuggestedNumber.SaveAsync(_number, _suggestedNumber, number => Ops.RunAsync<PurchaseOrderService, PurchaseOrder>(s => s.CreateAsync(command with { Number = number })));
             if (_draft is not null)
-                await _draft.ClearAsync();
+                await _draft.ClearAsync($"purchase order {order.Number}");
             Navigation.NavigateTo($"/purchases/orders/{order.Id}");
         }
         catch (DomainException ex)

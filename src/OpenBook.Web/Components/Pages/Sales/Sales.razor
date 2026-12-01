@@ -1,4 +1,5 @@
 @page "/sales"
+@inject OpenBook.Application.Drafts.DraftService Drafts
 @inject ISalesStore Store
 @inject OpenBook.Application.Companies.ICompanyStore Companies
 
@@ -53,11 +54,19 @@
         }
     </nav>
 
+    @if (Show == "unfinished")
+    {
+        @* Saved drafts of this area's documents (L20 E6): your own; admins everyone's. *@
+        <DraftList Drafts="_unfinished" Names="_customers" Me="@(HttpContext?.User.Identity?.Name ?? "")" ShowOwner="_seesAllDrafts" Back="/sales?show=unfinished" PageNumber="PageNumber" />
+    }
+    else
+    {
     <form method="get" action="/sales" class="toolbar" role="search" aria-label="@L["Search this list"]">
         <input type="hidden" name="show" value="@Show" />
         <ListSearch Value="@_q" Id="sales-q" Placeholder="@L["Number, customer, reference, memo or amount"]" />
         <button type="submit" class="secondary">@L["Search"]</button>
     </form>
+    }
 
     @switch (Show)
     {
@@ -168,6 +177,8 @@
             </table>
             <Pager Total="_total" Page="_pageNumber" />
             break;
+        case "unfinished":
+            break;
         default:
             var shown = Show == "all-invoices" ? _invoices : _openPage.Rows;
             @if (shown.Count == 0)
@@ -211,7 +222,7 @@
     private EditionTerms _terms = EditionTerms.Default;
 
     private static readonly (string Key, string Label)[] Tabs =
-        [("open", "Unpaid invoices"), ("all-invoices", "All invoices"), ("estimates", "Estimates"), ("payments", "Payments"), ("credits", "Credits and refunds"), ("receipts", "Sales receipts")];
+        [("open", "Unpaid invoices"), ("all-invoices", "All invoices"), ("estimates", "Estimates"), ("payments", "Payments"), ("credits", "Credits and refunds"), ("receipts", "Sales receipts"), ("unfinished", "Unfinished")];
 
     private readonly DateOnly _today = CompanyTime.Today;
     private IReadOnlyList<Invoice> _open = [];
@@ -241,6 +252,8 @@
     private string? Query { get; set; }
 
     private string? _q;
+    private IReadOnlyList<OpenBook.Domain.Drafts.DocumentDraft> _unfinished = [];
+    private bool _seesAllDrafts;
     private int _pageNumber = 1;
     private int _refundPage = 1;
     private ListPage<Invoice> _openPage = ListPaging.None<Invoice>();
@@ -281,6 +294,10 @@
             case "receipts":
                 (_receipts, _total, _pageNumber) = await ListPaging.LoadAsync(Store.ListRecentReceiptsAsync, PageNumber, _q,
                     r => [r.Number, (r.CustomerId is { } c ? Customer(c) : null), r.Reference, r.Memo, Labels.Amount(r.Total)], ct);
+                break;
+            case "unfinished":
+                _seesAllDrafts = HttpContext?.User.CanReach("/drafts/everyone") == true;
+                _unfinished = [.. (await Drafts.ListAsync(_seesAllDrafts, ct)).Where(d => DraftForms.Of(d.FormKey).Area == DraftForms.Area.Sales)];
                 break;
             default:
                 _openPage = ListPaging.Page(_open.Where(i => ListPaging.Matches(_q, i.Number, Customer(i.CustomerId), i.Memo, Labels.Amount(i.Balance))).ToList(), PageNumber);

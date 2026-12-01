@@ -31,6 +31,8 @@ When a vendor asks for their data to be erased, an admin can use **Erase persona
 
 ## Bills
 
+A new bill, vendor credit, purchase order or expense is kept as a draft while you type until you save it; see [Unfinished documents](02-finding-your-way.md#unfinished-documents-drafts).
+
 **Purchases → New bill** (or `n` then `b`):
 
 1. Choose the **vendor**. Their terms fill in the **due date**, and their default category fills in the first line.

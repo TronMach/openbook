@@ -794,6 +794,12 @@ a.flow-box:hover, a.flow-box:focus { border-color: var(--accent); }
 .settings-status.attention { color: var(--danger); }
 .help-link { font-size: 0.9rem; }
 .help-menu > summary { color: var(--muted); }
+/* Saved drafts (L20 E6): the top bar's count and the bar on each form. */
+.top-drafts { white-space: nowrap; font-size: 0.9rem; align-self: center; }
+.draft-bar .draft-status { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin: 0 0 0.75rem; }
+.draft-bar .alert { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+td.actions-cell { white-space: nowrap; }
+td.actions-cell form.inline { display: inline-flex; gap: 0.35rem; align-items: center; margin-left: 0.5rem; }
 .help-menu .menu-list { left: auto; right: 0; }
 .page:has(> .help-page) { max-width: 1180px; }
 .help-page { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
@@ -926,3 +932,4 @@ table.entry .tax-note { font-size: 0.75rem; white-space: nowrap; margin-top: 0.1
 
 /* Line grids (L20 E3): the buttons linegrid.js presses for Alt + Up / Down and Ctrl + D stay out of sight. */
 table.entry [data-line-action][hidden] { display: none; }
+button.small, .button.small { padding: 0.2rem 0.6rem; font-size: 0.85rem; min-height: 24px; }
