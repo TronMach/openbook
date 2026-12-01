@@ -78,33 +78,56 @@ window.obDrafts = {
         i: '/sales/invoices/new', r: '/sales/receipts/new', p: '/sales/payments/new', e: '/sales/estimates/new',
         b: '/purchases/bills/new', x: '/banking', j: '/journal/new', c: '/customers/new', v: '/vendors/new', t: '/items/new',
     };
-    const help = [
-        ['/', 'Search'],
-        ['?', 'Show these shortcuts'],
-        ['g then ?', 'Open the user guide at the page you are on'],
-        ['Ctrl + Enter', 'Save the form you are typing in'],
-        ['Alt + Q', 'Jump to quick entry (account registers)'],
-        ['g then h / s / p / b / i / j / r / a / c / v', 'Go to home, sales, purchases, banking, inventory, journal, reports, accounts, customers, vendors'],
-        ['n then i / r / p / e / b / j / c / v / t', 'New invoice, sales receipt, payment, estimate, bill, journal entry, customer, vendor, product'],
-    ];
-
     let pending = null;
     let pendingTimer = 0;
     const isTyping = el => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
+    // On a Mac, ⌘ and ⌥ take the place of Ctrl and Alt in the lists of keys (<kbd data-key>); the handlers here and in
+    // the other scripts take either.
+    const onMac = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+    const macKeys = root => {
+        if (!onMac || !root) return;
+        for (const kbd of root.querySelectorAll('kbd[data-key="Ctrl"]')) { kbd.textContent = '⌘'; kbd.title = 'Command'; }
+        for (const kbd of root.querySelectorAll('kbd[data-key="Alt"]')) { kbd.textContent = '⌥'; kbd.title = 'Option'; }
+    };
+
+    // The ? dialog shows the list from the shortcuts page (KeyboardShortcuts.razor), so there's one list to keep.
+    let helpLoaded = false;
+    const loadHelp = async body => {
+        try {
+            const response = await fetch('/shortcuts', { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const list = response.ok ? page.getElementById('shortcut-list') : null;
+            if (!list) throw new Error('no list');
+            list.removeAttribute('id');
+            for (const heading of list.querySelectorAll('h2')) heading.outerHTML = `<h3>${heading.innerHTML}</h3>`;
+            for (const labelled of list.querySelectorAll('[aria-labelledby]')) labelled.removeAttribute('aria-labelledby');
+            body.replaceChildren(document.importNode(list, true));
+            macKeys(body);
+            helpLoaded = true;
+        } catch {
+            body.textContent = '';
+        }
+    };
     const toggleHelp = () => {
         let dialog = document.getElementById('shortcut-help');
         if (!dialog) {
             dialog = document.createElement('dialog');
             dialog.id = 'shortcut-help';
-            dialog.setAttribute('aria-label', 'Keyboard shortcuts');
-            const rows = help.map(([keys, what]) => `<tr><td><kbd>${keys}</kbd></td><td>${what}</td></tr>`).join('');
-            dialog.innerHTML = `<h2>Keyboard shortcuts</h2><table class="data">${rows}</table>`
-                + `<p><a href="/help">Open the user guide</a></p><form method="dialog"><button>Close</button></form>`;
+            dialog.setAttribute('aria-labelledby', 'shortcut-help-title');
+            dialog.innerHTML = '<h2 id="shortcut-help-title">Keyboard shortcuts</h2><div class="shortcut-help-body"><p class="muted">Loading…</p></div>'
+                + '<p><a href="/shortcuts">See all shortcuts</a> · <a href="/help">Open the user guide</a></p><form method="dialog"><button>Close</button></form>';
             document.body.appendChild(dialog);
         }
-        if (dialog.open) dialog.close(); else dialog.showModal();
+        if (dialog.open) { dialog.close(); return; }
+        if (!helpLoaded) loadHelp(dialog.querySelector('.shortcut-help-body'));
+        dialog.showModal();
     };
+
+    // A page's own Print button (the shortcuts page).
+    document.addEventListener('click', e => {
+        if (e.target instanceof Element && e.target.closest('[data-print-page]')) window.print();
+    });
 
     // A second submit of a form already on its way (a double click on a slow connection) would enter the document twice.
     // Only full-page posts: interactive forms have no method="post" and guard themselves, and print forms stay on the page.
@@ -324,7 +347,9 @@ window.obDrafts = {
     applyTheme();
     showChosen();
     reachScrolling();
+    macKeys(document);
     if (window.Blazor && typeof window.Blazor.addEventListener === 'function') {
+        window.Blazor.addEventListener('enhancedload', () => macKeys(document));
         window.Blazor.addEventListener('enhancedload', applyTheme);
         window.Blazor.addEventListener('enhancedload', showChosen);
         window.Blazor.addEventListener('enhancedload', reachScrolling);

@@ -245,6 +245,9 @@
   <data name="Account for {0}" xml:space="preserve">
     <value>Account for {0}</value>
   </data>
+  <data name="Account registers" xml:space="preserve">
+    <value>Account registers</value>
+  </data>
   <data name="Account SID" xml:space="preserve">
     <value>Account SID</value>
   </data>
@@ -563,6 +566,9 @@
   <data name="any device, from anywhere OpenBook can be reached" xml:space="preserve">
     <value>any device, from anywhere OpenBook can be reached</value>
   </data>
+  <data name="Anywhere" xml:space="preserve">
+    <value>Anywhere</value>
+  </data>
   <data name="API keys" xml:space="preserve">
     <value>API keys</value>
   </data>
@@ -836,6 +842,9 @@
   <data name="Bills waiting for approval" xml:space="preserve">
     <value>Bills waiting for approval</value>
   </data>
+  <data name="Bold" xml:space="preserve">
+    <value>Bold</value>
+  </data>
   <data name="Books" xml:space="preserve">
     <value>Books</value>
   </data>
@@ -1097,6 +1106,9 @@
   <data name="Choose an account for each code below before posting." xml:space="preserve">
     <value>Choose an account for each code below before posting.</value>
   </data>
+  <data name="Choose the highlighted match" xml:space="preserve">
+    <value>Choose the highlighted match</value>
+  </data>
   <data name="Choose the item each charge is invoiced with first." xml:space="preserve">
     <value>Choose the item each charge is invoiced with first.</value>
   </data>
@@ -1123,6 +1135,9 @@
   </data>
   <data name="Choose…" xml:space="preserve">
     <value>Choose…</value>
+  </data>
+  <data name="Choosing a customer, item or account" xml:space="preserve">
+    <value>Choosing a customer, item or account</value>
   </data>
   <data name="City" xml:space="preserve">
     <value>City</value>
@@ -1166,8 +1181,14 @@
   <data name="Clients" xml:space="preserve">
     <value>Clients</value>
   </data>
+  <data name="Close an open menu or a full-screen preview" xml:space="preserve">
+    <value>Close an open menu or a full-screen preview</value>
+  </data>
   <data name="Close the books" xml:space="preserve">
     <value>Close the books</value>
+  </data>
+  <data name="Close the list" xml:space="preserve">
+    <value>Close the list</value>
   </data>
   <data name="Closed" xml:space="preserve">
     <value>Closed</value>
@@ -1340,6 +1361,9 @@
   <data name="Customer Center" xml:space="preserve">
     <value>Customer Center</value>
   </data>
+  <data name="Customer payment" xml:space="preserve">
+    <value>Customer payment</value>
+  </data>
   <data name="Customer price levels, quantity breaks, promotions and how prices round." xml:space="preserve">
     <value>Customer price levels, quantity breaks, promotions and how prices round.</value>
   </data>
@@ -1453,6 +1477,9 @@
   </data>
   <data name="Documents to check" xml:space="preserve">
     <value>Documents to check</value>
+  </data>
+  <data name="Does" xml:space="preserve">
+    <value>Does</value>
   </data>
   <data name="Done" xml:space="preserve">
     <value>Done</value>
@@ -1708,6 +1735,9 @@
   </data>
   <data name="Expense claims" xml:space="preserve">
     <value>Expense claims</value>
+  </data>
+  <data name="Expense or deposit (Banking)" xml:space="preserve">
+    <value>Expense or deposit (Banking)</value>
   </data>
   <data name="Export" xml:space="preserve">
     <value>Export</value>
@@ -1970,11 +2000,17 @@
   <data name="Go back" xml:space="preserve">
     <value>Go back</value>
   </data>
+  <data name="Go to" xml:space="preserve">
+    <value>Go to</value>
+  </data>
   <data name="Go to Home" xml:space="preserve">
     <value>Go to Home</value>
   </data>
   <data name="Go to Replenish" xml:space="preserve">
     <value>Go to Replenish</value>
+  </data>
+  <data name="Go to Sales" xml:space="preserve">
+    <value>Go to Sales</value>
   </data>
   <data name="Go to the home page" xml:space="preserve">
     <value>Go to the home page</value>
@@ -2027,8 +2063,14 @@
   <data name="Hide inactive" xml:space="preserve">
     <value>Hide inactive</value>
   </data>
+  <data name="Hide the keyboard card on the home page" xml:space="preserve">
+    <value>Hide the keyboard card on the home page</value>
+  </data>
   <data name="Hide the menu pictures" xml:space="preserve">
     <value>Hide the menu pictures</value>
+  </data>
+  <data name="Hide this card" xml:space="preserve">
+    <value>Hide this card</value>
   </data>
   <data name="History" xml:space="preserve">
     <value>History</value>
@@ -2129,8 +2171,14 @@
   <data name="Import unpaid invoices and bills" xml:space="preserve">
     <value>Import unpaid invoices and bills</value>
   </data>
+  <data name="In a box where you type to find a name." xml:space="preserve">
+    <value>In a box where you type to find a name.</value>
+  </data>
   <data name="in the books" xml:space="preserve">
     <value>in the books</value>
+  </data>
+  <data name="In the message box of an email." xml:space="preserve">
+    <value>In the message box of an email.</value>
   </data>
   <data name="Inactive" xml:space="preserve">
     <value>Inactive</value>
@@ -2216,6 +2264,9 @@
   <data name="It's right" xml:space="preserve">
     <value>It's right</value>
   </data>
+  <data name="Italic" xml:space="preserve">
+    <value>Italic</value>
+  </data>
   <data name="Item" xml:space="preserve">
     <value>Item</value>
   </data>
@@ -2270,6 +2321,12 @@
   <data name="Journal entry" xml:space="preserve">
     <value>Journal entry</value>
   </data>
+  <data name="Jump to search" xml:space="preserve">
+    <value>Jump to search</value>
+  </data>
+  <data name="Jump to the quick-entry row" xml:space="preserve">
+    <value>Jump to the quick-entry row</value>
+  </data>
   <data name="Keep a copy somewhere safe" xml:space="preserve">
     <value>Keep a copy somewhere safe</value>
   </data>
@@ -2284,6 +2341,12 @@
   </data>
   <data name="Key" xml:space="preserve">
     <value>Key</value>
+  </data>
+  <data name="Keyboard shortcuts" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="Keys" xml:space="preserve">
+    <value>Keys</value>
   </data>
   <data name="Keys that let other programs use OpenBook as you." xml:space="preserve">
     <value>Keys that let other programs use OpenBook as you.</value>
@@ -2350,6 +2413,9 @@
   </data>
   <data name="Leave blank when it all went into the carrier's usual account. Otherwise list every account it went into." xml:space="preserve">
     <value>Leave blank when it all went into the carrier's usual account. Otherwise list every account it went into.</value>
+  </data>
+  <data name="Leave the box; a name typed exactly is chosen" xml:space="preserve">
+    <value>Leave the box; a name typed exactly is chosen</value>
   </data>
   <data name="Left" xml:space="preserve">
     <value>Left</value>
@@ -2569,6 +2635,9 @@
   </data>
   <data name="Monthly amounts to compare the profit and loss against." xml:space="preserve">
     <value>Monthly amounts to compare the profit and loss against.</value>
+  </data>
+  <data name="More in the user guide" xml:space="preserve">
+    <value>More in the user guide</value>
   </data>
   <data name="More languages, and regions that write decimals with a comma, are on the way." xml:space="preserve">
     <value>More languages, and regions that write decimals with a comma, are on the way.</value>
@@ -3098,8 +3167,14 @@
   <data name="Open the guide" xml:space="preserve">
     <value>Open the guide</value>
   </data>
+  <data name="Open the list, then move through the matches" xml:space="preserve">
+    <value>Open the list, then move through the matches</value>
+  </data>
   <data name="Open the receipt" xml:space="preserve">
     <value>Open the receipt</value>
+  </data>
+  <data name="Open the user guide at the chapter for this page" xml:space="preserve">
+    <value>Open the user guide at the chapter for this page</value>
   </data>
   <data name="Open your authenticator app and add an account by scanning this code." xml:space="preserve">
     <value>Open your authenticator app and add an account by scanning this code.</value>
@@ -3151,6 +3226,9 @@
   </data>
   <data name="Optional. Used to match single sign-on and shown on invitations." xml:space="preserve">
     <value>Optional. Used to match single sign-on and shown on invitations.</value>
+  </data>
+  <data name="or" xml:space="preserve">
+    <value>or</value>
   </data>
   <data name="or import a list" xml:space="preserve">
     <value>or import a list</value>
@@ -3482,6 +3560,9 @@
   <data name="Posting" xml:space="preserve">
     <value>Posting</value>
   </data>
+  <data name="Press ? on any page to see this list. On a Mac, ⌘ (Command) takes the place of Ctrl and ⌥ (Option) of Alt." xml:space="preserve">
+    <value>Press ? on any page to see this list. On a Mac, ⌘ (Command) takes the place of Ctrl and ⌥ (Option) of Alt.</value>
+  </data>
   <data name="Preview" xml:space="preserve">
     <value>Preview</value>
   </data>
@@ -3497,6 +3578,9 @@
   <data name="Pricing" xml:space="preserve">
     <value>Pricing</value>
   </data>
+  <data name="Print" xml:space="preserve">
+    <value>Print</value>
+  </data>
   <data name="Print Checks" xml:space="preserve">
     <value>Print Checks</value>
   </data>
@@ -3511,6 +3595,9 @@
   </data>
   <data name="Printed as the payer's number on 1099s." xml:space="preserve">
     <value>Printed as the payer's number on 1099s.</value>
+  </data>
+  <data name="Product or service" xml:space="preserve">
+    <value>Product or service</value>
   </data>
   <data name="Products and services" xml:space="preserve">
     <value>Products and services</value>
@@ -4127,6 +4214,9 @@
   <data name="Save the deduction" xml:space="preserve">
     <value>Save the deduction</value>
   </data>
+  <data name="Save the form you're typing in" xml:space="preserve">
+    <value>Save the form you're typing in</value>
+  </data>
   <data name="Save the mapping" xml:space="preserve">
     <value>Save the mapping</value>
   </data>
@@ -4198,6 +4288,9 @@
   </data>
   <data name="Search…" xml:space="preserve">
     <value>Search…</value>
+  </data>
+  <data name="See all shortcuts" xml:space="preserve">
+    <value>See all shortcuts</value>
   </data>
   <data name="See the contents" xml:space="preserve">
     <value>See the contents</value>
@@ -4337,6 +4430,12 @@
   <data name="Show more" xml:space="preserve">
     <value>Show more</value>
   </data>
+  <data name="Show the keyboard card on the home page again" xml:space="preserve">
+    <value>Show the keyboard card on the home page again</value>
+  </data>
+  <data name="Show the keyboard shortcuts" xml:space="preserve">
+    <value>Show the keyboard shortcuts</value>
+  </data>
   <data name="Show the menu as a bar" xml:space="preserve">
     <value>Show the menu as a bar</value>
   </data>
@@ -4394,6 +4493,9 @@
   <data name="since {0}." xml:space="preserve">
     <value>since {0}.</value>
   </data>
+  <data name="Single keys work when you aren't typing in a box." xml:space="preserve">
+    <value>Single keys work when you aren't typing in a box.</value>
+  </data>
   <data name="Single sign-on" xml:space="preserve">
     <value>Single sign-on</value>
   </data>
@@ -4439,6 +4541,9 @@
   <data name="Standard (day-to-day work)" xml:space="preserve">
     <value>Standard (day-to-day work)</value>
   </data>
+  <data name="Start a new invoice" xml:space="preserve">
+    <value>Start a new invoice</value>
+  </data>
   <data name="Start again" xml:space="preserve">
     <value>Start again</value>
   </data>
@@ -4450,6 +4555,9 @@
   </data>
   <data name="Start from another year's list" xml:space="preserve">
     <value>Start from another year's list</value>
+  </data>
+  <data name="Start something new" xml:space="preserve">
+    <value>Start something new</value>
   </data>
   <data name="Start with your carrier" xml:space="preserve">
     <value>Start with your carrier</value>
@@ -4733,6 +4841,9 @@
   <data name="The fuel card's or toll account's own account, usually a credit card or other current liability." xml:space="preserve">
     <value>The fuel card's or toll account's own account, usually a credit card or other current liability.</value>
   </data>
+  <data name="The guide for this page" xml:space="preserve">
+    <value>The guide for this page</value>
+  </data>
   <data name="The guide isn't installed with this copy of OpenBook. You can read it online:" xml:space="preserve">
     <value>The guide isn't installed with this copy of OpenBook. You can read it online:</value>
   </data>
@@ -4829,8 +4940,8 @@
   <data name="The truck spent {0} hours at this load's stops beyond 2 free hours at each. Charge it here; charging it again replaces the detention charge." xml:space="preserve">
     <value>The truck spent {0} hours at this load's stops beyond 2 free hours at each. Charge it here; charging it again replaces the detention charge.</value>
   </data>
-  <data name="The user guide's chapter about this page" xml:space="preserve">
-    <value>The user guide's chapter about this page</value>
+  <data name="The user guide and the keyboard shortcuts" xml:space="preserve">
+    <value>The user guide and the keyboard shortcuts</value>
   </data>
   <data name="The usual one for what it's for" xml:space="preserve">
     <value>The usual one for what it's for</value>
@@ -4840,6 +4951,9 @@
   </data>
   <data name="The vendor's default category" xml:space="preserve">
     <value>The vendor's default category</value>
+  </data>
+  <data name="The whole user guide" xml:space="preserve">
+    <value>The whole user guide</value>
   </data>
   <data name="The wording of each email (invoices, statements, reminders and more), with a live preview in your design's look." xml:space="preserve">
     <value>The wording of each email (invoices, statements, reminders and more), with a live preview in your design's look.</value>
@@ -4873,6 +4987,9 @@
   </data>
   <data name="Theme" xml:space="preserve">
     <value>Theme</value>
+  </data>
+  <data name="then" xml:space="preserve">
+    <value>then</value>
   </data>
   <data name="There {0} h {1} min" xml:space="preserve">
     <value>There {0} h {1} min</value>
@@ -5507,6 +5624,9 @@
   <data name="With two-factor sign-in, signing in takes your password and a code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password, Authy and others), so a stolen password isn't enough." xml:space="preserve">
     <value>With two-factor sign-in, signing in takes your password and a code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password, Authy and others), so a stolen password isn't enough.</value>
   </data>
+  <data name="Work faster with the keyboard" xml:space="preserve">
+    <value>Work faster with the keyboard</value>
+  </data>
   <data name="Work laptop" xml:space="preserve">
     <value>Work laptop</value>
   </data>
@@ -5525,6 +5645,9 @@
   <data name="Write off" xml:space="preserve">
     <value>Write off</value>
   </data>
+  <data name="Writing an email" xml:space="preserve">
+    <value>Writing an email</value>
+  </data>
   <data name="Written off" xml:space="preserve">
     <value>Written off</value>
   </data>
@@ -5539,6 +5662,9 @@
   </data>
   <data name="Yes" xml:space="preserve">
     <value>Yes</value>
+  </data>
+  <data name="You can bring it back on the shortcuts page" xml:space="preserve">
+    <value>You can bring it back on the shortcuts page</value>
   </data>
   <data name="You can save it now and finish later; it can't be posted until the lines add up to the net paid and what's carried forward." xml:space="preserve">
     <value>You can save it now and finish later; it can't be posted until the lines add up to the net paid and what's carried forward.</value>

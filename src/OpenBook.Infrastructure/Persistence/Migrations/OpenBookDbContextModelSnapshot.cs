@@ -2347,6 +2347,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<bool>("HideIcons")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("HideShortcutsCard")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Menu")
                         .IsRequired()
                         .HasMaxLength(20)

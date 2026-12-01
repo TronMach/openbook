@@ -748,7 +748,7 @@ public sealed class AccessRulesTests
     {
         string[] withoutArea =
         [
-            "/", "/Error", "/access-denied", "/not-found", "/login", "/setup", "/search", "/account", "/invite", "/portal", "/pay", "/give", "/help",
+            "/", "/Error", "/access-denied", "/not-found", "/login", "/setup", "/search", "/account", "/invite", "/portal", "/pay", "/give", "/help", "/shortcuts",
             "/settings", // the index only; its subpages have areas
             "/settings/api-keys", "/settings/users", "/settings/sign-in", "/settings/permission-sets", "/settings/webhooks",
             "/settings/plugins", "/settings/system", "/settings/email", "/settings/online-payments", "/settings/document-reading", "/settings/plaid",

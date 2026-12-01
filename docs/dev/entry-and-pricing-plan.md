@@ -1,6 +1,6 @@
 # Entry, lists and pricing (L20, planned 2026-11-30)
 
-The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Nothing here is built yet. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
+The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1 (2026-11-30). Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
 L17–L19 are the wholesale edition (on its own branch), so this is L20.
 
@@ -8,7 +8,7 @@ L17–L19 are the wholesale edition (on its own branch), so this is L20.
 
 | Step | What | Size | Needs |
 |---|---|---|---|
-| E1 | Keyboard shortcuts page and home card | S | — |
+| E1 | Keyboard shortcuts page and home card (**done** 2026-11-30, `ui.md`) | S | — |
 | E2 | Line tax always shown, flip per line | S | — |
 | E3 | Line grids: a blank line always ready, arrow keys, line shortcuts | M | — |
 | E4 | Item custom fields on document entry | M | E3 |
@@ -21,7 +21,9 @@ L17–L19 are the wholesale edition (on its own branch), so this is L20.
 
 Total: about 30–50 M tokens. E1, E2, E6 and E7 don't depend on anything and can go in any order or alongside each other (different files).
 
-## E1 Keyboard shortcuts page (S)
+## E1 Keyboard shortcuts page (S) — done 2026-11-30
+
+Built as planned; the rules are in `ui.md` (Keyboard shortcuts page). The top bar's Help became a small menu (the guide for this page, the whole guide, keyboard shortcuts).
 
 - `/shortcuts`, linked from the top bar's Help, the `?` dialog ("See all shortcuts") and the home card. Groups: anywhere (`/`, `?`, `g` then `?`, `Ctrl + Enter`), go to (`g` + letter), new (`n` + letter), pickers (arrows, `Enter`, `Esc`), line grids (E3's keys, added as they're built), registers (`Alt + Q`), email composer (`Ctrl + B/I/K`, not listed anywhere today).
 - One list feeds the page and the `?` dialog (the dialog reads it from the page's data or a shared JSON rather than its own array in `shortcuts.js`). A test checks every key `shortcuts.js`, `searchselect.js`, `email.js` and the line grid handle is on the list.

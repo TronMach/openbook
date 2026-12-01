@@ -11,6 +11,7 @@
     <h1>@_company.Name</h1>
     <WorkflowHome F="_figures" User="HttpContext.User" Edition="_company.Edition" />
     <TodoList User="HttpContext.User" Company="_company" BesideWorkflow="true" />
+    @KeyboardCard
 }
 else if (_company is not null)
 {
@@ -30,6 +31,7 @@ else if (_company is not null)
     }
 
     <TodoList User="HttpContext.User" Company="_company" />
+    @KeyboardCard
 
     <details class="card company-facts">
         <summary>@L["Company"]</summary>
@@ -52,6 +54,28 @@ else if (_company is not null)
 
 @code {
     private OpenBook.Domain.Companies.Company? _company;
+    private bool _keyboardCard;
+
+    /// <summary>"Work faster with the keyboard": a few keys and a link to all of them, until the person puts it away.</summary>
+    private RenderFragment KeyboardCard => __builder =>
+    {
+        if (_keyboardCard)
+        {
+        <section class="card keyboard-card" aria-labelledby="keyboard-card-title">
+            <h2 id="keyboard-card-title">@L["Work faster with the keyboard"]</h2>
+            <OpenBook.Web.Components.Shortcuts.KeyboardShortcuts Featured="true" />
+            <div class="inline-actions">
+                <a href="/shortcuts">@L["See all shortcuts"]</a>
+                <form method="post" action="/account/shortcuts-card">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="card" value="hide" />
+                    <input type="hidden" name="returnUrl" value="/" />
+                    <button type="submit" class="link" title="@L["You can bring it back on the shortcuts page"]">@L["Hide this card"]</button>
+                </form>
+            </div>
+        </section>
+        }
+    };
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -62,7 +86,11 @@ else if (_company is not null)
     protected override async Task OnInitializedAsync()
     {
         _company = await Companies.GetCompanyAsync(HttpContext.RequestAborted);
-        if (_company is not null && (await Views.CurrentAsync(HttpContext.RequestAborted)).Mode == OpenBook.Domain.Companies.ViewMode.Simple)
+        if (_company is null)
+            return;
+        var view = await Views.CurrentAsync(HttpContext.RequestAborted);
+        _keyboardCard = view.ShortcutsCard;
+        if (view.Mode == OpenBook.Domain.Companies.ViewMode.Simple)
             _figures = await Workflow.FiguresAsync(CompanyTime.Today, HttpContext.RequestAborted);
     }
 }

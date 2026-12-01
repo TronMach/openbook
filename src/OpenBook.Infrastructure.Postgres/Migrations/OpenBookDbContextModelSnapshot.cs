@@ -2354,6 +2354,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<bool>("HideIcons")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("HideShortcutsCard")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Menu")
                         .IsRequired()
                         .HasMaxLength(20)

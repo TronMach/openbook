@@ -1,0 +1,154 @@
+@* Every keyboard shortcut, in one list: the /shortcuts page draws it, the ? dialog (shortcuts.js) reads it from that page,
+   and the home page's card shows the featured few. ShortcutListTests checks the scripts' keys are all here. *@
+
+@if (Featured)
+{
+    <ul class="shortcut-featured">
+        @foreach (var shortcut in Groups(L).SelectMany(g => g.Shortcuts).Where(s => s.Featured))
+        {
+            <li>@Keys(shortcut.Keys) <span>@shortcut.OnCard</span></li>
+        }
+    </ul>
+}
+else
+{
+    <div id="shortcut-list" class="shortcut-list">
+        @foreach (var group in Groups(L))
+        {
+            <section class="shortcut-group" aria-labelledby="keys-@group.Id">
+                <h2 id="keys-@group.Id">@group.Title</h2>
+                @if (group.Note is not null)
+                {
+                    <p class="muted">@group.Note</p>
+                }
+                <table class="data shortcuts-table">
+                    <thead>
+                        <tr><th scope="col">@L["Keys"]</th><th scope="col">@L["Does"]</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var shortcut in group.Shortcuts)
+                        {
+                            <tr><td>@Keys(shortcut.Keys)</td><td>@shortcut.What</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Only the featured shortcuts, as a short list (the home page's card).</summary>
+    [Parameter]
+    public bool Featured { get; set; }
+
+    /// <summary>Key names and how they're shown; any other key is a single character shown as it is.</summary>
+    public static readonly IReadOnlyDictionary<string, (string Shown, string? Spoken)> Names = new Dictionary<string, (string, string?)>
+    {
+        ["Ctrl"] = ("Ctrl", null),
+        ["Alt"] = ("Alt", null),
+        ["Shift"] = ("Shift", null),
+        ["Enter"] = ("Enter", null),
+        ["Esc"] = ("Esc", null),
+        ["Tab"] = ("Tab", null),
+        ["Delete"] = ("Delete", null),
+        ["Up"] = ("↑", "Up arrow"),
+        ["Down"] = ("↓", "Down arrow"),
+        ["Left"] = ("←", "Left arrow"),
+        ["Right"] = ("→", "Right arrow"),
+    };
+
+    /// <summary>The keys drawn as <c>kbd</c>s: Ctrl and Alt carry <c>data-key</c>, so shortcuts.js shows ⌘ and ⌥ on a Mac.</summary>
+    private RenderFragment Keys(string keys) => __builder =>
+    {
+        var alternatives = keys.Split('|');
+        for (var a = 0; a < alternatives.Length; a++)
+        {
+            if (a > 0)
+            {
+                <span class="key-joint">@L["or"]</span>
+            }
+            var steps = alternatives[a].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            for (var s = 0; s < steps.Length; s++)
+            {
+                if (s > 0)
+                {
+                    <span class="key-joint">@L["then"]</span>
+                }
+                var held = steps[s].Length > 1 ? steps[s].Split('+') : [steps[s]];
+                for (var h = 0; h < held.Length; h++)
+                {
+                    if (h > 0)
+                    {
+                        <span class="key-joint">+</span>
+                    }
+                    var key = held[h];
+                    if (Names.TryGetValue(key, out var name) && name.Spoken is { } spoken)
+                    {
+                        <kbd title="@spoken"><span aria-hidden="true">@name.Shown</span><span class="visually-hidden">@spoken</span></kbd>
+                    }
+                    else
+                    {
+                        <kbd data-key="@(key is "Ctrl" or "Alt" ? key : null)">@(Names.TryGetValue(key, out var plain) ? plain.Shown : key)</kbd>
+                    }
+                }
+            }
+        }
+    };
+
+    /// <summary>Every shortcut, by group, in the person's language.</summary>
+    public static IReadOnlyList<ShortcutGroup> Groups(IStringLocalizer L) =>
+    [
+        new("anywhere", L["Anywhere"], L["Single keys work when you aren't typing in a box."],
+        [
+            new("/", L["Jump to search"], L["Jump to search"]),
+            new("?", L["Show the keyboard shortcuts"], L["Show the keyboard shortcuts"]),
+            new("g ?", L["Open the user guide at the chapter for this page"]),
+            new("Ctrl+Enter", L["Save the form you're typing in"], L["Save the form you're typing in"]),
+            new("Esc", L["Close an open menu or a full-screen preview"]),
+        ], ["shortcuts.js", "forms.js"]),
+        new("go", L["Go to"], null,
+        [
+            new("g h", L["Home"]),
+            new("g s", L["Sales"], L["Go to Sales"]),
+            new("g p", L["Purchases"]),
+            new("g b", L["Banking"]),
+            new("g i", L["Inventory"]),
+            new("g j", L["Journal"]),
+            new("g r", L["Reports"]),
+            new("g a", L["Chart of Accounts"]),
+            new("g c", L["Customers"]),
+            new("g v", L["Vendors"]),
+        ], ["shortcuts.js"]),
+        new("new", L["Start something new"], null,
+        [
+            new("n i", L["Invoice"], L["Start a new invoice"]),
+            new("n r", L["Sales receipt"]),
+            new("n p", L["Customer payment"]),
+            new("n e", L["Estimate"]),
+            new("n b", L["Bill"]),
+            new("n x", L["Expense or deposit (Banking)"]),
+            new("n j", L["Journal entry"]),
+            new("n c", L["Customer"]),
+            new("n v", L["Vendor"]),
+            new("n t", L["Product or service"]),
+        ], ["shortcuts.js"]),
+        new("pickers", L["Choosing a customer, item or account"], L["In a box where you type to find a name."],
+        [
+            new("Down|Up", L["Open the list, then move through the matches"]),
+            new("Enter", L["Choose the highlighted match"]),
+            new("Esc", L["Close the list"]),
+            new("Tab", L["Leave the box; a name typed exactly is chosen"]),
+        ], ["searchselect.js"]),
+        new("registers", L["Account registers"], null,
+        [
+            new("Alt+Q", L["Jump to the quick-entry row"]),
+        ], ["shortcuts.js"]),
+        new("email", L["Writing an email"], L["In the message box of an email."],
+        [
+            new("Ctrl+B", L["Bold"]),
+            new("Ctrl+I", L["Italic"]),
+            new("Ctrl+K", L["Link"]),
+        ], ["email.js"]),
+    ];
+}

@@ -1,0 +1,38 @@
+@page "/shortcuts"
+@using OpenBook.Web.Components.Shortcuts
+@inject ViewModeService Views
+
+<PageTitle>@L["Keyboard shortcuts"] · OpenBook</PageTitle>
+
+<div class="shortcuts-page">
+    <div class="toolbar">
+        <h1>@L["Keyboard shortcuts"]</h1>
+        <button type="button" class="secondary" data-print-page>@L["Print"]</button>
+    </div>
+    <p class="muted">@L["Press ? on any page to see this list. On a Mac, ⌘ (Command) takes the place of Ctrl and ⌥ (Option) of Alt."] <HelpLink Chapter="02-finding-your-way" Section="keyboard-shortcuts" Text="@L["More in the user guide"]" /></p>
+
+    <KeyboardShortcuts />
+
+    @if (_state is not null)
+    {
+        <form method="post" action="/account/shortcuts-card" class="no-print">
+            <AntiforgeryToken />
+            <input type="hidden" name="card" value="@(_state.ShortcutsCard ? "hide" : "show")" />
+            <input type="hidden" name="returnUrl" value="/shortcuts" />
+            @if (_state.ShortcutsCard)
+            {
+                <button type="submit" class="link">@L["Hide the keyboard card on the home page"]</button>
+            }
+            else
+            {
+                <button type="submit" class="link">@L["Show the keyboard card on the home page again"]</button>
+            }
+        </form>
+    }
+</div>
+
+@code {
+    private ViewState? _state;
+
+    protected override async Task OnInitializedAsync() => _state = await Views.CurrentAsync();
+}
