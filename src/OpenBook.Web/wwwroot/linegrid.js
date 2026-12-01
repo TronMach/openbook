@@ -29,10 +29,16 @@
         return true;
     };
 
-    // After the server redraws: tries for a second, until the wanted box is there.
-    const whenDrawn = (find, then) => {
+    // After the server redraws: tries for a second, until the wanted box is there. On a slow connection the redraw can
+    // come after the person has gone on to another box: the focus moves only if it's still where the key was pressed
+    // (or nowhere, its box having been removed), never pulled away from where they went since. The item panel takes
+    // the focus itself, so it waits with anywhere: true.
+    const whenDrawn = (find, then, anywhere = false) => {
+        const from = document.activeElement;
+        const unmoved = () => anywhere || document.activeElement === from || !document.activeElement || document.activeElement === document.body;
         let tries = 0;
         const attempt = () => {
+            if (!unmoved()) return;
             const found = find();
             if (found) then(found);
             else if (++tries < 40) setTimeout(attempt, 25);
@@ -92,7 +98,7 @@
                         clearInterval(back);
                         if (box.isConnected && (document.activeElement === document.body || !document.activeElement)) box.focus();
                     }, 100);
-                });
+                }, true);
             }
             return;
         }
