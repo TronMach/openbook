@@ -1,6 +1,6 @@
 # Entry, lists and pricing (L20, planned 2026-11-30)
 
-The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1, E2 (2026-11-30). Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
+The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1, E2, E3 (2026-11-30). Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
 L17–L19 are the wholesale edition (on its own branch), so this is L20.
 
@@ -10,7 +10,7 @@ L17–L19 are the wholesale edition (on its own branch), so this is L20.
 |---|---|---|---|
 | E1 | Keyboard shortcuts page and home card (**done** 2026-11-30, `ui.md`) | S | — |
 | E2 | Line tax always shown, flip per line (**done** 2026-11-30, `sales-tax.md`) | S | — |
-| E3 | Line grids: a blank line always ready, arrow keys, line shortcuts | M | — |
+| E3 | Line grids: a blank line always ready, arrow keys, line shortcuts (**done** 2026-11-30, `ui.md`) | M | — |
 | E4 | Item custom fields on document entry | M | E3 |
 | E5 | Edit an item in a pop-up from the document | M | E3 |
 | E6 | Saved drafts on the server | L | — |
@@ -42,7 +42,9 @@ Today `SalesLinesEditor` shows the Tax tick box only once a tax code is chosen, 
 - A tick box in the column heading sets every line.
 - Applies to every form using `SalesLinesEditor` (invoices, receipts, estimates, credit memos, sales orders, recurring and batch invoices).
 
-## E3 Line grids (M)
+## E3 Line grids (M) — done 2026-11-30
+
+Built as planned; the rules are in `ui.md` (Line grids). Decided while building: in a picker, `Alt + Down` opens the list (as planned) rather than moving the line, so a line is moved down from any other box; `Ctrl + E` waits for E5. Not changed: bank spends and receives and carrier settlements keep "Add line" (FormFlowTests' settlement test still clicks it); they can become grids later with `LineGrid`, `LineActions` and `DecimalBox`.
 
 `SalesLinesEditor`, `BillLinesEditor`, `JournalLinesEditor` (and purchase order lines, if they don't use one of these).
 
@@ -129,7 +131,7 @@ Per item price levels (`PriceLevelKind.PerItem`) already store only the items gi
 
 ## Assumed, to confirm when built
 
-- Left and Right move between boxes only at the edge of the text; "Add line" goes.
+- Left and Right move between boxes only at the edge of the text; "Add line" goes (built this way in E3).
 - 100 rows a page; "Show more" lists move to the pager.
 - Drafts flagged after 30 days; discarded ones kept 7 days.
 - Chains of at most three lists.

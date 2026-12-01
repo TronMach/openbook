@@ -82,6 +82,20 @@ The main ones:
 | `n` then a letter | **New**: `i` invoice, `r` sales receipt, `p` payment, `e` estimate, `b` bill, `x` an expense or deposit (Banking), `j` journal entry, `c` customer, `v` vendor, `t` product or service |
 | `Ctrl` + `B` / `I` / `K` | Bold, italic or a link, while writing an email's message |
 
+On the lines of invoices, sales receipts, estimates, orders, credit memos, bills, vendor credits, purchase orders and journal entries:
+
+| Keys | Does |
+| --- | --- |
+| `↑` / `↓` | The same box a line up or down |
+| `←` / `→` | The box before or after, once the cursor is at the edge of the text |
+| `Enter` | In a product, item, category or account box: choose the highlighted match and go on to the quantity or amount |
+| `Alt` + `↓` | Open the product or account list (typing opens it too) |
+| `Ctrl` + `Delete` | Remove the line |
+| `Alt` + `↑` / `↓` | Move the line up or down |
+| `Ctrl` + `D` | Copy the line under it |
+
+A blank line always waits at the end of those lines and isn't saved.
+
 Single-key shortcuts are ignored while you're typing in a field, so they never get in the way of data entry.
 
 The home page has a **Work faster with the keyboard** card with five of them. **Hide this card** puts it away for you (not for anyone else); **Show the keyboard card on the home page again**, at the bottom of the shortcuts page, brings it back.

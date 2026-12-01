@@ -25,6 +25,11 @@ public sealed class BillLineModel
     /// <summary>When correcting a saved bill: the number of the line this one continues (null for a new line).</summary>
     public int? OriginalLine { get; set; }
 
+    /// <summary>Nothing typed or chosen: the line grid's blank line waiting at the end.</summary>
+    public static bool IsBlank(BillLineModel line) =>
+        line is { AccountId: null, ItemId: null, Quantity: null, ClassId: null } && (line.Amount ?? 0m) == 0m
+        && string.IsNullOrWhiteSpace(line.Description) && string.IsNullOrWhiteSpace(line.Lots);
+
     /// <summary>Whether the line goes into <see cref="Drafts"/> (blank lines are left out).</summary>
     public static bool IsFilledLine(BillLineModel line) => line?.IsFilled ?? false;
 

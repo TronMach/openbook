@@ -110,7 +110,7 @@ else
         new("go", L["Go to"], null,
         [
             new("g h", L["Home"]),
-            new("g s", L["Sales"], L["Go to Sales"]),
+            new("g s", L["Sales"]),
             new("g p", L["Purchases"]),
             new("g b", L["Banking"]),
             new("g i", L["Inventory"]),
@@ -140,6 +140,16 @@ else
             new("Esc", L["Close the list"]),
             new("Tab", L["Leave the box; a name typed exactly is chosen"]),
         ], ["searchselect.js"]),
+        new("lines", L["Lines of invoices, bills and journal entries"], L["A blank line always waits at the end: choosing a product or account on it adds the next one."],
+        [
+            new("Up|Down", L["The same box a line up or down"], L["Move between lines"]),
+            new("Left|Right", L["The box before or after, once the cursor is at the edge of the text"]),
+            new("Enter", L["In the product or account box: choose the highlighted match and go on to the quantity or amount"]),
+            new("Alt+Down", L["Open the product or account list"]),
+            new("Ctrl+Delete", L["Remove the line"]),
+            new("Alt+Up|Alt+Down", L["Move the line up or down"]),
+            new("Ctrl+D", L["Copy the line under it"]),
+        ], ["linegrid.js"]),
         new("registers", L["Account registers"], null,
         [
             new("Alt+Q", L["Jump to the quick-entry row"]),

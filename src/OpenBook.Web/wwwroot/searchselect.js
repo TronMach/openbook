@@ -1,5 +1,6 @@
 // Keyboard for SearchSelect pickers: arrows move through the matches, Enter chooses, Esc closes, and focusing a
-// picker selects its text so typing replaces it. Blazor renders the list and does the filtering; this only moves the
+// picker selects its text so typing replaces it. In a line grid (table.entry) Down opens the list only with Alt, and a
+// choice made with Enter sends "ob-picked" so linegrid.js moves on to the line's quantity. Blazor renders the list and does the filtering; this only moves the
 // highlight and "clicks" (mousedown) the highlighted choice.
 (() => {
     const options = list => [...list.querySelectorAll('[role="option"]')];
@@ -22,6 +23,8 @@
         const open = input.getAttribute('aria-expanded') === 'true' && list;
 
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            // In a line grid (linegrid.js) a closed list leaves Up and Down to move between lines: Alt + Down opens it.
+            if (!open && input.closest('table.entry') && !(e.altKey && e.key === 'ArrowDown')) return;
             e.preventDefault();
             if (open) move(input, list, e.key === 'ArrowDown' ? 1 : -1);
             else input.click();
@@ -31,6 +34,8 @@
                 e.preventDefault();
                 e.stopPropagation();
                 active.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+                // "+ Add" opens a small form instead; the focus stays there.
+                if (!active.classList.contains('search-add')) input.dispatchEvent(new CustomEvent('ob-picked', { bubbles: true }));
             }
         } else if (e.key === 'Escape' && open) {
             e.preventDefault();

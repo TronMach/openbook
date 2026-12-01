@@ -1,0 +1,28 @@
+@* The last cell of a line grid's row: the remove button (not on the blank line waiting at the end) and the buttons
+   linegrid.js presses for Alt + Up / Down (move) and Ctrl + D (copy). Those are hidden: the keys are the way to them. *@
+
+@if (!Waiting)
+{
+    <button type="button" class="remove" title="@L["Remove line (Ctrl + Delete)"]" aria-label="@L["Remove line"]" data-line-action="remove" @onclick="OnRemove">×</button>
+    <button type="button" hidden aria-label="@L["Move line up"]" data-line-action="up" @onclick="OnUp"></button>
+    <button type="button" hidden aria-label="@L["Move line down"]" data-line-action="down" @onclick="OnDown"></button>
+    <button type="button" hidden aria-label="@L["Copy line"]" data-line-action="copy" @onclick="OnCopy"></button>
+}
+
+@code {
+    /// <summary>The blank line at the end: nothing to remove, move or copy.</summary>
+    [Parameter]
+    public bool Waiting { get; set; }
+
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
+
+    [Parameter]
+    public EventCallback OnUp { get; set; }
+
+    [Parameter]
+    public EventCallback OnDown { get; set; }
+
+    [Parameter]
+    public EventCallback OnCopy { get; set; }
+}

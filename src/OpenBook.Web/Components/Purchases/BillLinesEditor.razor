@@ -1,4 +1,5 @@
-@* Category lines for bills, vendor credits and recurring bills (plus inventory item lines on bills, when Items is given). The parent owns the list and checks it with BillLineModel. *@
+@* Category lines for bills, vendor credits and recurring bills (plus inventory item lines on bills, when Items is given). The parent owns the list and checks it with BillLineModel.
+   A line grid (L20 E3): a blank line always waits at the end (left out when saved), and linegrid.js moves between boxes with the arrows. *@
 
 <div class="table-wrap">
     <table class="data entry">
@@ -24,12 +25,12 @@
                     @if (Items.Count > 0)
                     {
                         <td>
-                            <SearchSelect Options="ItemOptions" @bind-Value="line.ItemId" @bind-Value:after="() => ItemChangedAsync(line)" EmptyText="(none)" Placeholder="Find an item…" AriaLabel="Inventory item" />
+                            <SearchSelect Options="ItemOptions" @bind-Value="line.ItemId" @bind-Value:after="() => ItemChangedAsync(line)" EmptyText="(none)" Placeholder="Find an item…" AriaLabel="Inventory item" OpenOnFocus="false" />
                         </td>
                         <td>
                             @if (line.ItemId is not null)
                             {
-                                <input class="quantity" type="number" step="any" min="0" aria-label="Quantity" @bind="line.Quantity" @bind:after="() => QuantityChangedAsync(line)" />
+                                <DecimalBox Class="quantity" AriaLabel="Quantity" @bind-Value="line.Quantity" After="() => QuantityChangedAsync(line)" data-after-pick />
                             }
                         </td>
                     }
@@ -40,27 +41,25 @@
                         }
                         else
                         {
-                        <SearchSelect Options="CategoryOptions" @bind-Value="line.AccountId" @bind-Value:after="Changed.InvokeAsync" Placeholder="Find a category…" AriaLabel="Category" />
+                        <SearchSelect Options="CategoryOptions" @bind-Value="line.AccountId" @bind-Value:after="EditedAsync" Placeholder="Find a category…" AriaLabel="Category" OpenOnFocus="false" />
                         }
                     </td>
                     <td>
-                        <input @bind="line.Description" aria-label="Description" />
+                        <input @bind="line.Description" @bind:after="EditedAsync" aria-label="Description" />
                         @if (line.ItemId is { } tracked && Items.FirstOrDefault(i => i.Id == tracked)?.Tracking is { } tracking and not ItemTracking.None)
                         {
                             <input class="lots" @bind="line.Lots" aria-label="@(tracking == ItemTracking.Serial ? "Serial numbers" : "Lots")"
                                    placeholder="@(tracking == ItemTracking.Serial ? "Serial numbers received, e.g. SN1, SN2" : "Lots received, e.g. A-1 x 3; B-2 x 2")" />
                         }
                     </td>
-                    <td><input class="amount" type="number" step="0.01" aria-label="Amount" @bind="line.Amount" @bind:after="Changed.InvokeAsync" /></td>
+                    <td><DecimalBox AriaLabel="Amount" @bind-Value="line.Amount" After="EditedAsync" data-after-pick /></td>
                     @if (Classes is not null)
                     {
-                        <td><ClassSelect Classes="Classes" Value="line.ClassId" ValueChanged="v => line.ClassId = v" /></td>
+                        <td><ClassSelect Classes="Classes" Value="line.ClassId" ValueChanged="v => { line.ClassId = v; return EditedAsync(); }" /></td>
                     }
                     <td>
-                        @if (Lines.Count > 1)
-                        {
-                            <button type="button" class="remove" title="Remove line" aria-label="Remove line" @onclick="() => RemoveAsync(line)">×</button>
-                        }
+                        <LineActions Waiting="LineGrid.IsWaiting(Lines, line, BillLineModel.IsBlank)" OnRemove="() => RemoveAsync(line)"
+                                     OnUp="() => MoveAsync(line, -1)" OnDown="() => MoveAsync(line, 1)" OnCopy="() => CopyAsync(line)" />
                     </td>
                 </tr>
             }
@@ -72,7 +71,7 @@
                     <td></td>
                     <td></td>
                 }
-                <td><button type="button" class="secondary" @onclick="AddAsync">Add line</button></td>
+                <td></td>
                 <td class="num">Total</td>
                 <td class="num">@Labels.Amount(BillLineModel.Total(Lines))</td>
                 <td colspan="@(Classes is null ? 1 : 2)"></td>
@@ -132,6 +131,27 @@
     [Parameter]
     public EventCallback Changed { get; set; }
 
+    protected override void OnParametersSet() => LineGrid.EnsureBlank(Lines, BillLineModel.IsBlank, () => new BillLineModel());
+
+    /// <summary>After any edit: a blank line waits at the end again.</summary>
+    private Task EditedAsync()
+    {
+        LineGrid.EnsureBlank(Lines, BillLineModel.IsBlank, () => new BillLineModel());
+        return Changed.InvokeAsync();
+    }
+
+    private Task MoveAsync(BillLineModel line, int step) => LineGrid.Move(Lines, line, step, BillLineModel.IsBlank) ? Changed.InvokeAsync() : Task.CompletedTask;
+
+    private Task CopyAsync(BillLineModel line)
+    {
+        // Lots and serial numbers aren't copied: the same ones can't be received twice.
+        LineGrid.Duplicate(Lines, line, BillLineModel.IsBlank, l => new BillLineModel
+        {
+            AccountId = l.AccountId, ItemId = l.ItemId, Quantity = l.Quantity, Amount = l.Amount, Description = l.Description, ClassId = l.ClassId,
+        });
+        return EditedAsync();
+    }
+
     /// <summary>A newly chosen item fills in its name, one unit and its purchase cost.</summary>
     private Task ItemChangedAsync(BillLineModel line)
     {
@@ -147,25 +167,19 @@
             line.Quantity = null;
         }
 
-        return Changed.InvokeAsync();
+        return EditedAsync();
     }
 
     private Task QuantityChangedAsync(BillLineModel line)
     {
         if (line.ItemId is { } id && Items.FirstOrDefault(i => i.Id == id) is { PurchaseCost: > 0m } item && line.Quantity is { } q)
             line.Amount = decimal.Round(q * item.PurchaseCost, 2, MidpointRounding.AwayFromZero);
-        return Changed.InvokeAsync();
-    }
-
-    private Task AddAsync()
-    {
-        Lines.Add(new BillLineModel());
-        return Changed.InvokeAsync();
+        return EditedAsync();
     }
 
     private Task RemoveAsync(BillLineModel line)
     {
         Lines.Remove(line);
-        return Changed.InvokeAsync();
+        return EditedAsync();
     }
 }

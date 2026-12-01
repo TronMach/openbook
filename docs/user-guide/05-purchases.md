@@ -37,6 +37,8 @@ When a vendor asks for their data to be erased, an admin can use **Erase persona
 2. Enter the vendor's **bill no.** (their invoice number; OpenBook won't let you enter the same number twice for one vendor) and the **bill date**.
 3. Add a line per category: the **account** the cost belongs to (Office Supplies, Rent, Cost of Goods Sold…), a description and the amount. A negative amount is a credit on the bill.
 4. For stock you buy, add **item lines** instead: the inventory item and quantity. They add to stock on hand at the line's cost.
+
+   A blank line always waits at the end, and an invoice's line keys work here too: `Enter` in the category or item box chooses and goes on to the amount or quantity, the arrows move between lines and boxes, `Ctrl` + `D` copies a line, `Alt` + `↑`/`↓` moves it and `Ctrl` + `Delete` removes it ([Keyboard shortcuts](02-finding-your-way.md#keyboard-shortcuts)).
 5. **Save bill**.
 
 If the vendor has a bill for the same amount within two weeks of the date, OpenBook shows it before saving, in case it's the same bill entered twice. Open it to check; **Save anyway** if it's a different one.

@@ -521,6 +521,75 @@ public sealed class FormFlowTests(BrowserApp app)
         await page.AssertCleanAsync();
     }
 
+    [BrowserFact]
+    public async Task An_invoice_is_entered_by_keyboard_alone()
+    {
+        // L20 E3: the line grid's keys, from the first line to the saved invoice.
+        var tag = Tag();
+        var income = await NewAccount($"Keyed sales {tag}", AccountType.Income);
+        var customer = await app.InScope(sp => sp.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails($"Keyboard Co {tag}")));
+        var apples = await app.InScope(sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemDetails($"Apples {tag}", ItemType.Service, income.Id, 2m)));
+        var pears = await app.InScope(sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemDetails($"Pears {tag}", ItemType.Service, income.Id, 5m)));
+
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync($"/sales/invoices/new?customer={customer.Id}");
+        var products = p.Locator("input[aria-label='Product or service']");
+        var quantities = p.Locator("input[aria-label='Quantity']");
+        var expect = new LocatorAssertionsToBeFocusedOptions { Timeout = Slow };
+
+        // Enter in the product picker chooses and goes on to the quantity; choosing on the last line adds a blank one.
+        await OpenPickerAsync(p, products.Nth(0));
+        await products.Nth(0).PressSequentiallyAsync($"apples {tag}");
+        await Assertions.Expect(p.Locator($"#{await products.Nth(0).GetAttributeAsync("aria-controls")} .search-option.active")).ToContainTextAsync($"Apples {tag}", new() { Timeout = Slow });
+        await p.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(quantities.Nth(0)).ToBeFocusedAsync(expect);
+        await Assertions.Expect(products).ToHaveCountAsync(2, new() { Timeout = Slow });
+        await p.Keyboard.TypeAsync("3");
+
+        // Down: the same column a line below. The arrows don't change the number.
+        await p.Keyboard.PressAsync("ArrowDown");
+        await Assertions.Expect(quantities.Nth(1)).ToBeFocusedAsync(expect);
+        await Assertions.Expect(quantities.Nth(0)).ToHaveValueAsync("3", new() { Timeout = Slow });
+
+        // Left from an empty box: the description, then the product picker, whose list stays closed.
+        await p.Keyboard.PressAsync("ArrowLeft");
+        await Assertions.Expect(p.Locator("input[aria-label='Description']").Nth(1)).ToBeFocusedAsync(expect);
+        await p.Keyboard.PressAsync("ArrowLeft");
+        await Assertions.Expect(products.Nth(1)).ToBeFocusedAsync(expect);
+        await Assertions.Expect(products.Nth(1)).ToHaveAttributeAsync("aria-expanded", "false");
+
+        // Typing opens the list.
+        await p.Keyboard.TypeAsync($"pears {tag}");
+        await Assertions.Expect(p.Locator($"#{await products.Nth(1).GetAttributeAsync("aria-controls")} .search-option.active")).ToContainTextAsync($"Pears {tag}", new() { Timeout = Slow });
+        await p.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(quantities.Nth(1)).ToBeFocusedAsync(expect);
+        await p.Keyboard.TypeAsync("2");
+
+        // Ctrl + D copies the line under it; Ctrl + Delete takes the copy away again.
+        await p.Keyboard.PressAsync("Control+d");
+        await Assertions.Expect(products).ToHaveCountAsync(4, new() { Timeout = Slow });
+        await Assertions.Expect(products.Nth(2)).ToHaveValueAsync($"Pears {tag}", new() { Timeout = Slow });
+        await Assertions.Expect(quantities.Nth(2)).ToBeFocusedAsync(expect);
+        await p.Keyboard.PressAsync("Control+Delete");
+        await Assertions.Expect(products).ToHaveCountAsync(3, new() { Timeout = Slow });
+
+        // Alt + Up moves the pears above the apples.
+        await quantities.Nth(1).FocusAsync();
+        await p.Keyboard.PressAsync("Alt+ArrowUp");
+        await Assertions.Expect(products.Nth(0)).ToHaveValueAsync($"Pears {tag}", new() { Timeout = Slow });
+        await Assertions.Expect(quantities.Nth(0)).ToBeFocusedAsync(expect);
+
+        // Ctrl + Enter saves; the blank line isn't saved.
+        await p.Keyboard.PressAsync("Control+Enter");
+        await p.WaitForURLAsync(new Regex("/sales/invoices/[0-9a-f-]{36}$"), new() { Timeout = Slow });
+        var id = Guid.Parse(p.Url[^36..]);
+        var invoice = await Db(db => db.Invoices.AsNoTracking().SingleAsync(i => i.Id == id));
+        Assert.Equal([(pears.Id, 2m), (apples.Id, 3m)], invoice.Lines.OrderBy(l => l.LineNumber).Select(l => (l.ItemId!.Value, l.Quantity)));
+        Assert.Equal(16m, invoice.Total);
+        await page.AssertCleanAsync();
+    }
+
     /// <summary>Types into a box until the button it unlocks is enabled: the first typing may come before the circuit is up.</summary>
     private static async Task FillUntilAsync(ILocator input, string value, ILocator unlocks)
     {

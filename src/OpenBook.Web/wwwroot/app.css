@@ -902,3 +902,6 @@ main.page:focus { outline: none; }
 table.entry .tax-col { text-align: center; }
 table.entry .tax-all { display: inline-flex; gap: 0.3rem; align-items: center; margin: 0; font-weight: inherit; white-space: nowrap; }
 table.entry .tax-note { font-size: 0.75rem; white-space: nowrap; margin-top: 0.15rem; }
+
+/* Line grids (L20 E3): the buttons linegrid.js presses for Alt + Up / Down and Ctrl + D stay out of sight. */
+table.entry [data-line-action][hidden] { display: none; }

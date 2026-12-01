@@ -161,6 +161,9 @@
   <data name="A balance left for next week: with a minus when you owe the carrier." xml:space="preserve">
     <value>A balance left for next week: with a minus when you owe the carrier.</value>
   </data>
+  <data name="A blank line always waits at the end: choosing a product or account on it adds the next one." xml:space="preserve">
+    <value>A blank line always waits at the end: choosing a product or account on it adds the next one.</value>
+  </data>
   <data name="A carrier pays us by settlement statement" xml:space="preserve">
     <value>A carrier pays us by settlement statement</value>
   </data>
@@ -1274,6 +1277,12 @@
   <data name="Copy from" xml:space="preserve">
     <value>Copy from</value>
   </data>
+  <data name="Copy line" xml:space="preserve">
+    <value>Copy line</value>
+  </data>
+  <data name="Copy the line under it" xml:space="preserve">
+    <value>Copy the line under it</value>
+  </data>
   <data name="Copy the list" xml:space="preserve">
     <value>Copy the list</value>
   </data>
@@ -2012,9 +2021,6 @@
   <data name="Go to Replenish" xml:space="preserve">
     <value>Go to Replenish</value>
   </data>
-  <data name="Go to Sales" xml:space="preserve">
-    <value>Go to Sales</value>
-  </data>
   <data name="Go to the home page" xml:space="preserve">
     <value>Go to the home page</value>
   </data>
@@ -2182,6 +2188,9 @@
   </data>
   <data name="In the message box of an email." xml:space="preserve">
     <value>In the message box of an email.</value>
+  </data>
+  <data name="In the product or account box: choose the highlighted match and go on to the quantity or amount" xml:space="preserve">
+    <value>In the product or account box: choose the highlighted match and go on to the quantity or amount</value>
   </data>
   <data name="Inactive" xml:space="preserve">
     <value>Inactive</value>
@@ -2468,6 +2477,9 @@
   <data name="Lines from the sales order" xml:space="preserve">
     <value>Lines from the sales order</value>
   </data>
+  <data name="Lines of invoices, bills and journal entries" xml:space="preserve">
+    <value>Lines of invoices, bills and journal entries</value>
+  </data>
   <data name="Link" xml:space="preserve">
     <value>Link</value>
   </data>
@@ -2657,11 +2669,23 @@
   <data name="More options" xml:space="preserve">
     <value>More options</value>
   </data>
+  <data name="Move between lines" xml:space="preserve">
+    <value>Move between lines</value>
+  </data>
   <data name="Move in from another program" xml:space="preserve">
     <value>Move in from another program</value>
   </data>
+  <data name="Move line down" xml:space="preserve">
+    <value>Move line down</value>
+  </data>
+  <data name="Move line up" xml:space="preserve">
+    <value>Move line up</value>
+  </data>
   <data name="Move sales tax on posted payouts to the states' agencies" xml:space="preserve">
     <value>Move sales tax on posted payouts to the states' agencies</value>
+  </data>
+  <data name="Move the line up or down" xml:space="preserve">
+    <value>Move the line up or down</value>
   </data>
   <data name="Move the tax" xml:space="preserve">
     <value>Move the tax</value>
@@ -3178,6 +3202,9 @@
   </data>
   <data name="Open the list, then move through the matches" xml:space="preserve">
     <value>Open the list, then move through the matches</value>
+  </data>
+  <data name="Open the product or account list" xml:space="preserve">
+    <value>Open the product or account list</value>
   </data>
   <data name="Open the receipt" xml:space="preserve">
     <value>Open the receipt</value>
@@ -3947,8 +3974,14 @@
   <data name="Remove line" xml:space="preserve">
     <value>Remove line</value>
   </data>
+  <data name="Remove line (Ctrl + Delete)" xml:space="preserve">
+    <value>Remove line (Ctrl + Delete)</value>
+  </data>
   <data name="Remove the card" xml:space="preserve">
     <value>Remove the card</value>
+  </data>
+  <data name="Remove the line" xml:space="preserve">
+    <value>Remove the line</value>
   </data>
   <data name="Remove the saved auth token" xml:space="preserve">
     <value>Remove the saved auth token</value>
@@ -4808,6 +4841,9 @@
   <data name="The bank account, card or cash account the money came from." xml:space="preserve">
     <value>The bank account, card or cash account the money came from.</value>
   </data>
+  <data name="The box before or after, once the cursor is at the edge of the text" xml:space="preserve">
+    <value>The box before or after, once the cursor is at the edge of the text</value>
+  </data>
   <data name="The box holds its float, so there's nothing to replenish. You're done until money is spent from it." xml:space="preserve">
     <value>The box holds its float, so there's nothing to replenish. You're done until money is spent from it.</value>
   </data>
@@ -4933,6 +4969,9 @@
   </data>
   <data name="The sales tax exemption certificate's number, reason and dates, which show why sales weren't taxed. A copy of the certificate attached to the record is erased with its files: save it first." xml:space="preserve">
     <value>The sales tax exemption certificate's number, reason and dates, which show why sales weren't taxed. A copy of the certificate attached to the record is erased with its files: save it first.</value>
+  </data>
+  <data name="The same box a line up or down" xml:space="preserve">
+    <value>The same box a line up or down</value>
   </data>
   <data name="The server's ({0})" xml:space="preserve">
     <value>The server's ({0})</value>
@@ -5269,6 +5308,9 @@
   </data>
   <data name="Type" xml:space="preserve">
     <value>Type</value>
+  </data>
+  <data name="Type a number, such as 1250.50" xml:space="preserve">
+    <value>Type a number, such as 1250.50</value>
   </data>
   <data name="Type amounts as the statement prints them. Deductions and wages are positive when they take money; a minus gives it back (a fuel discount). In Other, money taken has a minus." xml:space="preserve">
     <value>Type amounts as the statement prints them. Deductions and wages are positive when they take money; a minus gives it back (a fuel discount). In Other, money taken has a minus.</value>
