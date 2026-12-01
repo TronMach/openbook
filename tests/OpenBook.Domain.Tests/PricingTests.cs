@@ -95,6 +95,68 @@ public sealed class PricingTests
         Assert.Equal(70m, Quote(item, smith).Price);
     }
 
+    [Fact]
+    public void A_list_based_on_another_takes_its_prices_and_its_own_lines_win()
+    {
+        var special = Widget(100m);
+        var inherited = Item.Create(new ItemDetails("Gadget", ItemType.NonInventory, Income, 50m));
+        var offBase = Item.Create(new ItemDetails("Sprocket", ItemType.NonInventory, Income, 40m));
+        var untouched = Item.Create(new ItemDetails("Bolt", ItemType.NonInventory, Income, 2m));
+        var wholesale = PriceLevel.Create("Wholesale", PriceLevelKind.PerItem);
+        wholesale.SetLines([PriceLevelLine.SetPrice(special.Id, 80m), PriceLevelLine.SetPrice(inherited.Id, 45m), PriceLevelLine.SetPrice(offBase.Id, 30m)]);
+        var smith = PriceLevel.Create("Smith Special", PriceLevelKind.PerItem, basedOnId: wholesale.Id);
+        smith.SetLines([PriceLevelLine.SetPrice(special.Id, 70m), new PriceLevelLine(offBase.Id, PriceLevelLineKind.PercentOff, 10m)]);
+        IReadOnlyList<PriceLevel> chain = PriceLevels.Chain(smith, [wholesale, smith]);
+        PriceQuote Q(Item item) => Prices.Quote(item, chain, [], null, May1, 1m, PriceRounding.Cent);
+
+        // A special item: the customer's list wins, and says nothing of the base.
+        Assert.Equal((70m, "Smith Special"), (Q(special).Price, Q(special).Source));
+        // An inherited item: the base's price, named through the customer's list.
+        Assert.Equal((45m, "Wholesale (via Smith Special)"), (Q(inherited).Price, Q(inherited).Source));
+        // A percent off the base's price.
+        Assert.Equal((27m, "Wholesale (via Smith Special) + Smith Special (-10%)"), (Q(offBase).Price, Q(offBase).Source));
+        Assert.Equal(2m, Q(untouched).Price);
+
+        // Off the list price when there's no base, and when the base is a percent level.
+        var plain = PriceLevel.Create("Plain", PriceLevelKind.PerItem);
+        plain.SetLines([new PriceLevelLine(offBase.Id, PriceLevelLineKind.PercentOff, 10m)]);
+        Assert.Equal(36m, Quote(offBase, plain).Price);
+        var gold = PriceLevel.Create("Gold", PriceLevelKind.FixedPercent, -20m);
+        var onGold = PriceLevel.Create("On gold", PriceLevelKind.PerItem, basedOnId: gold.Id);
+        onGold.SetLines([new PriceLevelLine(offBase.Id, PriceLevelLineKind.AmountOff, 2m)]);
+        var goldChain = PriceLevels.Chain(onGold, [gold, onGold]);
+        Assert.Equal(30m, Prices.Quote(offBase, goldChain, [], null, May1, 1m, PriceRounding.Cent).Price);
+        Assert.Equal("Gold (-20%, via On gold) + On gold (-2)", Prices.Quote(offBase, goldChain, [], null, May1, 1m, PriceRounding.Cent).Source);
+        Assert.Equal(1.6m, Prices.Quote(untouched, goldChain, [], null, May1, 1m, PriceRounding.Cent).Price);
+
+        // Rules aimed at the base reach lists based on it.
+        var rule = Rule("Base promo", PriceAdjustment.Amount, -1m, customers: RuleCustomers.PriceLevels, targets: [wholesale.Id]);
+        Assert.Equal(44m, Prices.Quote(inherited, chain, [rule], null, May1, 1m, PriceRounding.Cent).Price);
+    }
+
+    [Fact]
+    public void Field_values_follow_the_chain_and_bases_cant_loop_or_run_too_deep()
+    {
+        var (item, pack, colour) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var a = PriceLevel.Create("A", PriceLevelKind.PerItem);
+        a.SetLines([new PriceLevelLine(item, PriceLevelLineKind.Unchanged, 0m, new Dictionary<Guid, string> { [pack] = "Case of 12", [colour] = "Red" })]);
+        var b = PriceLevel.Create("B", PriceLevelKind.PerItem, basedOnId: a.Id);
+        b.SetLines([new PriceLevelLine(item, PriceLevelLineKind.Unchanged, 0m, new Dictionary<Guid, string> { [pack] = "Case of 6" })]);
+        var fields = PriceLevels.Fields(PriceLevels.Chain(b, [a, b]), item);
+        Assert.Equal("Case of 6", fields[pack]);
+        Assert.Equal("Red", fields[colour]);
+
+        Assert.Equal("pricing.base_loop", CodeOf(() => a.Update("A", PriceLevelKind.PerItem, 0m, a.Id)));
+        Assert.Equal("pricing.base_loop", CodeOf(() => PriceLevels.CheckBase(a, b.Id, [a, b])));
+        var c = PriceLevel.Create("C", PriceLevelKind.PerItem, basedOnId: b.Id);
+        PriceLevels.CheckBase(c, b.Id, [a, b, c]);
+        var d = PriceLevel.Create("D", PriceLevelKind.PerItem);
+        Assert.Equal("pricing.base_too_deep", CodeOf(() => PriceLevels.CheckBase(d, c.Id, [a, b, c, d])));
+        // Putting a base under the bottom of a full chain makes it too deep too.
+        Assert.Equal("pricing.base_too_deep", CodeOf(() => PriceLevels.CheckBase(a, d.Id, [a, b, c, d])));
+        Assert.Equal("pricing.base_per_item_only", CodeOf(() => PriceLevel.Create("Pct", PriceLevelKind.FixedPercent, 5m, a.Id)));
+    }
+
     [Theory]
     [InlineData("12.50", PriceLevelLineKind.Price, 12.5)]
     [InlineData("$1,200", PriceLevelLineKind.Price, 1200)]

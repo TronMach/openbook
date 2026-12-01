@@ -27,10 +27,10 @@ public sealed record LevelItemPriceDto(
 /// <summary>Customers to put on a price level and to take off it (back to list prices).</summary>
 public sealed record LevelCustomersRequest(IReadOnlyList<Guid>? Add, IReadOnlyList<Guid>? Remove);
 
-public sealed record PriceLevelResponse(Guid Id, string Name, PriceLevelKind Kind, decimal Percent, bool IsActive, IReadOnlyList<LevelItemPriceDto> Items)
+public sealed record PriceLevelResponse(Guid Id, string Name, PriceLevelKind Kind, decimal Percent, bool IsActive, IReadOnlyList<LevelItemPriceDto> Items, Guid? BasedOnId = null)
 {
     public static PriceLevelResponse From(PriceLevel l) =>
-        new(l.Id, l.Name, l.Kind, l.Percent, l.IsActive, l.Items.Select(i => new LevelItemPriceDto(i.ItemId, i.Price, i.Kind, i.Value, i.Fields)).ToList());
+        new(l.Id, l.Name, l.Kind, l.Percent, l.IsActive, l.Items.Select(i => new LevelItemPriceDto(i.ItemId, i.Price, i.Kind, i.Value, i.Fields)).ToList(), l.BasedOnId);
 }
 
 public sealed record PriceRuleResponse(

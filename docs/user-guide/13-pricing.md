@@ -39,6 +39,18 @@ To add an item, pick it on the empty line at the bottom, choose the change and t
 
 For long lists, **Import or export** a CSV file: export, edit in a spreadsheet, import. The file has *Item*, *List price*, *Price* and *Adjustment* columns, then a column for each product field the list can change. Leave *Adjustment* blank for a set price in *Price*, or write `10% off` or `2.50 off`; leave both blank for a line that only gives field values. Items not in the file keep their line. An import is all or nothing.
 
+### Lists based on another list
+
+A per item list can be **Based on** another list, such as "Wholesale plus a few specials for this customer": make a list for the customer, choose **Based on: Wholesale**, and list only the specials. Every other item takes its Wholesale price. The base can be a fixed percentage level too.
+
+- A **set price** on the customer's list replaces the Wholesale price.
+- A **percent off** or **amount off** comes off the Wholesale price; the line says so ("off the Wholesale price"). On a list based on nothing it comes off the list price.
+- Product field values (a pack size) follow the same order: the customer's list, then Wholesale, then the product.
+
+A list can build on a list that's itself based on another, but no further: at most three lists in a row. A list can't be based on itself or on a list built on it. **Show what it takes from Wholesale** adds the base's lines to the table, greyed, so you see the whole list.
+
+Lines priced through a base say so: "Wholesale (via Smith Special)". A price rule for customers with the Wholesale level also reaches customers on lists based on it; the rule's page names those lists. While other active lists are based on a list, it can't be made inactive; OpenBook names them.
+
 ### Customers on a list
 
 A customer has at most one level, chosen on their page (**Price level**) or on the level's page under **Customers on this list**: tick customers to take them off (back to list prices), choose customers in **Add customers** (hold Ctrl, or ⌘ on a Mac, for several) and press **Save customers**. A customer on another list moves to this one.
@@ -85,5 +97,5 @@ Each line keeps its list price and where its price came from, so invoices, estim
 
 ## Reports
 
-- **Price list**: every item's price for one customer or one price level, as of a date. Handy to send to a customer. **Show: Only prices that differ** leaves out the items at their list price.
+- **Price list**: every item's price for one customer or one price level, as of a date. Handy to send to a customer. **Show: Only prices that differ** leaves out the items at their list price. For a list based on another, **From** names the list each price comes from, and **Compare with: The list it's based on** adds the base's price and measures the change against it.
 - **Discounts given**: how much was taken off list prices, by pricing source or line by line.

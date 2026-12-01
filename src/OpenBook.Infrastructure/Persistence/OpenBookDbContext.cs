@@ -2266,6 +2266,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasIndex(l => l.Name).IsUnique();
             b.Property(l => l.Kind).HasConversion<string>().HasMaxLength(20);
             b.Property(l => l.Percent).HasColumnName("PercentTenThousandths").HasConversion(TenThousandths);
+            b.HasOne<PriceLevel>().WithMany().HasForeignKey(l => l.BasedOnId).OnDelete(DeleteBehavior.Restrict);
             b.OwnsMany(l => l.Items, i =>
             {
                 i.ToTable("PriceLevelItems");

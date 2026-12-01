@@ -235,6 +235,39 @@ public sealed class PricingFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_list_based_on_another_prices_invoices_and_its_base_cant_be_switched_off()
+    {
+        var smith = await Pricing(s => s.CreateLevelAsync(new PriceLevelDetails("Smith Special", PriceLevelKind.PerItem, BasedOnId: _wholesale.Id)));
+        await Pricing(s => s.SetLevelLinesAsync(smith.Id, [PriceLevelLine.SetPrice(_widget.Id, 85m)]));
+        var customer = await In<CustomerService, Customer>(s => s.CreateAsync(new CustomerDetails("Smith & Co", PriceLevelId: smith.Id)));
+
+        var invoice = await Invoice(customer, Auto(_widget, 1m), Auto(_gadget, 1m));
+        Assert.Equal((85m, "Smith Special"), (invoice.Lines[0].Rate, invoice.Lines[0].PriceSource));
+        Assert.Equal((18m, "Wholesale (-10%, via Smith Special)"), (invoice.Lines[1].Rate, invoice.Lines[1].PriceSource));
+
+        // The price list names where each price comes from and can compare with the base.
+        var list = await In<ReportCatalog, ReportTable>(c => c.RunAsync("price-list", ReportParameters.Parse($"customerId={customer.Id}&asOf=2026-05-10&compare=base")));
+        Assert.Equal("Wholesale price", list.Columns[2].Header);
+        var widget = list.Rows.Single(r => r.Cells[0].Value as string == "Widget");
+        Assert.Equal(90m, widget.Cells[2].Value);
+        Assert.Equal("Smith Special", widget.Cells[^1].Value);
+        Assert.Equal("Wholesale", list.Rows.Single(r => r.Cells[0].Value as string == "Gadget").Cells[^1].Value);
+
+        // The base can't be switched off, or made something that can't be built on, while Smith Special uses it.
+        var refused = await Assert.ThrowsAsync<DomainException>(() => Pricing(s => s.SetLevelActiveAsync(_wholesale.Id, false)));
+        Assert.Equal("pricing.base_in_use", refused.Code);
+        Assert.Contains("Smith Special", refused.Message, StringComparison.Ordinal);
+        Assert.Equal("pricing.base_loop", (await Assert.ThrowsAsync<DomainException>(() =>
+            Pricing(s => s.UpdateLevelAsync(smith.Id, new PriceLevelDetails("Smith Special", PriceLevelKind.PerItem, BasedOnId: smith.Id))))).Code);
+
+        // Once Smith Special builds on nothing, the base can go.
+        await Pricing(s => s.UpdateLevelAsync(smith.Id, new PriceLevelDetails("Smith Special", PriceLevelKind.PerItem)));
+        await Pricing(s => s.SetLevelActiveAsync(_wholesale.Id, false));
+        Assert.Equal(20m, (await Pricing(s => s.QuoteAsync(customer.Id, _gadget.Id, 1m, May10))).Price);
+        Assert.True(await _db.InDb(db => db.AuditRecords.AnyAsync(r => r.EntityType == PricingService.LevelEntity && r.EntityId == smith.Id && r.Before!.Contains(_wholesale.Id.ToString()))));
+    }
+
+    [Fact]
     public async Task Names_are_unique_and_inactive_levels_cant_be_assigned()
     {
         Assert.Equal("pricing.level_name_taken", (await Assert.ThrowsAsync<DomainException>(() =>

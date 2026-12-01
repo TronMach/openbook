@@ -32,7 +32,8 @@ public interface IPricingStore
     Task SaveChangesAsync(CancellationToken ct);
 }
 
-public sealed record PriceLevelDetails(string Name, PriceLevelKind Kind, decimal Percent = 0m);
+/// <param name="BasedOnId">Per item levels: the list this one builds on (L20 E10); null for the list price.</param>
+public sealed record PriceLevelDetails(string Name, PriceLevelKind Kind, decimal Percent = 0m, Guid? BasedOnId = null);
 
 /// <summary>The last price a customer was charged for an item, from their posted invoices and sales receipts.</summary>
 public sealed record LastPrice(DateOnly Date, decimal Rate, string DocumentNumber);
@@ -42,26 +43,28 @@ public sealed record PricingContext(Guid? CustomerId, PriceLevel? Level, IReadOn
 {
     public static PricingContext ListPrices { get; } = new(null, null, [], PriceRounding.Cent);
 
-    public PriceQuote Quote(Item item, DateOnly date, decimal quantity) => Prices.Quote(item, Level, Rules, CustomerId, date, quantity, Rounding);
+    /// <summary>Every price level, so <see cref="Chain"/> can follow the lists <see cref="Level"/> is based on (L20 E10).</summary>
+    public IReadOnlyList<PriceLevel> AllLevels { get; init; } = [];
 
-    /// <summary>The item custom field values the customer's price list gives the item (L20 E9); empty for none.</summary>
-    public IReadOnlyDictionary<Guid, string> ListFields(Guid itemId) =>
-        Level is { IsActive: true, Kind: PriceLevelKind.PerItem } level && level.LineFor(itemId) is { } line ? line.Fields : NoFields;
+    /// <summary>The customer's list and the lists it's based on, the customer's first; empty without one or when it's inactive.</summary>
+    public IReadOnlyList<PriceLevel> Chain => Level is { IsActive: true } level
+        ? PriceLevels.Chain(level, AllLevels).TakeWhile(l => l.IsActive).ToList()
+        : [];
 
-    /// <summary>Every item's list field values (L20 E9), by item id; for the entry grids.</summary>
+    public PriceQuote Quote(Item item, DateOnly date, decimal quantity) => Prices.Quote(item, Chain, Rules, CustomerId, date, quantity, Rounding);
+
+    /// <summary>The item custom field values the customer's price list (and its bases) give the item (L20 E9, E10); empty for none.</summary>
+    public IReadOnlyDictionary<Guid, string> ListFields(Guid itemId) => PriceLevels.Fields(Chain, itemId);
+
+    /// <summary>Every item's list field values, by item id; for the entry grids.</summary>
     public IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, string>> AllListFields()
     {
+        var chain = Chain;
         var all = new Dictionary<Guid, IReadOnlyDictionary<Guid, string>>();
-        if (Level is { IsActive: true, Kind: PriceLevelKind.PerItem } level)
-        {
-            foreach (var line in level.Items.Where(i => i.Fields.Count > 0))
-                all[line.ItemId] = line.Fields;
-        }
-
+        foreach (var itemId in chain.SelectMany(l => l.Items).Where(i => i.Fields.Count > 0).Select(i => i.ItemId).Distinct())
+            all[itemId] = PriceLevels.Fields(chain, itemId);
         return all;
     }
-
-    private static readonly IReadOnlyDictionary<Guid, string> NoFields = new Dictionary<Guid, string>();
 
     /// <summary>Each item's quantity across a document's lines: quantity breaks and rule ranges look at the total.</summary>
     public static IReadOnlyDictionary<Guid, decimal> Quantities(IEnumerable<(Guid? ItemId, decimal Quantity)> lines) =>
@@ -87,8 +90,10 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
     public async Task<PriceLevel> CreateLevelAsync(PriceLevelDetails details, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(details);
-        var level = PriceLevel.Create(details.Name, details.Kind, details.Percent);
-        EnsureUnique((await store.ListLevelsAsync(ct)).Select(l => (l.Id, l.Name)), level.Id, level.Name, "pricing.level_name_taken", "price level");
+        var level = PriceLevel.Create(details.Name, details.Kind, details.Percent, details.BasedOnId);
+        var all = await store.ListLevelsAsync(ct);
+        EnsureUnique(all.Select(l => (l.Id, l.Name)), level.Id, level.Name, "pricing.level_name_taken", "price level");
+        PriceLevels.CheckBase(level, level.BasedOnId, all);
         store.Add(level);
         store.Add(Audit(AuditAction.Created, LevelEntity, level.Id, null, Snapshot(level)));
         await store.SaveChangesAsync(ct);
@@ -100,8 +105,12 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
         ArgumentNullException.ThrowIfNull(details);
         var level = await RequiredLevelAsync(id, ct);
         var before = Snapshot(level);
-        level.Update(details.Name, details.Kind, details.Percent);
-        EnsureUnique((await store.ListLevelsAsync(ct)).Select(l => (l.Id, l.Name)), id, level.Name, "pricing.level_name_taken", "price level");
+        var all = await store.ListLevelsAsync(ct);
+        // A change of base is checked; keeping one that's gone inactive since is allowed.
+        if (details.BasedOnId != level.BasedOnId)
+            PriceLevels.CheckBase(level, details.BasedOnId == Guid.Empty ? null : details.BasedOnId, all);
+        level.Update(details.Name, details.Kind, details.Percent, details.BasedOnId);
+        EnsureUnique(all.Select(l => (l.Id, l.Name)), id, level.Name, "pricing.level_name_taken", "price level");
         return await SaveLevelAsync(level, before, ct);
     }
 
@@ -110,9 +119,18 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
         var level = await RequiredLevelAsync(id, ct);
         var before = Snapshot(level);
         if (active)
+        {
             level.Reactivate();
+        }
         else
+        {
+            // L20 E10: a base that active lists build on stays on; the message names them.
+            var builtOn = (await store.ListLevelsAsync(ct)).Where(l => l.IsActive && l.BasedOnId == id).ToList();
+            if (builtOn.Count > 0)
+                throw new DomainException("pricing.base_in_use", $"{Names(builtOn)} {(builtOn.Count == 1 ? "is" : "are")} based on '{level.Name}'. Base {(builtOn.Count == 1 ? "it" : "them")} on another list, or make {(builtOn.Count == 1 ? "it" : "them")} inactive, first.");
             level.Deactivate();
+        }
+
         return await SaveLevelAsync(level, before, ct);
     }
 
@@ -303,7 +321,7 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
     {
         var level = await RequiredLevelAsync(id, ct);
         var items = (await sales.ListItemsAsync(ct)).Where(i => i.IsActive).OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase);
-        var context = new PricingContext(null, level, [], (await companies.GetRequiredCompanyAsync(ct)).PriceRounding);
+        var context = new PricingContext(null, level, [], (await companies.GetRequiredCompanyAsync(ct)).PriceRounding) { AllLevels = await store.ListLevelsAsync(ct) };
         var fields = level.Kind == PriceLevelKind.PerItem ? await ListFieldsAsync(ct) : [];
         var text = new StringBuilder("Item,List price,Price,Adjustment");
         foreach (var field in fields)
@@ -411,7 +429,7 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
         var rules = (await store.ListRulesAsync(ct)).Where(r => r.IsActive).ToList();
         var company = await companies.GetRequiredCompanyAsync(ct);
         var level = customer?.PriceLevelId is { } levelId ? levels.FirstOrDefault(l => l.Id == levelId && l.IsActive) : null;
-        return new PricingContext(customer?.Id, level, rules, company.PriceRounding);
+        return new PricingContext(customer?.Id, level, rules, company.PriceRounding) { AllLevels = levels };
     }
 
     /// <summary>One item's price for a customer (null for a walk-in sale).</summary>
@@ -467,6 +485,24 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
             throw new EntityNotFoundException(LevelEntity, level);
     }
 
+    private static string Names(IEnumerable<PriceLevel> levels) => string.Join(", ", levels.Select(l => $"'{l.Name}'").Order(StringComparer.CurrentCulture));
+
+    /// <summary>The level and the lists it's based on, the level first (L20 E10).</summary>
+    public async Task<IReadOnlyList<PriceLevel>> ChainAsync(Guid id, CancellationToken ct = default)
+    {
+        var all = await store.ListLevelsAsync(ct);
+        return all.FirstOrDefault(l => l.Id == id) is { } level ? PriceLevels.Chain(level, all) : [];
+    }
+
+    /// <summary>The lists built on each level, directly or through others (L20 E10): rules aimed at a level reach them too.</summary>
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<PriceLevel>>> BuiltOnAsync(CancellationToken ct = default)
+    {
+        var all = await store.ListLevelsAsync(ct);
+        return all.ToDictionary(l => l.Id, l => (IReadOnlyList<PriceLevel>)all
+            .Where(other => other.Id != l.Id && other.IsActive && PriceLevels.Chain(other, all).Skip(1).Any(b => b.Id == l.Id))
+            .OrderBy(other => other.Name, StringComparer.CurrentCultureIgnoreCase).ToList());
+    }
+
     private static void EnsureUnique(IEnumerable<(Guid Id, string Name)> existing, Guid id, string name, string code, string what)
     {
         if (existing.Any(e => e.Id != id && string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase)))
@@ -486,6 +522,7 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
         l.Name,
         Kind = l.Kind.ToString(),
         l.Percent,
+        l.BasedOnId,
         l.IsActive,
         Items = l.Items.Select(i => new { i.ItemId, Kind = i.Kind.ToString(), i.Value, Fields = i.Fields.Count == 0 ? null : i.Fields }).ToList(),
     });

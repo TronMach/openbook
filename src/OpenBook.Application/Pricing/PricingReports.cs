@@ -13,9 +13,12 @@ public sealed class PricingReports(PricingService pricing, ISalesStore sales, IC
     /// <summary>
     /// Each active item's list price and the price for one unit on <paramref name="asOf"/>: for the customer (their level
     /// and the rules that apply to them), else for the level, else list prices with the rules for every customer.
-    /// <paramref name="onlyDiffering"/> leaves out items at their list price (L20 E8).
+    /// <paramref name="onlyDiffering"/> leaves out items at their list price (L20 E8). For a list based on another (L20 E10)
+    /// a From column names the list each price comes from, and <paramref name="compareWithBase"/> measures the change
+    /// against the base's price instead of the list price.
     /// </summary>
-    public async Task<ReportTable> PriceListAsync(Guid? customerId, Guid? levelId, DateOnly asOf, bool onlyDiffering = false, CancellationToken ct = default)
+    public async Task<ReportTable> PriceListAsync(
+        Guid? customerId, Guid? levelId, DateOnly asOf, bool onlyDiffering = false, bool compareWithBase = false, CancellationToken ct = default)
     {
         var company = await companies.GetRequiredCompanyAsync(ct);
         Customer? customer = null;
@@ -44,22 +47,29 @@ public sealed class PricingReports(PricingService pricing, ISalesStore sales, IC
         var listFields = await pricing.ListFieldsAsync(ct);
         var listed = context.AllListFields();
         listFields = listFields.Where(f => listed.Values.Any(v => v.ContainsKey(f.Id))).ToList();
+        var chain = context.Chain;
+        var based = chain.Count > 1;
+        compareWithBase &= based;
+        var basePricing = based ? context with { Level = chain[1], Rules = [] } : null;
         var rows = (await sales.ListItemsAsync(ct))
             .Where(i => i.IsActive)
             .OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(item => (item, quote: context.Quote(item, asOf, 1m)))
-            .Where(x => !onlyDiffering || x.quote.Price != x.item.Rate || context.ListFields(x.item.Id).Count > 0)
+            .Select(x => (x.item, x.quote, from: compareWithBase ? basePricing!.Quote(x.item, asOf, 1m).Price : x.item.Rate))
+            .Where(x => !onlyDiffering || x.quote.Price != x.from || context.ListFields(x.item.Id).Count > 0)
             .Select(x =>
             {
-                var (item, quote) = x;
+                var (item, quote, from) = x;
                 return new ReportTableRow(
                 [
                     new ReportCell(item.Name, new ReportLink("item", item.Id)),
                     item.Rate,
+                    .. compareWithBase ? new[] { (ReportCell)from } : [],
                     quote.Price,
-                    new ReportCell(item.Rate == 0m || quote.Price == item.Rate ? null : decimal.Round((quote.Price - item.Rate) / item.Rate * 100m, 1)),
+                    new ReportCell(from == 0m || quote.Price == from ? null : decimal.Round((quote.Price - from) / from * 100m, 1)),
                     item.QuantityBreaks.Count == 0 ? null : string.Join(", ", item.QuantityBreaks.Select(b => b.Describe())),
                     quote.Source,
+                    .. based ? new[] { (ReportCell)Source(chain, item) } : [],
                     .. listFields.Select(f => (ReportCell)(context.ListFields(item.Id).GetValueOrDefault(f.Id) is { } v ? f.Display(v) : null)),
                 ]);
             })
@@ -67,12 +77,18 @@ public sealed class PricingReports(PricingService pricing, ISalesStore sales, IC
 
         return new ReportTable(
             "Price list",
-            [company.Name, $"{scope} · {asOf:MMM d, yyyy}{(onlyDiffering ? " · only prices that differ" : "")}"],
-            [new("Product or service"), new("List price", ColumnFormat.Money), new("Price", ColumnFormat.Money), new("Change", ColumnFormat.Percent),
-             new("Quantity breaks"), new("Priced by"), .. listFields.Select(f => new ReportColumn(f.Name))],
+            [company.Name, $"{scope}{(based ? $" · based on {chain[1].Name}" : "")} · {asOf:MMM d, yyyy}{(onlyDiffering ? " · only prices that differ" : "")}"],
+            [new("Product or service"), new("List price", ColumnFormat.Money), .. compareWithBase ? new[] { new ReportColumn($"{chain[1].Name} price", ColumnFormat.Money) } : [],
+             new("Price", ColumnFormat.Money), new(compareWithBase ? $"Change from {chain[1].Name}" : "Change", ColumnFormat.Percent),
+             new("Quantity breaks"), new("Priced by"), .. based ? new[] { new ReportColumn("From") } : [], .. listFields.Select(f => new ReportColumn(f.Name))],
             rows,
             Note: "Prices for one unit. Quantity breaks and quantity-based rules lower them on larger orders; manual prices on documents always win.");
     }
+
+    /// <summary>The list in the chain whose line or percentage gives the item its price, or "List price".</summary>
+    private static string Source(IReadOnlyList<PriceLevel> chain, Item item) =>
+        chain.FirstOrDefault(l => l.Kind == PriceLevelKind.FixedPercent ? l.Percent != 0m : l.LineFor(item.Id) is { Kind: not PriceLevelLineKind.Unchanged })?.Name
+        ?? "List price";
 
     /// <summary>
     /// Posted invoices and sales receipts dated in the period: list amount (quantity × list price), what was charged,

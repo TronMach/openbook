@@ -136,19 +136,32 @@ public sealed class PriceLevel
     /// <summary>Fixed percent levels: the change, e.g. -10 for 10% off, 5 for 5% more.</summary>
     public decimal Percent { get; private set; }
 
+    /// <summary>
+    /// Per item levels (L20 E10): the list this one builds on. Items it doesn't list take the base's price (and its base's,
+    /// see <see cref="PriceLevels.Chain"/>), and its percent and amount lines are taken off that price. Null: the list price.
+    /// </summary>
+    public Guid? BasedOnId { get; private set; }
+
     public bool IsActive { get; private set; }
 
     public IReadOnlyList<PriceLevelItem> Items => _items;
 
-    public static PriceLevel Create(string name, PriceLevelKind kind, decimal percent = 0m)
+    public static PriceLevel Create(string name, PriceLevelKind kind, decimal percent = 0m, Guid? basedOnId = null)
     {
         var level = new PriceLevel { Id = Guid.CreateVersion7(), IsActive = true };
-        level.Update(name, kind, percent);
+        level.Update(name, kind, percent, basedOnId);
         return level;
     }
 
-    public void Update(string name, PriceLevelKind kind, decimal percent)
+    /// <param name="basedOnId">Per item levels only; the service checks the chain (<see cref="PriceLevels.CheckBase"/>).</param>
+    public void Update(string name, PriceLevelKind kind, decimal percent, Guid? basedOnId = null)
     {
+        basedOnId = basedOnId == Guid.Empty ? null : basedOnId;
+        if (basedOnId is not null && kind != PriceLevelKind.PerItem)
+            throw new DomainException("pricing.base_per_item_only", "Only a per item price list can be based on another list.");
+        if (basedOnId is not null && basedOnId == Id)
+            throw new DomainException("pricing.base_loop", "A price list can't be based on itself.");
+        BasedOnId = basedOnId;
         Name = Text.Optional(name, 100, "pricing.level_name_too_long", "Price level name")
             ?? throw new DomainException("pricing.level_name_required", "A price level needs a name.");
         Kind = Enum.IsDefined(kind) ? kind : throw new DomainException("pricing.level_kind_invalid", $"Unknown price level kind {kind}.");
@@ -227,6 +240,81 @@ public sealed class PriceLevel
     public void Deactivate() => IsActive = false;
 
     public void Reactivate() => IsActive = true;
+}
+
+/// <summary>Price lists based on other lists (L20 E10): the chain a customer's list reaches, and the checks on it.</summary>
+public static class PriceLevels
+{
+    /// <summary>The most lists in one chain: a customer's list, its base and the base's base.</summary>
+    public const int MaxChain = 3;
+
+    /// <summary>The list and the lists it's based on, in order (the list first); stops at a missing list or a repeat.</summary>
+    public static IReadOnlyList<PriceLevel> Chain(PriceLevel level, IEnumerable<PriceLevel> all)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(all);
+        var byId = all.GroupBy(l => l.Id).ToDictionary(g => g.Key, g => g.First());
+        var chain = new List<PriceLevel> { level };
+        while (chain[^1].BasedOnId is { } next && byId.TryGetValue(next, out var basis) && chain.All(l => l.Id != basis.Id) && chain.Count < MaxChain)
+            chain.Add(basis);
+        return chain;
+    }
+
+    /// <summary>The item field values a chain gives an item (E9 values follow E10's order): each field from the first list that has it.</summary>
+    public static IReadOnlyDictionary<Guid, string> Fields(IReadOnlyList<PriceLevel> chain, Guid itemId)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+        var values = new Dictionary<Guid, string>();
+        foreach (var level in chain.Where(l => l.Kind == PriceLevelKind.PerItem))
+        {
+            foreach (var (fieldId, value) in level.LineFor(itemId)?.Fields ?? new Dictionary<Guid, string>())
+                values.TryAdd(fieldId, value);
+        }
+
+        return values;
+    }
+
+    /// <summary>
+    /// Checks <paramref name="level"/> being based on <paramref name="basedOnId"/>: the base exists and is active, isn't the
+    /// list itself or one built on it, and no chain through the list grows past <see cref="MaxChain"/> lists.
+    /// </summary>
+    public static void CheckBase(PriceLevel level, Guid? basedOnId, IReadOnlyCollection<PriceLevel> all)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(all);
+        if (basedOnId is not { } baseId || baseId == Guid.Empty)
+            return;
+        if (baseId == level.Id)
+            throw new DomainException("pricing.base_loop", "A price list can't be based on itself.");
+        var byId = all.Where(l => l.Id != level.Id).GroupBy(l => l.Id).ToDictionary(g => g.Key, g => g.First());
+        if (!byId.TryGetValue(baseId, out var basis))
+            throw new EntityNotFoundException("price_level", baseId);
+        if (!basis.IsActive)
+            throw new DomainException("pricing.base_inactive", $"Price list '{basis.Name}' is inactive.");
+
+        // Down from the base: a loop back to this list, and how many lists lie below.
+        var below = 0;
+        var seen = new HashSet<Guid>();
+        for (var at = basis; ;)
+        {
+            if (!seen.Add(at.Id))
+                break;
+            below++;
+            if (at.BasedOnId is not { } next)
+                break;
+            if (next == level.Id)
+                throw new DomainException("pricing.base_loop", $"'{basis.Name}' is already based on '{level.Name}', so '{level.Name}' can't be based on it.");
+            if (!byId.TryGetValue(next, out var deeper))
+                break;
+            at = deeper;
+        }
+
+        // Up from this list: the longest run of lists built on it.
+        int Above(Guid id, int depth) => depth > MaxChain ? depth
+            : byId.Values.Where(l => l.BasedOnId == id).Select(l => Above(l.Id, depth + 1)).DefaultIfEmpty(depth).Max();
+        if (Above(level.Id, 0) + 1 + below > MaxChain)
+            throw new DomainException("pricing.base_too_deep", $"A price list can build on at most {MaxChain - 1} others in a row (a list, its base and the base's base).");
+    }
 }
 
 public enum PriceAdjustment
@@ -365,6 +453,13 @@ public sealed class PriceRule
 
     /// <summary>Whether the rule applies to this sale.</summary>
     public bool Matches(Guid itemId, Guid? customerId, Guid? priceLevelId, DateOnly date, decimal quantity) =>
+        Matches(itemId, customerId, priceLevelId is { } id ? [id] : [], date, quantity);
+
+    /// <summary>
+    /// Whether the rule applies to this sale, for a customer on <paramref name="priceLevelIds"/>: their list and the lists
+    /// it's based on (L20 E10), so a rule aimed at a level also reaches lists based on it.
+    /// </summary>
+    public bool Matches(Guid itemId, Guid? customerId, IReadOnlyCollection<Guid> priceLevelIds, DateOnly date, decimal quantity) =>
         IsActive
         && (StartsOn is null || date >= StartsOn)
         && (EndsOn is null || date <= EndsOn)
@@ -374,7 +469,7 @@ public sealed class PriceRule
         && Customers switch
         {
             RuleCustomers.Customers => customerId is { } c && _targets.Any(t => t.Kind == RuleTargetKind.Customer && t.TargetId == c),
-            RuleCustomers.PriceLevels => priceLevelId is { } l && _targets.Any(t => t.Kind == RuleTargetKind.PriceLevel && t.TargetId == l),
+            RuleCustomers.PriceLevels => _targets.Any(t => t.Kind == RuleTargetKind.PriceLevel && priceLevelIds.Contains(t.TargetId)),
             _ => true,
         };
 
@@ -465,18 +560,24 @@ public static class Prices
         return list.OrderBy(b => b.FromQuantity).Select(b => new QuantityBreak(b.FromQuantity, b.Kind, b.Value)).ToList();
     }
 
-    /// <summary>What a price list line did, for the price note: "Wholesale", "Smith (-10%)", "Smith (-2.50)".</summary>
-    public static string Describe(PriceLevel level, PriceLevelItem line)
+    /// <summary>
+    /// What a price list line did, for the price note: "Wholesale", "Smith (-10%)", "Smith (-2.50)"; a base's line says
+    /// which list it reached the customer through (<paramref name="via"/>, L20 E10): "Wholesale (via Smith Special)".
+    /// </summary>
+    public static string Describe(PriceLevel level, PriceLevelItem line, string? via = null)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(line);
         return line.Kind switch
         {
-            PriceLevelLineKind.PercentOff => $"{level.Name} ({Signed(-line.Value)}%)",
-            PriceLevelLineKind.AmountOff => $"{level.Name} ({Signed(-line.Value)})",
-            _ => level.Name,
+            PriceLevelLineKind.PercentOff => Via($"{level.Name} ({Signed(-line.Value)}%", via),
+            PriceLevelLineKind.AmountOff => Via($"{level.Name} ({Signed(-line.Value)}", via),
+            _ => via is null ? level.Name : $"{level.Name} (via {via})",
         };
     }
+
+    /// <summary>Closes an open "Name (change" as "Name (change)" or "Name (change, via Top)".</summary>
+    private static string Via(string open, string? via) => via is null ? open + ")" : $"{open}, via {via})";
 
     public static decimal Round(decimal price, PriceRounding rounding) => rounding switch
     {
@@ -495,26 +596,46 @@ public static class Prices
     /// only if something changed the price. Never below zero.
     /// </summary>
     public static PriceQuote Quote(
-        Item item, PriceLevel? level, IEnumerable<PriceRule> rules, Guid? customerId, DateOnly date, decimal quantity, PriceRounding companyRounding)
+        Item item, PriceLevel? level, IEnumerable<PriceRule> rules, Guid? customerId, DateOnly date, decimal quantity, PriceRounding companyRounding) =>
+        Quote(item, level is null ? [] : [level], rules, customerId, date, quantity, companyRounding);
+
+    /// <summary>
+    /// As above, with the customer's list and the lists it's based on (L20 E10, <see cref="PriceLevels.Chain"/>), the
+    /// customer's first: from the deepest base up, each list's line for the item works on the price so far (a set price
+    /// replaces it, a percent or amount is taken off it), so the customer's own line wins and items it doesn't list take
+    /// the base's price. Rules aimed at any list of the chain apply.
+    /// </summary>
+    public static PriceQuote Quote(
+        Item item, IReadOnlyList<PriceLevel> chain, IEnumerable<PriceRule> rules, Guid? customerId, DateOnly date, decimal quantity, PriceRounding companyRounding)
     {
         ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(chain);
         ArgumentNullException.ThrowIfNull(rules);
         var steps = new List<string>();
         var price = item.Rate;
 
-        if (level is { IsActive: true })
+        // An inactive customer's list counts as none, with its bases.
+        var levels = chain.Count > 0 && chain[0].IsActive ? chain.TakeWhile(l => l.IsActive).ToList() : [];
+        for (var i = levels.Count - 1; i >= 0; i--)
         {
+            var level = levels[i];
+            var via = i > 0 ? levels[0].Name : null;
             if (level.Kind == PriceLevelKind.FixedPercent && level.Percent != 0m)
             {
                 price = price * (100m + level.Percent) / 100m;
-                steps.Add($"{level.Name} ({Signed(level.Percent)}%)");
+                steps.Add(Via($"{level.Name} ({Signed(level.Percent)}%", via));
             }
             else if (level.Kind == PriceLevelKind.PerItem && level.LineFor(item.Id) is { } line && line.PriceFrom(price) is var levelPrice && levelPrice != price)
             {
+                // A set price doesn't build on what the bases did.
+                if (line.Kind == PriceLevelLineKind.Price)
+                    steps.Clear();
                 price = levelPrice;
-                steps.Add(Describe(level, line));
+                steps.Add(Describe(level, line, via));
             }
         }
+
+        var levelIds = levels.Select(l => l.Id).ToList();
 
         if (item.QuantityBreaks.Where(b => quantity >= b.FromQuantity).MaxBy(b => b.FromQuantity) is { } tier)
         {
@@ -527,7 +648,7 @@ public static class Prices
             }
         }
 
-        var matching = rules.Where(r => r.Matches(item.Id, customerId, level?.Id, date, quantity)).ToList();
+        var matching = rules.Where(r => r.Matches(item.Id, customerId, levelIds, date, quantity)).ToList();
         PriceRule? deciding = null;
         var exclusive = matching.Where(r => r.IsExclusive).ToList();
         if (exclusive.Count > 0)

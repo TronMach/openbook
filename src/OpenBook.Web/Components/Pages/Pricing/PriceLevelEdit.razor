@@ -12,6 +12,10 @@
 <div class="@(_level?.Kind == PriceLevelKind.PerItem ? "wide" : "card")">
     <div class="toolbar">
         <h1>@(Id is null ? "New price level" : _level?.Name ?? "Price level")</h1>
+        @if (_level?.BasedOnId is { } baseId && _levels.FirstOrDefault(l => l.Id == baseId) is { } basis)
+        {
+            <span class="muted">@L["Based on"] <a href="/pricing/levels/@basis.Id">@basis.Name</a>@(basis.IsActive ? "" : " " + L["(inactive)"])</span>
+        }
         <ActionLink Class="button secondary" Href="/pricing">Back to pricing</ActionLink>
         @if (_level is not null)
         {
@@ -66,6 +70,17 @@
                     <label for="percent">Percent change</label>
                     <InputNumber id="percent" @bind-Value="Input.Percent" step="any" />
                     <span class="hint">Fixed percentage levels: -10 for 10% off, 5 for 5% more.</span>
+                </div>
+                <div class="field">
+                    <label for="based-on">@L["Based on"]</label>
+                    <InputSelect id="based-on" @bind-Value="Input.BasedOnId">
+                        <option value="">@L["Nothing: the list price"]</option>
+                        @foreach (var other in _levels.Where(l => l.Id != Id && (l.IsActive || l.Id == _level?.BasedOnId)))
+                        {
+                            <option value="@other.Id">@other.Name</option>
+                        }
+                    </InputSelect>
+                    <span class="hint">@L["Per item prices: items not on this list take the other list's price, and percent and amount lines come off it."]</span>
                 </div>
             </div>
             <div class="actions">
@@ -271,6 +286,7 @@
     private List<Customer> _onList = [];
     private List<Customer> _others = [];
     private Dictionary<Guid, string> _levelNames = [];
+    private IReadOnlyList<PriceLevel> _levels = [];
     private string? _error;
 
     [SupplyParameterFromQuery]
@@ -319,8 +335,9 @@
             _level = await Pricing.GetLevelAsync(id);
             if (_level is null)
                 return;
-            Input ??= new LevelModel { Name = _level.Name, Kind = _level.Kind, Percent = _level.Percent };
-            _levelNames = (await Pricing.ListLevelsAsync()).ToDictionary(l => l.Id, l => l.Name);
+            Input ??= new LevelModel { Name = _level.Name, Kind = _level.Kind, Percent = _level.Percent, BasedOnId = _level.BasedOnId };
+            _levels = await Pricing.ListLevelsAsync();
+            _levelNames = _levels.ToDictionary(l => l.Id, l => l.Name);
             var customers = (await Customers.ListRecordsAsync()).Select(c => c.Customer).ToList();
             _onList = customers.Where(c => c.PriceLevelId == id).ToList();
             _others = customers.Where(c => c.PriceLevelId != id).ToList();
@@ -330,6 +347,7 @@
         else
         {
             Input ??= new LevelModel();
+            _levels = await Pricing.ListLevelsAsync();
         }
     }
 
@@ -358,7 +376,7 @@
     {
         try
         {
-            var details = new PriceLevelDetails(Input.Name, Input.Kind, Input.Percent ?? 0m);
+            var details = new PriceLevelDetails(Input.Name, Input.Kind, Input.Percent ?? 0m, Input.Kind == PriceLevelKind.PerItem ? Input.BasedOnId : null);
             var level = Id is { } id ? await Pricing.UpdateLevelAsync(id, details) : await Pricing.CreateLevelAsync(details);
             Navigation.NavigateTo(level.Kind == PriceLevelKind.PerItem ? $"/pricing/levels/{level.Id}?saved=1" : "/pricing");
         }
@@ -390,5 +408,7 @@
         public PriceLevelKind Kind { get; set; } = PriceLevelKind.FixedPercent;
 
         public decimal? Percent { get; set; }
+
+        public Guid? BasedOnId { get; set; }
     }
 }

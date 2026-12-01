@@ -25,6 +25,13 @@
     }
     else
     {
+        @if (_bases.Count > 0)
+        {
+            <p>
+                @L["Based on {0}: items not on this list take its price, and percent and amount lines come off it.", string.Join(" → ", _bases.Select(b => b.Name))]
+                <label class="check" style="display: inline-flex; margin: 0 0 0 0.5rem"><input type="checkbox" @bind="_showInherited" /> @L["Show what it takes from {0}", _bases[0].Name]</label>
+            </p>
+        }
         <div class="row">
             <div class="field">
                 <label for="list-find">@L["Find on this list"]</label>
@@ -77,7 +84,7 @@
                             </td>
                             @foreach (var field in ShownFields)
                             {
-                                var own = item is not null ? _fields.ItemValues.GetValueOrDefault(item.Id)?.GetValueOrDefault(field.Id) : null;
+                                var own = item is null ? null : PriceLevels.Fields(_bases, item.Id).GetValueOrDefault(field.Id) ?? _fields.ItemValues.GetValueOrDefault(item.Id)?.GetValueOrDefault(field.Id);
                                 <td>
                                     @if (_editable.Contains(field.Id))
                                     {
@@ -118,7 +125,13 @@
                                     }
                                 </select>
                             </td>
-                            <td><DecimalBox AriaLabel="@(line.Kind == PriceLevelLineKind.Price ? L["Price"] : line.Kind == PriceLevelLineKind.PercentOff ? L["Percent off"] : L["Amount off"])" @bind-Value="line.Value" After="EditedAsync" Disabled="@(!_canChange || line.Kind == PriceLevelLineKind.Unchanged)" data-after-pick /></td>
+                            <td>
+                                <DecimalBox AriaLabel="@(line.Kind == PriceLevelLineKind.Price ? L["Price"] : line.Kind == PriceLevelLineKind.PercentOff ? L["Percent off"] : L["Amount off"])" @bind-Value="line.Value" After="EditedAsync" Disabled="@(!_canChange || line.Kind == PriceLevelLineKind.Unchanged)" data-after-pick />
+                                @if (line.Kind is PriceLevelLineKind.PercentOff or PriceLevelLineKind.AmountOff)
+                                {
+                                    <span class="hint">@OffWhat</span>
+                                }
+                            </td>
                             <td class="num">@(price is { } p ? Labels.Price(p) : "")</td>
                             <td class="num">@(price is { } d && item is not null ? Labels.Price(d - item.Rate) : "")</td>
                             <td class="num">@(price is { } q && item is { Rate: > 0m } ? Labels.Percent(decimal.Round((q - item.Rate) / item.Rate * 100m, 1)) : "")</td>
@@ -126,6 +139,33 @@
                                 <LineActions Waiting="waiting" OnRemove="() => RemoveAsync(line)" OnUp="() => Task.CompletedTask" OnDown="() => Task.CompletedTask" OnCopy="() => Task.CompletedTask" />
                             </td>
                         </tr>
+                    }
+                    @if (_showInherited)
+                    {
+                        foreach (var (inherited, from) in Inherited())
+                        {
+                            var item = _items.GetValueOrDefault(inherited.ItemId);
+                            if (item is null || (!string.IsNullOrWhiteSpace(_find) && !item.Name.Contains(_find.Trim(), StringComparison.CurrentCultureIgnoreCase)))
+                            {
+                                continue;
+                            }
+
+                            var price = ChainPrice(item, null);
+                            <tr class="muted">
+                                <td>@item.Name</td>
+                                @foreach (var field in ShownFields)
+                                {
+                                    var value = PriceLevels.Fields(_bases, item.Id).GetValueOrDefault(field.Id) ?? _fields.ItemValues.GetValueOrDefault(item.Id)?.GetValueOrDefault(field.Id);
+                                    <td>@(value is null ? "" : field.Display(value))</td>
+                                }
+                                <td class="num">@Labels.Price(item.Rate)</td>
+                                <td colspan="2">@L["From {0}: {1}", from.Name, inherited.Kind == PriceLevelLineKind.Unchanged ? L["fields only"] : PriceLevelLines.Format(inherited.Kind, inherited.Value)]</td>
+                                <td class="num">@Labels.Price(price)</td>
+                                <td class="num">@Labels.Price(price - item.Rate)</td>
+                                <td class="num">@(item.Rate > 0m ? Labels.Percent(decimal.Round((price - item.Rate) / item.Rate * 100m, 1)) : "")</td>
+                                <td></td>
+                            </tr>
+                        }
                     }
                 </tbody>
             </table>
@@ -178,7 +218,12 @@
     private readonly HashSet<Guid> _shown = [];
     private PriceLevel? _level;
     private PriceRounding _rounding;
-    private bool _loaded, _busy, _canChange;
+    private bool _loaded, _busy, _canChange, _showInherited;
+
+    /// <summary>The lists this one is based on, nearest first (L20 E10).</summary>
+    private IReadOnlyList<PriceLevel> _bases = [];
+
+    private string OffWhat => _bases.Count == 0 ? L["off the list price"] : L["off the {0} price", _bases[0].Name];
     private string? _find, _error, _status;
 
     /// <summary>The lines as last saved, to tell whether anything's changed since.</summary>
@@ -203,6 +248,7 @@
             var level = await pricing.GetLevelAsync(LevelId);
             var items = await sp.GetRequiredService<ItemService>().ListAsync(includeInactive: true);
             var fields = await sp.GetRequiredService<CustomFieldService>().ItemFieldsAsync();
+            _bases = (await pricing.ChainAsync(LevelId)).Skip(1).ToList();
             return (level, items, fields, await pricing.GetRoundingAsync(), await pricing.ListFieldsAsync());
         });
         _editable = editable.Select(f => f.Id).ToHashSet();
@@ -242,19 +288,36 @@
         if (item is null || _level is null)
             return null;
         if (line.Kind == PriceLevelLineKind.Unchanged)
-            return item.Rate;
+            return ChainPrice(item, null);
         if (line.Value is not { } value)
             return null;
         try
         {
-            var preview = PriceLevel.Create(_level.Name, PriceLevelKind.PerItem);
-            preview.SetLines([new PriceLevelLine(item.Id, line.Kind, value)]);
-            return Prices.Quote(item, preview, [], null, CompanyTime.Today, 1m, _rounding).Price;
+            return ChainPrice(item, new PriceLevelLine(item.Id, line.Kind, value));
         }
         catch (DomainException)
         {
             return null;
         }
+    }
+
+    /// <summary>One unit's price through this list (with <paramref name="line"/> as its line for the item, or none) and its bases.</summary>
+    private decimal ChainPrice(Item item, PriceLevelLine? line)
+    {
+        var preview = PriceLevel.Create(_level!.Name, PriceLevelKind.PerItem);
+        if (line is not null)
+            preview.SetLines([line]);
+        return Prices.Quote(item, [preview, .. _bases], [], null, CompanyTime.Today, 1m, _rounding).Price;
+    }
+
+    /// <summary>The bases' lines for items this list doesn't have (the nearest base's line for each), by item name.</summary>
+    private IEnumerable<(PriceLevelItem Line, PriceLevel From)> Inherited()
+    {
+        var own = _lines.Select(l => l.ItemId).OfType<Guid>().ToHashSet();
+        return _bases.SelectMany(b => b.Items.Select(i => (Line: i, From: b)))
+            .Where(x => !own.Contains(x.Line.ItemId))
+            .GroupBy(x => x.Line.ItemId).Select(g => g.First())
+            .OrderBy(x => _items.GetValueOrDefault(x.Line.ItemId)?.Name, StringComparer.CurrentCultureIgnoreCase);
     }
 
     private void Toggle(Guid fieldId, ChangeEventArgs e)

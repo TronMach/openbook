@@ -157,6 +157,13 @@
                         <option value="true" selected="@_parameters.GetFlag("differ")">Only prices that differ</option>
                     </select>
                 </div>
+                <div class="field">
+                    <label for="compare">Compare with</label>
+                    <select id="compare" name="compare">
+                        <option value="" selected="@(_parameters.Get("compare") != "base")">The list price</option>
+                        <option value="base" selected="@(_parameters.Get("compare") == "base")">The list it's based on</option>
+                    </select>
+                </div>
             }
             @if (Has(ReportInputs.Year))
             {

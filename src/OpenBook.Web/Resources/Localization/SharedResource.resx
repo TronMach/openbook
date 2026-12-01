@@ -65,6 +65,9 @@
   <data name="(in a new tab)" xml:space="preserve">
     <value>(in a new tab)</value>
   </data>
+  <data name="(inactive)" xml:space="preserve">
+    <value>(inactive)</value>
+  </data>
   <data name="(none)" xml:space="preserve">
     <value>(none)</value>
   </data>
@@ -199,6 +202,9 @@
   </data>
   <data name="A fuel card's or toll account's export, as a CSV file. Each row for an owner-operator's truck becomes a charge to them, taken back by their settlements. Rows for your own trucks, trucks OpenBook doesn't know, credits and rows already entered are left out." xml:space="preserve">
     <value>A fuel card's or toll account's export, as a CSV file. Each row for an owner-operator's truck becomes a charge to them, taken back by their settlements. Rows for your own trucks, trucks OpenBook doesn't know, credits and rows already entered are left out.</value>
+  </data>
+  <data name="A level also reaches the lists based on it:" xml:space="preserve">
+    <value>A level also reaches the lists based on it:</value>
   </data>
   <data name="A load split between trucks gets a row each, with its share and miles." xml:space="preserve">
     <value>A load split between trucks gets a row each, with its share and miles.</value>
@@ -793,6 +799,12 @@
   </data>
   <data name="Barcode" xml:space="preserve">
     <value>Barcode</value>
+  </data>
+  <data name="Based on" xml:space="preserve">
+    <value>Based on</value>
+  </data>
+  <data name="Based on {0}: items not on this list take its price, and percent and amount lines come off it." xml:space="preserve">
+    <value>Based on {0}: items not on this list take its price, and percent and amount lines come off it.</value>
   </data>
   <data name="Before you count, record each receipt in the box as spending from it. Anything spent and not recorded shows up as cash short when you count." xml:space="preserve">
     <value>Before you count, record each receipt in the box as spending from it. Anything spent and not recorded shows up as cash short when you count.</value>
@@ -1835,6 +1847,9 @@
   <data name="Field value contains" xml:space="preserve">
     <value>Field value contains</value>
   </data>
+  <data name="fields only" xml:space="preserve">
+    <value>fields only</value>
+  </data>
   <data name="Fields shown on sales documents can be changed for this list's customers, such as a different pack size; leave one blank for the item's own. They're labels: quantities and stock don't change." xml:space="preserve">
     <value>Fields shown on sales documents can be changed for this list's customers, such as a different pack size; leave one blank for the item's own. They're labels: quantities and stock don't change.</value>
   </data>
@@ -2008,6 +2023,9 @@
   </data>
   <data name="From your contract, in percent. When you enter what a load's customer was billed, the settlement's page says what you should have been paid and what's short. Leave blank what you don't want checked." xml:space="preserve">
     <value>From your contract, in percent. When you enter what a load's customer was billed, the settlement's page says what you should have been paid and what's short. Leave blank what you don't want checked.</value>
+  </data>
+  <data name="From {0}: {1}" xml:space="preserve">
+    <value>From {0}: {1}</value>
   </data>
   <data name="Fuel" xml:space="preserve">
     <value>Fuel</value>
@@ -3191,6 +3209,9 @@
   <data name="Nothing to replenish: the books say the box holds its float." xml:space="preserve">
     <value>Nothing to replenish: the books say the box holds its float.</value>
   </data>
+  <data name="Nothing: the list price" xml:space="preserve">
+    <value>Nothing: the list price</value>
+  </data>
   <data name="Number" xml:space="preserve">
     <value>Number</value>
   </data>
@@ -3199,6 +3220,12 @@
   </data>
   <data name="Off" xml:space="preserve">
     <value>Off</value>
+  </data>
+  <data name="off the list price" xml:space="preserve">
+    <value>off the list price</value>
+  </data>
+  <data name="off the {0} price" xml:space="preserve">
+    <value>off the {0} price</value>
   </data>
   <data name="off, set it up" xml:space="preserve">
     <value>off, set it up</value>
@@ -3631,6 +3658,9 @@
   </data>
   <data name="Per gallon" xml:space="preserve">
     <value>Per gallon</value>
+  </data>
+  <data name="Per item prices: items not on this list take the other list's price, and percent and amount lines come off it." xml:space="preserve">
+    <value>Per item prices: items not on this list take the other list's price, and percent and amount lines come off it.</value>
   </data>
   <data name="Per mile" xml:space="preserve">
     <value>Per mile</value>
@@ -4646,6 +4676,9 @@
   <data name="Show the menu pictures" xml:space="preserve">
     <value>Show the menu pictures</value>
   </data>
+  <data name="Show what it takes from {0}" xml:space="preserve">
+    <value>Show what it takes from {0}</value>
+  </data>
   <data name="Show {0} more" xml:space="preserve">
     <value>Show {0} more</value>
   </data>
@@ -5290,6 +5323,9 @@
   </data>
   <data name="This recurring invoice is inactive, so no invoices are created from it." xml:space="preserve">
     <value>This recurring invoice is inactive, so no invoices are created from it.</value>
+  </data>
+  <data name="This rule also reaches: {0}." xml:space="preserve">
+    <value>This rule also reaches: {0}.</value>
   </data>
   <data name="This tab still has what you were typing here, not yet saved. The connection may have dropped." xml:space="preserve">
     <value>This tab still has what you were typing here, not yet saved. The connection may have dropped.</value>
