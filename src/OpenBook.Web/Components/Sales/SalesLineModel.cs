@@ -135,6 +135,14 @@ public sealed class SalesLineModel : ILineFieldValues
         return copies.Count == 0 ? [new()] : copies;
     }
 
+    /// <summary>The page's items with one changed in the item panel (L20 E5) in place of the old.</summary>
+    public static List<Item> WithChanged(IEnumerable<Item> items, Item changed)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(changed);
+        return items.Select(i => i.Id == changed.Id ? changed : i).ToList();
+    }
+
     /// <summary>A line for one of the item, as picking it in the editor makes (automatic price); for forms opened with ?item=.</summary>
     public static SalesLineModel ForItem(Item item)
     {

@@ -59,11 +59,17 @@
   <data name="(fuel)" xml:space="preserve">
     <value>(fuel)</value>
   </data>
+  <data name="(in a new tab)" xml:space="preserve">
+    <value>(in a new tab)</value>
+  </data>
   <data name="(none)" xml:space="preserve">
     <value>(none)</value>
   </data>
   <data name="(not a load charge)" xml:space="preserve">
     <value>(not a load charge)</value>
+  </data>
+  <data name="(on documents)" xml:space="preserve">
+    <value>(on documents)</value>
   </data>
   <data name="(optional)" xml:space="preserve">
     <value>(optional)</value>
@@ -292,6 +298,9 @@
   </data>
   <data name="Active" xml:space="preserve">
     <value>Active</value>
+  </data>
+  <data name="Active (offered on new documents)" xml:space="preserve">
+    <value>Active (offered on new documents)</value>
   </data>
   <data name="Active: charges and settlements can be made" xml:space="preserve">
     <value>Active: charges and settlements can be made</value>
@@ -523,6 +532,9 @@
   </data>
   <data name="also sign out my other sessions" xml:space="preserve">
     <value>also sign out my other sessions</value>
+  </data>
+  <data name="Also update this line (description, tax and fields that changed)" xml:space="preserve">
+    <value>Also update this line (description, tax and fields that changed)</value>
   </data>
   <data name="Amount" xml:space="preserve">
     <value>Amount</value>
@@ -953,6 +965,9 @@
   <data name="Change" xml:space="preserve">
     <value>Change</value>
   </data>
+  <data name="Change a product or service" xml:space="preserve">
+    <value>Change a product or service</value>
+  </data>
   <data name="Change a rate" xml:space="preserve">
     <value>Change a rate</value>
   </data>
@@ -974,11 +989,17 @@
   <data name="Change settlement" xml:space="preserve">
     <value>Change settlement</value>
   </data>
+  <data name="Change the line's product or service in a panel (invoices, receipts, estimates, orders and credit memos)" xml:space="preserve">
+    <value>Change the line's product or service in a panel (invoices, receipts, estimates, orders and credit memos)</value>
+  </data>
   <data name="Change the lines" xml:space="preserve">
     <value>Change the lines</value>
   </data>
   <data name="Change the load" xml:space="preserve">
     <value>Change the load</value>
+  </data>
+  <data name="Change this product or service (Ctrl + E)" xml:space="preserve">
+    <value>Change this product or service (Ctrl + E)</value>
   </data>
   <data name="Change ticked items…" xml:space="preserve">
     <value>Change ticked items…</value>
@@ -2519,6 +2540,9 @@
   <data name="Loaded miles" xml:space="preserve">
     <value>Loaded miles</value>
   </data>
+  <data name="Loading…" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
   <data name="Loads" xml:space="preserve">
     <value>Loads</value>
   </data>
@@ -3196,6 +3220,9 @@
   </data>
   <data name="Open the difference" xml:space="preserve">
     <value>Open the difference</value>
+  </data>
+  <data name="Open the full item page" xml:space="preserve">
+    <value>Open the full item page</value>
   </data>
   <data name="Open the guide" xml:space="preserve">
     <value>Open the guide</value>
@@ -4190,6 +4217,9 @@
   <data name="Sales overview" xml:space="preserve">
     <value>Sales overview</value>
   </data>
+  <data name="Sales price" xml:space="preserve">
+    <value>Sales price</value>
+  </data>
   <data name="Sales receipt" xml:space="preserve">
     <value>Sales receipt</value>
   </data>
@@ -5111,6 +5141,9 @@
   <data name="This PDF holds its own text, so the figures are read exactly; which part each belongs to can still be wrong. Nothing leaves this computer." xml:space="preserve">
     <value>This PDF holds its own text, so the figures are read exactly; which part each belongs to can still be wrong. Nothing leaves this computer.</value>
   </data>
+  <data name="This product or service isn't there any more." xml:space="preserve">
+    <value>This product or service isn't there any more.</value>
+  </data>
   <data name="This quarter" xml:space="preserve">
     <value>This quarter</value>
   </data>
@@ -5833,6 +5866,12 @@
   </data>
   <data name="Your recovery codes" xml:space="preserve">
     <value>Your recovery codes</value>
+  </data>
+  <data name="Your role can't change products and services" xml:space="preserve">
+    <value>Your role can't change products and services</value>
+  </data>
+  <data name="Your role can't change products and services." xml:space="preserve">
+    <value>Your role can't change products and services.</value>
   </data>
   <data name="Your share" xml:space="preserve">
     <value>Your share</value>

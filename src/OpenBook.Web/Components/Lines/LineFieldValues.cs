@@ -1,5 +1,6 @@
 using OpenBook.Application.CustomFields;
 using OpenBook.Domain.CustomFields;
+using OpenBook.Domain.Sales;
 
 namespace OpenBook.Web.Components.Lines;
 
@@ -80,3 +81,6 @@ public static class LineFieldValues
     /// <summary>A copy for a duplicated line or a draft.</summary>
     public static Dictionary<Guid, string>? Copy(Dictionary<Guid, string>? fields) => fields is null ? null : new(fields);
 }
+
+/// <summary>What the item panel saved (L20 E5): the item before and after, the custom field values that changed (stored form, null cleared) and whether to copy them onto the line.</summary>
+public sealed record ItemPanelSaved(Item Before, Item After, IReadOnlyDictionary<Guid, string?> ChangedFields, bool AlsoLine);

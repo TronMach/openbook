@@ -62,7 +62,16 @@
                     else
                     {
                         <td>
-                            <SearchSelect Options="ItemOptions" Value="line.ItemId" OnChange="e => PickItem(line, e)" ItemAdded="ItemCallback" EmptyText="(note only)" Placeholder="Find a product or service…" AriaLabel="Product or service" OpenOnFocus="false" />
+                            <div class="item-pick">
+                                <SearchSelect Options="ItemOptions" Value="line.ItemId" OnChange="e => PickItem(line, e)" ItemAdded="ItemCallback" EmptyText="(note only)" Placeholder="Find a product or service…" AriaLabel="Product or service" OpenOnFocus="false" />
+                                @if (line.ItemId is { } editId && OnItemChanged.HasDelegate)
+                                {
+                                    var canChange = _user?.CanPost($"/items/{editId}") ?? false;
+                                    <button type="button" class="line-edit" data-line-action="edit-item" disabled="@(!canChange)" @onclick="() => EditItem(line)"
+                                            title="@(canChange ? L["Change this product or service (Ctrl + E)"] : L["Your role can't change products and services"])"
+                                            aria-label="@L["Change {0}", Items.FirstOrDefault(i => i.Id == editId)?.Name ?? ""]">✎</button>
+                                }
+                            </div>
                         </td>
                         <td>
                             <input @bind="line.Description" @bind:after="Changed" aria-label="Description" />
@@ -178,6 +187,10 @@
         </tfoot>
     </table>
 </div>
+@if (_editing is { ItemId: { } editing })
+{
+    <ItemEditPanel ItemId="editing" ForLine="true" Categories="Categories" OnSaved="ItemSavedAsync" OnCancel="() => _editing = null" />
+}
 
 @code {
     /// <summary>A line's item's lot or serial tracking; bundles and untracked items show no lots box.</summary>
@@ -215,6 +228,64 @@
     {
         _justAdded = item;
         return OnItemAdded.InvokeAsync(item);
+    }
+
+    /// <summary>
+    /// Lets a line's pencil (or Ctrl + E) change its item in a panel (L20 E5): this puts the saved item in place of the old
+    /// one in <see cref="Items"/>. Without it there's no pencil.
+    /// </summary>
+    [Parameter]
+    public EventCallback<Item> OnItemChanged { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private System.Security.Claims.ClaimsPrincipal? _user;
+    private SalesLineModel? _editing;
+
+    private IReadOnlyList<string> Categories => Items.Select(i => i.Category).OfType<string>().Where(c => c.Length > 0)
+        .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    private void EditItem(SalesLineModel line)
+    {
+        if (line.ItemId is not null)
+            _editing = line;
+    }
+
+    /// <summary>
+    /// After the panel saved: the page's list takes the item (automatic prices follow it), new lines show its field values,
+    /// and with "Also update this line" the line takes what changed of its description, tax setting and fields.
+    /// </summary>
+    private async Task ItemSavedAsync(ItemPanelSaved saved)
+    {
+        var line = _editing;
+        _editing = null;
+        var (before, after) = (saved.Before, saved.After);
+        if (saved.ChangedFields.Count > 0 && _fields.Fields.Count > 0)
+        {
+            var values = new Dictionary<Guid, string>(_fields.ItemValues.GetValueOrDefault(after.Id) ?? new Dictionary<Guid, string>());
+            foreach (var (fieldId, value) in saved.ChangedFields)
+            {
+                if (value is null)
+                    values.Remove(fieldId);
+                else
+                    values[fieldId] = value;
+            }
+
+            _fields = _fields with { ItemValues = new Dictionary<Guid, IReadOnlyDictionary<Guid, string>>(_fields.ItemValues) { [after.Id] = values } };
+        }
+
+        await OnItemChanged.InvokeAsync(after);
+        if (saved.AlsoLine && line is not null && line.ItemId == after.Id && Lines.Contains(line))
+        {
+            if ((before.Description ?? before.Name) != (after.Description ?? after.Name))
+                line.Description = after.Description ?? after.Name;
+            if (before.Taxable != after.Taxable)
+                line.Taxable = after.Taxable;
+            foreach (var (fieldId, value) in saved.ChangedFields.Where(c => _fields.Fields.Any(f => f.Id == c.Key)))
+                LineFieldValues.Set(_fields, line, fieldId, value);
+        }
+
+        await Changed();
     }
 
     /// <summary>Raised after an edit that changes the total, so the parent can re-render what depends on it.</summary>
@@ -315,6 +386,7 @@
                 Tax is not null || (await sp.GetRequiredService<SalesTaxService>().ListCodesAsync()).Any(c => c.IsActive),
                 await sp.GetRequiredService<CustomFieldService>().EntryFieldsAsync(Document)));
             _fieldColumns = LineFieldValues.Columns(_fields);
+            _user = AuthState is null ? null : (await AuthState).User;
         }
 
         LineGrid.EnsureBlank(Lines, IsBlank, () => new SalesLineModel());

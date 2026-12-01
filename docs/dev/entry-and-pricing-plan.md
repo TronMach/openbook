@@ -1,6 +1,6 @@
 # Entry, lists and pricing (L20, planned 2026-11-30)
 
-The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1, E2, E3, E4 (2026-11-30). Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
+The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1–E5 (2026-11-30). Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
 L17–L19 are the wholesale edition (on its own branch), so this is L20.
 
@@ -12,7 +12,7 @@ L17–L19 are the wholesale edition (on its own branch), so this is L20.
 | E2 | Line tax always shown, flip per line (**done** 2026-11-30, `sales-tax.md`) | S | — |
 | E3 | Line grids: a blank line always ready, arrow keys, line shortcuts (**done** 2026-11-30, `ui.md`) | M | — |
 | E4 | Item custom fields on document entry (**done** 2026-11-30, `lists-and-fields.md`) | M | E3 |
-| E5 | Edit an item in a pop-up from the document | M | E3 |
+| E5 | Edit an item in a pop-up from the document (**done** 2026-11-30, `ui.md`, `sales.md`) | M | E3 |
 | E6 | Saved drafts on the server | L | — |
 | E7 | Lists 100 at a time, with search | M–L | — |
 | E8 | Price lists that show only what differs | M–L | E3 |
@@ -65,7 +65,9 @@ Item fields marked for a document (`CustomFieldDocuments`, e.g. the Pack size pr
 - Each value can be changed for this line. The create command carries typed line values; the stamper uses them over the item's. Order: the line → the customer's price list (E9) → the item.
 - Drafts keep typed values. Guide: `04-sales.md` (and purchases for bills and orders).
 
-## E5 Edit an item from the document (M)
+## E5 Edit an item from the document (M) — done 2026-11-30
+
+Built as planned for the sales forms (`SalesLinesEditor`); the rules are in `ui.md` (Line grids) and `sales.md`. Not done: bills and purchase orders have no pencil (their lines show purchase cost, not the sales fields this panel changes); a later step can give them a purchase version of the panel.
 
 - A pencil button by each line's item (`Ctrl + E`) opens a panel over the form, built like `QuickAdd` (no `<dialog>`, nothing on the form touched).
 - Fields: name, description, sales price, taxable, income account, category, the item's custom fields, active; "Open the full item page" in a new tab for the rest.

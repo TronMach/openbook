@@ -93,6 +93,7 @@ On the lines of invoices, sales receipts, estimates, orders, credit memos, bills
 | `Ctrl` + `Delete` | Remove the line |
 | `Alt` + `↑` / `↓` | Move the line up or down |
 | `Ctrl` + `D` | Copy the line under it |
+| `Ctrl` + `E` | Change the line's product or service in a panel (invoices, receipts, estimates, orders and credit memos) |
 
 A blank line always waits at the end of those lines and isn't saved.
 

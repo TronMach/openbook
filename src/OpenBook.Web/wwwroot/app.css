@@ -479,6 +479,14 @@ table.entry select[aria-label="Class"] { min-width: 8rem; }
 .quick-add .field { margin-bottom: 0.75rem; }
 .quick-add .field input, .quick-add .field select, .quick-add .field textarea { width: 100%; }
 table.entry .search-select { min-width: 14rem; }
+/* The line's item and the pencil that changes it (L20 E5). */
+table.entry .item-pick { display: flex; align-items: center; gap: 0.25rem; }
+table.entry .item-pick .search-select { flex: 1; }
+table.entry .line-edit { background: none; border: 0; color: var(--muted); padding: 0 0.25rem; font-size: 1rem; line-height: 1; }
+table.entry .line-edit:hover:not(:disabled), table.entry .line-edit:focus-visible { color: var(--text); }
+table.entry .line-edit:disabled { opacity: 0.4; cursor: not-allowed; }
+.item-panel .row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.item-panel .row .field { flex: 1 1 10rem; }
 /* Item custom fields on an entry line (L20 E4): small boxes under the description, or a column of their own. */
 table.entry .line-fields { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; margin-top: 0.3rem; }
 table.entry .line-field { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; white-space: nowrap; color: var(--muted); margin: 0; font-weight: normal; }

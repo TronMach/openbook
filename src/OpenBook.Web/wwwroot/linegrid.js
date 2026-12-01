@@ -1,6 +1,7 @@
 // Line grids (table.entry: invoice, bill, journal and order lines; L20 E3). Up and Down go to the same column one row up
 // or down; Left and Right go to the next box only at the edge of the text; Enter in a picker chooses and goes on to the
-// line's quantity (or amount); Ctrl + Delete removes the line, Alt + Up / Down moves it, Ctrl + D copies it. The page
+// line's quantity (or amount); Ctrl + Delete removes the line, Alt + Up / Down moves it, Ctrl + D copies it, Ctrl + E
+// opens the panel that changes its item (L20 E5; the focus comes back to the same box when it closes). The page
 // keeps the lines: this only moves the focus and presses the row's buttons (LineActions). Pickers' lists keep their own
 // keys while open (searchselect.js); in a grid a closed list opens on typing, a click or Alt + Down.
 (() => {
@@ -79,6 +80,20 @@
             const count = all.length;
             if (press(row, 'copy'))
                 whenDrawn(() => rows(table).length > count && rows(table)[at + 1], copy => focus(boxAt(copy, column)));
+            return;
+        }
+        if (ctrl && !e.altKey && !e.shiftKey && (e.key === 'e' || e.key === 'E')) {
+            // Ctrl + E is the browser's search box otherwise: kept from it on a line even without an item.
+            e.preventDefault();
+            if (press(row, 'edit-item')) {
+                whenDrawn(() => document.querySelector('.item-panel'), panel => {
+                    const back = setInterval(() => {
+                        if (panel.isConnected) return;
+                        clearInterval(back);
+                        if (box.isConnected && (document.activeElement === document.body || !document.activeElement)) box.focus();
+                    }, 100);
+                });
+            }
             return;
         }
         if (e.altKey && !ctrl && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
