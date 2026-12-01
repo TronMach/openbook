@@ -58,6 +58,10 @@ An edition never hides anything: a page left out of your edition's menu still wo
 
 Type in the search box and press Enter. Search looks through names, document numbers, references, memos and amounts, so you can find an invoice by its number, a check by the amount written on it ("1,250.00" or "1250"), or a customer by part of their name. Capital letters don't matter. It shows up to 20 results of each kind, newest first; type more of the number or name to narrow it. It finds invoices, estimates, sales orders, sales receipts, credit memos, payments, deposits, bills, purchase orders, vendor credits, bill payments, bank transactions, gifts, pledges and grants, and journal entries, including those brought in from another program and opening balances.
 
+## Long lists
+
+Lists of records and documents (products and services, customers, vendors, the Sales and Purchases tabs, orders, the journal, the audit log and the others) show 100 rows at a time. Below the list, "1–100 of 2,340" says where you are, and **Previous**, **Next** and the page numbers move through it (the journal, registers and the audit log say **Newer** and **Older**). The address keeps the page and every filter, so a bookmark or a link opens the same page. The **Search** box above a list searches all of it, not only the page shown, using the same rules as the pickers below. The Customer, Vendor and Item Centers page their list of names too, opening on the page that holds the one you chose. Pages where you fill in every row at once (Pay bills, Apply credit, batch invoices, inventory counts, opening stock, the billing worksheet), the chart of accounts and reports show everything.
+
 ## Choosing from long lists
 
 Wherever you pick a customer, vendor, product or account, the field is a search box: type any part of the name, use the arrow keys to move through the matches and Enter to pick one. Every word you type has to match, in any order, ignoring capitals and accents, so `office sup` finds "Supplies:Office". Accounts can also be found by number. Esc or Tab leaves the list.

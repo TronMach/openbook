@@ -21,7 +21,9 @@
         <div class="alert error" role="alert">@Error</div>
     }
 
-    @if (_assets.Count == 0)
+    <ListSearchForm Value="@_q" Placeholder="@L["Number, name or cost"]" />
+
+    @if (_assets.Count == 0 && _q is null)
     {
         <div class="card"><p>No fixed assets yet.</p></div>
     }
@@ -30,7 +32,7 @@
         <table class="data">
             <thead><tr><th>Asset</th><th>In service</th><th>Method</th><th class="num">Cost</th><th class="num">Depreciated</th><th class="num">Book value</th><th>Status</th></tr></thead>
             <tbody>
-                @foreach (var p in _assets)
+                @foreach (var p in _assetsPage.Rows)
                 {
                     <tr class="@(p.Asset.Status != FixedAssetStatus.Active ? "muted" : "")">
                         <td><a href="/assets/@p.Asset.Id">@(p.Asset.Number is { } n ? $"{n} " : "")@p.Asset.Name</a></td>
@@ -44,6 +46,7 @@
                 }
             </tbody>
         </table>
+        <Pager Total="_assetsPage.Total" Page="_assetsPage.Number" />
     }
 
     <div class="card" style="margin-top: 1.5rem">
@@ -98,6 +101,12 @@
 </div>
 
 @code {
+    private ListPage<AssetPosition> _assetsPage = ListPaging.None<AssetPosition>();
+    private string? _q;
+
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
     private IReadOnlyList<AssetPosition> _assets = [];
     private IReadOnlyList<DepreciationDue> _due = [];
     private IReadOnlyList<DepreciationRun> _runs = [];
@@ -112,6 +121,8 @@
         var today = CompanyTime.Today;
         _through = DateOnly.TryParse(Through, out var t) ? t : new DateOnly(today.Year, today.Month, 1).AddDays(-1);
         _assets = await AssetService.ListAsync();
+        _q = ListPaging.Query(Query);
+        _assetsPage = ListPaging.Page(_assets.Where(p => ListPaging.Matches(_q, p.Asset.Number, p.Asset.Name, Labels.Amount(p.Asset.Cost))).ToList(), PageNumber);
         _due = await DepreciationService.PreviewAsync(_through);
         _runs = await DepreciationService.ListRunsAsync();
     }

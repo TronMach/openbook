@@ -56,10 +56,14 @@
         {
             <div class="alert notice" role="status">@(low == 1 ? "1 item is" : $"{low} items are") at or below the reorder point. <ActionLink Href="/purchases/reorder">Reorder stock</ActionLink></div>
         }
+        <form method="get" action="/inventory" class="toolbar" role="search" aria-label="@L["Find stock"]" data-enhance="false">
+            <ListSearch Value="@_q" Id="stock-q" Placeholder="@L["Name, barcode or category"]" />
+            <button type="submit" class="secondary">@L["Search"]</button>
+        </form>
         <table class="data">
             <thead><tr><th>Item</th><th class="num">On hand</th><th class="num">Reorder point</th><th class="num">Average cost</th><th class="num">Asset value</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
             <tbody>
-                @foreach (var s in _stock)
+                @foreach (var s in _stockPage.Rows)
                 {
                     <tr class="@(s.Item.IsActive ? null : "inactive")">
                         <td><a href="/items/@s.Item.Id">@s.Item.Name</a></td>
@@ -77,9 +81,10 @@
                 }
             </tbody>
             <tfoot>
-                <tr><td colspan="4">Total</td><td class="num">@Labels.Amount(_stock.Sum(s => s.Value))</td><td></td></tr>
+                <tr><td colspan="4">Total</td><td class="num">@Labels.Amount(_shownStock.Sum(s => s.Value))</td><td></td></tr>
             </tfoot>
         </table>
+        <Pager Total="_stockPage.Total" Page="_stockPage.Number" Label="@L["Pages of stock"]" />
     }
 
     <h2>Quantity adjustments</h2>
@@ -295,6 +300,11 @@
 
 @code {
     private IReadOnlyList<StockLevel> _stock = [];
+    private IReadOnlyList<StockLevel> _shownStock = [];
+    private ListPage<StockLevel> _stockPage = ListPaging.None<StockLevel>();
+    private string? _q;
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
     private IReadOnlyList<InventoryAdjustment> _adjustments = [];
     private IReadOnlyList<AssemblyBuild> _builds = [];
     private IReadOnlyList<LandedCost> _landed = [];
@@ -332,6 +342,9 @@
     protected override async Task OnInitializedAsync()
     {
         _stock = (await Inventory.StockAsync()).Where(s => s.Item.IsActive || s.Quantity != 0m).ToList();
+        _q = ListPaging.Query(Query);
+        _shownStock = _stock.Where(s => ListPaging.Matches(_q, s.Item.Name, s.Item.Barcode, s.Item.Category)).ToList();
+        _stockPage = ListPaging.Page(_shownStock, PageNumber);
         _adjustments = await Adjustments.ListAsync();
         _builds = await Builds.ListAsync();
         _pending = await Builds.ListPendingAsync(_today);

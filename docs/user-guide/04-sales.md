@@ -65,11 +65,11 @@ Items can be imported from CSV too.
 
 ### Finding and exporting items
 
-The **Type** box above the list shows one type only (for example **Non-inventory product**); tick **Show inactive** to list inactive items too, then **Show**. **Export** downloads every product and service, inactive ones included, as a spreadsheet (CSV): the same file as **Inventory → Items spreadsheet**, which takes it back with your changes.
+The list shows 100 items at a time; **Search** looks through every item (name, barcode, description or category) and the page numbers below the list keep your search. The **Type** box above the list shows one type only (for example **Non-inventory product**); tick **Show inactive** to list inactive items too, then **Show**. **Export** downloads every product and service, inactive ones included, as a spreadsheet (CSV): the same file as **Inventory → Items spreadsheet**, which takes it back with your changes.
 
 ### Changing many items at once
 
-1. On **Sales → Products and services**, tick the items to change. The box at the top of the list ticks every item shown, so choose a **Type** first to tick, say, every non-inventory product and nothing else. The bar above the list counts what's ticked.
+1. On **Sales → Products and services**, tick the items to change. The box at the top of the list ticks every item on this page, so search or choose a **Type** first to tick, say, every non-inventory product and nothing else. When the list has more than one page, **Tick all … that match** beside the button takes every item the search and type match, on every page, straight to the next step. The bar above the list counts what's ticked.
 2. Choose **Change ticked items…**.
 3. Choose what to change on all of them; anything left on **Leave as it is** stays as each item has it:
    - **Type**: service, non-inventory product or inventory product.
@@ -208,7 +208,7 @@ To correct a sales receipt, use **Change** at the top of its page: the customer 
 
 ## Where it shows up
 
-- The **Sales** page lists recent invoices, payments, receipts and refunds; filter by kind with the links above the list. **Unpaid invoices** shows every unpaid one; the other lists show the newest 100, with **Show 100 more** below. For one customer's history, use the **Customer Center**.
+- The **Sales** page lists recent invoices, payments, receipts and refunds; filter by kind with the links above the list. Each list shows 100 at a time, the newest first, with page numbers below; the **Search** box searches the whole list (number, customer, reference, memo or amount) before it's cut into pages. For one customer's history, use the **Customer Center**.
 - **Reports → A/R aging** shows who owes what and how overdue it is.
 - The customer's page and **statement** show their account at any date.
 - The **profit and loss** report shows the income.

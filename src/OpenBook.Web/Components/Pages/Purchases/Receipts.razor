@@ -44,7 +44,9 @@
         </PostForm>
     </div>
 
-    @if (_receipts.Count == 0)
+    <ListSearchForm Value="@_q" Placeholder="@L["File, vendor or amount"]" />
+
+    @if (_receipts.Count == 0 && _q is null)
     {
         <div class="card"><p>@(ShowAll ? "No receipts yet." : "No receipts waiting.")</p></div>
     }
@@ -53,7 +55,7 @@
         <table class="data">
             <thead><tr><th>Uploaded</th><th>File</th><th>Vendor</th><th>Date</th><th class="num">Total</th><th>Status</th></tr></thead>
             <tbody>
-                @foreach (var r in _receipts)
+                @foreach (var r in _receiptsPage.Rows)
                 {
                     <tr class="@(r.Status == ReceiptStatus.Dismissed ? "inactive" : null)">
                         <td>@r.CreatedAt.InCompanyTime().ToString("g")</td>
@@ -66,10 +68,17 @@
                 }
             </tbody>
         </table>
+        <Pager Total="_receiptsPage.Total" Page="_receiptsPage.Number" />
     }
 </div>
 
 @code {
+    private ListPage<ReceiptCapture> _receiptsPage = ListPaging.None<ReceiptCapture>();
+    private string? _q;
+
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
     private IReadOnlyList<ReceiptCapture> _receipts = [];
 
     [SupplyParameterFromQuery] private bool ShowAll { get; set; }
@@ -81,6 +90,8 @@
     protected override async Task OnInitializedAsync()
     {
         _receipts = (await ReceiptService.ListAsync()).Where(r => ShowAll || r.Status == ReceiptStatus.New).ToList();
+        _q = ListPaging.Query(Query);
+        _receiptsPage = ListPaging.Page(_receipts.Where(r => ListPaging.Matches(_q, r.FileName, r.VendorName, r.Total is { } t ? Labels.Amount(t) : null)).ToList(), PageNumber);
         _trucking = (await Settings.GetAsync()).UsesSettlements;
     }
 }

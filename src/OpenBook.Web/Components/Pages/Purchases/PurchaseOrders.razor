@@ -14,7 +14,9 @@
     </div>
     <p class="muted">Orders post nothing. Record goods as they arrive, then enter the vendor's bill from the order: it's matched to both.</p>
 
-    @if (_orders.Count == 0)
+    <ListSearchForm Value="@_q" Placeholder="@L["Number, vendor or amount"]" />
+
+    @if (_orders.Count == 0 && _q is null)
     {
         <div class="card"><p>@(ShowAll ? "No purchase orders yet." : "No open purchase orders.") <ActionLink Href="/purchases/orders/new">Enter one</ActionLink>.</p></div>
     }
@@ -24,7 +26,7 @@
             <table class="data">
                 <thead><tr><th>No.</th><th>Date</th><th>Vendor</th><th>Expected</th><th>Status</th><th class="num">Total</th></tr></thead>
                 <tbody>
-                    @foreach (var o in _orders)
+                    @foreach (var o in _ordersPage.Rows)
                     {
                         <tr class="@(o.Status == PurchaseOrderStatus.Cancelled ? "inactive" : null)">
                             <td><a href="/purchases/orders/@o.Id">@o.Number</a></td>
@@ -38,10 +40,17 @@
                 </tbody>
             </table>
         </div>
+        <Pager Total="_ordersPage.Total" Page="_ordersPage.Number" />
     }
 </div>
 
 @code {
+    private ListPage<PurchaseOrder> _ordersPage = ListPaging.None<PurchaseOrder>();
+    private string? _q;
+
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
     private IReadOnlyList<PurchaseOrder> _orders = [];
     private Dictionary<Guid, string> _vendors = [];
 
@@ -51,5 +60,7 @@
     {
         _orders = (await Orders.ListAsync()).Where(o => ShowAll || o.Status == PurchaseOrderStatus.Open).ToList();
         _vendors = (await VendorService.ListRecordsAsync(includeInactive: true)).ToDictionary(v => v.Id, v => v.DisplayName);
+        _q = ListPaging.Query(Query);
+        _ordersPage = ListPaging.Page(_orders.Where(o => ListPaging.Matches(_q, o.Number, _vendors.GetValueOrDefault(o.VendorId), Labels.Amount(o.Total))).ToList(), PageNumber);
     }
 }

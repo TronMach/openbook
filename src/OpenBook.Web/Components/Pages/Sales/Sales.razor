@@ -53,6 +53,12 @@
         }
     </nav>
 
+    <form method="get" action="/sales" class="toolbar" role="search" aria-label="@L["Search this list"]">
+        <input type="hidden" name="show" value="@Show" />
+        <ListSearch Value="@_q" Id="sales-q" Placeholder="@L["Number, customer, reference, memo or amount"]" />
+        <button type="submit" class="secondary">@L["Search"]</button>
+    </form>
+
     @switch (Show)
     {
         case "estimates":
@@ -78,7 +84,7 @@
                         }
                     </tbody>
                 </table>
-                <ShowMore Shown="_estimates.Count" Total="_total" Href="/sales?show=estimates" />
+                <Pager Total="_total" Page="_pageNumber" />
             }
             break;
         case "credits":
@@ -102,7 +108,7 @@
                     }
                 </tbody>
             </table>
-            <ShowMore Shown="_creditMemos.Count" Total="_total" Href="/sales?show=credits" />
+            <Pager Total="_total" Page="_pageNumber" />
             @if (_refunds.Count > 0)
             {
                 <h2>Refunds</h2>
@@ -121,7 +127,7 @@
                         }
                     </tbody>
                 </table>
-                <ShowMore Shown="_refunds.Count" Total="_refundTotal" Href="/sales?show=credits" />
+                <Pager Total="_refundTotal" Page="_refundPage" Parameter="refunds" Label="@L["Pages of refunds"]" />
             }
             break;
         case "payments":
@@ -142,7 +148,7 @@
                     }
                 </tbody>
             </table>
-            <ShowMore Shown="_payments.Count" Total="_total" Href="/sales?show=payments" />
+            <Pager Total="_total" Page="_pageNumber" />
             break;
         case "receipts":
             <table class="data">
@@ -160,10 +166,10 @@
                     }
                 </tbody>
             </table>
-            <ShowMore Shown="_receipts.Count" Total="_total" Href="/sales?show=receipts" />
+            <Pager Total="_total" Page="_pageNumber" />
             break;
         default:
-            var shown = Show == "all-invoices" ? _invoices : _open;
+            var shown = Show == "all-invoices" ? _invoices : _openPage.Rows;
             @if (shown.Count == 0)
             {
                 <div class="card"><p>@(Show == "all-invoices" ? "No invoices yet." : "Nothing unpaid.") <ActionLink Href="/sales/invoices/new">Create an invoice</ActionLink>.</p></div>
@@ -190,7 +196,11 @@
                 </table>
                 @if (Show == "all-invoices")
                 {
-                    <ShowMore Shown="_invoices.Count" Total="_total" Href="/sales?show=all-invoices" />
+                    <Pager Total="_total" Page="_pageNumber" />
+                }
+                else
+                {
+                    <Pager Total="_openPage.Total" Page="_openPage.Number" />
                 }
             }
             break;
@@ -219,9 +229,21 @@
     [SupplyParameterFromQuery]
     private string? Show { get; set; }
 
-    /// <summary>How many of the newest documents a tab shows ("Show more" adds a page).</summary>
-    [SupplyParameterFromQuery]
-    private int? Count { get; set; }
+    /// <summary>The tab's page (100 at a time, the newest first); refunds under Credits have their own.</summary>
+    [SupplyParameterFromQuery(Name = "page")]
+    private int? PageNumber { get; set; }
+
+    [SupplyParameterFromQuery(Name = "refunds")]
+    private int? RefundPage { get; set; }
+
+    /// <summary>Searches every document on the tab before it's cut to a page.</summary>
+    [SupplyParameterFromQuery(Name = "q")]
+    private string? Query { get; set; }
+
+    private string? _q;
+    private int _pageNumber = 1;
+    private int _refundPage = 1;
+    private ListPage<Invoice> _openPage = ListPaging.None<Invoice>();
 
     private decimal Overdue => _open.Where(i => i.IsOverdue(_today)).Sum(i => i.Balance);
 
@@ -230,7 +252,8 @@
         _terms = await Editions.TermsAsync(Companies);
         Show ??= "open";
         var ct = HttpContext?.RequestAborted ?? default;
-        var take = RecentDocuments.Clamp(Count);
+        _q = ListPaging.Query(Query);
+        _customers = (await Store.ListCustomersAsync(ct)).ToDictionary(c => c.Id, c => c.DisplayName);
 
         // Only what the summary and the chosen tab show: whole histories would make this page slower every year.
         _open = await Store.ListOpenInvoicesAsync(null, ct);
@@ -238,24 +261,31 @@
         switch (Show)
         {
             case "all-invoices":
-                (_invoices, _total) = await Store.ListRecentInvoicesAsync(0, take, ct);
+                (_invoices, _total, _pageNumber) = await ListPaging.LoadAsync(Store.ListRecentInvoicesAsync, PageNumber, _q,
+                    i => [i.Number, Customer(i.CustomerId), i.Memo, Labels.Amount(i.Total)], ct);
                 break;
             case "estimates":
-                (_estimates, _total) = await Store.ListRecentEstimatesAsync(0, take, ct);
+                (_estimates, _total, _pageNumber) = await ListPaging.LoadAsync(Store.ListRecentEstimatesAsync, PageNumber, _q,
+                    e => [e.Number, Customer(e.CustomerId), e.Memo, Labels.Amount(e.Total)], ct);
                 break;
             case "payments":
-                (_payments, _total) = await Store.ListRecentPaymentsAsync(0, take, ct);
+                (_payments, _total, _pageNumber) = await ListPaging.LoadAsync(Store.ListRecentPaymentsAsync, PageNumber, _q,
+                    p => [p.Reference, Customer(p.CustomerId), p.Memo, Labels.Amount(p.Amount)], ct);
                 break;
             case "credits":
-                (_creditMemos, _total) = await Store.ListRecentCreditMemosAsync(0, take, ct);
-                (_refunds, _refundTotal) = await Store.ListRecentRefundsAsync(0, take, ct);
+                (_creditMemos, _total, _pageNumber) = await ListPaging.LoadAsync(Store.ListRecentCreditMemosAsync, PageNumber, _q,
+                    c => [c.Number, Customer(c.CustomerId), c.Memo, Labels.Amount(c.Total)], ct);
+                (_refunds, _refundTotal, _refundPage) = await ListPaging.LoadAsync(Store.ListRecentRefundsAsync, RefundPage, _q,
+                    r => [r.Reference, Customer(r.CustomerId), r.Memo, Labels.Amount(r.Amount)], ct);
                 break;
             case "receipts":
-                (_receipts, _total) = await Store.ListRecentReceiptsAsync(0, take, ct);
+                (_receipts, _total, _pageNumber) = await ListPaging.LoadAsync(Store.ListRecentReceiptsAsync, PageNumber, _q,
+                    r => [r.Number, (r.CustomerId is { } c ? Customer(c) : null), r.Reference, r.Memo, Labels.Amount(r.Total)], ct);
+                break;
+            default:
+                _openPage = ListPaging.Page(_open.Where(i => ListPaging.Matches(_q, i.Number, Customer(i.CustomerId), i.Memo, Labels.Amount(i.Balance))).ToList(), PageNumber);
                 break;
         }
-
-        _customers = (await Store.ListCustomersAsync(ct)).ToDictionary(c => c.Id, c => c.DisplayName);
     }
 
     [CascadingParameter]

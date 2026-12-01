@@ -31,7 +31,7 @@
             <p class="muted">@(_all.Count == 0 ? L["Nothing here yet."] : L["No items match."])</p>
         }
         <ul class="center-names">
-            @foreach (var it in _shown)
+            @foreach (var it in _names.Rows)
             {
                 <li class="@(it.Id == _selected?.Id ? "selected" : null) @(it.IsActive ? null : "inactive")">
                     <a href="@Link(it.Id)">
@@ -48,6 +48,7 @@
                 </li>
             }
         </ul>
+        <Pager Total="_names.Total" Page="_names.Number" Parameter="names" Label="@L["Pages of names"]" />
         <p><a class="muted" href="@(ShowInactive ? "/items/center" : "/items/center?showInactive=true")">@(ShowInactive ? L["Hide inactive"] : L["Show inactive"])</a></p>
     </aside>
 
@@ -120,6 +121,11 @@
 @code {
     private IReadOnlyList<Item> _all = [];
     private List<Item> _shown = [];
+    private ListPage<Item> _names = ListPaging.None<Item>();
+
+    /// <summary>The page of the list of names (100 at a time); without one, the page holding the chosen name.</summary>
+    [SupplyParameterFromQuery(Name = "names")]
+    private int? NamesPage { get; set; }
     private Item? _selected;
     private IReadOnlyDictionary<Guid, OpenBook.Application.Inventory.StockLevel> _stock = new Dictionary<Guid, OpenBook.Application.Inventory.StockLevel>();
     private IReadOnlyList<CenterRow> _rows = [];
@@ -157,12 +163,14 @@
                 || string.Equals(i.Barcode, q, StringComparison.OrdinalIgnoreCase)).ToList();
         // The chosen one, else the first in the list, so the page always shows something.
         _selected = (Id is { } id ? _all.FirstOrDefault(i => i.Id == id) : null) ?? _shown.FirstOrDefault();
+        var chosen = _selected?.Id is { } chosenId ? _shown.Select(x => x.Id).ToList().IndexOf(chosenId) : -1;
+        _names = ListPaging.Page(_shown, NamesPage ?? (chosen >= 0 ? chosen / ListPaging.PageSize + 1 : 1));
         if (_selected is not null)
             _rows = await Centers.ItemAsync(_selected.Id, CenterTransactions.Since(Dates), HttpContext.RequestAborted);
     }
 
     private string Link(Guid id) =>
-        $"/items/center?id={id}" + (string.IsNullOrWhiteSpace(Q) ? "" : $"&q={Uri.EscapeDataString(Q)}") + (ShowInactive ? "&showInactive=true" : "");
+        $"/items/center?id={id}" + (string.IsNullOrWhiteSpace(Q) ? "" : $"&q={Uri.EscapeDataString(Q)}") + (ShowInactive ? "&showInactive=true" : "") + (_names.Number > 1 ? $"&names={_names.Number}" : "");
 
     private IEnumerable<(string Href, string Label)> NewLinks(Item item)
     {
