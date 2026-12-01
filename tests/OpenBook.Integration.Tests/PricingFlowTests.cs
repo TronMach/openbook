@@ -135,6 +135,59 @@ public sealed class PricingFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Price_lists_keep_only_their_items_with_a_price_or_a_percent_or_amount_off()
+    {
+        var smith = await Pricing(s => s.CreateLevelAsync(new PriceLevelDetails("Smith Special", PriceLevelKind.PerItem)));
+        var customer = await In<CustomerService, Customer>(s => s.CreateAsync(new CustomerDetails("Smith & Co")));
+
+        // "Add several" puts lines on; another list's customer moves; removing a line puts the item back to its own price.
+        await Pricing(s => s.PutLevelLinesAsync(smith.Id, [new PriceLevelLine(_widget.Id, PriceLevelLineKind.PercentOff, 15m), new PriceLevelLine(_gadget.Id, PriceLevelLineKind.AmountOff, 2m)]));
+        Assert.Equal(2, await In<CustomerService, int>(s => s.SetPriceLevelAsync(smith.Id, [customer.Id, _shop.Id], [])));
+        var invoice = await Invoice(customer, Auto(_widget, 1m), Auto(_gadget, 1m));
+        Assert.Equal(85m, invoice.Lines[0].Rate);
+        Assert.Equal("Smith Special (-15%)", invoice.Lines[0].PriceSource);
+        Assert.Equal(18m, invoice.Lines[1].Rate);
+        Assert.Equal("Smith Special (-2)", invoice.Lines[1].PriceSource);
+
+        // A percent follows the item's price.
+        await In<ItemService, Item>(s => s.QuickChangeAsync(_widget.Id, new ItemQuickChange("Widget", null, 200m, false, _widget.IncomeAccountId, null, true)));
+        Assert.Equal(170m, (await Pricing(s => s.QuoteAsync(customer.Id, _widget.Id, 1m, May10))).Price);
+
+        await Pricing(s => s.RemoveLevelItemsAsync(smith.Id, [_gadget.Id]));
+        Assert.Equal(20m, (await Pricing(s => s.QuoteAsync(customer.Id, _gadget.Id, 1m, May10))).Price);
+
+        // Only prices that differ, and taking customers off.
+        var list = await In<ReportCatalog, ReportTable>(c => c.RunAsync("price-list", ReportParameters.Parse($"levelId={smith.Id}&asOf=2026-05-10&differ=true")));
+        Assert.Equal(["Widget"], list.Rows.Select(r => r.Cells[0].Value as string));
+        Assert.Equal(1, await In<CustomerService, int>(s => s.SetPriceLevelAsync(smith.Id, [], [_shop.Id, _walkIn.Id])));
+        Assert.Null((await In<CustomerService, Customer?>(s => s.GetAsync(_shop.Id)))!.PriceLevelId);
+        Assert.Equal(smith.Id, (await In<CustomerService, Customer?>(s => s.GetAsync(customer.Id)))!.PriceLevelId);
+        Assert.True(await _db.InDb(db => db.AuditRecords.AnyAsync(r => r.EntityType == "customer" && r.EntityId == _shop.Id && r.After!.Contains(smith.Id.ToString()))));
+    }
+
+    [Fact]
+    public async Task The_price_list_csv_carries_the_adjustment_and_reads_back_unchanged()
+    {
+        var smith = await Pricing(s => s.CreateLevelAsync(new PriceLevelDetails("Smith", PriceLevelKind.PerItem)));
+        var ok = await Pricing(s => s.ImportLevelPricesAsync(smith.Id, "Item,Price,Adjustment\nWidget,,10% off\nGadget,17.50,\n"));
+        Assert.Empty(ok.Errors);
+        var level = (await Pricing(s => s.GetLevelAsync(smith.Id)))!;
+        Assert.Equal(PriceLevelLineKind.PercentOff, level.LineFor(_widget.Id)!.Kind);
+        Assert.Equal(17.5m, level.LineFor(_gadget.Id)!.Price);
+
+        var csv = await Pricing(s => s.ExportLevelPricesAsync(smith.Id, May10));
+        Assert.Contains("Item,List price,Price,Adjustment", csv, StringComparison.Ordinal);
+        Assert.Contains("Widget,100.00,90.00,10% off", csv, StringComparison.Ordinal);
+        Assert.Contains("Gadget,20.00,17.50,", csv, StringComparison.Ordinal);
+        await Pricing(s => s.ImportLevelPricesAsync(smith.Id, csv));
+        var again = (await Pricing(s => s.GetLevelAsync(smith.Id)))!;
+        Assert.Equal(level.Items.Select(i => (i.ItemId, i.Kind, i.Value)).Order(), again.Items.Select(i => (i.ItemId, i.Kind, i.Value)).Order());
+
+        var bad = await Pricing(s => s.ImportLevelPricesAsync(smith.Id, "Item,Adjustment\nWidget,lots off\n"));
+        Assert.Single(bad.Errors);
+    }
+
+    [Fact]
     public async Task Names_are_unique_and_inactive_levels_cant_be_assigned()
     {
         Assert.Equal("pricing.level_name_taken", (await Assert.ThrowsAsync<DomainException>(() =>

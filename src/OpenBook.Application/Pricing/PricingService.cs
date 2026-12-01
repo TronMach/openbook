@@ -95,50 +95,79 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
         return await SaveLevelAsync(level, before, ct);
     }
 
-    /// <summary>Per item levels: replaces the item prices.</summary>
+    /// <summary>Per item levels: replaces the item prices with set prices.</summary>
     /// <param name="prices">The prices to keep.</param>
     /// <param name="shown">The items the form listed; prices of others (inactive items) stay. Null replaces them all.</param>
     /// <param name="ct">Cancels the save.</param>
-    public async Task<PriceLevel> SetLevelPricesAsync(Guid id, IReadOnlyCollection<(Guid ItemId, decimal Price)> prices, IReadOnlyCollection<Guid>? shown = null, CancellationToken ct = default)
+    public Task<PriceLevel> SetLevelPricesAsync(Guid id, IReadOnlyCollection<(Guid ItemId, decimal Price)> prices, IReadOnlyCollection<Guid>? shown = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(prices);
+        return ChangeLinesAsync(id, prices.Select(p => PriceLevelLine.SetPrice(p.ItemId, p.Price)).ToList(), (level, lines) =>
+        {
+            if (shown is not null)
+                lines = [.. lines, .. level.Items.Where(i => !shown.Contains(i.ItemId)).Select(i => i.ToLine())];
+            level.SetLines(lines);
+        }, ct);
+    }
+
+    /// <summary>Per item levels: replaces every line; items left out go back to their own price.</summary>
+    public Task<PriceLevel> SetLevelLinesAsync(Guid id, IReadOnlyCollection<PriceLevelLine> lines, CancellationToken ct = default) =>
+        ChangeLinesAsync(id, lines, (level, given) => level.SetLines(given), ct);
+
+    /// <summary>Per item levels: adds these lines ("Add several"), replacing those for the same items; the rest stay.</summary>
+    public Task<PriceLevel> PutLevelLinesAsync(Guid id, IReadOnlyCollection<PriceLevelLine> lines, CancellationToken ct = default) =>
+        ChangeLinesAsync(id, lines, (level, given) => level.PutLines(given), ct);
+
+    /// <summary>Per item levels: takes items off the list, so they go back to their own price.</summary>
+    public async Task<PriceLevel> RemoveLevelItemsAsync(Guid id, IReadOnlyCollection<Guid> itemIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
         var level = await RequiredLevelAsync(id, ct);
-        if (shown is not null)
-            prices = [.. prices, .. level.Items.Where(i => !shown.Contains(i.ItemId)).Select(i => (i.ItemId, i.Price))];
-        var items = await sales.GetItemsAsync(prices.Select(p => p.ItemId).Distinct().ToList(), ct);
-        var missing = prices.Select(p => p.ItemId).FirstOrDefault(i => !items.ContainsKey(i));
-        if (missing != Guid.Empty || prices.Any(p => p.ItemId == Guid.Empty))
+        var before = Snapshot(level);
+        level.RemoveItems(itemIds);
+        return await SaveLevelAsync(level, before, ct);
+    }
+
+    private async Task<PriceLevel> ChangeLinesAsync(Guid id, IReadOnlyCollection<PriceLevelLine> lines, Action<PriceLevel, IReadOnlyCollection<PriceLevelLine>> change, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var level = await RequiredLevelAsync(id, ct);
+        var ids = lines.Select(p => p.ItemId).Where(i => i != Guid.Empty).Distinct().ToList();
+        var items = await sales.GetItemsAsync(ids, ct);
+        if (ids.FirstOrDefault(i => !items.ContainsKey(i)) is var missing && missing != Guid.Empty)
             throw new EntityNotFoundException("item", missing);
         var before = Snapshot(level);
-        level.SetItemPrices(prices);
+        change(level, lines);
         return await SaveLevelAsync(level, before, ct);
     }
 
     /// <summary>
-    /// Item prices for a per item level from CSV (an item column by name, a price column). All or nothing: any
-    /// error and nothing is saved. Items not in the file keep their level price.
+    /// Lines for a per item level from CSV: an item column by name, and a Price column (a set price) or an Adjustment
+    /// column ("10% off", "2.50 off", or a price), which wins when it isn't blank. All or nothing: any error and nothing
+    /// is saved. Items not in the file keep their line.
     /// </summary>
     public async Task<LevelPriceImport> ImportLevelPricesAsync(Guid id, string csv, CancellationToken ct = default)
     {
-        var level = await RequiredLevelAsync(id, ct);
+        _ = await RequiredLevelAsync(id, ct);
         var records = Csv.Parse(csv ?? "");
         if (records.Count == 0)
             return new LevelPriceImport(0, ["The file is empty."]);
         var columns = new CsvColumns(records[0]);
         var itemColumn = columns.Find("item", "name", "product", "productservice", "itemname");
         var priceColumn = columns.Find("price", "levelprice", "rate", "customprice");
-        if (itemColumn is null || priceColumn is null)
-            return new LevelPriceImport(0, ["The file needs an Item column and a Price column."]);
+        var adjustmentColumn = columns.Find("adjustment", "change");
+        if (itemColumn is null || (priceColumn is null && adjustmentColumn is null))
+            return new LevelPriceImport(0, ["The file needs an Item column and a Price or Adjustment column."]);
 
         var items = (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Name, StringComparer.OrdinalIgnoreCase);
-        var prices = level.Items.ToDictionary(i => i.ItemId, i => i.Price);
+        var lines = new List<PriceLevelLine>();
         var errors = new List<string>();
-        var count = 0;
         foreach (var record in records.Skip(1))
         {
             var name = CsvColumns.Field(record, itemColumn);
-            var priceText = CsvColumns.Field(record, priceColumn);
-            if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(priceText))
+            var priceText = priceColumn is null ? null : CsvColumns.Field(record, priceColumn);
+            var adjustmentText = adjustmentColumn is null ? null : CsvColumns.Field(record, adjustmentColumn);
+            if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(priceText) && string.IsNullOrWhiteSpace(adjustmentText))
                 continue;
             // The export marks a name that would read as a formula with a leading quote.
             if (name is null || !(items.TryGetValue(name.Trim(), out var item) || items.TryGetValue(name.Trim().TrimStart('\''), out item)))
@@ -147,45 +176,49 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
                 continue;
             }
 
-            if (!decimal.TryParse((priceText ?? "").Replace("$", "", StringComparison.Ordinal).Replace(",", "", StringComparison.Ordinal),
-                    NumberStyles.Number, CultureInfo.InvariantCulture, out var price))
+            var text = string.IsNullOrWhiteSpace(adjustmentText) ? priceText : adjustmentText;
+            if (PriceLevelLines.Parse(text) is not { } line)
             {
-                errors.Add($"Line {record.Line}: '{priceText}' isn't a price.");
+                errors.Add($"Line {record.Line}: '{text}' isn't a price or an adjustment such as 10% off.");
                 continue;
             }
 
-            prices[item.Id] = price;
-            count++;
+            lines.Add(new PriceLevelLine(item.Id, line.Kind, line.Value));
         }
 
         if (errors.Count > 0)
             return new LevelPriceImport(0, errors);
         try
         {
-            await SetLevelPricesAsync(id, prices.Select(p => (p.Key, p.Value)).ToList(), ct: ct);
+            await PutLevelLinesAsync(id, lines.GroupBy(l => l.ItemId).Select(g => g.Last()).ToList(), ct);
         }
         catch (DomainException ex)
         {
             return new LevelPriceImport(0, [ex.Message]);
         }
 
-        return new LevelPriceImport(count, []);
+        return new LevelPriceImport(lines.Count, []);
     }
 
-    /// <summary>The level's item prices as CSV (Item, List price, Price), in item name order; every item for a fixed percent level.</summary>
+    /// <summary>
+    /// The level's lines as CSV (Item, List price, Price, Adjustment), in item name order: Price is the price worked out,
+    /// Adjustment the line as set ("10% off"; blank for a set price), so exporting and importing again changes nothing.
+    /// Every item for a fixed percent level.
+    /// </summary>
     public async Task<string> ExportLevelPricesAsync(Guid id, DateOnly date, CancellationToken ct = default)
     {
         var level = await RequiredLevelAsync(id, ct);
         var items = (await sales.ListItemsAsync(ct)).Where(i => i.IsActive).OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase);
         var context = new PricingContext(null, level, [], (await companies.GetRequiredCompanyAsync(ct)).PriceRounding);
-        var text = new StringBuilder("Item,List price,Price\r\n");
+        var text = new StringBuilder("Item,List price,Price,Adjustment\r\n");
         foreach (var item in items)
         {
-            if (level.Kind == PriceLevelKind.PerItem && level.PriceFor(item.Id) is null)
+            var line = level.LineFor(item.Id);
+            if (level.Kind == PriceLevelKind.PerItem && line is null)
                 continue;
-            // The price as it was set, so exporting and importing again changes nothing; a percent level's is worked out.
-            var price = level.PriceFor(item.Id) ?? context.Quote(item, date, 1m).Price;
-            text.Append(CultureInfo.InvariantCulture, $"{Reporting.ReportCsv.Quote(item.Name)},{item.Rate:0.00##},{price:0.00##}\r\n");
+            var price = line?.Price ?? context.Quote(item, date, 1m).Price;
+            var adjustment = line is { Price: null } ? PriceLevelLines.Format(line.Kind, line.Value) : "";
+            text.Append(CultureInfo.InvariantCulture, $"{Reporting.ReportCsv.Quote(item.Name)},{item.Rate:0.00##},{price:0.00##},{adjustment}\r\n");
         }
 
         return text.ToString();
@@ -351,7 +384,7 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
         Kind = l.Kind.ToString(),
         l.Percent,
         l.IsActive,
-        Items = l.Items.Select(i => new { i.ItemId, i.Price }).ToList(),
+        Items = l.Items.Select(i => new { i.ItemId, Kind = i.Kind.ToString(), i.Value }).ToList(),
     });
 
     private static string Snapshot(PriceRule r) => JsonSerializer.Serialize(new

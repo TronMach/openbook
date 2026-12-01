@@ -317,6 +317,20 @@ public sealed class CustomFieldService(ICustomFieldStore store, IAttachmentStore
         return new LineFieldChoices(fields, values);
     }
 
+    /// <summary>Every active item field, in page order, and each item's values (stored form), by item id then field id; for price lists (L20 E8).</summary>
+    public async Task<LineFieldChoices> ItemFieldsAsync(CancellationToken ct = default)
+    {
+        var fields = await ListAsync(CustomFieldTarget.Item, activeOnly: true, ct);
+        if (fields.Count == 0)
+            return LineFieldChoices.None;
+        var ids = fields.Select(f => f.Id).ToHashSet();
+        var values = (await store.ListValuesByTypeAsync([EntityTypeFor(CustomFieldTarget.Item)], ct))
+            .Where(v => ids.Contains(v.FieldId))
+            .GroupBy(v => v.EntityId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyDictionary<Guid, string>)g.ToDictionary(v => v.FieldId, v => v.Value));
+        return new LineFieldChoices(fields, values);
+    }
+
     /// <summary>A saved document's item field values (stored form), by line number then field id; for its edit page.</summary>
     public async Task<IReadOnlyDictionary<int, Dictionary<Guid, string>>> LineValuesAsync(Guid documentId, CancellationToken ct = default) =>
         (await store.ListValuesAsync([documentId], ct)).Where(v => v.LineNumber > 0)

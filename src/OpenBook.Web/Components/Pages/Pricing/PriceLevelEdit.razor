@@ -3,6 +3,8 @@
 @using System.ComponentModel.DataAnnotations
 @inject PricingService Pricing
 @inject ItemService Items
+@inject CustomerService Customers
+@inject OpenBook.Application.CustomFields.CustomFieldService Fields
 @inject NavigationManager Navigation
 
 <PageTitle>@(Id is null ? "New price level" : "Price level") · OpenBook</PageTitle>
@@ -22,9 +24,21 @@
     {
         <div class="alert error" role="alert">@error</div>
     }
+    else if (Imported is { } imported)
+    {
+        <div class="alert success" role="status">@L["Saved: {0} item prices imported.", imported]</div>
+    }
+    else if (Added is { } added)
+    {
+        <div class="alert success" role="status">@L["Saved: {0} items added or changed.", added]</div>
+    }
+    else if (CustomersChanged is { } changed)
+    {
+        <div class="alert success" role="status">@L["Saved: {0} customers changed.", changed]</div>
+    }
     else if (Saved is not null)
     {
-        <div class="alert success" role="status">Saved@(Saved != "1" ? $": {Saved} item prices imported" : "").</div>
+        <div class="alert success" role="status">@L["Saved."]</div>
     }
 
     @if (Id is not null && _level is null)
@@ -62,43 +76,175 @@
 
         @if (_level is { Kind: PriceLevelKind.PerItem })
         {
-            <section class="card">
-                <h2>Item prices</h2>
-                <p class="muted">Leave a price blank for the item's own price. Quantity breaks and rules still apply on top.</p>
-                <PostForm Action="@($"/pricing/levels/{_level.Id}/prices")">
-                    <AntiforgeryToken />
-                    <div class="table-wrap">
-                        <table class="data entry">
-                            <thead><tr><th>Item</th><th class="num">List price</th><th class="num">Level price</th></tr></thead>
-                            <tbody>
-                                @foreach (var item in _items)
-                                {
-                                    <tr>
-                                        <td>@item.Name</td>
-                                        <td class="num">@Labels.Price(item.Rate)</td>
-                                        <td><input class="amount" name="p:@item.Id" aria-label="Level price for @item.Name" inputmode="decimal"
-                                                   value="@(_level.PriceFor(item.Id) is { } p ? p.ToString("0.00##", System.Globalization.CultureInfo.InvariantCulture) : "")" /></td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
+            <PriceListGrid @rendermode="InteractiveServer" LevelId="_level.Id" />
+
+            <section class="card" aria-labelledby="add-several-title">
+                <h2 id="add-several-title">@L["Add several"]</h2>
+                <p class="muted">@L["Find items, tick them and give them all one price, or the same percent or amount off. Items already on the list are changed."]</p>
+                <form method="get" action="@($"/pricing/levels/{_level.Id}")" role="search" aria-label="@L["Find items to add"]" class="row">
+                    <input type="hidden" name="find" value="1" />
+                    <div class="field">
+                        <label for="add-q">@L["Name, description or barcode"]</label>
+                        <input id="add-q" type="search" name="q" value="@Q" />
                     </div>
-                    <div class="actions"><button type="submit">Save item prices</button></div>
+                    <div class="field">
+                        <label for="add-type">@L["Type"]</label>
+                        <select id="add-type" name="type">
+                            <option value="">@L["(any)"]</option>
+                            @foreach (var type in Enum.GetValues<ItemType>())
+                            {
+                                <option value="@type" selected="@(Type == type.ToString())">@Labels.For(type)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="add-category">@L["Category"]</label>
+                        <select id="add-category" name="category">
+                            <option value="">@L["(any)"]</option>
+                            @foreach (var category in _categories)
+                            {
+                                <option value="@category" selected="@(Category == category)">@category</option>
+                            }
+                        </select>
+                    </div>
+                    @if (_fields.Fields.Count > 0)
+                    {
+                        <div class="field">
+                            <label for="add-field">@L["Custom field"]</label>
+                            <select id="add-field" name="field">
+                                <option value="">@L["(any)"]</option>
+                                @foreach (var field in _fields.Fields)
+                                {
+                                    <option value="@field.Id" selected="@(FieldId == field.Id)">@field.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="add-value">@L["Field value contains"]</label>
+                            <input id="add-value" name="value" value="@FieldValue" />
+                        </div>
+                    }
+                    <div class="actions"><button type="submit" class="secondary">@L["Find items"]</button></div>
+                </form>
+
+                @if (Find is not null)
+                {
+                    @if (_matches.Count == 0)
+                    {
+                        <p>@L["No items match."]</p>
+                    }
+                    else
+                    {
+                        <PostForm Action="@($"/pricing/levels/{_level.Id}/add")">
+                            <AntiforgeryToken />
+                            <div class="table-wrap">
+                                <table class="data">
+                                    <thead>
+                                        <tr>
+                                            <th><span class="visually-hidden">@L["Tick"]</span></th>
+                                            <th>@L["Item"]</th>
+                                            <th>@L["Type"]</th>
+                                            <th>@L["Category"]</th>
+                                            <th class="num">@L["List price"]</th>
+                                            <th>@L["On this list"]</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var item in _matches.Take(MaxMatches))
+                                        {
+                                            var line = _level.LineFor(item.Id);
+                                            <tr>
+                                                <td><input type="checkbox" name="item" value="@item.Id" aria-label="@L["Tick {0}", item.Name]" /></td>
+                                                <td>@item.Name</td>
+                                                <td>@Labels.For(item.Type)</td>
+                                                <td>@item.Category</td>
+                                                <td class="num">@Labels.Price(item.Rate)</td>
+                                                <td>@(line is null ? "" : PriceLevelLines.Format(line.Kind, line.Value))</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            @if (_matches.Count > MaxMatches)
+                            {
+                                <p class="muted">@L["Showing the first {0} of {1}; narrow the search to see the rest.", MaxMatches, _matches.Count]</p>
+                            }
+                            <div class="row">
+                                <div class="field">
+                                    <label for="add-kind">@L["Give them"]</label>
+                                    <select id="add-kind" name="kind">
+                                        <option value="@PriceLevelLineKind.Price">@L["Set price"]</option>
+                                        <option value="@PriceLevelLineKind.PercentOff">@L["Percent off"]</option>
+                                        <option value="@PriceLevelLineKind.AmountOff">@L["Amount off"]</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label for="add-amount">@L["Price, percent or amount"]</label>
+                                    <input id="add-amount" name="amount" inputmode="decimal" class="amount" />
+                                </div>
+                            </div>
+                            <div class="actions"><button type="submit">@L["Add ticked items"]</button></div>
+                        </PostForm>
+                    }
+                }
+            </section>
+        }
+
+        @if (_level is not null)
+        {
+            <section class="card" aria-labelledby="customers-title">
+                <h2 id="customers-title">@L["Customers on this list"]</h2>
+                <p class="muted">@L["Each customer can be on one price list; it's also chosen on the customer's page."]</p>
+                <PostForm Action="@($"/pricing/levels/{_level.Id}/customers")">
+                    <AntiforgeryToken />
+                    @if (_onList.Count == 0)
+                    {
+                        <p>@L["No customers are on this list yet."]</p>
+                    }
+                    else
+                    {
+                        <fieldset>
+                            <legend>@L["Tick customers to take off the list (back to list prices)"]</legend>
+                            <ul class="check-list">
+                                @foreach (var customer in _onList)
+                                {
+                                    <li><label class="check"><input type="checkbox" name="remove" value="@customer.Id" /> @customer.DisplayName</label></li>
+                                }
+                            </ul>
+                        </fieldset>
+                    }
+                    @if (_level.IsActive)
+                    {
+                        <div class="field">
+                            <label for="add-customers">@L["Add customers"]</label>
+                            <select id="add-customers" name="add" multiple size="@Math.Min(8, Math.Max(3, _others.Count))">
+                                @foreach (var customer in _others)
+                                {
+                                    <option value="@customer.Id">@customer.DisplayName@(customer.PriceLevelId is { } other && _levelNames.GetValueOrDefault(other) is { } name ? $" ({name})" : "")</option>
+                                }
+                            </select>
+                            <span class="hint">@L["Hold Ctrl (⌘ on a Mac) to choose several. A customer on another list moves to this one."]</span>
+                        </div>
+                    }
+                    <div class="actions"><button type="submit" class="secondary">@L["Save customers"]</button></div>
                 </PostForm>
             </section>
+        }
 
+        @if (_level is { Kind: PriceLevelKind.PerItem })
+        {
             <section class="card">
-                <h2>Import or export</h2>
-                <p class="muted">A CSV with an <strong>Item</strong> column (the item's name) and a <strong>Price</strong> column. Items not in the file keep their level price; any error and nothing changes.</p>
+                <h2>@L["Import or export"]</h2>
+                <p class="muted">@L["A CSV with an Item column (the item's name) and a Price column, or an Adjustment column such as 10% off or 2.50 off. Items not in the file keep their line; any error and nothing changes."]</p>
                 <PostForm Action="@($"/pricing/levels/{_level.Id}/import")" enctype="multipart/form-data" class="row">
                     <AntiforgeryToken />
                     <div class="field">
-                        <label for="file">CSV file</label>
+                        <label for="file">@L["CSV file"]</label>
                         <input id="file" type="file" name="file" accept=".csv,text/csv" />
                     </div>
                     <div class="actions">
-                        <button type="submit" class="secondary">Import prices</button>
-                        <a class="button secondary" href="/api/pricing/levels/@_level.Id/export">Export CSV</a>
+                        <button type="submit" class="secondary">@L["Import prices"]</button>
+                        <a class="button secondary" href="/api/pricing/levels/@_level.Id/export">@L["Export CSV"]</a>
                     </div>
                 </PostForm>
             </section>
@@ -116,9 +262,34 @@
 </div>
 
 @code {
+    private const int MaxMatches = 200;
+
     private PriceLevel? _level;
-    private IReadOnlyList<Item> _items = [];
+    private IReadOnlyList<string> _categories = [];
+    private OpenBook.Application.CustomFields.LineFieldChoices _fields = OpenBook.Application.CustomFields.LineFieldChoices.None;
+    private List<Item> _matches = [];
+    private List<Customer> _onList = [];
+    private List<Customer> _others = [];
+    private Dictionary<Guid, string> _levelNames = [];
     private string? _error;
+
+    [SupplyParameterFromQuery]
+    public string? Find { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Q { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Type { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Category { get; set; }
+
+    [SupplyParameterFromQuery(Name = "field")]
+    public Guid? FieldId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "value")]
+    public string? FieldValue { get; set; }
 
     [Parameter]
     public Guid? Id { get; set; }
@@ -129,23 +300,58 @@
     [SupplyParameterFromQuery]
     public string? Saved { get; set; }
 
+    [SupplyParameterFromQuery]
+    public int? Imported { get; set; }
+
+    [SupplyParameterFromQuery]
+    public int? Added { get; set; }
+
+    [SupplyParameterFromQuery(Name = "customers")]
+    public int? CustomersChanged { get; set; }
+
     [SupplyParameterFromForm(FormName = "level")]
     private LevelModel Input { get; set; } = default!;
 
     protected override async Task OnInitializedAsync()
     {
-        _items = await Items.ListAsync();
         if (Id is { } id)
         {
             _level = await Pricing.GetLevelAsync(id);
             if (_level is null)
                 return;
             Input ??= new LevelModel { Name = _level.Name, Kind = _level.Kind, Percent = _level.Percent };
+            _levelNames = (await Pricing.ListLevelsAsync()).ToDictionary(l => l.Id, l => l.Name);
+            var customers = (await Customers.ListRecordsAsync()).Select(c => c.Customer).ToList();
+            _onList = customers.Where(c => c.PriceLevelId == id).ToList();
+            _others = customers.Where(c => c.PriceLevelId != id).ToList();
+            if (_level.Kind == PriceLevelKind.PerItem)
+                await FindAsync();
         }
         else
         {
             Input ??= new LevelModel();
         }
+    }
+
+    /// <summary>"Add several": active items matching every filter given, by name.</summary>
+    private async Task FindAsync()
+    {
+        var items = await Items.ListAsync();
+        _categories = items.Select(i => i.Category).OfType<string>().Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+        _fields = await Fields.ItemFieldsAsync();
+        if (Find is null)
+            return;
+        var field = _fields.Fields.FirstOrDefault(f => f.Id == FieldId);
+        var typed = Q?.Trim();
+        _matches = items
+            .Where(i => string.IsNullOrEmpty(typed) || i.Name.Contains(typed, StringComparison.CurrentCultureIgnoreCase)
+                || i.Description?.Contains(typed, StringComparison.CurrentCultureIgnoreCase) == true || string.Equals(i.Barcode, typed, StringComparison.OrdinalIgnoreCase))
+            .Where(i => string.IsNullOrEmpty(Type) || i.Type.ToString() == Type)
+            .Where(i => string.IsNullOrEmpty(Category) || string.Equals(i.Category, Category, StringComparison.CurrentCultureIgnoreCase))
+            .Where(i => field is null || (_fields.ItemValues.GetValueOrDefault(i.Id)?.GetValueOrDefault(field.Id) is { } v
+                && (string.IsNullOrWhiteSpace(FieldValue) || field.Display(v).Contains(FieldValue.Trim(), StringComparison.CurrentCultureIgnoreCase))))
+            .OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
     }
 
     private async Task SaveAsync()

@@ -32,6 +32,73 @@ public sealed class PricingTests
     }
 
     [Fact]
+    public void Price_list_lines_set_a_price_or_take_a_percent_or_amount_off_the_list_price()
+    {
+        var item = Widget(80m);
+        var smith = PriceLevel.Create("Smith", PriceLevelKind.PerItem);
+
+        smith.SetLines([PriceLevelLine.SetPrice(item.Id, 70m)]);
+        Assert.Equal(70m, Quote(item, smith).Price);
+        Assert.Equal("Smith", Quote(item, smith).Source);
+
+        smith.SetLines([new PriceLevelLine(item.Id, PriceLevelLineKind.PercentOff, 15m)]);
+        Assert.Equal(68m, Quote(item, smith).Price);
+        Assert.Equal("Smith (-15%)", Quote(item, smith).Source);
+        // A percent follows the price before the list when it changes.
+        Assert.Equal(85m, smith.LineFor(item.Id)!.PriceFrom(100m));
+
+        smith.SetLines([new PriceLevelLine(item.Id, PriceLevelLineKind.AmountOff, 12.5m)]);
+        Assert.Equal(67.5m, Quote(item, smith).Price);
+        Assert.Equal("Smith (-12.5)", Quote(item, smith).Source);
+
+        // Never below zero; a negative amount off adds.
+        smith.SetLines([new PriceLevelLine(item.Id, PriceLevelLineKind.AmountOff, 500m)]);
+        Assert.Equal(0m, Quote(item, smith).Price);
+        smith.SetLines([new PriceLevelLine(item.Id, PriceLevelLineKind.AmountOff, -5m)]);
+        Assert.Equal(85m, Quote(item, smith).Price);
+
+        Assert.Equal("pricing.percent_off_invalid", CodeOf(() => smith.SetLines([new PriceLevelLine(item.Id, PriceLevelLineKind.PercentOff, 101m)])));
+        Assert.Equal("pricing.price_invalid", CodeOf(() => smith.SetLines([PriceLevelLine.SetPrice(item.Id, -1m)])));
+        Assert.Equal("pricing.level_item_required", CodeOf(() => smith.SetLines([PriceLevelLine.SetPrice(Guid.Empty, 1m)])));
+    }
+
+    [Fact]
+    public void Lines_are_added_changed_and_removed_one_at_a_time()
+    {
+        var (a, b, c) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var level = PriceLevel.Create("Special", PriceLevelKind.PerItem);
+        level.SetLines([PriceLevelLine.SetPrice(a, 1m), PriceLevelLine.SetPrice(b, 2m)]);
+        level.PutLines([new PriceLevelLine(b, PriceLevelLineKind.PercentOff, 10m), PriceLevelLine.SetPrice(c, 3m)]);
+        Assert.Equal(3, level.Items.Count);
+        Assert.Equal(PriceLevelLineKind.PercentOff, level.LineFor(b)!.Kind);
+        Assert.Null(level.LineFor(b)!.Price);
+        level.RemoveItems([a]);
+        Assert.Null(level.LineFor(a));
+        Assert.Equal(2, level.Items.Count);
+    }
+
+    [Theory]
+    [InlineData("12.50", PriceLevelLineKind.Price, 12.5)]
+    [InlineData("$1,200", PriceLevelLineKind.Price, 1200)]
+    [InlineData("10% off", PriceLevelLineKind.PercentOff, 10)]
+    [InlineData("-10%", PriceLevelLineKind.PercentOff, 10)]
+    [InlineData("+5%", PriceLevelLineKind.PercentOff, -5)]
+    [InlineData("2.50 OFF", PriceLevelLineKind.AmountOff, 2.5)]
+    public void Price_list_text_reads_prices_and_adjustments(string text, PriceLevelLineKind kind, decimal value)
+    {
+        Assert.Equal((kind, value), PriceLevelLines.Parse(text));
+        var (k, v) = PriceLevelLines.Parse(PriceLevelLines.Format(kind, value))!.Value;
+        Assert.Equal((kind, value), (k, v));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("off")]
+    [InlineData("ten")]
+    [InlineData("%")]
+    public void Price_list_text_that_isnt_a_price_is_refused(string text) => Assert.Null(PriceLevelLines.Parse(text));
+
+    [Fact]
     public void Fixed_percent_and_per_item_levels_set_the_baseline()
     {
         var item = Widget();

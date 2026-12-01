@@ -187,6 +187,13 @@ public sealed class Customer
         ErasedAt = now.ToUniversalTime();
     }
 
+    /// <summary>Puts the customer on a price list, or back on list prices (null); "Customers on this list" (L20 E8).</summary>
+    public void SetPriceLevel(Guid? levelId)
+    {
+        EnsureNotErased();
+        PriceLevelId = levelId == Guid.Empty ? null : levelId;
+    }
+
     private void EnsureNotErased()
     {
         if (ErasedAt is not null)

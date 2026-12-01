@@ -120,7 +120,7 @@ public sealed class ItemFileService(
                 item.PackSize is { } packSize ? Number(packSize) : null,
                 BreaksText(item.QuantityBreaks),
             };
-            cells.AddRange(context.Levels.Select(l => l.PriceFor(item.Id) is { } price ? Number(price) : null));
+            cells.AddRange(context.Levels.Select(l => l.LineFor(item.Id) is { } line ? LevelText(line.Kind, line.Value) : null));
             cells.Add(item.IsInventory ? Number(context.OnHand.GetValueOrDefault(item.Id)) : null);
             var values = context.Values.GetValueOrDefault(item.Id);
             cells.AddRange(context.Fields.Select(f => values?.GetValueOrDefault(f.Id)));
@@ -203,25 +203,25 @@ public sealed class ItemFileService(
 
         foreach (var level in plan.Levels)
         {
-            var prices = level.Items.ToDictionary(i => i.ItemId, i => i.Price);
+            var lines = level.Items.ToDictionary(i => i.ItemId, i => (i.Kind, i.Value));
             var changed = false;
             foreach (var row in plan.Rows.Where(r => ids.ContainsKey(r) && r.LevelPrices.ContainsKey(level.Id)))
             {
                 var id = ids[row];
                 var price = row.LevelPrices[level.Id];
-                var had = prices.TryGetValue(id, out var old);
+                var had = lines.TryGetValue(id, out var old);
                 if (price is null ? had : !had || old != price)
                 {
                     changed = true;
                     if (price is null)
-                        prices.Remove(id);
+                        lines.Remove(id);
                     else
-                        prices[id] = price.Value;
+                        lines[id] = price.Value;
                 }
             }
 
             if (changed)
-                await pricing.SetLevelPricesAsync(level.Id, prices.Select(p => (p.Key, p.Value)).ToList(), ct: ct);
+                await pricing.SetLevelLinesAsync(level.Id, lines.Select(p => new PriceLevelLine(p.Key, p.Value.Kind, p.Value.Value)).ToList(), ct);
         }
 
         // By what each cell was changed by, not a count on the date: the cell shows all the stock there is, whatever its date.
@@ -247,7 +247,8 @@ public sealed class ItemFileService(
         public bool DetailsChanged { get; set; }
         public bool? Active { get; set; }
         public IReadOnlyList<(decimal FromQuantity, QuantityBreakKind Kind, decimal Value)>? Breaks { get; set; }
-        public Dictionary<Guid, decimal?> LevelPrices { get; } = [];
+        /// <summary>Each level column's line: a price or a percent or amount off (L20 E8); null takes the item off.</summary>
+        public Dictionary<Guid, (PriceLevelLineKind Kind, decimal Value)?> LevelPrices { get; } = [];
         public Dictionary<Guid, string?> FieldChanges { get; } = [];
         public decimal? Counted { get; set; }
         public decimal OnHand { get; set; }
@@ -453,10 +454,10 @@ public sealed class ItemFileService(
 
                 foreach (var (level, column) in levelCols)
                 {
-                    decimal? price = F(column) is { } text ? LevelPrice(text, level.Name) : null;
-                    var old = existing is null ? null : level.PriceFor(existing.Id);
+                    var price = F(column) is { } text ? LevelPrice(text, level.Name) : ((PriceLevelLineKind, decimal)?)null;
+                    var old = existing is null ? null : level.LineFor(existing.Id) is { } line ? (line.Kind, line.Value) : ((PriceLevelLineKind, decimal)?)null;
                     if (price != old)
-                        row.Changes.Add($"{level.Name} price: {Shown(old)} → {Shown(price)}");
+                        row.Changes.Add($"{level.Name} price: {Shown(old is { } o ? LevelText(o.Item1, o.Item2) : null)} → {Shown(price is { } np ? LevelText(np.Item1, np.Item2) : null)}");
                     row.LevelPrices[level.Id] = price;
                 }
 
@@ -642,13 +643,17 @@ public sealed class ItemFileService(
         }
     }
 
-    private static decimal LevelPrice(string text, string level)
+    /// <summary>A level column: a price, or "10% off" / "2.50 off" (L20 E8), checked when the level is saved.</summary>
+    private static (PriceLevelLineKind Kind, decimal Value) LevelPrice(string text, string level)
     {
-        var price = Rate(text, $"{level} price");
-        return price < 0m
+        if (PriceLevelLines.Parse(text) is not { } line)
+            throw new DomainException("import.number_invalid", $"Couldn't read the {level} price '{text}'. Use a price, or a percent or amount off such as 10% off.");
+        return line.Kind == PriceLevelLineKind.Price && line.Value < 0m
             ? throw new DomainException("pricing.price_invalid", "Prices must be zero or more, with up to 4 decimal places.")
-            : price;
+            : line;
     }
+
+    private static string LevelText(PriceLevelLineKind kind, decimal value) => kind == PriceLevelLineKind.Price ? Number(value) : PriceLevelLines.Format(kind, value);
 
     private static bool YesNo(string text, string what)
     {

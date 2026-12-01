@@ -47,6 +47,9 @@
   <data name="(%, optional)" xml:space="preserve">
     <value>(%, optional)</value>
   </data>
+  <data name="(any)" xml:space="preserve">
+    <value>(any)</value>
+  </data>
   <data name="(before typing: the page reloads)" xml:space="preserve">
     <value>(before typing: the page reloads)</value>
   </data>
@@ -178,6 +181,9 @@
   </data>
   <data name="A CSV with an Item (or Request) column, and Owner, Due and Notes columns if it has them. Items already on the list are skipped." xml:space="preserve">
     <value>A CSV with an Item (or Request) column, and Owner, Due and Notes columns if it has them. Items already on the list are skipped.</value>
+  </data>
+  <data name="A CSV with an Item column (the item's name) and a Price column, or an Adjustment column such as 10% off or 2.50 off. Items not in the file keep their line; any error and nothing changes." xml:space="preserve">
+    <value>A CSV with an Item column (the item's name) and a Price column, or an Adjustment column such as 10% off or 2.50 off. Items not in the file keep their line; any error and nothing changes.</value>
   </data>
   <data name="A CSV with Donor, Date and Amount columns, and Description, Reference, In kind (Yes or No), Goods value and Goods description if it has them. Each donor must already be a customer with that name. Nothing is imported unless every row can be. Gifts already there with the same donor, date, amount and reference are left out, so a file can be imported again." xml:space="preserve">
     <value>A CSV with Donor, Date and Amount columns, and Description, Reference, In kind (Yes or No), Goods value and Goods description if it has them. Each donor must already be a customer with that name. Nothing is imported unless every row can be. Gifts already there with the same donor, date, amount and reference are left out, so a file can be imported again.</value>
@@ -377,11 +383,17 @@
   <data name="Add an account" xml:space="preserve">
     <value>Add an account</value>
   </data>
+  <data name="Add an item…" xml:space="preserve">
+    <value>Add an item…</value>
+  </data>
   <data name="Add an owner-operator" xml:space="preserve">
     <value>Add an owner-operator</value>
   </data>
   <data name="Add an owner-operator first." xml:space="preserve">
     <value>Add an owner-operator first.</value>
+  </data>
+  <data name="Add customers" xml:space="preserve">
+    <value>Add customers</value>
   </data>
   <data name="Add landed costs" xml:space="preserve">
     <value>Add landed costs</value>
@@ -394,6 +406,9 @@
   </data>
   <data name="Add or change a state" xml:space="preserve">
     <value>Add or change a state</value>
+  </data>
+  <data name="Add several" xml:space="preserve">
+    <value>Add several</value>
   </data>
   <data name="Add the bank or credit card account you pay with to the chart of accounts first." xml:space="preserve">
     <value>Add the bank or credit card account you pay with to the chart of accounts first.</value>
@@ -424,6 +439,9 @@
   </data>
   <data name="Add these lines" xml:space="preserve">
     <value>Add these lines</value>
+  </data>
+  <data name="Add ticked items" xml:space="preserve">
+    <value>Add ticked items</value>
   </data>
   <data name="Add your bank and card accounts" xml:space="preserve">
     <value>Add your bank and card accounts</value>
@@ -547,6 +565,9 @@
   </data>
   <data name="Amount of line {0}" xml:space="preserve">
     <value>Amount of line {0}</value>
+  </data>
+  <data name="Amount off" xml:space="preserve">
+    <value>Amount off</value>
   </data>
   <data name="Amount paid" xml:space="preserve">
     <value>Amount paid</value>
@@ -1133,6 +1154,9 @@
   <data name="Choose an account for each code below before posting." xml:space="preserve">
     <value>Choose an account for each code below before posting.</value>
   </data>
+  <data name="Choose an item for each line, or remove the line." xml:space="preserve">
+    <value>Choose an item for each line, or remove the line.</value>
+  </data>
   <data name="Choose the highlighted match" xml:space="preserve">
     <value>Choose the highlighted match</value>
   </data>
@@ -1382,6 +1406,9 @@
   <data name="Current ratio" xml:space="preserve">
     <value>Current ratio</value>
   </data>
+  <data name="Custom field" xml:space="preserve">
+    <value>Custom field</value>
+  </data>
   <data name="Custom fields" xml:space="preserve">
     <value>Custom fields</value>
   </data>
@@ -1408,6 +1435,9 @@
   </data>
   <data name="Customers" xml:space="preserve">
     <value>Customers</value>
+  </data>
+  <data name="Customers on this list" xml:space="preserve">
+    <value>Customers on this list</value>
   </data>
   <data name="Customers owe" xml:space="preserve">
     <value>Customers owe</value>
@@ -1558,6 +1588,9 @@
   </data>
   <data name="Each code signs you in once if you lose your phone. Save them somewhere safe now (print them or keep them in a password manager): they won't be shown again." xml:space="preserve">
     <value>Each code signs you in once if you lose your phone. Save them somewhere safe now (print them or keep them in a password manager): they won't be shown again.</value>
+  </data>
+  <data name="Each customer can be on one price list; it's also chosen on the customer's page." xml:space="preserve">
+    <value>Each customer can be on one price list; it's also chosen on the customer's page.</value>
   </data>
   <data name="Each invoice is taxed with the customer's tax code (and exemption) on its date; items use their own taxable setting." xml:space="preserve">
     <value>Each invoice is taxed with the customer's tax code (and exemption) on its date; items use their own taxable setting.</value>
@@ -1775,6 +1808,9 @@
   <data name="Export" xml:space="preserve">
     <value>Export</value>
   </data>
+  <data name="Export CSV" xml:space="preserve">
+    <value>Export CSV</value>
+  </data>
   <data name="Extra boxes for products, customers, vendors and documents (like a pack size or sales rep), which can print on invoices and orders." xml:space="preserve">
     <value>Extra boxes for products, customers, vendors and documents (like a pack size or sales rep), which can print on invoices and orders.</value>
   </data>
@@ -1795,6 +1831,9 @@
   </data>
   <data name="Fetch payouts now" xml:space="preserve">
     <value>Fetch payouts now</value>
+  </data>
+  <data name="Field value contains" xml:space="preserve">
+    <value>Field value contains</value>
   </data>
   <data name="Figures in the books that don't agree" xml:space="preserve">
     <value>Figures in the books that don't agree</value>
@@ -1831,6 +1870,18 @@
   </data>
   <data name="Find by name, description or barcode" xml:space="preserve">
     <value>Find by name, description or barcode</value>
+  </data>
+  <data name="Find items" xml:space="preserve">
+    <value>Find items</value>
+  </data>
+  <data name="Find items to add" xml:space="preserve">
+    <value>Find items to add</value>
+  </data>
+  <data name="Find items, tick them and give them all one price, or the same percent or amount off. Items already on the list are changed." xml:space="preserve">
+    <value>Find items, tick them and give them all one price, or the same percent or amount off. Items already on the list are changed.</value>
+  </data>
+  <data name="Find on this list" xml:space="preserve">
+    <value>Find on this list</value>
   </data>
   <data name="Finished" xml:space="preserve">
     <value>Finished</value>
@@ -2021,11 +2072,17 @@
   <data name="Give the starting stock date as a date." xml:space="preserve">
     <value>Give the starting stock date as a date.</value>
   </data>
+  <data name="Give them" xml:space="preserve">
+    <value>Give them</value>
+  </data>
   <data name="Give them all the same price" xml:space="preserve">
     <value>Give them all the same price</value>
   </data>
   <data name="Give to {0}" xml:space="preserve">
     <value>Give to {0}</value>
+  </data>
+  <data name="Give {0} a price, or a percent or amount off." xml:space="preserve">
+    <value>Give {0} a price, or a percent or amount off.</value>
   </data>
   <data name="Gives the money back to the customer's card or account through {0}, and records it: what's refunded comes off the invoices this payment paid, which are owed again, and is paid back to the customer. To keep an invoice settled as well, give the customer a credit memo for it." xml:space="preserve">
     <value>Gives the money back to the customer's card or account through {0}, and records it: what's refunded comes off the invoices this payment paid, which are owed again, and is paid back to the customer. To keep an invoice settled as well, give the customer a credit memo for it.</value>
@@ -2105,6 +2162,9 @@
   <data name="History" xml:space="preserve">
     <value>History</value>
   </data>
+  <data name="Hold Ctrl (⌘ on a Mac) to choose several. A customer on another list moves to this one." xml:space="preserve">
+    <value>Hold Ctrl (⌘ on a Mac) to choose several. A customer on another list moves to this one.</value>
+  </data>
   <data name="Hold: leave out of this run" xml:space="preserve">
     <value>Hold: leave out of this run</value>
   </data>
@@ -2183,8 +2243,14 @@
   <data name="Import fuel and tolls" xml:space="preserve">
     <value>Import fuel and tolls</value>
   </data>
+  <data name="Import or export" xml:space="preserve">
+    <value>Import or export</value>
+  </data>
   <data name="Import orders" xml:space="preserve">
     <value>Import orders</value>
+  </data>
+  <data name="Import prices" xml:space="preserve">
+    <value>Import prices</value>
   </data>
   <data name="Import returns" xml:space="preserve">
     <value>Import returns</value>
@@ -2308,6 +2374,9 @@
   </data>
   <data name="Item Center" xml:space="preserve">
     <value>Item Center</value>
+  </data>
+  <data name="Item name" xml:space="preserve">
+    <value>Item name</value>
   </data>
   <data name="item: not taxable" xml:space="preserve">
     <value>item: not taxable</value>
@@ -2522,6 +2591,9 @@
   <data name="Linking didn't work. Try again." xml:space="preserve">
     <value>Linking didn't work. Try again.</value>
   </data>
+  <data name="List price" xml:space="preserve">
+    <value>List price</value>
+  </data>
   <data name="Lists:" xml:space="preserve">
     <value>Lists:</value>
   </data>
@@ -2720,6 +2792,9 @@
   <data name="Name, address and contact details printed on forms; legal structure; fiscal year; time zone; report basis; account numbers; the menu and view people start with; selling more stock than is on hand." xml:space="preserve">
     <value>Name, address and contact details printed on forms; legal structure; fiscal year; time zone; report basis; account numbers; the menu and view people start with; selling more stock than is on hand.</value>
   </data>
+  <data name="Name, description or barcode" xml:space="preserve">
+    <value>Name, description or barcode</value>
+  </data>
   <data name="Name, number, memo or amount" xml:space="preserve">
     <value>Name, number, memo or amount</value>
   </data>
@@ -2866,6 +2941,9 @@
   </data>
   <data name="No custom fields" xml:space="preserve">
     <value>No custom fields</value>
+  </data>
+  <data name="No customers are on this list yet." xml:space="preserve">
+    <value>No customers are on this list yet.</value>
   </data>
   <data name="No device has used the capture page yet." xml:space="preserve">
     <value>No device has used the capture page yet.</value>
@@ -3026,6 +3104,9 @@
   <data name="Not refunded" xml:space="preserve">
     <value>Not refunded</value>
   </data>
+  <data name="Not saved yet." xml:space="preserve">
+    <value>Not saved yet.</value>
+  </data>
   <data name="not set" xml:space="preserve">
     <value>not set</value>
   </data>
@@ -3128,6 +3209,9 @@
   <data name="On invoices paid online: record them in the books" xml:space="preserve">
     <value>On invoices paid online: record them in the books</value>
   </data>
+  <data name="On this list" xml:space="preserve">
+    <value>On this list</value>
+  </data>
   <data name="On: invoices can be paid online" xml:space="preserve">
     <value>On: invoices can be paid online</value>
   </data>
@@ -3175,6 +3259,9 @@
   </data>
   <data name="Only invoices, estimates, credit memos and sales receipts can be sent by text." xml:space="preserve">
     <value>Only invoices, estimates, credit memos and sales receipts can be sent by text.</value>
+  </data>
+  <data name="Only items given their own price here are listed; every other item keeps its list price. A percent or amount off follows the item's price when it changes. Quantity breaks and rules still apply on top." xml:space="preserve">
+    <value>Only items given their own price here are listed; every other item keeps its list price. A percent or amount off follows the item's price when it changes. Quantity breaks and rules still apply on top.</value>
   </data>
   <data name="Only on a computer or phone that's yours. Changing your password or signing out everywhere forgets it." xml:space="preserve">
     <value>Only on a computer or phone that's yours. Changing your password or signing out everywhere forgets it.</value>
@@ -3539,6 +3626,9 @@
   <data name="Per mile" xml:space="preserve">
     <value>Per mile</value>
   </data>
+  <data name="Percent off" xml:space="preserve">
+    <value>Percent off</value>
+  </data>
   <data name="Percent, per mile or per load" xml:space="preserve">
     <value>Percent, per mile or per load</value>
   </data>
@@ -3637,6 +3727,15 @@
   </data>
   <data name="Price levels and rules" xml:space="preserve">
     <value>Price levels and rules</value>
+  </data>
+  <data name="Price or amount" xml:space="preserve">
+    <value>Price or amount</value>
+  </data>
+  <data name="Price, percent or amount" xml:space="preserve">
+    <value>Price, percent or amount</value>
+  </data>
+  <data name="Prices on this list" xml:space="preserve">
+    <value>Prices on this list</value>
   </data>
   <data name="Pricing" xml:space="preserve">
     <value>Pricing</value>
@@ -4262,11 +4361,17 @@
   <data name="Save changes" xml:space="preserve">
     <value>Save changes</value>
   </data>
+  <data name="Save customers" xml:space="preserve">
+    <value>Save customers</value>
+  </data>
   <data name="Save invoice" xml:space="preserve">
     <value>Save invoice</value>
   </data>
   <data name="Save load" xml:space="preserve">
     <value>Save load</value>
+  </data>
+  <data name="Save prices" xml:space="preserve">
+    <value>Save prices</value>
   </data>
   <data name="Save settings" xml:space="preserve">
     <value>Save settings</value>
@@ -4312,6 +4417,15 @@
   </data>
   <data name="Saved. People with this set are signed out, so their next sign-in uses it." xml:space="preserve">
     <value>Saved. People with this set are signed out, so their next sign-in uses it.</value>
+  </data>
+  <data name="Saved: {0} customers changed." xml:space="preserve">
+    <value>Saved: {0} customers changed.</value>
+  </data>
+  <data name="Saved: {0} item prices imported." xml:space="preserve">
+    <value>Saved: {0} item prices imported.</value>
+  </data>
+  <data name="Saved: {0} items added or changed." xml:space="preserve">
+    <value>Saved: {0} items added or changed.</value>
   </data>
   <data name="Saved: {0}, {1} on {2}." xml:space="preserve">
     <value>Saved: {0}, {1} on {2}.</value>
@@ -4421,6 +4535,9 @@
   <data name="Set it up" xml:space="preserve">
     <value>Set it up</value>
   </data>
+  <data name="Set price" xml:space="preserve">
+    <value>Set price</value>
+  </data>
   <data name="Set up email" xml:space="preserve">
     <value>Set up email</value>
   </data>
@@ -4496,6 +4613,9 @@
   <data name="Show all types" xml:space="preserve">
     <value>Show all types</value>
   </data>
+  <data name="Show fields" xml:space="preserve">
+    <value>Show fields</value>
+  </data>
   <data name="Show inactive" xml:space="preserve">
     <value>Show inactive</value>
   </data>
@@ -4519,6 +4639,9 @@
   </data>
   <data name="Show {0} more" xml:space="preserve">
     <value>Show {0} more</value>
+  </data>
+  <data name="Showing the first {0} of {1}; narrow the search to see the rest." xml:space="preserve">
+    <value>Showing the first {0} of {1}; narrow the search to see the rest.</value>
   </data>
   <data name="Showing the newest {0} of {1}." xml:space="preserve">
     <value>Showing the newest {0} of {1}.</value>
@@ -5132,6 +5255,9 @@
   <data name="This is your own claim (or you handed it in), so someone else with the accountant role approves or returns it." xml:space="preserve">
     <value>This is your own claim (or you handed it in), so someone else with the accountant role approves or returns it.</value>
   </data>
+  <data name="This list" xml:space="preserve">
+    <value>This list</value>
+  </data>
   <data name="This list goes away once every step is done. The user guide's first chapters walk through each one." xml:space="preserve">
     <value>This list goes away once every step is done. The user guide's first chapters walk through each one.</value>
   </data>
@@ -5164,6 +5290,12 @@
   </data>
   <data name="Through " xml:space="preserve">
     <value>Through </value>
+  </data>
+  <data name="Tick" xml:space="preserve">
+    <value>Tick</value>
+  </data>
+  <data name="Tick customers to take off the list (back to list prices)" xml:space="preserve">
+    <value>Tick customers to take off the list (back to list prices)</value>
   </data>
   <data name="Tick every item shown" xml:space="preserve">
     <value>Tick every item shown</value>

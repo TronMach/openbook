@@ -11145,7 +11145,12 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<Guid>("ItemId")
                                 .HasColumnType("TEXT");
 
-                            b1.Property<long>("Price")
+                            b1.Property<string>("Kind")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<long>("Value")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("PriceTenThousandths");
 

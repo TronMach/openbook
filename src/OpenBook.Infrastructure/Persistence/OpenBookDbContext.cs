@@ -2260,7 +2260,10 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
                 i.ToTable("PriceLevelItems");
                 i.WithOwner().HasForeignKey("PriceLevelId");
                 i.HasKey("PriceLevelId", nameof(PriceLevelItem.ItemId));
-                i.Property(x => x.Price).HasColumnName("PriceTenThousandths").HasConversion(TenThousandths);
+                // The column kept its name when lines learned to take a percent or amount off (L20 E8): Kind says which.
+                i.Property(x => x.Value).HasColumnName("PriceTenThousandths").HasConversion(TenThousandths);
+                i.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+                i.Ignore(x => x.Price);
                 i.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             });
             b.Navigation(l => l.Items).UsePropertyAccessMode(PropertyAccessMode.Field);

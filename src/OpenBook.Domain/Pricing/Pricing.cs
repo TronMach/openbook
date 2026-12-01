@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenBook.Domain.Common;
 using OpenBook.Domain.Sales;
 
@@ -25,14 +26,81 @@ public enum PriceLevelKind
     PerItem,
 }
 
+/// <summary>How a per item price list changes an item's price (L20 E8).</summary>
+public enum PriceLevelLineKind
+{
+    /// <summary>Charge exactly <see cref="PriceLevelItem.Value"/>.</summary>
+    Price,
+
+    /// <summary>Take this percentage off the price before the list (negative to add).</summary>
+    PercentOff,
+
+    /// <summary>Take this amount off the unit price before the list (negative to add).</summary>
+    AmountOff,
+}
+
+/// <summary>One item on a per item price list, as given to <see cref="PriceLevel.SetLines"/>.</summary>
+public sealed record PriceLevelLine(Guid ItemId, PriceLevelLineKind Kind, decimal Value)
+{
+    public static PriceLevelLine SetPrice(Guid itemId, decimal price) => new(itemId, PriceLevelLineKind.Price, price);
+}
+
 public sealed class PriceLevelItem
 {
     private PriceLevelItem() { }
 
-    internal PriceLevelItem(Guid itemId, decimal price) => (ItemId, Price) = (itemId, price);
+    internal PriceLevelItem(Guid itemId, PriceLevelLineKind kind, decimal value) => (ItemId, Kind, Value) = (itemId, kind, value);
 
     public Guid ItemId { get; private set; }
-    public decimal Price { get; private set; }
+
+    public PriceLevelLineKind Kind { get; private set; }
+
+    /// <summary>The price, or the percent or amount taken off, by <see cref="Kind"/>.</summary>
+    public decimal Value { get; private set; }
+
+    /// <summary>The set price, or null when the line takes something off the price before it.</summary>
+    public decimal? Price => Kind == PriceLevelLineKind.Price ? Value : null;
+
+    /// <summary>The item's price on this list, from the price before it (the item's own, or the base list's).</summary>
+    public decimal PriceFrom(decimal before) => Math.Max(0m, Kind switch
+    {
+        PriceLevelLineKind.PercentOff => before * (100m - Value) / 100m,
+        PriceLevelLineKind.AmountOff => before - Value,
+        _ => Value,
+    });
+
+    public PriceLevelLine ToLine() => new(ItemId, Kind, Value);
+}
+
+/// <summary>
+/// The text a price list line is written as in spreadsheets and CSV files: "12.50" (a price), "10% off", "2.50 off";
+/// "-10%" also reads as 10% off and "+5%" as 5% more.
+/// </summary>
+public static class PriceLevelLines
+{
+    public static string Format(PriceLevelLineKind kind, decimal value) => kind switch
+    {
+        PriceLevelLineKind.PercentOff => string.Create(CultureInfo.InvariantCulture, $"{value:0.####}% off"),
+        PriceLevelLineKind.AmountOff => string.Create(CultureInfo.InvariantCulture, $"{value:0.00##} off"),
+        _ => string.Create(CultureInfo.InvariantCulture, $"{value:0.00##}"),
+    };
+
+    /// <summary>Null when the text isn't a price or an adjustment.</summary>
+    public static (PriceLevelLineKind Kind, decimal Value)? Parse(string? text)
+    {
+        var t = (text ?? string.Empty).Trim().Replace("$", "", StringComparison.Ordinal).Replace(",", "", StringComparison.Ordinal);
+        var off = t.EndsWith("off", StringComparison.OrdinalIgnoreCase);
+        if (off)
+            t = t[..^3].TrimEnd();
+        var percent = t.EndsWith('%');
+        if (percent)
+            t = t[..^1].TrimEnd();
+        if (t.Length == 0 || !decimal.TryParse(t, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number))
+            return null;
+        if (percent)
+            return (PriceLevelLineKind.PercentOff, off ? number : -number);
+        return off ? (PriceLevelLineKind.AmountOff, number) : (PriceLevelLineKind.Price, number);
+    }
 }
 
 /// <summary>
@@ -76,22 +144,68 @@ public sealed class PriceLevel
             _items.Clear();
     }
 
-    /// <summary>Per item levels: replaces every item price.</summary>
+    /// <summary>Per item levels: replaces every item price with a set price.</summary>
     public void SetItemPrices(IEnumerable<(Guid ItemId, decimal Price)> prices)
     {
         ArgumentNullException.ThrowIfNull(prices);
-        if (Kind != PriceLevelKind.PerItem)
-            throw new DomainException("pricing.level_not_per_item", "Only per item price levels list item prices.");
-        var list = prices.ToList();
-        if (list.GroupBy(p => p.ItemId).Any(g => g.Count() > 1))
-            throw new DomainException("pricing.level_duplicate_item", "An item appears twice in the price level.");
-        foreach (var (_, price) in list)
-            Prices.ValidPrice(price);
-        _items.Clear();
-        _items.AddRange(list.Select(p => new PriceLevelItem(p.ItemId, p.Price)));
+        SetLines(prices.Select(p => PriceLevelLine.SetPrice(p.ItemId, p.Price)));
     }
 
-    public decimal? PriceFor(Guid itemId) => _items.FirstOrDefault(i => i.ItemId == itemId)?.Price;
+    /// <summary>Per item levels: replaces every line. Items not given go back to their own price.</summary>
+    public void SetLines(IEnumerable<PriceLevelLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        if (Kind != PriceLevelKind.PerItem)
+            throw new DomainException("pricing.level_not_per_item", "Only per item price levels list item prices.");
+        var list = lines.ToList();
+        if (list.GroupBy(p => p.ItemId).Any(g => g.Count() > 1))
+            throw new DomainException("pricing.level_duplicate_item", "An item appears twice in the price level.");
+        foreach (var line in list)
+            Check(line);
+        _items.Clear();
+        _items.AddRange(list.Select(l => new PriceLevelItem(l.ItemId, l.Kind, l.Value)));
+    }
+
+    /// <summary>Per item levels: adds these lines, replacing any for the same items; the rest stay.</summary>
+    public void PutLines(IEnumerable<PriceLevelLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var given = lines.ToList();
+        var ids = given.Select(l => l.ItemId).ToHashSet();
+        SetLines([.. _items.Where(i => !ids.Contains(i.ItemId)).Select(i => i.ToLine()), .. given]);
+    }
+
+    /// <summary>Per item levels: takes these items off the list, so they go back to their own price.</summary>
+    public void RemoveItems(IEnumerable<Guid> itemIds)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+        var ids = itemIds.ToHashSet();
+        _items.RemoveAll(i => ids.Contains(i.ItemId));
+    }
+
+    public PriceLevelItem? LineFor(Guid itemId) => _items.FirstOrDefault(i => i.ItemId == itemId);
+
+    private static void Check(PriceLevelLine line)
+    {
+        if (line.ItemId == Guid.Empty)
+            throw new DomainException("pricing.level_item_required", "Choose an item for each line of the price level.");
+        switch (line.Kind)
+        {
+            case PriceLevelLineKind.Price:
+                Prices.ValidPrice(line.Value);
+                break;
+            case PriceLevelLineKind.PercentOff:
+                if (line.Value is > 100m or < -1000m || decimal.Round(line.Value, SalesLine.Precision) != line.Value)
+                    throw new DomainException("pricing.percent_off_invalid", "A percentage off runs from 100 (free) down to -1000 (ten times more), with up to 4 decimal places.");
+                break;
+            case PriceLevelLineKind.AmountOff:
+                if (Math.Abs(line.Value) > Money.MaxAmount || decimal.Round(line.Value, SalesLine.Precision) != line.Value)
+                    throw new DomainException("pricing.amount_precision", "Amounts can have at most 4 decimal places.");
+                break;
+            default:
+                throw new DomainException("pricing.level_line_kind_invalid", $"Unknown price level line {line.Kind}.");
+        }
+    }
 
     public void Deactivate() => IsActive = false;
 
@@ -334,6 +448,19 @@ public static class Prices
         return list.OrderBy(b => b.FromQuantity).Select(b => new QuantityBreak(b.FromQuantity, b.Kind, b.Value)).ToList();
     }
 
+    /// <summary>What a price list line did, for the price note: "Wholesale", "Smith (-10%)", "Smith (-2.50)".</summary>
+    public static string Describe(PriceLevel level, PriceLevelItem line)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(line);
+        return line.Kind switch
+        {
+            PriceLevelLineKind.PercentOff => $"{level.Name} ({Signed(-line.Value)}%)",
+            PriceLevelLineKind.AmountOff => $"{level.Name} ({Signed(-line.Value)})",
+            _ => level.Name,
+        };
+    }
+
     public static decimal Round(decimal price, PriceRounding rounding) => rounding switch
     {
         PriceRounding.Cent => decimal.Round(price, 2, MidpointRounding.AwayFromZero),
@@ -365,10 +492,10 @@ public static class Prices
                 price = price * (100m + level.Percent) / 100m;
                 steps.Add($"{level.Name} ({Signed(level.Percent)}%)");
             }
-            else if (level.Kind == PriceLevelKind.PerItem && level.PriceFor(item.Id) is { } levelPrice && levelPrice != price)
+            else if (level.Kind == PriceLevelKind.PerItem && level.LineFor(item.Id) is { } line && line.PriceFrom(price) is var levelPrice && levelPrice != price)
             {
                 price = levelPrice;
-                steps.Add(level.Name);
+                steps.Add(Describe(level, line));
             }
         }
 

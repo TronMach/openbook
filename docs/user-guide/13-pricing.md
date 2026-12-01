@@ -18,9 +18,27 @@ Set it up on **Sales → Pricing**. Quantity breaks are on each product's page.
 **Pricing → New price level**. Choose a type:
 
 - **Fixed percentage on every item**: a **percent change**, such as `-10` for 10% off or `5` for 5% more.
-- **Per item prices**: a price list. Enter a price for each item it covers; leave an item blank to use its own price. For long lists, **Import or export** a CSV file with *Item* and *Price* columns: export, edit in a spreadsheet, import. An import is all or nothing.
+- **Per item prices**: a price list for the items you price differently. Every other item keeps its own price.
 
-Then give customers the level on their page (**Price level**). A customer has at most one level.
+### Per item price lists
+
+A per item list shows only its own items, under **Prices on this list**: the item, the list price, how this list changes it, the price on this list and the **Difference** from the list price, as an amount and a percent. Tick fields under **Show fields** to add columns for the items' custom fields, and type in **Find on this list** to find a line on a long list.
+
+Each line's **Change** is one of:
+
+- **Set price**: the item costs exactly this on the list.
+- **Percent off**: this percentage off the item's price, such as `15`. It follows the item's price: raise the price and the list price rises too.
+- **Amount off**: this much off each unit, such as `2.50`.
+
+To add an item, pick it on the empty line at the bottom, choose the change and type the number; another empty line appears for the next. Press **×** on a line to take the item off the list, so it goes back to its own price. Nothing changes until you press **Save prices**.
+
+**Add several** finds items by name, type, category or a custom field's value. Tick the ones you want, choose **Give them** (a set price, a percent off or an amount off) with the number, and press **Add ticked items**. Items already on the list are changed.
+
+For long lists, **Import or export** a CSV file: export, edit in a spreadsheet, import. The file has *Item*, *List price*, *Price* and *Adjustment* columns. Leave *Adjustment* blank for a set price in *Price*, or write `10% off` or `2.50 off`. Items not in the file keep their line. An import is all or nothing.
+
+### Customers on a list
+
+A customer has at most one level, chosen on their page (**Price level**) or on the level's page under **Customers on this list**: tick customers to take them off (back to list prices), choose customers in **Add customers** (hold Ctrl, or ⌘ on a Mac, for several) and press **Save customers**. A customer on another list moves to this one.
 
 ## Quantity breaks
 
@@ -64,5 +82,5 @@ Each line keeps its list price and where its price came from, so invoices, estim
 
 ## Reports
 
-- **Price list**: every item's price for one customer or one price level, as of a date. Handy to send to a customer.
+- **Price list**: every item's price for one customer or one price level, as of a date. Handy to send to a customer. **Show: Only prices that differ** leaves out the items at their list price.
 - **Discounts given**: how much was taken off list prices, by pricing source or line by line.

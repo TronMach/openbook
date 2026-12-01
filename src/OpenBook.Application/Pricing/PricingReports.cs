@@ -13,8 +13,9 @@ public sealed class PricingReports(PricingService pricing, ISalesStore sales, IC
     /// <summary>
     /// Each active item's list price and the price for one unit on <paramref name="asOf"/>: for the customer (their level
     /// and the rules that apply to them), else for the level, else list prices with the rules for every customer.
+    /// <paramref name="onlyDiffering"/> leaves out items at their list price (L20 E8).
     /// </summary>
-    public async Task<ReportTable> PriceListAsync(Guid? customerId, Guid? levelId, DateOnly asOf, CancellationToken ct = default)
+    public async Task<ReportTable> PriceListAsync(Guid? customerId, Guid? levelId, DateOnly asOf, bool onlyDiffering = false, CancellationToken ct = default)
     {
         var company = await companies.GetRequiredCompanyAsync(ct);
         Customer? customer = null;
@@ -42,9 +43,11 @@ public sealed class PricingReports(PricingService pricing, ISalesStore sales, IC
         var rows = (await sales.ListItemsAsync(ct))
             .Where(i => i.IsActive)
             .OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(item =>
+            .Select(item => (item, quote: context.Quote(item, asOf, 1m)))
+            .Where(x => !onlyDiffering || x.quote.Price != x.item.Rate)
+            .Select(x =>
             {
-                var quote = context.Quote(item, asOf, 1m);
+                var (item, quote) = x;
                 return new ReportTableRow(
                 [
                     new ReportCell(item.Name, new ReportLink("item", item.Id)),
@@ -59,7 +62,7 @@ public sealed class PricingReports(PricingService pricing, ISalesStore sales, IC
 
         return new ReportTable(
             "Price list",
-            [company.Name, $"{scope} · {asOf:MMM d, yyyy}"],
+            [company.Name, $"{scope} · {asOf:MMM d, yyyy}{(onlyDiffering ? " · only prices that differ" : "")}"],
             [new("Product or service"), new("List price", ColumnFormat.Money), new("Price", ColumnFormat.Money), new("Change", ColumnFormat.Percent),
              new("Quantity breaks"), new("Priced by")],
             rows,

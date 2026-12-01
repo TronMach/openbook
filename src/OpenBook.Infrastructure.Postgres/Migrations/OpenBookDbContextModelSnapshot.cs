@@ -11186,7 +11186,12 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<Guid>("ItemId")
                                 .HasColumnType("uuid");
 
-                            b1.Property<long>("Price")
+                            b1.Property<string>("Kind")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
+                            b1.Property<long>("Value")
                                 .HasColumnType("bigint")
                                 .HasColumnName("PriceTenThousandths");
 

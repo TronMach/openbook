@@ -150,6 +150,13 @@
                         }
                     </select>
                 </div>
+                <div class="field">
+                    <label for="differ">Show</label>
+                    <select id="differ" name="differ">
+                        <option value="false" selected="@(!_parameters.GetFlag("differ"))">Every item</option>
+                        <option value="true" selected="@_parameters.GetFlag("differ")">Only prices that differ</option>
+                    </select>
+                </div>
             }
             @if (Has(ReportInputs.Year))
             {
