@@ -1,5 +1,9 @@
 @* Category lines for bills, vendor credits and recurring bills (plus inventory item lines on bills, when Items is given). The parent owns the list and checks it with BillLineModel.
-   A line grid (L20 E3): a blank line always waits at the end (left out when saved), and linegrid.js moves between boxes with the arrows. *@
+   A line grid (L20 E3): a blank line always waits at the end (left out when saved), and linegrid.js moves between boxes with the arrows.
+   Item custom fields marked for bills show on item lines (L20 E4). *@
+@using OpenBook.Application.CustomFields
+@using OpenBook.Domain.CustomFields
+@inject Operations Ops
 
 <div class="table-wrap">
     <table class="data entry">
@@ -10,7 +14,12 @@
                     <th>Inventory item</th>
                     <th class="num">Qty</th>
                 }
-                <th>Category</th><th>Description</th><th class="num">Amount</th>
+                <th>Category</th><th>Description</th>
+                @foreach (var field in _fieldColumns)
+                {
+                    <th>@field.Name</th>
+                }
+                <th class="num">Amount</th>
                 @if (Classes is not null)
                 {
                     <th>Class</th>
@@ -51,7 +60,9 @@
                             <input class="lots" @bind="line.Lots" aria-label="@(tracking == ItemTracking.Serial ? "Serial numbers" : "Lots")"
                                    placeholder="@(tracking == ItemTracking.Serial ? "Serial numbers received, e.g. SN1, SN2" : "Lots received, e.g. A-1 x 3; B-2 x 2")" />
                         }
+                        <LineFieldsUnder Choices="_fields" Line="line" Changed="EditedAsync" />
                     </td>
+                    <LineFieldCells Choices="_fields" Line="line" Changed="EditedAsync" />
                     <td><DecimalBox AriaLabel="Amount" @bind-Value="line.Amount" After="EditedAsync" data-after-pick /></td>
                     @if (Classes is not null)
                     {
@@ -73,6 +84,10 @@
                 }
                 <td></td>
                 <td class="num">Total</td>
+                @if (_fieldColumns.Count > 0)
+                {
+                    <td colspan="@_fieldColumns.Count"></td>
+                }
                 <td class="num">@Labels.Amount(BillLineModel.Total(Lines))</td>
                 <td colspan="@(Classes is null ? 1 : 2)"></td>
             </tr>
@@ -131,7 +146,24 @@
     [Parameter]
     public EventCallback Changed { get; set; }
 
-    protected override void OnParametersSet() => LineGrid.EnsureBlank(Lines, BillLineModel.IsBlank, () => new BillLineModel());
+    /// <summary>Bills and purchase orders: the item custom fields marked for that document show on item lines (L20 E4). None shows none.</summary>
+    [Parameter]
+    public CustomFieldDocuments Document { get; set; }
+
+    private LineFieldChoices _fields = LineFieldChoices.None;
+    private IReadOnlyList<CustomField> _fieldColumns = [];
+    private bool _fieldsLoaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        LineGrid.EnsureBlank(Lines, BillLineModel.IsBlank, () => new BillLineModel());
+        if (!_fieldsLoaded && Document != CustomFieldDocuments.None)
+        {
+            _fieldsLoaded = true;
+            _fields = await Ops.RunAsync<CustomFieldService, LineFieldChoices>(s => s.EntryFieldsAsync(Document));
+            _fieldColumns = LineFieldValues.Columns(_fields);
+        }
+    }
 
     /// <summary>After any edit: a blank line waits at the end again.</summary>
     private Task EditedAsync()
@@ -148,6 +180,7 @@
         LineGrid.Duplicate(Lines, line, BillLineModel.IsBlank, l => new BillLineModel
         {
             AccountId = l.AccountId, ItemId = l.ItemId, Quantity = l.Quantity, Amount = l.Amount, Description = l.Description, ClassId = l.ClassId,
+            Fields = LineFieldValues.Copy(l.Fields),
         });
         return EditedAsync();
     }
@@ -167,6 +200,7 @@
             line.Quantity = null;
         }
 
+        line.Fields = LineFieldValues.ForItem(_fields, line.ItemId);
         return EditedAsync();
     }
 

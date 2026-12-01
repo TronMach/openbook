@@ -218,7 +218,7 @@ public sealed class InvoiceService(
         store.Add(invoice);
         store.Add(Audit(AuditAction.Created, invoice, before: null));
         await customFields.StampAsync(EntityType, invoice.Id, customer.Id, invoice.Lines.Select(l => (l.LineNumber, l.ItemId)), ct,
-            sourceId: source?.SalesOrderId ?? estimate?.Id);
+            sourceId: source?.SalesOrderId ?? estimate?.Id, typed: drafts.Select(d => d.Fields).ToList());
         foreach (var b in billable)
         {
             var billableBefore = BillableExpenseService.Snapshot(b);
@@ -334,7 +334,7 @@ public sealed class InvoiceService(
         invoice.SetSalesRep(salesRepId);
 
         // Drafts become lines 1, 2, ... in order (tax lines after them); custom field values follow their line.
-        await customFields.MoveLinesAsync(EntityType, invoice.Id, drafts.Count, command.FromLines, ct);
+        await customFields.MoveLinesAsync(EntityType, invoice.Id, drafts.Count, command.FromLines, ct, drafts.Select(d => (d.ItemId, d.Fields)).ToList());
 
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, EntityType, invoice.Id, before,
             DocumentChanges.WithReason(Snapshot(invoice), command.Reason)));

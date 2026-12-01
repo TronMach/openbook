@@ -479,6 +479,12 @@ table.entry select[aria-label="Class"] { min-width: 8rem; }
 .quick-add .field { margin-bottom: 0.75rem; }
 .quick-add .field input, .quick-add .field select, .quick-add .field textarea { width: 100%; }
 table.entry .search-select { min-width: 14rem; }
+/* Item custom fields on an entry line (L20 E4): small boxes under the description, or a column of their own. */
+table.entry .line-fields { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; margin-top: 0.3rem; }
+table.entry .line-field { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; white-space: nowrap; color: var(--muted); margin: 0; font-weight: normal; }
+table.entry .line-field input, table.entry .line-field select { font-size: 0.85rem; padding: 0.2rem 0.35rem; width: auto; min-width: 0; }
+table.entry .line-fields input.field-box { width: 9rem; }
+table.entry td.field-col input.field-box { width: 8rem; }
 table.entry .settlement-part { min-width: 8.5rem; }
 table.entry .settlement-code { width: 4.5rem; }
 table.entry .settlement-load { width: 6.5rem; }

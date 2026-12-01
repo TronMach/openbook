@@ -55,7 +55,7 @@
 
             @if (!_allLocked)
             {
-                <SalesLinesEditor Classes="_segments.ClassColumn" Lines="_lines" Also="_lockedLines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnChange="StateHasChanged" CustomerId="_customer.Id" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" TypedTax="true" @bind-TaxAmount="_taxAmount" />
+                <SalesLinesEditor Document="OpenBook.Domain.CustomFields.CustomFieldDocuments.Invoice" Classes="_segments.ClassColumn" Lines="_lines" Also="_lockedLines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnChange="StateHasChanged" CustomerId="_customer.Id" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" TypedTax="true" @bind-TaxAmount="_taxAmount" />
             }
 
             @if (_locked.Count > 0)
@@ -205,10 +205,12 @@
             _locked = lines.Where(l => _allLocked || l.PriceSource is BillableExpenseService.PriceSource
                 or OpenBook.Application.Projects.ProjectBilling.TimePriceSource or OpenBook.Application.Projects.ProjectBilling.MileagePriceSource).ToList();
             _lockedLines = _locked.Select(l => SalesLineModel.From(l.ToDraft())).ToList();
+            var savedFields = await LineFieldValues.LoadAsync(Ops, _invoice.Id);
             _lines = lines.Except(_locked).Select(l =>
             {
                 var model = SalesLineModel.From(l.ToDraft());
                 model.OriginalLine = l.LineNumber;
+                model.Fields = LineFieldValues.Saved(savedFields, l.LineNumber, l.ItemId);
                 return model;
             }).ToList();
             if (_lines.Count == 0 && !_allLocked)

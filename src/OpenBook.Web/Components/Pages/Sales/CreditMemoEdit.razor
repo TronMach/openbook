@@ -47,7 +47,7 @@
 
             <SalesTaxField Choices="_taxCodes" @bind-Value="_taxCodeId" Exemption="@TaxExemption" Expired="TaxExemptionExpired" />
 
-            <SalesLinesEditor Classes="_segments.ClassColumn" Lines="_lines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnChange="StateHasChanged" CustomerId="_customer.Id" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" TypedTax="true" @bind-TaxAmount="_taxAmount" />
+            <SalesLinesEditor Document="OpenBook.Domain.CustomFields.CustomFieldDocuments.CreditMemo" Classes="_segments.ClassColumn" Lines="_lines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnChange="StateHasChanged" CustomerId="_customer.Id" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" TypedTax="true" @bind-TaxAmount="_taxAmount" />
 
             <LocationField Options="_segments" @bind-Value="_locationId" />
             <WarehouseField Warehouses="_warehouses" @bind-Value="_warehouseId" />
@@ -155,10 +155,12 @@
             _locationId = _credit.LocationId;
             _salesRepId = _credit.SalesRepId;
             _warehouseId = _credit.WarehouseId;
+            var savedFields = await LineFieldValues.LoadAsync(Ops, _credit.Id);
             _lines = _credit.Lines.Where(l => l.Kind != SalesLineKind.Tax).OrderBy(l => l.LineNumber).Select(l =>
             {
                 var model = SalesLineModel.From(l.ToDraft());
                 model.OriginalLine = l.LineNumber;
+                model.Fields = LineFieldValues.Saved(savedFields, l.LineNumber, l.ItemId);
                 return model;
             }).ToList();
         }

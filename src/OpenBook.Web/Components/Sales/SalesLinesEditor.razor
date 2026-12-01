@@ -1,6 +1,8 @@
 @* Line grid for invoices, sales receipts, estimates and credit memos. Picking an item fills its description, price and taxable setting.
    With a date, prices come from Prices.Quote (the customer's level, quantity breaks, rules) as the server will charge them.
    A line grid (L20 E3): a blank line always waits at the end (left out when saved), and linegrid.js moves between boxes with the arrows. *@
+@using OpenBook.Application.CustomFields
+@using OpenBook.Domain.CustomFields
 @inject Operations Ops
 
 <div class="table-wrap">
@@ -9,6 +11,10 @@
             <tr>
                 <th>Product or service</th>
                 <th>Description</th>
+                @foreach (var field in _fieldColumns)
+                {
+                    <th>@field.Name</th>
+                }
                 <th class="num">Qty</th>
                 <th class="num">Rate</th>
                 <th class="num">Amount</th>
@@ -46,6 +52,10 @@
                             </select>
                         </td>
                         <td><input @bind="line.Description" @bind:after="Changed" aria-label="Description" placeholder="Discount" /></td>
+                        @foreach (var _ in _fieldColumns)
+                        {
+                            <td></td>
+                        }
                         <td class="num muted">@(line.Kind == SalesLineKind.DiscountPercent ? "%" : "")</td>
                         <td><DecimalBox AriaLabel="@(line.Kind == SalesLineKind.DiscountPercent ? "Percent off" : "Amount off")" @bind-Value="line.Rate" After="Changed" /></td>
                     }
@@ -61,7 +71,9 @@
                                 <input class="lots" @bind="line.Lots" aria-label="@(tracking == ItemTracking.Serial ? "Serial numbers" : "Lots")"
                                        placeholder="@(tracking == ItemTracking.Serial ? "Serial numbers (blank: oldest)" : "Lots, e.g. A-1 x 3 (blank: oldest)")" />
                             }
+                            <LineFieldsUnder Choices="_fields" Line="line" Changed="Changed" />
                         </td>
+                        <LineFieldCells Choices="_fields" Line="line" Changed="Changed" />
                         <td><DecimalBox AriaLabel="Quantity" @bind-Value="line.Quantity" After="Changed" data-after-pick /></td>
                         <td>
                             <DecimalBox AriaLabel="Rate" @bind-Value="line.Rate" After="() => TypedRate(line)" />
@@ -122,7 +134,7 @@
             @if (Also.Count > 0)
             {
                 <tr>
-                    <td colspan="4" class="num">Lines below</td>
+                    <td colspan="@(4 + _fieldColumns.Count)" class="num">Lines below</td>
                     <td class="num">@Labels.Amount(subtotal - amounts.Sum())</td>
                     <td colspan="@extra"></td>
                 </tr>
@@ -130,7 +142,7 @@
             @if (Tax is not null)
             {
                 <tr>
-                    <td colspan="4" class="num">Subtotal</td>
+                    <td colspan="@(4 + _fieldColumns.Count)" class="num">Subtotal</td>
                     <td class="num">@Labels.Amount(subtotal)</td>
                     <td colspan="@extra"></td>
                 </tr>
@@ -138,7 +150,7 @@
                 {
                     var (label, taxAmount) = tax[t];
                     <tr>
-                        <td colspan="4" class="num muted">@label@(exemptFrom(Tax!.Components[t]) ? " · exempt" : "")</td>
+                        <td colspan="@(4 + _fieldColumns.Count)" class="num muted">@label@(exemptFrom(Tax!.Components[t]) ? " · exempt" : "")</td>
                         <td class="num">@Labels.Amount(taxAmount)</td>
                         <td colspan="@extra"></td>
                     </tr>
@@ -146,7 +158,7 @@
                 @if (TypedTax)
                 {
                     <tr>
-                        <td colspan="4" class="num"><label for="tax-amount">Tax amount <span class="muted">(blank: worked out)</span></label></td>
+                        <td colspan="@(4 + _fieldColumns.Count)" class="num"><label for="tax-amount">Tax amount <span class="muted">(blank: worked out)</span></label></td>
                         <td class="num">
                             <DecimalBox id="tax-amount" Class="num short" Placeholder="@TypedNumbers.Show(worked.Sum(t => t.Amount), System.Globalization.CultureInfo.CurrentCulture)"
                                         Value="TaxAmount" ValueChanged="SetTaxAmountAsync" />
@@ -159,7 +171,7 @@
                 <td colspan="2">
                     <button type="button" class="secondary" @onclick="() => AddAsync(new SalesLineModel { Kind = SalesLineKind.DiscountPercent })">Add discount</button>
                 </td>
-                <td colspan="2" class="num">Total</td>
+                <td colspan="@(2 + _fieldColumns.Count)" class="num">Total</td>
                 <td class="num">@Labels.Amount(subtotal + tax.Sum(t => t.Amount))</td>
                 <td colspan="@extra"></td>
             </tr>
@@ -247,6 +259,16 @@
     public IReadOnlyList<OpenBook.Application.Segments.SegmentChoice>? Classes { get; set; }
 
 
+    /// <summary>
+    /// The kind of document, for the item custom fields marked for it (L20 E4): they show on each line once an item is
+    /// picked and can be changed for the line. None (recurring invoices) shows none.
+    /// </summary>
+    [Parameter]
+    public CustomFieldDocuments Document { get; set; }
+
+    private LineFieldChoices _fields = LineFieldChoices.None;
+    private IReadOnlyList<CustomField> _fieldColumns = [];
+
     /// <summary>The document's customer; prices follow their level. Null prices at list (plus rules for all customers).</summary>
     [Parameter]
     public Guid? CustomerId { get; set; }
@@ -289,8 +311,10 @@
         if (!_taxesChecked)
         {
             _taxesChecked = true;
-            _companyTaxes = Tax is not null || await Ops.RunAsync(async sp =>
-                (await sp.GetRequiredService<SalesTaxService>().ListCodesAsync()).Any(c => c.IsActive));
+            (_companyTaxes, _fields) = await Ops.RunAsync(async sp => (
+                Tax is not null || (await sp.GetRequiredService<SalesTaxService>().ListCodesAsync()).Any(c => c.IsActive),
+                await sp.GetRequiredService<CustomFieldService>().EntryFieldsAsync(Document)));
+            _fieldColumns = LineFieldValues.Columns(_fields);
         }
 
         LineGrid.EnsureBlank(Lines, IsBlank, () => new SalesLineModel());
@@ -349,7 +373,7 @@
         LineGrid.Duplicate(Lines, line, IsBlank, l => new SalesLineModel
         {
             Kind = l.Kind, ItemId = l.ItemId, Description = l.Description, Quantity = l.Quantity, Rate = l.Rate, Taxable = l.Taxable,
-            AutoPrice = l.AutoPrice, ClassId = l.ClassId, ListRate = l.ListRate, PriceSource = l.PriceSource,
+            AutoPrice = l.AutoPrice, ClassId = l.ClassId, ListRate = l.ListRate, PriceSource = l.PriceSource, Fields = LineFieldValues.Copy(l.Fields),
         });
         return Changed();
     }
@@ -400,6 +424,8 @@
             line.ListRate = item.Rate;
             line.PriceSource = null;
         }
+
+        line.Fields = LineFieldValues.ForItem(_fields, line.ItemId);
 
         return Changed();
     }

@@ -41,7 +41,7 @@
                 </div>
             </div>
 
-            <BillLinesEditor Classes="_segments.ClassColumn" Lines="_lines" Categories="_categories" Chart="_chart" UseNumbers="_useNumbers" Items="_stockItems" Changed="StateHasChanged" />
+            <BillLinesEditor Document="OpenBook.Domain.CustomFields.CustomFieldDocuments.Bill" Classes="_segments.ClassColumn" Lines="_lines" Categories="_categories" Chart="_chart" UseNumbers="_useNumbers" Items="_stockItems" Changed="StateHasChanged" />
 
             <MoreOptions HasContent="@(_segments.Locations.Count > 0 || _warehouses.Count > 1)" Open="@(_locationId is not null || _warehouseId is not null)">
                 <LocationField Options="_segments" @bind-Value="_locationId" />

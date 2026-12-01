@@ -12,9 +12,12 @@ public sealed class CustomFieldStamper(ICustomFieldStore store)
     /// After a document was corrected and its <paramref name="count"/> lines became lines 1, 2, … in order: each old
     /// line's values follow it to its new number (<paramref name="fromLines"/>: the old number each new line continues,
     /// null for a new line; null throughout takes the lines as continuing the old ones in order); values of lines that
-    /// are gone are removed.
+    /// are gone are removed. With <paramref name="lines"/> (each new line's item and the values typed for it, L20 E4),
+    /// a typed value replaces the line's (empty removes it), and a new line takes its item's values for fields not typed.
     /// </summary>
-    public async Task MoveLinesAsync(string entityType, Guid documentId, int count, IReadOnlyList<int?>? fromLines, CancellationToken ct)
+    public async Task MoveLinesAsync(
+        string entityType, Guid documentId, int count, IReadOnlyList<int?>? fromLines, CancellationToken ct,
+        IReadOnlyList<(Guid? ItemId, IReadOnlyDictionary<Guid, string>? Typed)>? lines = null)
     {
         var moves = new Dictionary<int, int>();
         for (var i = 0; i < count; i++)
@@ -23,14 +26,51 @@ public sealed class CustomFieldStamper(ICustomFieldStore store)
                 moves.TryAdd(old, i + 1);
         }
 
-        foreach (var value in (await store.ListValuesAsync([documentId], ct)).Where(v => v.LineNumber > 0).ToList())
+        var current = (await store.ListValuesAsync([documentId], ct)).Where(v => v.LineNumber > 0).ToList();
+        // What each line will carry: moved values first, then what was typed (and new lines' item values).
+        var planned = new Dictionary<(int Line, Guid Field), string>();
+        foreach (var value in current)
         {
-            if (moves.TryGetValue(value.LineNumber, out var to) && to == value.LineNumber)
-                continue;
-            store.Remove(value);
-            if (moves.TryGetValue(value.LineNumber, out var moved))
-                store.Add(CustomFieldValue.Create(value.FieldId, entityType, documentId, moved, value.Value));
+            if (moves.TryGetValue(value.LineNumber, out var to))
+                planned[(to, value.FieldId)] = value.Value;
         }
+
+        if (lines is not null && lines.Any(l => l.ItemId is not null))
+        {
+            var itemFields = await ItemFieldsAsync(entityType, ct);
+            var itemValues = itemFields.Count == 0 ? []
+                : await store.ListValuesAsync(lines.Select(l => l.ItemId).OfType<Guid>().ToHashSet(), ct);
+            for (var i = 0; i < Math.Min(count, lines.Count); i++)
+            {
+                if (lines[i].ItemId is not { } itemId)
+                    continue;
+                var continues = (fromLines is null ? i + 1 : fromLines[i]) is > 0;
+                foreach (var field in itemFields)
+                {
+                    var value = LineValue(field, lines[i].Typed, itemValues, itemId, useItem: !continues, out var given);
+                    if (!given && continues)
+                        continue;
+                    if (value is null)
+                        planned.Remove((i + 1, field.Id));
+                    else
+                        planned[(i + 1, field.Id)] = value;
+                }
+            }
+        }
+
+        foreach (var value in current)
+        {
+            if (planned.TryGetValue((value.LineNumber, value.FieldId), out var kept) && kept == value.Value)
+            {
+                planned.Remove((value.LineNumber, value.FieldId));
+                continue;
+            }
+
+            store.Remove(value);
+        }
+
+        foreach (var ((line, fieldId), value) in planned)
+            store.Add(CustomFieldValue.Create(fieldId, entityType, documentId, line, value));
     }
 
     /// <summary>
@@ -41,9 +81,11 @@ public sealed class CustomFieldStamper(ICustomFieldStore store)
     /// values are copied again and record-level values already there are kept.
     /// </summary>
     /// <param name="lines">Each line's number and item.</param>
+    /// <param name="typed">Values typed for each line on entry (L20 E4), by position: <c>typed[n - 1]</c> for line n (see
+    /// <see cref="LineValue"/>).</param>
     public async Task StampAsync(
         string entityType, Guid documentId, Guid? partyId, IEnumerable<(int LineNumber, Guid? ItemId)> lines,
-        CancellationToken ct, Guid? sourceId = null, bool replaceLines = false)
+        CancellationToken ct, Guid? sourceId = null, bool replaceLines = false, IReadOnlyList<IReadOnlyDictionary<Guid, string>?>? typed = null)
     {
         var (_, document) = CustomFieldService.EntityTypes[entityType];
         var fields = (await store.ListFieldsAsync(ct)).Where(f => f.IsActive).ToList();
@@ -106,12 +148,37 @@ public sealed class CustomFieldStamper(ICustomFieldStore store)
         {
             if (!replaceLines && existing.Any(v => v.LineNumber == lineNumber))
                 continue;
+            var own = typed is not null && lineNumber >= 1 && lineNumber <= typed.Count ? typed[lineNumber - 1] : null;
             foreach (var field in itemFields)
             {
-                if (values.FirstOrDefault(v => v.EntityId == itemId && v.FieldId == field.Id && v.LineNumber == 0) is { } value)
-                    store.Add(CustomFieldValue.Create(field.Id, entityType, documentId, lineNumber, value.Value));
+                if (LineValue(field, own, values, itemId!.Value, useItem: true, out _) is { } value)
+                    store.Add(CustomFieldValue.Create(field.Id, entityType, documentId, lineNumber, value));
             }
         }
+    }
+
+    /// <summary>
+    /// One item field's value for a document line, first found wins: the value typed for the line (empty for none,
+    /// checked by <see cref="CustomField.Normalize"/>); then (L20 E9, not built yet) the customer's price list value for the
+    /// item; then, with <paramref name="useItem"/>, the item's own.
+    /// </summary>
+    /// <param name="given">Whether the line had a value typed for the field.</param>
+    private static string? LineValue(
+        CustomField field, IReadOnlyDictionary<Guid, string>? typed, IReadOnlyList<CustomFieldValue> values, Guid itemId, bool useItem, out bool given)
+    {
+        given = typed is not null && typed.TryGetValue(field.Id, out _);
+        if (given)
+            return field.Normalize(typed![field.Id]);
+
+        // L20 E9: the customer's price list value for this item goes here, before the item's.
+        return useItem ? values.FirstOrDefault(v => v.EntityId == itemId && v.FieldId == field.Id && v.LineNumber == 0)?.Value : null;
+    }
+
+    /// <summary>The active item fields marked for this kind of document.</summary>
+    private async Task<List<CustomField>> ItemFieldsAsync(string entityType, CancellationToken ct)
+    {
+        var (_, document) = CustomFieldService.EntityTypes[entityType];
+        return (await store.ListFieldsAsync(ct)).Where(f => f.IsActive && f.Target == CustomFieldTarget.Item && f.Documents.HasFlag(document)).ToList();
     }
 
     /// <summary>A customer's or vendor's value in the form of the document field it fills; kept as it is when that field would refuse it.</summary>

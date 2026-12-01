@@ -37,11 +37,15 @@ A field you no longer need is **switched off**, never deleted; values already re
 
 Records and documents show their fields in a panel near the bottom of the page, with **Save**. Product fields also show under each line's description on documents.
 
+While you enter an invoice, sales receipt, estimate, credit memo, sales order, bill or purchase order, the product fields marked for it show on each line as soon as you choose the product: under the description, or in a column of their own for fields set to print as a column. They start from the product's values; change one and that line keeps your value (clear it to leave it off). The product itself doesn't change. When you change a saved document, each line shows what it carries, and a new line starts from its product.
+
 When you create a document, values are copied in:
 
 1. from the document it came from (an invoice from a sales order or estimate, a bill from a purchase order);
 2. from the customer's or vendor's fields marked to be copied onto that document. If the document has a field of the same name, the value goes into it, so "Sales rep" on a customer fills "Sales rep" on the invoice and can be changed there;
 3. then document field defaults.
+
+Each line takes what you typed on it, then its product's values.
 
 After that, the document's values are its own: changing the customer later doesn't change old invoices.
 

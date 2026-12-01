@@ -8,8 +8,10 @@ namespace OpenBook.Domain.Purchases;
 /// <param name="ItemId">An inventory item received: the line posts to its asset account and adds <paramref name="Quantity"/> to stock at the line's amount.</param>
 /// <param name="ClassId">The line's class (Domain.Segments); null for none.</param>
 /// <param name="Lots">Lot or serial numbers of the stock received, for lot- and serial-tracked items (see Domain.Inventory.LotText).</param>
+/// <param name="Fields">Item custom field values typed for this line, used over the item's (see <c>SalesLineDraft.Fields</c>).</param>
 public sealed record BillLineDraft(
-    Guid AccountId, decimal Amount, string? Description = null, Guid? ItemId = null, decimal? Quantity = null, Guid? ClassId = null, string? Lots = null);
+    Guid AccountId, decimal Amount, string? Description = null, Guid? ItemId = null, decimal? Quantity = null, Guid? ClassId = null, string? Lots = null,
+    IReadOnlyDictionary<Guid, string>? Fields = null);
 
 public sealed class BillLine
 {

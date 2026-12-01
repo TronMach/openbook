@@ -590,6 +590,66 @@ public sealed class FormFlowTests(BrowserApp app)
         await page.AssertCleanAsync();
     }
 
+    [BrowserFact]
+    public async Task An_items_fields_show_on_the_line_when_its_picked_and_typed_values_are_saved()
+    {
+        // L20 E4: item fields marked for invoices show as soon as the item is picked, under the description or in a
+        // column of their own, and what's typed on the line is what the invoice keeps. Invoices only, switched off after,
+        // since the company is shared.
+        var tag = Tag();
+        var fields = await app.InScope(async sp =>
+        {
+            var service = sp.GetRequiredService<OpenBook.Application.CustomFields.CustomFieldService>();
+            return (
+                Pack: await service.CreateAsync(OpenBook.Domain.CustomFields.CustomFieldTarget.Item, new OpenBook.Domain.CustomFields.CustomFieldDetails(
+                    $"Pack {tag}", OpenBook.Domain.CustomFields.CustomFieldType.Text, Documents: OpenBook.Domain.CustomFields.CustomFieldDocuments.Invoice)),
+                Shelf: await service.CreateAsync(OpenBook.Domain.CustomFields.CustomFieldTarget.Item, new OpenBook.Domain.CustomFields.CustomFieldDetails(
+                    $"Shelf {tag}", OpenBook.Domain.CustomFields.CustomFieldType.Text, Documents: OpenBook.Domain.CustomFields.CustomFieldDocuments.Invoice,
+                    Placement: OpenBook.Domain.CustomFields.CustomFieldPlacement.Column)));
+        });
+        try
+        {
+            var income = await NewAccount($"Packed sales {tag}", AccountType.Income);
+            var customer = await app.InScope(sp => sp.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails($"Packed Co {tag}")));
+            var item = await app.InScope(sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemDetails($"Crate {tag}", ItemType.Service, income.Id, 30m)));
+            await app.InScope(sp => sp.GetRequiredService<OpenBook.Application.CustomFields.CustomFieldService>().SaveAsync("item", item.Id,
+                new Dictionary<Guid, string?> { [fields.Pack.Id] = "Case of 12", [fields.Shelf.Id] = "A1" }));
+
+            await using var page = await app.SignedInAsync();
+            var p = page.Page;
+            await p.GotoAsync($"/sales/invoices/new?customer={customer.Id}");
+            await Assertions.Expect(p.Locator("table.entry th", new() { HasTextString = $"Shelf {tag}" })).ToBeVisibleAsync(new() { Timeout = Slow });
+            var pack = p.GetByLabel($"Pack {tag}");
+            var shelf = p.GetByLabel($"Shelf {tag}");
+            await Assertions.Expect(pack).ToHaveCountAsync(0);
+
+            await PickAsync(p, p.Locator("input[aria-label='Product or service']").First, $"crate {tag}", $"Crate {tag}");
+            await Assertions.Expect(pack).ToHaveValueAsync("Case of 12", new() { Timeout = Slow });
+            await Assertions.Expect(shelf.First).ToHaveValueAsync("A1", new() { Timeout = Slow });
+            await pack.FillAsync("Case of 6");
+            await pack.PressAsync("Tab");
+            await shelf.First.FillAsync("");
+            await shelf.First.PressAsync("Tab");
+
+            await p.GetByRole(AriaRole.Button, new() { Name = "Save invoice" }).ClickAsync();
+            await p.WaitForURLAsync(new Regex("/sales/invoices/[0-9a-f-]{36}$"), new() { Timeout = Slow });
+            var id = Guid.Parse(p.Url[^36..]);
+            var saved = await app.InScope(sp => sp.GetRequiredService<OpenBook.Application.CustomFields.CustomFieldService>().LineValuesAsync(id));
+            Assert.Equal(new Dictionary<Guid, string> { [fields.Pack.Id] = "Case of 6" }, Assert.Single(saved).Value);
+            await Assertions.Expect(p.Locator(".field-line", new() { HasTextString = $"Pack {tag}: Case of 6" })).ToBeVisibleAsync(new() { Timeout = Slow });
+            await page.AssertCleanAsync();
+        }
+        finally
+        {
+            await app.InScope(async sp =>
+            {
+                var service = sp.GetRequiredService<OpenBook.Application.CustomFields.CustomFieldService>();
+                await service.SetActiveAsync(fields.Pack.Id, false);
+                return await service.SetActiveAsync(fields.Shelf.Id, false);
+            });
+        }
+    }
+
     /// <summary>Types into a box until the button it unlocks is enabled: the first typing may come before the circuit is up.</summary>
     private static async Task FillUntilAsync(ILocator input, string value, ILocator unlocks)
     {

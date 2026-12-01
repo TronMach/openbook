@@ -9,7 +9,7 @@ A *purchase order* (PO) is what you send a vendor to order goods or services. It
 **Purchases → Purchase orders → New**:
 
 - **Vendor**, **order number** (its own sequence), **date** and **expected** delivery date.
-- Lines: an **inventory item** with quantity and unit cost, or a **category** line (an account and an amount) for anything else.
+- Lines: an **inventory item** with quantity and unit cost, or a **category** line (an account and an amount) for anything else. Product fields marked for purchase orders (a manufacturer part number, a pack size) show on item lines once the item is chosen, and can be changed for that line.
 - **Message to the vendor**, printed on the PO.
 
 **Save purchase order**. From its page, **PDF** prints it, and **Email** opens a message to the vendor beside a live preview ([Email](29-email.md)). A PO can be edited until something is received or billed against it. It keeps the vendor's address as it was when the order was made (or its vendor changed), so a reprint shows where it went even after the vendor moves.

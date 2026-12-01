@@ -1,6 +1,6 @@
 # Entry, lists and pricing (L20, planned 2026-11-30)
 
-The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1, E2, E3 (2026-11-30). Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
+The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1, E2, E3, E4 (2026-11-30). Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
 L17–L19 are the wholesale edition (on its own branch), so this is L20.
 
@@ -11,7 +11,7 @@ L17–L19 are the wholesale edition (on its own branch), so this is L20.
 | E1 | Keyboard shortcuts page and home card (**done** 2026-11-30, `ui.md`) | S | — |
 | E2 | Line tax always shown, flip per line (**done** 2026-11-30, `sales-tax.md`) | S | — |
 | E3 | Line grids: a blank line always ready, arrow keys, line shortcuts (**done** 2026-11-30, `ui.md`) | M | — |
-| E4 | Item custom fields on document entry | M | E3 |
+| E4 | Item custom fields on document entry (**done** 2026-11-30, `lists-and-fields.md`) | M | E3 |
 | E5 | Edit an item in a pop-up from the document | M | E3 |
 | E6 | Saved drafts on the server | L | — |
 | E7 | Lists 100 at a time, with search | M–L | — |
@@ -54,7 +54,9 @@ Built as planned; the rules are in `ui.md` (Line grids). Decided while building:
 - **Line keys:** `Ctrl + Delete` removes the line, `Alt + Up/Down` moves it, `Ctrl + D` duplicates it, `Ctrl + E` edits its item (E5).
 - A browser test drives a whole invoice by keyboard to a saved record; `AccessibilityTests` still pass.
 
-## E4 Item custom fields on entry (M)
+## E4 Item custom fields on entry (M) — done 2026-11-30
+
+Built as planned; the rules are in `lists-and-fields.md` (Custom fields, On entry and Saving). Also: new lines on a corrected invoice, receipt, credit memo or bill now get their item's values (they got none before); recurring invoices show no fields (templates don't keep line values; the invoices they make are stamped from the items).
 
 Item fields marked for a document (`CustomFieldDocuments`, e.g. the Pack size preset) are copied onto its lines when it's saved (`CustomFieldStamper`) and show on the saved page and PDF, but not while it's entered.
 

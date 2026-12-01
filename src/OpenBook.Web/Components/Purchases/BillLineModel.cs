@@ -1,10 +1,11 @@
 using OpenBook.Domain.Accounts;
 using OpenBook.Domain.Purchases;
+using OpenBook.Web.Components.Lines;
 
 namespace OpenBook.Web.Components.Purchases;
 
 /// <summary>A category line as typed in <see cref="BillLinesEditor"/>: bills, vendor credits and recurring bills. Bills can also take inventory item lines.</summary>
-public sealed class BillLineModel
+public sealed class BillLineModel : ILineFieldValues
 {
     public Guid? AccountId { get; set; }
     public string? Description { get; set; }
@@ -24,6 +25,9 @@ public sealed class BillLineModel
 
     /// <summary>When correcting a saved bill: the number of the line this one continues (null for a new line).</summary>
     public int? OriginalLine { get; set; }
+
+    /// <inheritdoc />
+    public Dictionary<Guid, string>? Fields { get; set; }
 
     /// <summary>Nothing typed or chosen: the line grid's blank line waiting at the end.</summary>
     public static bool IsBlank(BillLineModel line) =>
@@ -45,7 +49,7 @@ public sealed class BillLineModel
     public static List<BillLineDraft> Drafts(IEnumerable<BillLineModel> lines) =>
         lines.Where(l => l.IsFilled)
             .Select(l => l.ItemId is { } item
-                ? new BillLineDraft(Guid.Empty, l.Amount ?? 0m, l.Description, item, l.Quantity, l.ClassId, l.Lots)
+                ? new BillLineDraft(Guid.Empty, l.Amount ?? 0m, l.Description, item, l.Quantity, l.ClassId, l.Lots, l.Fields)
                 : new BillLineDraft(l.AccountId!.Value, l.Amount!.Value, l.Description, ClassId: l.ClassId))
             .ToList();
 
@@ -63,7 +67,7 @@ public sealed class BillLineModel
         return new BillLineModel
         {
             AccountId = draft.AccountId, Amount = draft.Amount, Description = draft.Description, ItemId = draft.ItemId, Quantity = draft.Quantity,
-            ClassId = draft.ClassId, Lots = draft.Lots,
+            ClassId = draft.ClassId, Lots = draft.Lots, Fields = draft.Fields is null ? null : new(draft.Fields),
         };
     }
 

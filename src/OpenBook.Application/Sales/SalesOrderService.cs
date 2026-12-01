@@ -64,7 +64,7 @@ public sealed class SalesOrderService(ISalesStore store, SalesLineBuilder lineBu
         await FillAsync(order, command, ct);
         store.Add(order);
         store.Add(Audit(AuditAction.Created, order, null));
-        await customFields.StampAsync(EntityType, order.Id, order.CustomerId, order.Lines.Select(l => (l.LineNumber, l.ItemId)), ct);
+        await customFields.StampAsync(EntityType, order.Id, order.CustomerId, order.Lines.Select(l => (l.LineNumber, l.ItemId)), ct, typed: command.Lines.Select(d => d.Fields).ToList());
         await store.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
         return order;
@@ -80,7 +80,7 @@ public sealed class SalesOrderService(ISalesStore store, SalesLineBuilder lineBu
         var before = Snapshot(order);
         await FillAsync(order, command, ct);
         store.Add(Audit(AuditAction.Updated, order, before));
-        await customFields.StampAsync(EntityType, order.Id, order.CustomerId, order.Lines.Select(l => (l.LineNumber, l.ItemId)), ct, replaceLines: true);
+        await customFields.StampAsync(EntityType, order.Id, order.CustomerId, order.Lines.Select(l => (l.LineNumber, l.ItemId)), ct, replaceLines: true, typed: command.Lines.Select(d => d.Fields).ToList());
         await store.SaveChangesAsync(ct);
         return order;
     }

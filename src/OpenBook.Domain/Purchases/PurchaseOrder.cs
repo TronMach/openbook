@@ -56,7 +56,9 @@ public sealed class PurchaseOrderLine
 /// <param name="ItemId">An inventory item; or null with <paramref name="AccountId"/> for a category line.</param>
 /// <param name="Quantity">Units for an item line; ignored (1) on a category line.</param>
 /// <param name="UnitCost">Cost per unit for an item line; the amount of a category line.</param>
-public sealed record PurchaseOrderLineDraft(Guid? ItemId, Guid? AccountId, string? Description, decimal Quantity, decimal UnitCost);
+/// <param name="Fields">Item custom field values typed for this line, used over the item's (see <c>SalesLineDraft.Fields</c>).</param>
+public sealed record PurchaseOrderLineDraft(Guid? ItemId, Guid? AccountId, string? Description, decimal Quantity, decimal UnitCost,
+    IReadOnlyDictionary<Guid, string>? Fields = null);
 
 /// <summary>Goods received against a purchase order line (part of one receiving event, <see cref="ReceiptNumber"/>).</summary>
 public sealed class PurchaseOrderReceipt

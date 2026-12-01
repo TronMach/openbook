@@ -51,7 +51,10 @@
 
             <div class="table-wrap">
                 <table class="data entry">
-                    <thead><tr><th>Inventory item</th><th>Category</th><th>Description</th><th class="num">Qty</th><th class="num">Unit cost / amount</th><th class="num">Total</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+                    <thead><tr><th>Inventory item</th><th>Category</th><th>Description</th>@foreach (var field in _fieldColumns)
+                    {
+                        <th>@field.Name</th>
+                    }<th class="num">Qty</th><th class="num">Unit cost / amount</th><th class="num">Total</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
                     <tbody>
                         @foreach (var line in _lines)
                         {
@@ -63,7 +66,11 @@
                                         <SearchSelect Options="_categoryOptions" @bind-Value="line.AccountId" @bind-Value:after="Edited" Placeholder="Find a category…" AriaLabel="Category" OpenOnFocus="false" />
                                     }
                                 </td>
-                                <td><input @bind="line.Description" @bind:after="Edited" aria-label="Description" /></td>
+                                <td>
+                                    <input @bind="line.Description" @bind:after="Edited" aria-label="Description" />
+                                    <LineFieldsUnder Choices="_fields" Line="line" Changed="Edited" />
+                                </td>
+                                <LineFieldCells Choices="_fields" Line="line" Changed="Edited" />
                                 <td>
                                     @if (line.ItemId is not null)
                                     {
@@ -82,7 +89,7 @@
                     </tbody>
                     <tfoot>
                         <tr>
-                            <td colspan="5" class="num">Total</td>
+                            <td colspan="@(5 + _fieldColumns.Count)" class="num">Total</td>
                             <td class="num">@Labels.Amount(_lines.Sum(l => l.Total))</td>
                             <td></td>
                         </tr>
@@ -131,6 +138,8 @@
     private Guid? _warehouseId;
     private Guid? _locationId;
     private List<LineModel> _lines = [new()];
+    private OpenBook.Application.CustomFields.LineFieldChoices _fields = OpenBook.Application.CustomFields.LineFieldChoices.None;
+    private IReadOnlyList<OpenBook.Domain.CustomFields.CustomField> _fieldColumns = [];
 
     /// <summary>A new order as it's typed, kept in the tab in case the connection drops (C302).</summary>
     internal sealed record Draft(Guid? VendorId, string? Number, DateOnly Date, DateOnly? ExpectedDate, string? Memo, Guid? WarehouseId, Guid? LocationId, List<LineModel> Lines, string? SuggestedNumber = null);
@@ -219,8 +228,14 @@
             _warehouseId = order.WarehouseId;
             _locationId = order.LocationId;
             _lines = Lines(order);
+            var savedFields = await LineFieldValues.LoadAsync(Ops, order.Id);
+            for (var i = 0; i < _lines.Count; i++)
+                _lines[i].Fields = LineFieldValues.Saved(savedFields, order.Lines[i].LineNumber, _lines[i].ItemId);
         }
 
+        _fields = await Ops.RunAsync<OpenBook.Application.CustomFields.CustomFieldService, OpenBook.Application.CustomFields.LineFieldChoices>(
+            s => s.EntryFieldsAsync(OpenBook.Domain.CustomFields.CustomFieldDocuments.PurchaseOrder));
+        _fieldColumns = LineFieldValues.Columns(_fields);
         Edited();
         _loaded = true;
     }
@@ -244,6 +259,8 @@
                 line.UnitCost = item.PurchaseCost;
         }
 
+        line.Fields = LineFieldValues.ForItem(_fields, line.ItemId);
+
         Edited();
     }
 
@@ -259,7 +276,8 @@
         try
         {
             var drafts = _lines.Where(l => l.ItemId is not null || l.AccountId is not null || (l.UnitCost ?? 0m) != 0m)
-                .Select(l => new PurchaseOrderLineDraft(l.ItemId, l.ItemId is null ? l.AccountId : null, l.Description, l.Quantity ?? 1m, l.UnitCost ?? 0m))
+                .Select(l => new PurchaseOrderLineDraft(l.ItemId, l.ItemId is null ? l.AccountId : null, l.Description, l.Quantity ?? 1m, l.UnitCost ?? 0m,
+                    l.ItemId is null ? null : l.Fields))
                 .ToList();
             var command = new SavePurchaseOrderCommand(_vendorId!.Value, _date, drafts, _expectedDate, _number, _memo, _warehouseId, _locationId);
             var order = Id is { } id
@@ -279,9 +297,16 @@
         }
     }
 
-    internal sealed class LineModel
+    internal sealed class LineModel : ILineFieldValues
     {
         public Guid? ItemId { get; set; }
+
+        /// <inheritdoc />
+        public Dictionary<Guid, string>? Fields { get; set; }
+
+        /// <summary>Orders are edited whole (their fields stamped again), so no line continues a saved one.</summary>
+        public int? OriginalLine => null;
+
         public Guid? AccountId { get; set; }
         public string? Description { get; set; }
         public decimal? Quantity { get; set; }
@@ -290,7 +315,7 @@
         public static bool IsBlank(LineModel line) =>
             line is { ItemId: null, AccountId: null, Quantity: null } && (line.UnitCost ?? 0m) == 0m && string.IsNullOrWhiteSpace(line.Description);
 
-        public LineModel Copy() => new() { ItemId = ItemId, AccountId = AccountId, Description = Description, Quantity = Quantity, UnitCost = UnitCost };
+        public LineModel Copy() => new() { ItemId = ItemId, AccountId = AccountId, Description = Description, Quantity = Quantity, UnitCost = UnitCost, Fields = LineFieldValues.Copy(Fields) };
 
         public decimal Total => ItemId is null
             ? UnitCost ?? 0m

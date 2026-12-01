@@ -1,0 +1,60 @@
+@using OpenBook.Application.CustomFields
+@using OpenBook.Domain.CustomFields
+@* One item custom field of an entry grid's line (L20 E4): a pick list or yes/no as a list, a date as a date box, the rest as
+   text. Shows the line's own value, else its item's; a change becomes the line's own. *@
+
+@{
+    var value = LineFieldValues.ValueOf(Choices, Field, Line) ?? "";
+}
+<label class="line-field">
+    <span class="@(ShowLabel ? null : "visually-hidden")">@Field.Name</span>
+    @if (Field.Type is CustomFieldType.PickList or CustomFieldType.YesNo)
+    {
+        var options = Field.Type == CustomFieldType.YesNo ? YesNo : Field.OptionList;
+        <select @onchange="SetAsync">
+            <option value="" selected="@(value.Length == 0)"></option>
+            @foreach (var option in options)
+            {
+                <option value="@option" selected="@(string.Equals(option, value, StringComparison.OrdinalIgnoreCase))">@option</option>
+            }
+            @if (value.Length > 0 && !options.Contains(value, StringComparer.OrdinalIgnoreCase))
+            {
+                <option value="@value" selected>@value</option>
+            }
+        </select>
+    }
+    else if (Field.Type == CustomFieldType.Date)
+    {
+        <input type="date" value="@value" @onchange="SetAsync" />
+    }
+    else
+    {
+        <input class="field-box" value="@value" maxlength="@(Field.MaxLength ?? 500)" @onchange="SetAsync" />
+    }
+</label>
+
+@code {
+    private static readonly IReadOnlyList<string> YesNo = ["Yes", "No"];
+
+    [Parameter, EditorRequired]
+    public LineFieldChoices Choices { get; set; } = LineFieldChoices.None;
+
+    [Parameter, EditorRequired]
+    public CustomField Field { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public ILineFieldValues Line { get; set; } = null!;
+
+    /// <summary>Under the description the field's name shows beside the box; in a column the heading names it (kept for screen readers).</summary>
+    [Parameter]
+    public bool ShowLabel { get; set; }
+
+    [Parameter]
+    public EventCallback Changed { get; set; }
+
+    private Task SetAsync(ChangeEventArgs e)
+    {
+        LineFieldValues.Set(Choices, Line, Field.Id, e.Value as string);
+        return Changed.InvokeAsync();
+    }
+}
