@@ -101,7 +101,7 @@ An *invoice* records a sale the customer will pay for later. It increases what t
 2. The **invoice number** is suggested (the next in sequence, keeping any letters before the digits and their zeros: after INV-0042 comes INV-0043); change it if you need to. If someone else saves an invoice with the suggested number while yours is open, yours is saved with the next one; a number you typed yourself is refused if it's already used. Invoices and credit memos share the sequence, so a number used by either is refused for the other. Set the **invoice date**.
 3. Add lines. For each, choose a **product or service**, then the **quantity** and **rate**. The rate fills in from the item's price, or from the customer's price level or a price rule when they apply; type a different rate to override it. A line with only a description and no item is a note.
 4. Add **discount** lines if you need them: a percentage of the item lines above it, or a fixed amount.
-5. Sales tax is calculated from the tax code and shown under the subtotal.
+5. Sales tax is calculated from the tax code and shown under the subtotal. Each product line's **Tax** box starts from the product's setting and can be changed for that line; the box in the column heading sets every line (see [Sales tax](12-sales-tax.md)).
 6. Optionally write a **message to customer**, which prints on the invoice.
 7. **Save invoice** (or `Ctrl` + `Enter`).
 

@@ -1034,6 +1034,9 @@
   <data name="Charge sales tax on it" xml:space="preserve">
     <value>Charge sales tax on it</value>
   </data>
+  <data name="Charge sales tax on this line" xml:space="preserve">
+    <value>Charge sales tax on this line</value>
+  </data>
   <data name="Charge {0}" xml:space="preserve">
     <value>Charge {0}</value>
   </data>
@@ -2275,6 +2278,12 @@
   </data>
   <data name="Item Center" xml:space="preserve">
     <value>Item Center</value>
+  </data>
+  <data name="item: not taxable" xml:space="preserve">
+    <value>item: not taxable</value>
+  </data>
+  <data name="item: taxable" xml:space="preserve">
+    <value>item: taxable</value>
   </data>
   <data name="Items" xml:space="preserve">
     <value>Items</value>
@@ -4690,6 +4699,9 @@
   </data>
   <data name="Tax" xml:space="preserve">
     <value>Tax</value>
+  </data>
+  <data name="Tax every line" xml:space="preserve">
+    <value>Tax every line</value>
   </data>
   <data name="Tax lines" xml:space="preserve">
     <value>Tax lines</value>

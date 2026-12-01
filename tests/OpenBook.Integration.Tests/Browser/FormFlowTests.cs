@@ -476,6 +476,51 @@ public sealed class FormFlowTests(BrowserApp app)
         await page.AssertCleanAsync();
     }
 
+    [BrowserFact]
+    public async Task A_lines_tax_is_changed_from_its_items_setting_and_kept()
+    {
+        // L20 E2: the Tax box shows on every item line, even with no tax code chosen, and changes that line only.
+        var tag = Tag();
+        var income = await NewAccount($"Taxed sales {tag}", AccountType.Income);
+        var agency = await app.InScope(sp => sp.GetRequiredService<OpenBook.Application.SalesTax.SalesTaxService>().CreateAgencyAsync(new OpenBook.Application.SalesTax.TaxAgencyDetails($"Revenue {tag}")));
+        await app.InScope(sp => sp.GetRequiredService<OpenBook.Application.SalesTax.SalesTaxService>().CreateRateAsync(new OpenBook.Domain.SalesTax.TaxRateDetails($"State {tag}", agency.Id, 6m)));
+        var customer = await app.InScope(sp => sp.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails($"Untaxed Co {tag}")));
+        var item = await app.InScope(sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemDetails($"Widget {tag}", ItemType.Service, income.Id, 10m, Taxable: true)));
+
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync($"/sales/invoices/new?customer={customer.Id}&item={item.Id}");
+        var taxed = p.Locator("input[aria-label='Taxable']").First;
+        await Assertions.Expect(taxed).ToBeCheckedAsync(new() { Timeout = Slow });
+
+        // The first click may come before the circuit is up: until the line says it differs from its item.
+        var note = p.Locator(".tax-note").First;
+        var deadline = DateTime.UtcNow.AddMilliseconds(Slow);
+        while (true)
+        {
+            if (await taxed.IsCheckedAsync())
+                await taxed.ClickAsync();
+            try
+            {
+                await Assertions.Expect(note).ToHaveTextAsync("item: taxable", new() { Timeout = 1000 });
+                break;
+            }
+            catch (PlaywrightException) when (DateTime.UtcNow < deadline)
+            {
+                await taxed.CheckAsync();
+            }
+        }
+
+        await Assertions.Expect(p.Locator("input[aria-label='Tax every line']")).Not.ToBeCheckedAsync();
+        await p.GetByRole(AriaRole.Button, new() { Name = "Save invoice" }).ClickAsync();
+        await p.WaitForURLAsync(new Regex("/sales/invoices/[0-9a-f-]{36}$"), new() { Timeout = Slow });
+        var id = Guid.Parse(p.Url[^36..]);
+        var invoice = await Db(db => db.Invoices.AsNoTracking().SingleAsync(i => i.Id == id));
+        Assert.False(Assert.Single(invoice.Lines).Taxable);
+        Assert.True((await Db(db => db.Items.AsNoTracking().SingleAsync(i => i.Id == item.Id))).Taxable);
+        await page.AssertCleanAsync();
+    }
+
     /// <summary>Types into a box until the button it unlocks is enabled: the first typing may come before the circuit is up.</summary>
     private static async Task FillUntilAsync(ILocator input, string value, ILocator unlocks)
     {

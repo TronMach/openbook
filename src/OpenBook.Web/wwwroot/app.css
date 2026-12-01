@@ -897,3 +897,8 @@ main.page:focus { outline: none; }
     .shortcuts-page .shortcuts-table td { padding: 0.1rem 0.4rem; }
     .shortcut-group { break-inside: avoid; }
 }
+
+/* Line tax (L20 E2): the Tax column on every item line, a heading box for all lines, and a note where a line differs from its item. */
+table.entry .tax-col { text-align: center; }
+table.entry .tax-all { display: inline-flex; gap: 0.3rem; align-items: center; margin: 0; font-weight: inherit; white-space: nowrap; }
+table.entry .tax-note { font-size: 0.75rem; white-space: nowrap; margin-top: 0.15rem; }

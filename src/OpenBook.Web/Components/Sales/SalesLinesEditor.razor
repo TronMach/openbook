@@ -11,9 +11,14 @@
                 <th class="num">Qty</th>
                 <th class="num">Rate</th>
                 <th class="num">Amount</th>
-                @if (Tax is not null)
+                @if (TaxColumn)
                 {
-                    <th title="Charge sales tax on this line">Tax</th>
+                    <th class="tax-col" title="@L["Charge sales tax on this line"]">
+                        <label class="check tax-all">
+                            <input type="checkbox" aria-label="@L["Tax every line"]" checked="@AllTaxable" disabled="@(!Lines.Any(IsItemLine))" @onchange="SetAllTaxable" />
+                            <span>@L["Tax"]</span>
+                        </label>
+                    </th>
                 }
                 @if (Classes is not null)
                 {
@@ -79,12 +84,17 @@
                         </td>
                     }
                     <td class="num">@Labels.AmountOrBlank(amount)</td>
-                    @if (Tax is not null)
+                    @if (TaxColumn)
                     {
-                        <td>
-                            @if (!line.IsDiscount && line.ItemId is not null)
+                        <td class="tax-col">
+                            @if (IsItemLine(line))
                             {
-                                <input type="checkbox" aria-label="Taxable" checked="@line.IsTaxable(Items)" @onchange="e => SetTaxable(line, e)" />
+                                var taxed = line.IsTaxable(Items);
+                                <input type="checkbox" aria-label="@L["Taxable"]" checked="@taxed" @onchange="e => SetTaxable(line, e)" />
+                                @if (ItemTaxable(line.ItemId!.Value) is { } itemTaxed && itemTaxed != taxed)
+                                {
+                                    <div class="tax-note muted">@(itemTaxed ? L["item: taxable"] : L["item: not taxable"])</div>
+                                }
                             }
                         </td>
                     }
@@ -108,7 +118,7 @@
                 Func<TaxComponent, bool> exemptFrom = c => Exempt && (ExemptFrom?.Invoke(c) ?? true);
                 var worked = SalesLineModel.Tax(everyLine, Items, Tax, exemptFrom);
                 var tax = TaxAmount is null ? worked : SalesLineModel.Tax(everyLine, Items, Tax, exemptFrom, TaxAmount);
-                var extra = (Tax is null ? 1 : 2) + (Classes is null ? 0 : 1);
+                var extra = (TaxColumn ? 2 : 1) + (Classes is null ? 0 : 1);
             }
             @if (Also.Count > 0)
             {
@@ -247,6 +257,30 @@
     [Parameter]
     public DateOnly? Date { get; set; }
 
+    /// <summary>The Tax column shows whenever a tax code is chosen or the company has any: a line's choice is kept without a
+    /// code and counts once one is picked.</summary>
+    private bool TaxColumn => Tax is not null || _companyTaxes;
+
+    private bool _companyTaxes;
+    private bool _taxesChecked;
+
+    private static bool IsItemLine(SalesLineModel line) => !line.IsDiscount && line.ItemId is not null;
+
+    /// <summary>The item's own setting, which a line starts from.</summary>
+    private bool? ItemTaxable(Guid itemId) =>
+        (_justAdded?.Id == itemId ? _justAdded : Items.FirstOrDefault(i => i.Id == itemId))?.Taxable;
+
+    private bool AllTaxable => Lines.Where(IsItemLine).ToList() is { Count: > 0 } items && items.All(l => l.IsTaxable(Items));
+
+    /// <summary>The heading's box: every item line taxed, or none.</summary>
+    private Task SetAllTaxable(ChangeEventArgs e)
+    {
+        var on = e.Value is true || (e.Value is string text && bool.TryParse(text, out var parsed) && parsed);
+        foreach (var line in Lines.Where(IsItemLine))
+            line.Taxable = on;
+        return Changed();
+    }
+
     private PricingContext? _context;
     private IReadOnlyDictionary<Guid, LastPrice> _lastPrices = new Dictionary<Guid, LastPrice>();
     private Guid? _loadedFor;
@@ -254,6 +288,13 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        if (!_taxesChecked)
+        {
+            _taxesChecked = true;
+            _companyTaxes = Tax is not null || await Ops.RunAsync(async sp =>
+                (await sp.GetRequiredService<SalesTaxService>().ListCodesAsync()).Any(c => c.IsActive));
+        }
+
         if (Date is null)
         {
             _context = null;

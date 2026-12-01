@@ -1,6 +1,6 @@
 # Entry, lists and pricing (L20, planned 2026-11-30)
 
-The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1 (2026-11-30). Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
+The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1, E2 (2026-11-30). Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
 L17–L19 are the wholesale edition (on its own branch), so this is L20.
 
@@ -9,7 +9,7 @@ L17–L19 are the wholesale edition (on its own branch), so this is L20.
 | Step | What | Size | Needs |
 |---|---|---|---|
 | E1 | Keyboard shortcuts page and home card (**done** 2026-11-30, `ui.md`) | S | — |
-| E2 | Line tax always shown, flip per line | S | — |
+| E2 | Line tax always shown, flip per line (**done** 2026-11-30, `sales-tax.md`) | S | — |
 | E3 | Line grids: a blank line always ready, arrow keys, line shortcuts | M | — |
 | E4 | Item custom fields on document entry | M | E3 |
 | E5 | Edit an item in a pop-up from the document | M | E3 |
@@ -31,7 +31,9 @@ Built as planned; the rules are in `ui.md` (Keyboard shortcuts page). The top ba
 - Home: a "Work faster with the keyboard" card with five keys and a link; each person can hide it (a per-person preference like the menu pictures' hide setting).
 - Guide: `02-finding-your-way.md`, Keyboard shortcuts. `HelpTopics` for `/shortcuts`; `AccessibilityTests` picks the page up.
 
-## E2 Line tax (S)
+## E2 Line tax (S) — done 2026-11-30
+
+Built as planned; the rules are in `sales-tax.md`. The column shows when the company has any active tax code (a company that charges no tax sees no column).
 
 Today `SalesLinesEditor` shows the Tax tick box only once a tax code is chosen, so people think there isn't one. `SalesLineModel.Taxable` already overrides the item's default per line, and saves.
 
