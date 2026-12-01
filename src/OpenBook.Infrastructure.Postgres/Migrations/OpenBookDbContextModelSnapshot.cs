@@ -11186,6 +11186,12 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<Guid>("ItemId")
                                 .HasColumnType("uuid");
 
+                            b1.Property<string>("Fields")
+                                .IsRequired()
+                                .HasMaxLength(4000)
+                                .HasColumnType("character varying(4000)")
+                                .HasColumnName("FieldValues");
+
                             b1.Property<string>("Kind")
                                 .IsRequired()
                                 .HasMaxLength(20)

@@ -1835,6 +1835,9 @@
   <data name="Field value contains" xml:space="preserve">
     <value>Field value contains</value>
   </data>
+  <data name="Fields shown on sales documents can be changed for this list's customers, such as a different pack size; leave one blank for the item's own. They're labels: quantities and stock don't change." xml:space="preserve">
+    <value>Fields shown on sales documents can be changed for this list's customers, such as a different pack size; leave one blank for the item's own. They're labels: quantities and stock don't change.</value>
+  </data>
   <data name="Figures in the books that don't agree" xml:space="preserve">
     <value>Figures in the books that don't agree</value>
   </data>
@@ -2384,6 +2387,9 @@
   <data name="item: taxable" xml:space="preserve">
     <value>item: taxable</value>
   </data>
+  <data name="Item: {0}" xml:space="preserve">
+    <value>Item: {0}</value>
+  </data>
   <data name="Items" xml:space="preserve">
     <value>Items</value>
   </data>
@@ -2437,6 +2443,9 @@
   </data>
   <data name="Keep a copy somewhere safe" xml:space="preserve">
     <value>Keep a copy somewhere safe</value>
+  </data>
+  <data name="Keep price" xml:space="preserve">
+    <value>Keep price</value>
   </data>
   <data name="Keep {link}: it opens the document. &quot;Reply STOP to opt out.&quot; goes under every text." xml:space="preserve">
     <value>Keep {link}: it opens the document. "Reply STOP to opt out." goes under every text.</value>

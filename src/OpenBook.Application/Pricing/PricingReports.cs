@@ -40,11 +40,15 @@ public sealed class PricingReports(PricingService pricing, ISalesStore sales, IC
             scope = "List prices, with rules for all customers";
         }
 
+        // L20 E9: item fields a price list may change get a column when the customer's or level's list gives any.
+        var listFields = await pricing.ListFieldsAsync(ct);
+        var listed = context.AllListFields();
+        listFields = listFields.Where(f => listed.Values.Any(v => v.ContainsKey(f.Id))).ToList();
         var rows = (await sales.ListItemsAsync(ct))
             .Where(i => i.IsActive)
             .OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(item => (item, quote: context.Quote(item, asOf, 1m)))
-            .Where(x => !onlyDiffering || x.quote.Price != x.item.Rate)
+            .Where(x => !onlyDiffering || x.quote.Price != x.item.Rate || context.ListFields(x.item.Id).Count > 0)
             .Select(x =>
             {
                 var (item, quote) = x;
@@ -56,6 +60,7 @@ public sealed class PricingReports(PricingService pricing, ISalesStore sales, IC
                     new ReportCell(item.Rate == 0m || quote.Price == item.Rate ? null : decimal.Round((quote.Price - item.Rate) / item.Rate * 100m, 1)),
                     item.QuantityBreaks.Count == 0 ? null : string.Join(", ", item.QuantityBreaks.Select(b => b.Describe())),
                     quote.Source,
+                    .. listFields.Select(f => (ReportCell)(context.ListFields(item.Id).GetValueOrDefault(f.Id) is { } v ? f.Display(v) : null)),
                 ]);
             })
             .ToList();
@@ -64,7 +69,7 @@ public sealed class PricingReports(PricingService pricing, ISalesStore sales, IC
             "Price list",
             [company.Name, $"{scope} · {asOf:MMM d, yyyy}{(onlyDiffering ? " · only prices that differ" : "")}"],
             [new("Product or service"), new("List price", ColumnFormat.Money), new("Price", ColumnFormat.Money), new("Change", ColumnFormat.Percent),
-             new("Quantity breaks"), new("Priced by")],
+             new("Quantity breaks"), new("Priced by"), .. listFields.Select(f => new ReportColumn(f.Name))],
             rows,
             Note: "Prices for one unit. Quantity breaks and quantity-based rules lower them on larger orders; manual prices on documents always win.");
     }

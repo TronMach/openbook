@@ -14,6 +14,10 @@
         }
     </div>
     <p class="muted">@L["Only items given their own price here are listed; every other item keeps its list price. A percent or amount off follows the item's price when it changes. Quantity breaks and rules still apply on top."]</p>
+    @if (_editable.Count > 0)
+    {
+        <p class="muted">@L["Fields shown on sales documents can be changed for this list's customers, such as a different pack size; leave one blank for the item's own. They're labels: quantities and stock don't change."]</p>
+    }
 
     @if (!_loaded)
     {
@@ -73,17 +77,48 @@
                             </td>
                             @foreach (var field in ShownFields)
                             {
-                                <td>@(item is not null && _fields.ItemValues.GetValueOrDefault(item.Id)?.GetValueOrDefault(field.Id) is { } v ? field.Display(v) : "")</td>
+                                var own = item is not null ? _fields.ItemValues.GetValueOrDefault(item.Id)?.GetValueOrDefault(field.Id) : null;
+                                <td>
+                                    @if (_editable.Contains(field.Id))
+                                    {
+                                        var listed = line.Fields.GetValueOrDefault(field.Id) ?? "";
+                                        @if (field.Type is CustomFieldType.PickList or CustomFieldType.YesNo)
+                                        {
+                                            var options = field.Type == CustomFieldType.YesNo ? YesNo : field.OptionList;
+                                            <select aria-label="@field.Name" disabled="@(!_canChange)" @onchange="e => SetField(line, field.Id, e.Value as string)">
+                                                <option value="" selected="@(listed.Length == 0)">@(own is null ? "" : L["Item: {0}", field.Display(own)])</option>
+                                                @foreach (var option in options)
+                                                {
+                                                    <option value="@option" selected="@(string.Equals(option, listed, StringComparison.OrdinalIgnoreCase))">@option</option>
+                                                }
+                                            </select>
+                                        }
+                                        else
+                                        {
+                                            <input class="field-box" aria-label="@field.Name" value="@listed" placeholder="@(own is null ? null : field.Display(own))"
+                                                   type="@(field.Type == CustomFieldType.Date ? "date" : "text")" disabled="@(!_canChange)"
+                                                   @onchange="e => SetField(line, field.Id, e.Value as string)" />
+                                        }
+                                    }
+                                    else
+                                    {
+                                        @(own is null ? "" : field.Display(own))
+                                    }
+                                </td>
                             }
                             <td class="num">@(item is null ? "" : Labels.Price(item.Rate))</td>
                             <td>
-                                <select aria-label="@L["Change"]" @bind="line.Kind" @bind:after="EditedAsync" disabled="@(!_canChange)">
+                                <select aria-label="@L["Change"]" style="min-width: 8.5rem" @bind="line.Kind" @bind:after="EditedAsync" disabled="@(!_canChange)">
                                     <option value="@PriceLevelLineKind.Price">@L["Set price"]</option>
                                     <option value="@PriceLevelLineKind.PercentOff">@L["Percent off"]</option>
                                     <option value="@PriceLevelLineKind.AmountOff">@L["Amount off"]</option>
+                                    @if (_editable.Count > 0)
+                                    {
+                                        <option value="@PriceLevelLineKind.Unchanged">@L["Keep price"]</option>
+                                    }
                                 </select>
                             </td>
-                            <td><DecimalBox AriaLabel="@(line.Kind == PriceLevelLineKind.Price ? L["Price"] : line.Kind == PriceLevelLineKind.PercentOff ? L["Percent off"] : L["Amount off"])" @bind-Value="line.Value" After="EditedAsync" Disabled="!_canChange" data-after-pick /></td>
+                            <td><DecimalBox AriaLabel="@(line.Kind == PriceLevelLineKind.Price ? L["Price"] : line.Kind == PriceLevelLineKind.PercentOff ? L["Percent off"] : L["Amount off"])" @bind-Value="line.Value" After="EditedAsync" Disabled="@(!_canChange || line.Kind == PriceLevelLineKind.Unchanged)" data-after-pick /></td>
                             <td class="num">@(price is { } p ? Labels.Price(p) : "")</td>
                             <td class="num">@(price is { } d && item is not null ? Labels.Price(d - item.Rate) : "")</td>
                             <td class="num">@(price is { } q && item is { Rate: > 0m } ? Labels.Percent(decimal.Round((q - item.Rate) / item.Rate * 100m, 1)) : "")</td>
@@ -121,7 +156,15 @@
         public Guid? ItemId { get; set; }
         public PriceLevelLineKind Kind { get; set; }
         public decimal? Value { get; set; }
+
+        /// <summary>This list's field values (stored form; L20 E9).</summary>
+        public Dictionary<Guid, string> Fields { get; set; } = [];
     }
+
+    private static readonly IReadOnlyList<string> YesNo = ["Yes", "No"];
+
+    /// <summary>The fields a list may change: item fields shown on sales documents.</summary>
+    private HashSet<Guid> _editable = [];
 
     [Parameter, EditorRequired]
     public Guid LevelId { get; set; }
@@ -143,26 +186,30 @@
 
     private IEnumerable<CustomField> ShownFields => _fields.Fields.Where(f => _shown.Contains(f.Id));
 
-    private bool Changed => _loaded && !Current().SequenceEqual(Saved);
+    private bool Changed => _loaded && !Current().Select(Key).SequenceEqual(Saved.Select(Key));
 
-    private static bool IsBlank(LineModel line) => line.ItemId is null && line.Value is null;
+    private static string Key(PriceLevelLine line) =>
+        $"{line.ItemId}|{line.Kind}|{line.Value}|{string.Join(";", (line.Fields ?? new Dictionary<Guid, string>()).OrderBy(f => f.Key).Select(f => $"{f.Key}={f.Value}"))}";
+
+    private static bool IsBlank(LineModel line) => line.ItemId is null && line.Value is null && line.Fields.Count == 0;
 
     protected override async Task OnInitializedAsync()
     {
         var user = AuthState is null ? null : (await AuthState).User;
         _canChange = user?.CanPost($"/pricing/levels/{LevelId}/prices") ?? false;
-        (_level, var items, _fields, _rounding) = await Ops.RunAsync(async sp =>
+        (_level, var items, _fields, _rounding, var editable) = await Ops.RunAsync(async sp =>
         {
             var pricing = sp.GetRequiredService<PricingService>();
             var level = await pricing.GetLevelAsync(LevelId);
             var items = await sp.GetRequiredService<ItemService>().ListAsync(includeInactive: true);
             var fields = await sp.GetRequiredService<CustomFieldService>().ItemFieldsAsync();
-            return (level, items, fields, await pricing.GetRoundingAsync());
+            return (level, items, fields, await pricing.GetRoundingAsync(), await pricing.ListFieldsAsync());
         });
+        _editable = editable.Select(f => f.Id).ToHashSet();
         _items = items.ToDictionary(i => i.Id);
         var onList = _level?.Items.Select(i => i.ItemId).ToHashSet() ?? [];
         _options = PickerOptions.Items(items.Where(i => i.IsActive || onList.Contains(i.Id)).OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase));
-        foreach (var field in _fields.Fields.Where(f => f.ShowInList || f.Placement == CustomFieldPlacement.Column))
+        foreach (var field in _fields.Fields.Where(f => _editable.Contains(f.Id) || f.ShowInList || f.Placement == CustomFieldPlacement.Column))
             _shown.Add(field.Id);
         Load();
         _loaded = true;
@@ -175,7 +222,7 @@
         {
             _lines.AddRange(_level.Items
                 .OrderBy(i => _items.GetValueOrDefault(i.ItemId)?.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Select(i => new LineModel { ItemId = i.ItemId, Kind = i.Kind, Value = i.Value }));
+                .Select(i => new LineModel { ItemId = i.ItemId, Kind = i.Kind, Value = i.Kind == PriceLevelLineKind.Unchanged ? null : i.Value, Fields = new Dictionary<Guid, string>(i.Fields) }));
         }
 
         Saved = Current();
@@ -183,7 +230,8 @@
     }
 
     private List<PriceLevelLine> Current() =>
-        _lines.Where(l => !IsBlank(l)).Select(l => new PriceLevelLine(l.ItemId ?? Guid.Empty, l.Kind, l.Value ?? 0m)).ToList();
+        _lines.Where(l => !IsBlank(l)).Select(l => new PriceLevelLine(l.ItemId ?? Guid.Empty, l.Kind, l.Kind == PriceLevelLineKind.Unchanged ? 0m : l.Value ?? 0m,
+            l.Fields.Where(f => f.Value.Length > 0).ToDictionary(f => f.Key, f => f.Value))).ToList();
 
     private bool Matches(LineModel line) =>
         string.IsNullOrWhiteSpace(_find) || line.ItemId is not { } id || _items.GetValueOrDefault(id)?.Name.Contains(_find.Trim(), StringComparison.CurrentCultureIgnoreCase) == true;
@@ -191,7 +239,11 @@
     /// <summary>One unit's price on this list, worked out by Prices.Quote as documents will; null while the line isn't complete or valid.</summary>
     private decimal? PriceOf(LineModel line, Item? item)
     {
-        if (item is null || line.Value is not { } value || _level is null)
+        if (item is null || _level is null)
+            return null;
+        if (line.Kind == PriceLevelLineKind.Unchanged)
+            return item.Rate;
+        if (line.Value is not { } value)
             return null;
         try
         {
@@ -211,6 +263,14 @@
             _shown.Add(fieldId);
         else
             _shown.Remove(fieldId);
+    }
+
+    private Task SetField(LineModel line, Guid fieldId, string? value)
+    {
+        line.Fields[fieldId] = value?.Trim() ?? "";
+        if (line.Fields[fieldId].Length == 0)
+            line.Fields.Remove(fieldId);
+        return EditedAsync();
     }
 
     private Task EditedAsync()
@@ -235,7 +295,7 @@
         try
         {
             var lines = _lines.Where(l => !IsBlank(l)).ToList();
-            if (lines.FirstOrDefault(l => l.ItemId is null || l.Value is null) is { } incomplete)
+            if (lines.FirstOrDefault(l => l.ItemId is null || (l.Value is null && l.Kind != PriceLevelLineKind.Unchanged)) is { } incomplete)
             {
                 _error = incomplete.ItemId is null ? L["Choose an item for each line, or remove the line."] : L["Give {0} a price, or a percent or amount off.", _items.GetValueOrDefault(incomplete.ItemId.Value)?.Name ?? ""];
                 return;

@@ -37,10 +37,15 @@ public enum PriceLevelLineKind
 
     /// <summary>Take this amount off the unit price before the list (negative to add).</summary>
     AmountOff,
+
+    /// <summary>Keep the price before the list: a line that only changes custom field values (L20 E9).</summary>
+    Unchanged,
 }
 
 /// <summary>One item on a per item price list, as given to <see cref="PriceLevel.SetLines"/>.</summary>
-public sealed record PriceLevelLine(Guid ItemId, PriceLevelLineKind Kind, decimal Value)
+/// <param name="Fields">The item custom field values this list gives (field id → stored value; L20 E9), checked by the
+/// service. Null: none for <see cref="PriceLevel.SetLines"/>, the line's own kept for <see cref="PriceLevel.PutLines"/>.</param>
+public sealed record PriceLevelLine(Guid ItemId, PriceLevelLineKind Kind, decimal Value, IReadOnlyDictionary<Guid, string>? Fields = null)
 {
     public static PriceLevelLine SetPrice(Guid itemId, decimal price) => new(itemId, PriceLevelLineKind.Price, price);
 }
@@ -49,7 +54,10 @@ public sealed class PriceLevelItem
 {
     private PriceLevelItem() { }
 
-    internal PriceLevelItem(Guid itemId, PriceLevelLineKind kind, decimal value) => (ItemId, Kind, Value) = (itemId, kind, value);
+    internal PriceLevelItem(Guid itemId, PriceLevelLineKind kind, decimal value, IReadOnlyDictionary<Guid, string>? fields) =>
+        (ItemId, Kind, Value, Fields) = (itemId, kind, value, fields is { Count: > 0 } ? new Dictionary<Guid, string>(fields) : Empty);
+
+    private static readonly IReadOnlyDictionary<Guid, string> Empty = new Dictionary<Guid, string>();
 
     public Guid ItemId { get; private set; }
 
@@ -61,15 +69,19 @@ public sealed class PriceLevelItem
     /// <summary>The set price, or null when the line takes something off the price before it.</summary>
     public decimal? Price => Kind == PriceLevelLineKind.Price ? Value : null;
 
+    /// <summary>Item custom field values for customers on this list (field id → stored value; L20 E9): labels only.</summary>
+    public IReadOnlyDictionary<Guid, string> Fields { get; private set; } = Empty;
+
     /// <summary>The item's price on this list, from the price before it (the item's own, or the base list's).</summary>
     public decimal PriceFrom(decimal before) => Math.Max(0m, Kind switch
     {
         PriceLevelLineKind.PercentOff => before * (100m - Value) / 100m,
         PriceLevelLineKind.AmountOff => before - Value,
+        PriceLevelLineKind.Unchanged => before,
         _ => Value,
     });
 
-    public PriceLevelLine ToLine() => new(ItemId, Kind, Value);
+    public PriceLevelLine ToLine() => new(ItemId, Kind, Value, Fields);
 }
 
 /// <summary>
@@ -82,6 +94,7 @@ public static class PriceLevelLines
     {
         PriceLevelLineKind.PercentOff => string.Create(CultureInfo.InvariantCulture, $"{value:0.####}% off"),
         PriceLevelLineKind.AmountOff => string.Create(CultureInfo.InvariantCulture, $"{value:0.00##} off"),
+        PriceLevelLineKind.Unchanged => string.Empty,
         _ => string.Create(CultureInfo.InvariantCulture, $"{value:0.00##}"),
     };
 
@@ -163,14 +176,14 @@ public sealed class PriceLevel
         foreach (var line in list)
             Check(line);
         _items.Clear();
-        _items.AddRange(list.Select(l => new PriceLevelItem(l.ItemId, l.Kind, l.Value)));
+        _items.AddRange(list.Select(l => new PriceLevelItem(l.ItemId, l.Kind, l.Value, l.Fields)));
     }
 
     /// <summary>Per item levels: adds these lines, replacing any for the same items; the rest stay.</summary>
     public void PutLines(IEnumerable<PriceLevelLine> lines)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var given = lines.ToList();
+        var given = lines.Select(l => l.Fields is null && LineFor(l.ItemId) is { } had ? l with { Fields = had.Fields } : l).ToList();
         var ids = given.Select(l => l.ItemId).ToHashSet();
         SetLines([.. _items.Where(i => !ids.Contains(i.ItemId)).Select(i => i.ToLine()), .. given]);
     }
@@ -201,6 +214,10 @@ public sealed class PriceLevel
             case PriceLevelLineKind.AmountOff:
                 if (Math.Abs(line.Value) > Money.MaxAmount || decimal.Round(line.Value, SalesLine.Precision) != line.Value)
                     throw new DomainException("pricing.amount_precision", "Amounts can have at most 4 decimal places.");
+                break;
+            case PriceLevelLineKind.Unchanged:
+                if (line.Fields is not { Count: > 0 })
+                    throw new DomainException("pricing.level_line_empty", "A line that keeps the price needs a field value; otherwise remove it.");
                 break;
             default:
                 throw new DomainException("pricing.level_line_kind_invalid", $"Unknown price level line {line.Kind}.");

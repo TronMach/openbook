@@ -39,6 +39,13 @@ public sealed record CustomFieldEntry(CustomField Field, string? Value, string? 
 /// <summary>The item fields a document's lines take on entry and each item's values for them (L20 E4).</summary>
 public sealed record LineFieldChoices(IReadOnlyList<CustomField> Fields, IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, string>> ItemValues)
 {
+    /// <summary>The customer's price list values (L20 E9), by item id then field id; they come before the item's own.</summary>
+    public IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, string>> ListValues { get; init; } = new Dictionary<Guid, IReadOnlyDictionary<Guid, string>>();
+
+    /// <summary>A field's value for a newly picked item: the customer's list's, else the item's.</summary>
+    public string? ValueFor(Guid itemId, Guid fieldId) =>
+        ListValues.GetValueOrDefault(itemId)?.GetValueOrDefault(fieldId) ?? ItemValues.GetValueOrDefault(itemId)?.GetValueOrDefault(fieldId);
+
     public static readonly LineFieldChoices None = new([], new Dictionary<Guid, IReadOnlyDictionary<Guid, string>>());
 }
 

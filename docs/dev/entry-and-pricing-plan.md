@@ -1,6 +1,6 @@
 # Entry, lists and pricing (L20, planned 2026-11-30)
 
-The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1–E5 (2026-11-30), E8 (2026-12-01). Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
+The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1–E5 (2026-11-30), E8–E9 (2026-12-01). Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
 L17–L19 are the wholesale edition (on its own branch), so this is L20.
 
@@ -16,7 +16,7 @@ L17–L19 are the wholesale edition (on its own branch), so this is L20.
 | E6 | Saved drafts on the server | L | — |
 | E7 | Lists 100 at a time, with search | M–L | — |
 | E8 | Price lists that show only what differs (**done** 2026-12-01, `sales.md`) | M–L | E3 |
-| E9 | Custom fields changed on a price list | M | E4, E8 |
+| E9 | Custom fields changed on a price list (**done** 2026-12-01, `lists-and-fields.md`) | M | E4, E8 |
 | E10 | Price lists based on another list | M | E8 |
 
 Total: about 30–50 M tokens. E1, E2, E6 and E7 don't depend on anything and can go in any order or alongside each other (different files).
@@ -111,7 +111,9 @@ Per item price levels (`PriceLevelKind.PerItem`) already store only the items gi
 - Price-list report: "Only prices that differ". The invoice's price note already names the level.
 - CSV import and export gain the adjustment column. `Prices.Quote` and its tests cover each adjustment.
 
-## E9 Custom fields changed on a price list (M)
+## E9 Custom fields changed on a price list (M) — done 2026-12-01
+
+Built as planned; the rules are in `lists-and-fields.md` (Custom fields, On price lists). Decided while building: a line that only changes fields is a fourth kind, "Keep price"; the fields a list can change are active item fields marked for any sales document; values are kept as JSON on the line rather than as custom field value rows (they belong to the level and are audited with it); the items spreadsheet now changes only the level lines it changes, so it never drops a line's fields.
 
 - Each price list line can hold values for the item's fields marked for sales documents ("Case of 6" where the item says "Case of 12"), checked by `CustomField.Normalize`. A line may change only fields, with no price change.
 - Storage: values per list line (a migration, both providers), audited on the level.

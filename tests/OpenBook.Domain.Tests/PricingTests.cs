@@ -77,6 +77,24 @@ public sealed class PricingTests
         Assert.Equal(2, level.Items.Count);
     }
 
+    [Fact]
+    public void A_line_may_change_only_field_values_and_adding_a_price_keeps_them()
+    {
+        var item = Widget(80m);
+        var pack = Guid.NewGuid();
+        var smith = PriceLevel.Create("Smith", PriceLevelKind.PerItem);
+        Assert.Equal("pricing.level_line_empty", CodeOf(() => smith.SetLines([new PriceLevelLine(item.Id, PriceLevelLineKind.Unchanged, 0m)])));
+
+        smith.SetLines([new PriceLevelLine(item.Id, PriceLevelLineKind.Unchanged, 0m, new Dictionary<Guid, string> { [pack] = "Case of 6" })]);
+        Assert.Equal(80m, Quote(item, smith).Price);
+        Assert.Null(Quote(item, smith).Source);
+
+        // "Add several" gives a price without fields: the line keeps its fields.
+        smith.PutLines([PriceLevelLine.SetPrice(item.Id, 70m)]);
+        Assert.Equal("Case of 6", smith.LineFor(item.Id)!.Fields[pack]);
+        Assert.Equal(70m, Quote(item, smith).Price);
+    }
+
     [Theory]
     [InlineData("12.50", PriceLevelLineKind.Price, 12.5)]
     [InlineData("$1,200", PriceLevelLineKind.Price, 1200)]

@@ -29,12 +29,15 @@ Each line's **Change** is one of:
 - **Set price**: the item costs exactly this on the list.
 - **Percent off**: this percentage off the item's price, such as `15`. It follows the item's price: raise the price and the list price rises too.
 - **Amount off**: this much off each unit, such as `2.50`.
+- **Keep price**: the price doesn't change; the line only gives the list's own values of product fields (below).
+
+Product fields shown on sales documents (a **Pack size**, say) have a box on each line: type the value this list's customers get, such as `Case of 6`, or leave it blank for the product's own. Their sales lines start from it ([Custom fields](25-custom-fields-notes-attachments.md#fields-on-a-price-list)).
 
 To add an item, pick it on the empty line at the bottom, choose the change and type the number; another empty line appears for the next. Press **×** on a line to take the item off the list, so it goes back to its own price. Nothing changes until you press **Save prices**.
 
 **Add several** finds items by name, type, category or a custom field's value. Tick the ones you want, choose **Give them** (a set price, a percent off or an amount off) with the number, and press **Add ticked items**. Items already on the list are changed.
 
-For long lists, **Import or export** a CSV file: export, edit in a spreadsheet, import. The file has *Item*, *List price*, *Price* and *Adjustment* columns. Leave *Adjustment* blank for a set price in *Price*, or write `10% off` or `2.50 off`. Items not in the file keep their line. An import is all or nothing.
+For long lists, **Import or export** a CSV file: export, edit in a spreadsheet, import. The file has *Item*, *List price*, *Price* and *Adjustment* columns, then a column for each product field the list can change. Leave *Adjustment* blank for a set price in *Price*, or write `10% off` or `2.50 off`; leave both blank for a line that only gives field values. Items not in the file keep their line. An import is all or nothing.
 
 ### Customers on a list
 

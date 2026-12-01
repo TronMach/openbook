@@ -221,7 +221,7 @@ public sealed class SalesReceiptService(
             item.FollowEntry(oldEntry, entry.Id);
 
         // Drafts become lines 1, 2, ... in order (tax lines after them); custom field values follow their line.
-        await customFields.MoveLinesAsync(EntityType, receipt.Id, drafts.Count, command.FromLines, ct, drafts.Select(d => (d.ItemId, d.Fields)).ToList());
+        await customFields.MoveLinesAsync(EntityType, receipt.Id, drafts.Count, command.FromLines, ct, drafts.Select(d => (d.ItemId, d.Fields)).ToList(), receipt.CustomerId);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, EntityType, receipt.Id, before,
             DocumentChanges.WithReason(Snapshot(receipt), command.Reason)));
         await store.SaveChangesAsync(ct);

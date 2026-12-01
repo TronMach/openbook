@@ -2,10 +2,12 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using OpenBook.Application.Companies;
+using OpenBook.Application.CustomFields;
 using OpenBook.Application.Import;
 using OpenBook.Application.Sales;
 using OpenBook.Domain.Auditing;
 using OpenBook.Domain.Common;
+using OpenBook.Domain.CustomFields;
 using OpenBook.Domain.Pricing;
 using OpenBook.Domain.Sales;
 
@@ -42,6 +44,25 @@ public sealed record PricingContext(Guid? CustomerId, PriceLevel? Level, IReadOn
 
     public PriceQuote Quote(Item item, DateOnly date, decimal quantity) => Prices.Quote(item, Level, Rules, CustomerId, date, quantity, Rounding);
 
+    /// <summary>The item custom field values the customer's price list gives the item (L20 E9); empty for none.</summary>
+    public IReadOnlyDictionary<Guid, string> ListFields(Guid itemId) =>
+        Level is { IsActive: true, Kind: PriceLevelKind.PerItem } level && level.LineFor(itemId) is { } line ? line.Fields : NoFields;
+
+    /// <summary>Every item's list field values (L20 E9), by item id; for the entry grids.</summary>
+    public IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, string>> AllListFields()
+    {
+        var all = new Dictionary<Guid, IReadOnlyDictionary<Guid, string>>();
+        if (Level is { IsActive: true, Kind: PriceLevelKind.PerItem } level)
+        {
+            foreach (var line in level.Items.Where(i => i.Fields.Count > 0))
+                all[line.ItemId] = line.Fields;
+        }
+
+        return all;
+    }
+
+    private static readonly IReadOnlyDictionary<Guid, string> NoFields = new Dictionary<Guid, string>();
+
     /// <summary>Each item's quantity across a document's lines: quantity breaks and rule ranges look at the total.</summary>
     public static IReadOnlyDictionary<Guid, decimal> Quantities(IEnumerable<(Guid? ItemId, decimal Quantity)> lines) =>
         lines.Where(l => l.ItemId is not null).GroupBy(l => l.ItemId!.Value).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity));
@@ -53,7 +74,7 @@ public sealed record LevelPriceImport(int Imported, IReadOnlyList<string> Errors
 /// Price levels (each customer's baseline), price rules (promotions and exceptions), item quantity breaks and the
 /// company's price rounding. Prices themselves are worked out by <see cref="Prices.Quote"/>.
 /// </summary>
-public sealed class PricingService(IPricingStore store, ISalesStore sales, ICompanyStore companies, IClock clock, ICurrentUser user)
+public sealed class PricingService(IPricingStore store, ISalesStore sales, ICompanyStore companies, ICustomFieldStore customFields, IClock clock, ICurrentUser user)
 {
     public const string LevelEntity = "price_level";
     public const string RuleEntity = "price_rule";
@@ -136,15 +157,60 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
         var items = await sales.GetItemsAsync(ids, ct);
         if (ids.FirstOrDefault(i => !items.ContainsKey(i)) is var missing && missing != Guid.Empty)
             throw new EntityNotFoundException("item", missing);
+        lines = await CheckFieldsAsync(level, lines, ct);
         var before = Snapshot(level);
         change(level, lines);
         return await SaveLevelAsync(level, before, ct);
     }
 
     /// <summary>
+    /// The item fields a price list may change (L20 E9): active item fields marked for any sales document, the same the
+    /// stamper copies onto those documents' lines.
+    /// </summary>
+    public async Task<IReadOnlyList<CustomField>> ListFieldsAsync(CancellationToken ct = default) =>
+        (await customFields.ListFieldsAsync(ct))
+            .Where(f => f.IsActive && f.Target == CustomFieldTarget.Item && (f.Documents & CustomField.SalesDocuments) != 0)
+            .OrderBy(f => f.Position).ThenBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    /// <summary>
+    /// Each line's field values in their stored form (<see cref="CustomField.Normalize"/>), blanks dropped. A value the
+    /// line already holds stays as it is, so a field switched off or unmarked since doesn't stop the list being saved.
+    /// </summary>
+    private async Task<IReadOnlyCollection<PriceLevelLine>> CheckFieldsAsync(PriceLevel level, IReadOnlyCollection<PriceLevelLine> lines, CancellationToken ct)
+    {
+        if (lines.All(l => l.Fields is null))
+            return lines;
+        var fields = (await ListFieldsAsync(ct)).ToDictionary(f => f.Id);
+        return lines.Select(line =>
+        {
+            if (line.Fields is null)
+                return line;
+            var had = level.LineFor(line.ItemId)?.Fields;
+            var values = new Dictionary<Guid, string>();
+            foreach (var (fieldId, value) in line.Fields)
+            {
+                if (had is not null && had.TryGetValue(fieldId, out var old) && old == value)
+                {
+                    values[fieldId] = value;
+                    continue;
+                }
+
+                if (!fields.TryGetValue(fieldId, out var field))
+                    throw new DomainException("pricing.level_field_invalid", "Only active item fields shown on sales documents can be changed on a price list.");
+                if (field.Normalize(value) is { } stored)
+                    values[fieldId] = stored;
+            }
+
+            return line with { Fields = values };
+        }).ToList();
+    }
+
+    /// <summary>
     /// Lines for a per item level from CSV: an item column by name, and a Price column (a set price) or an Adjustment
-    /// column ("10% off", "2.50 off", or a price), which wins when it isn't blank. All or nothing: any error and nothing
-    /// is saved. Items not in the file keep their line.
+    /// column ("10% off", "2.50 off", or a price), which wins when it isn't blank. A column named after an item field the
+    /// list may change (L20 E9) gives the list's value (blank for none); with no price or adjustment the line keeps the
+    /// item's price. All or nothing: any error and nothing is saved. Items not in the file keep their line, and lines
+    /// keep their field values when the file has no field columns.
     /// </summary>
     public async Task<LevelPriceImport> ImportLevelPricesAsync(Guid id, string csv, CancellationToken ct = default)
     {
@@ -156,7 +222,8 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
         var itemColumn = columns.Find("item", "name", "product", "productservice", "itemname");
         var priceColumn = columns.Find("price", "levelprice", "rate", "customprice");
         var adjustmentColumn = columns.Find("adjustment", "change");
-        if (itemColumn is null || (priceColumn is null && adjustmentColumn is null))
+        var fieldColumns = (await ListFieldsAsync(ct)).Select(f => (Field: f, Column: columns.Find(Csv.Normalize(f.Name)))).Where(x => x.Column is not null).ToList();
+        if (itemColumn is null || (priceColumn is null && adjustmentColumn is null && fieldColumns.Count == 0))
             return new LevelPriceImport(0, ["The file needs an Item column and a Price or Adjustment column."]);
 
         var items = (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Name, StringComparer.OrdinalIgnoreCase);
@@ -167,7 +234,8 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
             var name = CsvColumns.Field(record, itemColumn);
             var priceText = priceColumn is null ? null : CsvColumns.Field(record, priceColumn);
             var adjustmentText = adjustmentColumn is null ? null : CsvColumns.Field(record, adjustmentColumn);
-            if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(priceText) && string.IsNullOrWhiteSpace(adjustmentText))
+            var fieldTexts = fieldColumns.Select(x => (x.Field, Text: CsvColumns.Field(record, x.Column!)?.Trim() ?? "")).ToList();
+            if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(priceText) && string.IsNullOrWhiteSpace(adjustmentText) && fieldTexts.All(f => f.Text.Length == 0))
                 continue;
             // The export marks a name that would read as a formula with a leading quote.
             if (name is null || !(items.TryGetValue(name.Trim(), out var item) || items.TryGetValue(name.Trim().TrimStart('\''), out item)))
@@ -176,14 +244,39 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
                 continue;
             }
 
+            Dictionary<Guid, string>? values = null;
+            if (fieldColumns.Count > 0)
+            {
+                values = [];
+                try
+                {
+                    foreach (var (field, fieldText) in fieldTexts)
+                    {
+                        if (field.Normalize(fieldText) is { } stored)
+                            values[field.Id] = stored;
+                    }
+                }
+                catch (DomainException ex)
+                {
+                    errors.Add($"Line {record.Line}: {ex.Message}");
+                    continue;
+                }
+            }
+
             var text = string.IsNullOrWhiteSpace(adjustmentText) ? priceText : adjustmentText;
+            if (string.IsNullOrWhiteSpace(text) && values is { Count: > 0 })
+            {
+                lines.Add(new PriceLevelLine(item.Id, PriceLevelLineKind.Unchanged, 0m, values));
+                continue;
+            }
+
             if (PriceLevelLines.Parse(text) is not { } line)
             {
                 errors.Add($"Line {record.Line}: '{text}' isn't a price or an adjustment such as 10% off.");
                 continue;
             }
 
-            lines.Add(new PriceLevelLine(item.Id, line.Kind, line.Value));
+            lines.Add(new PriceLevelLine(item.Id, line.Kind, line.Value, values));
         }
 
         if (errors.Count > 0)
@@ -202,15 +295,20 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
 
     /// <summary>
     /// The level's lines as CSV (Item, List price, Price, Adjustment), in item name order: Price is the price worked out,
-    /// Adjustment the line as set ("10% off"; blank for a set price), so exporting and importing again changes nothing.
-    /// Every item for a fixed percent level.
+    /// Adjustment the line as set ("10% off"; blank for a set price or one that keeps the price), then a column for each
+    /// item field the list may change (L20 E9: the list's value, blank for the item's), so exporting and importing again
+    /// changes nothing. Every item for a fixed percent level.
     /// </summary>
     public async Task<string> ExportLevelPricesAsync(Guid id, DateOnly date, CancellationToken ct = default)
     {
         var level = await RequiredLevelAsync(id, ct);
         var items = (await sales.ListItemsAsync(ct)).Where(i => i.IsActive).OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase);
         var context = new PricingContext(null, level, [], (await companies.GetRequiredCompanyAsync(ct)).PriceRounding);
-        var text = new StringBuilder("Item,List price,Price,Adjustment\r\n");
+        var fields = level.Kind == PriceLevelKind.PerItem ? await ListFieldsAsync(ct) : [];
+        var text = new StringBuilder("Item,List price,Price,Adjustment");
+        foreach (var field in fields)
+            text.Append(',').Append(Reporting.ReportCsv.Quote(field.Name));
+        text.Append("\r\n");
         foreach (var item in items)
         {
             var line = level.LineFor(item.Id);
@@ -218,7 +316,12 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
                 continue;
             var price = line?.Price ?? context.Quote(item, date, 1m).Price;
             var adjustment = line is { Price: null } ? PriceLevelLines.Format(line.Kind, line.Value) : "";
-            text.Append(CultureInfo.InvariantCulture, $"{Reporting.ReportCsv.Quote(item.Name)},{item.Rate:0.00##},{price:0.00##},{adjustment}\r\n");
+            // A line that keeps the price has no price of its own to give back.
+            var priceText = line?.Kind == PriceLevelLineKind.Unchanged ? "" : price.ToString("0.00##", CultureInfo.InvariantCulture);
+            text.Append(CultureInfo.InvariantCulture, $"{Reporting.ReportCsv.Quote(item.Name)},{item.Rate:0.00##},{priceText},{adjustment}");
+            foreach (var field in fields)
+                text.Append(',').Append(Reporting.ReportCsv.Quote(line?.Fields.GetValueOrDefault(field.Id) ?? ""));
+            text.Append("\r\n");
         }
 
         return text.ToString();
@@ -384,7 +487,7 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
         Kind = l.Kind.ToString(),
         l.Percent,
         l.IsActive,
-        Items = l.Items.Select(i => new { i.ItemId, Kind = i.Kind.ToString(), i.Value }).ToList(),
+        Items = l.Items.Select(i => new { i.ItemId, Kind = i.Kind.ToString(), i.Value, Fields = i.Fields.Count == 0 ? null : i.Fields }).ToList(),
     });
 
     private static string Snapshot(PriceRule r) => JsonSerializer.Serialize(new

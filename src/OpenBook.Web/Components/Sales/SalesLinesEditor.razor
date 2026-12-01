@@ -406,6 +406,8 @@
                 IReadOnlyDictionary<Guid, LastPrice> last = CustomerId is { } id ? await pricing.LastPricesAsync(id) : new Dictionary<Guid, LastPrice>();
                 return (context, last);
             });
+            // L20 E9: picking an item fills its fields from the customer's price list first.
+            _fields = _fields with { ListValues = _context.AllListFields() };
         }
 
         Reprice();

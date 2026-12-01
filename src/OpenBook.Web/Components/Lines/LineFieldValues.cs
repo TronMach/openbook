@@ -41,8 +41,8 @@ public static class LineFieldValues
             return value;
         if (line.OriginalLine is not null || line.ItemId is not { } itemId)
             return null;
-        // L20 E9: the customer's price list value goes here, before the item's.
-        return choices.ItemValues.GetValueOrDefault(itemId)?.GetValueOrDefault(field.Id);
+        // L20 E9: the customer's price list value comes before the item's.
+        return choices.ValueFor(itemId, field.Id);
     }
 
     /// <summary>Every field's value for a newly picked item (empty where it has none), so the line saves what it shows.</summary>
@@ -51,8 +51,7 @@ public static class LineFieldValues
         ArgumentNullException.ThrowIfNull(choices);
         if (itemId is not { } id || choices.Fields.Count == 0)
             return null;
-        var values = choices.ItemValues.GetValueOrDefault(id);
-        return choices.Fields.ToDictionary(f => f.Id, f => values?.GetValueOrDefault(f.Id) ?? "");
+        return choices.Fields.ToDictionary(f => f.Id, f => choices.ValueFor(id, f.Id) ?? "");
     }
 
     /// <summary>Sets one value typed on a line, starting from what the line shows for the others.</summary>

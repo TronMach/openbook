@@ -15,10 +15,13 @@ public sealed record QuantityBreakDto(decimal FromQuantity, QuantityBreakKind Ki
 /// PercentOff and AmountOff take <paramref name="Value"/> off the price before the list (L20 E8). Answers give Price only
 /// for set prices.
 /// </summary>
-public sealed record LevelItemPriceDto(Guid ItemId, decimal? Price = null, PriceLevelLineKind Kind = PriceLevelLineKind.Price, decimal? Value = null)
+/// <param name="Fields">Item custom field values for the list's customers (field id → value; L20 E9). Left out on a POST,
+/// a line keeps its own; Unchanged lines only change these.</param>
+public sealed record LevelItemPriceDto(
+    Guid ItemId, decimal? Price = null, PriceLevelLineKind Kind = PriceLevelLineKind.Price, decimal? Value = null, IReadOnlyDictionary<Guid, string>? Fields = null)
 {
-    public PriceLevelLine ToLine() => new(ItemId, Kind, (Kind == PriceLevelLineKind.Price ? Price ?? Value : Value)
-        ?? throw new DomainException("pricing.level_value_required", Kind == PriceLevelLineKind.Price ? "Give each line a price." : "Give each line the percent or amount off."));
+    public PriceLevelLine ToLine() => new(ItemId, Kind, Kind == PriceLevelLineKind.Unchanged ? 0m : (Kind == PriceLevelLineKind.Price ? Price ?? Value : Value)
+        ?? throw new DomainException("pricing.level_value_required", Kind == PriceLevelLineKind.Price ? "Give each line a price." : "Give each line the percent or amount off."), Fields);
 }
 
 /// <summary>Customers to put on a price level and to take off it (back to list prices).</summary>
@@ -27,7 +30,7 @@ public sealed record LevelCustomersRequest(IReadOnlyList<Guid>? Add, IReadOnlyLi
 public sealed record PriceLevelResponse(Guid Id, string Name, PriceLevelKind Kind, decimal Percent, bool IsActive, IReadOnlyList<LevelItemPriceDto> Items)
 {
     public static PriceLevelResponse From(PriceLevel l) =>
-        new(l.Id, l.Name, l.Kind, l.Percent, l.IsActive, l.Items.Select(i => new LevelItemPriceDto(i.ItemId, i.Price, i.Kind, i.Value)).ToList());
+        new(l.Id, l.Name, l.Kind, l.Percent, l.IsActive, l.Items.Select(i => new LevelItemPriceDto(i.ItemId, i.Price, i.Kind, i.Value, i.Fields)).ToList());
 }
 
 public sealed record PriceRuleResponse(

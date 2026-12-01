@@ -203,25 +203,30 @@ public sealed class ItemFileService(
 
         foreach (var level in plan.Levels)
         {
-            var lines = level.Items.ToDictionary(i => i.ItemId, i => (i.Kind, i.Value));
-            var changed = false;
+            // Only what the sheet changes: lines keep their field values (L20 E9), and a line that only changes fields
+            // (shown blank) stays when its cell is blank.
+            var put = new List<PriceLevelLine>();
+            var remove = new List<Guid>();
             foreach (var row in plan.Rows.Where(r => ids.ContainsKey(r) && r.LevelPrices.ContainsKey(level.Id)))
             {
                 var id = ids[row];
                 var price = row.LevelPrices[level.Id];
-                var had = lines.TryGetValue(id, out var old);
-                if (price is null ? had : !had || old != price)
+                var had = level.LineFor(id);
+                if (price is null)
                 {
-                    changed = true;
-                    if (price is null)
-                        lines.Remove(id);
-                    else
-                        lines[id] = price.Value;
+                    if (had is not null && had.Kind != PriceLevelLineKind.Unchanged)
+                        remove.Add(id);
+                }
+                else if (had is null || (had.Kind, had.Value) != price.Value)
+                {
+                    put.Add(new PriceLevelLine(id, price.Value.Kind, price.Value.Value));
                 }
             }
 
-            if (changed)
-                await pricing.SetLevelLinesAsync(level.Id, lines.Select(p => new PriceLevelLine(p.Key, p.Value.Kind, p.Value.Value)).ToList(), ct);
+            if (put.Count > 0)
+                await pricing.PutLevelLinesAsync(level.Id, put, ct);
+            if (remove.Count > 0)
+                await pricing.RemoveLevelItemsAsync(level.Id, remove, ct);
         }
 
         // By what each cell was changed by, not a count on the date: the cell shows all the stock there is, whatever its date.
@@ -455,7 +460,7 @@ public sealed class ItemFileService(
                 foreach (var (level, column) in levelCols)
                 {
                     var price = F(column) is { } text ? LevelPrice(text, level.Name) : ((PriceLevelLineKind, decimal)?)null;
-                    var old = existing is null ? null : level.LineFor(existing.Id) is { } line ? (line.Kind, line.Value) : ((PriceLevelLineKind, decimal)?)null;
+                    var old = existing is null ? null : level.LineFor(existing.Id) is { Kind: not PriceLevelLineKind.Unchanged } line ? (line.Kind, line.Value) : ((PriceLevelLineKind, decimal)?)null;
                     if (price != old)
                         row.Changes.Add($"{level.Name} price: {Shown(old is { } o ? LevelText(o.Item1, o.Item2) : null)} → {Shown(price is { } np ? LevelText(np.Item1, np.Item2) : null)}");
                     row.LevelPrices[level.Id] = price;

@@ -334,7 +334,7 @@ public sealed class InvoiceService(
         invoice.SetSalesRep(salesRepId);
 
         // Drafts become lines 1, 2, ... in order (tax lines after them); custom field values follow their line.
-        await customFields.MoveLinesAsync(EntityType, invoice.Id, drafts.Count, command.FromLines, ct, drafts.Select(d => (d.ItemId, d.Fields)).ToList());
+        await customFields.MoveLinesAsync(EntityType, invoice.Id, drafts.Count, command.FromLines, ct, drafts.Select(d => (d.ItemId, d.Fields)).ToList(), invoice.CustomerId);
 
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, EntityType, invoice.Id, before,
             DocumentChanges.WithReason(Snapshot(invoice), command.Reason)));
