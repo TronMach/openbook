@@ -573,8 +573,11 @@ public sealed class FormFlowTests(BrowserApp app)
         await Assertions.Expect(quantities.Nth(2)).ToBeFocusedAsync(expect);
         await p.Keyboard.PressAsync("Control+Delete");
         await Assertions.Expect(products).ToHaveCountAsync(3, new() { Timeout = Slow });
+        // The focus goes to the same box of the line now in the copy's place (the blank one).
+        await Assertions.Expect(quantities.Nth(2)).ToBeFocusedAsync(expect);
 
-        // Alt + Up moves the pears above the apples.
+        // Alt + Up moves the pears above the apples. Going to another box straight after a key keeps the focus there,
+        // however late the page redraws (failed on a slow CI runner when the redraw pulled it back, 2026-12-01).
         await quantities.Nth(1).FocusAsync();
         await p.Keyboard.PressAsync("Alt+ArrowUp");
         await Assertions.Expect(products.Nth(0)).ToHaveValueAsync($"Pears {tag}", new() { Timeout = Slow });
