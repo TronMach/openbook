@@ -487,7 +487,12 @@
 
     private Task PickItem(SalesLineModel line, ChangeEventArgs e)
     {
-        line.ItemId = Guid.TryParse(e.Value as string, out var id) ? id : null;
+        Guid? picked = Guid.TryParse(e.Value as string, out var id) ? id : null;
+        // The same item again (the picker can report one choice twice, Enter and its click, before the page redraws)
+        // leaves the line as it is: starting it afresh would throw away what was typed on it since.
+        if (picked is not null && picked == line.ItemId)
+            return Task.CompletedTask;
+        line.ItemId = picked;
         if ((_justAdded?.Id == line.ItemId ? _justAdded : Items.FirstOrDefault(i => i.Id == line.ItemId)) is { } item)
         {
             line.Description = item.Description ?? item.Name;
