@@ -261,6 +261,7 @@ public static class HelpTopics
         ("/print", "27-printed-forms"),
         ("/search", "02-finding-your-way"),
         ("/shortcuts", "02-finding-your-way"),
+        ("/drafts", "02-finding-your-way"),
     ];
 
     /// <summary>The chapter for a page path; the "finding your way" chapter when none is more specific.</summary>

@@ -1,4 +1,5 @@
 @page "/purchases"
+@inject OpenBook.Application.Drafts.DraftService Drafts
 @inject IPurchasesStore PurchasesStore
 @inject BankingService BankingService
 
@@ -55,6 +56,20 @@
         }
     </nav>
 
+    @if (Show == "unfinished")
+    {
+        @* Saved drafts of this area's documents (L20 E6): your own; admins everyone's. *@
+        <DraftList Drafts="_unfinished" Names="_vendors" Me="@(HttpContext?.User.Identity?.Name ?? "")" ShowOwner="_seesAllDrafts" Back="/purchases?show=unfinished" PageNumber="PageNumber" />
+    }
+    else
+    {
+    <form method="get" action="/purchases" class="toolbar" role="search" aria-label="@L["Search this list"]">
+        <input type="hidden" name="show" value="@Show" />
+        <ListSearch Value="@_q" Id="purchases-q" Placeholder="@L["Vendor, reference, memo or amount"]" />
+        <button type="submit" class="secondary">@L["Search"]</button>
+    </form>
+    }
+
     @switch (Show)
     {
         case "credits":
@@ -80,7 +95,7 @@
                         }
                     </tbody>
                 </table>
-                <ShowMore Shown="_credits.Count" Total="_total" Href="/purchases?show=credits" />
+                <Pager Total="_total" Page="_pageNumber" />
             }
             break;
         case "payments":
@@ -100,7 +115,7 @@
                     }
                 </tbody>
             </table>
-            <ShowMore Shown="_payments.Count" Total="_total" Href="/purchases?show=payments" />
+            <Pager Total="_total" Page="_pageNumber" />
             break;
         case "expenses":
             <table class="data">
@@ -118,10 +133,12 @@
                     }
                 </tbody>
             </table>
-            <ShowMore Shown="_expenses.Count" Total="_total" Href="/purchases?show=expenses" />
+            <Pager Total="_total" Page="_pageNumber" />
+            break;
+        case "unfinished":
             break;
         default:
-            var shown = Show == "all-bills" ? _bills : _open;
+            var shown = Show == "all-bills" ? _bills : _openPage.Rows;
             @if (shown.Count == 0)
             {
                 <div class="card"><p>@(Show == "all-bills" ? "No bills yet." : "Nothing unpaid.") <ActionLink Href="/purchases/bills/new">Enter a bill</ActionLink>.</p></div>
@@ -148,7 +165,11 @@
                 </table>
                 @if (Show == "all-bills")
                 {
-                    <ShowMore Shown="_bills.Count" Total="_total" Href="/purchases?show=all-bills" />
+                    <Pager Total="_total" Page="_pageNumber" />
+                }
+                else
+                {
+                    <Pager Total="_openPage.Total" Page="_openPage.Number" />
                 }
             }
             break;
@@ -157,7 +178,7 @@
 
 @code {
     private static readonly (string Key, string Label)[] Tabs =
-        [("open", "Unpaid bills"), ("all-bills", "All bills"), ("payments", "Bill payments"), ("credits", "Vendor credits"), ("expenses", "Expenses")];
+        [("open", "Unpaid bills"), ("all-bills", "All bills"), ("payments", "Bill payments"), ("credits", "Vendor credits"), ("expenses", "Expenses"), ("unfinished", "Unfinished")];
 
     private readonly DateOnly _today = CompanyTime.Today;
     private IReadOnlyList<Bill> _open = [];
@@ -172,9 +193,19 @@
     [SupplyParameterFromQuery]
     private string? Show { get; set; }
 
-    /// <summary>How many of the newest documents a tab shows ("Show more" adds a page).</summary>
-    [SupplyParameterFromQuery]
-    private int? Count { get; set; }
+    /// <summary>The tab's page (100 at a time, the newest first).</summary>
+    [SupplyParameterFromQuery(Name = "page")]
+    private int? PageNumber { get; set; }
+
+    /// <summary>Searches every document on the tab before it's cut to a page.</summary>
+    [SupplyParameterFromQuery(Name = "q")]
+    private string? Query { get; set; }
+
+    private string? _q;
+    private IReadOnlyList<OpenBook.Domain.Drafts.DocumentDraft> _unfinished = [];
+    private bool _seesAllDrafts;
+    private int _pageNumber = 1;
+    private ListPage<Bill> _openPage = ListPaging.None<Bill>();
 
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
@@ -185,28 +216,39 @@
     {
         Show ??= "open";
         var ct = HttpContext?.RequestAborted ?? default;
-        var take = RecentDocuments.Clamp(Count);
+        _q = ListPaging.Query(Query);
+        _vendors = (await PurchasesStore.ListVendorsAsync(ct)).ToDictionary(v => v.Id, v => v.DisplayName);
 
         // Only what the summary and the chosen tab show: whole histories would make this page slower every year.
         _open = (await PurchasesStore.ListOpenBillsAsync(null, ct)).OrderBy(b => b.DueDate).ToList();
         switch (Show)
         {
             case "all-bills":
-                (_bills, _total) = await PurchasesStore.ListRecentBillsAsync(0, take, ct);
+                (_bills, _total, _pageNumber) = await ListPaging.LoadAsync(PurchasesStore.ListRecentBillsAsync, PageNumber, _q,
+                    b => [b.Reference, Vendor(b.VendorId), b.Memo, Labels.Amount(b.Total)], ct);
                 break;
             case "payments":
-                (_payments, _total) = await PurchasesStore.ListRecentPaymentsAsync(0, take, ct);
+                (_payments, _total, _pageNumber) = await ListPaging.LoadAsync(PurchasesStore.ListRecentPaymentsAsync, PageNumber, _q,
+                    p => [p.Reference, Vendor(p.VendorId), p.Memo, Labels.Amount(p.Amount)], ct);
                 break;
             case "credits":
-                (_credits, _total) = await PurchasesStore.ListRecentVendorCreditsAsync(0, take, ct);
+                (_credits, _total, _pageNumber) = await ListPaging.LoadAsync(PurchasesStore.ListRecentVendorCreditsAsync, PageNumber, _q,
+                    c => [c.Reference, Vendor(c.VendorId), c.Memo, Labels.Amount(c.Total)], ct);
                 break;
             case "expenses":
-                (_expenses, _total) = await PurchasesStore.ListRecentExpensesAsync(0, take, ct);
+                (_expenses, _total, _pageNumber) = await ListPaging.LoadAsync(PurchasesStore.ListRecentExpensesAsync, PageNumber, _q,
+                    e => [e.Reference, e.Payee, e.Memo, Labels.Amount(e.Amount)], ct);
+                break;
+            case "unfinished":
+                _seesAllDrafts = HttpContext?.User.CanReach("/drafts/everyone") == true;
+                _unfinished = [.. (await Drafts.ListAsync(_seesAllDrafts, ct)).Where(d => DraftForms.Of(d.FormKey).Area == DraftForms.Area.Purchases)];
+                break;
+            default:
+                _openPage = ListPaging.Page(_open.Where(b => ListPaging.Matches(_q, b.Reference, Vendor(b.VendorId), b.Memo, Labels.Amount(b.Balance))).ToList(), PageNumber);
                 break;
         }
 
         _bankAccounts = await BankingService.ListAccountsAsync();
-        _vendors = (await PurchasesStore.ListVendorsAsync(ct)).ToDictionary(v => v.Id, v => v.DisplayName);
     }
 
     private string Vendor(Guid id) => _vendors.GetValueOrDefault(id, "(unknown)");

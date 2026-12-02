@@ -1,0 +1,20 @@
+@* The search box of a list drawn a page at a time: searches every row (q=) before the list is cut to a page. Goes
+   inside the list's own get form, beside its other filters, so a search starts again at the first page. *@
+<div class="field list-search">
+    <label for="@Id">@(Label ?? L["Search"])</label>
+    <input id="@Id" type="search" name="q" value="@Value" maxlength="200" autocomplete="off" placeholder="@Placeholder" />
+</div>
+
+@code {
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public string Id { get; set; } = "list-q";
+
+    [Parameter]
+    public string? Label { get; set; }
+
+    [Parameter]
+    public string? Placeholder { get; set; }
+}

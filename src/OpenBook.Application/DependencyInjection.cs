@@ -234,6 +234,7 @@ public static class DependencyInjection
         services.AddScoped<AuditRequestService>();
         services.AddScoped<AccountantPackageService>();
         services.AddScoped<OpenBook.Application.Capture.CaptureService>();
+        services.AddScoped<OpenBook.Application.Drafts.DraftService>();
         return services;
     }
 }

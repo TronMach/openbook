@@ -77,22 +77,12 @@
             </table>
         </div>
 
-        <div class="pager">
-            <span class="muted">@(_skip + 1)–@(_skip + _entries.Count) of @_total</span>
-            @if (Page > 1)
-            {
-                <a href="@PageLink(Page - 1)">Newer</a>
-            }
-            @if (_skip + _entries.Count < _total)
-            {
-                <a href="@PageLink(Page + 1)">Older</a>
-            }
-        </div>
+        <Pager Total="_total" Page="Page" Previous="@L["Newer"]" Next="@L["Older"]" />
     }
 </div>
 
 @code {
-    private const int PageSize = 50;
+    private const int PageSize = ListPaging.PageSize;
 
     private IReadOnlyList<JournalEntry> _entries = [];
     private ChartOfAccounts _chart = new([]);
@@ -122,16 +112,5 @@
     {
         var names = entry.Lines.OrderBy(l => l.LineNumber).Select(l => Labels.AccountName(_chart, l.AccountId, _useNumbers)).Distinct().ToList();
         return names.Count <= 2 ? string.Join(", ", names) : $"{names[0]}, {names[1]} +{names.Count - 2} more";
-    }
-
-    private string PageLink(int page)
-    {
-        var query = new List<string>();
-        if (From is { } from)
-            query.Add($"from={from:yyyy-MM-dd}");
-        if (To is { } to)
-            query.Add($"to={to:yyyy-MM-dd}");
-        query.Add($"page={page}");
-        return "/journal?" + string.Join('&', query);
     }
 }

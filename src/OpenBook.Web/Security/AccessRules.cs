@@ -32,6 +32,10 @@ public static class AccessRules
         ("/login", UserRole.ViewOnly, UserRole.ViewOnly),
         ("/reports/saved", UserRole.ViewOnly, UserRole.ViewOnly),
         ("/dashboard", UserRole.ViewOnly, UserRole.ViewOnly),
+        // Saved drafts (L20 E6): everyone their own (the service checks whose); admins everyone's, and giving one away.
+        ("/drafts/everyone", UserRole.Admin, UserRole.Admin),
+        ("/drafts/give", UserRole.Admin, UserRole.Admin),
+        ("/drafts", UserRole.ViewOnly, UserRole.ViewOnly),
         ("/api/saved-reports", UserRole.ViewOnly, UserRole.ViewOnly),
 
         // Customers and the payment provider, without signing in (the portal checks its token, the webhook its signature).

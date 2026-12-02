@@ -31,6 +31,8 @@ When a vendor asks for their data to be erased, an admin can use **Erase persona
 
 ## Bills
 
+A new bill, vendor credit, purchase order or expense is kept as a draft while you type until you save it; see [Unfinished documents](02-finding-your-way.md#unfinished-documents-drafts).
+
 **Purchases → New bill** (or `n` then `b`):
 
 1. Choose the **vendor**. Their terms fill in the **due date**, and their default category fills in the first line.
@@ -128,7 +130,7 @@ To correct a vendor credit (one without stock on it), use **Change** at the top 
 
 ## Where it shows up
 
-- The **Purchases** page lists recent bills, payments, expenses and vendor credits. **Unpaid bills** shows every unpaid one; the other lists show the newest 100, with **Show 100 more** below.
+- The **Purchases** page lists recent bills, payments, expenses and vendor credits. Each list shows 100 at a time, the newest first, with page numbers below; the **Search** box searches the whole list (vendor, reference, memo or amount) before it's cut into pages.
 - **Reports → A/P aging** shows what you owe and how overdue it is; **Unpaid bills** lists each one.
 - **Reports → 1099 summary** totals what each tracked vendor was paid in a year (bill payments, deposits on the day they're paid, and expenses, not card payments, which the card company reports). Paying for labor and materials on one check? Tick **Not reportable on 1099s** on the materials account (or merchandise, freight): bill lines and expense categories on it come off the vendor's total, a bill payment in proportion to the bill's lines, and the summary shows what was left out.
   Refunds a vendor made in the year show in their own column. They aren't taken off the total unless you tick **Take refunds from a vendor off what's reported for them on 1099s** in the purchasing settings (**Bills to approve → Settings**): whether to report the net figure is a question for your tax adviser. The filing data on **Accountant tools** takes a threshold for years whose figure has been published, and warns about vendors over it with no tax ID.

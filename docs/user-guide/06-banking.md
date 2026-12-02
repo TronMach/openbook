@@ -6,6 +6,8 @@ To add an account, use **Accounts** and give it the type *Bank* or *Credit card*
 
 ## Recording transactions by hand
 
+Money spent or received and new deposits are kept as drafts while you type until you save them; see [Unfinished documents](02-finding-your-way.md#unfinished-documents-drafts).
+
 Each account on the Banking page has:
 
 - **Check / payment** (on a card: **Card charge**): money going out. See [Expenses](05-purchases.md#expenses). A check number already used on the account (by a check, bill payment or refund) is pointed out and the button turns into **Save anyway**, since a repeated number is usually a slip.

@@ -336,7 +336,7 @@
                 BillableExpenseIds: [.. _chosenBillable], TimeEntryIds: [.. _chosenTime], MileageTripIds: [.. _chosenTrips], TaxAmount: TypedTaxAmount, SalesRepId: _salesRepId ?? Guid.Empty);
             var invoice = await SuggestedNumber.SaveAsync(_number, _suggestedNumber,
                 number => Ops.RunAsync<InvoiceService, Invoice>(s => s.CreateAsync(command with { Number = number }), _closingPassword));
-            await _draft!.ClearAsync();
+            await _draft!.ClearAsync($"invoice {invoice.Number}");
             Navigation.NavigateTo($"/sales/invoices/{invoice.Id}");
         }
         catch (DomainException ex)

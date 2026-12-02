@@ -121,22 +121,12 @@
             </table>
         </div>
 
-        <div class="pager">
-            <span class="muted">@(Skip + 1)–@(Skip + _page.Entries.Count) of @_page.Total</span>
-            @if (Skip > 0)
-            {
-                <a class="button secondary" href="@PageLink(Math.Max(0, Skip - PageSize))">Newer</a>
-            }
-            @if (Skip + PageSize < _page.Total)
-            {
-                <a class="button secondary" href="@PageLink(Skip + PageSize)">Older</a>
-            }
-        </div>
+        <Pager Total="_page.Total" Page="PageNumber" Previous="@L["Newer"]" Next="@L["Older"]" />
     }
 </div>
 
 @code {
-    private const int PageSize = 100;
+    private const int PageSize = ListPaging.PageSize;
     private const int MaxFields = 12;
     private AuditPage _page = new([], 0, [], []);
 
@@ -145,11 +135,14 @@
     [SupplyParameterFromQuery] private string? Actor { get; set; }
     [SupplyParameterFromQuery] private DateOnly? From { get; set; }
     [SupplyParameterFromQuery] private DateOnly? To { get; set; }
-    [SupplyParameterFromQuery] private int Skip { get; set; }
+    /// <summary>The page, the newest 100 changes first.</summary>
+    [SupplyParameterFromQuery(Name = "page")] private int PageNumber { get; set; }
+
+    private int Skip => (PageNumber - 1) * PageSize;
 
     protected override async Task OnParametersSetAsync()
     {
-        Skip = Math.Max(0, Skip);
+        PageNumber = Math.Max(1, PageNumber);
         _page = await Audit.QueryAsync(new AuditFilter(
             string.IsNullOrEmpty(EntityType) ? null : EntityType,
             EntityId,
@@ -158,21 +151,6 @@
             To,
             Skip,
             PageSize));
-    }
-
-    private string PageLink(int skip)
-    {
-        var query = new Dictionary<string, object?>
-        {
-            ["entityType"] = EntityType,
-            ["entityId"] = EntityId,
-            ["actor"] = Actor,
-            ["from"] = From?.ToString("yyyy-MM-dd"),
-            ["to"] = To?.ToString("yyyy-MM-dd"),
-            ["skip"] = skip,
-        };
-        return "/audit?" + string.Join("&", query.Where(q => q.Value is not null and not "")
-            .Select(q => $"{q.Key}={Uri.EscapeDataString(Convert.ToString(q.Value, System.Globalization.CultureInfo.InvariantCulture)!)}"));
     }
 
     private static string TypeName(string entityType) => entityType switch

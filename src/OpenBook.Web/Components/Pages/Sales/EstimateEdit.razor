@@ -241,7 +241,7 @@
                 ? await Ops.ChangeAsync<Estimate, EstimateService, Estimate>(id, _version, s => s.UpdateAsync(id, command))
                 : await SuggestedNumber.SaveAsync(_number, _suggestedNumber, number => Ops.RunAsync<EstimateService, Estimate>(s => s.CreateAsync(command with { Number = number })));
             if (_draft is not null)
-                await _draft.ClearAsync();
+                await _draft.ClearAsync($"estimate {estimate.Number}");
             Navigation.NavigateTo($"/sales/estimates/{estimate.Id}");
         }
         catch (DomainException ex)

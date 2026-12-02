@@ -402,12 +402,12 @@ public sealed class FormFlowTests(BrowserApp app)
         var debit = p.Locator("input[aria-label='Debit']").First;
         await debit.FillAsync("42");
         await debit.PressAsync("Tab");
-        // Kept every two seconds while the page is connected.
-        await p.WaitForTimeoutAsync(3000);
+        // Kept on the server every five seconds while it changes (L20 E6).
+        await p.WaitForTimeoutAsync(6500);
 
-        // A dropped connection reloads the page empty; the tab still has the typing.
+        // A dropped connection reloads the page empty; a new form offers the person's latest draft of it.
         await p.ReloadAsync();
-        var bringBack = p.GetByRole(AriaRole.Button, new() { Name = "Bring it back" });
+        var bringBack = p.GetByRole(AriaRole.Button, new() { Name = "Continue it" });
         await Assertions.Expect(bringBack).ToBeVisibleAsync(new() { Timeout = Slow });
         await ClickUntilAsync(bringBack, p.Locator("input[aria-label='Debit']").First, new Regex("^42(\\.00)?$"));
         await Assertions.Expect(p.Locator("input[aria-label='Account']").First).ToHaveValueAsync($"Supplies {tag}");

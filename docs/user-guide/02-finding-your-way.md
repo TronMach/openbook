@@ -58,6 +58,20 @@ An edition never hides anything: a page left out of your edition's menu still wo
 
 Type in the search box and press Enter. Search looks through names, document numbers, references, memos and amounts, so you can find an invoice by its number, a check by the amount written on it ("1,250.00" or "1250"), or a customer by part of their name. Capital letters don't matter. It shows up to 20 results of each kind, newest first; type more of the number or name to narrow it. It finds invoices, estimates, sales orders, sales receipts, credit memos, payments, deposits, bills, purchase orders, vendor credits, bill payments, bank transactions, gifts, pledges and grants, and journal entries, including those brought in from another program and opening balances.
 
+## Unfinished documents (drafts)
+
+A new invoice, bill, payment or other document you start is kept as a **draft** while you type, every few seconds and when you leave the page, so nothing is lost if you're called away, the connection drops or the tab closes. **Save as draft** at the top of the form keeps it at once. A draft isn't in the books or reports and takes no number until you save the document; once you do, the draft is gone.
+
+- **Drafts** in the top bar (it shows only when you have some) lists yours: **Continue** opens the form as you left it, **Discard** throws it away after asking. Discarded drafts can be brought back for 7 days under **Recently discarded**. Drafts untouched for 30 days are marked **Old**; they stay until someone discards them.
+- A new form offers your latest draft of that kind: **Continue it**, or **Start fresh** to leave it for later.
+- The **Unfinished** tab on **Sales** and on **Purchases**, and the home page's to-do list, show them too.
+- Each person sees only their own drafts. Admins also see everyone's (**Everyone's**, with who started each and a filter), and can continue, discard or **Give** a draft to someone else.
+- One person works on a draft at a time. Opening one someone else has open says who and since when; **Open anyway** takes it over, and what they type from then on is kept as a new draft of their own. Anyone still on a draft after it's saved is told what it became ("This draft became invoice 1043").
+
+## Long lists
+
+Lists of records and documents (products and services, customers, vendors, the Sales and Purchases tabs, orders, the journal, the audit log and the others) show 100 rows at a time. Below the list, "1–100 of 2,340" says where you are, and **Previous**, **Next** and the page numbers move through it (the journal, registers and the audit log say **Newer** and **Older**). The address keeps the page and every filter, so a bookmark or a link opens the same page. The **Search** box above a list searches all of it, not only the page shown, using the same rules as the pickers below. The Customer, Vendor and Item Centers page their list of names too, opening on the page that holds the one you chose. Pages where you fill in every row at once (Pay bills, Apply credit, batch invoices, inventory counts, opening stock, the billing worksheet), the chart of accounts and reports show everything.
+
 ## Choosing from long lists
 
 Wherever you pick a customer, vendor, product or account, the field is a search box: type any part of the name, use the arrow keys to move through the matches and Enter to pick one. Every word you type has to match, in any order, ignoring capitals and accents, so `office sup` finds "Supplies:Office". Accounts can also be found by number. Esc or Tab leaves the list.

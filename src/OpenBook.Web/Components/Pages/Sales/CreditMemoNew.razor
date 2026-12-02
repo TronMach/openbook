@@ -182,7 +182,7 @@
             var command = new CreateCreditMemoCommand(_customerId!.Value, _date, SalesLineModel.Drafts(_lines), _number, _memo, _taxCodeId ?? Guid.Empty, LocationId: _locationId, WarehouseId: _warehouseId, TaxAmount: TypedTaxAmount, SalesRepId: _salesRepId ?? Guid.Empty);
             var credit = await SuggestedNumber.SaveAsync(_number, _suggestedNumber,
                 number => Ops.RunAsync<CreditService, CreditMemo>(s => s.CreateCreditMemoAsync(command with { Number = number }), _closingPassword));
-            await _draft!.ClearAsync();
+            await _draft!.ClearAsync($"credit memo {credit.Number}");
             Navigation.NavigateTo($"/sales/credit-memos/{credit.Id}");
         }
         catch (DomainException ex)

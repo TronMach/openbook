@@ -1,6 +1,6 @@
 # Entry, lists and pricing (L20, planned 2026-11-30)
 
-The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1–E5 (2026-11-30), E8–E10 (2026-12-01). E6 and E7 are left. Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
+The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built: E1–E5 (2026-11-30), E6–E10 (2026-12-01). Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
 L17–L19 are the wholesale edition (on its own branch), so this is L20.
 
@@ -13,8 +13,8 @@ L17–L19 are the wholesale edition (on its own branch), so this is L20.
 | E3 | Line grids: a blank line always ready, arrow keys, line shortcuts (**done** 2026-11-30, `ui.md`) | M | — |
 | E4 | Item custom fields on document entry (**done** 2026-11-30, `lists-and-fields.md`) | M | E3 |
 | E5 | Edit an item in a pop-up from the document (**done** 2026-11-30, `ui.md`, `sales.md`) | M | E3 |
-| E6 | Saved drafts on the server | L | — |
-| E7 | Lists 100 at a time, with search | M–L | — |
+| E6 | Saved drafts on the server (**done** 2026-12-01, `ui.md`) | L | — |
+| E7 | Lists 100 at a time, with search (**done** 2026-12-01, `ui.md`) | M–L | — |
 | E8 | Price lists that show only what differs (**done** 2026-12-01, `sales.md`) | M–L | E3 |
 | E9 | Custom fields changed on a price list (**done** 2026-12-01, `lists-and-fields.md`) | M | E4, E8 |
 | E10 | Price lists based on another list (**done** 2026-12-01, `sales.md`) | M | E8 |
@@ -74,7 +74,9 @@ Built as planned for the sales forms (`SalesLinesEditor`); the rules are in `ui.
 - Saves through `Operations.RunAsync` with the item's version (`IRecordVersions`): someone else's change refuses it. Greyed out for people who can't change items (`CanPost`).
 - After saving: the page's item list updates; automatic-price lines reprice; "Also update this line" copies a changed description, taxable setting and fields onto the line.
 
-## E6 Saved drafts (L)
+## E6 Saved drafts (L) — done 2026-12-01
+
+Built 2026-12-01 as planned; the rules are in `ui.md` (Saved drafts). Decided while building: drafts are kept every 5 seconds while they change and when the page is left (not every 2); the same person's other page (often one left behind whose connection hasn't closed) is taken over without asking; a saved draft keeps only a "became invoice 1043" note for 7 days, then goes, with discarded ones, when the drafts page loads; the list's amount is before tax (from the lines); erasure also deletes drafts whose typing mentions the record's id.
 
 `FormDraft<T>` keeps typing in the tab's sessionStorage only: lost with the tab and invisible. Drafts move to the server, for every form that uses `FormDraft` (invoices, receipts, estimates, credit memos, sales orders, bills, vendor credits, purchase orders, journal entries, payments, bank spends and receives, deposits).
 
@@ -88,7 +90,10 @@ Built as planned for the sales forms (`SalesLinesEditor`); the rules are in `ui.
 - Tests: both providers; access (own only, admin all, give to); takeover; draft → document removes it; erasure.
 - Guide: a section in `02-finding-your-way.md` and a line in each form's chapter.
 
-## E7 Lists 100 at a time (M–L)
+## E7 Lists 100 at a time (M–L) — done 2026-12-01
+
+Built as planned; the rules are in `ui.md` (Lists 100 at a time). Decided while building: the journal shows 100 a page too (it showed 50); registers page from the newest lines back; the Centers open on the page of names holding the chosen one (`names=`); search on the database-paged Sales and Purchases tabs reads every document of the tab's kind and searches it in memory (fast enough at tens of thousands; a database search can come later); the time week grid is left whole (it saves every row). "Tick all N that match" takes at most the batch change's 5,000.
+
 
 - A shared `Pager` component: 100 rows, "1–100 of 2,340", Previous / Next and page numbers, `page=` in the address with every other filter kept. A search box (`q=`) on each list searches all of it before paging.
 - **Records first:** Products and services (`/items`, no search today), the Item, Customer and Vendor Centers' left lists (search, but everything until you type), the Inventory stock table, Customers, Vendors.
