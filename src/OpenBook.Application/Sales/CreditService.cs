@@ -223,7 +223,7 @@ public sealed class CreditService(
         credit.SetSalesRep(salesRepId);
 
         // Drafts become lines 1, 2, ... in order (tax lines after them); custom field values follow their line.
-        await customFields.MoveLinesAsync(CreditMemoType, credit.Id, drafts.Count, command.FromLines, ct, drafts.Select(d => (d.ItemId, d.Fields)).ToList());
+        await customFields.MoveLinesAsync(CreditMemoType, credit.Id, drafts.Count, command.FromLines, ct, drafts.Select(d => (d.ItemId, d.Fields)).ToList(), credit.CustomerId);
         store.Add(Audit(AuditAction.Updated, CreditMemoType, credit.Id, before, DocumentChanges.WithReason(Snapshot(credit), command.Reason)));
         await store.SaveChangesAsync(ct);
         return credit;

@@ -1,6 +1,6 @@
 # Entry, lists and pricing (L20, planned 2026-11-30)
 
-The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1–E5 (2026-11-30). Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
+The plan for a batch of changes asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices. Built so far: E1–E5 (2026-11-30), E8–E10 (2026-12-01). E6 and E7 are left. Rules of built steps live in their area's notes. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
 L17–L19 are the wholesale edition (on its own branch), so this is L20.
 
@@ -15,9 +15,9 @@ L17–L19 are the wholesale edition (on its own branch), so this is L20.
 | E5 | Edit an item in a pop-up from the document (**done** 2026-11-30, `ui.md`, `sales.md`) | M | E3 |
 | E6 | Saved drafts on the server | L | — |
 | E7 | Lists 100 at a time, with search | M–L | — |
-| E8 | Price lists that show only what differs | M–L | E3 |
-| E9 | Custom fields changed on a price list | M | E4, E8 |
-| E10 | Price lists based on another list | M | E8 |
+| E8 | Price lists that show only what differs (**done** 2026-12-01, `sales.md`) | M–L | E3 |
+| E9 | Custom fields changed on a price list (**done** 2026-12-01, `lists-and-fields.md`) | M | E4, E8 |
+| E10 | Price lists based on another list (**done** 2026-12-01, `sales.md`) | M | E8 |
 
 Total: about 30–50 M tokens. E1, E2, E6 and E7 don't depend on anything and can go in any order or alongside each other (different files).
 
@@ -98,7 +98,9 @@ Built as planned for the sales forms (`SalesLinesEditor`); the rules are in `ui.
 - `/items` batch change: "Tick every item shown" ticks the page; a link offers "Tick all 2,340 that match", posting the filter instead of ids.
 - Cut to 100 before drawing; pages that are still slow load one page from the database later (`docs/dev/ledger.md`, performance notes).
 
-## E8 Price lists that show only what differs (M–L)
+## E8 Price lists that show only what differs (M–L) — done 2026-12-01
+
+Built as planned; the rules are in `sales.md` (Advanced pricing). Decided while building: the lines grid is an interactive island on the otherwise static level page; a percent or amount off is taken from the price before the list (the item's own until E10 adds bases); the items spreadsheet's level columns take the same text as the CSV ("12.50", "10% off", "2.50 off"); "Add several" shows at most 200 matches; field columns shown by default are those marked "show in list" or placed as a column.
 
 Per item price levels (`PriceLevelKind.PerItem`) already store only the items given a price, but `/pricing/levels/{id}` lists the whole catalogue with a box each.
 
@@ -109,7 +111,9 @@ Per item price levels (`PriceLevelKind.PerItem`) already store only the items gi
 - Price-list report: "Only prices that differ". The invoice's price note already names the level.
 - CSV import and export gain the adjustment column. `Prices.Quote` and its tests cover each adjustment.
 
-## E9 Custom fields changed on a price list (M)
+## E9 Custom fields changed on a price list (M) — done 2026-12-01
+
+Built as planned; the rules are in `lists-and-fields.md` (Custom fields, On price lists). Decided while building: a line that only changes fields is a fourth kind, "Keep price"; the fields a list can change are active item fields marked for any sales document; values are kept as JSON on the line rather than as custom field value rows (they belong to the level and are audited with it); the items spreadsheet now changes only the level lines it changes, so it never drops a line's fields.
 
 - Each price list line can hold values for the item's fields marked for sales documents ("Case of 6" where the item says "Case of 12"), checked by `CustomField.Normalize`. A line may change only fields, with no price change.
 - Storage: values per list line (a migration, both providers), audited on the level.
@@ -117,7 +121,9 @@ Per item price levels (`PriceLevelKind.PerItem`) already store only the items gi
 - The price-list report and the list's CSV show and take them.
 - Fields are labels: a different pack size doesn't change quantities or stock. Selling by the case with stock kept in units is a separate change (the wholesale edition's units, if it has them).
 
-## E10 Price lists based on another list (M)
+## E10 Price lists based on another list (M) — done 2026-12-01
+
+Built as planned; the rules are in `sales.md` (Advanced pricing). Decided while building: only per item lists can have a base (a fixed percent level can be one); percent and amount lines always come off the price before the list (the base's, else the list price), with no per-line choice; a set price drops the base's steps from the price note; the price-list report's From column names the list a price comes from, and "Compare with: The list it's based on" adds the base's price.
 
 - A list may be **based on** another (a migration: `PriceLevel.BasedOnId`, both providers), including a percent-off-everything level. Per item: the customer's list → its base (and the base's base) → the item's own price; then quantity breaks and rules, as now. Field values (E9) follow the same order.
 - A percent line on a based list says what it's off: "the list price" or "the Wholesale price".
@@ -138,4 +144,4 @@ Per item price levels (`PriceLevelKind.PerItem`) already store only the items gi
 - Left and Right move between boxes only at the edge of the text; "Add line" goes (built this way in E3).
 - 100 rows a page; "Show more" lists move to the pager.
 - Drafts flagged after 30 days; discarded ones kept 7 days.
-- Chains of at most three lists.
+- Chains of at most three lists (built so).

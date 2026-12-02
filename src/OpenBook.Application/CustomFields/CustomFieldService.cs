@@ -39,6 +39,13 @@ public sealed record CustomFieldEntry(CustomField Field, string? Value, string? 
 /// <summary>The item fields a document's lines take on entry and each item's values for them (L20 E4).</summary>
 public sealed record LineFieldChoices(IReadOnlyList<CustomField> Fields, IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, string>> ItemValues)
 {
+    /// <summary>The customer's price list values (L20 E9), by item id then field id; they come before the item's own.</summary>
+    public IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, string>> ListValues { get; init; } = new Dictionary<Guid, IReadOnlyDictionary<Guid, string>>();
+
+    /// <summary>A field's value for a newly picked item: the customer's list's, else the item's.</summary>
+    public string? ValueFor(Guid itemId, Guid fieldId) =>
+        ListValues.GetValueOrDefault(itemId)?.GetValueOrDefault(fieldId) ?? ItemValues.GetValueOrDefault(itemId)?.GetValueOrDefault(fieldId);
+
     public static readonly LineFieldChoices None = new([], new Dictionary<Guid, IReadOnlyDictionary<Guid, string>>());
 }
 
@@ -307,6 +314,20 @@ public sealed class CustomFieldService(ICustomFieldStore store, IAttachmentStore
     public async Task<LineFieldChoices> EntryFieldsAsync(CustomFieldDocuments document, CancellationToken ct = default)
     {
         var fields = (await ListAsync(CustomFieldTarget.Item, activeOnly: true, ct)).Where(f => document != CustomFieldDocuments.None && f.Documents.HasFlag(document)).ToList();
+        if (fields.Count == 0)
+            return LineFieldChoices.None;
+        var ids = fields.Select(f => f.Id).ToHashSet();
+        var values = (await store.ListValuesByTypeAsync([EntityTypeFor(CustomFieldTarget.Item)], ct))
+            .Where(v => ids.Contains(v.FieldId))
+            .GroupBy(v => v.EntityId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyDictionary<Guid, string>)g.ToDictionary(v => v.FieldId, v => v.Value));
+        return new LineFieldChoices(fields, values);
+    }
+
+    /// <summary>Every active item field, in page order, and each item's values (stored form), by item id then field id; for price lists (L20 E8).</summary>
+    public async Task<LineFieldChoices> ItemFieldsAsync(CancellationToken ct = default)
+    {
+        var fields = await ListAsync(CustomFieldTarget.Item, activeOnly: true, ct);
         if (fields.Count == 0)
             return LineFieldChoices.None;
         var ids = fields.Select(f => f.Id).ToHashSet();

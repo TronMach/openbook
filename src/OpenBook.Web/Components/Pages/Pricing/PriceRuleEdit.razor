@@ -104,12 +104,26 @@
                 </div>
                 <div class="field">
                     <label for="levelIds">Price levels</label>
-                    <InputSelect id="levelIds" @bind-Value="Input.LevelIds" size="5">
+                    <InputSelect id="levelIds" @bind-Value="Input.LevelIds" size="5" aria-describedby="levels-reach">
                         @foreach (var l in _levels)
                         {
                             <option value="@l.Id">@l.Name</option>
                         }
                     </InputSelect>
+                    @{
+                        var reach = _levels.Where(l => _builtOn.GetValueOrDefault(l.Id) is { Count: > 0 }).ToList();
+                    }
+                    @if (reach.Count > 0)
+                    {
+                        <span class="hint" id="levels-reach">
+                            @L["A level also reaches the lists based on it:"]
+                            @string.Join("; ", reach.Select(l => $"{l.Name} → {string.Join(", ", _builtOn[l.Id].Select(b => b.Name))}"))
+                            @if (Input.LevelIds.SelectMany(id => _builtOn.GetValueOrDefault(id) ?? []).Select(b => b.Name).Distinct().ToList() is { Count: > 0 } reached)
+                            {
+                                <strong>@L["This rule also reaches: {0}.", string.Join(", ", reached)]</strong>
+                            }
+                        </span>
+                    }
                 </div>
             </div>
             <div class="row">
@@ -156,6 +170,7 @@
     private IReadOnlyList<Item> _items = [];
     private IReadOnlyList<Customer> _customers = [];
     private IReadOnlyList<PriceLevel> _levels = [];
+    private IReadOnlyDictionary<Guid, IReadOnlyList<PriceLevel>> _builtOn = new Dictionary<Guid, IReadOnlyList<PriceLevel>>();
     private string? _error;
 
     [Parameter]
@@ -169,6 +184,7 @@
         _items = await Items.ListAsync();
         _customers = (await Customers.ListRecordsAsync()).Select(c => c.Customer).ToList();
         _levels = await Pricing.ListLevelsAsync(includeInactive: false);
+        _builtOn = await Pricing.BuiltOnAsync();
         if (Id is { } id)
         {
             _rule = await Pricing.GetRuleAsync(id);

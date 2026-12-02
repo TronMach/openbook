@@ -47,7 +47,7 @@ public enum ReportInputs
     /// <summary>detail: true for one row per document.</summary>
     Detail = 256,
 
-    /// <summary>customerId or levelId: whose prices.</summary>
+    /// <summary>customerId or levelId: whose prices; differ: only items whose price isn't the list price; compare=base: against a based list's base.</summary>
     PriceFor = 512,
 
     /// <summary>classId, locationId, tagId: only those lines ("none" for lines without a class or location).</summary>
@@ -372,7 +372,7 @@ public sealed class ReportCatalog(IServiceProvider services, ICompanyStore compa
             "sales-by-style" => await Get<ActivityReports>().SalesByStyleAsync(from, range.To, ct),
             "sales-commissions" => await Get<CommissionService>().ReportAsync(from, range.To, p.GetId("workerId"), ct),
             "gift-card-balances" => await Get<ActivityReports>().GiftCardBalancesAsync(p.GetDate("asOf") ?? today, p.GetFlag("detail"), ct),
-            "price-list" => await Get<PricingReports>().PriceListAsync(p.GetId("customerId"), p.GetId("levelId"), asOf, ct),
+            "price-list" => await Get<PricingReports>().PriceListAsync(p.GetId("customerId"), p.GetId("levelId"), asOf, p.GetFlag("differ"), p.Get("compare") == "base", ct),
             "discounts-given" => await Get<PricingReports>().DiscountsGivenAsync(from, range.To, p.GetFlag("detail"), ct),
             "open-invoices" => await Get<ActivityReports>().OpenInvoicesAsync(asOf, ct),
             "customer-balances" => await Get<ListReports>().CustomerBalancesAsync(asOf, p.GetId("responsibleId"), ct),

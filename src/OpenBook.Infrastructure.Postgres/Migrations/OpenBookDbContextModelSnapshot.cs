@@ -4282,6 +4282,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("BasedOnId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -4300,6 +4303,8 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasColumnName("PercentTenThousandths");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BasedOnId");
 
                     b.HasIndex("Name")
                         .IsUnique();
@@ -11178,6 +11183,11 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
 
             modelBuilder.Entity("OpenBook.Domain.Pricing.PriceLevel", b =>
                 {
+                    b.HasOne("OpenBook.Domain.Pricing.PriceLevel", null)
+                        .WithMany()
+                        .HasForeignKey("BasedOnId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.OwnsMany("OpenBook.Domain.Pricing.PriceLevelItem", "Items", b1 =>
                         {
                             b1.Property<Guid>("PriceLevelId")
@@ -11186,7 +11196,18 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<Guid>("ItemId")
                                 .HasColumnType("uuid");
 
-                            b1.Property<long>("Price")
+                            b1.Property<string>("Fields")
+                                .IsRequired()
+                                .HasMaxLength(4000)
+                                .HasColumnType("character varying(4000)")
+                                .HasColumnName("FieldValues");
+
+                            b1.Property<string>("Kind")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
+                            b1.Property<long>("Value")
                                 .HasColumnType("bigint")
                                 .HasColumnName("PriceTenThousandths");
 
