@@ -104,7 +104,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
-    # 90, like the Windows jobs: 35 to 49 minutes on 2026-12-01, and one run was stopped at 60 with no test failed.
+    # 90: 35 to 49 minutes on 2026-12-01, and one run was stopped at 60 with no test failed.
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
