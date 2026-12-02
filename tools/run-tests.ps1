@@ -512,6 +512,17 @@ foreach ($job in $jobs) {
     $state.batches += [ordered]@{ label = $job.Label; started = $run.Started.ToUniversalTime().ToString('o'); minutes = [Math]::Round($run.Minutes, 1); ran = $outcome.Ran; failed = $outcome.Failed; finished = (-not $note); note = $note }
     Save-Checkpoint
     if (-not $isDomain) { Save-ClassTimes $outcome.Classes }
+    # Classes the times file doesn't list all land in the catch-all batch, which then runs long (on 2026-12-01, 46 of them
+    # made one CI part take 40 minutes against 11 and 22): say so, so tools/test-times.json gets refreshed.
+    if ($job.Batch -and $job.Batch.CatchAll) {
+        $unlisted = @($outcome.Classes.Values | Where-Object { $_.ran -gt 0 -and -not $planTimes.ContainsKey($_.class) })
+        if ($unlisted.Count -gt 0) {
+            $seconds = [Math]::Round(($unlisted | ForEach-Object { $_.seconds } | Measure-Object -Sum).Sum)
+            $warning = "$($unlisted.Count) test class(es) aren't in tools/test-times.json, so they all ran in one batch ($seconds test-seconds): $(Get-ShortNames ($unlisted | ForEach-Object { $_.class } | Sort-Object)). Add their times (from artifacts\test-times\$name.json, or a CI run's checkpoints) so the batches and parts stay even."
+            Write-Host $warning
+            if ($env:GITHUB_ACTIONS) { Write-Host "::warning::$warning" }
+        }
+    }
     Write-Host ("{0} {1} in {2:N1} minutes: {3} test(s), {4} failed.{5}" -f $job.Label, $(if ($note) { "didn't finish" } else { 'finished' }), $run.Minutes, $outcome.Ran, $outcome.Failed, $(if ($note) { " $note" } else { '' }))
 }
 
