@@ -87,15 +87,36 @@ jobs:
         shell: pwsh
         run: ./tools/check-licences.ps1
 
+      # A re-run attempt carries on from the checkpoint the attempt before kept (run-tests.ps1 -ResumeFrom), unless that
+      # one passed. Every attempt's artifacts are readable from a later one (tried 2026-12-01).
+      - name: Earlier attempts' checkpoints
+        if: github.run_attempt != '1'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: sqlite-checkpoint-attempt*
+          path: ${{ runner.temp }}/earlier
+
       - name: Test
         shell: pwsh
-        run: ./tools/run-tests.ps1 -Results "$env:RUNNER_TEMP/test-results"
+        run: ./tools/run-tests.ps1 -Results "$env:RUNNER_TEMP/test-results" -ResumeFrom "$env:RUNNER_TEMP/earlier"
 
-      - name: Keep the results of a failed run
-        if: failure()
+      # Kept whatever happened, a time limit included: then the step is cancelled (failure() is false, cancelled() true)
+      # and these steps still run (tried 2026-12-01).
+      - name: Keep the checkpoint
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: sqlite-test-results
+          name: sqlite-checkpoint-attempt${{ github.run_attempt }}
+          path: ${{ runner.temp }}/test-results/*.checkpoint.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Keep the results of a failed run
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sqlite-test-results-attempt${{ github.run_attempt }}
           path: ${{ runner.temp }}/test-results/*.trx
           retention-days: 14
 
@@ -184,14 +205,35 @@ jobs:
           & (Join-Path $env:PGBIN 'postgres.exe') --version
           ./tools/pgtest.ps1 start
 
+      # A re-run attempt carries on from the checkpoint the attempt before kept (run-tests.ps1 -ResumeFrom), unless that
+      # one passed. Every attempt's artifacts are readable from a later one (tried 2026-12-01).
+      - name: Earlier attempts' checkpoints
+        if: github.run_attempt != '1'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: postgres-checkpoint-attempt*
+          path: ${{ runner.temp }}/earlier
+
       - name: Test
         shell: pwsh
-        run: ./tools/run-tests.ps1 -Postgres -Results "$env:RUNNER_TEMP/test-results"
+        run: ./tools/run-tests.ps1 -Postgres -Results "$env:RUNNER_TEMP/test-results" -ResumeFrom "$env:RUNNER_TEMP/earlier"
 
-      - name: Keep the results of a failed run
-        if: failure()
+      # Kept whatever happened, a time limit included: then the step is cancelled (failure() is false, cancelled() true)
+      # and these steps still run (tried 2026-12-01).
+      - name: Keep the checkpoint
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: postgres-test-results
+          name: postgres-checkpoint-attempt${{ github.run_attempt }}
+          path: ${{ runner.temp }}/test-results/*.checkpoint.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Keep the results of a failed run
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: postgres-test-results-attempt${{ github.run_attempt }}
           path: ${{ runner.temp }}/test-results/*.trx
           retention-days: 14
