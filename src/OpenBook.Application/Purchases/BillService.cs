@@ -171,7 +171,7 @@ public sealed class BillService(
 
         store.Add(bill);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Created, EntityType, bill.Id, null, UseTaxService.Snapshot(Snapshot(bill), owed)));
-        await customFields.StampAsync(EntityType, bill.Id, bill.VendorId, bill.Lines.Select(l => (l.LineNumber, l.ItemId)), ct, sourceId: source?.PurchaseOrderId);
+        await customFields.StampAsync(EntityType, bill.Id, bill.VendorId, bill.Lines.Select(l => (l.LineNumber, l.ItemId)), ct, sourceId: source?.PurchaseOrderId, typed: (command.Lines ?? []).Select(d => d.Fields).ToList());
         await store.SaveChangesAsync(ct);
         return bill;
     }
@@ -280,7 +280,7 @@ public sealed class BillService(
         }
 
         // Drafts become lines 1, 2, ... in order; custom field values follow their line.
-        await customFields.MoveLinesAsync(EntityType, bill.Id, lines.Count, command.FromLines, ct);
+        await customFields.MoveLinesAsync(EntityType, bill.Id, lines.Count, command.FromLines, ct, command.Lines.Select(d => (d.ItemId, d.Fields)).ToList());
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, EntityType, bill.Id, before,
             DocumentChanges.WithReason(UseTaxService.Snapshot(Snapshot(bill), owed), command.Reason)));
         await store.SaveChangesAsync(ct);

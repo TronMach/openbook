@@ -1,5 +1,8 @@
 @* Line grid for invoices, sales receipts, estimates and credit memos. Picking an item fills its description, price and taxable setting.
-   With a date, prices come from Prices.Quote (the customer's level, quantity breaks, rules) as the server will charge them. *@
+   With a date, prices come from Prices.Quote (the customer's level, quantity breaks, rules) as the server will charge them.
+   A line grid (L20 E3): a blank line always waits at the end (left out when saved), and linegrid.js moves between boxes with the arrows. *@
+@using OpenBook.Application.CustomFields
+@using OpenBook.Domain.CustomFields
 @inject Operations Ops
 
 <div class="table-wrap">
@@ -8,12 +11,21 @@
             <tr>
                 <th>Product or service</th>
                 <th>Description</th>
+                @foreach (var field in _fieldColumns)
+                {
+                    <th>@field.Name</th>
+                }
                 <th class="num">Qty</th>
                 <th class="num">Rate</th>
                 <th class="num">Amount</th>
-                @if (Tax is not null)
+                @if (TaxColumn)
                 {
-                    <th title="Charge sales tax on this line">Tax</th>
+                    <th class="tax-col" title="@L["Charge sales tax on this line"]">
+                        <label class="check tax-all">
+                            <input type="checkbox" aria-label="@L["Tax every line"]" checked="@AllTaxable" disabled="@(!Lines.Any(IsItemLine))" @onchange="SetAllTaxable" />
+                            <span>@L["Tax"]</span>
+                        </label>
+                    </th>
                 }
                 @if (Classes is not null)
                 {
@@ -39,26 +51,41 @@
                                 <option value="@SalesLineKind.DiscountAmount">Discount (amount)</option>
                             </select>
                         </td>
-                        <td><input @bind="line.Description" aria-label="Description" placeholder="Discount" /></td>
+                        <td><input @bind="line.Description" @bind:after="Changed" aria-label="Description" placeholder="Discount" /></td>
+                        @foreach (var _ in _fieldColumns)
+                        {
+                            <td></td>
+                        }
                         <td class="num muted">@(line.Kind == SalesLineKind.DiscountPercent ? "%" : "")</td>
-                        <td><input class="amount" type="number" step="any" min="0" aria-label="@(line.Kind == SalesLineKind.DiscountPercent ? "Percent off" : "Amount off")" @bind="line.Rate" @bind:after="Changed" /></td>
+                        <td><DecimalBox AriaLabel="@(line.Kind == SalesLineKind.DiscountPercent ? "Percent off" : "Amount off")" @bind-Value="line.Rate" After="Changed" /></td>
                     }
                     else
                     {
                         <td>
-                            <SearchSelect Options="ItemOptions" Value="line.ItemId" OnChange="e => PickItem(line, e)" ItemAdded="ItemCallback" EmptyText="(note only)" Placeholder="Find a product or service…" AriaLabel="Product or service" />
+                            <div class="item-pick">
+                                <SearchSelect Options="ItemOptions" Value="line.ItemId" OnChange="e => PickItem(line, e)" ItemAdded="ItemCallback" EmptyText="(note only)" Placeholder="Find a product or service…" AriaLabel="Product or service" OpenOnFocus="false" />
+                                @if (line.ItemId is { } editId && OnItemChanged.HasDelegate)
+                                {
+                                    var canChange = _user?.CanPost($"/items/{editId}") ?? false;
+                                    <button type="button" class="line-edit" data-line-action="edit-item" disabled="@(!canChange)" @onclick="() => EditItem(line)"
+                                            title="@(canChange ? L["Change this product or service (Ctrl + E)"] : L["Your role can't change products and services"])"
+                                            aria-label="@L["Change {0}", Items.FirstOrDefault(i => i.Id == editId)?.Name ?? ""]">✎</button>
+                                }
+                            </div>
                         </td>
                         <td>
-                            <input @bind="line.Description" aria-label="Description" />
+                            <input @bind="line.Description" @bind:after="Changed" aria-label="Description" />
                             @if (line.ItemId is { } tracked && TrackingOf(tracked) is var tracking and not ItemTracking.None)
                             {
                                 <input class="lots" @bind="line.Lots" aria-label="@(tracking == ItemTracking.Serial ? "Serial numbers" : "Lots")"
                                        placeholder="@(tracking == ItemTracking.Serial ? "Serial numbers (blank: oldest)" : "Lots, e.g. A-1 x 3 (blank: oldest)")" />
                             }
+                            <LineFieldsUnder Choices="_fields" Line="line" Changed="Changed" />
                         </td>
-                        <td><input class="amount" type="number" step="any" aria-label="Quantity" @bind="line.Quantity" @bind:after="Changed" /></td>
+                        <LineFieldCells Choices="_fields" Line="line" Changed="Changed" />
+                        <td><DecimalBox AriaLabel="Quantity" @bind-Value="line.Quantity" After="Changed" data-after-pick /></td>
                         <td>
-                            <input class="amount" type="number" step="any" aria-label="Rate" @bind="line.Rate" @bind:after="() => TypedRate(line)" />
+                            <DecimalBox AriaLabel="Rate" @bind-Value="line.Rate" After="() => TypedRate(line)" />
                             @if (line.ItemId is { } itemId)
                             {
                                 <div class="price-note muted">
@@ -79,24 +106,27 @@
                         </td>
                     }
                     <td class="num">@Labels.AmountOrBlank(amount)</td>
-                    @if (Tax is not null)
+                    @if (TaxColumn)
                     {
-                        <td>
-                            @if (!line.IsDiscount && line.ItemId is not null)
+                        <td class="tax-col">
+                            @if (IsItemLine(line))
                             {
-                                <input type="checkbox" aria-label="Taxable" checked="@line.IsTaxable(Items)" @onchange="e => SetTaxable(line, e)" />
+                                var taxed = line.IsTaxable(Items);
+                                <input type="checkbox" aria-label="@L["Taxable"]" checked="@taxed" @onchange="e => SetTaxable(line, e)" />
+                                @if (ItemTaxable(line.ItemId!.Value) is { } itemTaxed && itemTaxed != taxed)
+                                {
+                                    <div class="tax-note muted">@(itemTaxed ? L["item: taxable"] : L["item: not taxable"])</div>
+                                }
                             }
                         </td>
                     }
                     @if (Classes is not null)
                     {
-                        <td><ClassSelect Classes="Classes" Value="line.ClassId" ValueChanged="v => line.ClassId = v" /></td>
+                        <td><ClassSelect Classes="Classes" Value="line.ClassId" ValueChanged="v => { line.ClassId = v; return Changed(); }" /></td>
                     }
                     <td>
-                        @if (Lines.Count > 1)
-                        {
-                            <button type="button" class="remove" title="Remove line" aria-label="Remove line" @onclick="() => RemoveAsync(line)">×</button>
-                        }
+                        <LineActions Waiting="LineGrid.IsWaiting(Lines, line, IsBlank)" OnRemove="() => RemoveAsync(line)"
+                                     OnUp="() => MoveAsync(line, -1)" OnDown="() => MoveAsync(line, 1)" OnCopy="() => CopyAsync(line)" />
                     </td>
                 </tr>
             }
@@ -108,12 +138,12 @@
                 Func<TaxComponent, bool> exemptFrom = c => Exempt && (ExemptFrom?.Invoke(c) ?? true);
                 var worked = SalesLineModel.Tax(everyLine, Items, Tax, exemptFrom);
                 var tax = TaxAmount is null ? worked : SalesLineModel.Tax(everyLine, Items, Tax, exemptFrom, TaxAmount);
-                var extra = (Tax is null ? 1 : 2) + (Classes is null ? 0 : 1);
+                var extra = (TaxColumn ? 2 : 1) + (Classes is null ? 0 : 1);
             }
             @if (Also.Count > 0)
             {
                 <tr>
-                    <td colspan="4" class="num">Lines below</td>
+                    <td colspan="@(4 + _fieldColumns.Count)" class="num">Lines below</td>
                     <td class="num">@Labels.Amount(subtotal - amounts.Sum())</td>
                     <td colspan="@extra"></td>
                 </tr>
@@ -121,7 +151,7 @@
             @if (Tax is not null)
             {
                 <tr>
-                    <td colspan="4" class="num">Subtotal</td>
+                    <td colspan="@(4 + _fieldColumns.Count)" class="num">Subtotal</td>
                     <td class="num">@Labels.Amount(subtotal)</td>
                     <td colspan="@extra"></td>
                 </tr>
@@ -129,7 +159,7 @@
                 {
                     var (label, taxAmount) = tax[t];
                     <tr>
-                        <td colspan="4" class="num muted">@label@(exemptFrom(Tax!.Components[t]) ? " · exempt" : "")</td>
+                        <td colspan="@(4 + _fieldColumns.Count)" class="num muted">@label@(exemptFrom(Tax!.Components[t]) ? " · exempt" : "")</td>
                         <td class="num">@Labels.Amount(taxAmount)</td>
                         <td colspan="@extra"></td>
                     </tr>
@@ -137,10 +167,10 @@
                 @if (TypedTax)
                 {
                     <tr>
-                        <td colspan="4" class="num"><label for="tax-amount">Tax amount <span class="muted">(blank: worked out)</span></label></td>
+                        <td colspan="@(4 + _fieldColumns.Count)" class="num"><label for="tax-amount">Tax amount <span class="muted">(blank: worked out)</span></label></td>
                         <td class="num">
-                            <input id="tax-amount" type="number" step="0.01" min="0" class="num short" placeholder="@worked.Sum(t => t.Amount).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
-                                   @bind:get="TaxAmount" @bind:set="SetTaxAmountAsync" />
+                            <DecimalBox id="tax-amount" Class="num short" Placeholder="@TypedNumbers.Show(worked.Sum(t => t.Amount), System.Globalization.CultureInfo.CurrentCulture)"
+                                        Value="TaxAmount" ValueChanged="SetTaxAmountAsync" />
                         </td>
                         <td colspan="@extra"></td>
                     </tr>
@@ -148,16 +178,19 @@
             }
             <tr>
                 <td colspan="2">
-                    <button type="button" class="secondary" @onclick="() => AddAsync(new SalesLineModel())">Add line</button>
                     <button type="button" class="secondary" @onclick="() => AddAsync(new SalesLineModel { Kind = SalesLineKind.DiscountPercent })">Add discount</button>
                 </td>
-                <td colspan="2" class="num">Total</td>
+                <td colspan="@(2 + _fieldColumns.Count)" class="num">Total</td>
                 <td class="num">@Labels.Amount(subtotal + tax.Sum(t => t.Amount))</td>
                 <td colspan="@extra"></td>
             </tr>
         </tfoot>
     </table>
 </div>
+@if (_editing is { ItemId: { } editing })
+{
+    <ItemEditPanel ItemId="editing" ForLine="true" Categories="Categories" OnSaved="ItemSavedAsync" OnCancel="() => _editing = null" />
+}
 
 @code {
     /// <summary>A line's item's lot or serial tracking; bundles and untracked items show no lots box.</summary>
@@ -195,6 +228,64 @@
     {
         _justAdded = item;
         return OnItemAdded.InvokeAsync(item);
+    }
+
+    /// <summary>
+    /// Lets a line's pencil (or Ctrl + E) change its item in a panel (L20 E5): this puts the saved item in place of the old
+    /// one in <see cref="Items"/>. Without it there's no pencil.
+    /// </summary>
+    [Parameter]
+    public EventCallback<Item> OnItemChanged { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private System.Security.Claims.ClaimsPrincipal? _user;
+    private SalesLineModel? _editing;
+
+    private IReadOnlyList<string> Categories => Items.Select(i => i.Category).OfType<string>().Where(c => c.Length > 0)
+        .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    private void EditItem(SalesLineModel line)
+    {
+        if (line.ItemId is not null)
+            _editing = line;
+    }
+
+    /// <summary>
+    /// After the panel saved: the page's list takes the item (automatic prices follow it), new lines show its field values,
+    /// and with "Also update this line" the line takes what changed of its description, tax setting and fields.
+    /// </summary>
+    private async Task ItemSavedAsync(ItemPanelSaved saved)
+    {
+        var line = _editing;
+        _editing = null;
+        var (before, after) = (saved.Before, saved.After);
+        if (saved.ChangedFields.Count > 0 && _fields.Fields.Count > 0)
+        {
+            var values = new Dictionary<Guid, string>(_fields.ItemValues.GetValueOrDefault(after.Id) ?? new Dictionary<Guid, string>());
+            foreach (var (fieldId, value) in saved.ChangedFields)
+            {
+                if (value is null)
+                    values.Remove(fieldId);
+                else
+                    values[fieldId] = value;
+            }
+
+            _fields = _fields with { ItemValues = new Dictionary<Guid, IReadOnlyDictionary<Guid, string>>(_fields.ItemValues) { [after.Id] = values } };
+        }
+
+        await OnItemChanged.InvokeAsync(after);
+        if (saved.AlsoLine && line is not null && line.ItemId == after.Id && Lines.Contains(line))
+        {
+            if ((before.Description ?? before.Name) != (after.Description ?? after.Name))
+                line.Description = after.Description ?? after.Name;
+            if (before.Taxable != after.Taxable)
+                line.Taxable = after.Taxable;
+            foreach (var (fieldId, value) in saved.ChangedFields.Where(c => _fields.Fields.Any(f => f.Id == c.Key)))
+                LineFieldValues.Set(_fields, line, fieldId, value);
+        }
+
+        await Changed();
     }
 
     /// <summary>Raised after an edit that changes the total, so the parent can re-render what depends on it.</summary>
@@ -239,6 +330,16 @@
     public IReadOnlyList<OpenBook.Application.Segments.SegmentChoice>? Classes { get; set; }
 
 
+    /// <summary>
+    /// The kind of document, for the item custom fields marked for it (L20 E4): they show on each line once an item is
+    /// picked and can be changed for the line. None (recurring invoices) shows none.
+    /// </summary>
+    [Parameter]
+    public CustomFieldDocuments Document { get; set; }
+
+    private LineFieldChoices _fields = LineFieldChoices.None;
+    private IReadOnlyList<CustomField> _fieldColumns = [];
+
     /// <summary>The document's customer; prices follow their level. Null prices at list (plus rules for all customers).</summary>
     [Parameter]
     public Guid? CustomerId { get; set; }
@@ -247,6 +348,30 @@
     [Parameter]
     public DateOnly? Date { get; set; }
 
+    /// <summary>The Tax column shows whenever a tax code is chosen or the company has any: a line's choice is kept without a
+    /// code and counts once one is picked.</summary>
+    private bool TaxColumn => Tax is not null || _companyTaxes;
+
+    private bool _companyTaxes;
+    private bool _taxesChecked;
+
+    private static bool IsItemLine(SalesLineModel line) => !line.IsDiscount && line.ItemId is not null;
+
+    /// <summary>The item's own setting, which a line starts from.</summary>
+    private bool? ItemTaxable(Guid itemId) =>
+        (_justAdded?.Id == itemId ? _justAdded : Items.FirstOrDefault(i => i.Id == itemId))?.Taxable;
+
+    private bool AllTaxable => Lines.Where(IsItemLine).ToList() is { Count: > 0 } items && items.All(l => l.IsTaxable(Items));
+
+    /// <summary>The heading's box: every item line taxed, or none.</summary>
+    private Task SetAllTaxable(ChangeEventArgs e)
+    {
+        var on = e.Value is true || (e.Value is string text && bool.TryParse(text, out var parsed) && parsed);
+        foreach (var line in Lines.Where(IsItemLine))
+            line.Taxable = on;
+        return Changed();
+    }
+
     private PricingContext? _context;
     private IReadOnlyDictionary<Guid, LastPrice> _lastPrices = new Dictionary<Guid, LastPrice>();
     private Guid? _loadedFor;
@@ -254,6 +379,17 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        if (!_taxesChecked)
+        {
+            _taxesChecked = true;
+            (_companyTaxes, _fields) = await Ops.RunAsync(async sp => (
+                Tax is not null || (await sp.GetRequiredService<SalesTaxService>().ListCodesAsync()).Any(c => c.IsActive),
+                await sp.GetRequiredService<CustomFieldService>().EntryFieldsAsync(Document)));
+            _fieldColumns = LineFieldValues.Columns(_fields);
+            _user = AuthState is null ? null : (await AuthState).User;
+        }
+
+        LineGrid.EnsureBlank(Lines, IsBlank, () => new SalesLineModel());
         if (Date is null)
         {
             _context = null;
@@ -294,8 +430,24 @@
 
     private Task Changed()
     {
+        LineGrid.EnsureBlank(Lines, IsBlank, () => new SalesLineModel());
         Reprice();
         return OnChange.InvokeAsync();
+    }
+
+    private static bool IsBlank(SalesLineModel line) => line.IsBlank && line.ClassId is null;
+
+    private Task MoveAsync(SalesLineModel line, int step) => LineGrid.Move(Lines, line, step, IsBlank) ? Changed() : Task.CompletedTask;
+
+    /// <summary>Ctrl + D: the same line again under it, without lots or serial numbers (those are picked again).</summary>
+    private Task CopyAsync(SalesLineModel line)
+    {
+        LineGrid.Duplicate(Lines, line, IsBlank, l => new SalesLineModel
+        {
+            Kind = l.Kind, ItemId = l.ItemId, Description = l.Description, Quantity = l.Quantity, Rate = l.Rate, Taxable = l.Taxable,
+            AutoPrice = l.AutoPrice, ClassId = l.ClassId, ListRate = l.ListRate, PriceSource = l.PriceSource, Fields = LineFieldValues.Copy(l.Fields),
+        });
+        return Changed();
     }
 
     private Task TypedRate(SalesLineModel line)
@@ -311,9 +463,10 @@
         return Changed();
     }
 
+    /// <summary>A discount goes above the blank line waiting at the end.</summary>
     private Task AddAsync(SalesLineModel line)
     {
-        Lines.Add(line);
+        Lines.Insert(Lines.Count > 0 && LineGrid.IsWaiting(Lines, Lines[^1], IsBlank) ? Lines.Count - 1 : Lines.Count, line);
         return Changed();
     }
 
@@ -343,6 +496,8 @@
             line.ListRate = item.Rate;
             line.PriceSource = null;
         }
+
+        line.Fields = LineFieldValues.ForItem(_fields, line.ItemId);
 
         return Changed();
     }

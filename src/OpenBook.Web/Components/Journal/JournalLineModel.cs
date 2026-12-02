@@ -23,6 +23,10 @@ public sealed class JournalLineModel
 
 public static class JournalLines
 {
+    /// <summary>Nothing typed or chosen: the line grid's blank line waiting at the end.</summary>
+    public static bool IsBlank(JournalLineModel line) =>
+        line is { AccountId: null, ClassId: null } && (line.Debit ?? 0m) == 0m && (line.Credit ?? 0m) == 0m && string.IsNullOrWhiteSpace(line.Memo);
+
     public static IEnumerable<JournalLineModel> Filled(IEnumerable<JournalLineModel> lines) =>
         lines.Where(l => l.AccountId is not null || l.Debit > 0 || l.Credit > 0);
 

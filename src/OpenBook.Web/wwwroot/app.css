@@ -479,6 +479,20 @@ table.entry select[aria-label="Class"] { min-width: 8rem; }
 .quick-add .field { margin-bottom: 0.75rem; }
 .quick-add .field input, .quick-add .field select, .quick-add .field textarea { width: 100%; }
 table.entry .search-select { min-width: 14rem; }
+/* The line's item and the pencil that changes it (L20 E5). */
+table.entry .item-pick { display: flex; align-items: center; gap: 0.25rem; }
+table.entry .item-pick .search-select { flex: 1; }
+table.entry .line-edit { background: none; border: 0; color: var(--muted); padding: 0 0.25rem; font-size: 1rem; line-height: 1; }
+table.entry .line-edit:hover:not(:disabled), table.entry .line-edit:focus-visible { color: var(--text); }
+table.entry .line-edit:disabled { opacity: 0.4; cursor: not-allowed; }
+.item-panel .row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.item-panel .row .field { flex: 1 1 10rem; }
+/* Item custom fields on an entry line (L20 E4): small boxes under the description, or a column of their own. */
+table.entry .line-fields { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; margin-top: 0.3rem; }
+table.entry .line-field { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; white-space: nowrap; color: var(--muted); margin: 0; font-weight: normal; }
+table.entry .line-field input, table.entry .line-field select { font-size: 0.85rem; padding: 0.2rem 0.35rem; width: auto; min-width: 0; }
+table.entry .line-fields input.field-box { width: 9rem; }
+table.entry td.field-col input.field-box { width: 8rem; }
 table.entry .settlement-part { min-width: 8.5rem; }
 table.entry .settlement-code { width: 4.5rem; }
 table.entry .settlement-load { width: 6.5rem; }
@@ -772,7 +786,8 @@ a.flow-box:hover, a.flow-box:focus { border-color: var(--accent); }
 .settings-status { font-size: 0.85rem; color: var(--muted); }
 .settings-status.attention { color: var(--danger); }
 .help-link { font-size: 0.9rem; }
-.topbar .help-topic { color: var(--muted); text-decoration: none; }
+.help-menu > summary { color: var(--muted); }
+.help-menu .menu-list { left: auto; right: 0; }
 .page:has(> .help-page) { max-width: 1180px; }
 .help-page { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 .help-contents { position: sticky; top: 1rem; display: grid; gap: 0.75rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
@@ -872,3 +887,35 @@ main.page:focus { outline: none; }
 .load-card { display: block; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: 6px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .load-card:hover, .load-card:focus-visible { border-color: var(--accent); }
 .load-card .muted { display: block; font-size: 0.85rem; }
+
+/* Keyboard shortcuts (L20 E1): the /shortcuts page, the ? dialog's copy of its list and the home page's card. */
+.shortcut-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 0 2rem; align-items: start; }
+.shortcut-group h2 { font-size: 1.1rem; margin: 1.25rem 0 0.35rem; }
+.shortcut-group h3 { font-size: 1rem; margin: 1rem 0 0.35rem; }
+.shortcut-group > p { margin: 0 0 0.4rem; font-size: 0.9rem; }
+.shortcuts-table { width: 100%; }
+.shortcuts-table td:first-child { white-space: nowrap; width: 1%; }
+.key-joint { color: var(--muted); font-size: 0.8rem; margin: 0 0.3em; }
+#shortcut-help { max-height: calc(100vh - 2rem); overflow-y: auto; width: min(52rem, calc(100vw - 2rem)); }
+.keyboard-card h2 { font-size: 1.05rem; margin: 0 0 0.5rem; }
+.keyboard-card .inline-actions { gap: 0.5rem 1.25rem; align-items: center; }
+.shortcut-featured { list-style: none; padding: 0; margin: 0 0 0.75rem; display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; }
+.shortcut-featured li > span:last-child { margin-left: 0.4em; }
+@media print {
+    .shortcuts-page .muted .help-link { display: none; }
+    .shortcuts-page h1 { font-size: 1.3rem; margin: 0; }
+    .shortcuts-page .shortcut-list { grid-template-columns: 1fr 1fr; gap: 0 1.25rem; font-size: 0.78rem; }
+    .shortcuts-page .shortcut-group h2 { font-size: 0.95rem; margin: 0.6rem 0 0.2rem; }
+    .shortcuts-page .shortcut-group > p { display: none; }
+    .shortcuts-page .shortcuts-table thead { display: none; }
+    .shortcuts-page .shortcuts-table td { padding: 0.1rem 0.4rem; }
+    .shortcut-group { break-inside: avoid; }
+}
+
+/* Line tax (L20 E2): the Tax column on every item line, a heading box for all lines, and a note where a line differs from its item. */
+table.entry .tax-col { text-align: center; }
+table.entry .tax-all { display: inline-flex; gap: 0.3rem; align-items: center; margin: 0; font-weight: inherit; white-space: nowrap; }
+table.entry .tax-note { font-size: 0.75rem; white-space: nowrap; margin-top: 0.15rem; }
+
+/* Line grids (L20 E3): the buttons linegrid.js presses for Alt + Up / Down and Ctrl + D stay out of sight. */
+table.entry [data-line-action][hidden] { display: none; }

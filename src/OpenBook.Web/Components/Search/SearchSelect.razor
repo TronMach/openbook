@@ -7,7 +7,7 @@
     <input id="@Id" @ref="_input" class="search-input" type="text" role="combobox" autocomplete="off" spellcheck="false"
            aria-autocomplete="list" aria-expanded="@(_open ? "true" : "false")" aria-controls="@_listId" aria-label="@AriaLabel"
            placeholder="@Placeholder" disabled="@Disabled"
-           @bind:get="_text" @bind:set="Typed" @bind:event="oninput" @onfocus="Open" @onclick="Open" />
+           @bind:get="_text" @bind:set="Typed" @bind:event="oninput" @onfocus="Focused" @onclick="Open" />
     @if (_open)
     {
         <ul id="@_listId" class="search-list" role="listbox" aria-label="@(AriaLabel ?? Placeholder)">
@@ -162,6 +162,19 @@
     }
 
     private string Label(Guid? id) => id is { } v ? Options.FirstOrDefault(o => o.Id == v)?.Label ?? string.Empty : string.Empty;
+
+    /// <summary>
+    /// Whether the list opens when the box gets the focus (the default). The line grids turn it off: there Up and Down
+    /// move between lines (linegrid.js), and the list opens on typing, a click or Alt + Down.
+    /// </summary>
+    [Parameter]
+    public bool OpenOnFocus { get; set; } = true;
+
+    private void Focused()
+    {
+        if (OpenOnFocus)
+            Open();
+    }
 
     private void Open()
     {

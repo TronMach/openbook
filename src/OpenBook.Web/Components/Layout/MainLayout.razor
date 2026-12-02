@@ -30,7 +30,14 @@
             <form class="search" method="get" action="/search" data-enhance="false" role="search" aria-label="@L["Search the books"]">
                 <input name="q" type="search" placeholder="@L["Search…"]" aria-label="@L["Search"]" />
             </form>
-            <a class="help-topic" href="/help/@OpenBook.Web.Help.HelpTopics.For(ReturnUrl)" title="@L["The user guide's chapter about this page"]">@L["Help"]</a>
+            <details class="menu help-menu">
+                <summary title="@L["The user guide and the keyboard shortcuts"]">@L["Help"] ▾</summary>
+                <div class="menu-list">
+                    <a class="help-topic" href="/help/@OpenBook.Web.Help.HelpTopics.For(ReturnUrl)">@L["The guide for this page"]</a>
+                    <a href="/help">@L["The whole user guide"]</a>
+                    <a href="/shortcuts">@L["Keyboard shortcuts"]</a>
+                </div>
+            </details>
             <details class="menu user-menu">
                 <summary title="@L["Your account, how OpenBook looks for you, and signing out"]">@context.User.Identity?.Name ▾</summary>
                 <div class="menu-list">

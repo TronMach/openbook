@@ -6,7 +6,7 @@ Every page has the same bar across the top:
 
 - **The menu**: Home, Accounts, Banking, Sales, Purchases, Inventory, Projects, Journal, Reports and Dashboard (the order depends on your edition, below), then **Settings**. Each has a small picture beside its name (a bank for **Banking**, a box for **Inventory**, a chart for **Reports**), the same picture wherever that area appears, so you can spot it at a glance.
 - **Search** finds customers, vendors, products, accounts and transactions.
-- **Help** opens the chapter of this guide about the page you're on (see [Help inside OpenBook](#help-inside-openbook)).
+- **Help** opens a short menu: **The guide for this page** (the chapter of this guide about the page you're on, see [Help inside OpenBook](#help-inside-openbook)), **The whole user guide** and **Keyboard shortcuts**.
 - **Your username** opens a menu of your own things: who you're signed in as and your role, **Password and sessions**, **Two-factor sign-in**, **Offline capture on your phone**, **Language and region**, **Theme** (automatic, light or dark), **Switch to simple view** (a menu bar by task and a home page that walks through each step; see [The simple view](28-simple-view.md)), **Show the menu as drop-downs**, **Hide the menu pictures** (names only; **Show the menu pictures** brings them back, and the choice is remembered wherever you sign in), and **Sign out**.
 
 ### The menu as a bar or as drop-downs
@@ -37,7 +37,7 @@ The simple view has its own home page; see [The simple view](28-simple-view.md#t
 
 ## Help inside OpenBook
 
-This guide is part of OpenBook. **Help** in the top bar opens the chapter about the page you're on; some pages have their own **Help** link to the right section. The guide's pages list every chapter down the side, link to each other, and have a search box that finds every heading and paragraph containing all the words you type. Press `g` then `?` to open the chapter for the current page, or `?` for the list of keyboard shortcuts, which links to the guide too.
+This guide is part of OpenBook. **Help → The guide for this page** in the top bar opens the chapter about the page you're on; some pages have their own **Help** link to the right section. The guide's pages list every chapter down the side, link to each other, and have a search box that finds every heading and paragraph containing all the words you type. Press `g` then `?` to open the chapter for the current page, or `?` for the list of keyboard shortcuts, which links to the guide too.
 
 ## Editions
 
@@ -66,18 +66,40 @@ Products can be found by barcode too: scan into the product field and press Ente
 
 ## Keyboard shortcuts
 
-Press `?` anywhere (outside a text field) to see the list. The main ones:
+**Help → Keyboard shortcuts** (or press `?` anywhere outside a text box) lists every shortcut, grouped by where it works: anywhere, going to an area, starting something new, choosing a customer, item or account, account registers and writing an email. The page has a **Print** button for a one-page sheet to keep by the keyboard. On a Mac the list shows `⌘` (Command) where other computers have `Ctrl`, and `⌥` (Option) for `Alt`.
+
+The main ones:
 
 | Keys | Does |
 | --- | --- |
 | `/` | Jump to search |
+| `?` | Show the keyboard shortcuts |
 | `Ctrl` + `Enter` | Save the form you're typing in |
+| `Esc` | Close an open menu, a picker's list or a full-screen preview |
 | `Alt` + `Q` | Jump to the quick-entry row in an account register |
 | `g` then `?` | Open this guide at the chapter for the page you're on |
 | `g` then a letter | **Go to**: `h` home, `s` sales, `p` purchases, `b` banking, `i` inventory, `j` journal, `r` reports, `a` accounts, `c` customers, `v` vendors |
-| `n` then a letter | **New**: `i` invoice, `r` sales receipt, `p` payment, `e` estimate, `b` bill, `j` journal entry, `c` customer, `v` vendor, `t` product or service |
+| `n` then a letter | **New**: `i` invoice, `r` sales receipt, `p` payment, `e` estimate, `b` bill, `x` an expense or deposit (Banking), `j` journal entry, `c` customer, `v` vendor, `t` product or service |
+| `Ctrl` + `B` / `I` / `K` | Bold, italic or a link, while writing an email's message |
 
-Shortcuts are ignored while you're typing in a field, so they never get in the way of data entry.
+On the lines of invoices, sales receipts, estimates, orders, credit memos, bills, vendor credits, purchase orders and journal entries:
+
+| Keys | Does |
+| --- | --- |
+| `↑` / `↓` | The same box a line up or down |
+| `←` / `→` | The box before or after, once the cursor is at the edge of the text |
+| `Enter` | In a product, item, category or account box: choose the highlighted match and go on to the quantity or amount |
+| `Alt` + `↓` | Open the product or account list (typing opens it too) |
+| `Ctrl` + `Delete` | Remove the line |
+| `Alt` + `↑` / `↓` | Move the line up or down |
+| `Ctrl` + `D` | Copy the line under it |
+| `Ctrl` + `E` | Change the line's product or service in a panel (invoices, receipts, estimates, orders and credit memos) |
+
+A blank line always waits at the end of those lines and isn't saved.
+
+Single-key shortcuts are ignored while you're typing in a field, so they never get in the way of data entry.
+
+The home page has a **Work faster with the keyboard** card with five of them. **Hide this card** puts it away for you (not for anyone else); **Show the keyboard card on the home page again**, at the bottom of the shortcuts page, brings it back.
 
 ## Dark mode
 

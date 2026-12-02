@@ -59,7 +59,7 @@
                 </div>
             </div>
 
-            <BillLinesEditor Classes="_segments.ClassColumn" Lines="_lines" Categories="_categories" Chart="_chart" UseNumbers="_useNumbers" Items="_stockItems" Changed="StateHasChanged" />
+            <BillLinesEditor Document="OpenBook.Domain.CustomFields.CustomFieldDocuments.Bill" Classes="_segments.ClassColumn" Lines="_lines" Categories="_categories" Chart="_chart" UseNumbers="_useNumbers" Items="_stockItems" Changed="StateHasChanged" />
             @if (_marked.Count > 0)
             {
                 <p class="hint">
@@ -152,10 +152,12 @@
             _memo = _bill.Memo;
             _locationId = _bill.LocationId;
             _warehouseId = _bill.WarehouseId;
+            var savedFields = await LineFieldValues.LoadAsync(Ops, _bill.Id);
             _lines = _bill.Lines.OrderBy(l => l.LineNumber).Select(l =>
             {
                 var model = BillLineModel.From(l.ToDraft());
                 model.OriginalLine = l.LineNumber;
+                model.Fields = LineFieldValues.Saved(savedFields, l.LineNumber, l.ItemId);
                 return model;
             }).ToList();
         }
