@@ -125,9 +125,11 @@ jobs:
           pattern: sqlite-part${{ matrix.part }}-checkpoint-attempt*
           path: ${{ runner.temp }}/earlier
 
+      # -HangTimeout: a test running longer than 15 minutes is stopped and named; its batch doesn't finish, so a re-run
+      # runs it again.
       - name: Test
         shell: pwsh
-        run: ./tools/run-tests.ps1 -Part ${{ matrix.part }} -Parts 3 -Results "$env:RUNNER_TEMP/test-results" -ResumeFrom "$env:RUNNER_TEMP/earlier"
+        run: ./tools/run-tests.ps1 -Part ${{ matrix.part }} -Parts 3 -HangTimeout 15m -Results "$env:RUNNER_TEMP/test-results" -ResumeFrom "$env:RUNNER_TEMP/earlier"
 
       # Kept whatever happened, a time limit included: then the step is cancelled (failure() is false, cancelled() true)
       # and these steps still run (tried 2026-12-01).
@@ -145,7 +147,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: sqlite-part${{ matrix.part }}-test-results-attempt${{ github.run_attempt }}
-          path: ${{ runner.temp }}/test-results/*.trx
+          path: |
+            ${{ runner.temp }}/test-results/*.trx
+            ${{ runner.temp }}/test-results/**/Sequence_*.xml
           retention-days: 14
 
   # The check master requires, under its old name: passes only when the Release build and all three parts passed. It
@@ -187,21 +191,24 @@ jobs:
       - name: Build
         run: dotnet build tests/OpenBook.Integration.Tests -nologo -v q && dotnet build tests/OpenBook.Domain.Tests -nologo -v q
 
+      # A test running longer than 15 minutes is stopped and named (in the log and the blame sequence file kept below).
       - name: Test (Domain)
-        run: dotnet test tests/OpenBook.Domain.Tests --no-build -nologo --logger "trx;LogFilePrefix=linux" --results-directory "$RUNNER_TEMP/test-results"
+        run: dotnet test tests/OpenBook.Domain.Tests --no-build -nologo --blame-hang-timeout 15m --blame-hang-dump-type none --logger "trx;LogFilePrefix=linux" --results-directory "$RUNNER_TEMP/test-results"
 
       - name: Test (Integration)
         env:
           OPENBOOK_TEST_BROWSER: '0'
           OPENBOOK_TEST_TIMES: ${{ github.workspace }}/tools/test-times.json
-        run: dotnet test tests/OpenBook.Integration.Tests --no-build -nologo --logger "trx;LogFilePrefix=linux" --logger "console;verbosity=minimal" --results-directory "$RUNNER_TEMP/test-results" -- xUnit.MaxParallelThreads=3
+        run: dotnet test tests/OpenBook.Integration.Tests --no-build -nologo --blame-hang-timeout 15m --blame-hang-dump-type none --logger "trx;LogFilePrefix=linux" --logger "console;verbosity=minimal" --results-directory "$RUNNER_TEMP/test-results" -- xUnit.MaxParallelThreads=3
 
       - name: Keep the results of a failed run
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: linux-test-results
-          path: ${{ runner.temp }}/test-results/*.trx
+          path: |
+            ${{ runner.temp }}/test-results/*.trx
+            ${{ runner.temp }}/test-results/**/Sequence_*.xml
           retention-days: 14
 
   container:
@@ -265,7 +272,7 @@ jobs:
 
       - name: Test
         shell: pwsh
-        run: ./tools/run-tests.ps1 -Postgres -Part ${{ matrix.part }} -Parts 3 -Results "$env:RUNNER_TEMP/test-results" -ResumeFrom "$env:RUNNER_TEMP/earlier"
+        run: ./tools/run-tests.ps1 -Postgres -Part ${{ matrix.part }} -Parts 3 -HangTimeout 15m -Results "$env:RUNNER_TEMP/test-results" -ResumeFrom "$env:RUNNER_TEMP/earlier"
 
       - name: Keep the checkpoint
         if: always()
@@ -281,7 +288,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: postgres-part${{ matrix.part }}-test-results-attempt${{ github.run_attempt }}
-          path: ${{ runner.temp }}/test-results/*.trx
+          path: |
+            ${{ runner.temp }}/test-results/*.trx
+            ${{ runner.temp }}/test-results/**/Sequence_*.xml
           retention-days: 14
 
   # The check master requires, under its old name (see the SQLite one).
