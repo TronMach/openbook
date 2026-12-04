@@ -80,6 +80,14 @@ When the four roles are too coarse (a front-desk clerk who should enter sales bu
 
 The areas are accounts and journal (including company settings and the audit log), customers, items and sales, vendors and purchases, the document inbox, banking, inventory, projects, time and mileage, sales channels, fixed assets and loans, nonprofit, reports (including the dashboard), offline capture, and imports, exports, notes and custom field values. Pages outside every area (home, search, your own password, two-factor and API keys) are open to everyone; search only lists what a person can open. The notes, custom field and "print later" boxes on record pages belong to the imports, exports, notes and custom field values area: give it standard for someone who should add notes or fill in custom fields.
 
+**Salespeople who see only their own customers.** Under **Customers**, choose **Only their own customers** instead of **Every customer**. Someone with the set then reaches only the customers they look after: those whose **Responsible** person (on the customer's page, in the **Projects and time** card) is the person linked to their username on **Projects → People** (**OpenBook user**). A sub-customer without its own responsible person goes with its parent. To set someone up:
+
+1. On **Projects → People**, add the salesperson (or edit them) and choose their username under **OpenBook user**.
+2. On each of their customers, choose them as **Responsible**.
+3. Give them a permission set with **Customers, items, sales and printing** at **Standard** and **Only their own customers**.
+
+Customers they add are theirs automatically. Someone with no linked person sees no customers, and OpenBook won't let them add one. Handing a customer to someone else (changing its **Responsible** person) moves it at once; nobody needs to sign in again. Changing a set's **Customers** choice signs out everyone who has it, as changing its levels does.
+
 A set gives a record's files with the record, so someone with sales sees the files on invoices. Batch printing belongs with sales, and purchase orders in a batch need vendors and purchases too. What offline capture enters needs that area as well: an invoice from a phone needs sales. Item and customer Centers leave out documents from areas the set doesn't cover.
 
 To give someone a set, choose it in their **Role** list on the Users page (under **Permission sets**) and select **Change**; choose a role there to take it away. Admin things (users, backups, data export, webhooks, add-ins, system settings) always need the admin role, so no set reaches them. A set counts as its highest level where OpenBook asks for a role, for example when two-factor sign-in is required "for accountants and admins".

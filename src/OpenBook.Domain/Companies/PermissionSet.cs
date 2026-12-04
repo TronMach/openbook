@@ -3,6 +3,19 @@ using OpenBook.Domain.Common;
 
 namespace OpenBook.Domain.Companies;
 
+/// <summary>Which customers a permission set reaches in the sales area: every one, or only the person's own.</summary>
+public enum CustomerScope
+{
+    /// <summary>Every customer, as with the built-in roles.</summary>
+    All = 0,
+
+    /// <summary>
+    /// Only customers whose responsible person (their own, else the nearest up the tree) is the worker linked to the
+    /// person signing in (<c>Worker.Username</c>). Someone with no linked worker reaches none.
+    /// </summary>
+    Own = 1,
+}
+
 /// <summary>
 /// A named set of permissions finer than the four roles: a level for each area of the books (the API scope areas,
 /// <see cref="ApiScopes.Areas"/>), none, view-only, standard or accountant. A user is given a set in place of a
@@ -26,14 +39,26 @@ public sealed class PermissionSet
     /// <summary>"area:Role" pairs, comma-separated, in area order; areas left out are none.</summary>
     public string Levels { get; private set; }
 
+    /// <summary>Which customers the set reaches; <see cref="CustomerScope.All"/> unless chosen.</summary>
+    public CustomerScope CustomerScope { get; private set; }
+
     public bool IsActive { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
-    public static PermissionSet Create(string name, string? description, IReadOnlyDictionary<string, UserRole> levels, DateTimeOffset now)
+    public static PermissionSet Create(string name, string? description, IReadOnlyDictionary<string, UserRole> levels, DateTimeOffset now,
+        CustomerScope customerScope = CustomerScope.All)
     {
         var set = new PermissionSet { Id = Guid.CreateVersion7(), IsActive = true, CreatedAt = now.ToUniversalTime() };
         set.Update(name, description, levels);
+        set.SetCustomerScope(customerScope);
         return set;
+    }
+
+    public void SetCustomerScope(CustomerScope scope)
+    {
+        if (!Enum.IsDefined(scope))
+            throw new DomainException("permission_set.customer_scope_invalid", "Customers are all of them, or only the person's own.");
+        CustomerScope = scope;
     }
 
     public void Update(string name, string? description, IReadOnlyDictionary<string, UserRole> levels)

@@ -17,9 +17,10 @@ public sealed class PermissionSetService(ICompanyStore store, IClock clock, ICur
 
     public Task<PermissionSet?> GetAsync(Guid id, CancellationToken ct = default) => store.GetPermissionSetAsync(id, ct);
 
-    public async Task<PermissionSet> CreateAsync(string name, string? description, IReadOnlyDictionary<string, UserRole> levels, CancellationToken ct = default)
+    public async Task<PermissionSet> CreateAsync(string name, string? description, IReadOnlyDictionary<string, UserRole> levels,
+        CustomerScope customerScope = CustomerScope.All, CancellationToken ct = default)
     {
-        var set = PermissionSet.Create(name, description, levels, clock.UtcNow);
+        var set = PermissionSet.Create(name, description, levels, clock.UtcNow, customerScope);
         await EnsureUniqueAsync(set, ct);
         store.Add(set);
         store.Add(AuditRecord.Create(clock.UtcNow, currentUser.Actor, AuditAction.Created, EntityType, set.Id, null, Snapshot(set)));
@@ -27,14 +28,18 @@ public sealed class PermissionSetService(ICompanyStore store, IClock clock, ICur
         return set;
     }
 
-    public async Task<PermissionSet> UpdateAsync(Guid id, string name, string? description, IReadOnlyDictionary<string, UserRole> levels, CancellationToken ct = default)
+    /// <param name="customerScope">Null keeps the set's.</param>
+    public async Task<PermissionSet> UpdateAsync(Guid id, string name, string? description, IReadOnlyDictionary<string, UserRole> levels,
+        CustomerScope? customerScope = null, CancellationToken ct = default)
     {
         var set = await GetRequiredAsync(id, ct);
         var before = Snapshot(set);
-        var oldLevels = set.Levels;
+        var (oldLevels, oldScope) = (set.Levels, set.CustomerScope);
         set.Update(name, description, levels);
+        if (customerScope is { } scope)
+            set.SetCustomerScope(scope);
         await EnsureUniqueAsync(set, ct);
-        if (set.Levels != oldLevels)
+        if (set.Levels != oldLevels || set.CustomerScope != oldScope)
         {
             foreach (var user in (await store.ListUsersAsync(ct)).Where(u => u.PermissionSetId == set.Id))
                 user.PermissionSetChanged(set);
@@ -72,5 +77,5 @@ public sealed class PermissionSetService(ICompanyStore store, IClock clock, ICur
     private async Task<PermissionSet> GetRequiredAsync(Guid id, CancellationToken ct) =>
         await store.GetPermissionSetAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
 
-    private static string Snapshot(PermissionSet s) => JsonSerializer.Serialize(new { s.Name, s.Description, s.Levels, s.IsActive });
+    private static string Snapshot(PermissionSet s) => JsonSerializer.Serialize(new { s.Name, s.Description, s.Levels, CustomerScope = s.CustomerScope.ToString(), s.IsActive });
 }

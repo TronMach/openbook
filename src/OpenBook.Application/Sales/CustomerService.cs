@@ -16,7 +16,8 @@ public sealed record CustomerEntry(Customer Customer, int Level, string FullName
 
 public sealed record CustomerSummary(Customer Customer, decimal Balance, int OpenInvoices, decimal Overdue, int Level = 0, string? FullName = null, decimal Credit = 0m);
 
-public sealed class CustomerService(ISalesStore store, ISalesTaxStore taxes, IPricingStore pricing, ReceivablesService receivables, IClock clock, ICurrentUser user)
+public sealed class CustomerService(ISalesStore store, ISalesTaxStore taxes, IPricingStore pricing, ReceivablesService receivables, IClock clock, ICurrentUser user,
+    CustomerAccess access)
 {
     private const string EntityType = "customer";
 
@@ -105,7 +106,14 @@ public sealed class CustomerService(ISalesStore store, ISalesTaxStore taxes, IPr
         await CheckTaxCodeAsync(details.TaxCodeId, current: null, ct);
         await CheckPriceLevelAsync(details.PriceLevelId, current: null, ct);
         await CheckParentAsync(null, details.ParentId, current: null, ct);
+        var reach = await access.CurrentAsync(ct);
+        if (!reach.All && reach.WorkerId is null)
+            throw new DomainException("customer.no_sales_rep",
+                "Your permission set reaches only your own customers, and no one on Projects → People is linked to your username, so a new customer would be out of your reach. Ask an administrator to link you.");
         var customer = Customer.Create(details);
+        // Someone limited to their own customers looks after what they add, or they couldn't open it.
+        if (!reach.All)
+            customer.SetResponsible(reach.WorkerId);
         store.Add(customer);
         store.Add(Audit(AuditAction.Created, customer, before: null));
         await store.SaveChangesAsync(ct);

@@ -1811,6 +1811,9 @@
   <data name="Every change, who made it and when." xml:space="preserve">
     <value>Every change, who made it and when.</value>
   </data>
+  <data name="Every customer" xml:space="preserve">
+    <value>Every customer</value>
+  </data>
   <data name="Every day at {0:00}:00" xml:space="preserve">
     <value>Every day at {0:00}:00</value>
   </data>
@@ -3460,6 +3463,9 @@
   </data>
   <data name="Only the owner's latest settlement can be voided: each one starts from what the one before took and left. Void the later ones first." xml:space="preserve">
     <value>Only the owner's latest settlement can be voided: each one starts from what the one before took and left. Void the later ones first.</value>
+  </data>
+  <data name="Only their own customers" xml:space="preserve">
+    <value>Only their own customers</value>
   </data>
   <data name="Open" xml:space="preserve">
     <value>Open</value>
@@ -5410,6 +5416,9 @@
   </data>
   <data name="Their invoices, estimates, credit memos and receipts can be texted here. Numbers from abroad start with + and the country code." xml:space="preserve">
     <value>Their invoices, estimates, credit memos and receipts can be texted here. Numbers from abroad start with + and the country code.</value>
+  </data>
+  <data name="Their own customers are those whose responsible person (the customer's page, Projects and time → Responsible) is the person linked to their username (Projects → People → OpenBook user). Someone with no linked person sees no customers. Customers they add are theirs." xml:space="preserve">
+    <value>Their own customers are those whose responsible person (the customer's page, Projects and time → Responsible) is the person linked to their username (Projects → People → OpenBook user). Someone with no linked person sees no customers. Customers they add are theirs.</value>
   </data>
   <data name="Their pay and charges aren't in the books until they are" xml:space="preserve">
     <value>Their pay and charges aren't in the books until they are</value>

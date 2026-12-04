@@ -59,6 +59,12 @@
                     }
                 </tbody>
             </table>
+            <fieldset>
+                <legend>@L["Customers"]</legend>
+                <label><input type="radio" name="CustomerScope" value="All" checked="@(Scope == CustomerScope.All)" /> @L["Every customer"]</label>
+                <label><input type="radio" name="CustomerScope" value="Own" checked="@(Scope == CustomerScope.Own)" /> @L["Only their own customers"]</label>
+                <p class="hint">@L["Their own customers are those whose responsible person (the customer's page, Projects and time → Responsible) is the person linked to their username (Projects → People → OpenBook user). Someone with no linked person sees no customers. Customers they add are theirs."]</p>
+            </fieldset>
             <p class="hint">@L["Pages outside every area (home, search, your own password and API keys) are open to everyone who can sign in; search only shows what a set can open."]</p>
             <div class="actions"><button type="submit">@L["Save"]</button></div>
         </form>
@@ -87,6 +93,9 @@
 
     [SupplyParameterFromForm(Name = "Name")] private string? PostedName { get; set; }
     [SupplyParameterFromForm(Name = "Description")] private string? PostedDescription { get; set; }
+    [SupplyParameterFromForm(Name = "CustomerScope")] private string? PostedScope { get; set; }
+
+    private CustomerScope Scope => Enum.TryParse<CustomerScope>(PostedScope, out var posted) ? posted : _set?.CustomerScope ?? CustomerScope.All;
 
     protected override async Task OnInitializedAsync()
     {
@@ -110,8 +119,8 @@
         try
         {
             var saved = _set is null
-                ? await Sets.CreateAsync(PostedName ?? string.Empty, PostedDescription, levels)
-                : await Sets.UpdateAsync(_set.Id, PostedName ?? string.Empty, PostedDescription, levels);
+                ? await Sets.CreateAsync(PostedName ?? string.Empty, PostedDescription, levels, customerScope: Scope)
+                : await Sets.UpdateAsync(_set.Id, PostedName ?? string.Empty, PostedDescription, levels, customerScope: Scope);
             Navigation.NavigateTo($"/settings/permission-sets/{saved.Id}?saved=true");
         }
         catch (DomainException ex)

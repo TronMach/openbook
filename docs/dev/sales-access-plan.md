@@ -10,7 +10,7 @@ The new idea, and the risk: until now access is per area. This adds access per *
 
 | Step | What | Size | Needs |
 |---|---|---|---|
-| S1 | A user is a sales rep; customer scope on the permission set | M | — |
+| S1 | A user is a sales rep; customer scope on the permission set (**done** 2026-12-04, `security.md`) | M | — |
 | S2 | The customer filter everywhere (lists, pickers, documents, search, centers, API) | L | S1 |
 | S3 | Reports and exports under the filter | M–L | S2 |
 | S4 | Prices only from the customer: price lists and other customers' prices hidden | M | S2 |
@@ -20,9 +20,11 @@ The new idea, and the risk: until now access is per area. This adds access per *
 
 Total: about 20–35 M tokens. S5 can go alongside S2–S4 (different files).
 
-## S1 Sales rep and customer scope (M)
+## S1 Sales rep and customer scope (M) — done 2026-12-04
 
-- `Worker.UserId` (nullable, unique): links a sales rep to the person who signs in. Set on the user's page or the worker's.
+Built as planned except the link: workers already had `Username` (Projects → People → OpenBook user), which commissions and expense claims use, so no `Worker.UserId`. The rules are in `security.md` (Customer scope). Not releasable on its own: until S2 the scope only decides who looks after new customers.
+
+- ~~`Worker.UserId`~~: the existing `Worker.Username` links a sales rep to the person who signs in.
 - `PermissionSet.CustomerScope`: `All` (today) or `Own` (customers whose responsible person, nearest up the customer tree, is the user's worker, plus customers in their territories from S7). Migration in both projects; audit `permission_set` shows it.
 - Only on permission sets, never the four roles, so nothing changes for anyone today. A set with `Own` and no linked worker sees no customers and its page says why.
 - A new customer made by such a person gets them as responsible person, else they couldn't open what they just made.
