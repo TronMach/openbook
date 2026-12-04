@@ -117,6 +117,7 @@ public sealed class CustomerService(ISalesStore store, ISalesTaxStore taxes, IPr
         store.Add(customer);
         store.Add(Audit(AuditAction.Created, customer, before: null));
         await store.SaveChangesAsync(ct);
+        access.Admit(customer.Id);
         return customer;
     }
 
@@ -211,7 +212,7 @@ public sealed class CustomerService(ISalesStore store, ISalesTaxStore taxes, IPr
     private async Task EnsureUniqueAsync(string name, Guid? except, CancellationToken ct)
     {
         var normalized = Customer.NormalizeName(name);
-        if ((await store.ListCustomersAsync(ct)).Any(c => c.Id != except && string.Equals(c.DisplayName, normalized, StringComparison.OrdinalIgnoreCase)))
+        if ((await store.ListAllCustomersAsync(ct)).Any(c => c.Id != except && string.Equals(c.DisplayName, normalized, StringComparison.OrdinalIgnoreCase)))
             throw new DomainException("customer.name_taken", $"There's already a customer named '{normalized}'.");
     }
 

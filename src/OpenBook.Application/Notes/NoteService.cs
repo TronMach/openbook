@@ -30,7 +30,8 @@ public sealed class NoteService(INoteStore store, IAttachmentStore records, IClo
 {
     public static readonly IReadOnlySet<string> EntityTypes = new HashSet<string>(AttachmentService.EntityTypes.Concat(["account", "item"]), StringComparer.Ordinal);
 
-    public Task<IReadOnlyList<Note>> ListAsync(string entityType, Guid entityId, CancellationToken ct = default) => store.ListAsync(entityType, entityId, ct);
+    public async Task<IReadOnlyList<Note>> ListAsync(string entityType, Guid entityId, CancellationToken ct = default) =>
+        await records.InReachAsync(entityType, entityId, ct) ? await store.ListAsync(entityType, entityId, ct) : [];
 
     public async Task<Note> AddAsync(string entityType, Guid entityId, string? text, CancellationToken ct = default)
     {
@@ -61,7 +62,8 @@ public sealed class NoteService(INoteStore store, IAttachmentStore records, IClo
 
     public async Task<Note> RemoveAsync(Guid id, CancellationToken ct = default)
     {
-        var note = await store.GetAsync(id, ct) ?? throw new EntityNotFoundException("note", id);
+        var note = await store.GetAsync(id, ct) is { } found && await records.InReachAsync(found.EntityType, found.EntityId, ct)
+            ? found : throw new EntityNotFoundException("note", id);
         store.Remove(note);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.NoteRemoved, note.EntityType, note.EntityId,
             JsonSerializer.Serialize(new { Note = note.Text, note.CreatedBy }), null));

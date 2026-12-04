@@ -65,6 +65,10 @@ public interface ISalesStore
     Task<IReadOnlyList<SalesReceipt>> ListReceiptsForCustomerAsync(Guid customerId, CancellationToken ct);
 
     Task<IReadOnlyList<Customer>> ListCustomersAsync(CancellationToken ct);
+
+    /// <summary>Every customer, past the customer filter (<see cref="ICustomerFilter"/>): for names that must be unique and for working out who reaches what.</summary>
+    Task<IReadOnlyList<Customer>> ListAllCustomersAsync(CancellationToken ct);
+
     Task<Customer?> GetCustomerAsync(Guid id, CancellationToken ct);
 
     Task<IReadOnlyList<Item>> ListItemsAsync(CancellationToken ct);

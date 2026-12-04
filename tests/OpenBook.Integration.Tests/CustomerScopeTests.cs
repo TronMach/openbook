@@ -1,0 +1,255 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using OpenBook.Application.Companies;
+using OpenBook.Application.Projects;
+using OpenBook.Application.Sales;
+using OpenBook.Domain.Companies;
+using OpenBook.Domain.Projects;
+using OpenBook.Infrastructure.Persistence;
+using OpenBook.Web.Security;
+
+namespace OpenBook.Integration.Tests;
+
+/// <summary>
+/// L22 S2: someone whose permission set reaches only their own customers walks every page and API answer of the
+/// sales area, and every link from them, in a company with a year of history, and never sees another customer's name;
+/// another customer's records answer "not found" (<c>docs/dev/sales-access-plan.md</c>).
+/// </summary>
+public sealed partial class CustomerScopeTests : IAsyncLifetime
+{
+    private const string Password = "a long password";
+    private const string Sales = "sales";
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"openbook-customer-scope-{Guid.NewGuid():N}");
+    private WebTestDatabase _database = null!;
+    private WebApplicationFactory<Program> _app = null!;
+
+    public async Task InitializeAsync()
+    {
+        Directory.CreateDirectory(_folder);
+        _database = new WebTestDatabase(_folder, "scope.db");
+        await _database.CreateAsync();
+        _app = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            _database.Apply(b);
+            b.UseSetting("OpenBook:DataProtectionKeys", Path.Combine(_folder, "keys"));
+            b.UseSetting("OpenBook:BackupDirectory", Path.Combine(_folder, "backups"));
+            b.UseSetting("OpenBook:RateLimits:SignInPerMinute", "0");
+        });
+        _ = _app.Server;
+        await using var scope = _app.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CompanySetupService>().SetUpAsync(
+            new SetUpCompanyCommand("Scope Co", BusinessType.SoleProprietorship, "USD", 1, "owner", Password));
+        await OpenBook.Web.Cli.DemoCompanyCommand.FillAsync(_app.Services, years: 1, perMonth: 4);
+        await Browser.EveryRecordKind.AddAsync(_app.Services);
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _app.DisposeAsync();
+        SqliteConnection.ClearAllPools();
+        await _database.DropAsync();
+        TestFolder.Delete(_folder);
+    }
+
+    private async Task<T> In<T>(Func<IServiceProvider, Task<T>> work)
+    {
+        await using var scope = _app.Services.CreateAsyncScope();
+        return await work(scope.ServiceProvider);
+    }
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]
+    private static partial Regex Token();
+
+    [GeneratedRegex("href=\"(/[^\"#]*)\"")]
+    private static partial Regex Link();
+
+    private async Task<HttpClient> SignInAsync(string username)
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var page = await browser.GetStringAsync("/login");
+        var response = await browser.PostAsync("/login", new FormUrlEncodedContent(
+        [
+            new("_handler", "login"), new("__RequestVerificationToken", WebUtility.HtmlDecode(Token().Match(page).Groups[1].Value)),
+            new("Input.Username", username), new("Input.Password", Password),
+        ]));
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        return browser;
+    }
+
+    /// <summary>A salesperson reaching only their own customers, linked to a person who looks after <paramref name="own"/>.</summary>
+    private async Task SalespersonAsync(Guid own)
+    {
+        var set = await In(sp => sp.GetRequiredService<PermissionSetService>().CreateAsync(
+            "Salespeople", null, new Dictionary<string, UserRole> { [Sales] = UserRole.Standard }, CustomerScope.Own));
+        var user = await In(sp => sp.GetRequiredService<UserService>().CreateAsync("rep", Password, UserRole.ViewOnly));
+        await In(sp => sp.GetRequiredService<UserService>().AssignPermissionSetAsync(user.Id, set.Id));
+        var rep = await In(sp => sp.GetRequiredService<WorkerService>().CreateAsync(new WorkerDetails("Robin Rep", Username: "rep")));
+        await In(sp => sp.GetRequiredService<ProjectService>().SetResponsibleAsync(own, rep.Id));
+    }
+
+    private IEnumerable<RouteEndpoint> SalesRoutes() =>
+        _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<IHttpMethodMetadata>() is not { } methods || methods.HttpMethods.Contains("GET"))
+            .Where(e => AccessRules.AreaOf(new PathString(Literal(e))) == Sales);
+
+    // The route with its parameters as "{name}", for its area.
+    private static string Literal(RouteEndpoint endpoint) =>
+        "/" + string.Join('/', endpoint.RoutePattern.PathSegments.Select(segment => string.Concat(segment.Parts.Select(part => part switch
+        {
+            RoutePatternLiteralPart literal => literal.Content,
+            RoutePatternParameterPart p => "{" + p.Name + "}",
+            _ => string.Empty,
+        }))));
+
+    [Fact]
+    public async Task A_salesperson_limited_to_their_own_customers_never_sees_anyone_elses()
+    {
+        var customers = await In(sp => sp.GetRequiredService<OpenBookDbContext>().Customers.AsNoTracking().ToListAsync());
+        var invoiced = await In(sp => sp.GetRequiredService<OpenBookDbContext>().Invoices.AsNoTracking()
+            .GroupBy(i => i.CustomerId).Select(g => new { Id = g.Key, Count = g.Count() }).ToListAsync());
+        var own = customers.Where(c => c.ParentId is null && !customers.Any(x => x.ParentId == c.Id))
+            .OrderByDescending(c => invoiced.FirstOrDefault(i => i.Id == c.Id)?.Count ?? 0).First();
+        await SalespersonAsync(own.Id);
+        var others = customers.Where(c => c.Id != own.Id).ToList();
+        Assert.True(others.Count > 3, "The demo company should have several customers.");
+        var hidden = others.Select(c => c.DisplayName).Where(n => n.Length >= 4 && !own.DisplayName.Contains(n, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        // Each kind of record made out to someone else, which must answer as if it didn't exist.
+        var foreign = await In(async sp =>
+        {
+            var db = sp.GetRequiredService<OpenBookDbContext>();
+            var otherIds = others.Select(c => c.Id).ToList();
+            return new List<Guid?>
+            {
+                others[0].Id,
+                await db.Invoices.Where(d => otherIds.Contains(d.CustomerId)).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(),
+                await db.Estimates.Where(d => otherIds.Contains(d.CustomerId)).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(),
+                await db.SalesOrders.Where(d => otherIds.Contains(d.CustomerId)).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(),
+                await db.SalesReceipts.Where(d => d.CustomerId != null && otherIds.Contains(d.CustomerId.Value)).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(),
+                await db.CreditMemos.Where(d => otherIds.Contains(d.CustomerId)).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(),
+                await db.CustomerPayments.Where(d => otherIds.Contains(d.CustomerId)).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(),
+                await db.CustomerRefunds.Where(d => otherIds.Contains(d.CustomerId)).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(),
+                await db.Retainers.Where(d => otherIds.Contains(d.CustomerId)).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(),
+                await db.RecurringInvoices.Where(d => otherIds.Contains(d.CustomerId)).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(),
+            }.OfType<Guid>().ToList();
+        });
+        Assert.True(foreign.Count >= 6, $"Only {foreign.Count} kinds of someone else's records to try.");
+
+        var rep = await SignInAsync("rep");
+        var problems = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var queue = new Queue<string>();
+        var answered = new List<string>();
+        void Visit(string path)
+        {
+            if (seen.Count < 2500 && seen.Add(path))
+                queue.Enqueue(path);
+        }
+
+        // Every page and API answer of the area, then every link they lead to within it.
+        foreach (var route in SalesRoutes())
+        {
+            var literal = Literal(route);
+            if (route.RoutePattern.Parameters.Count == 0)
+                Visit(literal);
+            else if (route.RoutePattern.Parameters.Count == 1 && route.RoutePattern.Parameters[0].ParameterPolicies.Any(p => p.Content == "guid"))
+                foreach (var id in foreign)
+                    Visit(Regex.Replace(literal, "\\{[^}]+\\}", id.ToString()));
+        }
+
+        Visit($"/customers/{own.Id}");
+        // Search, open to everyone, and the pages everyone starts from.
+        Visit("/");
+        Visit("/home");
+        foreach (var name in hidden.Take(5))
+        {
+            Visit($"/search?q={Uri.EscapeDataString(name)}");
+            Visit($"/api/search?q={Uri.EscapeDataString(name)}");
+        }
+
+        while (queue.TryDequeue(out var path))
+        {
+            using var response = await rep.GetAsync(path);
+            var status = (int)response.StatusCode;
+            if (status >= 500)
+                problems.Add($"{path}: {status}");
+            if (response.StatusCode != HttpStatusCode.OK)
+                continue;
+            answered.Add(path);
+            var text = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+            if (path.StartsWith("/api/", StringComparison.Ordinal))
+                text = Regex.Unescape(text);
+            // A search repeats what was asked.
+            if (path.Split("q=") is [_, var asked])
+                text = text.Replace(Uri.UnescapeDataString(asked.Split('&')[0]), "", StringComparison.OrdinalIgnoreCase);
+            foreach (var name in hidden.Where(n => text.Contains(n, StringComparison.OrdinalIgnoreCase)))
+                problems.Add($"{path}: shows '{name}'");
+            if (response.Content.Headers.ContentType?.MediaType == "text/html")
+                foreach (Match link in Link().Matches(text))
+                {
+                    var target = link.Groups[1].Value.Split('?')[0];
+                    if (AccessRules.AreaOf(new PathString(target)) == Sales && !target.Contains("/pdf", StringComparison.Ordinal))
+                        Visit(link.Groups[1].Value);
+                }
+        }
+
+        Assert.True(seen.Count > 100, $"Only {seen.Count} pages walked.");
+        Assert.Contains("/api/customers", answered);
+        Assert.Contains("/api/sales/invoices", answered);
+
+        // An answer about someone else's record is the answer about one that doesn't exist: the same status, and for
+        // programs word for word.
+        var nobody = Guid.CreateVersion7().ToString();
+        foreach (var path in seen)
+        {
+            if (foreign.Select(id => id.ToString()).FirstOrDefault(id => path.Contains(id, StringComparison.Ordinal)) is not { } id)
+                continue;
+            using var other = await rep.GetAsync(path);
+            using var none = await rep.GetAsync(path.Replace(id, nobody, StringComparison.Ordinal));
+            var answer = await other.Content.ReadAsStringAsync();
+            if (other.StatusCode != none.StatusCode
+                || (path.StartsWith("/api/", StringComparison.Ordinal) && (await none.Content.ReadAsStringAsync()).Replace(nobody, id, StringComparison.Ordinal) != answer))
+                problems.Add($"{path}: answers {(int)other.StatusCode}, unlike a record that doesn't exist ({(int)none.StatusCode}): {answer[..Math.Min(200, answer.Length)]}");
+        }
+
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems.Distinct().Take(80)));
+        // The walk reached their own documents through the links on their pages.
+        var ownInvoices = await In(sp => sp.GetRequiredService<OpenBookDbContext>().Invoices.Where(i => i.CustomerId == own.Id).Select(i => i.Id).ToListAsync());
+        Assert.NotEmpty(ownInvoices);
+        Assert.Contains(seen, p => ownInvoices.Any(id => p.Contains(id.ToString(), StringComparison.Ordinal)));
+        Assert.Contains($"/customers/{own.Id}", seen);
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems.Distinct().Take(80)));
+
+        // Their own customer still opens, with its name.
+        var mine = WebUtility.HtmlDecode(await rep.GetStringAsync($"/customers/{own.Id}"));
+        Assert.Contains(own.DisplayName, mine, StringComparison.Ordinal);
+        // Someone else's answers exactly as a customer that doesn't exist does, so ids can't be probed.
+        var missing = await rep.GetAsync($"/customers/{Guid.CreateVersion7()}");
+        var theirs = await rep.GetAsync($"/customers/{others[0].Id}");
+        Assert.Equal(missing.StatusCode, theirs.StatusCode);
+        // What hangs off a record goes with it, even where its own query isn't filtered (emails sent to the customer).
+        Assert.Equal(HttpStatusCode.NotFound, (await rep.GetAsync($"/api/customers/{others[0].Id}/emails")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await rep.GetAsync($"/api/customers/{own.Id}/emails")).StatusCode);
+
+        // An interactive page's action (a picker loading customers) runs in a scope of its own, filtered the same way.
+        var signedIn = (await In(sp => sp.GetRequiredService<AuthService>().SignInAsync("rep", Password))).User!;
+        var circuit = new CircuitUser
+        {
+            Principal = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(WebSecurity.Claims(signedIn), "test")),
+        };
+        var operations = ActivatorUtilities.CreateInstance<Operations>(_app.Services, circuit);
+        var picked = await operations.RunAsync<ISalesStore, IReadOnlyList<OpenBook.Domain.Sales.Customer>>(s => s.ListCustomersAsync(default));
+        Assert.Equal([own.Id], picked.Select(c => c.Id));
+        Assert.Equal(
+            (await missing.Content.ReadAsStringAsync()).Replace(missing.RequestMessage!.RequestUri!.AbsolutePath, "", StringComparison.Ordinal).Length,
+            (await theirs.Content.ReadAsStringAsync()).Replace(theirs.RequestMessage!.RequestUri!.AbsolutePath, "", StringComparison.Ordinal).Length);
+    }
+}

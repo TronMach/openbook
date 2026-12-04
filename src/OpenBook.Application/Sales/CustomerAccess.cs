@@ -12,6 +12,26 @@ namespace OpenBook.Application.Sales;
 /// by <see cref="Domain.Projects.Worker.Username"/>.
 /// </summary>
 /// <param name="WorkerId">The linked worker, when the scope is limited; null there means no customers at all.</param>
+/// <summary>
+/// Keeps the customers, and the sales records made out to them, that the person can't reach out of every query of the
+/// scope (the database's query filter). Not limited until <see cref="Limit"/> is called.
+/// </summary>
+public interface ICustomerFilter
+{
+    bool CustomersLimited { get; }
+
+    void Limit(IEnumerable<Guid> reachable);
+
+    /// <summary>A customer just made by the person: theirs at once, without waiting for the next request.</summary>
+    void Admit(Guid customerId);
+
+    /// <summary>
+    /// False for a customer, or a sales record made out to one (by its audit entity type: "invoice", "payment" …), that's
+    /// out of reach or doesn't exist; true for every other kind of record, and for everything when not limited.
+    /// </summary>
+    Task<bool> InReachAsync(string entityType, Guid id, CancellationToken ct = default);
+}
+
 public sealed record CustomerReach(bool All, Guid? WorkerId)
 {
     public static readonly CustomerReach Everyone = new(true, null);
@@ -20,7 +40,8 @@ public sealed record CustomerReach(bool All, Guid? WorkerId)
     public bool Allows(Guid customerId, IReadOnlyDictionary<Guid, Customer> byId)
     {
         ArgumentNullException.ThrowIfNull(byId);
-        return All || (WorkerId is { } worker && CustomerTree.Responsible(customerId, byId) == worker);
+        // A sub-customer billed with its parent goes with the parent: the bill, its tax exemption and its statement are the parent's.
+        return All || (WorkerId is { } worker && CustomerTree.Responsible(CustomerTree.BillTo(customerId, byId), byId) == worker);
     }
 
     /// <summary>The reachable customers' ids out of all of them.</summary>
@@ -37,9 +58,26 @@ public sealed record CustomerReach(bool All, Guid? WorkerId)
 /// through <c>Operations.RunAsync</c>), from the database rather than the cookie, so a customer handed to another
 /// salesperson moves at once. Jobs and people OpenBook doesn't know (the system actor) reach everyone.
 /// </summary>
-public sealed class CustomerAccess(ICompanyStore companies, IProjectStore projects, ICurrentUser user)
+public sealed class CustomerAccess(ICompanyStore companies, IProjectStore projects, ISalesStore sales, ICustomerFilter filter, ICurrentUser user)
 {
     private CustomerReach? _reach;
+    private bool _applied;
+
+    /// <summary>
+    /// Works out the person's reach and, when it's limited, applies it to every query of this scope. The web host calls
+    /// it once a request is signed in and at the start of each interactive action; jobs and tests that don't, reach everyone.
+    /// </summary>
+    public async Task<CustomerReach> ApplyAsync(CancellationToken ct = default)
+    {
+        var reach = await CurrentAsync(ct);
+        if (!reach.All && !_applied)
+        {
+            filter.Limit(reach.WorkerId is null ? [] : reach.Filter(await sales.ListAllCustomersAsync(ct)));
+            _applied = true;
+        }
+
+        return reach;
+    }
 
     public async Task<CustomerReach> CurrentAsync(CancellationToken ct = default)
     {
@@ -48,6 +86,9 @@ public sealed class CustomerAccess(ICompanyStore companies, IProjectStore projec
         _reach = await WorkOutAsync(ct);
         return _reach;
     }
+
+    /// <summary>A customer the person just added: within reach for the rest of this scope too.</summary>
+    public void Admit(Guid customerId) => filter.Admit(customerId);
 
     private async Task<CustomerReach> WorkOutAsync(CancellationToken ct)
     {

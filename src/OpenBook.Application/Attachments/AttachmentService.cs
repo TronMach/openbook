@@ -16,6 +16,12 @@ public interface IAttachmentStore
     /// <summary>Whether a record of that type exists (see <see cref="AttachmentService.EntityTypes"/>).</summary>
     Task<bool> ExistsAsync(string entityType, Guid entityId, CancellationToken ct);
 
+    /// <summary>
+    /// False only for a customer, or a sales record made out to one, that the person limited to their own customers
+    /// can't reach (L22): its files and notes are out of reach too.
+    /// </summary>
+    Task<bool> InReachAsync(string entityType, Guid entityId, CancellationToken ct);
+
     void Add(Attachment attachment, AttachmentContent content);
     void Remove(Attachment attachment);
     void Add(AuditRecord record);
@@ -38,12 +44,14 @@ public sealed class AttachmentService(IAttachmentStore store, IClock clock, ICur
         "owner_operator", "truck", "owner_charge", "owner_settlement", "load",
     };
 
-    public Task<IReadOnlyList<Attachment>> ListAsync(string entityType, Guid entityId, CancellationToken ct = default) =>
-        store.ListAsync(entityType, entityId, ct);
+    public async Task<IReadOnlyList<Attachment>> ListAsync(string entityType, Guid entityId, CancellationToken ct = default) =>
+        await store.InReachAsync(entityType, entityId, ct) ? await store.ListAsync(entityType, entityId, ct) : [];
 
-    public Task<Attachment?> GetAsync(Guid id, CancellationToken ct = default) => store.GetAsync(id, ct);
+    public async Task<Attachment?> GetAsync(Guid id, CancellationToken ct = default) =>
+        await store.GetAsync(id, ct) is { } attachment && await store.InReachAsync(attachment.EntityType, attachment.EntityId, ct) ? attachment : null;
 
-    public Task<byte[]?> GetContentAsync(Guid id, CancellationToken ct = default) => store.GetContentAsync(id, ct);
+    public async Task<byte[]?> GetContentAsync(Guid id, CancellationToken ct = default) =>
+        await GetAsync(id, ct) is null ? null : await store.GetContentAsync(id, ct);
 
     /// <summary>Reads at most one byte past the limit, so an oversized upload is refused without loading it all.</summary>
     public async Task<Attachment> AddAsync(string entityType, Guid entityId, string fileName, Stream content, CancellationToken ct = default)
@@ -74,7 +82,7 @@ public sealed class AttachmentService(IAttachmentStore store, IClock clock, ICur
     /// <summary>Removing a file is recorded in the audit log, with its name and who added it.</summary>
     public async Task RemoveAsync(Guid id, CancellationToken ct = default)
     {
-        var attachment = await store.GetAsync(id, ct) ?? throw new EntityNotFoundException(AuditType, id);
+        var attachment = await GetAsync(id, ct) ?? throw new EntityNotFoundException(AuditType, id);
         store.Remove(attachment);
         store.Add(Audit(AuditAction.Detached, attachment, before: Snapshot(attachment), after: JsonSerializer.Serialize(new { Removed = true })));
         await store.SaveChangesAsync(ct);

@@ -26,9 +26,49 @@ namespace OpenBook.Infrastructure.Persistence;
 /// fires the database's balance check (see <see cref="SqliteLedgerTriggers"/>): SQLite has no deferred
 /// constraints, so this is how the DB verifies a whole entry rather than one line at a time.
 /// </summary>
-public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> options) : DbContext(options)
+public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> options) : DbContext(options), OpenBook.Application.Sales.ICustomerFilter
 {
     internal const string IsSealed = nameof(IsSealed);
+
+    /// <summary>The name of the query filter that keeps someone limited to their own customers to those (L22).</summary>
+    public const string CustomerFilter = "Customers";
+
+    // Read by the customer filter each time a query runs: off unless Limit was called for this scope.
+    private bool _customersLimited;
+    private readonly List<Guid> _reachableCustomers = [];
+
+    public bool CustomersLimited => _customersLimited;
+
+    public void Limit(IEnumerable<Guid> reachable)
+    {
+        ArgumentNullException.ThrowIfNull(reachable);
+        _reachableCustomers.Clear();
+        _reachableCustomers.AddRange(reachable.Distinct());
+        _customersLimited = true;
+    }
+
+    public async Task<bool> InReachAsync(string entityType, Guid id, CancellationToken ct = default) =>
+        !_customersLimited || entityType switch
+        {
+            "customer" => await Customers.AnyAsync(x => x.Id == id, ct),
+            "invoice" => await Invoices.AnyAsync(x => x.Id == id, ct),
+            "payment" => await CustomerPayments.AnyAsync(x => x.Id == id, ct),
+            "sales_receipt" => await SalesReceipts.AnyAsync(x => x.Id == id, ct),
+            "estimate" => await Estimates.AnyAsync(x => x.Id == id, ct),
+            "credit_memo" => await CreditMemos.AnyAsync(x => x.Id == id, ct),
+            "refund" => await CustomerRefunds.AnyAsync(x => x.Id == id, ct),
+            "write_off" => await BadDebtWriteOffs.AnyAsync(x => x.Id == id, ct),
+            "sales_order" => await SalesOrders.AnyAsync(x => x.Id == id, ct),
+            "retainer" => await Retainers.AnyAsync(x => x.Id == id, ct),
+            "recurring_invoice" => await RecurringInvoices.AnyAsync(x => x.Id == id, ct),
+            _ => true,
+        };
+
+    public void Admit(Guid customerId)
+    {
+        if (_customersLimited && !_reachableCustomers.Contains(customerId))
+            _reachableCustomers.Add(customerId);
+    }
 
     public DbSet<OpenBook.Domain.Channels.SalesChannel> SalesChannels => Set<OpenBook.Domain.Channels.SalesChannel>();
     public DbSet<OpenBook.Domain.Channels.ChannelPayout> ChannelPayouts => Set<OpenBook.Domain.Channels.ChannelPayout>();
@@ -1166,6 +1206,33 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
 
         foreach (var type in Versioned)
             modelBuilder.Entity(type).Property<int>(VersionProperty).IsConcurrencyToken();
+
+        FilterByCustomer(modelBuilder);
+    }
+
+    /// <summary>
+    /// Customers, and the sales records made out to one, that someone limited to their own customers can't reach are
+    /// left out of every query, as if they didn't exist (<c>docs/dev/security.md</c>, Customer scope). Numbers shared by
+    /// everyone's documents and names that must be unique read past it (<c>IgnoreQueryFilters([CustomerFilter])</c>).
+    /// </summary>
+    private void FilterByCustomer(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Customer>().HasQueryFilter(CustomerFilter, c => !_customersLimited || _reachableCustomers.Contains(c.Id));
+        modelBuilder.Entity<Invoice>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<SalesReceipt>().HasQueryFilter(CustomerFilter, d => !_customersLimited || d.CustomerId == null || _reachableCustomers.Contains(d.CustomerId.Value));
+        modelBuilder.Entity<CustomerPayment>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<Estimate>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<CreditMemo>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<CustomerRefund>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<BadDebtWriteOff>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<SalesOrder>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<Retainer>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<RecurringInvoice>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<BillableExpense>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<PortalAccess>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<DocumentLink>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<SavedCard>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<CardCharge>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
     }
 
     private static void ConfigureAssets(ModelBuilder modelBuilder)
