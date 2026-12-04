@@ -1,4 +1,6 @@
-# Weekly update pull requests for NuGet packages, the GitHub Actions the workflows use and the Docker base images.
+# Update pull requests for NuGet packages, the website's npm packages, the GitHub Actions the workflows use and the
+# Docker base images, once a quarter (decided 2026-12-04: weekly was more churn than wanted; security updates for a
+# real advisory still come at once, apart from this schedule).
 # Each pull request runs the Tests workflow, whose package licence check (tools/check-licences.ps1) refuses a licence
 # OpenBook can't take. Related packages come together, so .NET and EF Core move as one.
 version: 2
@@ -6,7 +8,7 @@ updates:
   - package-ecosystem: nuget
     directories: ['/src/*', '/tests/*']
     schedule:
-      interval: weekly
+      interval: quarterly
     open-pull-requests-limit: 5
     groups:
       dotnet:
@@ -29,7 +31,7 @@ updates:
   - package-ecosystem: npm
     directory: '/website'
     schedule:
-      interval: weekly
+      interval: quarterly
     open-pull-requests-limit: 3
     groups:
       website:
@@ -38,7 +40,7 @@ updates:
   - package-ecosystem: github-actions
     directory: '/'
     schedule:
-      interval: weekly
+      interval: quarterly
     groups:
       actions:
         patterns: ['*']
@@ -46,7 +48,7 @@ updates:
   - package-ecosystem: docker
     directory: '/'
     schedule:
-      interval: weekly
+      interval: quarterly
     ignore:
       # A new .NET major is a change of its own (the target framework moves with it). Dependabot names these images
       # without the registry ("dotnet/aspnet"), so both spellings are listed.
