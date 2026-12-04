@@ -6,7 +6,7 @@ Every page has the same bar across the top:
 
 - **The menu**: Home, Accounts, Banking, Sales, Purchases, Inventory, Projects, Journal, Reports and Dashboard (the order depends on your edition, below), then **Settings**. Each has a small picture beside its name (a bank for **Banking**, a box for **Inventory**, a chart for **Reports**), the same picture wherever that area appears, so you can spot it at a glance.
 - **Search** finds customers, vendors, products, accounts and transactions.
-- **Help** opens the chapter of this guide about the page you're on (see [Help inside OpenBook](#help-inside-openbook)).
+- **Help** opens a short menu: **The guide for this page** (the chapter of this guide about the page you're on, see [Help inside OpenBook](#help-inside-openbook)), **The whole user guide** and **Keyboard shortcuts**.
 - **Your username** opens a menu of your own things: who you're signed in as and your role, **Password and sessions**, **Two-factor sign-in**, **Offline capture on your phone**, **Language and region**, **Theme** (automatic, light or dark), **Switch to simple view** (a menu bar by task and a home page that walks through each step; see [The simple view](28-simple-view.md)), **Show the menu as drop-downs**, **Hide the menu pictures** (names only; **Show the menu pictures** brings them back, and the choice is remembered wherever you sign in), and **Sign out**.
 
 ### The menu as a bar or as drop-downs
@@ -37,7 +37,7 @@ The simple view has its own home page; see [The simple view](28-simple-view.md#t
 
 ## Help inside OpenBook
 
-This guide is part of OpenBook. **Help** in the top bar opens the chapter about the page you're on; some pages have their own **Help** link to the right section. The guide's pages list every chapter down the side, link to each other, and have a search box that finds every heading and paragraph containing all the words you type. Press `g` then `?` to open the chapter for the current page, or `?` for the list of keyboard shortcuts, which links to the guide too.
+This guide is part of OpenBook. **Help → The guide for this page** in the top bar opens the chapter about the page you're on; some pages have their own **Help** link to the right section. The guide's pages list every chapter down the side, link to each other, and have a search box that finds every heading and paragraph containing all the words you type. Press `g` then `?` to open the chapter for the current page, or `?` for the list of keyboard shortcuts, which links to the guide too.
 
 ## Editions
 
@@ -58,6 +58,20 @@ An edition never hides anything: a page left out of your edition's menu still wo
 
 Type in the search box and press Enter. Search looks through names, document numbers, references, memos and amounts, so you can find an invoice by its number, a check by the amount written on it ("1,250.00" or "1250"), or a customer by part of their name. Capital letters don't matter. It shows up to 20 results of each kind, newest first; type more of the number or name to narrow it. It finds invoices, estimates, sales orders, sales receipts, credit memos, payments, deposits, bills, purchase orders, vendor credits, bill payments, bank transactions, gifts, pledges and grants, and journal entries, including those brought in from another program and opening balances.
 
+## Unfinished documents (drafts)
+
+A new invoice, bill, payment or other document you start is kept as a **draft** while you type, every few seconds and when you leave the page, so nothing is lost if you're called away, the connection drops or the tab closes. **Save as draft** at the top of the form keeps it at once. A draft isn't in the books or reports and takes no number until you save the document; once you do, the draft is gone.
+
+- **Drafts** in the top bar (it shows only when you have some) lists yours: **Continue** opens the form as you left it, **Discard** throws it away after asking. Discarded drafts can be brought back for 7 days under **Recently discarded**. Drafts untouched for 30 days are marked **Old**; they stay until someone discards them.
+- A new form offers your latest draft of that kind: **Continue it**, or **Start fresh** to leave it for later.
+- The **Unfinished** tab on **Sales** and on **Purchases**, and the home page's to-do list, show them too.
+- Each person sees only their own drafts. Admins also see everyone's (**Everyone's**, with who started each and a filter), and can continue, discard or **Give** a draft to someone else.
+- One person works on a draft at a time. Opening one someone else has open says who and since when; **Open anyway** takes it over, and what they type from then on is kept as a new draft of their own. Anyone still on a draft after it's saved is told what it became ("This draft became invoice 1043").
+
+## Long lists
+
+Lists of records and documents (products and services, customers, vendors, the Sales and Purchases tabs, orders, the journal, the audit log and the others) show 100 rows at a time. Below the list, "1–100 of 2,340" says where you are, and **Previous**, **Next** and the page numbers move through it (the journal, registers and the audit log say **Newer** and **Older**). The address keeps the page and every filter, so a bookmark or a link opens the same page. The **Search** box above a list searches all of it, not only the page shown, using the same rules as the pickers below. The Customer, Vendor and Item Centers page their list of names too, opening on the page that holds the one you chose. Pages where you fill in every row at once (Pay bills, Apply credit, batch invoices, inventory counts, opening stock, the billing worksheet), the chart of accounts and reports show everything.
+
 ## Choosing from long lists
 
 Wherever you pick a customer, vendor, product or account, the field is a search box: type any part of the name, use the arrow keys to move through the matches and Enter to pick one. Every word you type has to match, in any order, ignoring capitals and accents, so `office sup` finds "Supplies:Office". Accounts can also be found by number. Esc or Tab leaves the list.
@@ -66,18 +80,40 @@ Products can be found by barcode too: scan into the product field and press Ente
 
 ## Keyboard shortcuts
 
-Press `?` anywhere (outside a text field) to see the list. The main ones:
+**Help → Keyboard shortcuts** (or press `?` anywhere outside a text box) lists every shortcut, grouped by where it works: anywhere, going to an area, starting something new, choosing a customer, item or account, account registers and writing an email. The page has a **Print** button for a one-page sheet to keep by the keyboard. On a Mac the list shows `⌘` (Command) where other computers have `Ctrl`, and `⌥` (Option) for `Alt`.
+
+The main ones:
 
 | Keys | Does |
 | --- | --- |
 | `/` | Jump to search |
+| `?` | Show the keyboard shortcuts |
 | `Ctrl` + `Enter` | Save the form you're typing in |
+| `Esc` | Close an open menu, a picker's list or a full-screen preview |
 | `Alt` + `Q` | Jump to the quick-entry row in an account register |
 | `g` then `?` | Open this guide at the chapter for the page you're on |
 | `g` then a letter | **Go to**: `h` home, `s` sales, `p` purchases, `b` banking, `i` inventory, `j` journal, `r` reports, `a` accounts, `c` customers, `v` vendors |
-| `n` then a letter | **New**: `i` invoice, `r` sales receipt, `p` payment, `e` estimate, `b` bill, `j` journal entry, `c` customer, `v` vendor, `t` product or service |
+| `n` then a letter | **New**: `i` invoice, `r` sales receipt, `p` payment, `e` estimate, `b` bill, `x` an expense or deposit (Banking), `j` journal entry, `c` customer, `v` vendor, `t` product or service |
+| `Ctrl` + `B` / `I` / `K` | Bold, italic or a link, while writing an email's message |
 
-Shortcuts are ignored while you're typing in a field, so they never get in the way of data entry.
+On the lines of invoices, sales receipts, estimates, orders, credit memos, bills, vendor credits, purchase orders and journal entries:
+
+| Keys | Does |
+| --- | --- |
+| `↑` / `↓` | The same box a line up or down |
+| `←` / `→` | The box before or after, once the cursor is at the edge of the text |
+| `Enter` | In a product, item, category or account box: choose the highlighted match and go on to the quantity or amount |
+| `Alt` + `↓` | Open the product or account list (typing opens it too) |
+| `Ctrl` + `Delete` | Remove the line |
+| `Alt` + `↑` / `↓` | Move the line up or down |
+| `Ctrl` + `D` | Copy the line under it |
+| `Ctrl` + `E` | Change the line's product or service in a panel (invoices, receipts, estimates, orders and credit memos) |
+
+A blank line always waits at the end of those lines and isn't saved.
+
+Single-key shortcuts are ignored while you're typing in a field, so they never get in the way of data entry.
+
+The home page has a **Work faster with the keyboard** card with five of them. **Hide this card** puts it away for you (not for anyone else); **Show the keyboard card on the home page again**, at the bottom of the shortcuts page, brings it back.
 
 ## Dark mode
 

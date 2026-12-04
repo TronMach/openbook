@@ -405,6 +405,7 @@ app.MapGet("/settings/system/support-file", (IServiceProvider services, OpenBook
 app.MapPurchasingEndpoints();
 app.MapMergeEndpoints();
 app.MapErasureEndpoints();
+app.MapDraftEndpoints();
 app.MapOnlineEndpoints();
 app.MapDocumentEndpoints();
 app.MapCustomFieldEndpoints();

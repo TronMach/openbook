@@ -51,7 +51,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var s in _settlements.Take(Shown))
+                    @foreach (var s in _settlementPage.Rows)
                     {
                         <tr class="@(s.Status == SettlementStatus.Dismissed ? "muted" : "")">
                             <td>@Labels.Date(s.Date)</td>
@@ -66,10 +66,7 @@
                 </tbody>
             </table>
         </div>
-        @if (_settlements.Count > Shown)
-        {
-            <p><a href="/settlements?count=@(Shown + OpenBook.Application.RecentDocuments.PageSize)">@L["Show more"]</a></p>
-        }
+        <Pager Total="_settlementPage.Total" Page="_settlementPage.Number" />
     }
 
     @if (_active.Count > 0)
@@ -110,13 +107,14 @@
 
     private IReadOnlyList<Carrier> _active = [];
 
-    [SupplyParameterFromQuery] private int? Count { get; set; }
     [SupplyParameterFromQuery] private string? Error { get; set; }
     [SupplyParameterFromQuery] private int? Imported { get; set; }
     [SupplyParameterFromQuery] private int Skipped { get; set; }
     [SupplyParameterFromQuery] private string? Note { get; set; }
 
-    private int Shown => OpenBook.Application.RecentDocuments.Clamp(Count);
+    private ListPage<Settlement> _settlementPage = ListPaging.None<Settlement>();
+
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -125,5 +123,6 @@
         _active = [.. carriers.Where(c => c.IsActive)];
         // Waiting ones first: they're what there is to do.
         _settlements = [.. (await SettlementService.ListAsync()).OrderBy(s => s.Status == SettlementStatus.Waiting ? 0 : 1)];
+        _settlementPage = ListPaging.Page(_settlements, PageNumber);
     }
 }

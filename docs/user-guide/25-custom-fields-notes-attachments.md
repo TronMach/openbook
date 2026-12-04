@@ -37,11 +37,19 @@ A field you no longer need is **switched off**, never deleted; values already re
 
 Records and documents show their fields in a panel near the bottom of the page, with **Save**. Product fields also show under each line's description on documents.
 
+While you enter an invoice, sales receipt, estimate, credit memo, sales order, bill or purchase order, the product fields marked for it show on each line as soon as you choose the product: under the description, or in a column of their own for fields set to print as a column. They start from the customer's price list when it gives the product a value (see below), else from the product's values; change one and that line keeps your value (clear it to leave it off). The product itself doesn't change. When you change a saved document, each line shows what it carries, and a new line starts from its product.
+
 When you create a document, values are copied in:
 
 1. from the document it came from (an invoice from a sales order or estimate, a bill from a purchase order);
 2. from the customer's or vendor's fields marked to be copied onto that document. If the document has a field of the same name, the value goes into it, so "Sales rep" on a customer fills "Sales rep" on the invoice and can be changed there;
 3. then document field defaults.
+
+Each line takes what you typed on it, then the customer's price list value, then its product's values.
+
+### Fields on a price list
+
+A per item price list can give its customers their own value of a product field shown on sales documents: "Case of 6" where the product says "Case of 12". On the list's page (**Sales → Pricing**, the list), those fields have a box on each line; leave one blank for the product's own value. A line can change only fields: choose **Keep price** as its change. The **Price list** report and the list's CSV file show them, one column per field, and an import reads them back. They're labels: a different pack size doesn't change quantities or stock. See [Pricing](13-pricing.md#per-item-price-lists).
 
 After that, the document's values are its own: changing the customer later doesn't change old invoices.
 

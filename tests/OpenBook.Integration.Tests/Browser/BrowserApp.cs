@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -107,8 +108,8 @@ public class BrowserApp : IAsyncLifetime
         TestFolder.Delete(_folder);
     }
 
-    /// <summary>A new browser context and page, not signed in.</summary>
-    public async Task<BrowserPage> OpenAsync()
+    /// <summary>A new browser context and page, not signed in. <paramref name="test"/> names what a failure leaves behind.</summary>
+    public async Task<BrowserPage> OpenAsync([CallerMemberName] string test = "")
     {
         var context = await _browser!.NewContextAsync(new BrowserNewContextOptions
         {
@@ -116,13 +117,13 @@ public class BrowserApp : IAsyncLifetime
             ViewportSize = new ViewportSize { Width = 1280, Height = 900 },
             Locale = "en-US",
         });
-        return new BrowserPage(context, await context.NewPageAsync());
+        return new BrowserPage(context, await context.NewPageAsync(), test);
     }
 
     /// <summary>A new page signed in as the owner, through the real sign-in form.</summary>
-    public async Task<BrowserPage> SignedInAsync()
+    public async Task<BrowserPage> SignedInAsync([CallerMemberName] string test = "")
     {
-        var page = await OpenAsync();
+        var page = await OpenAsync(test);
         // The first request of a run can wait on a cold app and a busy machine (two suites at once): longer than a click.
         await page.Page.GotoAsync("/login", new() { Timeout = 120_000 });
         await page.Page.Locator("#username").FillAsync(Username);
@@ -188,16 +189,20 @@ public sealed class DemoBrowserApp : BrowserApp
 
 /// <summary>
 /// A page with what went wrong on it: script errors, console errors and requests that failed or answered 4xx/5xx.
-/// <see cref="AssertCleanAsync"/> fails a test that left any.
+/// <see cref="AssertCleanAsync"/> fails a test that left any. A page closed before a clean check passed (a test that
+/// failed on the way) leaves a screenshot, its address, its text and its problems in <c>artifacts/browser-failures</c>,
+/// which CI keeps with the test results.
 /// </summary>
 public sealed class BrowserPage : IAsyncDisposable
 {
     private readonly List<string> _problems = [];
+    private readonly string _test;
 
-    public BrowserPage(IBrowserContext context, IPage page)
+    public BrowserPage(IBrowserContext context, IPage page, string test = "")
     {
         Context = context;
         Page = page;
+        _test = test;
         page.Console += (_, message) =>
         {
             if (message.Type == "error")
@@ -232,14 +237,56 @@ public sealed class BrowserPage : IAsyncDisposable
         }
     }
 
+    /// <summary>The test got to its end: nothing is kept when the page closes.</summary>
+    public bool Finished { get; set; }
+
     public Task AssertCleanAsync()
     {
         var problems = Problems;
+        Finished = problems.Count == 0;
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
         return Task.CompletedTask;
     }
 
-    public ValueTask DisposeAsync() => new(Context.CloseAsync());
+    public async ValueTask DisposeAsync()
+    {
+        if (!Finished)
+            await KeepEvidenceAsync();
+        await Context.CloseAsync();
+    }
+
+    /// <summary>What the page showed when its test stopped; never fails the test any further.</summary>
+    private async Task KeepEvidenceAsync()
+    {
+        try
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "OpenBook.slnx")))
+                dir = dir.Parent;
+            var name = $"{(_test.Length > 0 ? _test : "page")}-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}";
+            var folder = Path.Combine(dir?.FullName ?? Path.GetTempPath(), "artifacts", "browser-failures", LedgerDatabase.OnPostgres ? "postgres" : "sqlite", name);
+            Directory.CreateDirectory(folder);
+            var text = new System.Text.StringBuilder().AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"Address: {Page.Url}").AppendLine();
+            foreach (var problem in Problems)
+                text.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"Problem: {problem}");
+            try
+            {
+                text.AppendLine().AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"Focused: {await Page.EvaluateAsync<string>("() => { const e = document.activeElement; return e ? `${e.tagName} ${e.getAttribute('aria-label') ?? e.id ?? ''}` : 'nothing'; }")}");
+                text.AppendLine().AppendLine(await Page.Locator("body").AriaSnapshotAsync(new() { Timeout = 5000 }));
+            }
+            catch (PlaywrightException ex)
+            {
+                text.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"(no page text: {ex.Message})");
+            }
+
+            await File.WriteAllTextAsync(Path.Combine(folder, "page.txt"), text.ToString());
+            await Page.ScreenshotAsync(new() { Path = Path.Combine(folder, "page.png"), FullPage = true, Timeout = 5000 });
+        }
+        catch (Exception ex) when (ex is PlaywrightException or IOException or UnauthorizedAccessException or TimeoutException)
+        {
+            // Evidence is a help, not a test: a page already gone leaves what it could.
+        }
+    }
 
     private void Note(string problem)
     {

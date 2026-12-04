@@ -142,6 +142,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<AuditRequest> AuditRequests => Set<AuditRequest>();
     public DbSet<OpenBook.Domain.Capture.CaptureDevice> CaptureDevices => Set<OpenBook.Domain.Capture.CaptureDevice>();
     public DbSet<OpenBook.Domain.Capture.CaptureDraft> CaptureDrafts => Set<OpenBook.Domain.Capture.CaptureDraft>();
+    public DbSet<OpenBook.Domain.Drafts.DocumentDraft> DocumentDrafts => Set<OpenBook.Domain.Drafts.DocumentDraft>();
     public DbSet<CollectionSettings> CollectionSettings => Set<CollectionSettings>();
     public DbSet<CommissionSettings> CommissionSettings => Set<CommissionSettings>();
     public DbSet<CommissionRate> CommissionRates => Set<CommissionRate>();
@@ -193,6 +194,17 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<LineSegment> LineSegments => Set<LineSegment>();
     public DbSet<EntryTag> EntryTags => Set<EntryTag>();
 
+    /// <summary>Price list lines' custom field values (L20 E9) as JSON; empty text when there are none.</summary>
+    private static readonly ValueConverter<IReadOnlyDictionary<Guid, string>, string> FieldValuesJson = new(
+        values => values.Count == 0 ? string.Empty : System.Text.Json.JsonSerializer.Serialize(values, (System.Text.Json.JsonSerializerOptions?)null),
+        json => json.Length == 0 ? new Dictionary<Guid, string>()
+            : System.Text.Json.JsonSerializer.Deserialize<Dictionary<Guid, string>>(json, (System.Text.Json.JsonSerializerOptions?)null) ?? new Dictionary<Guid, string>());
+
+    private static readonly Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<IReadOnlyDictionary<Guid, string>> FieldValuesComparer = new(
+        (a, b) => a!.Count == b!.Count && a.All(p => b.ContainsKey(p.Key) && b[p.Key] == p.Value),
+        v => v.Aggregate(0, (h, p) => HashCode.Combine(h, p.Key, p.Value)),
+        v => new Dictionary<Guid, string>(v));
+
     /// <summary>Money columns are integer minor units, so SQL sums are exact on every provider.</summary>
     private static readonly ValueConverter<decimal, long> MinorUnits = new(amount => (long)(amount * 100m), minor => minor / 100m);
 
@@ -216,6 +228,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     [
         typeof(Invoice), typeof(CreditMemo), typeof(CustomerPayment), typeof(SalesReceipt), typeof(Estimate), typeof(SalesOrder), typeof(Retainer),
         typeof(PaymentLink), typeof(ScheduledEmail), typeof(RecurringInvoice), typeof(OnlineRefund), typeof(SavedCard), typeof(CardCharge),
+        typeof(OpenBook.Domain.Drafts.DocumentDraft),
         typeof(Bill), typeof(BillPayment), typeof(VendorCredit), typeof(VendorDeposit), typeof(ReceiptCapture), typeof(PurchaseOrder), typeof(RecurringBill), typeof(RecurringExpense),
         typeof(BankFeedItem), typeof(RecurringEntry), typeof(Reconciliation),
         typeof(Domain.Nonprofit.Donation), typeof(Domain.Nonprofit.Pledge), typeof(Domain.Nonprofit.Grant), typeof(Domain.Nonprofit.RecurringGift),
@@ -2255,12 +2268,18 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasIndex(l => l.Name).IsUnique();
             b.Property(l => l.Kind).HasConversion<string>().HasMaxLength(20);
             b.Property(l => l.Percent).HasColumnName("PercentTenThousandths").HasConversion(TenThousandths);
+            b.HasOne<PriceLevel>().WithMany().HasForeignKey(l => l.BasedOnId).OnDelete(DeleteBehavior.Restrict);
             b.OwnsMany(l => l.Items, i =>
             {
                 i.ToTable("PriceLevelItems");
                 i.WithOwner().HasForeignKey("PriceLevelId");
                 i.HasKey("PriceLevelId", nameof(PriceLevelItem.ItemId));
-                i.Property(x => x.Price).HasColumnName("PriceTenThousandths").HasConversion(TenThousandths);
+                // The column kept its name when lines learned to take a percent or amount off (L20 E8): Kind says which.
+                i.Property(x => x.Value).HasColumnName("PriceTenThousandths").HasConversion(TenThousandths);
+                i.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+                i.Ignore(x => x.Price);
+                // L20 E9: the line's item field values, as JSON (labels only; read back whole with the level).
+                i.Property(x => x.Fields).HasColumnName("FieldValues").HasConversion(FieldValuesJson, FieldValuesComparer).HasMaxLength(4000);
                 i.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             });
             b.Navigation(l => l.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
@@ -3335,6 +3354,25 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(d => d.Error).HasMaxLength(500);
             b.Property(d => d.ResultType).HasMaxLength(50);
             b.HasOne<OpenBook.Domain.Capture.CaptureDevice>().WithMany().HasForeignKey(d => d.DeviceId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Saved drafts of documents (L20 E6): not books, so no triggers; Versioned, since two pages may keep one at once.
+        modelBuilder.Entity<OpenBook.Domain.Drafts.DocumentDraft>(b =>
+        {
+            b.ToTable("DocumentDrafts");
+            b.HasKey(d => d.Id);
+            b.Property(d => d.Id).ValueGeneratedNever();
+            b.HasIndex(d => new { d.Owner, d.FormKey });
+            b.HasIndex(d => d.PartyId);
+            b.Property(d => d.FormKey).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxFormKey);
+            b.Property(d => d.Href).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxHref);
+            b.Property(d => d.Owner).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxName);
+            b.Property(d => d.StartedBy).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxName);
+            b.Property(d => d.ChangedBy).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxName);
+            b.Property(d => d.DiscardedBy).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxName);
+            b.Property(d => d.HolderName).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxName);
+            b.Property(d => d.Became).HasMaxLength(OpenBook.Domain.Drafts.DocumentDraft.MaxName);
+            b.Property(d => d.Total).HasColumnName("TotalMinor").HasConversion(NullableMinorUnits);
         });
 
         modelBuilder.Entity<AdjustingEntry>(b =>

@@ -75,20 +75,31 @@ public sealed class FormFlowTests(BrowserApp app)
         await using var page = await app.SignedInAsync();
         var p = page.Page;
         await p.GotoAsync("/settlements/new");
-        // A click before the circuit is up reaches only the page: a second line shows the server is listening.
+        // A click before the circuit is up reaches only the page: the account column showing says the server is listening.
+        var accounts = p.GetByLabel("Choose accounts for single lines");
+        var column = p.Locator("table.entry th", new() { HasTextString = "Account for this line only" });
         var deadline = DateTime.UtcNow.AddMilliseconds(Slow);
         while (true)
         {
-            await p.GetByRole(AriaRole.Button, new() { Name = "Add line" }).ClickAsync();
+            await accounts.SetCheckedAsync(false);
+            await accounts.SetCheckedAsync(true);
             try
             {
-                await Assertions.Expect(p.Locator("input[aria-label='Code']").Nth(1)).ToBeVisibleAsync(new() { Timeout = 1000 });
+                await Assertions.Expect(column).ToBeVisibleAsync(new() { Timeout = 1000 });
                 break;
             }
             catch (PlaywrightException) when (DateTime.UtcNow < deadline)
             {
             }
         }
+
+        // A line grid: typing on the line waiting at the end puts another under it, in the same part.
+        await p.Locator("input[aria-label='Code']").Nth(0).FillAsync("FU");
+        await p.Locator("input[aria-label='Code']").Nth(0).PressAsync("Tab");
+        await Assertions.Expect(p.Locator("input[aria-label='Code']")).ToHaveCountAsync(2, new() { Timeout = Slow });
+        await p.GetByRole(AriaRole.Button, new() { Name = "Remove line" }).ClickAsync();
+        await Assertions.Expect(p.Locator("input[aria-label='Code']")).ToHaveCountAsync(1, new() { Timeout = Slow });
+        await Assertions.Expect(p.GetByRole(AriaRole.Button, new() { Name = "Remove line" })).ToHaveCountAsync(0);
 
         await p.Locator("#carrier").SelectOptionAsync(new SelectOptionValue { Label = $"Lines {tag}" });
         await p.Locator("#number").FillAsync($"S-{tag}");
@@ -402,12 +413,12 @@ public sealed class FormFlowTests(BrowserApp app)
         var debit = p.Locator("input[aria-label='Debit']").First;
         await debit.FillAsync("42");
         await debit.PressAsync("Tab");
-        // Kept every two seconds while the page is connected.
-        await p.WaitForTimeoutAsync(3000);
+        // Kept on the server every five seconds while it changes (L20 E6).
+        await p.WaitForTimeoutAsync(6500);
 
-        // A dropped connection reloads the page empty; the tab still has the typing.
+        // A dropped connection reloads the page empty; a new form offers the person's latest draft of it.
         await p.ReloadAsync();
-        var bringBack = p.GetByRole(AriaRole.Button, new() { Name = "Bring it back" });
+        var bringBack = p.GetByRole(AriaRole.Button, new() { Name = "Continue it" });
         await Assertions.Expect(bringBack).ToBeVisibleAsync(new() { Timeout = Slow });
         await ClickUntilAsync(bringBack, p.Locator("input[aria-label='Debit']").First, new Regex("^42(\\.00)?$"));
         await Assertions.Expect(p.Locator("input[aria-label='Account']").First).ToHaveValueAsync($"Supplies {tag}");
@@ -474,6 +485,251 @@ public sealed class FormFlowTests(BrowserApp app)
         await Assertions.Expect(p.Locator(".alert.error")).ToContainTextAsync($"Invoice number {theirs.Number} is already used.", new() { Timeout = Slow });
         Assert.Equal(3, await Db(db => db.Invoices.CountAsync(i => i.CustomerId == customer)));
         await page.AssertCleanAsync();
+    }
+
+    [BrowserFact]
+    public async Task A_lines_tax_is_changed_from_its_items_setting_and_kept()
+    {
+        // L20 E2: the Tax box shows on every item line, even with no tax code chosen, and changes that line only.
+        var tag = Tag();
+        var income = await NewAccount($"Taxed sales {tag}", AccountType.Income);
+        var agency = await app.InScope(sp => sp.GetRequiredService<OpenBook.Application.SalesTax.SalesTaxService>().CreateAgencyAsync(new OpenBook.Application.SalesTax.TaxAgencyDetails($"Revenue {tag}")));
+        await app.InScope(sp => sp.GetRequiredService<OpenBook.Application.SalesTax.SalesTaxService>().CreateRateAsync(new OpenBook.Domain.SalesTax.TaxRateDetails($"State {tag}", agency.Id, 6m)));
+        var customer = await app.InScope(sp => sp.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails($"Untaxed Co {tag}")));
+        var item = await app.InScope(sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemDetails($"Widget {tag}", ItemType.Service, income.Id, 10m, Taxable: true)));
+
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync($"/sales/invoices/new?customer={customer.Id}&item={item.Id}");
+        var taxed = p.Locator("input[aria-label='Taxable']").First;
+        await Assertions.Expect(taxed).ToBeCheckedAsync(new() { Timeout = Slow });
+
+        // The first click may come before the circuit is up: until the line says it differs from its item.
+        var note = p.Locator(".tax-note").First;
+        var deadline = DateTime.UtcNow.AddMilliseconds(Slow);
+        while (true)
+        {
+            if (await taxed.IsCheckedAsync())
+                await taxed.ClickAsync();
+            try
+            {
+                await Assertions.Expect(note).ToHaveTextAsync("item: taxable", new() { Timeout = 1000 });
+                break;
+            }
+            catch (PlaywrightException) when (DateTime.UtcNow < deadline)
+            {
+                await taxed.CheckAsync();
+            }
+        }
+
+        await Assertions.Expect(p.Locator("input[aria-label='Tax every line']")).Not.ToBeCheckedAsync();
+        await p.GetByRole(AriaRole.Button, new() { Name = "Save invoice" }).ClickAsync();
+        await p.WaitForURLAsync(new Regex("/sales/invoices/[0-9a-f-]{36}$"), new() { Timeout = Slow });
+        var id = Guid.Parse(p.Url[^36..]);
+        var invoice = await Db(db => db.Invoices.AsNoTracking().SingleAsync(i => i.Id == id));
+        Assert.False(Assert.Single(invoice.Lines).Taxable);
+        Assert.True((await Db(db => db.Items.AsNoTracking().SingleAsync(i => i.Id == item.Id))).Taxable);
+        await page.AssertCleanAsync();
+    }
+
+    [BrowserFact]
+    public async Task An_invoice_is_entered_by_keyboard_alone()
+    {
+        // L20 E3: the line grid's keys, from the first line to the saved invoice.
+        var tag = Tag();
+        var income = await NewAccount($"Keyed sales {tag}", AccountType.Income);
+        var customer = await app.InScope(sp => sp.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails($"Keyboard Co {tag}")));
+        var apples = await app.InScope(sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemDetails($"Apples {tag}", ItemType.Service, income.Id, 2m)));
+        var pears = await app.InScope(sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemDetails($"Pears {tag}", ItemType.Service, income.Id, 5m)));
+
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync($"/sales/invoices/new?customer={customer.Id}");
+        var products = p.Locator("input[aria-label='Product or service']");
+        var quantities = p.Locator("input[aria-label='Quantity']");
+        var expect = new LocatorAssertionsToBeFocusedOptions { Timeout = Slow };
+
+        // Enter in the product picker chooses and goes on to the quantity; choosing on the last line adds a blank one.
+        await OpenPickerAsync(p, products.Nth(0));
+        await products.Nth(0).PressSequentiallyAsync($"apples {tag}");
+        await Assertions.Expect(p.Locator($"#{await products.Nth(0).GetAttributeAsync("aria-controls")} .search-option.active")).ToContainTextAsync($"Apples {tag}", new() { Timeout = Slow });
+        await p.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(quantities.Nth(0)).ToBeFocusedAsync(expect);
+        await Assertions.Expect(products).ToHaveCountAsync(2, new() { Timeout = Slow });
+        await p.Keyboard.TypeAsync("3");
+
+        // Down: the same column a line below. The arrows don't change the number.
+        await p.Keyboard.PressAsync("ArrowDown");
+        await Assertions.Expect(quantities.Nth(1)).ToBeFocusedAsync(expect);
+        await Assertions.Expect(quantities.Nth(0)).ToHaveValueAsync("3", new() { Timeout = Slow });
+
+        // Left from an empty box: the description, then the product picker, whose list stays closed.
+        await p.Keyboard.PressAsync("ArrowLeft");
+        await Assertions.Expect(p.Locator("input[aria-label='Description']").Nth(1)).ToBeFocusedAsync(expect);
+        await p.Keyboard.PressAsync("ArrowLeft");
+        await Assertions.Expect(products.Nth(1)).ToBeFocusedAsync(expect);
+        await Assertions.Expect(products.Nth(1)).ToHaveAttributeAsync("aria-expanded", "false");
+
+        // Typing opens the list.
+        await p.Keyboard.TypeAsync($"pears {tag}");
+        await Assertions.Expect(p.Locator($"#{await products.Nth(1).GetAttributeAsync("aria-controls")} .search-option.active")).ToContainTextAsync($"Pears {tag}", new() { Timeout = Slow });
+        await p.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(quantities.Nth(1)).ToBeFocusedAsync(expect);
+        await p.Keyboard.TypeAsync("2");
+
+        // Ctrl + D copies the line under it; Ctrl + Delete takes the copy away again.
+        await p.Keyboard.PressAsync("Control+d");
+        await Assertions.Expect(products).ToHaveCountAsync(4, new() { Timeout = Slow });
+        await Assertions.Expect(products.Nth(2)).ToHaveValueAsync($"Pears {tag}", new() { Timeout = Slow });
+        await Assertions.Expect(quantities.Nth(2)).ToBeFocusedAsync(expect);
+        await p.Keyboard.PressAsync("Control+Delete");
+        await Assertions.Expect(products).ToHaveCountAsync(3, new() { Timeout = Slow });
+        // The focus goes to the same box of the line now in the copy's place (the blank one).
+        await Assertions.Expect(quantities.Nth(2)).ToBeFocusedAsync(expect);
+
+        // Alt + Up moves the pears above the apples. Going to another box straight after a key keeps the focus there,
+        // however late the page redraws (failed on a slow CI runner when the redraw pulled it back, 2026-12-01).
+        await quantities.Nth(1).FocusAsync();
+        await p.Keyboard.PressAsync("Alt+ArrowUp");
+        await Assertions.Expect(products.Nth(0)).ToHaveValueAsync($"Pears {tag}", new() { Timeout = Slow });
+        await Assertions.Expect(quantities.Nth(0)).ToBeFocusedAsync(expect);
+
+        // Ctrl + Enter saves; the blank line isn't saved.
+        await p.Keyboard.PressAsync("Control+Enter");
+        await p.WaitForURLAsync(new Regex("/sales/invoices/[0-9a-f-]{36}$"), new() { Timeout = Slow });
+        var id = Guid.Parse(p.Url[^36..]);
+        var invoice = await Db(db => db.Invoices.AsNoTracking().SingleAsync(i => i.Id == id));
+        Assert.Equal([(pears.Id, 2m), (apples.Id, 3m)], invoice.Lines.OrderBy(l => l.LineNumber).Select(l => (l.ItemId!.Value, l.Quantity)));
+        Assert.Equal(16m, invoice.Total);
+        await page.AssertCleanAsync();
+    }
+
+    [BrowserFact]
+    public async Task An_items_fields_show_on_the_line_when_its_picked_and_typed_values_are_saved()
+    {
+        // L20 E4: item fields marked for invoices show as soon as the item is picked, under the description or in a
+        // column of their own, and what's typed on the line is what the invoice keeps. Invoices only, switched off after,
+        // since the company is shared.
+        var tag = Tag();
+        var fields = await app.InScope(async sp =>
+        {
+            var service = sp.GetRequiredService<OpenBook.Application.CustomFields.CustomFieldService>();
+            return (
+                Pack: await service.CreateAsync(OpenBook.Domain.CustomFields.CustomFieldTarget.Item, new OpenBook.Domain.CustomFields.CustomFieldDetails(
+                    $"Pack {tag}", OpenBook.Domain.CustomFields.CustomFieldType.Text, Documents: OpenBook.Domain.CustomFields.CustomFieldDocuments.Invoice)),
+                Shelf: await service.CreateAsync(OpenBook.Domain.CustomFields.CustomFieldTarget.Item, new OpenBook.Domain.CustomFields.CustomFieldDetails(
+                    $"Shelf {tag}", OpenBook.Domain.CustomFields.CustomFieldType.Text, Documents: OpenBook.Domain.CustomFields.CustomFieldDocuments.Invoice,
+                    Placement: OpenBook.Domain.CustomFields.CustomFieldPlacement.Column)));
+        });
+        try
+        {
+            var income = await NewAccount($"Packed sales {tag}", AccountType.Income);
+            var customer = await app.InScope(sp => sp.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails($"Packed Co {tag}")));
+            var item = await app.InScope(sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemDetails($"Crate {tag}", ItemType.Service, income.Id, 30m)));
+            await app.InScope(sp => sp.GetRequiredService<OpenBook.Application.CustomFields.CustomFieldService>().SaveAsync("item", item.Id,
+                new Dictionary<Guid, string?> { [fields.Pack.Id] = "Case of 12", [fields.Shelf.Id] = "A1" }));
+
+            await using var page = await app.SignedInAsync();
+            var p = page.Page;
+            await p.GotoAsync($"/sales/invoices/new?customer={customer.Id}");
+            await Assertions.Expect(p.Locator("table.entry th", new() { HasTextString = $"Shelf {tag}" })).ToBeVisibleAsync(new() { Timeout = Slow });
+            var pack = p.GetByLabel($"Pack {tag}");
+            var shelf = p.GetByLabel($"Shelf {tag}");
+            await Assertions.Expect(pack).ToHaveCountAsync(0);
+
+            await PickAsync(p, p.Locator("input[aria-label='Product or service']").First, $"crate {tag}", $"Crate {tag}");
+            await Assertions.Expect(pack).ToHaveValueAsync("Case of 12", new() { Timeout = Slow });
+            await Assertions.Expect(shelf.First).ToHaveValueAsync("A1", new() { Timeout = Slow });
+            await pack.FillAsync("Case of 6");
+            await pack.PressAsync("Tab");
+            await shelf.First.FillAsync("");
+            await shelf.First.PressAsync("Tab");
+
+            await p.GetByRole(AriaRole.Button, new() { Name = "Save invoice" }).ClickAsync();
+            await p.WaitForURLAsync(new Regex("/sales/invoices/[0-9a-f-]{36}$"), new() { Timeout = Slow });
+            var id = Guid.Parse(p.Url[^36..]);
+            var saved = await app.InScope(sp => sp.GetRequiredService<OpenBook.Application.CustomFields.CustomFieldService>().LineValuesAsync(id));
+            Assert.Equal(new Dictionary<Guid, string> { [fields.Pack.Id] = "Case of 6" }, Assert.Single(saved).Value);
+            await Assertions.Expect(p.Locator(".field-line", new() { HasTextString = $"Pack {tag}: Case of 6" })).ToBeVisibleAsync(new() { Timeout = Slow });
+            await page.AssertCleanAsync();
+        }
+        finally
+        {
+            await app.InScope(async sp =>
+            {
+                var service = sp.GetRequiredService<OpenBook.Application.CustomFields.CustomFieldService>();
+                await service.SetActiveAsync(fields.Pack.Id, false);
+                return await service.SetActiveAsync(fields.Shelf.Id, false);
+            });
+        }
+    }
+
+    [BrowserFact]
+    public async Task A_lines_item_is_changed_in_a_panel_from_the_invoice()
+    {
+        // L20 E5: Ctrl + E on a line opens its item in a panel; saving updates the item, reprices the automatic line and,
+        // with "Also update this line", copies the new description and field. Someone else's change since is refused.
+        var tag = Tag();
+        var pack = await app.InScope(sp => sp.GetRequiredService<OpenBook.Application.CustomFields.CustomFieldService>().CreateAsync(
+            OpenBook.Domain.CustomFields.CustomFieldTarget.Item, new OpenBook.Domain.CustomFields.CustomFieldDetails(
+                $"Box {tag}", OpenBook.Domain.CustomFields.CustomFieldType.Text, Documents: OpenBook.Domain.CustomFields.CustomFieldDocuments.Invoice)));
+        try
+        {
+            var income = await NewAccount($"Panel sales {tag}", AccountType.Income);
+            var customer = await app.InScope(sp => sp.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails($"Panel Co {tag}")));
+            var item = await app.InScope(sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemDetails($"Tray {tag}", ItemType.Service, income.Id, 10m, $"Tray {tag}")));
+            await app.InScope(sp => sp.GetRequiredService<OpenBook.Application.CustomFields.CustomFieldService>().SaveAsync("item", item.Id,
+                new Dictionary<Guid, string?> { [pack.Id] = "Box of 12" }));
+
+            await using var page = await app.SignedInAsync();
+            var p = page.Page;
+            await p.GotoAsync($"/sales/invoices/new?customer={customer.Id}");
+            await PickAsync(p, p.Locator("input[aria-label='Product or service']").First, $"tray {tag}", $"Tray {tag}");
+            var quantity = p.Locator("input[aria-label='Quantity']").First;
+            await Assertions.Expect(quantity).ToBeFocusedAsync(new() { Timeout = Slow });
+
+            // Ctrl + E opens the panel on the item, the name box focused.
+            await p.Keyboard.PressAsync("Control+e");
+            var panel = p.Locator(".item-panel");
+            await Assertions.Expect(panel.GetByLabel("Name")).ToBeFocusedAsync(new() { Timeout = Slow });
+            await Assertions.Expect(panel.GetByLabel($"Box {tag}")).ToHaveValueAsync("Box of 12");
+            await panel.GetByLabel("Sales price").FillAsync("12");
+            await panel.Locator("textarea").FillAsync($"Tray {tag}, stacking");
+            await panel.GetByLabel($"Box {tag}").FillAsync("Box of 6");
+            await panel.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await Assertions.Expect(panel).ToHaveCountAsync(0, new() { Timeout = Slow });
+            await Assertions.Expect(quantity).ToBeFocusedAsync(new() { Timeout = Slow });
+
+            // The automatic price followed the item; the line took the new description and field.
+            await Assertions.Expect(p.Locator("input[aria-label='Rate']").First).ToHaveValueAsync(new Regex(@"^12(\.00)?$"), new() { Timeout = Slow });
+            await Assertions.Expect(p.Locator("input[aria-label='Description']").First).ToHaveValueAsync($"Tray {tag}, stacking");
+            await Assertions.Expect(p.GetByLabel($"Box {tag}").First).ToHaveValueAsync("Box of 6");
+            var changed = await Db(db => db.Items.AsNoTracking().SingleAsync(i => i.Id == item.Id));
+            Assert.Equal((12m, $"Tray {tag}, stacking"), (changed.Rate, changed.Description));
+
+            // Opened again, then changed by someone else: saving is refused and the item keeps their change.
+            await p.Locator("button[data-line-action='edit-item']").First.ClickAsync();
+            await Assertions.Expect(panel.GetByLabel("Name")).ToBeFocusedAsync(new() { Timeout = Slow });
+            await app.InScope(sp => sp.GetRequiredService<ItemService>().UpdateAsync(item.Id, changed.Details() with { Rate = 15m }));
+            await panel.GetByLabel("Sales price").FillAsync("13");
+            await panel.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await Assertions.Expect(panel.Locator(".alert.error")).ToBeVisibleAsync(new() { Timeout = Slow });
+            await panel.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
+            Assert.Equal(15m, (await Db(db => db.Items.AsNoTracking().SingleAsync(i => i.Id == item.Id))).Rate);
+
+            await p.GetByRole(AriaRole.Button, new() { Name = "Save invoice" }).ClickAsync();
+            await p.WaitForURLAsync(new Regex("/sales/invoices/[0-9a-f-]{36}$"), new() { Timeout = Slow });
+            var id = Guid.Parse(p.Url[^36..]);
+            var line = Assert.Single((await Db(db => db.Invoices.AsNoTracking().SingleAsync(i => i.Id == id))).Lines);
+            Assert.Equal($"Tray {tag}, stacking", line.Description);
+            var saved = await app.InScope(sp => sp.GetRequiredService<OpenBook.Application.CustomFields.CustomFieldService>().LineValuesAsync(id));
+            Assert.Equal("Box of 6", Assert.Single(saved).Value[pack.Id]);
+            await page.AssertCleanAsync();
+        }
+        finally
+        {
+            await app.InScope(sp => sp.GetRequiredService<OpenBook.Application.CustomFields.CustomFieldService>().SetActiveAsync(pack.Id, false));
+        }
     }
 
     /// <summary>Types into a box until the button it unlocks is enabled: the first typing may come before the circuit is up.</summary>

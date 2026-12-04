@@ -55,7 +55,7 @@
             {
                 <div class="alert notice" role="status">@_creditWarning</div>
             }
-            <SalesLinesEditor Classes="_segments.ClassColumn" Lines="_lines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnChange="StateHasChanged" CustomerId="_customerId" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" />
+            <SalesLinesEditor Document="OpenBook.Domain.CustomFields.CustomFieldDocuments.Estimate" Classes="_segments.ClassColumn" Lines="_lines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnItemChanged="i => _items = SalesLineModel.WithChanged(_items, i)" OnChange="StateHasChanged" CustomerId="_customerId" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" />
 
             <MoreOptions HasContent="@(_segments.Locations.Count > 0)" Open="@(_locationId is not null)">
                 <LocationField Options="_segments" @bind-Value="_locationId" />
@@ -212,7 +212,13 @@
             _date = estimate.Date;
             _expirationDate = estimate.ExpirationDate;
             _memo = estimate.Memo;
-            _lines = SalesLine.Drafts(estimate.Lines).Select(SalesLineModel.From).ToList();
+            var savedFields = await LineFieldValues.LoadAsync(Ops, estimate.Id);
+            _lines = SalesLine.Drafts(estimate.Lines).Select((d, i) =>
+            {
+                var model = SalesLineModel.From(d);
+                model.Fields = LineFieldValues.Saved(savedFields, i + 1, d.ItemId);
+                return model;
+            }).ToList();
             _locationId = estimate.LocationId;
             _taxCodeId = estimate.TaxCodeId;
             _taxCodes = await LoadTaxCodesAsync();
@@ -235,7 +241,7 @@
                 ? await Ops.ChangeAsync<Estimate, EstimateService, Estimate>(id, _version, s => s.UpdateAsync(id, command))
                 : await SuggestedNumber.SaveAsync(_number, _suggestedNumber, number => Ops.RunAsync<EstimateService, Estimate>(s => s.CreateAsync(command with { Number = number })));
             if (_draft is not null)
-                await _draft.ClearAsync();
+                await _draft.ClearAsync($"estimate {estimate.Number}");
             Navigation.NavigateTo($"/sales/estimates/{estimate.Id}");
         }
         catch (DomainException ex)

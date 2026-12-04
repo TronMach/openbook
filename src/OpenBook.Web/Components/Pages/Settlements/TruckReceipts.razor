@@ -30,7 +30,9 @@
         <a href="@QuarterLink(0)">@L["This quarter"]</a>
     </form>
 
-    @if (_receipts.Count == 0)
+    <ListSearchForm Value="@_q" Placeholder="@L["Kind, place, class or amount"]" />
+
+    @if (_receipts.Count == 0 && _q is null)
     {
         <div class="card">
             <p>@L["No receipts in this period."]</p>
@@ -48,7 +50,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var r in _receipts)
+                    @foreach (var r in _receiptsPage.Rows)
                     {
                         <tr class="@(r.IsVoided ? "muted" : null)">
                             <td><a href="/settlements/receipts/@r.Receipt.Id">@Labels.Date(r.Date)</a></td>
@@ -71,6 +73,7 @@
                 </tfoot>
             </table>
         </div>
+        <Pager Total="_receiptsPage.Total" Page="_receiptsPage.Number" />
     }
 
     @if (_fuel.Count > 0)
@@ -107,6 +110,12 @@
 </div>
 
 @code {
+    private ListPage<TruckReceiptView> _receiptsPage = ListPaging.None<TruckReceiptView>();
+    private string? _q;
+
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
     private IReadOnlyList<TruckReceiptView> _receipts = [];
     private IReadOnlyList<FuelByJurisdiction> _fuel = [];
     private Dictionary<Guid, string> _classes = [];
@@ -126,6 +135,8 @@
         _receipts = await Receipts.ListAsync(_from, _to);
         _fuel = await Receipts.FuelByJurisdictionAsync(_from, _to);
         _classes = (await Segments.ListAsync(OpenBook.Domain.Segments.SegmentKind.Class)).ToDictionary(c => c.Segment.Id, c => c.FullName);
+        _q = ListPaging.Query(Query);
+        _receiptsPage = ListPaging.Page(_receipts.Where(r => ListPaging.Matches(_q, L[TruckReceiptKinds.Label(r.Receipt.Kind)].Value, Where(r), r.ClassId is { } c ? _classes.GetValueOrDefault(c) : null, Labels.Amount(r.Amount))).ToList(), PageNumber);
     }
 
     private static string Where(TruckReceiptView r)

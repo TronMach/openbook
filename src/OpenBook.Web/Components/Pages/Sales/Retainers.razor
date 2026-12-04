@@ -15,7 +15,9 @@
         apply it to their invoices or refund it.
     </p>
 
-    @if (_retainers.Count == 0)
+    <ListSearchForm Value="@_q" Placeholder="@L["Customer, reference or amount"]" />
+
+    @if (_retainers.Count == 0 && _q is null)
     {
         <div class="card"><p>No retainers yet.</p></div>
     }
@@ -28,7 +30,7 @@
             <table class="data">
                 <thead><tr><th>Date</th><th>Customer</th><th>Reference</th><th class="num">Received</th><th class="num">Applied</th><th class="num">Refunded</th><th class="num">Left</th></tr></thead>
                 <tbody>
-                    @foreach (var r in _retainers)
+                    @foreach (var r in _retainersPage.Rows)
                     {
                         <tr class="@(r.Status == DocumentStatus.Voided ? "inactive" : null)">
                             <td><a href="/sales/retainers/@r.Id">@Labels.Date(r.Date)</a></td>
@@ -43,10 +45,17 @@
                 </tbody>
             </table>
         </div>
+        <Pager Total="_retainersPage.Total" Page="_retainersPage.Number" />
     }
 </div>
 
 @code {
+    private ListPage<Retainer> _retainersPage = ListPaging.None<Retainer>();
+    private string? _q;
+
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
     private IReadOnlyList<Retainer> _retainers = [];
     private IReadOnlyDictionary<Guid, string> _names = new Dictionary<Guid, string>();
 
@@ -54,5 +63,7 @@
     {
         _retainers = await RetainerService.ListAsync();
         _names = await CustomerService.FullNamesAsync();
+        _q = ListPaging.Query(Query);
+        _retainersPage = ListPaging.Page(_retainers.Where(r => ListPaging.Matches(_q, _names.GetValueOrDefault(r.CustomerId), r.Reference, Labels.Amount(r.Amount))).ToList(), PageNumber);
     }
 }

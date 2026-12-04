@@ -126,7 +126,7 @@ internal static class BankingApi
             (await s.ListAccountsAsync(ct)).Select(BankAccountResponse.From));
 
         banking.MapGet("/accounts/{id:guid}/register", async (Guid id, int? take, BankingService s, CancellationToken ct) =>
-            (await s.GetRegisterAsync(id, take ?? 500, ct)).Lines.Select(l => new RegisterLineResponse(
+            (await s.GetRegisterAsync(id, take ?? 500, ct: ct)).Lines.Select(l => new RegisterLineResponse(
                 l.Line.JournalLineId, l.Line.JournalEntryId, l.Line.EntryNumber, l.Line.Date, l.Document?.Id, l.Document?.Payee,
                 l.Document?.Reference, l.Document?.Memo ?? l.Line.EntryMemo, l.NaturalAmount, l.Balance, l.Clearing, l.OtherAccountIds)));
 

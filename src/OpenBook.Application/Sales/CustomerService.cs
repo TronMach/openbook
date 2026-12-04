@@ -169,6 +169,34 @@ public sealed class CustomerService(ISalesStore store, ISalesTaxStore taxes, IPr
         return customer;
     }
 
+    /// <summary>
+    /// "Customers on this list" (L20 E8): puts <paramref name="add"/> on the price level and takes <paramref name="remove"/>
+    /// (those on it) back to list prices, each audited as a change to the customer, in one save. Returns how many changed.
+    /// </summary>
+    public async Task<int> SetPriceLevelAsync(Guid levelId, IReadOnlyCollection<Guid> add, IReadOnlyCollection<Guid> remove, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(add);
+        ArgumentNullException.ThrowIfNull(remove);
+        var level = await pricing.GetLevelAsync(levelId, ct) ?? throw new EntityNotFoundException("price_level", levelId);
+        if (add.Count > 0 && !level.IsActive)
+            throw new DomainException("pricing.level_inactive", $"Price level '{level.Name}' is inactive.");
+        var changed = 0;
+        foreach (var (id, target) in add.Distinct().Select(id => (id, (Guid?)levelId)).Concat(remove.Distinct().Except(add).Select(id => (id, (Guid?)null))))
+        {
+            var customer = await store.GetCustomerAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+            if (customer.PriceLevelId == target || (target is null && customer.PriceLevelId != levelId))
+                continue;
+            var before = Snapshot(customer);
+            customer.SetPriceLevel(target);
+            store.Add(Audit(AuditAction.Updated, customer, before));
+            changed++;
+        }
+
+        if (changed > 0)
+            await store.SaveChangesAsync(ct);
+        return changed;
+    }
+
     internal AuditRecord Audit(AuditAction action, Customer c, string? before) =>
         AuditRecord.Create(clock.UtcNow, user.Actor, action, EntityType, c.Id, before, Snapshot(c));
 

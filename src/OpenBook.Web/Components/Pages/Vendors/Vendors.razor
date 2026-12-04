@@ -13,7 +13,20 @@
         <ActionLink Class="button" Href="/vendors/new">New vendor</ActionLink>
     </div>
 
-    @if (_vendors.Count == 0)
+    <form method="get" action="/vendors" class="toolbar" role="search" aria-label="@L["Find vendors"]">
+        <ListSearch Value="@_q" Id="vendors-q" Placeholder="@L["Name, email or phone"]" />
+        @if (ShowInactive)
+        {
+            <input type="hidden" name="showInactive" value="true" />
+        }
+        <button type="submit" class="secondary">@L["Search"]</button>
+    </form>
+
+    @if (_vendors.Count == 0 && _q is not null)
+    {
+        <div class="card"><p>@L["Nothing matches \"{0}\".", _q] <a href="@(ShowInactive ? "/vendors?showInactive=true" : "/vendors")">@L["Clear the search"]</a></p></div>
+    }
+    else if (_vendors.Count == 0)
     {
         <div class="card"><p>No vendors yet. <ActionLink Href="/vendors/new">Add one</ActionLink> or <ActionLink Href="/vendors/import">import a list</ActionLink>.</p></div>
     }
@@ -29,7 +42,7 @@
                     <tr><th>Vendor</th>@foreach (var column in _fields.Columns) { <th>@column.Name</th> }<th>Email</th><th>Phone</th><th>Terms</th><th class="num">Open bills</th><th class="num">Overdue</th><th class="num">Balance</th></tr>
                 </thead>
                 <tbody>
-                    @foreach (var s in _vendors)
+                    @foreach (var s in _page.Rows)
                     {
                         <tr class="@(s.Vendor.IsActive ? null : "inactive")">
                             <td>
@@ -51,18 +64,30 @@
                 </tbody>
             </table>
         </div>
+        <Pager Total="_page.Total" Page="_page.Number" />
     }
 </div>
 
 @code {
     private IReadOnlyList<VendorSummary> _vendors = [];
+    private ListPage<VendorSummary> _page = ListPaging.None<VendorSummary>();
+    private string? _q;
+
+    [SupplyParameterFromQuery(Name = "q")]
+    private string? Query { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    private int? PageNumber { get; set; }
 
     [SupplyParameterFromQuery]
     private bool ShowInactive { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
-        _vendors = await VendorService.ListAsync(CompanyTime.Today, ShowInactive);
+        _q = ListPaging.Query(Query);
+        _vendors = (await VendorService.ListAsync(CompanyTime.Today, ShowInactive))
+            .Where(s => ListPaging.Matches(_q, s.Vendor.DisplayName, s.Vendor.Email, s.Vendor.Phone)).ToList();
+        _page = ListPaging.Page(_vendors, PageNumber);
         _fields = await FieldService.ListColumnsAsync(OpenBook.Domain.CustomFields.CustomFieldTarget.Vendor);
     }
 

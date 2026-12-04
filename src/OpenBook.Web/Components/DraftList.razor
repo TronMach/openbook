@@ -1,0 +1,122 @@
+@using OpenBook.Domain.Drafts
+@* A table of saved drafts (L20 E6) with Continue and Discard: the Drafts page and the Unfinished tabs on Sales and
+   Purchases. Someone else's draft says whose it is and its Discard asks naming them; admins can give one away. *@
+@if (Drafts.Count == 0)
+{
+    <div class="card"><p>@(Empty ?? L["No unfinished documents. A new invoice, bill or other document you leave before saving is kept here."])</p></div>
+}
+else
+{
+    var page = ListPaging.Page(Drafts, PageNumber);
+    <div class="table-wrap">
+        <table class="data">
+            <thead>
+                <tr>
+                    <th>@L["Document"]</th>
+                    <th>@L["For"]</th>
+                    @if (ShowOwner)
+                    {
+                        <th>@L["Started by"]</th>
+                    }
+                    <th class="num">@L["Lines"]</th>
+                    <th class="num">@L["Amount"]</th>
+                    <th>@L["Last changed"]</th>
+                    <th><span class="visually-hidden">@L["Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var d in page.Rows)
+                {
+                    var mine = string.Equals(d.Owner, Me, StringComparison.Ordinal);
+                    var label = L[DraftForms.Of(d.FormKey).Label].Value;
+                    <tr>
+                        <td>
+                            @label
+                            @if (d.IsSaved)
+                            {
+                                <span class="badge">@L["Saved"]</span>
+                            }
+                            @if (Now - d.ChangedAt > DocumentDraft.Old)
+                            {
+                                <span class="badge warn" title="@L["Untouched for more than 30 days. It stays until someone discards it."]">@L["Old"]</span>
+                            }
+                            @if (d.IsHeldByOther(Guid.Empty, Now))
+                            {
+                                <span class="muted"> · @L["open now by {0}", d.HolderName ?? ""]</span>
+                            }
+                        </td>
+                        <td>@(d.PartyId is { } party ? Names.GetValueOrDefault(party) : "")</td>
+                        @if (ShowOwner)
+                        {
+                            <td>@d.Owner@(d.StartedBy != d.Owner ? $" ({L["started by {0}", d.StartedBy]})" : "")</td>
+                        }
+                        <td class="num">@(d.LineCount == 0 ? "" : d.LineCount.ToString("N0"))</td>
+                        <td class="num">@(d.Total is { } total ? Labels.Amount(total) : "")</td>
+                        <td>@d.ChangedAt.InCompanyTime().ToString("g")</td>
+                        <td class="actions-cell">
+                            <ActionLink Class="button secondary small" Href="@ContinueHref(d)">@L["Continue"]</ActionLink>
+                            <PostForm Action="/drafts/discard" class="inline">
+                                <AntiforgeryToken />
+                                <input type="hidden" name="id" value="@d.Id" />
+                                <input type="hidden" name="back" value="@Back" />
+                                <button type="submit" class="link danger" aria-label="@L["Discard the {0} draft", label]"
+                                        data-confirm="@(mine ? L["Discard this {0} draft? You can bring it back within 7 days.", label] : L["Discard {0}'s {1} draft? They can bring it back within 7 days.", d.Owner, label])">@L["Discard"]</button>
+                            </PostForm>
+                            @if (Users.Count > 0)
+                            {
+                                <PostForm Action="/drafts/give" class="inline">
+                                    <AntiforgeryToken />
+                                    <input type="hidden" name="id" value="@d.Id" />
+                                    <input type="hidden" name="back" value="@Back" />
+                                    <label class="visually-hidden" for="give-@d.Id">@L["Give the {0} draft to", label]</label>
+                                    <select id="give-@d.Id" name="to">
+                                        @foreach (var user in Users.Where(u => u != d.Owner))
+                                        {
+                                            <option value="@user">@user</option>
+                                        }
+                                    </select>
+                                    <button type="submit" class="secondary small">@L["Give"]</button>
+                                </PostForm>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <Pager Total="page.Total" Page="page.Number" />
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<DocumentDraft> Drafts { get; set; } = [];
+
+    /// <summary>Customer and vendor names by id.</summary>
+    [Parameter]
+    public IReadOnlyDictionary<Guid, string> Names { get; set; } = new Dictionary<Guid, string>();
+
+    /// <summary>The person looking (their own drafts discard without naming them).</summary>
+    [Parameter, EditorRequired]
+    public string Me { get; set; } = "";
+
+    [Parameter]
+    public bool ShowOwner { get; set; }
+
+    /// <summary>People a draft can be given to; empty for anyone who can't give drafts away.</summary>
+    [Parameter]
+    public IReadOnlyList<string> Users { get; set; } = [];
+
+    /// <summary>Where Discard and Give come back to.</summary>
+    [Parameter, EditorRequired]
+    public string Back { get; set; } = "/drafts";
+
+    [Parameter]
+    public int? PageNumber { get; set; }
+
+    [Parameter]
+    public string? Empty { get; set; }
+
+    private DateTimeOffset Now { get; } = DateTimeOffset.UtcNow;
+
+    private static string ContinueHref(DocumentDraft d) => $"{d.Href}{(d.Href.Contains('?') ? '&' : '?')}draft={d.Id}";
+}

@@ -13,7 +13,9 @@
     </div>
     <p class="muted">Promises to give. A pledge is income when it's made (accrual basis) and is paid by gifts that name it.</p>
 
-    @if (_pledges.Count == 0)
+    <ListSearchForm Value="@_q" Placeholder="@L["Number, donor or amount"]" />
+
+    @if (_pledges.Count == 0 && _q is null)
     {
         <div class="card"><p>No pledges yet.</p></div>
     }
@@ -22,7 +24,7 @@
         <table class="data">
             <thead><tr><th>No.</th><th>Date</th><th>Donor</th><th>Due</th><th class="num">Promised</th><th class="num">Paid</th><th class="num">Left</th></tr></thead>
             <tbody>
-                @foreach (var p in _pledges)
+                @foreach (var p in _pledgesPage.Rows)
                 {
                     <tr class="@(p.Pledge.Status == DocumentStatus.Voided ? "muted" : "")">
                         <td><a href="/nonprofit/pledges/@p.Pledge.Id">@p.Pledge.Number</a></td>
@@ -37,11 +39,23 @@
             </tbody>
             <tfoot><tr><td colspan="6">Still to come</td><td class="num">@Labels.Amount(_pledges.Sum(p => p.Balance))</td></tr></tfoot>
         </table>
+        <Pager Total="_pledgesPage.Total" Page="_pledgesPage.Number" />
     }
 </div>
 
 @code {
+    private ListPage<PledgeBalance> _pledgesPage = ListPaging.None<PledgeBalance>();
+    private string? _q;
+
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
     private IReadOnlyList<PledgeBalance> _pledges = [];
 
-    protected override async Task OnInitializedAsync() => _pledges = await GiftService.ListPledgesAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        _pledges = await GiftService.ListPledgesAsync();
+        _q = ListPaging.Query(Query);
+        _pledgesPage = ListPaging.Page(_pledges.Where(p => ListPaging.Matches(_q, p.Pledge.Number.ToString(), p.Donor, Labels.Amount(p.Pledge.Amount))).ToList(), PageNumber);
+    }
 }

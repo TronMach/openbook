@@ -138,14 +138,15 @@ public sealed class BankingService(
     }
 
     /// <param name="take">Newest lines to return; balances are still computed over the whole history.</param>
-    public async Task<AccountRegister> GetRegisterAsync(Guid accountId, int take = 500, CancellationToken ct = default)
+    /// <param name="skip">Newest lines to pass over first (a later page of the register).</param>
+    public async Task<AccountRegister> GetRegisterAsync(Guid accountId, int take = 500, int skip = 0, CancellationToken ct = default)
     {
         var chart = await accounts.GetChartAsync(ct);
         var account = chart.Get(accountId);
         var lines = await bank.GetAccountLinesAsync(accountId, ct);
         var counterparts = await bank.GetCounterpartAccountsAsync(accountId, ct);
         // Only the lines shown need their documents; the balances run over all of them.
-        var documents = await bank.GetTransactionsAsync(lines.TakeLast(take).Where(l => l.SourceId is not null).Select(l => l.SourceId!.Value).Distinct().ToList(), ct);
+        var documents = await bank.GetTransactionsAsync(lines.SkipLast(skip).TakeLast(take).Where(l => l.SourceId is not null).Select(l => l.SourceId!.Value).Distinct().ToList(), ct);
         var reconciliations = await bank.ListReconciliationsAsync(accountId, ct);
         var reconciled = reconciliations.Where(r => r.Status == ReconciliationStatus.Completed).SelectMany(r => r.ClearedLineIds).ToHashSet();
         var cleared = reconciliations.Where(r => r.Status == ReconciliationStatus.InProgress).SelectMany(r => r.ClearedLineIds).ToHashSet();
@@ -168,7 +169,7 @@ public sealed class BankingService(
         }
 
         register.Reverse();
-        return new AccountRegister(account, chart.FullName(accountId), balance, register.Take(take).ToList(), register.Count);
+        return new AccountRegister(account, chart.FullName(accountId), balance, register.Skip(skip).Take(take).ToList(), register.Count);
     }
 
     public Task<BankTransaction?> GetAsync(Guid id, CancellationToken ct = default) => bank.GetTransactionAsync(id, ct);

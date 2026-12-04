@@ -180,6 +180,24 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
         return item;
     }
 
+    /// <summary>
+    /// The few details the item panel on a document changes (L20 E5): name, description, sales price, taxable, income
+    /// account, category and whether it's active. Everything else stays as it is; the same checks as the item page.
+    /// </summary>
+    public async Task<Item> QuickChangeAsync(Guid id, ItemQuickChange change, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        var item = await GetAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        var details = item.Details() with
+        {
+            Name = change.Name, Description = change.Description, Rate = change.Rate, Taxable = change.Taxable,
+            IncomeAccountId = change.IncomeAccountId, Category = change.Category ?? "",
+        };
+        if (details != item.Details())
+            item = await UpdateAsync(id, details, ct);
+        return item.IsActive == change.Active ? item : await SetActiveAsync(id, change.Active, ct);
+    }
+
     public const string RetainageItemName = "Retainage";
 
     /// <summary>

@@ -31,7 +31,8 @@
         </div>
     }
 
-    <form method="get" action="/items" class="toolbar">
+    <form method="get" action="/items" class="toolbar" role="search" aria-label="@L["Find products and services"]">
+        <ListSearch Value="@_q" Id="items-q" Placeholder="@L["Name, barcode, description or category"]" />
         <div class="field">
             <label for="type-filter">@L["Type"]</label>
             <select id="type-filter" name="type">
@@ -48,7 +49,11 @@
 
     @if (_items.Count == 0)
     {
-        @if (_type is null)
+        @if (_q is not null)
+        {
+            <div class="card"><p>@L["Nothing matches \"{0}\".", _q] <a href="@ClearSearch()">@L["Clear the search"]</a></p></div>
+        }
+        else if (_type is null)
         {
             <div class="card"><p>Nothing yet. <ActionLink Href="/items/new">Add a product or service</ActionLink> or <ActionLink Href="/items/import">import a list</ActionLink>.</p></div>
         }
@@ -64,14 +69,22 @@
             <input type="hidden" name="_handler" value="batch" />
             <input type="hidden" name="Input.Back" value="@_back" />
             <div class="actions selection-bar">
-                <span class="muted">@L["Ticked:"] <strong data-checked-count>0</strong> @L["of {0}", _items.Count]</span>
+                <span class="muted">@L["Ticked:"] <strong data-checked-count>0</strong> @L["of {0}", _page.Count]</span>
                 <button type="submit" class="secondary" data-needs-checked>@L["Change ticked items…"]</button>
+                @if (_items.Count > _page.Count)
+                {
+                    @* Every row the search and filters match, not only this page: the batch change finds them again. *@
+                    <input type="hidden" name="Input.MatchType" value="@_type" />
+                    <input type="hidden" name="Input.MatchQuery" value="@_q" />
+                    <input type="hidden" name="Input.MatchInactive" value="@(ShowInactive ? "true" : "")" />
+                    <button type="submit" class="link" name="Input.All" value="true" data-tick-all>@L["Tick all {0} that match", _items.Count.ToString("N0")]</button>
+                }
             </div>
             <div class="table-wrap">
                 <table class="data">
                     <thead><tr><th class="select-col"><input type="checkbox" data-check-all aria-label="@L["Tick every item shown"]" /></th><th>Name</th>@foreach (var column in _fields.Columns) { <th>@column.Name</th> }<th>Type</th><th>Description</th><th class="num">Price</th><th class="num">On hand</th><th>Income account</th></tr></thead>
                     <tbody>
-                        @foreach (var item in _items)
+                        @foreach (var item in _page.Rows)
                         {
                             <tr class="@(item.IsActive ? null : "inactive")">
                                 <td class="select-col"><input type="checkbox" name="Input.Ids" value="@item.Id" aria-label="@L["Tick {0}", item.Name]" /></td>
@@ -103,6 +116,7 @@
                 </table>
             </div>
         </PostForm>
+        <Pager Total="_page.Total" Page="_page.Number" />
     }
 </div>
 
@@ -110,8 +124,17 @@
     private IReadOnlyList<Item> _items = [];
     private ChartOfAccounts _chart = new([]);
     private Dictionary<Guid, OpenBook.Application.Inventory.StockLevel> _stock = [];
+    private ListPage<Item> _page = ListPaging.None<Item>();
     private ItemType? _type;
+    private string? _q;
     private string _back = "/items";
+
+    /// <summary>Searches every item (name, barcode, description, category) before the list is cut to a page.</summary>
+    [SupplyParameterFromQuery(Name = "q")]
+    private string? Query { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    private int? PageNumber { get; set; }
 
     [SupplyParameterFromQuery]
     private bool ShowInactive { get; set; }
@@ -132,17 +155,26 @@
     protected override async Task OnInitializedAsync()
     {
         _type = Enum.TryParse<ItemType>(Type, ignoreCase: true, out var type) && Enum.IsDefined(type) ? type : null;
+        _q = ListPaging.Query(Query);
         var query = new List<string>();
+        if (_q is not null)
+            query.Add("q=" + Uri.EscapeDataString(_q));
         if (_type is not null)
             query.Add($"type={_type}");
         if (ShowInactive)
             query.Add("showInactive=true");
-        _back = query.Count == 0 ? "/items" : "/items?" + string.Join('&', query);
         _chart = await AccountService.GetChartAsync();
-        _items = (await ItemService.ListAsync(ShowInactive)).Where(i => _type is null || i.Type == _type).ToList();
+        _items = ItemListFilter.Apply(await ItemService.ListAsync(ShowInactive), _type, _q);
+        _page = ListPaging.Page(_items, PageNumber);
+        if (_page.Number > 1)
+            query.Add($"page={_page.Number}");
+        _back = query.Count == 0 ? "/items" : "/items?" + string.Join('&', query);
         _stock = (await Inventory.StockAsync()).ToDictionary(s => s.Item.Id);
         _fields = await FieldService.ListColumnsAsync(OpenBook.Domain.CustomFields.CustomFieldTarget.Item);
     }
+
+    private string ClearSearch() => _type is null && !ShowInactive ? "/items"
+        : "/items?" + string.Join('&', new[] { _type is null ? null : $"type={_type}", ShowInactive ? "showInactive=true" : null }.OfType<string>());
 
     private (IReadOnlyList<OpenBook.Domain.CustomFields.CustomField> Columns, IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, string>> Values) _fields =
         ([], new Dictionary<Guid, IReadOnlyDictionary<Guid, string>>());

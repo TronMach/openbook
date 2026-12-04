@@ -24,8 +24,8 @@ public enum MenuStyle
 
 /// <summary>
 /// A person's own choices of how the screens look, one row per user (not audited, like dashboard panels): their view
-/// (null = the company's default), the full view's menu style, and whether
-/// the menus show each area's picture beside its name.
+/// (null = the company's default), the full view's menu style, whether
+/// the menus show each area's picture beside its name, and whether the home page shows the keyboard card.
 /// </summary>
 public sealed class ViewPreference
 {
@@ -43,6 +43,9 @@ public sealed class ViewPreference
 
     /// <summary>True when they'd rather the menus showed only names, without each area's picture.</summary>
     public bool HideIcons { get; private set; }
+
+    /// <summary>True when they've put away the home page's "Work faster with the keyboard" card.</summary>
+    public bool HideShortcutsCard { get; private set; }
 
     public static ViewPreference Create(string username) => new()
     {
@@ -63,4 +66,6 @@ public sealed class ViewPreference
         Menu = Enum.IsDefined(menu) ? menu : throw new DomainException("view.menu_invalid", $"Unknown menu style {menu}.");
 
     public void ShowIcons(bool show) => HideIcons = !show;
+
+    public void ShowShortcutsCard(bool show) => HideShortcutsCard = !show;
 }

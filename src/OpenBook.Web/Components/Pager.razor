@@ -1,0 +1,101 @@
+@* Under a list drawn 100 rows at a time (ListPaging): "1–100 of 2,340", Previous / Next and page numbers. Each link is
+   the page's own address with page= changed, so every filter and the search stay. *@
+@inject NavigationManager Navigation
+
+@if (Total == 0 && Searched is { } searched)
+{
+    <p class="muted" role="status">@L["Nothing matches \"{0}\".", searched]</p>
+}
+else if (Total > 0)
+{
+    var first = (Page - 1) * ListPaging.PageSize + 1;
+    var last = Math.Min(Total, Page * ListPaging.PageSize);
+    <nav class="pager" aria-label="@(Label ?? L["Pages"])">
+        <span class="muted" data-pager-range>@L["{0}–{1} of {2}", first.ToString("N0"), last.ToString("N0"), Total.ToString("N0")]</span>
+        @if (Pages > 1)
+        {
+            <span class="pager-links">
+                @if (Page > 1)
+                {
+                    <a href="@Link(Page - 1)" rel="prev">@(Previous ?? L["Previous"])</a>
+                }
+                @foreach (var number in Numbers())
+                {
+                    if (number == 0)
+                    {
+                        <span class="muted" aria-hidden="true">…</span>
+                    }
+                    else if (number == Page)
+                    {
+                        <span class="current" aria-current="page">@number.ToString("N0")</span>
+                    }
+                    else
+                    {
+                        <a href="@Link(number)" aria-label="@L["Page {0}", number.ToString("N0")]">@number.ToString("N0")</a>
+                    }
+                }
+                @if (Page < Pages)
+                {
+                    <a href="@Link(Page + 1)" rel="next">@(Next ?? L["Next"])</a>
+                }
+            </span>
+        }
+    </nav>
+}
+
+@code {
+    /// <summary>How many rows the list has in all, after its search and filters.</summary>
+    [Parameter, EditorRequired]
+    public int Total { get; set; }
+
+    /// <summary>The page shown, from 1.</summary>
+    [Parameter, EditorRequired]
+    public int Page { get; set; }
+
+    /// <summary>The query parameter holding the page, for a page with two lists.</summary>
+    [Parameter]
+    public string Parameter { get; set; } = "page";
+
+    /// <summary>The name screen readers give the pager; a page with two needs one each.</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>Words for the links, where "Newer" and "Older" say more (the journal, the audit log).</summary>
+    [Parameter]
+    public string? Previous { get; set; }
+
+    [Parameter]
+    public string? Next { get; set; }
+
+    /// <summary>The list's search (q=), when an empty list is empty because of it.</summary>
+    private string? Searched => ListPaging.Query(Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query).GetValueOrDefault("q").ToString());
+
+    private int Pages => (Total + ListPaging.PageSize - 1) / ListPaging.PageSize;
+
+    /// <summary>The first and last pages and two either side of this one, with 0 for a gap.</summary>
+    private IEnumerable<int> Numbers()
+    {
+        var previous = 0;
+        for (var n = 1; n <= Pages; n++)
+        {
+            if (n != 1 && n != Pages && Math.Abs(n - Page) > 2)
+                continue;
+            if (previous != 0 && n > previous + 1)
+                yield return 0;
+            yield return n;
+            previous = n;
+        }
+    }
+
+    // Notices left in the address by a save ("3 items changed") aren't carried to the next page.
+    private static readonly string[] Notices = ["changed", "skipped", "adjustment", "saved", "count"];
+
+    private string Link(int number)
+    {
+        var values = new Dictionary<string, object?> { [Parameter] = number == 1 ? null : number };
+        foreach (var notice in Notices)
+            values[notice] = null;
+        var uri = Navigation.GetUriWithQueryParameters(values);
+        return "/" + Navigation.ToBaseRelativePath(uri);
+    }
+}

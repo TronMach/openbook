@@ -43,7 +43,9 @@
         <div class="actions"><button type="submit" class="secondary">Show</button></div>
     </form>
 
-    @if (_checks.Count == 0)
+    <ListSearchForm Value="@_q" Placeholder="@L["Number, payee or amount"]" />
+
+    @if (_checks.Count == 0 && _q is null)
     {
         <div class="card"><p>@(All ? "No payments from bank accounts yet." : "Every check has been printed.")</p></div>
     }
@@ -55,7 +57,7 @@
                 <table class="data">
                     <thead><tr><th class="check"><span class="visually-hidden">@L["Choose"]</span></th><th>Date</th><th>No.</th><th>Payee</th><th>Account</th><th class="num">Amount</th><th>Printed</th></tr></thead>
                     <tbody>
-                        @foreach (var c in _checks)
+                        @foreach (var c in _checksPage.Rows)
                         {
                             <tr>
                                 <td class="check"><input type="checkbox" name="check" value="@($"{c.Kind}:{c.Id}")" checked="@(c.PrintedAt is null && PositivePayService.IsCheckNumber(c.Number))" aria-label="Print check to @c.Payee" /></td>
@@ -72,6 +74,7 @@
                     </tbody>
                 </table>
             </div>
+            <Pager Total="_checksPage.Total" Page="_checksPage.Number" />
             <div class="field">
                 <label for="first-number">First check number <span class="muted">(for ticked checks without one)</span></label>
                 <input id="first-number" name="firstNumber" inputmode="numeric" maxlength="15" placeholder="@_suggested" />
@@ -86,6 +89,12 @@
 </div>
 
 @code {
+    private ListPage<PrintableCheck> _checksPage = ListPaging.None<PrintableCheck>();
+    private string? _q;
+
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
     private IReadOnlyList<PrintableCheck> _checks = [];
     private ChartOfAccounts _chart = new([]);
     private List<Account> _banks = [];
@@ -100,6 +109,8 @@
         _chart = await AccountService.GetChartAsync();
         _banks = _chart.Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type == AccountType.Bank).ToList();
         _checks = await CheckService.ListAsync(Account, unprintedOnly: !All);
+        _q = ListPaging.Query(Query);
+        _checksPage = ListPaging.Page(_checks.Where(c => ListPaging.Matches(_q, c.Number, c.Payee, Labels.Amount(c.Amount))).ToList(), PageNumber);
         // The next number on the chosen account, as a hint; with all accounts there's no one sequence.
         _suggested = Account is { } account ? await Banking.SuggestCheckNumberAsync(account) : null;
     }

@@ -98,6 +98,9 @@
             Add(figures.BillsDueSoon, L["Bills due within a week"], "/purchases/pay-bills", L["Including any overdue"], urgent: bills.Any(b => b.CanBePaid && b.IsOverdue(today)));
         }
 
+        // Saved drafts (L20 E6): only the person's own, whatever they may see on the drafts page.
+        Add((await Get<OpenBook.Application.Drafts.DraftService>().CountAsync(seesAll: false)).Yours, L["Unfinished documents"], "/drafts",
+            L["Started and not saved yet: continue or discard them"]);
         Add(bills.Count(b => b.Approval == OpenBook.Domain.Purchases.BillApproval.Pending), L["Bills waiting for approval"], "/purchases/approvals");
         if (User.CanReach("/settings/sign-in"))
             Add(await Get<TrustedDeviceService>().CountWaitingAsync(), L["Devices waiting for approval"], "/settings/sign-in#devices",

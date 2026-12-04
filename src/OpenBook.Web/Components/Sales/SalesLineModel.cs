@@ -1,11 +1,12 @@
 using OpenBook.Application.SalesTax;
 using OpenBook.Domain.Sales;
 using OpenBook.Domain.SalesTax;
+using OpenBook.Web.Components.Lines;
 
 namespace OpenBook.Web.Components.Sales;
 
 /// <summary>A line as it's being edited. Rounding matches the domain, so the total shown is what posts.</summary>
-public sealed class SalesLineModel
+public sealed class SalesLineModel : ILineFieldValues
 {
     public SalesLineKind Kind { get; set; } = SalesLineKind.Item;
     public Guid? ItemId { get; set; }
@@ -33,6 +34,9 @@ public sealed class SalesLineModel
 
     /// <summary>When correcting a saved document: the number of the line this one continues (null for a new line).</summary>
     public int? OriginalLine { get; set; }
+
+    /// <inheritdoc />
+    public Dictionary<Guid, string>? Fields { get; set; }
 
     public bool IsDiscount => Kind is SalesLineKind.DiscountPercent or SalesLineKind.DiscountAmount;
 
@@ -113,7 +117,7 @@ public sealed class SalesLineModel
         .Select(l => new SalesLineDraft(l.ItemId, l.Description, l.IsDiscount ? 1m : l.Quantity ?? 0m, l.Rate ?? 0m,
             l.IsDiscount ? l.Kind : SalesLineKind.Item, l.IsDiscount || l.ItemId is null ? null : l.Taxable,
             AutoPrice: l.AutoPrice && !l.IsDiscount && l.ItemId is not null, PriceSource: l.AutoPrice ? null : l.PriceSource, ClassId: l.ClassId,
-            Lots: l.IsDiscount || l.ItemId is null ? null : l.Lots))
+            Lots: l.IsDiscount || l.ItemId is null ? null : l.Lots, Fields: l.IsDiscount || l.ItemId is null ? null : l.Fields))
         .ToList();
 
     /// <summary>
@@ -129,6 +133,14 @@ public sealed class SalesLineModel
             .Select(d => From(d with { Lots = null }))
             .ToList();
         return copies.Count == 0 ? [new()] : copies;
+    }
+
+    /// <summary>The page's items with one changed in the item panel (L20 E5) in place of the old.</summary>
+    public static List<Item> WithChanged(IEnumerable<Item> items, Item changed)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(changed);
+        return items.Select(i => i.Id == changed.Id ? changed : i).ToList();
     }
 
     /// <summary>A line for one of the item, as picking it in the editor makes (automatic price); for forms opened with ?item=.</summary>
@@ -156,6 +168,7 @@ public sealed class SalesLineModel
             PriceSource = draft.PriceSource,
             ClassId = draft.ClassId,
             Lots = draft.Lots,
+            Fields = draft.Fields is null ? null : new(draft.Fields),
         };
     }
 }

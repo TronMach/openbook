@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using OpenBook.Application.CustomFields;
 using OpenBook.Application.Forms;
 using OpenBook.Application.Purchases;
@@ -170,6 +170,48 @@ public sealed class CustomFieldTests : IAsyncLifetime
             Documents: CustomFieldDocuments.Invoice, PrintOnForms: false)));
         Assert.DoesNotContain(("Tracking number", "1Z999"), (await In<FormService, SalesForm>(s => s.BuildAsync(FormKind.Invoice, invoice.Id))).Facts);
         Assert.NotEmpty((await In<FormService, RenderedForm>(s => s.RenderAsync(FormKind.Invoice, invoice.Id))).Pdf);
+    }
+
+    [Fact]
+    public async Task Values_typed_on_a_line_are_used_over_the_items_and_corrections_keep_or_replace_them()
+    {
+        var f = await Presets("item.pack_size", "item.unit", "item.mpn");
+        var pack = f["item.pack_size"].Id;
+        var unit = f["item.unit"].Id;
+        await Save("item", _widget.Id, (f["item.pack_size"], "Case of 12"), (f["item.unit"], "Case"));
+        await Save("item", _bolts.Id, (f["item.pack_size"], "Bag of 100"));
+
+        // What the entry grid loads: the item fields marked for invoices (not the part number, which is for orders) and their values.
+        var choices = await Fields(s => s.EntryFieldsAsync(CustomFieldDocuments.Invoice));
+        Assert.Equal(["Pack size", "Unit"], choices.Fields.Select(x => x.Name));
+        Assert.Equal("Case of 12", choices.ItemValues[_widget.Id][pack]);
+
+        // Typed: a changed pack size, the unit cleared; the bolts line typed nothing and takes its item's.
+        var invoice = await In<InvoiceService, Invoice>(s => s.CreateAsync(new CreateInvoiceCommand(_contoso.Id, Oct1,
+        [
+            new SalesLineDraft(_widget.Id, "Widget", 2m, 20m, Fields: new Dictionary<Guid, string> { [pack] = "Case of 6", [unit] = "" }),
+            new SalesLineDraft(_bolts.Id, "Bolts", 10m, 2m),
+        ])));
+        var lines = await Fields(s => s.LineValuesAsync(invoice.Id));
+        Assert.Equal(new Dictionary<Guid, string> { [pack] = "Case of 6" }, lines[1]);
+        Assert.Equal(new Dictionary<Guid, string> { [pack] = "Bag of 100" }, lines[2]);
+
+        // A value the field refuses is refused with the document.
+        Assert.Equal("customfield.value_invalid", await Refused(() => In<InvoiceService, Invoice>(s => s.CreateAsync(new CreateInvoiceCommand(_contoso.Id, Oct1,
+            [new SalesLineDraft(_widget.Id, "Widget", 1m, 20m, Fields: new Dictionary<Guid, string> { [unit] = "Bucket" })])))));
+
+        // A correction: the widget line (now second) keeps its values, the bolts line (first) gets a typed unit, and a new
+        // line takes its item's values.
+        await In<InvoiceService, Invoice>(s => s.ChangeAsync(invoice.Id, new ChangeInvoiceCommand(Oct1,
+        [
+            new SalesLineDraft(_bolts.Id, "Bolts", 10m, 2m, Fields: new Dictionary<Guid, string> { [unit] = "Box" }),
+            new SalesLineDraft(_widget.Id, "Widget", 2m, 20m),
+            new SalesLineDraft(_widget.Id, "Widget", 1m, 20m),
+        ], "More widgets", FromLines: [2, 1, null])));
+        lines = await Fields(s => s.LineValuesAsync(invoice.Id));
+        Assert.Equal(new Dictionary<Guid, string> { [pack] = "Bag of 100", [unit] = "Box" }, lines[1]);
+        Assert.Equal(new Dictionary<Guid, string> { [pack] = "Case of 6" }, lines[2]);
+        Assert.Equal(new Dictionary<Guid, string> { [pack] = "Case of 12", [unit] = "Case" }, lines[3]);
     }
 
     [Fact]
