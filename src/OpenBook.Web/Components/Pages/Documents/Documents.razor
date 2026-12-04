@@ -77,7 +77,9 @@
         </PostForm>
     </div>
 
-    @if (_documents.Count == 0)
+    <ListSearchForm Value="@_q" Placeholder="@L["File, sender or kind"]" />
+
+    @if (_documents.Count == 0 && _q is null)
     {
         <div class="card"><p>@(ShowAll ? "No documents yet." : "Nothing waiting to be checked.")</p></div>
     }
@@ -86,7 +88,7 @@
         <table class="data">
             <thead><tr><th>Uploaded</th><th>Kind</th><th>File</th><th>From</th><th>Number</th><th>Date</th><th class="num">Total</th><th>Status</th></tr></thead>
             <tbody>
-                @foreach (var d in _documents)
+                @foreach (var d in _documentsPage.Rows)
                 {
                     <tr class="@(d.Status == CapturedDocumentStatus.Dismissed ? "inactive" : null)">
                         <td>@d.CreatedAt.InCompanyTime().ToString("g")</td>
@@ -107,10 +109,17 @@
                 }
             </tbody>
         </table>
+        <Pager Total="_documentsPage.Total" Page="_documentsPage.Number" />
     }
 </div>
 
 @code {
+    private ListPage<CapturedDocument> _documentsPage = ListPaging.None<CapturedDocument>();
+    private string? _q;
+
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
     private IReadOnlyList<CapturedDocument> _documents = [];
     private DocumentReadingSettings _settings = default!;
     private Dictionary<Guid, string> _names = [];
@@ -139,6 +148,8 @@
         _admin = AuthState is not null && (await AuthState).User.CanReach("/settings/document-reading");
         _settings = await DocumentService.GetSettingsAsync();
         _documents = (await DocumentService.ListAsync()).Where(d => ShowAll || d.Status == CapturedDocumentStatus.New).ToList();
+        _q = ListPaging.Query(Query);
+        _documentsPage = ListPaging.Page(_documents.Where(d => ListPaging.Matches(_q, d.FileName, d.ReceivedFrom, DocumentKinds.Label(d.Kind))).ToList(), PageNumber);
         var today = CompanyTime.Today;
         foreach (var v in await VendorService.ListRecordsAsync())
             _names[v.Id] = v.DisplayName;

@@ -30,7 +30,10 @@ internal sealed class EfRecordEraser(OpenBookDbContext db) : IRecordEraser
         var fileIds = attachments.Select(a => a.Id);
         await db.AttachmentContents.Where(c => fileIds.Contains(c.AttachmentId)).ExecuteDeleteAsync(ct);
         var files = await attachments.ExecuteDeleteAsync(ct);
-        var counts = new ErasureCounts(notes, files, values, emails, texts);
+        // Saved drafts naming the record (L20 E6): the one chosen on the form, or anywhere in what was typed.
+        var idText = id.ToString("D");
+        var drafts = await db.DocumentDrafts.Where(d => d.PartyId == id || d.Data.Contains(idText)).ExecuteDeleteAsync(ct);
+        var counts = new ErasureCounts(notes, files, values, emails, texts, Drafts: drafts);
         if (kind == ErasureKind.Vendor)
             return counts with { BankAccounts = await db.VendorBankAccounts.Where(a => a.VendorId == id).ExecuteDeleteAsync(ct) };
 

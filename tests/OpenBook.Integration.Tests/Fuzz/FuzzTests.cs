@@ -190,8 +190,13 @@ public sealed class FuzzTests
         Assert.Fail(report.ToString());
     }
 
-    /// <summary>Null when the reader read the input or refused it properly; otherwise what went wrong, grouped by kind.</summary>
-    private static (string Key, string Detail)? Run(Target target, byte[] input)
+    /// <summary>
+    /// Null when the reader read the input or refused it properly; otherwise what went wrong, grouped by kind. A slow
+    /// read is timed once more before it counts: a busy machine (a CI runner) can stall one thread for seconds, while
+    /// an input the reader is really slow on is slow every time (seen 2026-12-01: one SimpleFIN case at 5.8 s on CI,
+    /// all 300 in 0.12 s locally).
+    /// </summary>
+    private static (string Key, string Detail)? Run(Target target, byte[] input, bool again = true)
     {
         var watch = Stopwatch.StartNew();
         var task = Task.Factory.StartNew(() => target.Read(input), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -201,7 +206,11 @@ public sealed class FuzzTests
         watch.Stop();
         var error = task.Exception?.InnerException;
         if (error is null or DomainException or DocumentReadException)
-            return watch.Elapsed > Limit ? ($"slow ({watch.Elapsed.TotalSeconds:N1} s)", $"{input.Length:N0} bytes") : null;
+        {
+            if (watch.Elapsed <= Limit)
+                return null;
+            return again ? Run(target, input, again: false) : ($"slow ({watch.Elapsed.TotalSeconds:N1} s)", $"{input.Length:N0} bytes");
+        }
         var frame = new StackTrace(error).GetFrames().Select(f => f.GetMethod()).FirstOrDefault(m => m?.DeclaringType?.Namespace?.StartsWith("OpenBook", StringComparison.Ordinal) == true);
         var where = frame is null ? "(framework)" : $"{frame.DeclaringType!.Name}.{frame.Name}";
         return ($"{error.GetType().Name} in {where}", error.Message.Length > 300 ? error.Message[..300] : error.Message);

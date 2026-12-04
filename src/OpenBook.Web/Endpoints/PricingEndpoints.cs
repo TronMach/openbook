@@ -45,7 +45,44 @@ public static class PricingEndpoints
             var result = await service.ImportLevelPricesAsync(id, csv, ct);
             return result.Errors.Count > 0
                 ? Back($"/pricing/levels/{id}", string.Join(" ", result.Errors.Take(5)))
-                : Results.Redirect($"/pricing/levels/{id}?saved={result.Imported}");
+                : Results.Redirect($"/pricing/levels/{id}?imported={result.Imported}");
+        }).RequireAuthorization();
+
+        // "Add several" (L20 E8). Fields: item (each ticked item), kind (a PriceLevelLineKind), amount.
+        app.MapPost("/pricing/levels/{id:guid}/add", async (Guid id, IFormCollection form, PricingService service, CancellationToken ct) =>
+        {
+            var items = form["item"].Select(v => Guid.TryParse(v, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).Distinct().ToList();
+            if (items.Count == 0)
+                return Back($"/pricing/levels/{id}", "Tick the items to add.");
+            var kind = Enum.TryParse<PriceLevelLineKind>(form["kind"], out var k) && Enum.IsDefined(k) ? k : PriceLevelLineKind.Price;
+            var text = form["amount"].ToString().Trim();
+            if (text.Length == 0 || !TryParse(text.TrimEnd('%'), out var amount))
+                return Back($"/pricing/levels/{id}", "Enter the price, or the percent or amount off, for the ticked items.");
+            try
+            {
+                await service.PutLevelLinesAsync(id, items.Select(i => new PriceLevelLine(i, kind, amount)).ToList(), ct);
+                return Results.Redirect($"/pricing/levels/{id}?added={items.Count}");
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/pricing/levels/{id}", ex.Message);
+            }
+        }).RequireAuthorization();
+
+        // "Customers on this list" (L20 E8). Fields: add (customers to put on it), remove (customers to take off).
+        app.MapPost("/pricing/levels/{id:guid}/customers", async (Guid id, IFormCollection form, OpenBook.Application.Sales.CustomerService customers, CancellationToken ct) =>
+        {
+            static List<Guid> Ids(Microsoft.Extensions.Primitives.StringValues values) =>
+                values.Select(v => Guid.TryParse(v, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).Distinct().ToList();
+            try
+            {
+                var changed = await customers.SetPriceLevelAsync(id, Ids(form["add"]), Ids(form["remove"]), ct);
+                return Results.Redirect($"/pricing/levels/{id}?customers={changed}");
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/pricing/levels/{id}", ex.Message);
+            }
         }).RequireAuthorization();
 
         // Fields: from{n}, kind{n}, value{n}; rows with no quantity are dropped.

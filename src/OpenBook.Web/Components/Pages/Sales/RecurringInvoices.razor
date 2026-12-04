@@ -43,7 +43,9 @@
         </div>
     }
 
-    @if (_templates.Count == 0)
+    <ListSearchForm Value="@_q" Placeholder="@L["Name or customer"]" />
+
+    @if (_templates.Count == 0 && _q is null)
     {
         <div class="card"><p>No recurring invoices yet. <ActionLink Href="/sales/recurring/new">Set one up</ActionLink>.</p></div>
     }
@@ -65,7 +67,7 @@
                     <tr><th>@L["Name"]</th><th>@L["Customer"]</th><th>@L["Schedule"]</th><th>@L["Next"]</th><th class="num">@L["Created"]</th><th>@L["Creating"]</th></tr>
                 </thead>
                 <tbody>
-                    @foreach (var template in _templates)
+                    @foreach (var template in _templatesPage.Rows)
                     {
                         <tr class="@(template.IsActive ? null : "inactive")">
                             <td><ActionLink Href="@($"/sales/recurring/{template.Id}")">@template.Name</ActionLink></td>
@@ -96,10 +98,17 @@
                 </tbody>
             </table>
         </div>
+        <Pager Total="_templatesPage.Total" Page="_templatesPage.Number" />
     }
 </div>
 
 @code {
+    private ListPage<RecurringInvoice> _templatesPage = ListPaging.None<RecurringInvoice>();
+    private string? _q;
+
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
     private IReadOnlyList<RecurringInvoice> _templates = [];
     private IReadOnlyList<RecurringInvoiceResult> _results = [];
     private Dictionary<Guid, string> _customers = [];
@@ -116,6 +125,8 @@
     private async Task LoadAsync()
     {
         _templates = await Recurring.ListAsync();
+        _q = ListPaging.Query(Query);
+        _templatesPage = ListPaging.Page(_templates.Where(template => ListPaging.Matches(_q, template.Name, _customers.GetValueOrDefault(template.CustomerId))).ToList(), PageNumber);
         _dueCount = _templates.Count(t => t.IsDue(Today));
     }
 

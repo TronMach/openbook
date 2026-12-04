@@ -1,0 +1,380 @@
+@* A per item price list's lines (L20 E8): only the items on the list, each a set price or a percent or amount off, with
+   what it comes to against the list price. A line grid (E3): a blank line waits at the end for the next item, and
+   linegrid.js moves between boxes with the arrows. Shown interactively on the static price level page. *@
+@using OpenBook.Application.CustomFields
+@using OpenBook.Domain.CustomFields
+@inject Operations Ops
+
+<section class="card" aria-labelledby="list-lines-title">
+    <div class="toolbar">
+        <h2 id="list-lines-title">@L["Prices on this list"]</h2>
+        @if (_loaded)
+        {
+            <span class="muted">@(Saved.Count == 1 ? L["1 item"] : L["{0} items", Saved.Count])</span>
+        }
+    </div>
+    <p class="muted">@L["Only items given their own price here are listed; every other item keeps its list price. A percent or amount off follows the item's price when it changes. Quantity breaks and rules still apply on top."]</p>
+    @if (_editable.Count > 0)
+    {
+        <p class="muted">@L["Fields shown on sales documents can be changed for this list's customers, such as a different pack size; leave one blank for the item's own. They're labels: quantities and stock don't change."]</p>
+    }
+
+    @if (!_loaded)
+    {
+        <p class="muted">@L["Loading…"]</p>
+    }
+    else
+    {
+        @if (_bases.Count > 0)
+        {
+            <p>
+                @L["Based on {0}: items not on this list take its price, and percent and amount lines come off it.", string.Join(" → ", _bases.Select(b => b.Name))]
+                <label class="check" style="display: inline-flex; margin: 0 0 0 0.5rem"><input type="checkbox" @bind="_showInherited" /> @L["Show what it takes from {0}", _bases[0].Name]</label>
+            </p>
+        }
+        <div class="row">
+            <div class="field">
+                <label for="list-find">@L["Find on this list"]</label>
+                <input id="list-find" type="search" @bind="_find" @bind:event="oninput" placeholder="@L["Item name"]" />
+            </div>
+            @if (_fields.Fields.Count > 0)
+            {
+                <fieldset class="field">
+                    <legend>@L["Show fields"]</legend>
+                    @foreach (var field in _fields.Fields)
+                    {
+                        <label class="check"><input type="checkbox" checked="@_shown.Contains(field.Id)" @onchange="e => Toggle(field.Id, e)" /> @field.Name</label>
+                    }
+                </fieldset>
+            }
+        </div>
+
+        <div class="table-wrap">
+            <table class="data entry">
+                <thead>
+                    <tr>
+                        <th>@L["Item"]</th>
+                        @foreach (var field in ShownFields)
+                        {
+                            <th>@field.Name</th>
+                        }
+                        <th class="num">@L["List price"]</th>
+                        <th>@L["Change"]</th>
+                        <th class="num">@L["Price or amount"]</th>
+                        <th class="num">@L["This list"]</th>
+                        <th class="num">@L["Difference"]</th>
+                        <th class="num">%</th>
+                        <th><span class="visually-hidden">@L["Actions"]</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in _lines)
+                    {
+                        var waiting = LineGrid.IsWaiting(_lines, line, IsBlank);
+                        if (!waiting && !Matches(line))
+                        {
+                            continue;
+                        }
+
+                        var item = line.ItemId is { } id ? _items.GetValueOrDefault(id) : null;
+                        var price = PriceOf(line, item);
+                        <tr @key="line">
+                            <td>
+                                <SearchSelect Options="_options" @bind-Value="line.ItemId" @bind-Value:after="EditedAsync" Placeholder="@L["Add an item…"]" AriaLabel="@L["Item"]" OpenOnFocus="false" Disabled="!_canChange" />
+                            </td>
+                            @foreach (var field in ShownFields)
+                            {
+                                var own = item is null ? null : PriceLevels.Fields(_bases, item.Id).GetValueOrDefault(field.Id) ?? _fields.ItemValues.GetValueOrDefault(item.Id)?.GetValueOrDefault(field.Id);
+                                <td>
+                                    @if (_editable.Contains(field.Id))
+                                    {
+                                        var listed = line.Fields.GetValueOrDefault(field.Id) ?? "";
+                                        @if (field.Type is CustomFieldType.PickList or CustomFieldType.YesNo)
+                                        {
+                                            var options = field.Type == CustomFieldType.YesNo ? YesNo : field.OptionList;
+                                            <select aria-label="@field.Name" disabled="@(!_canChange)" @onchange="e => SetField(line, field.Id, e.Value as string)">
+                                                <option value="" selected="@(listed.Length == 0)">@(own is null ? "" : L["Item: {0}", field.Display(own)])</option>
+                                                @foreach (var option in options)
+                                                {
+                                                    <option value="@option" selected="@(string.Equals(option, listed, StringComparison.OrdinalIgnoreCase))">@option</option>
+                                                }
+                                            </select>
+                                        }
+                                        else
+                                        {
+                                            <input class="field-box" aria-label="@field.Name" value="@listed" placeholder="@(own is null ? null : field.Display(own))"
+                                                   type="@(field.Type == CustomFieldType.Date ? "date" : "text")" disabled="@(!_canChange)"
+                                                   @onchange="e => SetField(line, field.Id, e.Value as string)" />
+                                        }
+                                    }
+                                    else
+                                    {
+                                        @(own is null ? "" : field.Display(own))
+                                    }
+                                </td>
+                            }
+                            <td class="num">@(item is null ? "" : Labels.Price(item.Rate))</td>
+                            <td>
+                                <select aria-label="@L["Change"]" style="min-width: 8.5rem" @bind="line.Kind" @bind:after="EditedAsync" disabled="@(!_canChange)">
+                                    <option value="@PriceLevelLineKind.Price">@L["Set price"]</option>
+                                    <option value="@PriceLevelLineKind.PercentOff">@L["Percent off"]</option>
+                                    <option value="@PriceLevelLineKind.AmountOff">@L["Amount off"]</option>
+                                    @if (_editable.Count > 0)
+                                    {
+                                        <option value="@PriceLevelLineKind.Unchanged">@L["Keep price"]</option>
+                                    }
+                                </select>
+                            </td>
+                            <td>
+                                <DecimalBox AriaLabel="@(line.Kind == PriceLevelLineKind.Price ? L["Price"] : line.Kind == PriceLevelLineKind.PercentOff ? L["Percent off"] : L["Amount off"])" @bind-Value="line.Value" After="EditedAsync" Disabled="@(!_canChange || line.Kind == PriceLevelLineKind.Unchanged)" data-after-pick />
+                                @if (line.Kind is PriceLevelLineKind.PercentOff or PriceLevelLineKind.AmountOff)
+                                {
+                                    <span class="hint">@OffWhat</span>
+                                }
+                            </td>
+                            <td class="num">@(price is { } p ? Labels.Price(p) : "")</td>
+                            <td class="num">@(price is { } d && item is not null ? Labels.Price(d - item.Rate) : "")</td>
+                            <td class="num">@(price is { } q && item is { Rate: > 0m } ? Labels.Percent(decimal.Round((q - item.Rate) / item.Rate * 100m, 1)) : "")</td>
+                            <td>
+                                <LineActions Waiting="waiting" OnRemove="() => RemoveAsync(line)" OnUp="() => Task.CompletedTask" OnDown="() => Task.CompletedTask" OnCopy="() => Task.CompletedTask" />
+                            </td>
+                        </tr>
+                    }
+                    @if (_showInherited)
+                    {
+                        foreach (var (inherited, from) in Inherited())
+                        {
+                            var item = _items.GetValueOrDefault(inherited.ItemId);
+                            if (item is null || (!string.IsNullOrWhiteSpace(_find) && !item.Name.Contains(_find.Trim(), StringComparison.CurrentCultureIgnoreCase)))
+                            {
+                                continue;
+                            }
+
+                            var price = ChainPrice(item, null);
+                            <tr class="muted">
+                                <td>@item.Name</td>
+                                @foreach (var field in ShownFields)
+                                {
+                                    var value = PriceLevels.Fields(_bases, item.Id).GetValueOrDefault(field.Id) ?? _fields.ItemValues.GetValueOrDefault(item.Id)?.GetValueOrDefault(field.Id);
+                                    <td>@(value is null ? "" : field.Display(value))</td>
+                                }
+                                <td class="num">@Labels.Price(item.Rate)</td>
+                                <td colspan="2">@L["From {0}: {1}", from.Name, inherited.Kind == PriceLevelLineKind.Unchanged ? L["fields only"] : PriceLevelLines.Format(inherited.Kind, inherited.Value)]</td>
+                                <td class="num">@Labels.Price(price)</td>
+                                <td class="num">@Labels.Price(price - item.Rate)</td>
+                                <td class="num">@(item.Rate > 0m ? Labels.Percent(decimal.Round((price - item.Rate) / item.Rate * 100m, 1)) : "")</td>
+                                <td></td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (_error is not null)
+        {
+            <div class="alert error" role="alert">@_error</div>
+        }
+        else if (_status is not null)
+        {
+            <div class="alert success" role="status">@_status</div>
+        }
+
+        <div class="actions">
+            <button type="button" @onclick="SaveAsync" disabled="@(_busy || !_canChange)">@L["Save prices"]</button>
+            @if (Changed)
+            {
+                <span class="muted">@L["Not saved yet."]</span>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private sealed class LineModel
+    {
+        public Guid? ItemId { get; set; }
+        public PriceLevelLineKind Kind { get; set; }
+        public decimal? Value { get; set; }
+
+        /// <summary>This list's field values (stored form; L20 E9).</summary>
+        public Dictionary<Guid, string> Fields { get; set; } = [];
+    }
+
+    private static readonly IReadOnlyList<string> YesNo = ["Yes", "No"];
+
+    /// <summary>The fields a list may change: item fields shown on sales documents.</summary>
+    private HashSet<Guid> _editable = [];
+
+    [Parameter, EditorRequired]
+    public Guid LevelId { get; set; }
+
+    [CascadingParameter] private Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>? AuthState { get; set; }
+
+    private readonly List<LineModel> _lines = [];
+    private IReadOnlyDictionary<Guid, Item> _items = new Dictionary<Guid, Item>();
+    private IReadOnlyList<PickerOption> _options = [];
+    private LineFieldChoices _fields = LineFieldChoices.None;
+    private readonly HashSet<Guid> _shown = [];
+    private PriceLevel? _level;
+    private PriceRounding _rounding;
+    private bool _loaded, _busy, _canChange, _showInherited;
+
+    /// <summary>The lists this one is based on, nearest first (L20 E10).</summary>
+    private IReadOnlyList<PriceLevel> _bases = [];
+
+    private string OffWhat => _bases.Count == 0 ? L["off the list price"] : L["off the {0} price", _bases[0].Name];
+    private string? _find, _error, _status;
+
+    /// <summary>The lines as last saved, to tell whether anything's changed since.</summary>
+    private IReadOnlyList<PriceLevelLine> Saved { get; set; } = [];
+
+    private IEnumerable<CustomField> ShownFields => _fields.Fields.Where(f => _shown.Contains(f.Id));
+
+    private bool Changed => _loaded && !Current().Select(Key).SequenceEqual(Saved.Select(Key));
+
+    private static string Key(PriceLevelLine line) =>
+        $"{line.ItemId}|{line.Kind}|{line.Value}|{string.Join(";", (line.Fields ?? new Dictionary<Guid, string>()).OrderBy(f => f.Key).Select(f => $"{f.Key}={f.Value}"))}";
+
+    private static bool IsBlank(LineModel line) => line.ItemId is null && line.Value is null && line.Fields.Count == 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = AuthState is null ? null : (await AuthState).User;
+        _canChange = user?.CanPost($"/pricing/levels/{LevelId}/prices") ?? false;
+        (_level, var items, _fields, _rounding, var editable) = await Ops.RunAsync(async sp =>
+        {
+            var pricing = sp.GetRequiredService<PricingService>();
+            var level = await pricing.GetLevelAsync(LevelId);
+            var items = await sp.GetRequiredService<ItemService>().ListAsync(includeInactive: true);
+            var fields = await sp.GetRequiredService<CustomFieldService>().ItemFieldsAsync();
+            _bases = (await pricing.ChainAsync(LevelId)).Skip(1).ToList();
+            return (level, items, fields, await pricing.GetRoundingAsync(), await pricing.ListFieldsAsync());
+        });
+        _editable = editable.Select(f => f.Id).ToHashSet();
+        _items = items.ToDictionary(i => i.Id);
+        var onList = _level?.Items.Select(i => i.ItemId).ToHashSet() ?? [];
+        _options = PickerOptions.Items(items.Where(i => i.IsActive || onList.Contains(i.Id)).OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase));
+        foreach (var field in _fields.Fields.Where(f => _editable.Contains(f.Id) || f.ShowInList || f.Placement == CustomFieldPlacement.Column))
+            _shown.Add(field.Id);
+        Load();
+        _loaded = true;
+    }
+
+    private void Load()
+    {
+        _lines.Clear();
+        if (_level is not null)
+        {
+            _lines.AddRange(_level.Items
+                .OrderBy(i => _items.GetValueOrDefault(i.ItemId)?.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(i => new LineModel { ItemId = i.ItemId, Kind = i.Kind, Value = i.Kind == PriceLevelLineKind.Unchanged ? null : i.Value, Fields = new Dictionary<Guid, string>(i.Fields) }));
+        }
+
+        Saved = Current();
+        LineGrid.EnsureBlank(_lines, IsBlank, () => new LineModel());
+    }
+
+    private List<PriceLevelLine> Current() =>
+        _lines.Where(l => !IsBlank(l)).Select(l => new PriceLevelLine(l.ItemId ?? Guid.Empty, l.Kind, l.Kind == PriceLevelLineKind.Unchanged ? 0m : l.Value ?? 0m,
+            l.Fields.Where(f => f.Value.Length > 0).ToDictionary(f => f.Key, f => f.Value))).ToList();
+
+    private bool Matches(LineModel line) =>
+        string.IsNullOrWhiteSpace(_find) || line.ItemId is not { } id || _items.GetValueOrDefault(id)?.Name.Contains(_find.Trim(), StringComparison.CurrentCultureIgnoreCase) == true;
+
+    /// <summary>One unit's price on this list, worked out by Prices.Quote as documents will; null while the line isn't complete or valid.</summary>
+    private decimal? PriceOf(LineModel line, Item? item)
+    {
+        if (item is null || _level is null)
+            return null;
+        if (line.Kind == PriceLevelLineKind.Unchanged)
+            return ChainPrice(item, null);
+        if (line.Value is not { } value)
+            return null;
+        try
+        {
+            return ChainPrice(item, new PriceLevelLine(item.Id, line.Kind, value));
+        }
+        catch (DomainException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>One unit's price through this list (with <paramref name="line"/> as its line for the item, or none) and its bases.</summary>
+    private decimal ChainPrice(Item item, PriceLevelLine? line)
+    {
+        var preview = PriceLevel.Create(_level!.Name, PriceLevelKind.PerItem);
+        if (line is not null)
+            preview.SetLines([line]);
+        return Prices.Quote(item, [preview, .. _bases], [], null, CompanyTime.Today, 1m, _rounding).Price;
+    }
+
+    /// <summary>The bases' lines for items this list doesn't have (the nearest base's line for each), by item name.</summary>
+    private IEnumerable<(PriceLevelItem Line, PriceLevel From)> Inherited()
+    {
+        var own = _lines.Select(l => l.ItemId).OfType<Guid>().ToHashSet();
+        return _bases.SelectMany(b => b.Items.Select(i => (Line: i, From: b)))
+            .Where(x => !own.Contains(x.Line.ItemId))
+            .GroupBy(x => x.Line.ItemId).Select(g => g.First())
+            .OrderBy(x => _items.GetValueOrDefault(x.Line.ItemId)?.Name, StringComparer.CurrentCultureIgnoreCase);
+    }
+
+    private void Toggle(Guid fieldId, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+            _shown.Add(fieldId);
+        else
+            _shown.Remove(fieldId);
+    }
+
+    private Task SetField(LineModel line, Guid fieldId, string? value)
+    {
+        line.Fields[fieldId] = value?.Trim() ?? "";
+        if (line.Fields[fieldId].Length == 0)
+            line.Fields.Remove(fieldId);
+        return EditedAsync();
+    }
+
+    private Task EditedAsync()
+    {
+        _status = null;
+        LineGrid.EnsureBlank(_lines, IsBlank, () => new LineModel());
+        return Task.CompletedTask;
+    }
+
+    private Task RemoveAsync(LineModel line)
+    {
+        _lines.Remove(line);
+        return EditedAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_busy || !_canChange)
+            return;
+        _busy = true;
+        (_error, _status) = (null, null);
+        try
+        {
+            var lines = _lines.Where(l => !IsBlank(l)).ToList();
+            if (lines.FirstOrDefault(l => l.ItemId is null || (l.Value is null && l.Kind != PriceLevelLineKind.Unchanged)) is { } incomplete)
+            {
+                _error = incomplete.ItemId is null ? L["Choose an item for each line, or remove the line."] : L["Give {0} a price, or a percent or amount off.", _items.GetValueOrDefault(incomplete.ItemId.Value)?.Name ?? ""];
+                return;
+            }
+
+            _level = await Ops.RunAsync<PricingService, PriceLevel>(s => s.SetLevelLinesAsync(LevelId, Current()));
+            Load();
+            _status = L["Saved."];
+        }
+        catch (DomainException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

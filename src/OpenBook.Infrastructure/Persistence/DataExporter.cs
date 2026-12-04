@@ -50,6 +50,9 @@ internal sealed class DataExporter(OpenBookDbContext db, IUnitOfWork unitOfWork,
         ["IdempotentRequests"] = ["Body"],
     };
 
+    /// <summary>Whole tables left out: saved drafts are typing, not records (L20 E6).</summary>
+    private static readonly HashSet<string> NotExported = new(StringComparer.Ordinal) { "DocumentDrafts" };
+
     public async Task<ExportFile> ExportAsync(CancellationToken ct)
     {
         var tables = Tables();
@@ -85,7 +88,7 @@ internal sealed class DataExporter(OpenBookDbContext db, IUnitOfWork unitOfWork,
         var tables = new Dictionary<string, (string Entity, Dictionary<string, Column> Columns)>(StringComparer.Ordinal);
         foreach (var entity in db.Model.GetEntityTypes())
         {
-            if (entity.GetTableName() is not { } name)
+            if (entity.GetTableName() is not { } name || NotExported.Contains(name))
                 continue;
             var store = StoreObjectIdentifier.Table(name, entity.GetSchema());
             if (!tables.TryGetValue(name, out var table))

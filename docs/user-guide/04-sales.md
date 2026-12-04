@@ -65,11 +65,11 @@ Items can be imported from CSV too.
 
 ### Finding and exporting items
 
-The **Type** box above the list shows one type only (for example **Non-inventory product**); tick **Show inactive** to list inactive items too, then **Show**. **Export** downloads every product and service, inactive ones included, as a spreadsheet (CSV): the same file as **Inventory → Items spreadsheet**, which takes it back with your changes.
+The list shows 100 items at a time; **Search** looks through every item (name, barcode, description or category) and the page numbers below the list keep your search. The **Type** box above the list shows one type only (for example **Non-inventory product**); tick **Show inactive** to list inactive items too, then **Show**. **Export** downloads every product and service, inactive ones included, as a spreadsheet (CSV): the same file as **Inventory → Items spreadsheet**, which takes it back with your changes.
 
 ### Changing many items at once
 
-1. On **Sales → Products and services**, tick the items to change. The box at the top of the list ticks every item shown, so choose a **Type** first to tick, say, every non-inventory product and nothing else. The bar above the list counts what's ticked.
+1. On **Sales → Products and services**, tick the items to change. The box at the top of the list ticks every item on this page, so search or choose a **Type** first to tick, say, every non-inventory product and nothing else. When the list has more than one page, **Tick all … that match** beside the button takes every item the search and type match, on every page, straight to the next step. The bar above the list counts what's ticked.
 2. Choose **Change ticked items…**.
 3. Choose what to change on all of them; anything left on **Leave as it is** stays as each item has it:
    - **Type**: service, non-inventory product or inventory product.
@@ -93,15 +93,18 @@ Turning products into inventory products, with the stock you have now, is in [In
 
 ## Invoices
 
-An *invoice* records a sale the customer will pay for later. It increases what they owe you (accounts receivable) and records the income.
+An *invoice* records a sale the customer will pay for later. It increases what they owe you (accounts receivable) and records the income. A new invoice, like every new sales document, is kept as a draft while you type until you save it; see [Unfinished documents](02-finding-your-way.md#unfinished-documents-drafts).
 
 **Sales → New invoice** (or `n` then `i`):
 
 1. Choose the **customer**. Their terms fill in the **due date**, and their tax code is selected. Someone new? Type the name and choose **+ Add "name"**: a small box takes the name, email and address and you carry on with the invoice. Products and services work the same way on a line (for something you keep in stock, add it under **Items**, which asks about stock and costs). Bills, expenses and purchase orders do this for vendors.
 2. The **invoice number** is suggested (the next in sequence, keeping any letters before the digits and their zeros: after INV-0042 comes INV-0043); change it if you need to. If someone else saves an invoice with the suggested number while yours is open, yours is saved with the next one; a number you typed yourself is refused if it's already used. Invoices and credit memos share the sequence, so a number used by either is refused for the other. Set the **invoice date**.
-3. Add lines. For each, choose a **product or service**, then the **quantity** and **rate**. The rate fills in from the item's price, or from the customer's price level or a price rule when they apply; type a different rate to override it. A line with only a description and no item is a note.
+3. Add lines. For each, choose a **product or service**, then the **quantity** and **rate**. The rate fills in from the item's price, or from the customer's price level or a price rule when they apply; type a different rate to override it. A line with only a description and no item is a note. Product fields marked for invoices (a **Pack size**, say) show on the line as soon as you choose the product, filled in from it; change them for this line if this sale is different ([Custom fields](25-custom-fields-notes-attachments.md#filling-them-in)). A blank line always waits at the end: choosing a product on it adds the next one, and it's left out when you save. **Add discount** adds a discount line above it.
+
+   By keyboard: type part of a product's name and press `Enter` to choose it and go on to the quantity; the arrow keys move between lines (`↑`/`↓`) and boxes (`←`/`→`, once you're at the edge of the text). `Ctrl` + `D` copies a line under itself, `Alt` + `↑`/`↓` moves it, `Ctrl` + `Delete` removes it, `Ctrl` + `E` changes its product (below), and `Ctrl` + `Enter` saves. Numbers are typed as you write them in your region (`12,5` or `12.5`); the arrow keys and the mouse wheel never change them. Bills, purchase orders and journal entries work the same way ([Finding your way](02-finding-your-way.md#keyboard-shortcuts)).
+   To fix the product itself while you're on the invoice (a price that went up, a better description, its pack size), use the pencil **✎** beside the product, or `Ctrl` + `E` on the line. A panel opens over the invoice with the product's name, description, sales price, category, income account, tax setting, its custom fields and whether it's active; **Open the full item page** opens the rest in a new tab. **Save** changes the product for every document from now on: lines at the automatic price follow the new price, and with **Also update this line** ticked this line takes the new description, tax setting and fields too. If someone else changed the product since you opened the panel, nothing is saved: close it and open it again. The pencil is greyed out if your role can't change products. Sales receipts, estimates, sales orders and credit memos have it too.
 4. Add **discount** lines if you need them: a percentage of the item lines above it, or a fixed amount.
-5. Sales tax is calculated from the tax code and shown under the subtotal.
+5. Sales tax is calculated from the tax code and shown under the subtotal. Each product line's **Tax** box starts from the product's setting and can be changed for that line; the box in the column heading sets every line (see [Sales tax](12-sales-tax.md)).
 6. Optionally write a **message to customer**, which prints on the invoice.
 7. **Save invoice** (or `Ctrl` + `Enter`).
 
@@ -205,7 +208,7 @@ To correct a sales receipt, use **Change** at the top of its page: the customer 
 
 ## Where it shows up
 
-- The **Sales** page lists recent invoices, payments, receipts and refunds; filter by kind with the links above the list. **Unpaid invoices** shows every unpaid one; the other lists show the newest 100, with **Show 100 more** below. For one customer's history, use the **Customer Center**.
+- The **Sales** page lists recent invoices, payments, receipts and refunds; filter by kind with the links above the list. Each list shows 100 at a time, the newest first, with page numbers below; the **Search** box searches the whole list (number, customer, reference, memo or amount) before it's cut into pages. For one customer's history, use the **Customer Center**.
 - **Reports → A/R aging** shows who owes what and how overdue it is.
 - The customer's page and **statement** show their account at any date.
 - The **profit and loss** report shows the income.

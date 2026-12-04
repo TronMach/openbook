@@ -1,11 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using OpenBook.Application.CustomFields;
 using OpenBook.Application.Forms;
 using OpenBook.Application.Pricing;
 using OpenBook.Application.Reporting;
 using OpenBook.Application.Sales;
 using OpenBook.Domain.Accounts;
 using OpenBook.Domain.Common;
+using OpenBook.Domain.CustomFields;
 using OpenBook.Domain.Pricing;
 using OpenBook.Domain.Sales;
 
@@ -132,6 +134,137 @@ public sealed class PricingFlowTests : IAsyncLifetime
         Assert.DoesNotContain("Gadget", csv, StringComparison.Ordinal);
 
         Assert.True(await _db.InDb(db => db.AuditRecords.AnyAsync(r => r.EntityType == PricingService.LevelEntity && r.EntityId == gold.Id && r.Action == Domain.Auditing.AuditAction.Updated)));
+    }
+
+    [Fact]
+    public async Task Price_lists_keep_only_their_items_with_a_price_or_a_percent_or_amount_off()
+    {
+        var smith = await Pricing(s => s.CreateLevelAsync(new PriceLevelDetails("Smith Special", PriceLevelKind.PerItem)));
+        var customer = await In<CustomerService, Customer>(s => s.CreateAsync(new CustomerDetails("Smith & Co")));
+
+        // "Add several" puts lines on; another list's customer moves; removing a line puts the item back to its own price.
+        await Pricing(s => s.PutLevelLinesAsync(smith.Id, [new PriceLevelLine(_widget.Id, PriceLevelLineKind.PercentOff, 15m), new PriceLevelLine(_gadget.Id, PriceLevelLineKind.AmountOff, 2m)]));
+        Assert.Equal(2, await In<CustomerService, int>(s => s.SetPriceLevelAsync(smith.Id, [customer.Id, _shop.Id], [])));
+        var invoice = await Invoice(customer, Auto(_widget, 1m), Auto(_gadget, 1m));
+        Assert.Equal(85m, invoice.Lines[0].Rate);
+        Assert.Equal("Smith Special (-15%)", invoice.Lines[0].PriceSource);
+        Assert.Equal(18m, invoice.Lines[1].Rate);
+        Assert.Equal("Smith Special (-2)", invoice.Lines[1].PriceSource);
+
+        // A percent follows the item's price.
+        await In<ItemService, Item>(s => s.QuickChangeAsync(_widget.Id, new ItemQuickChange("Widget", null, 200m, false, _widget.IncomeAccountId, null, true)));
+        Assert.Equal(170m, (await Pricing(s => s.QuoteAsync(customer.Id, _widget.Id, 1m, May10))).Price);
+
+        await Pricing(s => s.RemoveLevelItemsAsync(smith.Id, [_gadget.Id]));
+        Assert.Equal(20m, (await Pricing(s => s.QuoteAsync(customer.Id, _gadget.Id, 1m, May10))).Price);
+
+        // Only prices that differ, and taking customers off.
+        var list = await In<ReportCatalog, ReportTable>(c => c.RunAsync("price-list", ReportParameters.Parse($"levelId={smith.Id}&asOf=2026-05-10&differ=true")));
+        Assert.Equal(["Widget"], list.Rows.Select(r => r.Cells[0].Value as string));
+        Assert.Equal(1, await In<CustomerService, int>(s => s.SetPriceLevelAsync(smith.Id, [], [_shop.Id, _walkIn.Id])));
+        Assert.Null((await In<CustomerService, Customer?>(s => s.GetAsync(_shop.Id)))!.PriceLevelId);
+        Assert.Equal(smith.Id, (await In<CustomerService, Customer?>(s => s.GetAsync(customer.Id)))!.PriceLevelId);
+        Assert.True(await _db.InDb(db => db.AuditRecords.AnyAsync(r => r.EntityType == "customer" && r.EntityId == _shop.Id && r.After!.Contains(smith.Id.ToString()))));
+    }
+
+    [Fact]
+    public async Task The_price_list_csv_carries_the_adjustment_and_reads_back_unchanged()
+    {
+        var smith = await Pricing(s => s.CreateLevelAsync(new PriceLevelDetails("Smith", PriceLevelKind.PerItem)));
+        var ok = await Pricing(s => s.ImportLevelPricesAsync(smith.Id, "Item,Price,Adjustment\nWidget,,10% off\nGadget,17.50,\n"));
+        Assert.Empty(ok.Errors);
+        var level = (await Pricing(s => s.GetLevelAsync(smith.Id)))!;
+        Assert.Equal(PriceLevelLineKind.PercentOff, level.LineFor(_widget.Id)!.Kind);
+        Assert.Equal(17.5m, level.LineFor(_gadget.Id)!.Price);
+
+        var csv = await Pricing(s => s.ExportLevelPricesAsync(smith.Id, May10));
+        Assert.Contains("Item,List price,Price,Adjustment", csv, StringComparison.Ordinal);
+        Assert.Contains("Widget,100.00,90.00,10% off", csv, StringComparison.Ordinal);
+        Assert.Contains("Gadget,20.00,17.50,", csv, StringComparison.Ordinal);
+        await Pricing(s => s.ImportLevelPricesAsync(smith.Id, csv));
+        var again = (await Pricing(s => s.GetLevelAsync(smith.Id)))!;
+        Assert.Equal(level.Items.Select(i => (i.ItemId, i.Kind, i.Value)).Order(), again.Items.Select(i => (i.ItemId, i.Kind, i.Value)).Order());
+
+        var bad = await Pricing(s => s.ImportLevelPricesAsync(smith.Id, "Item,Adjustment\nWidget,lots off\n"));
+        Assert.Single(bad.Errors);
+    }
+
+    [Fact]
+    public async Task A_price_lists_field_values_come_between_the_typed_line_and_the_item()
+    {
+        var pack = await In<CustomFieldService, CustomField>(s => s.CreateAsync(CustomFieldTarget.Item,
+            new CustomFieldDetails("Pack size", CustomFieldType.Text, Documents: CustomFieldDocuments.Invoice | CustomFieldDocuments.Estimate)));
+        var shelf = await In<CustomFieldService, CustomField>(s => s.CreateAsync(CustomFieldTarget.Item, new CustomFieldDetails("Shelf", CustomFieldType.Text)));
+        await In<CustomFieldService, IReadOnlyList<CustomFieldEntry>>(s => s.SaveAsync("item", _widget.Id, new Dictionary<Guid, string?> { [pack.Id] = "Case of 12" }));
+        var smith = await Pricing(s => s.CreateLevelAsync(new PriceLevelDetails("Smith Special", PriceLevelKind.PerItem)));
+        var customer = await In<CustomerService, Customer>(s => s.CreateAsync(new CustomerDetails("Smith & Co", PriceLevelId: smith.Id)));
+
+        // Only fields shown on sales documents; a line may change only fields.
+        Assert.Equal("pricing.level_field_invalid", (await Assert.ThrowsAsync<DomainException>(() => Pricing(s => s.SetLevelLinesAsync(smith.Id,
+            [new PriceLevelLine(_widget.Id, PriceLevelLineKind.Unchanged, 0m, new Dictionary<Guid, string> { [shelf.Id] = "B2" })])))).Code);
+        await Pricing(s => s.SetLevelLinesAsync(smith.Id,
+            [new PriceLevelLine(_widget.Id, PriceLevelLineKind.Unchanged, 0m, new Dictionary<Guid, string> { [pack.Id] = "  Case of 6 " })]));
+        Assert.Equal("Case of 6", (await Pricing(s => s.GetLevelAsync(smith.Id)))!.LineFor(_widget.Id)!.Fields[pack.Id]);
+        Assert.True(await _db.InDb(db => db.AuditRecords.AnyAsync(r => r.EntityType == PricingService.LevelEntity && r.EntityId == smith.Id && r.After!.Contains("Case of 6"))));
+
+        // The list's value on its customer's invoice, the item's for others, and a typed value over both.
+        var listed = await Invoice(customer, Auto(_widget, 1m));
+        var other = await Invoice(_walkIn, Auto(_widget, 1m));
+        var typed = await Invoice(customer, Auto(_widget, 1m) with { Fields = new Dictionary<Guid, string> { [pack.Id] = "Single" } });
+        Assert.Equal(100m, listed.Lines[0].Rate);
+        Assert.Equal("Case of 6", (await In<CustomFieldService, IReadOnlyDictionary<int, Dictionary<Guid, string>>>(s => s.LineValuesAsync(listed.Id)))[1][pack.Id]);
+        Assert.Equal("Case of 12", (await In<CustomFieldService, IReadOnlyDictionary<int, Dictionary<Guid, string>>>(s => s.LineValuesAsync(other.Id)))[1][pack.Id]);
+        Assert.Equal("Single", (await In<CustomFieldService, IReadOnlyDictionary<int, Dictionary<Guid, string>>>(s => s.LineValuesAsync(typed.Id)))[1][pack.Id]);
+
+        // The price list report and the CSV show and take them.
+        var report = await In<ReportCatalog, ReportTable>(c => c.RunAsync("price-list", ReportParameters.Parse($"customerId={customer.Id}&asOf=2026-05-10&differ=true")));
+        Assert.Equal("Pack size", report.Columns[^1].Header);
+        Assert.Equal("Case of 6", report.Rows.Single().Cells[^1].Value);
+        var csv = await Pricing(s => s.ExportLevelPricesAsync(smith.Id, May10));
+        Assert.Contains("Item,List price,Price,Adjustment,Pack size", csv, StringComparison.Ordinal);
+        Assert.Contains("Widget,100.00,,,Case of 6", csv, StringComparison.Ordinal);
+        var imported = await Pricing(s => s.ImportLevelPricesAsync(smith.Id, "Item,Price,Pack size\nWidget,90,Case of 4\nGadget,,Pair\n"));
+        Assert.Empty(imported.Errors);
+        var level = (await Pricing(s => s.GetLevelAsync(smith.Id)))!;
+        Assert.Equal((PriceLevelLineKind.Price, 90m, "Case of 4"), (level.LineFor(_widget.Id)!.Kind, level.LineFor(_widget.Id)!.Value, level.LineFor(_widget.Id)!.Fields[pack.Id]));
+        Assert.Equal(PriceLevelLineKind.Unchanged, level.LineFor(_gadget.Id)!.Kind);
+        Assert.Equal(20m, (await Pricing(s => s.QuoteAsync(customer.Id, _gadget.Id, 1m, May10))).Price);
+
+        // Fields are labels: the quantity and stock aren't touched.
+        Assert.Equal(1m, listed.Lines[0].Quantity);
+    }
+
+    [Fact]
+    public async Task A_list_based_on_another_prices_invoices_and_its_base_cant_be_switched_off()
+    {
+        var smith = await Pricing(s => s.CreateLevelAsync(new PriceLevelDetails("Smith Special", PriceLevelKind.PerItem, BasedOnId: _wholesale.Id)));
+        await Pricing(s => s.SetLevelLinesAsync(smith.Id, [PriceLevelLine.SetPrice(_widget.Id, 85m)]));
+        var customer = await In<CustomerService, Customer>(s => s.CreateAsync(new CustomerDetails("Smith & Co", PriceLevelId: smith.Id)));
+
+        var invoice = await Invoice(customer, Auto(_widget, 1m), Auto(_gadget, 1m));
+        Assert.Equal((85m, "Smith Special"), (invoice.Lines[0].Rate, invoice.Lines[0].PriceSource));
+        Assert.Equal((18m, "Wholesale (-10%, via Smith Special)"), (invoice.Lines[1].Rate, invoice.Lines[1].PriceSource));
+
+        // The price list names where each price comes from and can compare with the base.
+        var list = await In<ReportCatalog, ReportTable>(c => c.RunAsync("price-list", ReportParameters.Parse($"customerId={customer.Id}&asOf=2026-05-10&compare=base")));
+        Assert.Equal("Wholesale price", list.Columns[2].Header);
+        var widget = list.Rows.Single(r => r.Cells[0].Value as string == "Widget");
+        Assert.Equal(90m, widget.Cells[2].Value);
+        Assert.Equal("Smith Special", widget.Cells[^1].Value);
+        Assert.Equal("Wholesale", list.Rows.Single(r => r.Cells[0].Value as string == "Gadget").Cells[^1].Value);
+
+        // The base can't be switched off, or made something that can't be built on, while Smith Special uses it.
+        var refused = await Assert.ThrowsAsync<DomainException>(() => Pricing(s => s.SetLevelActiveAsync(_wholesale.Id, false)));
+        Assert.Equal("pricing.base_in_use", refused.Code);
+        Assert.Contains("Smith Special", refused.Message, StringComparison.Ordinal);
+        Assert.Equal("pricing.base_loop", (await Assert.ThrowsAsync<DomainException>(() =>
+            Pricing(s => s.UpdateLevelAsync(smith.Id, new PriceLevelDetails("Smith Special", PriceLevelKind.PerItem, BasedOnId: smith.Id))))).Code);
+
+        // Once Smith Special builds on nothing, the base can go.
+        await Pricing(s => s.UpdateLevelAsync(smith.Id, new PriceLevelDetails("Smith Special", PriceLevelKind.PerItem)));
+        await Pricing(s => s.SetLevelActiveAsync(_wholesale.Id, false));
+        Assert.Equal(20m, (await Pricing(s => s.QuoteAsync(customer.Id, _gadget.Id, 1m, May10))).Price);
+        Assert.True(await _db.InDb(db => db.AuditRecords.AnyAsync(r => r.EntityType == PricingService.LevelEntity && r.EntityId == smith.Id && r.Before!.Contains(_wholesale.Id.ToString()))));
     }
 
     [Fact]

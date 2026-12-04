@@ -1,0 +1,23 @@
+@using OpenBook.Application.CustomFields
+@* A line's item fields that show under its description (L20 E4), as they print. Nothing until an item is picked. *@
+
+@if (Line.ItemId is not null && LineFieldValues.Under(Choices) is { Count: > 0 } under)
+{
+    <div class="line-fields">
+        @foreach (var field in under)
+        {
+            <LineFieldInput Choices="Choices" Field="field" Line="Line" ShowLabel="true" Changed="Changed" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public LineFieldChoices Choices { get; set; } = LineFieldChoices.None;
+
+    [Parameter, EditorRequired]
+    public ILineFieldValues Line { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback Changed { get; set; }
+}

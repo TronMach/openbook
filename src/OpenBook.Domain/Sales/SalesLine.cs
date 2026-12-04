@@ -28,10 +28,12 @@ public enum SalesLineKind
 /// <param name="AutoPrice">Item lines: ignore <paramref name="Rate"/> and charge the price the customer's level, the item's
 /// quantity breaks and the price rules give (see <c>Prices.Quote</c>). False keeps the rate as entered.</param>
 /// <param name="PriceSource">Set by the line builder for automatic prices, or kept when copying a line.</param>
+/// <param name="Fields">Item custom field values typed for this line (field id → value; empty for none), used over the item's
+/// when the document's fields are stamped (L20 E4). Fields not given take the item's. Only the custom field stamper reads them.</param>
 public sealed record SalesLineDraft(
     Guid? ItemId, string? Description, decimal Quantity, decimal Rate, SalesLineKind Kind = SalesLineKind.Item, bool? Taxable = null,
     bool AutoPrice = false, string? PriceSource = null, Guid? ClassId = null, string? Lots = null, string? Group = null, Guid? OwnerCustomerId = null,
-    DateOnly? ServiceDate = null, string? Person = null)
+    DateOnly? ServiceDate = null, string? Person = null, IReadOnlyDictionary<Guid, string>? Fields = null)
 {
     public bool IsDiscount => Kind is SalesLineKind.DiscountPercent or SalesLineKind.DiscountAmount;
 }

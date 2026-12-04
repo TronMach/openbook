@@ -6,10 +6,14 @@ To add an account, use **Accounts** and give it the type *Bank* or *Credit card*
 
 ## Recording transactions by hand
 
+Money spent or received and new deposits are kept as drafts while you type until you save them; see [Unfinished documents](02-finding-your-way.md#unfinished-documents-drafts).
+
 Each account on the Banking page has:
 
 - **Check / payment** (on a card: **Card charge**): money going out. See [Expenses](05-purchases.md#expenses). A check number already used on the account (by a check, bill payment or refund) is pointed out and the button turns into **Save anyway**, since a repeated number is usually a slip.
 - **Deposit** (on a card: **Card credit**): money coming in that isn't a customer payment, for example an owner's contribution, a loan, interest or a refund. Choose who it's from and the category (account) for each line.
+
+On both, a blank line always waits at the end: choosing a category on it adds the next one, and it's left out when you save. The line keys work as on an invoice: `Enter` in the category box chooses and goes on to the amount, the arrows move between lines and boxes, `Ctrl` + `D` copies a line, `Alt` + `↑`/`↓` moves it and `Ctrl` + `Delete` removes it ([Keyboard shortcuts](02-finding-your-way.md#keyboard-shortcuts)).
 
 **Transfer** (at the top of the Banking page) moves money between your own bank accounts, or pays a credit card from a bank account. It isn't income or an expense.
 

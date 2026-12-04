@@ -379,6 +379,11 @@ public sealed class AccessRulesTests
     [InlineData("/settings/company", "POST", UserRole.Accountant)]
     [InlineData("/settings/api-keys", "POST", UserRole.ViewOnly)]
     [InlineData("/settings/users", "GET", UserRole.Admin)]
+    [InlineData("/drafts", "GET", UserRole.ViewOnly)]
+    [InlineData("/drafts/discard", "POST", UserRole.ViewOnly)]
+    [InlineData("/drafts/restore", "POST", UserRole.ViewOnly)]
+    [InlineData("/drafts/everyone", "GET", UserRole.Admin)]
+    [InlineData("/drafts/give", "POST", UserRole.Admin)]
     [InlineData("/settings/permission-sets/new", "GET", UserRole.Admin)]
     [InlineData("/api/settings/sign-in/sso", "PUT", UserRole.Admin)]
     [InlineData("/login/sso", "GET", UserRole.ViewOnly)]
@@ -437,6 +442,9 @@ public sealed class AccessRulesTests
     [InlineData("/pricing", "GET", UserRole.ViewOnly)]
     [InlineData("/pricing/levels/new", "GET", UserRole.Standard)]
     [InlineData("/pricing/levels/0190a7a2-0000-7000-8000-000000000000/prices", "POST", UserRole.Standard)]
+    [InlineData("/pricing/levels/0190a7a2-0000-7000-8000-000000000000/add", "POST", UserRole.Standard)]
+    [InlineData("/pricing/levels/0190a7a2-0000-7000-8000-000000000000/customers", "POST", UserRole.Standard)]
+    [InlineData("/api/pricing/levels/0190a7a2-0000-7000-8000-000000000000/customers", "PUT", UserRole.Standard)]
     [InlineData("/pricing/rounding", "POST", UserRole.Accountant)]
     [InlineData("/api/pricing/rules", "POST", UserRole.Standard)]
     [InlineData("/api/pricing/quote", "GET", UserRole.ViewOnly)]
@@ -748,7 +756,7 @@ public sealed class AccessRulesTests
     {
         string[] withoutArea =
         [
-            "/", "/Error", "/access-denied", "/not-found", "/login", "/setup", "/search", "/account", "/invite", "/portal", "/pay", "/give", "/help",
+            "/", "/Error", "/access-denied", "/not-found", "/login", "/setup", "/search", "/account", "/invite", "/portal", "/pay", "/give", "/help", "/shortcuts", "/drafts",
             "/settings", // the index only; its subpages have areas
             "/settings/api-keys", "/settings/users", "/settings/sign-in", "/settings/permission-sets", "/settings/webhooks",
             "/settings/plugins", "/settings/system", "/settings/email", "/settings/online-payments", "/settings/document-reading", "/settings/plaid",

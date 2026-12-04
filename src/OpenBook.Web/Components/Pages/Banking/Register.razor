@@ -77,7 +77,7 @@
                 </tbody>
             </table>
         </div>
-        <ShowMore Shown="@_register.Lines.Count" Total="@_register.TotalLines" Href="@($"/banking/{AccountId}")" />
+        <Pager Total="_register.TotalLines" Page="_page" Previous="@L["Newer"]" Next="@L["Older"]" />
     }
 
     @if (_history.Count > 0)
@@ -128,8 +128,11 @@
     [Parameter]
     public Guid AccountId { get; set; }
 
-    [SupplyParameterFromQuery]
-    private int? Count { get; set; }
+    /// <summary>The page of the register, the newest 100 lines first.</summary>
+    [SupplyParameterFromQuery(Name = "page")]
+    private int? PageNumber { get; set; }
+
+    private int _page = 1;
 
     protected override async Task OnInitializedAsync()
     {
@@ -138,7 +141,10 @@
             _chart = await AccountService.GetChartAsync();
             BankingRules.EnsureBankingAccount(_chart.Get(AccountId));
             _useNumbers = (await Settings.GetAsync()).UseAccountNumbers;
-            _register = await BankingService.GetRegisterAsync(AccountId, Count is > 0 and var n ? n : RecentDocuments.PageSize);
+            _page = Math.Max(1, PageNumber ?? 1);
+            _register = await BankingService.GetRegisterAsync(AccountId, ListPaging.PageSize, (_page - 1) * ListPaging.PageSize);
+            if (_register.Lines.Count == 0 && _page > 1 && ListPaging.PageOf(_page, _register.TotalLines) is var last && last != _page)
+                _register = await BankingService.GetRegisterAsync(AccountId, ListPaging.PageSize, ((_page = last) - 1) * ListPaging.PageSize);
             _history = await Reconciliations.ListAsync(AccountId);
         }
         catch (DomainException ex)

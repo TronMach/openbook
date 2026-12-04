@@ -1,4 +1,5 @@
-@* Debit/credit lines for a journal entry or recurring template. The parent owns the list and checks it with JournalLines. *@
+@* Debit/credit lines for a journal entry or recurring template. The parent owns the list and checks it with JournalLines.
+   A line grid (L20 E3): a blank line always waits at the end (left out when saved), and linegrid.js moves between boxes with the arrows. *@
 
 <div class="table-wrap">
     <table class="data entry">
@@ -20,29 +21,25 @@
             {
                 <tr @key="line">
                     <td>
-                        <SearchSelect Options="AccountOptions" @bind-Value="line.AccountId" @bind-Value:after="Changed.InvokeAsync" Placeholder="Find an account…" AriaLabel="Account" />
+                        <SearchSelect Options="AccountOptions" @bind-Value="line.AccountId" @bind-Value:after="EditedAsync" Placeholder="Find an account…" AriaLabel="Account" OpenOnFocus="false" />
                     </td>
-                    <td><input class="amount" type="number" min="0" step="0.01" aria-label="Debit" @bind="line.Debit" @bind:after="() => { line.Credit = line.Debit > 0 ? null : line.Credit; return Changed.InvokeAsync(); }" /></td>
-                    <td><input class="amount" type="number" min="0" step="0.01" aria-label="Credit" @bind="line.Credit" @bind:after="() => { line.Debit = line.Credit > 0 ? null : line.Debit; return Changed.InvokeAsync(); }" /></td>
-                    <td><input @bind="line.Memo" aria-label="Line memo" /></td>
+                    <td><DecimalBox AriaLabel="Debit" @bind-Value="line.Debit" After="() => { line.Credit = line.Debit > 0 ? null : line.Credit; return EditedAsync(); }" data-after-pick /></td>
+                    <td><DecimalBox AriaLabel="Credit" @bind-Value="line.Credit" After="() => { line.Debit = line.Credit > 0 ? null : line.Debit; return EditedAsync(); }" /></td>
+                    <td><input @bind="line.Memo" @bind:after="EditedAsync" aria-label="Line memo" /></td>
                     @if (Classes is not null)
                     {
-                        <td><ClassSelect Classes="Classes" Value="line.ClassId" ValueChanged="v => line.ClassId = v" /></td>
+                        <td><ClassSelect Classes="Classes" Value="line.ClassId" ValueChanged="v => { line.ClassId = v; return EditedAsync(); }" /></td>
                     }
                     <td>
-                        @if (Lines.Count > 2)
-                        {
-                            <button type="button" class="remove" title="Remove line" aria-label="Remove line" @onclick="() => RemoveAsync(line)">×</button>
-                        }
+                        <LineActions Waiting="LineGrid.IsWaiting(Lines, line, JournalLines.IsBlank)" OnRemove="() => RemoveAsync(line)"
+                                     OnUp="() => MoveAsync(line, -1)" OnDown="() => MoveAsync(line, 1)" OnCopy="() => CopyAsync(line)" />
                     </td>
                 </tr>
             }
         </tbody>
         <tfoot>
             <tr>
-                <td>
-                    <button type="button" class="secondary" @onclick="AddLine">Add line</button>
-                </td>
+                <td class="num">@L["Total"]</td>
                 <td class="num">@Labels.Amount(TotalDebits)</td>
                 <td class="num">@Labels.Amount(TotalCredits)</td>
                 <td colspan="@(Classes is null ? 2 : 3)" class="@(IsBalanced ? "muted" : "out-of-balance")">
@@ -92,11 +89,26 @@
     private decimal TotalCredits => JournalLines.Credits(Lines);
     private bool IsBalanced => JournalLines.IsBalanced(Lines);
 
-    private void AddLine() => Lines.Add(new JournalLineModel());
+    protected override void OnParametersSet() => LineGrid.EnsureBlank(Lines, JournalLines.IsBlank, () => new JournalLineModel());
+
+    /// <summary>After any edit: a blank line waits at the end again.</summary>
+    private Task EditedAsync()
+    {
+        LineGrid.EnsureBlank(Lines, JournalLines.IsBlank, () => new JournalLineModel());
+        return Changed.InvokeAsync();
+    }
 
     private Task RemoveAsync(JournalLineModel line)
     {
         Lines.Remove(line);
-        return Changed.InvokeAsync();
+        return EditedAsync();
+    }
+
+    private Task MoveAsync(JournalLineModel line, int step) => LineGrid.Move(Lines, line, step, JournalLines.IsBlank) ? Changed.InvokeAsync() : Task.CompletedTask;
+
+    private Task CopyAsync(JournalLineModel line)
+    {
+        LineGrid.Duplicate(Lines, line, JournalLines.IsBlank, l => new JournalLineModel { AccountId = l.AccountId, Debit = l.Debit, Credit = l.Credit, Memo = l.Memo, ClassId = l.ClassId });
+        return EditedAsync();
     }
 }

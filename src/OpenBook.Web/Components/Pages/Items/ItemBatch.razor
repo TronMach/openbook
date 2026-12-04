@@ -291,8 +291,18 @@
         _liabilities = accounts.Where(a => a.Type == AccountType.OtherCurrentLiability && !taxAccounts.Contains(a.Id) && !taxParents.Contains(a.Id)).ToList();
         var all = await ItemService.ListAsync(includeInactive: true);
         _categories = [.. all.Select(i => i.Category).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase)];
-        var ids = Input.Ids.ToHashSet();
-        _selected = all.Where(i => ids.Contains(i.Id)).ToList();
+        if (Input.All)
+        {
+            // "Tick all N that match" on the list: the list's filter, found again here (one page only posts its own ids).
+            var matching = all.Where(i => i.IsActive || Input.MatchInactive == "true");
+            _selected = ItemListFilter.Apply(matching, ItemListFilter.TypeOf(Input.MatchType), ListPaging.Query(Input.MatchQuery))
+                .Take(ItemBatchService.MaxItems).ToList();
+        }
+        else
+        {
+            var ids = Input.Ids.ToHashSet();
+            _selected = all.Where(i => ids.Contains(i.Id)).ToList();
+        }
     }
 
     private async Task SubmitAsync()
@@ -402,6 +412,10 @@
         public string? Step { get; set; }
         public string? Back { get; set; }
         public List<Guid> Ids { get; set => field = value ?? []; } = [];
+        public bool All { get; set; }
+        public string? MatchType { get; set; }
+        public string? MatchQuery { get; set; }
+        public string? MatchInactive { get; set; }
         public string? Type { get; set; }
         public string? IncomeAccountId { get; set; }
         public string? CategoryMode { get; set; }

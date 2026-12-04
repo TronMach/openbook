@@ -25,7 +25,7 @@ public enum ErasureKind
 /// <param name="OnlineGifts">Checkouts of the giving page whose name, email and note were blanked.</param>
 public sealed record ErasureCounts(
     int Notes, int Files, int FieldValues, int Emails, int Texts, int ScheduledEmails = 0, int PortalLinks = 0, int DocumentLinks = 0,
-    int OnlineGifts = 0, int Households = 0, int BankAccounts = 0);
+    int OnlineGifts = 0, int Households = 0, int BankAccounts = 0, int Drafts = 0);
 
 /// <summary>Takes away what's kept around a customer or vendor, in the database, inside the caller's transaction (which saves).</summary>
 public interface IRecordEraser
@@ -217,5 +217,6 @@ public sealed class ErasureService(
             counts.OnlineGifts,
             counts.Households,
             counts.BankAccounts,
+            counts.Drafts,
         }));
 }
