@@ -139,4 +139,6 @@ Each area's rules, names and decisions, by milestone. Read the file for the area
 - `ui.md`: the simple view, centers, simpler forms and setup, access on pages, settings index, help, top bar and menus, home to-do list, phones, pickers, accessibility checks.
 - `lists-and-fields.md`: custom fields and merging duplicates.
 - `entry-and-pricing-plan.md`: the L20 plan (2026-11-30), not built yet: shortcuts page, line grids, custom fields on entry, item pop-up, saved drafts, paged lists, price lists. Move each step's rules into its area's file as it's built.
+- `check-scanning-plan.md`: the L21 plan (2026-12-03), not built yet: reading checks from customers into payments and deposits. Move each step's rules into its area's file as it's built.
+- `sales-access-plan.md`: the L22 plan (2026-12-03), not built yet: salespeople limited to their own customers, their prices, no cost, a discount limit with approval. Move each step's rules into its area's file as it's built.
 - `api-stability.md`: what API, webhook, CLI and add-in users can rely on, how breaking changes are announced, and the add-in API version (`PluginApi.Version`/`Oldest`; raise `Version` when the add-in contract grows). Update its change log with any such change.

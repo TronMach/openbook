@@ -1,0 +1,65 @@
+# Scanning checks (L21, planned 2026-12-03)
+
+The plan for reading checks that customers (and donors) send: upload a scan or photo, OpenBook reads it, matches the payer and the invoices, and records a customer payment that waits for a deposit. Not built yet. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes; move each step's rules into its area's file (`purchases.md` for capture, `sales.md` for payments, `banking.md` for deposits) as it's built. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
+
+What exists to build on: the document inbox (`CapturedDocument`, `DocumentCaptureService`, `ClaudeDocumentReader` with a fixed JSON schema, Tesseract through `IReceiptTextExtractor` as the backup, file hashes and duplicate checks, several files per upload), customer payments with `PaymentMethod.Check` and a reference, Undeposited Funds and `DepositService`, returned payments, attachments on `payment` and `deposit`, offline capture on phones.
+
+## Order
+
+| Step | What | Size | Needs |
+|---|---|---|---|
+| K1 | A check as a kind of captured document, read with Claude | M | — |
+| K2 | Matching the payer and the invoices | M | K1 |
+| K3 | Record as a customer payment (and a gift for nonprofits) | M | K2 |
+| K4 | A stack of checks: many per upload, many per page, front and back | M–L | K1 |
+| K5 | Deposit the scanned checks, with a deposit slip | S–M | K3 |
+| K6 | Reading on this computer (backup), duplicates and safeguards | M | K1 |
+| K7 | Phones: photograph checks from the capture page | S | K3 |
+
+Total: about 15–25 M tokens. K4 and K6 can go alongside K2–K3 (different files).
+
+## K1 A check as a captured document (M)
+
+- `DocumentKind.CustomerCheck` (from a customer or donor; not `IsFromVendor`, no lines). What's read: payer name and address as printed, check number, date, amount in figures and in words, memo line, bank name, and the MICR line's routing number and account number.
+- The amount in words is read too, and the two must agree; when they don't, the document says so and the amount stays blank for a person to type (the words win in law, but a misread is likelier).
+- `ClaudeDocumentReader` gets a check schema (same pattern as the others; effort medium). Answers are parsed by a pure `CheckReading.Parse`, which is a new fuzz target (`Fuzz/FuzzTests.cs`, `Seeds.cs`); amounts stop at `Money.MaxAmount`.
+- **The payer's account number is sensitive.** Keep the routing number and the last four of the account only (`PayerAccountLast4`), plus a keyed hash of routing + full account (`PayerAccountHash`, HMAC with a Data Protection-derived key) for recognizing the same account later. The full number is never stored, logged, audited or sent in webhooks. The image itself stays attached as it is (it's the record); the guide says so.
+- Upload on `/documents` (kind "Check from a customer") and **Sales → Receive payment → Scan checks**. Guide: `16-document-inbox.md` and `04-sales.md`.
+
+## K2 Matching (M)
+
+- Payer → customer, in order: the same account hash seen on an earlier check (`CheckPayerLink`, saved when a person confirms a match), the customer's name or company name, then the address. Shown as a suggestion; never chosen silently when two fit.
+- Amount → open invoices: one invoice of that amount; an invoice number in the memo line; invoices that add up exactly (small search, oldest first, capped); otherwise oldest first, with what's left as customer credit. Early payment discounts that make it exact are offered, as on the payment page.
+- Donors (nonprofit edition): payer → donor, and a gift instead of a payment, with the pledge it pays if one fits.
+
+## K3 Record it (M)
+
+- **Record payment** opens the normal receive payment form filled in: customer, date received (today, not the check's date, with the check's date in the memo), amount, method Check, reference = check number, applications from K2, deposit to Undeposited Funds. The person checks and saves; the scan is attached to the payment and the captured document goes to Done (`ResultType` = payment).
+- Nothing posts without that save. Access as for receiving payments (`AccessRules`, `AccessRulesTests`).
+- A returned payment (`PaymentService.ReturnAsync`) shows the check image on its page.
+
+## K4 A stack of checks (M–L)
+
+- Up to the existing 10 files per upload, and a multi-page PDF from a scanner's feeder: each page read on its own.
+- Several checks on one flatbed page: Claude is asked for every check on the page with its position; each becomes its own captured document showing the crop (crop drawn on the page, the file stays whole).
+- Front and back: a page read as a check back (endorsement only) joins the check before it; a back alone is noted, not recorded.
+- A review list: **Next to check** through the stack, totals of what's read against what's recorded.
+
+## K5 Deposit (S–M)
+
+- **Make deposit** already groups Undeposited Funds; add "the checks scanned today" as a quick pick, and a printable deposit slip (check number, payer, amount, total) through the form renderer. The deposit keeps the images through its payments.
+- Not remote deposit capture: OpenBook doesn't send images to a bank (each bank's RDC is its own product and contract). The guide says to deposit with the bank as usual.
+
+## K6 Backup reading, duplicates and safeguards (M)
+
+- On this computer: Tesseract for the printed parts. The MICR line uses the E-13B font, which Tesseract reads badly without its own trained data; ship no model, read MICR only if `micr_e13b` traineddata is configured, otherwise leave routing and account blank. Handwritten amounts are often wrong: the page warns, and the amount must be typed (as trucking scans ask for the net paid).
+- Duplicates: the same file (hash), or the same check number + account hash + amount already recorded or waiting, refuse with a link to the first. Catches a check scanned twice and a mobile-deposited check recorded again.
+- Checks the routing number's checksum (ABA 3-7-1); a failure is a warning, not a refusal.
+
+## K7 Phones (S)
+
+- The capture page (`/capture`, offline capture) gets "Check": photo of the front (and the back), queued offline like receipts, read when it reaches the server. Camera input with `capture="environment"`.
+
+## Not planned
+
+Sending images to a bank (remote deposit capture, Check 21 files), reading checks we wrote (bank statement images), signature checks, positive pay in reverse, TWAIN/scanner drivers (scanners save files or PDFs, which are uploaded).

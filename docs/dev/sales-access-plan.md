@@ -1,0 +1,69 @@
+# Salespeople's access (L22, planned 2026-12-03)
+
+The plan for a salesperson who visits their own customers, makes quotes and orders for them, and should see only those customers' prices, never cost or margin, and not give away more than a set discount without a manager. Not built yet. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes (`08-users-and-backups.md`, `04-sales.md`, `03-items` as it applies) and its area notes; move each step's rules into `security.md`, `sales.md` or `inventory.md` as it's built. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
+
+What exists: permission sets (`PermissionSet`, a level per area, `security.md`), `RecordAreas`, `AccessRules`, `ApiScopes`; customers' responsible person and `SalesRepId` on sales documents (a `Worker`, `sales.md`, Sales reps); price levels and price lists per customer (L12, L20 E8–E10); purchase approvals (`purchases.md`) as the pattern for holding a document.
+
+The new idea, and the risk: until now access is per area. This adds access per **record** (which customers), so every list, picker, report, search, export, center, print, email, API answer and webhook-free path must apply the same filter. One query filter is the backbone (S2) so pages can't forget it.
+
+## Order
+
+| Step | What | Size | Needs |
+|---|---|---|---|
+| S1 | A user is a sales rep; customer scope on the permission set | M | — |
+| S2 | The customer filter everywhere (lists, pickers, documents, search, centers, API) | L | S1 |
+| S3 | Reports and exports under the filter | M–L | S2 |
+| S4 | Prices only from the customer: price lists and other customers' prices hidden | M | S2 |
+| S5 | Cost, margin and vendor prices hidden | M | S1 |
+| S6 | Discount limit and quote approval | M–L | S4 |
+| S7 | Territories (optional) and the guide | S–M | S2 |
+
+Total: about 20–35 M tokens. S5 can go alongside S2–S4 (different files).
+
+## S1 Sales rep and customer scope (M)
+
+- `Worker.UserId` (nullable, unique): links a sales rep to the person who signs in. Set on the user's page or the worker's.
+- `PermissionSet.CustomerScope`: `All` (today) or `Own` (customers whose responsible person, nearest up the customer tree, is the user's worker, plus customers in their territories from S7). Migration in both projects; audit `permission_set` shows it.
+- Only on permission sets, never the four roles, so nothing changes for anyone today. A set with `Own` and no linked worker sees no customers and its page says why.
+- A new customer made by such a person gets them as responsible person, else they couldn't open what they just made.
+
+## S2 The filter everywhere (L)
+
+- `ICustomerScope` (scoped, from `ICurrentUser`): `All`, or the set of customer ids, worked out once per request or `Operations.RunAsync` turn. A circuit asks again each action (the scope can change when a manager reassigns a customer).
+- Applied in the stores, not the pages: customers, sub-customers, estimates, sales orders, invoices, receipts, credit memos, payments, refunds, retainers, statements, the customer center, `SearchSelect` and `data-search` pickers, search (`SearchAreas`), record pages by id (outside scope = not found, as for a missing record, so ids can't be probed), attachments and notes on those records (`RecordAreas`), print and email, the customer portal links they send, `/api` (scoped keys inherit it).
+- Documents with no customer (a cash sale with none chosen) stay visible to the area as today.
+- Tests: one `CustomerScopeTests` that walks every page and API route under `sales` with a scoped user and two customers, and fails on any sight of the other customer's name, number or amount. Wired into `AccessRulesTests` so a new route can't skip it.
+
+## S3 Reports and exports (M–L)
+
+- Sales reports (sales by customer/item/rep, open quotes and orders, A/R aging, statements, customer balance) run under the filter; the report builder's customer source too.
+- Reports from other areas (P&L, balance sheet, bank) aren't in a sales set's areas anyway; the dashboard shows only scoped tiles.
+- Export and the scheduled reports a scoped person sets up run as them.
+
+## S4 Prices only from the customer (M)
+
+- With `Own`, the price lists page, other customers' price lists and the "pricing source" link to them are out of reach; an item page shows its own list price only (or none, a set option `ShowListPrice`).
+- On a quote or order, the line price is the customer's (price list, then level, then item price) as today; the picker shows that price, not the list price, beside each item.
+- "Last price sold" shows only the scoped customer's history.
+
+## S5 Cost and margin hidden (M)
+
+- `PermissionSet.HideCost`: item cost, average and FIFO cost, margin and markup, vendor prices, purchase history, landed costs, inventory valuation, and gross profit columns on sales reports and the invoice's profit panel left out — at the store/DTO, so the API doesn't return them either.
+- Any set, not only scoped ones (a warehouse clerk may need quantities without cost).
+
+## S6 Discount limit and approval (M–L)
+
+- `PermissionSet.MaxDiscountPercent` (null = no limit): the lowest a line may go below the customer's price, line by line and on the document's discount.
+- Over the limit: the quote or order saves as **Waiting for approval** (as bills do); it can't be sent, printed for the customer, turned into an order or invoice, or offered in the portal until someone with accountant level in sales (or a named approver, not the person who made it) approves or sends it back with a note. The home to-do list shows what waits.
+- Invoices made directly by a scoped person follow the same rule (held, not posted) — or the set can forbid invoices and leave them to the office (`CanInvoice`).
+- Audit records who asked and who approved, with the prices.
+
+## S7 Territories and the guide (S–M)
+
+- Optional `Territory` (name; customers belong to one; a rep covers several) for teams sharing customers; scope = own customers plus territories.
+- Reassigning: a customer's responsible person changed by a manager moves access at once (the scope is worked out per request).
+- Guide: `08-users-and-backups.md` (Permission sets: customer scope, hide cost, discount limit), `04-sales.md` (approval of quotes), a worked example "Setting up a salesperson".
+
+## Not planned
+
+Hiding individual items or item groups per person, field-level rules beyond cost, scoping vendors or projects (the same filter could follow later), commission statements for reps to see.
