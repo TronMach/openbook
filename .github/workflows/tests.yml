@@ -150,6 +150,7 @@ jobs:
           path: |
             ${{ runner.temp }}/test-results/*.trx
             ${{ runner.temp }}/test-results/**/Sequence_*.xml
+            artifacts/browser-failures/
           retention-days: 14
 
   # The check master requires, under its old name: passes only when the Release build and all three parts passed. It
@@ -291,6 +292,7 @@ jobs:
           path: |
             ${{ runner.temp }}/test-results/*.trx
             ${{ runner.temp }}/test-results/**/Sequence_*.xml
+            artifacts/browser-failures/
           retention-days: 14
 
   # The check master requires, under its old name (see the SQLite one).

@@ -71,51 +71,7 @@
                 </MoreOptions>
             }
 
-            <div class="table-wrap">
-                <table class="data entry">
-                    <thead>
-                        <tr>
-                            <th>Category</th>
-                            <th class="num">Amount</th>
-                            <th>Line memo</th>
-                            @if (_segments.ClassColumn is not null)
-                            {
-                                <th>Class</th>
-                            }
-                            <th><span class="visually-hidden">@L["Actions"]</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var line in _lines)
-                        {
-                            <tr @key="line">
-                                <td>
-                                    <SearchSelect Options="CategoryOptions" @bind-Value="line.AccountId" Placeholder="Find a category…" AriaLabel="Category" />
-                                </td>
-                                <td><input class="amount" type="number" step="0.01" aria-label="Amount" @bind="line.Amount" /></td>
-                                <td><input @bind="line.Memo" aria-label="Line memo" /></td>
-                                @if (_segments.ClassColumn is { } lineClasses)
-                                {
-                                    <td><ClassSelect Classes="lineClasses" Value="line.ClassId" ValueChanged="v => line.ClassId = v" /></td>
-                                }
-                                <td>
-                                    @if (_lines.Count > 1)
-                                    {
-                                        <button type="button" class="remove" title="Remove line" aria-label="Remove line" @onclick="() => _lines.Remove(line)">×</button>
-                                    }
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                    <tfoot>
-                        <tr>
-                            <td><button type="button" class="secondary" @onclick="() => _lines.Add(new LineModel())">Add line</button></td>
-                            <td class="num">@Labels.Amount(Total)</td>
-                            <td colspan="@(_segments.ClassColumn is null ? 2 : 3)" class="muted">A negative line reduces the total, e.g. a discount.</td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
+            <BankLinesEditor Lines="_lines" CategoryOptions="CategoryOptions" Classes="_segments.ClassColumn" Changed="StateHasChanged" />
 
             <ClosedPeriodPassword Visible="_needsClosingPassword" @bind-Value="_closingPassword" />
 
@@ -164,7 +120,7 @@
     private IReadOnlyList<Vendor> _vendors = [];
     private string? _reference;
     private string? _memo;
-    private List<LineModel> _lines = [new()];
+    private List<BankLineModel> _lines = [new()];
     private UseTaxModel _useTax = new();
     private bool _holdBack = true;
     private Guid? _withholdingAccount;
@@ -182,10 +138,10 @@
         }
     }
 
-    private List<BankSplit> Splits => Filled.Where(l => l.AccountId is not null).Select(l => new BankSplit(l.AccountId!.Value, l.Amount ?? 0m, l.Memo, l.ClassId)).ToList();
+    private List<BankSplit> Splits => BankLines.Splits(_lines);
 
     /// <summary>What's typed, kept in the tab in case the connection drops (C302); one per account and kind.</summary>
-    internal sealed record Draft(DateOnly Date, string? Payee, Guid? VendorId, string? Reference, string? Memo, Guid? BillTo, decimal? BillMarkup, List<LineModel> Lines, UseTaxModel? UseTax = null, bool HoldBack = true);
+    internal sealed record Draft(DateOnly Date, string? Payee, Guid? VendorId, string? Reference, string? Memo, Guid? BillTo, decimal? BillMarkup, List<BankLineModel> Lines, UseTaxModel? UseTax = null, bool HoldBack = true);
 
     private FormDraft<Draft>? _draft;
 
@@ -220,9 +176,8 @@
     private string RegisterUrl => _ownMoney ? $"/accounts/{AccountId}/register" : $"/banking/{AccountId}";
     private string ReturnUrl => BackPath ?? RegisterUrl;
     private bool IsCheck => _kind == BankTransactionKind.Spend && _account?.Type == AccountType.Bank;
-    private IEnumerable<LineModel> Filled => _lines.Where(l => l.AccountId is not null || (l.Amount ?? 0m) != 0m);
-    private decimal Total => _lines.Sum(l => l.Amount ?? 0m);
-    private bool CanSave => Total > 0m && Filled.Any() && Filled.All(l => l.AccountId is not null && (l.Amount ?? 0m) != 0m);
+    private IEnumerable<BankLineModel> Filled => BankLines.Filled(_lines);
+    private bool CanSave => BankLines.IsComplete(_lines);
 
     private SegmentOptions _segments = SegmentOptions.None;
 
@@ -273,7 +228,7 @@
                     _memo = source.Memo;
                     _locationId = source.LocationId;
                     // What was held back is worked out again for the new one.
-                    _lines = splits.Where(s => s.AccountId != _withholdingAccount || s.Amount > 0m).Select(s => new LineModel { AccountId = s.AccountId, Amount = s.Amount, Memo = s.Memo, ClassId = s.ClassId }).ToList();
+                    _lines = splits.Where(s => s.AccountId != _withholdingAccount || s.Amount > 0m).Select(BankLineModel.From).ToList();
                     if (_lines.Count == 0)
                         _lines.Add(new());
                 }
@@ -344,11 +299,4 @@
             _lines[0].AccountId = category;
     }
 
-    internal sealed class LineModel
-    {
-        public Guid? AccountId { get; set; }
-        public decimal? Amount { get; set; }
-        public string? Memo { get; set; }
-        public Guid? ClassId { get; set; }
-    }
 }

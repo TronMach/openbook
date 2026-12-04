@@ -1,5 +1,6 @@
 using System.Globalization;
 using OpenBook.Web.Components;
+using OpenBook.Web.Components.Banking;
 using OpenBook.Web.Components.Lines;
 
 namespace OpenBook.Integration.Tests;
@@ -96,5 +97,26 @@ public sealed class LineGridTests
         Assert.NotNull(copy);
         Assert.Equal(["b", "b", "a", null], lines.Select(l => l.Text));
         Assert.Same(copy, lines[1]);
+    }
+
+    [Fact]
+    public void A_bank_entrys_blank_line_isnt_saved_and_a_half_filled_one_stops_the_save()
+    {
+        var account = Guid.NewGuid();
+        var lines = new List<BankLineModel> { new() { AccountId = account, Amount = 18.40m } };
+        Assert.True(LineGrid.EnsureBlank(lines, BankLines.IsBlank, () => new BankLineModel()));
+        Assert.True(BankLines.IsComplete(lines));
+        Assert.Equal([new OpenBook.Domain.Banking.BankSplit(account, 18.40m, null, null)], BankLines.Splits(lines));
+
+        // A memo alone keeps the line out of the save but isn't the blank line any more; an amount without a category stops it.
+        lines[1].Memo = "note";
+        Assert.False(BankLines.IsBlank(lines[1]));
+        Assert.True(BankLines.IsComplete(lines));
+        lines[1].Amount = 2m;
+        Assert.False(BankLines.IsComplete(lines));
+
+        // A negative line may reduce the total, but the total must stay above nothing.
+        lines[1] = new() { AccountId = account, Amount = -20m };
+        Assert.False(BankLines.IsComplete(lines));
     }
 }
