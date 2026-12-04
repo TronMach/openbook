@@ -32,15 +32,18 @@
     // After the server redraws: tries for a second, until the wanted box is there. On a slow connection the redraw can
     // come after the person has gone on to another box: the focus moves only if it's still where the key was pressed
     // (or nowhere, its box having been removed), never pulled away from where they went since. The item panel takes
-    // the focus itself, so it waits with anywhere: true.
-    const whenDrawn = (find, then, anywhere = false) => {
+    // the focus itself, so it waits with anywhere: true. With a delay, the check is made again when the delay is up: a
+    // click or typing elsewhere in between keeps its focus (it once came back to the box just picked for, selected, and
+    // the next keys replaced what was there).
+    const whenDrawn = (find, then, anywhere = false, delay = 0) => {
         const from = document.activeElement;
         const unmoved = () => anywhere || document.activeElement === from || !document.activeElement || document.activeElement === document.body;
         let tries = 0;
         const attempt = () => {
             if (!unmoved()) return;
             const found = find();
-            if (found) then(found);
+            if (found && delay > 0) setTimeout(() => { if (unmoved() && found.isConnected) then(found); }, delay);
+            else if (found) then(found);
             else if (++tries < 40) setTimeout(attempt, 25);
         };
         setTimeout(attempt, 0);
@@ -139,6 +142,6 @@
             return order.slice(from + 1).find(b => b.hasAttribute('data-after-pick')) ?? null;
         };
         // The list closes with the server's answer, which also fills in the line.
-        whenDrawn(() => picker.getAttribute('aria-expanded') !== 'true' ? after() : null, box => setTimeout(() => focus(box), 30));
+        whenDrawn(() => picker.getAttribute('aria-expanded') !== 'true' ? after() : null, focus, false, 30);
     });
 })();
