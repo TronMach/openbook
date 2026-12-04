@@ -70,6 +70,7 @@ public sealed partial class AccessibilityTests(DemoBrowserApp app)
         // Signed out: the sign-in page, and the pages only a token reaches (an invitation, a customer's portal).
         string[] signedOutPages = [.. SignedOutOnly, .. app.TokenPages];
         await using (var signedOut = await app.OpenAsync())
+        {
             foreach (var path in signedOutPages)
             {
                 await CheckAsync(signedOut.Page, path, findings);
@@ -77,6 +78,11 @@ public sealed partial class AccessibilityTests(DemoBrowserApp app)
                     reached.Add(route);
             }
 
+            // Every page was visited: what's wrong goes in the report, not in a failure screenshot.
+            signedOut.Finished = true;
+        }
+
+        page.Finished = true;
         var report = findings.Report(seen.Count + signedOutPages.Length, templates.Select(t => t.Route).Except(reached).Order(StringComparer.Ordinal));
         await File.WriteAllTextAsync(Path.Combine(folder, "report.txt"), report);
         Assert.True(findings.Count == 0, report);
