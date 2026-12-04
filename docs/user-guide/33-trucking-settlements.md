@@ -30,6 +30,8 @@ Then the lines, with amounts as the statement prints them:
 
 **Load**, **Dispatch**, **Loaded miles**, **Empty miles** and **Gallons** are kept for the reports; they don't go into the books. **Paste lines from a spreadsheet** adds many at once: rows copied with a header can have their columns in any order.
 
+A blank line always waits at the end, in the same part as the line above it: typing on it adds the next one, and it's left out when you save. The arrows move between lines and boxes, `Ctrl` + `D` copies a line, `Alt` + `↑`/`↓` moves it and `Ctrl` + `Delete` removes it ([Keyboard shortcuts](02-finding-your-way.md#keyboard-shortcuts)).
+
 **Import a CSV file** on the Settlements page does the same from a file, for a carrier that gives you one or a spreadsheet saved as CSV; a settlement number column makes a settlement of each. Ones already entered are left out. If the file doesn't say the net paid, **Change** the settlement and type it from the statement.
 
 Under **What the statement says, to check against**, you can type the total printed for each part, and the balances it prints for reserves and advances. They're compared, never refused.

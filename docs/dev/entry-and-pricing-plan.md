@@ -44,7 +44,7 @@ Today `SalesLinesEditor` shows the Tax tick box only once a tax code is chosen, 
 
 ## E3 Line grids (M) — done 2026-11-30
 
-Built as planned; the rules are in `ui.md` (Line grids). Decided while building: in a picker, `Alt + Down` opens the list (as planned) rather than moving the line, so a line is moved down from any other box; `Ctrl + E` waits for E5. Not changed: bank spends and receives and carrier settlements keep "Add line" (FormFlowTests' settlement test still clicks it); they can become grids later with `LineGrid`, `LineActions` and `DecimalBox`.
+Built as planned; the rules are in `ui.md` (Line grids). Decided while building: in a picker, `Alt + Down` opens the list (as planned) rather than moving the line, so a line is moved down from any other box; `Ctrl + E` waits for E5. Bank spends and receives (`BankLinesEditor`) and carrier settlements became grids too on 2026-12-04.
 
 `SalesLinesEditor`, `BillLinesEditor`, `JournalLinesEditor` (and purchase order lines, if they don't use one of these).
 
