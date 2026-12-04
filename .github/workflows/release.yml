@@ -51,7 +51,18 @@ jobs:
 
       - name: Test
         shell: pwsh
-        run: ./tools/run-tests.ps1
+        run: ./tools/run-tests.ps1 -HangTimeout 15m -Results "$env:RUNNER_TEMP/test-results"
+
+      # A failed release run keeps what failed, as the test workflow does: the trx files and the browser tests' screenshots.
+      - name: Keep the results of a failed test run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-test-results-attempt${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/test-results/*.trx
+            artifacts/browser-failures/
+          retention-days: 14
 
       - name: Package licences
         shell: pwsh

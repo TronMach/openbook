@@ -75,20 +75,31 @@ public sealed class FormFlowTests(BrowserApp app)
         await using var page = await app.SignedInAsync();
         var p = page.Page;
         await p.GotoAsync("/settlements/new");
-        // A click before the circuit is up reaches only the page: a second line shows the server is listening.
+        // A click before the circuit is up reaches only the page: the account column showing says the server is listening.
+        var accounts = p.GetByLabel("Choose accounts for single lines");
+        var column = p.Locator("table.entry th", new() { HasTextString = "Account for this line only" });
         var deadline = DateTime.UtcNow.AddMilliseconds(Slow);
         while (true)
         {
-            await p.GetByRole(AriaRole.Button, new() { Name = "Add line" }).ClickAsync();
+            await accounts.SetCheckedAsync(false);
+            await accounts.SetCheckedAsync(true);
             try
             {
-                await Assertions.Expect(p.Locator("input[aria-label='Code']").Nth(1)).ToBeVisibleAsync(new() { Timeout = 1000 });
+                await Assertions.Expect(column).ToBeVisibleAsync(new() { Timeout = 1000 });
                 break;
             }
             catch (PlaywrightException) when (DateTime.UtcNow < deadline)
             {
             }
         }
+
+        // A line grid: typing on the line waiting at the end puts another under it, in the same part.
+        await p.Locator("input[aria-label='Code']").Nth(0).FillAsync("FU");
+        await p.Locator("input[aria-label='Code']").Nth(0).PressAsync("Tab");
+        await Assertions.Expect(p.Locator("input[aria-label='Code']")).ToHaveCountAsync(2, new() { Timeout = Slow });
+        await p.GetByRole(AriaRole.Button, new() { Name = "Remove line" }).ClickAsync();
+        await Assertions.Expect(p.Locator("input[aria-label='Code']")).ToHaveCountAsync(1, new() { Timeout = Slow });
+        await Assertions.Expect(p.GetByRole(AriaRole.Button, new() { Name = "Remove line" })).ToHaveCountAsync(0);
 
         await p.Locator("#carrier").SelectOptionAsync(new SelectOptionValue { Label = $"Lines {tag}" });
         await p.Locator("#number").FillAsync($"S-{tag}");

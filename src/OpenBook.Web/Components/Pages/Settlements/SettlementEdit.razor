@@ -222,7 +222,7 @@
                         {
                             <tr @key="line">
                                 <td>
-                                    <select class="settlement-part" aria-label="@L["Part"]" @bind="line.Section">
+                                    <select class="settlement-part" aria-label="@L["Part"]" @bind="line.Section" @bind:after="Edited">
                                         @foreach (var s in Enum.GetValues<SettlementSection>())
                                         {
                                             <option value="@s">@SettlementSections.Label(s)</option>
@@ -230,33 +230,32 @@
                                     </select>
                                 </td>
                                 <td>
-                                    <input class="settlement-code" aria-label="@L["Code"]" maxlength="@CarrierCode.MaxCodeLength" @bind="line.Code" />
+                                    <input class="settlement-code" aria-label="@L["Code"]" maxlength="@CarrierCode.MaxCodeLength" @bind="line.Code" @bind:after="Edited" />
                                     @if (line.Doubt is { } doubt)
                                     {
                                         <span class="badge" title="@doubt">@L["Check this"]</span>
                                     }
                                 </td>
-                                <td><input type="date" aria-label="@L["Date"]" @bind="line.Date" /></td>
-                                <td><input class="settlement-load" aria-label="@L["Load"]" maxlength="40" @bind="line.Load" /></td>
-                                <td><input class="settlement-code" aria-label="@L["Dispatch"]" maxlength="20" @bind="line.Dispatch" /></td>
-                                <td><input class="settlement-text" aria-label="@L["Description"]" maxlength="300" @bind="line.Description" /></td>
-                                <td><input class="amount" type="number" step="0.01" aria-label="@L["Amount"]" @bind="line.Amount" /></td>
-                                <td><input class="settlement-miles" type="number" step="0.1" min="0" aria-label="@L["Loaded miles"]" @bind="line.LoadedMiles" /></td>
-                                <td><input class="settlement-miles" type="number" step="0.1" min="0" aria-label="@L["Empty miles"]" @bind="line.EmptyMiles" /></td>
-                                <td><input class="settlement-miles" type="number" step="0.001" min="0" aria-label="@L["Gallons"]" @bind="line.Gallons" /></td>
+                                <td><input type="date" aria-label="@L["Date"]" @bind="line.Date" @bind:after="Edited" /></td>
+                                <td><input class="settlement-load" aria-label="@L["Load"]" maxlength="40" @bind="line.Load" @bind:after="Edited" /></td>
+                                <td><input class="settlement-code" aria-label="@L["Dispatch"]" maxlength="20" @bind="line.Dispatch" @bind:after="Edited" /></td>
+                                <td><input class="settlement-text" aria-label="@L["Description"]" maxlength="300" @bind="line.Description" @bind:after="Edited" /></td>
+                                <td><DecimalBox AriaLabel="@L["Amount"]" @bind-Value="line.Amount" After="Edited" /></td>
+                                <td><DecimalBox Class="settlement-miles" AriaLabel="@L["Loaded miles"]" @bind-Value="line.LoadedMiles" After="Edited" /></td>
+                                <td><DecimalBox Class="settlement-miles" AriaLabel="@L["Empty miles"]" @bind-Value="line.EmptyMiles" After="Edited" /></td>
+                                <td><DecimalBox Class="settlement-miles" AriaLabel="@L["Gallons"]" @bind-Value="line.Gallons" After="Edited" /></td>
                                 @if (_showAccounts)
                                 {
-                                    <td><SearchSelect Options="_accountOptions" @bind-Value="line.AccountId" EmptyText="@L["The code's account"]" Placeholder="@L["The code's account"]" AriaLabel="@L["Account for this line only"]" /></td>
+                                    <td><SearchSelect Options="_accountOptions" @bind-Value="line.AccountId" @bind-Value:after="Edited" EmptyText="@L["The code's account"]" Placeholder="@L["The code's account"]" AriaLabel="@L["Account for this line only"]" OpenOnFocus="false" /></td>
                                 }
                                 @if (_showAccounts && _segments.ClassColumn is { } classes)
                                 {
-                                    <td><ClassSelect Classes="classes" Value="line.ClassId" ValueChanged="v => line.ClassId = v" /></td>
+                                    <td><ClassSelect Classes="classes" Value="line.ClassId" ValueChanged="v => { line.ClassId = v; Edited(); }" /></td>
                                 }
                                 <td>
-                                    @if (_lines.Count > 1)
-                                    {
-                                        <button type="button" class="remove" title="@L["Remove line"]" aria-label="@L["Remove line"]" @onclick="() => _lines.Remove(line)">×</button>
-                                    }
+                                    <LineActions Waiting="LineGrid.IsWaiting(_lines, line, LineModel.Untouched)" OnRemove="() => { _lines.Remove(line); Edited(); }"
+                                                 OnUp="() => LineGrid.Move(_lines, line, -1, LineModel.Untouched)" OnDown="() => LineGrid.Move(_lines, line, 1, LineModel.Untouched)"
+                                                 OnCopy="() => { LineGrid.Duplicate(_lines, line, LineModel.Untouched, l => l.Copy()); Edited(); }" />
                                 </td>
                             </tr>
                         }
@@ -264,7 +263,6 @@
                 </table>
             </div>
             <div class="settlement-under">
-                <button type="button" class="secondary" @onclick="() => _lines.Add(new() { Section = _lines[^1].Section })">@L["Add line"]</button>
                 <label class="check">
                     <input type="checkbox" @bind="_showAccounts" />
                     <span>@L["Choose accounts for single lines"]</span>
@@ -336,6 +334,9 @@
     private decimal Total => Filled.Sum(l => l.Counted);
     private decimal Difference => (_net ?? 0m) + (_carried ?? 0m) - Total;
 
+    /// <summary>After any change to the lines: a blank line waits at the end again (a line grid, L20 E3), in the last line's part.</summary>
+    private void Edited() => LineGrid.EnsureBlank(_lines, LineModel.Untouched, () => new LineModel { Section = _lines.Count > 0 ? _lines[^1].Section : default });
+
     protected override async Task OnInitializedAsync()
     {
         try
@@ -405,6 +406,7 @@
         if (s.StatedBalances.Count > 0)
             _balances = [.. s.StatedBalances.Select(b => new SplitModel { AccountId = b.AccountId, Amount = b.Amount })];
         _showAccounts = _lines.Any(l => l.AccountId is not null || l.ClassId is not null);
+        Edited();
     }
 
     private void AddPasted()
@@ -422,6 +424,7 @@
                 LoadedMiles = l.LoadedMiles, EmptyMiles = l.EmptyMiles, Gallons = l.Gallons,
             }).ToList();
             _lines = [.. Filled, .. lines];
+            Edited();
             if (read.Settlements is [{ } only])
             {
                 _number ??= only.Number;
@@ -488,6 +491,7 @@
         _balances = draft.Balances ?? _balances;
         _billed = draft.Billed is { Count: > 0 } kept ? kept : _billed;
         _showAccounts = _lines.Any(l => l.AccountId is not null || l.ClassId is not null);
+        Edited();
     }
 
     internal sealed record Draft(Guid CarrierId, string? Number, DateOnly Date, decimal? Net, decimal? Carried, DateOnly? From, DateOnly? To, string? Memo, List<LineModel> Lines, List<SplitModel> Splits,
@@ -535,6 +539,16 @@
         public string? Doubt { get; set; }
 
         internal bool IsBlank => string.IsNullOrWhiteSpace(Code) && string.IsNullOrWhiteSpace(Description) && (Amount ?? 0m) == 0m;
+
+        /// <summary>Nothing typed or chosen but its part: the blank line waiting at the end (not saved, moved or copied).</summary>
+        internal static bool Untouched(LineModel line) => line is { IsBlank: true, Date: null, LoadedMiles: null, EmptyMiles: null, Gallons: null, AccountId: null, ClassId: null }
+            && string.IsNullOrWhiteSpace(line.Load) && string.IsNullOrWhiteSpace(line.Dispatch);
+
+        internal LineModel Copy() => new()
+        {
+            Section = Section, Code = Code, Date = Date, Load = Load, Dispatch = Dispatch, Description = Description, Amount = Amount,
+            LoadedMiles = LoadedMiles, EmptyMiles = EmptyMiles, Gallons = Gallons, AccountId = AccountId, ClassId = ClassId,
+        };
 
         internal decimal Counted => SettlementSections.Counted(Section, Amount ?? 0m);
     }
