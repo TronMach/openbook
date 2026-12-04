@@ -22,7 +22,9 @@
         <a class="button @(_show == "all" ? "" : "secondary")" href="/time/claims?show=all" aria-current="@(_show == "all" ? "page" : null)">@L["All"]</a>
     </nav>
 
-    @if (_shown.Count == 0)
+    <ListSearchForm Value="@_q" Placeholder="@L["Number, person or amount"]" />
+
+    @if (_shown.Count == 0 && _q is null)
     {
         <p class="muted">@(_show == "waiting" ? L["No claims are waiting for approval."] : L["No claims yet."])</p>
     }
@@ -34,7 +36,7 @@
                     <tr><th>@L["No."]</th><th>@L["Person"]</th><th>@L["Handed in"]</th><th>@L["Status"]</th><th class="num">@L["Total"]</th><th>@L["Bill"]</th></tr>
                 </thead>
                 <tbody>
-                    @foreach (var c in _shown)
+                    @foreach (var c in _shownPage.Rows)
                     {
                         <tr>
                             <td><a href="/time/claims/@c.Claim.Id">@c.Claim.Number</a></td>
@@ -53,10 +55,17 @@
                 </tbody>
             </table>
         </div>
+        <Pager Total="_shownPage.Total" Page="_shownPage.Number" />
     }
 </div>
 
 @code {
+    private ListPage<ExpenseClaimView> _shownPage = ListPaging.None<ExpenseClaimView>();
+    private string? _q;
+
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
     private IReadOnlyList<ExpenseClaimView> _all = [];
     private IReadOnlyList<ExpenseClaimView> _shown = [];
     private Worker? _me;
@@ -75,5 +84,7 @@
             "mine" => [.. _all.Where(c => _me is not null && (c.Worker.Id == _me.Id || string.Equals(c.Claim.SubmittedBy, _me.Username, StringComparison.OrdinalIgnoreCase)))],
             _ => _all,
         };
+        _q = ListPaging.Query(Query);
+        _shownPage = ListPaging.Page(_shown.Where(c => ListPaging.Matches(_q, c.Claim.Number.ToString(), c.Worker.Name, Labels.Amount(c.Claim.Total))).ToList(), PageNumber);
     }
 }

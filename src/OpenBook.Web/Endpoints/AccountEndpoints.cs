@@ -75,6 +75,21 @@ public static class AccountEndpoints
             return Results.Redirect(WebSecurity.SafeReturnUrl(form["returnUrl"]));
         }).RequireAuthorization();
 
+        // The home page's "Work faster with the keyboard" card ("show", the default) or not ("hide").
+        app.MapPost("/account/shortcuts-card", async (IFormCollection form, ViewModeService views, CancellationToken ct) =>
+        {
+            bool? show = form["card"].ToString() switch
+            {
+                "show" => true,
+                "hide" => false,
+                _ => null,
+            };
+            if (show is null)
+                return Results.BadRequest();
+            await views.SetShortcutsCardAsync(show.Value, ct);
+            return Results.Redirect(WebSecurity.SafeReturnUrl(form["returnUrl"]));
+        }).RequireAuthorization();
+
         app.MapGet("/backup/download",async (IBackupService backups, CancellationToken ct) =>
         {
             BackupFile file;

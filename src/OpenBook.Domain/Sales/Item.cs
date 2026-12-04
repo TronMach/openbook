@@ -417,6 +417,9 @@ public sealed class Item
         ?? throw new DomainException("item.name_required", "An item needs a name.");
 }
 
+/// <summary>What the item panel on a document changes (L20 E5); see <c>ItemService.QuickChangeAsync</c>.</summary>
+public sealed record ItemQuickChange(string Name, string? Description, decimal Rate, bool Taxable, Guid IncomeAccountId, string? Category, bool Active);
+
 /// <param name="InventoryAssetAccountId">Tracked items only, like <paramref name="CostAccountId"/>, <paramref name="ReorderPoint"/> and <paramref name="CostMethod"/>.</param>
 public sealed record ItemDetails(
     string Name,

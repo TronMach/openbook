@@ -36,6 +36,19 @@ public interface ICustomFieldStore
 /// <summary>A field and its value on one record (or line), stored and as people read it.</summary>
 public sealed record CustomFieldEntry(CustomField Field, string? Value, string? Display);
 
+/// <summary>The item fields a document's lines take on entry and each item's values for them (L20 E4).</summary>
+public sealed record LineFieldChoices(IReadOnlyList<CustomField> Fields, IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, string>> ItemValues)
+{
+    /// <summary>The customer's price list values (L20 E9), by item id then field id; they come before the item's own.</summary>
+    public IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, string>> ListValues { get; init; } = new Dictionary<Guid, IReadOnlyDictionary<Guid, string>>();
+
+    /// <summary>A field's value for a newly picked item: the customer's list's, else the item's.</summary>
+    public string? ValueFor(Guid itemId, Guid fieldId) =>
+        ListValues.GetValueOrDefault(itemId)?.GetValueOrDefault(fieldId) ?? ItemValues.GetValueOrDefault(itemId)?.GetValueOrDefault(fieldId);
+
+    public static readonly LineFieldChoices None = new([], new Dictionary<Guid, IReadOnlyDictionary<Guid, string>>());
+}
+
 /// <summary>
 /// The custom fields of items, customers, vendors and documents: the fields themselves (with the ready-made ones from
 /// <see cref="CustomFieldPresets"/>), values typed on records, and the values documents carry (copied by
@@ -293,6 +306,43 @@ public sealed class CustomFieldService(ICustomFieldStore store, IAttachmentStore
             .ToDictionary(g => g.Key, g => (IReadOnlyDictionary<Guid, string>)g.ToDictionary(v => v.FieldId, v => byId[v.FieldId].Display(v.Value)));
         return (columns, values);
     }
+
+    /// <summary>
+    /// For entering a document (L20 E4): the active item fields marked for it, in page order, and every item's values for
+    /// them (stored form), by item id then field id, read in one query.
+    /// </summary>
+    public async Task<LineFieldChoices> EntryFieldsAsync(CustomFieldDocuments document, CancellationToken ct = default)
+    {
+        var fields = (await ListAsync(CustomFieldTarget.Item, activeOnly: true, ct)).Where(f => document != CustomFieldDocuments.None && f.Documents.HasFlag(document)).ToList();
+        if (fields.Count == 0)
+            return LineFieldChoices.None;
+        var ids = fields.Select(f => f.Id).ToHashSet();
+        var values = (await store.ListValuesByTypeAsync([EntityTypeFor(CustomFieldTarget.Item)], ct))
+            .Where(v => ids.Contains(v.FieldId))
+            .GroupBy(v => v.EntityId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyDictionary<Guid, string>)g.ToDictionary(v => v.FieldId, v => v.Value));
+        return new LineFieldChoices(fields, values);
+    }
+
+    /// <summary>Every active item field, in page order, and each item's values (stored form), by item id then field id; for price lists (L20 E8).</summary>
+    public async Task<LineFieldChoices> ItemFieldsAsync(CancellationToken ct = default)
+    {
+        var fields = await ListAsync(CustomFieldTarget.Item, activeOnly: true, ct);
+        if (fields.Count == 0)
+            return LineFieldChoices.None;
+        var ids = fields.Select(f => f.Id).ToHashSet();
+        var values = (await store.ListValuesByTypeAsync([EntityTypeFor(CustomFieldTarget.Item)], ct))
+            .Where(v => ids.Contains(v.FieldId))
+            .GroupBy(v => v.EntityId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyDictionary<Guid, string>)g.ToDictionary(v => v.FieldId, v => v.Value));
+        return new LineFieldChoices(fields, values);
+    }
+
+    /// <summary>A saved document's item field values (stored form), by line number then field id; for its edit page.</summary>
+    public async Task<IReadOnlyDictionary<int, Dictionary<Guid, string>>> LineValuesAsync(Guid documentId, CancellationToken ct = default) =>
+        (await store.ListValuesAsync([documentId], ct)).Where(v => v.LineNumber > 0)
+            .GroupBy(v => v.LineNumber)
+            .ToDictionary(g => g.Key, g => g.ToDictionary(v => v.FieldId, v => v.Value));
 
     /// <summary>Record-level values of these kinds of record, by record id then field (active or not); for search, imports and reports.</summary>
     public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<CustomFieldEntry>>> ValuesByRecordAsync(IReadOnlyCollection<string> entityTypes, CancellationToken ct = default)

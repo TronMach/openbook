@@ -1,0 +1,240 @@
+@using OpenBook.Application.CustomFields
+@using OpenBook.Domain.CustomFields
+@inject Operations Ops
+
+@* Changes a product or service from a document's line without leaving the form (L20 E5): built like QuickAdd, a plain
+   panel over the page rather than a <dialog>, and nothing on the form is touched until it's saved. Saved with the item's
+   version as the panel opened (someone else's change since refuses it); the item's page has the rest. *@
+<div class="quick-add-backdrop">
+    <div class="card quick-add item-panel" role="dialog" aria-modal="true" aria-labelledby="@_titleId" @onkeydown="KeyAsync">
+        <h2 id="@_titleId">@L["Change a product or service"]</h2>
+        @if (_error is not null)
+        {
+            <div class="alert error" role="alert">@_error</div>
+        }
+        @if (_item is null)
+        {
+            <p class="muted">@(_missing ? L["This product or service isn't there any more."] : L["Loading…"])</p>
+        }
+        else
+        {
+            @if (!_canChange)
+            {
+                <p class="hint">@L["Your role can't change products and services."]</p>
+            }
+            <div class="field">
+                <label for="@Id("name")">@L["Name"]</label>
+                <input id="@Id("name")" @ref="_first" @bind="_name" @bind:event="oninput" @onkeydown="EnterAsync" maxlength="100" autocomplete="off" disabled="@(!_canChange)" />
+            </div>
+            <div class="field">
+                <label for="@Id("description")">@L["Description"] <span class="muted">@L["(on documents)"]</span></label>
+                <textarea id="@Id("description")" rows="2" @bind="_description" @bind:event="oninput" maxlength="1000" disabled="@(!_canChange)"></textarea>
+            </div>
+            <div class="row">
+                <div class="field">
+                    <label for="@Id("rate")">@L["Sales price"]</label>
+                    <DecimalBox id="@Id("rate")" @bind-Value="_rate" Disabled="@(!_canChange)" />
+                </div>
+                <div class="field">
+                    <label for="@Id("category")">@L["Category"] <span class="muted">@L["(optional)"]</span></label>
+                    <input id="@Id("category")" list="@Id("categories")" @bind="_category" @bind:event="oninput" @onkeydown="EnterAsync" maxlength="50" autocomplete="off" disabled="@(!_canChange)" />
+                    <datalist id="@Id("categories")">
+                        @foreach (var category in Categories)
+                        {
+                            <option value="@category"></option>
+                        }
+                    </datalist>
+                </div>
+            </div>
+            <div class="field">
+                <label for="@Id("income")">@L["Income account"]</label>
+                <select id="@Id("income")" @bind="_incomeAccountId" disabled="@(!_canChange)">
+                    @foreach (var account in _incomeAccounts)
+                    {
+                        <option value="@account.Id">@account.Name@(account.IsActive ? "" : " (inactive)")</option>
+                    }
+                </select>
+            </div>
+            <label class="check"><input type="checkbox" @bind="_taxable" disabled="@(!_canChange)" /> <span>@L["Charge sales tax on it"]</span></label>
+            @foreach (var entry in _fields)
+            {
+                var field = entry.Field;
+                var id = Id("f-" + field.Id.ToString("N"));
+                <div class="field">
+                    <label for="@id">@field.Name</label>
+                    @if (field.Type is CustomFieldType.PickList or CustomFieldType.YesNo)
+                    {
+                        var options = field.Type == CustomFieldType.YesNo ? YesNo : field.OptionList;
+                        <select id="@id" value="@_values[field.Id]" @onchange="e => _values[field.Id] = e.Value as string ?? string.Empty" disabled="@(!_canFields)">
+                            <option value=""></option>
+                            @foreach (var option in options)
+                            {
+                                <option value="@option" selected="@(string.Equals(option, _values[field.Id], StringComparison.OrdinalIgnoreCase))">@option</option>
+                            }
+                        </select>
+                    }
+                    else if (field.Type == CustomFieldType.Date)
+                    {
+                        <input id="@id" type="date" value="@_values[field.Id]" @onchange="e => _values[field.Id] = e.Value as string ?? string.Empty" disabled="@(!_canFields)" />
+                    }
+                    else
+                    {
+                        <input id="@id" value="@_values[field.Id]" @onchange="e => _values[field.Id] = e.Value as string ?? string.Empty" @onkeydown="EnterAsync"
+                               maxlength="@(field.MaxLength ?? 1000)" autocomplete="off" disabled="@(!_canFields)" />
+                    }
+                </div>
+            }
+            <label class="check"><input type="checkbox" @bind="_active" disabled="@(!_canChange)" /> <span>@L["Active (offered on new documents)"]</span></label>
+            @if (ForLine)
+            {
+                <label class="check"><input type="checkbox" @bind="_alsoLine" /> <span>@L["Also update this line (description, tax and fields that changed)"]</span></label>
+            }
+            <p><a href="/items/@ItemId" target="_blank" rel="noopener">@L["Open the full item page"]</a> <span class="muted">@L["(in a new tab)"]</span></p>
+        }
+        <div class="actions">
+            <button type="button" disabled="@(_busy || _item is null || !_canChange)" @onclick="SaveAsync">@L["Save"]</button>
+            <button type="button" class="secondary" @onclick="() => OnCancel.InvokeAsync()">@L["Cancel"]</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private static readonly IReadOnlyList<string> YesNo = ["Yes", "No"];
+    private readonly string _titleId = $"item-panel-{Guid.NewGuid():N}";
+    private ElementReference _first;
+    private bool _focused;
+    private string? _error;
+    private bool _busy;
+    private bool _missing;
+    private bool _canChange;
+    private bool _canFields;
+    private int? _version;
+    private Item? _item;
+    private IReadOnlyList<Account> _incomeAccounts = [];
+    private IReadOnlyList<CustomFieldEntry> _fields = [];
+    private readonly Dictionary<Guid, string> _values = [];
+    private string _name = string.Empty;
+    private string? _description;
+    private decimal? _rate;
+    private string? _category;
+    private Guid _incomeAccountId;
+    private bool _taxable;
+    private bool _active;
+    private bool _alsoLine = true;
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    [Parameter, EditorRequired]
+    public Guid ItemId { get; set; }
+
+    /// <summary>Opened from a document's line: offers "Also update this line".</summary>
+    [Parameter]
+    public bool ForLine { get; set; }
+
+    /// <summary>Categories other items use, offered as the category is typed.</summary>
+    [Parameter]
+    public IReadOnlyList<string> Categories { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<ItemPanelSaved> OnSaved { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    private string Id(string part) => $"{_titleId}-{part}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = AuthState is null ? null : (await AuthState).User;
+        _canChange = user?.CanPost($"/items/{ItemId}") ?? false;
+        _canFields = _canChange && (user?.CanPost("/custom-fields") ?? false);
+        // The version is noted before the item is read, so a change in between is caught on saving.
+        (_version, _item, _incomeAccounts, _fields) = await Ops.RunAsync(async sp =>
+        {
+            var version = await sp.GetRequiredService<OpenBook.Application.IRecordVersions>().GetAsync<Item>(ItemId);
+            var items = sp.GetRequiredService<ItemService>();
+            var item = await items.GetAsync(ItemId);
+            var income = await items.IncomeAccountsAsync();
+            var fields = item is null ? [] : await sp.GetRequiredService<CustomFieldService>().EntriesAsync("item", ItemId);
+            return (version, item, income, fields);
+        });
+        if (_item is not { } item)
+        {
+            _missing = true;
+            return;
+        }
+
+        (_name, _description, _rate, _category, _incomeAccountId, _taxable, _active) =
+            (item.Name, item.Description, item.Rate, item.Category, item.IncomeAccountId, item.Taxable, item.IsActive);
+        if (_incomeAccounts.All(a => a.Id != item.IncomeAccountId))
+        {
+            var chart = await Ops.RunAsync<OpenBook.Application.Accounts.AccountService, ChartOfAccounts>(s => s.GetChartAsync());
+            var current = chart.Find(item.IncomeAccountId);
+            if (current is not null)
+                _incomeAccounts = [current, .. _incomeAccounts];
+        }
+
+        foreach (var entry in _fields)
+            _values[entry.Field.Id] = entry.Value ?? string.Empty;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_item is not null && !_focused)
+        {
+            _focused = true;
+            await _first.FocusAsync();
+        }
+    }
+
+    private async Task KeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+            await OnCancel.InvokeAsync();
+    }
+
+    private async Task EnterAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await SaveAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_busy || _item is not { } before || !_canChange)
+            return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            // Fields are checked before anything is saved, so a refused value leaves the item as it was.
+            var changed = new Dictionary<Guid, string?>();
+            foreach (var entry in _fields)
+            {
+                var typed = entry.Field.Normalize(_values[entry.Field.Id]);
+                if (typed != entry.Value)
+                    changed[entry.Field.Id] = typed;
+            }
+
+            var change = new ItemQuickChange(_name, string.IsNullOrWhiteSpace(_description) ? null : _description, _rate ?? 0m, _taxable, _incomeAccountId,
+                string.IsNullOrWhiteSpace(_category) ? null : _category.Trim(), _active);
+            var saved = await Ops.RunAsync(async sp =>
+            {
+                await sp.GetRequiredService<OpenBook.Application.IRecordVersions>().EnsureUnchangedAsync<Item>(ItemId, _version);
+                var item = await sp.GetRequiredService<ItemService>().QuickChangeAsync(ItemId, change);
+                if (changed.Count > 0)
+                    await sp.GetRequiredService<CustomFieldService>().SaveAsync("item", ItemId, changed);
+                return item;
+            });
+            await OnSaved.InvokeAsync(new ItemPanelSaved(before, saved, changed, ForLine && _alsoLine));
+        }
+        catch (DomainException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

@@ -176,7 +176,7 @@ public sealed class ItemFileTests : IAsyncLifetime
         var mug = (await In<ItemService, Item?>(s => s.GetAsync(_mug.Id)))!;
         Assert.Equal(14m, mug.Rate);
         Assert.Equal(new[] { (10m, QuantityBreakKind.PercentOff, 5m), (50m, QuantityBreakKind.Price, 11m) }, mug.QuantityBreaks.Select(b => (b.FromQuantity, b.Kind, b.Value)));
-        Assert.Equal(10.50m, (await In<PricingService, PriceLevel?>(s => s.GetLevelAsync(_wholesale.Id)))!.PriceFor(_mug.Id));
+        Assert.Equal(10.50m, (await In<PricingService, PriceLevel?>(s => s.GetLevelAsync(_wholesale.Id)))!.LineFor(_mug.Id)?.Price);
         var values = await In<CustomFieldService, IReadOnlyDictionary<Guid, IReadOnlyList<CustomFieldEntry>>>(s => s.ValuesByRecordAsync(["item"]));
         Assert.Equal("Green", values[_mug.Id].Single(e => e.Field.Id == _color.Id).Value);
 
@@ -232,6 +232,6 @@ public sealed class ItemFileTests : IAsyncLifetime
         await In<ItemFileService, ItemFilePlan>(s => s.ImportAsync($"Item,Price\r\nMug,13\r\n", Options));
         var mug = (await In<ItemService, Item?>(s => s.GetAsync(_mug.Id)))!;
         Assert.Equal((13m, "Stoneware mug", "MUG-1", 1), (mug.Rate, mug.Description, mug.Barcode, mug.QuantityBreaks.Count));
-        Assert.Equal(9m, (await In<PricingService, PriceLevel?>(s => s.GetLevelAsync(_wholesale.Id)))!.PriceFor(_mug.Id));
+        Assert.Equal(9m, (await In<PricingService, PriceLevel?>(s => s.GetLevelAsync(_wholesale.Id)))!.LineFor(_mug.Id)?.Price);
     }
 }

@@ -14,7 +14,20 @@
         <ActionLink Class="button" Href="/customers/new">New @_terms.LowerCustomer</ActionLink>
     </div>
 
-    @if (_customers.Count == 0)
+    <form method="get" action="/customers" class="toolbar" role="search" aria-label="@L["Find {0}", _terms.LowerCustomers]">
+        <ListSearch Value="@_q" Id="customers-q" Placeholder="@L["Name, email or phone"]" />
+        @if (ShowInactive)
+        {
+            <input type="hidden" name="showInactive" value="true" />
+        }
+        <button type="submit" class="secondary">@L["Search"]</button>
+    </form>
+
+    @if (_customers.Count == 0 && _q is not null)
+    {
+        <div class="card"><p>@L["Nothing matches \"{0}\".", _q] <a href="@(ShowInactive ? "/customers?showInactive=true" : "/customers")">@L["Clear the search"]</a></p></div>
+    }
+    else if (_customers.Count == 0)
     {
         <div class="card"><p>No @_terms.LowerCustomers yet. <ActionLink Href="/customers/new">Add one</ActionLink> or <ActionLink Href="/customers/import">import a list</ActionLink>.</p></div>
     }
@@ -39,7 +52,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var s in _customers)
+                    @foreach (var s in _page.Rows)
                     {
                         <tr class="@(s.Customer.IsActive ? null : "inactive")">
                             <td style="@(s.Level > 0 ? $"padding-left: {0.5 + s.Level * 1.25}rem" : null)">
@@ -61,6 +74,7 @@
                 </tbody>
             </table>
         </div>
+        <Pager Total="_page.Total" Page="_page.Number" />
     }
 </div>
 
@@ -68,6 +82,14 @@
     private EditionTerms _terms = EditionTerms.Default;
 
     private IReadOnlyList<CustomerSummary> _customers = [];
+    private ListPage<CustomerSummary> _page = ListPaging.None<CustomerSummary>();
+    private string? _q;
+
+    [SupplyParameterFromQuery(Name = "q")]
+    private string? Query { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    private int? PageNumber { get; set; }
 
     [SupplyParameterFromQuery]
     private bool ShowInactive { get; set; }
@@ -75,7 +97,10 @@
     protected override async Task OnInitializedAsync()
     {
         _terms = await Editions.TermsAsync(Companies);
-        _customers = await CustomerService.ListAsync(CompanyTime.Today, ShowInactive);
+        _q = ListPaging.Query(Query);
+        _customers = (await CustomerService.ListAsync(CompanyTime.Today, ShowInactive))
+            .Where(s => ListPaging.Matches(_q, s.FullName, s.Customer.DisplayName, s.Customer.Email, s.Customer.Phone)).ToList();
+        _page = ListPaging.Page(_customers, PageNumber);
         _fields = await FieldService.ListColumnsAsync(OpenBook.Domain.CustomFields.CustomFieldTarget.Customer);
     }
 

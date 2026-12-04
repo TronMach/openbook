@@ -47,7 +47,7 @@ public sealed class EstimateService(ISalesStore store, SalesLineBuilder lineBuil
         await SalesAddresses.KeepAsync(store, estimate.CustomerId, estimate.KeepAddresses, ct);
         store.Add(estimate);
         store.Add(Audit(AuditAction.Created, estimate, before: null));
-        await customFields.StampAsync(EntityType, estimate.Id, customer.Id, estimate.Lines.Select(l => (l.LineNumber, l.ItemId)), ct);
+        await customFields.StampAsync(EntityType, estimate.Id, customer.Id, estimate.Lines.Select(l => (l.LineNumber, l.ItemId)), ct, typed: (command.Lines ?? []).Select(d => d.Fields).ToList());
         await store.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
         return estimate;
@@ -69,7 +69,7 @@ public sealed class EstimateService(ISalesStore store, SalesLineBuilder lineBuil
         estimate.Update(customer.Id, command.Date, command.ExpirationDate, lines, command.Memo, taxCodeId, exemption);
         estimate.SetLocation(command.LocationId);
         store.Add(Audit(AuditAction.Updated, estimate, before));
-        await customFields.StampAsync(EntityType, estimate.Id, customer.Id, estimate.Lines.Select(l => (l.LineNumber, l.ItemId)), ct, replaceLines: true);
+        await customFields.StampAsync(EntityType, estimate.Id, customer.Id, estimate.Lines.Select(l => (l.LineNumber, l.ItemId)), ct, replaceLines: true, typed: (command.Lines ?? []).Select(d => d.Fields).ToList());
         await store.SaveChangesAsync(ct);
         return estimate;
     }

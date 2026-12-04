@@ -25,7 +25,9 @@
         <div class="alert success" role="status">Household removed. Its members' gifts are as they were.</div>
     }
 
-    @if (_households.Count == 0)
+    <ListSearchForm Value="@_q" Placeholder="@L["Household or member"]" />
+
+    @if (_households.Count == 0 && _q is null)
     {
         <p class="muted">No households yet.</p>
     }
@@ -34,7 +36,7 @@
         <table class="data">
             <thead><tr><th>Household</th><th>Members</th><th>Statements go to</th></tr></thead>
             <tbody>
-                @foreach (var h in _households)
+                @foreach (var h in _householdsPage.Rows)
                 {
                     <tr>
                         <td><a href="/nonprofit/households/@h.Household.Id">@h.Household.Name</a></td>
@@ -44,6 +46,7 @@
                 }
             </tbody>
         </table>
+        <Pager Total="_householdsPage.Total" Page="_householdsPage.Number" />
     }
 
     <div class="card" style="margin-top: 1.5rem">
@@ -76,6 +79,12 @@
 </div>
 
 @code {
+    private ListPage<HouseholdView> _householdsPage = ListPaging.None<HouseholdView>();
+    private string? _q;
+
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
     private IReadOnlyList<HouseholdView> _households = [];
     private IReadOnlyList<CustomerEntry> _free = [];
 
@@ -85,6 +94,8 @@
     protected override async Task OnInitializedAsync()
     {
         _households = await HouseholdService.ListAsync();
+        _q = ListPaging.Query(Query);
+        _householdsPage = ListPaging.Page(_households.Where(h => ListPaging.Matches(_q, [h.Household.Name, .. h.Members.Select(m => m.DisplayName)])).ToList(), PageNumber);
         var taken = _households.SelectMany(h => h.Household.Members).Select(m => m.DonorId).ToHashSet();
         _free = [.. (await CustomerService.ListRecordsAsync()).Where(c => !taken.Contains(c.Customer.Id))];
     }

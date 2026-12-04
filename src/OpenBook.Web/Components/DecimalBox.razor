@@ -1,0 +1,65 @@
+@* A number typed as text (inputmode="decimal" brings up the number keyboard on phones): unlike type="number", the arrow
+   keys and the scroll wheel never change it, so the line grids can use the arrows to move between boxes. Read in the
+   person's region by TypedNumbers; text it can't read stays in the box, marked, and the value is left as it was. *@
+@using System.Globalization
+
+<input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="@Class" aria-label="@AriaLabel"
+       aria-invalid="@(_unreadable ? "true" : null)" title="@(_unreadable ? L["Type a number, such as 1250.50"].Value : null)"
+       placeholder="@Placeholder" disabled="@Disabled" @bind:get="_text" @bind:set="SetAsync" @attributes="Attributes" />
+
+@code {
+    [Parameter]
+    public decimal? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<decimal?> ValueChanged { get; set; }
+
+    /// <summary>Runs after a typed value is taken (like <c>@bind:after</c>).</summary>
+    [Parameter]
+    public EventCallback After { get; set; }
+
+    [Parameter]
+    public string? AriaLabel { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; } = "amount";
+
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private string _text = string.Empty;
+    private decimal? _shown;
+    private bool _shownOnce;
+    private bool _unreadable;
+
+    protected override void OnParametersSet()
+    {
+        // A value changed elsewhere (an item's price, a repriced line) replaces the text; the person's own typing stays.
+        if (!_shownOnce || Value != _shown)
+        {
+            (_text, _shown, _shownOnce, _unreadable) = (TypedNumbers.Show(Value, CultureInfo.CurrentCulture), Value, true, false);
+        }
+    }
+
+    private async Task SetAsync(string? text)
+    {
+        _text = text ?? string.Empty;
+        if (!TypedNumbers.TryRead(_text, CultureInfo.CurrentCulture, out var value))
+        {
+            _unreadable = true;
+            return;
+        }
+
+        _unreadable = false;
+        _shown = value;
+        _text = TypedNumbers.Show(value, CultureInfo.CurrentCulture);
+        await ValueChanged.InvokeAsync(value);
+        await After.InvokeAsync();
+    }
+}

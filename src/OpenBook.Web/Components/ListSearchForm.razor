@@ -1,0 +1,43 @@
+@* A list's own search form, for a list with no filter form of its own: the search box and a Search button, keeping
+   every other value of the address (its filters) and starting again at the first page. *@
+@inject NavigationManager Navigation
+
+<form method="get" action="@Path" class="toolbar" role="search" aria-label="@(Label ?? L["Search this list"])" data-enhance="false">
+    @foreach (var (name, value) in Kept())
+    {
+        <input type="hidden" name="@name" value="@value" />
+    }
+    <ListSearch Value="@Value" Id="@Id" Placeholder="@Placeholder" />
+    <button type="submit" class="secondary">@L["Search"]</button>
+</form>
+
+@code {
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    [Parameter]
+    public string Id { get; set; } = "list-q";
+
+    [Parameter]
+    public string? Label { get; set; }
+
+    private string Path => "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+
+    // The address's other values (filters); the search and page start afresh, and a save's notices go.
+    private static readonly HashSet<string> Dropped = new(StringComparer.OrdinalIgnoreCase) { "q", "page", "changed", "skipped", "saved", "count" };
+
+    private IEnumerable<(string Name, string Value)> Kept()
+    {
+        var query = new Uri(Navigation.Uri).Query;
+        foreach (var (name, values) in Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(query))
+        {
+            if (Dropped.Contains(name))
+                continue;
+            foreach (var value in values)
+                yield return (name, value ?? "");
+        }
+    }
+}

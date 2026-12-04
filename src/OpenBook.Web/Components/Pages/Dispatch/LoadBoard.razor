@@ -52,7 +52,7 @@
             <table class="data">
                 <thead><tr><th class="num">@L["Load"]</th><th>@L["Customer"]</th><th>@L["Route"]</th><th>@L["Status"]</th><th class="num">@L["Charges"]</th></tr></thead>
                 <tbody>
-                    @foreach (var v in _loads)
+                    @foreach (var v in _loadPage.Rows)
                     {
                         <tr class="@(v.Load.Status == LoadStatus.Cancelled ? "muted" : "")">
                             <td class="num"><a href="/dispatch/loads/@v.Load.Id">@v.Load.Number</a></td>
@@ -65,6 +65,7 @@
                 </tbody>
             </table>
         </div>
+        <Pager Total="_loadPage.Total" Page="_loadPage.Number" />
     }
 </div>
 
@@ -73,5 +74,13 @@
 
     [SupplyParameterFromQuery] private bool All { get; set; }
 
-    protected override async Task OnInitializedAsync() => _loads = await LoadService.ListAsync(All);
+    private ListPage<LoadView> _loadPage = ListPaging.None<LoadView>();
+
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _loads = await LoadService.ListAsync(All);
+        _loadPage = ListPaging.Page(_loads, PageNumber);
+    }
 }

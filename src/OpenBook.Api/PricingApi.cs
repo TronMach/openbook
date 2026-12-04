@@ -3,18 +3,34 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using OpenBook.Application.Pricing;
 using OpenBook.Application;
+using OpenBook.Domain.Common;
 using OpenBook.Domain.Pricing;
 
 namespace OpenBook.Api;
 
 public sealed record QuantityBreakDto(decimal FromQuantity, QuantityBreakKind Kind, decimal Value);
 
-public sealed record LevelItemPriceDto(Guid ItemId, decimal Price);
+/// <summary>
+/// One line of a per item level. <paramref name="Kind"/> Price charges <paramref name="Price"/> (or <paramref name="Value"/>);
+/// PercentOff and AmountOff take <paramref name="Value"/> off the price before the list (L20 E8). Answers give Price only
+/// for set prices.
+/// </summary>
+/// <param name="Fields">Item custom field values for the list's customers (field id → value; L20 E9). Left out on a POST,
+/// a line keeps its own; Unchanged lines only change these.</param>
+public sealed record LevelItemPriceDto(
+    Guid ItemId, decimal? Price = null, PriceLevelLineKind Kind = PriceLevelLineKind.Price, decimal? Value = null, IReadOnlyDictionary<Guid, string>? Fields = null)
+{
+    public PriceLevelLine ToLine() => new(ItemId, Kind, Kind == PriceLevelLineKind.Unchanged ? 0m : (Kind == PriceLevelLineKind.Price ? Price ?? Value : Value)
+        ?? throw new DomainException("pricing.level_value_required", Kind == PriceLevelLineKind.Price ? "Give each line a price." : "Give each line the percent or amount off."), Fields);
+}
 
-public sealed record PriceLevelResponse(Guid Id, string Name, PriceLevelKind Kind, decimal Percent, bool IsActive, IReadOnlyList<LevelItemPriceDto> Items)
+/// <summary>Customers to put on a price level and to take off it (back to list prices).</summary>
+public sealed record LevelCustomersRequest(IReadOnlyList<Guid>? Add, IReadOnlyList<Guid>? Remove);
+
+public sealed record PriceLevelResponse(Guid Id, string Name, PriceLevelKind Kind, decimal Percent, bool IsActive, IReadOnlyList<LevelItemPriceDto> Items, Guid? BasedOnId = null)
 {
     public static PriceLevelResponse From(PriceLevel l) =>
-        new(l.Id, l.Name, l.Kind, l.Percent, l.IsActive, l.Items.Select(i => new LevelItemPriceDto(i.ItemId, i.Price)).ToList());
+        new(l.Id, l.Name, l.Kind, l.Percent, l.IsActive, l.Items.Select(i => new LevelItemPriceDto(i.ItemId, i.Price, i.Kind, i.Value, i.Fields)).ToList(), l.BasedOnId);
 }
 
 public sealed record PriceRuleResponse(
@@ -50,7 +66,13 @@ internal static class PricingApi
         pricing.MapPut("/levels/{id:guid}/active", async (Guid id, SetActiveRequest r, PricingService s, CancellationToken ct) =>
             PriceLevelResponse.From(await s.SetLevelActiveAsync(id, r.Active, ct)));
         pricing.MapPut("/levels/{id:guid}/items", async (Guid id, IReadOnlyList<LevelItemPriceDto> r, PricingService s, CancellationToken ct) =>
-            PriceLevelResponse.From(await s.SetLevelPricesAsync(id, r.Select(p => (p.ItemId, p.Price)).ToList(), ct: ct)));
+            PriceLevelResponse.From(await s.SetLevelLinesAsync(id, r.Select(p => p.ToLine()).ToList(), ct)));
+        pricing.MapPost("/levels/{id:guid}/items", async (Guid id, IReadOnlyList<LevelItemPriceDto> r, PricingService s, CancellationToken ct) =>
+            PriceLevelResponse.From(await s.PutLevelLinesAsync(id, r.Select(p => p.ToLine()).ToList(), ct)));
+        pricing.MapDelete("/levels/{id:guid}/items/{itemId:guid}", async (Guid id, Guid itemId, PricingService s, CancellationToken ct) =>
+            PriceLevelResponse.From(await s.RemoveLevelItemsAsync(id, [itemId], ct)));
+        pricing.MapPut("/levels/{id:guid}/customers", async (Guid id, LevelCustomersRequest r, OpenBook.Application.Sales.CustomerService s, CancellationToken ct) =>
+            Results.Ok(new { Changed = await s.SetPriceLevelAsync(id, r.Add ?? [], r.Remove ?? [], ct) }));
         pricing.MapPost("/levels/{id:guid}/import", async (Guid id, HttpRequest request, PricingService s, CancellationToken ct) =>
         {
             var result = await s.ImportLevelPricesAsync(id, await OpenBook.Application.Import.TextFiles.ReadAsync(request.Body, ct), ct);

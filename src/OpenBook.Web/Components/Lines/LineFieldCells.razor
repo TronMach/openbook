@@ -1,0 +1,23 @@
+@using OpenBook.Application.CustomFields
+@* A line's item fields that have a column of their own (L20 E4): one cell each, empty until an item is picked. *@
+
+@foreach (var field in LineFieldValues.Columns(Choices))
+{
+    <td class="field-col">
+        @if (Line.ItemId is not null)
+        {
+            <LineFieldInput Choices="Choices" Field="field" Line="Line" Changed="Changed" />
+        }
+    </td>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public LineFieldChoices Choices { get; set; } = LineFieldChoices.None;
+
+    [Parameter, EditorRequired]
+    public ILineFieldValues Line { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback Changed { get; set; }
+}

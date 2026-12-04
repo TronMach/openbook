@@ -122,7 +122,7 @@ public sealed class SalesReceiptService(
         await SalesAddresses.KeepAsync(store, receipt.CustomerId, receipt.KeepAddresses, ct);
         store.Add(receipt);
         store.Add(Audit(AuditAction.Created, receipt, before: null));
-        await customFields.StampAsync(EntityType, receipt.Id, customer?.Id, receipt.Lines.Select(l => (l.LineNumber, l.ItemId)), ct);
+        await customFields.StampAsync(EntityType, receipt.Id, customer?.Id, receipt.Lines.Select(l => (l.LineNumber, l.ItemId)), ct, typed: command.Lines.Select(d => d.Fields).ToList());
         await store.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
         return receipt;
@@ -221,7 +221,7 @@ public sealed class SalesReceiptService(
             item.FollowEntry(oldEntry, entry.Id);
 
         // Drafts become lines 1, 2, ... in order (tax lines after them); custom field values follow their line.
-        await customFields.MoveLinesAsync(EntityType, receipt.Id, drafts.Count, command.FromLines, ct);
+        await customFields.MoveLinesAsync(EntityType, receipt.Id, drafts.Count, command.FromLines, ct, drafts.Select(d => (d.ItemId, d.Fields)).ToList(), receipt.CustomerId);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, EntityType, receipt.Id, before,
             DocumentChanges.WithReason(Snapshot(receipt), command.Reason)));
         await store.SaveChangesAsync(ct);

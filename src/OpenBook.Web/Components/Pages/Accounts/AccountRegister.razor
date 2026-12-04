@@ -109,7 +109,7 @@
                 {
                     <tr class="muted"><td></td><td></td><td></td><td>@Earlier.ToString("N0") earlier lines in the period</td><td></td><td></td><td class="num">@Labels.Amount(_lines[Earlier - 1].Balance)</td></tr>
                 }
-                @foreach (var line in _lines.Skip(Earlier))
+                @foreach (var line in _lines.Skip(Earlier).Take(_lines.Count - Later - Earlier))
                 {
                     var natural = _debitNormal ? line.Amount : -line.Amount;
                     <tr>
@@ -128,7 +128,7 @@
             </tfoot>
         </table>
     </div>
-    <ShowMore Shown="@(_lines.Count - Earlier)" Total="@_lines.Count" Href="@($"/accounts/{Id}/register?from={_from:yyyy-MM-dd}&to={_to:yyyy-MM-dd}")" />
+    <Pager Total="_lines.Count" Page="Page" Previous="@L["Newer"]" Next="@L["Older"]" />
 </div>
 
 @code {
@@ -150,10 +150,16 @@
     [SupplyParameterFromQuery] private DateOnly? From { get; set; }
     [SupplyParameterFromQuery] private DateOnly? To { get; set; }
     [SupplyParameterFromQuery] private long? Posted { get; set; }
-    [SupplyParameterFromQuery] private int? Count { get; set; }
+    /// <summary>The page of the register: the newest 100 lines of the period first, then older ones.</summary>
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
 
     // A busy account's year is thousands of lines: the newest are drawn, the balances still run over all of them.
-    private int Earlier => Math.Max(0, _lines.Count - (Count is > 0 and var n ? n : RecentDocuments.PageSize));
+    private int Page => ListPaging.PageOf(PageNumber, _lines.Count);
+
+    /// <summary>Lines of the period before this page, and after it (newer pages).</summary>
+    private int Earlier => Math.Max(0, _lines.Count - Page * ListPaging.PageSize);
+
+    private int Later => (Page - 1) * ListPaging.PageSize;
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
     [SupplyParameterFromForm(FormName = "quick")]

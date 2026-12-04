@@ -1,0 +1,86 @@
+@* Category lines of a bank spend or receive (new and changed). The parent owns the list and checks it with BankLines.
+   A line grid (L20 E3): a blank line always waits at the end (left out when saved), and linegrid.js moves between boxes with the arrows. *@
+
+<div class="table-wrap">
+    <table class="data entry">
+        <thead>
+            <tr>
+                <th>Category</th>
+                <th class="num">Amount</th>
+                <th>Line memo</th>
+                @if (Classes is not null)
+                {
+                    <th>Class</th>
+                }
+                <th><span class="visually-hidden">@L["Actions"]</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var line in Lines)
+            {
+                <tr @key="line">
+                    <td>
+                        <SearchSelect Options="CategoryOptions" @bind-Value="line.AccountId" @bind-Value:after="EditedAsync" Placeholder="Find a category…" AriaLabel="Category" OpenOnFocus="false" />
+                    </td>
+                    <td><DecimalBox AriaLabel="Amount" @bind-Value="line.Amount" After="EditedAsync" data-after-pick /></td>
+                    <td><input @bind="line.Memo" @bind:after="EditedAsync" aria-label="Line memo" /></td>
+                    @if (Classes is not null)
+                    {
+                        <td><ClassSelect Classes="Classes" Value="line.ClassId" ValueChanged="v => { line.ClassId = v; return EditedAsync(); }" /></td>
+                    }
+                    <td>
+                        <LineActions Waiting="LineGrid.IsWaiting(Lines, line, BankLines.IsBlank)" OnRemove="() => RemoveAsync(line)"
+                                     OnUp="() => MoveAsync(line, -1)" OnDown="() => MoveAsync(line, 1)" OnCopy="() => CopyAsync(line)" />
+                    </td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr>
+                <td class="num">@L["Total"]</td>
+                <td class="num">@Labels.Amount(BankLines.Total(Lines))</td>
+                <td colspan="@(Classes is null ? 2 : 3)" class="muted">A negative line reduces the total, e.g. a discount.</td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public List<BankLineModel> Lines { get; set; } = [];
+
+    /// <summary>The categories the lines can use, as picker options.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PickerOption> CategoryOptions { get; set; } = [];
+
+    /// <summary>Active classes when the company tracks them; null hides the class column.</summary>
+    [Parameter]
+    public IReadOnlyList<OpenBook.Application.Segments.SegmentChoice>? Classes { get; set; }
+
+    /// <summary>Raised after an edit that can change the total or whether the lines are complete, so the parent re-renders.</summary>
+    [Parameter]
+    public EventCallback Changed { get; set; }
+
+    protected override void OnParametersSet() => LineGrid.EnsureBlank(Lines, BankLines.IsBlank, () => new BankLineModel());
+
+    /// <summary>After any edit: a blank line waits at the end again.</summary>
+    private Task EditedAsync()
+    {
+        LineGrid.EnsureBlank(Lines, BankLines.IsBlank, () => new BankLineModel());
+        return Changed.InvokeAsync();
+    }
+
+    private Task RemoveAsync(BankLineModel line)
+    {
+        Lines.Remove(line);
+        return EditedAsync();
+    }
+
+    private Task MoveAsync(BankLineModel line, int step) => LineGrid.Move(Lines, line, step, BankLines.IsBlank) ? Changed.InvokeAsync() : Task.CompletedTask;
+
+    private Task CopyAsync(BankLineModel line)
+    {
+        LineGrid.Duplicate(Lines, line, BankLines.IsBlank, l => new BankLineModel { AccountId = l.AccountId, Amount = l.Amount, Memo = l.Memo, ClassId = l.ClassId });
+        return EditedAsync();
+    }
+}

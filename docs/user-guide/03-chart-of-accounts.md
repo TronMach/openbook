@@ -95,7 +95,7 @@ Opening balances for many accounts can also be imported from a CSV file on **Set
 
 Most entries make themselves: invoices, bills, payments and deposits each post their own. A journal entry is for what nothing else covers, such as a correction your accountant asks for. **Journal → New entry** (in the drop-down menus, **Accounting → New journal entry**) (needs the accountant role):
 
-1. Enter the **date** and a line per account, each a **debit** or a **credit**. The debits and credits must come to the same total.
+1. Enter the **date** and a line per account, each a **debit** or a **credit**. The debits and credits must come to the same total. A blank line always waits at the end for the next account; `Enter` in the account box chooses and goes on to the debit, and the arrow keys move between lines and boxes ([Keyboard shortcuts](02-finding-your-way.md#keyboard-shortcuts)).
 2. **Reverse on** (optional) posts the opposite entry on that date, for something that undoes itself, such as an accrual at month end.
 3. **Adjusting entry** marks it as an accountant's adjustment, so it shows in its own column on the trial balance worksheet.
 
@@ -107,7 +107,7 @@ A posted entry doesn't change: **Change** on its page voids it and posts the cor
 
 ## Account registers
 
-Every account has a **Register** (link on the chart of accounts): every transaction that touched it, with a running balance. Amounts show in the account's natural direction, so a bank register shows money in and out, and a card register shows charges and payments. A busy account shows its newest 100 lines, with one line adding up the earlier ones; **Show more** brings in the next 100.
+Every account has a **Register** (link on the chart of accounts): every transaction that touched it, with a running balance. Amounts show in the account's natural direction, so a bank register shows money in and out, and a card register shows charges and payments. A busy account shows its newest 100 lines, with one line adding up the earlier ones; **Older** and the page numbers below go back 100 at a time.
 
 Accountants can enter a simple two-line transaction straight into a register using the quick-entry row at the bottom (`Alt` + `Q` jumps to it). Select any line to open the transaction behind it.
 

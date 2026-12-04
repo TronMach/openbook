@@ -1,0 +1,127 @@
+@page "/drafts"
+@page "/drafts/everyone"
+@using OpenBook.Application.Drafts
+@using OpenBook.Domain.Drafts
+@inject DraftService DraftService
+@inject CustomerService CustomerService
+@inject VendorService VendorService
+@inject OpenBook.Application.Companies.UserService Users
+@inject NavigationManager Navigation
+
+@* Saved drafts (L20 E6): each person's unfinished documents; admins also everyone's (/drafts/everyone), with who
+   started each, a filter by person, and giving a draft to someone else. *@
+<PageTitle>@L["Drafts"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@(_everyone ? L["Everyone's drafts"] : L["Your drafts"])</h1>
+        @if (_seesAll)
+        {
+            <nav class="toolbar" aria-label="@L["Whose drafts"]">
+                <a class="button @(_everyone ? "secondary" : null)" href="/drafts">@L["Yours"]</a>
+                <a class="button @(_everyone ? null : "secondary")" href="/drafts/everyone">@L["Everyone's"]</a>
+            </nav>
+        }
+    </div>
+    <p class="muted">@L["A new document you leave before saving is kept here, and so is one you save as a draft. Continue it to finish it; it disappears once it's saved. Drafts aren't in the books or reports and take no number until they're saved."]</p>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+
+    @if (_everyone)
+    {
+        <form method="get" action="/drafts/everyone" class="toolbar" role="search" aria-label="@L["Filter drafts"]">
+            <div class="field">
+                <label for="drafts-who">@L["Started by"]</label>
+                <select id="drafts-who" name="who">
+                    <option value="" selected="@(Who is null)">@L["Anyone"]</option>
+                    @foreach (var owner in _owners)
+                    {
+                        <option value="@owner" selected="@(Who == owner)">@owner</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="secondary">@L["Show"]</button>
+        </form>
+    }
+
+    <DraftList Drafts="_drafts" Names="_names" Me="@_me" ShowOwner="_everyone" Users="_users" Back="@_back" PageNumber="PageNumber" />
+
+    @if (_discarded.Count > 0)
+    {
+        <h2>@L["Recently discarded"]</h2>
+        <p class="muted">@L["Discarded drafts can be brought back for 7 days."]</p>
+        <div class="table-wrap">
+            <table class="data">
+                <thead><tr><th>@L["Document"]</th><th>@L["For"]</th>@if (_everyone) { <th>@L["Started by"]</th> }<th>@L["Discarded"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+                <tbody>
+                    @foreach (var d in _discarded)
+                    {
+                        var label = L[DraftForms.Of(d.FormKey).Label].Value;
+                        <tr>
+                            <td>@label</td>
+                            <td>@(d.PartyId is { } party ? _names.GetValueOrDefault(party) : "")</td>
+                            @if (_everyone)
+                            {
+                                <td>@d.Owner</td>
+                            }
+                            <td>@d.DiscardedAt?.InCompanyTime().ToString("g") @(d.DiscardedBy is { } by && by != d.Owner ? L["by {0}", by] : "")</td>
+                            <td>
+                                <PostForm Action="/drafts/restore" class="inline">
+                                    <AntiforgeryToken />
+                                    <input type="hidden" name="id" value="@d.Id" />
+                                    <input type="hidden" name="back" value="@_back" />
+                                    <button type="submit" class="secondary small" aria-label="@L["Bring back the {0} draft", label]">@L["Bring back"]</button>
+                                </PostForm>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<DocumentDraft> _drafts = [];
+    private IReadOnlyList<DocumentDraft> _discarded = [];
+    private Dictionary<Guid, string> _names = [];
+    private IReadOnlyList<string> _owners = [];
+    private IReadOnlyList<string> _users = [];
+    private string _me = "";
+    private string _back = "/drafts";
+    private bool _seesAll;
+    private bool _everyone;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery] private string? Who { get; set; }
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = HttpContext.User;
+        _me = user.Identity?.Name ?? "";
+        _seesAll = user.CanReach("/drafts/everyone");
+        _everyone = _seesAll && HttpContext.Request.Path.StartsWithSegments("/drafts/everyone", StringComparison.OrdinalIgnoreCase);
+        _back = "/" + Navigation.ToBaseRelativePath(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?> { ["error"] = null }));
+
+        // Drafts discarded or saved more than 7 days ago go when the list is looked at.
+        await DraftService.RemoveEndedAsync();
+        var drafts = await DraftService.ListAsync(_everyone);
+        _owners = [.. drafts.Select(d => d.Owner).Distinct(StringComparer.Ordinal).Order(StringComparer.CurrentCultureIgnoreCase)];
+        _drafts = [.. drafts.Where(d => Who is null || d.Owner == Who)];
+        _discarded = await DraftService.ListDiscardedAsync(_everyone);
+        if (_everyone && user.CanPost("/drafts/give"))
+            _users = [.. (await Users.ListAsync()).Where(u => u.IsActive).Select(u => u.Username).Order(StringComparer.CurrentCultureIgnoreCase)];
+
+        foreach (var (id, name) in await CustomerService.FullNamesAsync())
+            _names[id] = name;
+        foreach (var v in await VendorService.ListRecordsAsync(includeInactive: true))
+            _names[v.Id] = v.DisplayName;
+    }
+}

@@ -5,11 +5,14 @@
 # step has passed there on every release. Failed tests are listed on the run's summary page and their trx files kept.
 # The server edition runs on Linux, so the SQLite suite runs there too (without the browser tests, which the Windows jobs
 # run), and the Docker image is built and started on SQLite and on PostgreSQL until its health check answers.
-# The SQLite job also checks every package's licence (tools/check-licences.ps1), so a Dependabot update can't bring in
-# one OpenBook can't use.
-# The four test jobs are required checks on master, so every pull request must report them: a pull request runs this
-# workflow whatever it changes, and the jobs skip (which counts as passing) when it changes only the files below, the
-# same ones pushes to master ignore. If the check of the changed files fails, the jobs run.
+# The Release build job also checks every package's licence (tools/check-licences.ps1), so a Dependabot update can't
+# bring in one OpenBook can't use.
+# Since 2026-12-01 the Windows suites run as three parts each, every part with its own checkpoint, so "Re-run failed
+# jobs" repeats only a failed part and carries on inside it (run-tests.ps1 -ResumeFrom).
+# Four checks are required on master, so every pull request must report them: "SQLite (all tests, Release build)" and
+# "PostgreSQL (integration tests)" (each passing only when its parts did), "Linux (SQLite tests)" and "Docker image". A
+# pull request runs this workflow whatever it changes, and the jobs skip (which counts as passing) when it changes only
+# the files below, the same ones pushes to master ignore. If the check of the changed files fails, the jobs run.
 name: Tests
 
 on:
@@ -63,13 +66,15 @@ jobs:
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "Only text that needs no tests: $docs_only"
 
-  sqlite:
-    name: SQLite (all tests, Release build)
+  # The Release build (the release workflow packages one, and its analyzers are stricter), every package's licence
+  # (one the AGPL can take, and PDFsharp-MigraDoc held at 6.2.4) and the test batches' split, apart from the test parts
+  # so those don't wait for it.
+  release:
+    name: Release build and licences
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: windows-latest
-    # 90, like PostgreSQL: the whole suite took 27 minutes here on 2026-11-22 and 55 by 2026-11-26.
-    timeout-minutes: 90
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -77,33 +82,102 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      # The release workflow packages a Release build, where the analyzers are stricter; catch that here.
       - name: Build (Release)
         run: dotnet build -c Release -nologo
 
-      # Every package, direct or not, under a licence the AGPL can take, and PDFsharp-MigraDoc held at 6.2.4.
       - name: Package licences
         shell: pwsh
         run: ./tools/check-licences.ps1
 
+      - name: Every test class in exactly one part and batch
+        shell: pwsh
+        run: ./tools/check-test-batches.ps1
+
+  # The whole suite took 83 to 85 minutes in one job by 2026-12-01, so it runs as three parts at once (run-tests.ps1
+  # -Part n -Parts 3, classes split by tools/test-times.json), each building for itself: a build takes a few minutes,
+  # while sharing one would mean a build job they all wait for and a large artifact, and a re-run part would need it
+  # too. "Re-run failed jobs" repeats only a failed part, which carries on from its own checkpoint.
+  sqlite-parts:
+    name: SQLite part ${{ matrix.part }} of 3
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    runs-on: windows-latest
+    # About 55 test-minutes a part at 2 at once, plus the build: 35 to 40 minutes expected.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      # A re-run attempt carries on from the checkpoint the attempt before kept (run-tests.ps1 -ResumeFrom), unless that
+      # one passed. Every attempt's artifacts are readable from a later one (tried 2026-12-01).
+      - name: Earlier attempts' checkpoints
+        if: github.run_attempt != '1'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: sqlite-part${{ matrix.part }}-checkpoint-attempt*
+          path: ${{ runner.temp }}/earlier
+
+      # -HangTimeout: a test running longer than 15 minutes is stopped and named; its batch doesn't finish, so a re-run
+      # runs it again.
       - name: Test
         shell: pwsh
-        run: ./tools/run-tests.ps1 -Results "$env:RUNNER_TEMP/test-results"
+        run: ./tools/run-tests.ps1 -Part ${{ matrix.part }} -Parts 3 -HangTimeout 15m -Results "$env:RUNNER_TEMP/test-results" -ResumeFrom "$env:RUNNER_TEMP/earlier"
 
-      - name: Keep the results of a failed run
-        if: failure()
+      # Kept whatever happened, a time limit included: then the step is cancelled (failure() is false, cancelled() true)
+      # and these steps still run (tried 2026-12-01).
+      - name: Keep the checkpoint
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: sqlite-test-results
-          path: ${{ runner.temp }}/test-results/*.trx
+          name: sqlite-part${{ matrix.part }}-checkpoint-attempt${{ github.run_attempt }}
+          path: ${{ runner.temp }}/test-results/*.checkpoint.json
+          if-no-files-found: ignore
           retention-days: 14
+
+      - name: Keep the results of a failed run
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sqlite-part${{ matrix.part }}-test-results-attempt${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/test-results/*.trx
+            ${{ runner.temp }}/test-results/**/Sequence_*.xml
+            artifacts/browser-failures/
+          retention-days: 14
+
+  # The check master requires, under its old name: passes only when the Release build and all three parts passed. It
+  # runs whatever they did (always(), as a failed or timed-out part would otherwise skip it, and a skipped check counts
+  # as passing), and skips with them when only text changed.
+  sqlite:
+    name: SQLite (all tests, Release build)
+    needs: [changes, release, sqlite-parts]
+    if: ${{ always() && needs.changes.outputs.docs_only != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Release build and all three parts passed?
+        env:
+          RELEASE: ${{ needs.release.result }}
+          PARTS: ${{ needs.sqlite-parts.result }}
+        run: |
+          echo "Release build and licences: $RELEASE. The three SQLite parts: $PARTS."
+          test "$RELEASE" = success && test "$PARTS" = success
 
   linux:
     name: Linux (SQLite tests)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # 90: 35 to 49 minutes on 2026-12-01, and one run was stopped at 60 with no test failed.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
 
@@ -118,21 +192,24 @@ jobs:
       - name: Build
         run: dotnet build tests/OpenBook.Integration.Tests -nologo -v q && dotnet build tests/OpenBook.Domain.Tests -nologo -v q
 
+      # A test running longer than 15 minutes is stopped and named (in the log and the blame sequence file kept below).
       - name: Test (Domain)
-        run: dotnet test tests/OpenBook.Domain.Tests --no-build -nologo --logger "trx;LogFilePrefix=linux" --results-directory "$RUNNER_TEMP/test-results"
+        run: dotnet test tests/OpenBook.Domain.Tests --no-build -nologo --blame-hang-timeout 15m --blame-hang-dump-type none --logger "trx;LogFilePrefix=linux" --results-directory "$RUNNER_TEMP/test-results"
 
       - name: Test (Integration)
         env:
           OPENBOOK_TEST_BROWSER: '0'
           OPENBOOK_TEST_TIMES: ${{ github.workspace }}/tools/test-times.json
-        run: dotnet test tests/OpenBook.Integration.Tests --no-build -nologo --logger "trx;LogFilePrefix=linux" --logger "console;verbosity=minimal" --results-directory "$RUNNER_TEMP/test-results" -- xUnit.MaxParallelThreads=3
+        run: dotnet test tests/OpenBook.Integration.Tests --no-build -nologo --blame-hang-timeout 15m --blame-hang-dump-type none --logger "trx;LogFilePrefix=linux" --logger "console;verbosity=minimal" --results-directory "$RUNNER_TEMP/test-results" -- xUnit.MaxParallelThreads=3
 
       - name: Keep the results of a failed run
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: linux-test-results
-          path: ${{ runner.temp }}/test-results/*.trx
+          path: |
+            ${{ runner.temp }}/test-results/*.trx
+            ${{ runner.temp }}/test-results/**/Sequence_*.xml
           retention-days: 14
 
   container:
@@ -160,12 +237,17 @@ jobs:
           docker run -d --name postgres --network openbook -p 8082:8080 -e ConnectionStrings__OpenBook="Host=db;Database=openbook;Username=openbook;Password=$password" --restart on-failure openbook:test
           sh tools/wait-for-health.sh postgres http://localhost:8082
 
-  postgres:
-    name: PostgreSQL (integration tests)
+  # Three parts at once, like SQLite (78 to 87 minutes in one job by 2026-12-01), each with its own test server.
+  postgres-parts:
+    name: PostgreSQL part ${{ matrix.part }} of 3
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
 
@@ -181,14 +263,49 @@ jobs:
           & (Join-Path $env:PGBIN 'postgres.exe') --version
           ./tools/pgtest.ps1 start
 
+      - name: Earlier attempts' checkpoints
+        if: github.run_attempt != '1'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: postgres-part${{ matrix.part }}-checkpoint-attempt*
+          path: ${{ runner.temp }}/earlier
+
       - name: Test
         shell: pwsh
-        run: ./tools/run-tests.ps1 -Postgres -Results "$env:RUNNER_TEMP/test-results"
+        run: ./tools/run-tests.ps1 -Postgres -Part ${{ matrix.part }} -Parts 3 -HangTimeout 15m -Results "$env:RUNNER_TEMP/test-results" -ResumeFrom "$env:RUNNER_TEMP/earlier"
 
-      - name: Keep the results of a failed run
-        if: failure()
+      - name: Keep the checkpoint
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: postgres-test-results
-          path: ${{ runner.temp }}/test-results/*.trx
+          name: postgres-part${{ matrix.part }}-checkpoint-attempt${{ github.run_attempt }}
+          path: ${{ runner.temp }}/test-results/*.checkpoint.json
+          if-no-files-found: ignore
           retention-days: 14
+
+      - name: Keep the results of a failed run
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: postgres-part${{ matrix.part }}-test-results-attempt${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/test-results/*.trx
+            ${{ runner.temp }}/test-results/**/Sequence_*.xml
+            artifacts/browser-failures/
+          retention-days: 14
+
+  # The check master requires, under its old name (see the SQLite one).
+  postgres:
+    name: PostgreSQL (integration tests)
+    needs: [changes, postgres-parts]
+    if: ${{ always() && needs.changes.outputs.docs_only != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All three parts passed?
+        env:
+          PARTS: ${{ needs.postgres-parts.result }}
+        run: |
+          echo "The three PostgreSQL parts: $PARTS."
+          test "$PARTS" = success
