@@ -353,6 +353,12 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
 
     public Task<Estimate?> GetEstimateAsync(Guid id, CancellationToken ct) => db.Estimates.SingleOrDefaultAsync(e => e.Id == id, ct);
 
+    public async Task<IReadOnlyList<Estimate>> ListEstimatesAwaitingApprovalAsync(CancellationToken ct) =>
+        await db.Estimates.AsNoTracking().Where(e => e.Approval == PriceApproval.Pending || e.Approval == PriceApproval.SentBack).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<SalesOrder>> ListSalesOrdersAwaitingApprovalAsync(CancellationToken ct) =>
+        await db.SalesOrders.AsNoTracking().Where(o => o.Approval == PriceApproval.Pending || o.Approval == PriceApproval.SentBack).ToListAsync(ct);
+
     public async Task<IReadOnlyList<Estimate>> ListEstimatesAsync(Guid? customerId, CancellationToken ct) =>
         (await db.Estimates.AsNoTracking().Where(e => customerId == null || e.CustomerId == customerId).ToListAsync(ct))
             .OrderByDescending(e => e.Date)

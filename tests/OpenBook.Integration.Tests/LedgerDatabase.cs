@@ -357,7 +357,10 @@ public sealed class FixedClock : IClock
 
 public sealed class TestUser : ICurrentUser
 {
-    public string Actor => LedgerDatabase.OwnerUsername;
+    /// <summary>Someone else acting, for the work started while it's set (it flows into that work only); null for the owner.</summary>
+    public static readonly AsyncLocal<string?> Acting = new();
+
+    public string Actor => Acting.Value ?? LedgerDatabase.OwnerUsername;
 }
 
 /// <summary>Marks secrets instead of encrypting them, so tests can see they were never stored in plain text.</summary>

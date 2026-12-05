@@ -109,6 +109,9 @@ public static class AccessRules
         ("/api/sales/commissions", UserRole.Accountant, UserRole.Accountant),
         ("/purchases/approvals", UserRole.Accountant, UserRole.Accountant),
         ("/api/purchases/approvals", UserRole.Accountant, UserRole.Accountant),
+        // Discounts past a salesperson's limit (L22 S6).
+        ("/sales/approvals", UserRole.Accountant, UserRole.Accountant),
+        ("/api/sales/approvals", UserRole.Accountant, UserRole.Accountant),
         ("/purchases/ach", UserRole.Accountant, UserRole.Accountant),
         ("/api/purchases/ach", UserRole.Accountant, UserRole.Accountant),
         ("/purchases/backup-withholding", UserRole.Accountant, UserRole.Accountant),

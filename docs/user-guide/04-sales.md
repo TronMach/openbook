@@ -206,6 +206,19 @@ To correct a sales receipt, use **Change** at the top of its page: the customer 
 - A receipt whose money is reconciled at the bank can't be changed, as it can't be voided.
 - Stock sold on the receipt is put back and taken again, so there must be enough on hand for the corrected quantities.
 
+## Approving discounts
+
+A salesperson's permission set can have a **discount limit** ([chapter 8](08-users-and-backups.md#permission-sets)): how far below the customer's own price they may sell without asking. A quote (estimate) or sales order they save past it shows **Waiting for approval** beside its status, on its page and in the lists, with the lines past the limit: "Line 1 (Widgets) at 80.00 is 20% below Acme's price of 100.00". Until it's approved it can't be printed for the customer, emailed, texted, queued for printing, offered in the customer portal or invoiced, and a **View** link sent before shows "This link doesn't work any more".
+
+**Sales â†’ Discount approvals** lists everything waiting, oldest first, and the home page's to-do list counts it. It needs **Accountant** level in sales (or the accountant or admin role) and no discount limit of your own. Open the quote or order, or decide on the approvals page:
+
+- **Approve** (a note is optional): it can go to the customer and be invoiced at those prices.
+- **Send back** with a note saying what to change. The salesperson sees it on their home page (**Quotes and orders sent back to you**) and on the document, changes the prices and saves it again: within their limit it needs no approval; still past it, it waits again.
+
+Whoever saved the prices can't approve them. An approved quote saved again with the same prices stays approved; with a deeper cut it waits again. Saved by someone without a limit, a document needs no approval. The audit log (**History** on the document) shows who saved the prices, who approved or sent them back, the note, and every line's price.
+
+An invoice or sales receipt a salesperson makes directly past their limit is refused instead (it would post at once), and so is a change to an invoice or receipt that cuts a price further.
+
 ## Where it shows up
 
 - The **Sales** page lists recent invoices, payments, receipts and refunds; filter by kind with the links above the list. Each list shows 100 at a time, the newest first, with page numbers below; the **Search** box searches the whole list (number, customer, reference, memo or amount) before it's cut into pages. For one customer's history, use the **Customer Center**.

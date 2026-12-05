@@ -81,7 +81,8 @@ public sealed class InvoiceService(
     SalesReps salesReps,
     IUnitOfWork unitOfWork,
     IClock clock,
-    ICurrentUser user)
+    ICurrentUser user,
+    DiscountLimits discounts)
 {
     private const string EntityType = "invoice";
 
@@ -143,6 +144,7 @@ public sealed class InvoiceService(
                 throw new DomainException("estimate.declined", $"Estimate {estimate.Number} was declined.");
             if (estimate.CustomerId != customer.Id)
                 throw new DomainException("estimate.wrong_customer", $"Estimate {estimate.Number} is for a different customer.");
+            estimate.EnsureCanGoOut();
         }
 
         SalesOrder? order = null;
@@ -153,6 +155,7 @@ public sealed class InvoiceService(
                 throw new DomainException("salesorder.not_open", $"Sales order {order.Number} is {order.Status.ToString().ToLowerInvariant()}.");
             if (order.CustomerId != customer.Id)
                 throw new DomainException("salesorder.wrong_customer", $"Sales order {order.Number} is for a different customer.");
+            order.EnsureCanGoOut();
         }
 
         var drafts = command.Lines.ToList();
@@ -191,6 +194,9 @@ public sealed class InvoiceService(
 
         var built = await lineBuilder.BuildAsync(drafts, customer, command.TaxCodeId, command.Date, command.TaxAmount, ct);
         var (lines, taxCodeId, exemption) = built;
+        // Priced on an approved quote or order, or charged by the business's own rules (a late fee), it was settled there (L22 S6).
+        if (source is null && lateFeeFor is null)
+            await discounts.EnsureWithinAsync("invoice", customer, command.Date, lines, ct: ct);
         var receivables = await salesAccounts.GetOrCreateReceivablesAsync(ct);
         var warehouseId = await warehouses.CheckAsync(command.WarehouseId, ct);
         var salesRepId = await salesReps.ForNewAsync(command.SalesRepId, customer.Id, ct);
@@ -284,6 +290,7 @@ public sealed class InvoiceService(
         var built = await lineBuilder.BuildCorrectionAsync(drafts, customer, command.TaxCodeId, command.Date,
             new TaxAsCharged(invoice.TaxCodeId, invoice.TaxExemption, invoice.CustomerId, invoice.Lines, command.FromLines), command.TaxAmount, command.WorkOutTax, ct);
         var (lines, taxCodeId, exemption) = built;
+        await discounts.EnsureWithinAsync("invoice", customer, command.Date, lines, invoice.Lines, ct);
         var dueDate = command.DueDate ?? command.Date.AddDays(invoice.DueDate.DayNumber - invoice.Date.DayNumber);
         if (lines.Sum(l => l.Amount) < invoice.AmountPaid)
             throw new DomainException("invoice.total_below_paid",

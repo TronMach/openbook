@@ -5,6 +5,9 @@ using OpenBook.Domain.Companies;
 
 namespace OpenBook.Application.Companies;
 
+/// <summary>A permission set's discount limit for <see cref="PermissionSetService.UpdateAsync"/>: a percentage, or null for none (L22 S6).</summary>
+public sealed record DiscountLimit(decimal? Percent);
+
 /// <summary>
 /// Named permission sets (a level per area) that admins give users in place of a built-in role. Changing a set
 /// signs its users out, so their next sign-in carries the new levels.
@@ -18,9 +21,10 @@ public sealed class PermissionSetService(ICompanyStore store, IClock clock, ICur
     public Task<PermissionSet?> GetAsync(Guid id, CancellationToken ct = default) => store.GetPermissionSetAsync(id, ct);
 
     public async Task<PermissionSet> CreateAsync(string name, string? description, IReadOnlyDictionary<string, UserRole> levels,
-        CustomerScope customerScope = CustomerScope.All, bool hideCost = false, CancellationToken ct = default)
+        CustomerScope customerScope = CustomerScope.All, bool hideCost = false, decimal? maxDiscountPercent = null, CancellationToken ct = default)
     {
         var set = PermissionSet.Create(name, description, levels, clock.UtcNow, customerScope, hideCost);
+        set.SetMaxDiscount(maxDiscountPercent);
         await EnsureUniqueAsync(set, ct);
         store.Add(set);
         store.Add(AuditRecord.Create(clock.UtcNow, currentUser.Actor, AuditAction.Created, EntityType, set.Id, null, Snapshot(set)));
@@ -30,19 +34,22 @@ public sealed class PermissionSetService(ICompanyStore store, IClock clock, ICur
 
     /// <param name="customerScope">Null keeps the set's.</param>
     /// <param name="hideCost">Null keeps the set's.</param>
+    /// <param name="discountLimit">Null keeps the set's; a limit with no percent takes it away.</param>
     public async Task<PermissionSet> UpdateAsync(Guid id, string name, string? description, IReadOnlyDictionary<string, UserRole> levels,
-        CustomerScope? customerScope = null, bool? hideCost = null, CancellationToken ct = default)
+        CustomerScope? customerScope = null, bool? hideCost = null, DiscountLimit? discountLimit = null, CancellationToken ct = default)
     {
         var set = await GetRequiredAsync(id, ct);
         var before = Snapshot(set);
-        var (oldLevels, oldScope, oldHide) = (set.Levels, set.CustomerScope, set.HideCost);
+        var (oldLevels, oldScope, oldHide, oldLimit) = (set.Levels, set.CustomerScope, set.HideCost, set.MaxDiscountPercent);
         set.Update(name, description, levels);
         if (customerScope is { } scope)
             set.SetCustomerScope(scope);
         if (hideCost is { } hide)
             set.SetHideCost(hide);
+        if (discountLimit is not null)
+            set.SetMaxDiscount(discountLimit.Percent);
         await EnsureUniqueAsync(set, ct);
-        if (set.Levels != oldLevels || set.CustomerScope != oldScope || set.HideCost != oldHide)
+        if (set.Levels != oldLevels || set.CustomerScope != oldScope || set.HideCost != oldHide || set.MaxDiscountPercent != oldLimit)
         {
             foreach (var user in (await store.ListUsersAsync(ct)).Where(u => u.PermissionSetId == set.Id))
                 user.PermissionSetChanged(set);
@@ -80,5 +87,5 @@ public sealed class PermissionSetService(ICompanyStore store, IClock clock, ICur
     private async Task<PermissionSet> GetRequiredAsync(Guid id, CancellationToken ct) =>
         await store.GetPermissionSetAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
 
-    private static string Snapshot(PermissionSet s) => JsonSerializer.Serialize(new { s.Name, s.Description, s.Levels, CustomerScope = s.CustomerScope.ToString(), s.HideCost, s.IsActive });
+    private static string Snapshot(PermissionSet s) => JsonSerializer.Serialize(new { s.Name, s.Description, s.Levels, CustomerScope = s.CustomerScope.ToString(), s.HideCost, s.MaxDiscountPercent, s.IsActive });
 }

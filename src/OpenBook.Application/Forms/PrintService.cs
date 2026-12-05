@@ -61,6 +61,8 @@ public sealed class PrintService(
             return waiting;
         var item = PrintQueueItem.Create(document, id, clock.UtcNow, user.Actor);
         _ = await DocumentAsync(document, id, null, ct) ?? throw new EntityNotFoundException(document.ToString(), id);
+        if (document == FormDocuments.Estimate && await sales.GetEstimateAsync(id, ct) is { CanGoOut: false } held)
+            held.EnsureCanGoOut();
         store.Add(item);
         await store.SaveChangesAsync(ct);
         return item;
@@ -100,7 +102,7 @@ public sealed class PrintService(
         IEnumerable<PrintableDocument> all = document switch
         {
             FormDocuments.Invoice => (await sales.ListInvoicesDatedAsync(from, to, ct)).Select(i => Printable(i, names)),
-            FormDocuments.Estimate => (await sales.ListEstimatesDatedAsync(from, to, ct)).Select(e => Printable(e, names)),
+            FormDocuments.Estimate => (await sales.ListEstimatesDatedAsync(from, to, ct)).Where(e => e.CanGoOut).Select(e => Printable(e, names)),
             FormDocuments.CreditMemo => (await sales.ListCreditMemosDatedAsync(from, to, ct)).Select(c => Printable(c, names)),
             FormDocuments.SalesReceipt => (await sales.ListReceiptsDatedAsync(from, to, ct)).Select(r => Printable(r, names)),
             FormDocuments.PurchaseOrder => (await purchases.ListPurchaseOrdersDatedAsync(from, to, ct)).Select(o => Printable(o, names)),

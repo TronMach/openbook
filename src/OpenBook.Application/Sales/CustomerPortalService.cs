@@ -77,7 +77,8 @@ public sealed class CustomerPortalService(
         foreach (var id in billed)
         {
             invoices.AddRange((await store.ListInvoicesAsync(id, ct)).Where(i => i.Status == DocumentStatus.Posted));
-            estimates.AddRange(await store.ListEstimatesAsync(id, ct));
+            // Prices waiting for approval (L22 S6) aren't offered to the customer.
+            estimates.AddRange((await store.ListEstimatesAsync(id, ct)).Where(e => e.CanGoOut));
         }
 
         var card = await online.CardViewAsync(customer.Id, ct);
@@ -116,7 +117,7 @@ public sealed class CustomerPortalService(
         if (await CustomerForAsync(token, ct) is not { } customer)
             return null;
         var estimate = await store.GetEstimateAsync(estimateId, ct);
-        return estimate is not null && (await PaymentService.BilledAsync(store, customer.Id, ct)).Contains(estimate.CustomerId) ? estimate : null;
+        return estimate is { CanGoOut: true } && (await PaymentService.BilledAsync(store, customer.Id, ct)).Contains(estimate.CustomerId) ? estimate : null;
     }
 
     /// <summary>

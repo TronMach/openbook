@@ -15,7 +15,7 @@ The new idea, and the risk: until now access is per area. This adds access per *
 | S3 | Reports and exports under the filter (**done** 2026-12-04, `security.md`) | M–L | S2 |
 | S4 | Prices only from the customer: price lists and other customers' prices hidden (**done** 2026-12-04, `security.md`) | M | S2 |
 | S5 | Cost, margin and vendor prices hidden (**done** 2026-12-04, `security.md`) | M | S1 |
-| S6 | Discount limit and quote approval | M–L | S4 |
+| S6 | Discount limit and quote approval (**done** 2026-12-04, `security.md`) | M–L | S4 |
 | S7 | Territories (optional) and the guide | S–M | S2 |
 
 Total: about 20–35 M tokens. S5 can go alongside S2–S4 (different files).
@@ -61,7 +61,9 @@ Built as planned for item cost, stock value and margins on pages, reports and th
 - `PermissionSet.HideCost`: item cost, average and FIFO cost, margin and markup, vendor prices, purchase history, landed costs, inventory valuation, and gross profit columns on sales reports and the invoice's profit panel left out — at the store/DTO, so the API doesn't return them either.
 - Any set, not only scoped ones (a warehouse clerk may need quantities without cost).
 
-## S6 Discount limit and approval (M–L)
+## S6 Discount limit and approval (M–L) — done 2026-12-04
+
+Built as planned for quotes and sales orders; the rules are in `security.md` (Discount limit). Decisions: the customer's price is `Prices.Quote` at the document's quantities, so price rules count as theirs; a line's discount and the document's combine (`1 − (1 − line) × (1 − document)`), and negative lines on income accounts count as document discount. No named approver: accountant level in sales (by `AccessRules`), with no limit of one's own, never the person who saved the prices. Invoices and sales receipts past the limit are refused rather than held (a held invoice would touch receivables, the books check and every report) and there's no `CanInvoice` option: invoices from an approved quote or order go through at its prices, and a refusal says to make a quote or order. Recurring invoice templates are checked on save. An approval stays when the document is saved again with word-for-word the same reasons. Credit memos aren't checked. The limit reaches services from the database (`CustomerAccess`), not a claim.
 
 - `PermissionSet.MaxDiscountPercent` (null = no limit): the lowest a line may go below the customer's price, line by line and on the document's discount.
 - Over the limit: the quote or order saves as **Waiting for approval** (as bills do); it can't be sent, printed for the customer, turned into an order or invoice, or offered in the portal until someone with accountant level in sales (or a named approver, not the person who made it) approves or sends it back with a note. The home to-do list shows what waits.

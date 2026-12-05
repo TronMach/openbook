@@ -187,6 +187,12 @@ public interface ISalesStore
     /// <summary>Untracked, newest first.</summary>
     Task<IReadOnlyList<Estimate>> ListEstimatesAsync(Guid? customerId, CancellationToken ct);
 
+    /// <summary>Untracked: estimates waiting for approval of their prices or sent back (L22 S6).</summary>
+    Task<IReadOnlyList<Estimate>> ListEstimatesAwaitingApprovalAsync(CancellationToken ct);
+
+    /// <summary>Untracked: sales orders waiting for approval of their prices or sent back (L22 S6).</summary>
+    Task<IReadOnlyList<SalesOrder>> ListSalesOrdersAwaitingApprovalAsync(CancellationToken ct);
+
     Task<IReadOnlyList<string>> ListEstimateNumbersAsync(CancellationToken ct);
 
     /// <summary>Tracked, with lines and applications.</summary>

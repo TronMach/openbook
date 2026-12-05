@@ -13,7 +13,8 @@ namespace OpenBook.Application.Sales;
 public sealed record RecurringInvoiceResult(RecurringInvoice Template, IReadOnlyList<Invoice> Created, string? Error, int Emailed = 0, string? EmailError = null);
 
 /// <summary>Recurring invoices: templates that create an invoice on a schedule, optionally emailing it.</summary>
-public sealed class RecurringInvoiceService(IUnitOfWork unit, ISalesStore store, InvoiceService invoices, EmailService email, ScheduledEmailService scheduled, PostingEngine engine, IClock clock, ICurrentUser user)
+public sealed class RecurringInvoiceService(IUnitOfWork unit, ISalesStore store, InvoiceService invoices, EmailService email, ScheduledEmailService scheduled, PostingEngine engine, IClock clock, ICurrentUser user,
+    DiscountLimits discounts, SalesLineBuilder lineBuilder)
 {
     private const string EntityType = "recurring_invoice";
     public const int MaxCatchUp = 60;
@@ -27,6 +28,7 @@ public sealed class RecurringInvoiceService(IUnitOfWork unit, ISalesStore store,
         ArgumentNullException.ThrowIfNull(details);
         await EnsureCustomerAsync(details.CustomerId, ct);
         await EnsureSegmentsAsync(details, ct);
+        await EnsureWithinLimitAsync(details, ct);
         var template = RecurringInvoice.Create(details, clock.UtcNow);
         store.Add(template);
         store.Add(Audit(AuditAction.Created, template, before: null));
@@ -40,6 +42,7 @@ public sealed class RecurringInvoiceService(IUnitOfWork unit, ISalesStore store,
         var template = await store.GetRecurringInvoiceAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
         await EnsureCustomerAsync(details.CustomerId, ct);
         await EnsureSegmentsAsync(details, ct);
+        await EnsureWithinLimitAsync(details, ct);
         var before = Snapshot(template);
         template.Update(details);
         store.Add(Audit(AuditAction.Updated, template, before));
@@ -154,6 +157,19 @@ public sealed class RecurringInvoiceService(IUnitOfWork unit, ISalesStore store,
         var customer = await store.GetCustomerAsync(customerId, ct) ?? throw new EntityNotFoundException("customer", customerId);
         if (!customer.IsActive)
             throw new DomainException("customer.inactive", $"{customer.DisplayName} is inactive.");
+    }
+
+    /// <summary>
+    /// Its invoices are made by the hourly job, which has no limit, so someone with a discount limit (L22 S6) can't save
+    /// prices past it in a template, as they couldn't on an invoice.
+    /// </summary>
+    private async Task EnsureWithinLimitAsync(RecurringInvoiceDetails details, CancellationToken ct)
+    {
+        if (await discounts.LimitAsync(ct) is null)
+            return;
+        var customer = await store.GetCustomerAsync(details.CustomerId, ct) ?? throw new EntityNotFoundException("customer", details.CustomerId);
+        var built = await lineBuilder.BuildAsync(details.Lines ?? [], customer, Guid.Empty, details.StartDate, ct);
+        await discounts.EnsureWithinAsync("recurring invoice", customer, details.StartDate, built.Lines, ct: ct);
     }
 
     private Task EnsureSegmentsAsync(RecurringInvoiceDetails details, CancellationToken ct) =>

@@ -68,6 +68,9 @@
   <data name="(inactive)" xml:space="preserve">
     <value>(inactive)</value>
   </data>
+  <data name="(needed to send it back)" xml:space="preserve">
+    <value>(needed to send it back)</value>
+  </data>
   <data name="(none)" xml:space="preserve">
     <value>(none)</value>
   </data>
@@ -647,6 +650,9 @@
   <data name="Approve and enter the bill" xml:space="preserve">
     <value>Approve and enter the bill</value>
   </data>
+  <data name="Approve the prices" xml:space="preserve">
+    <value>Approve the prices</value>
+  </data>
   <data name="Approve {0} for {1}" xml:space="preserve">
     <value>Approve {0} for {1}</value>
   </data>
@@ -1045,6 +1051,12 @@
   </data>
   <data name="Change the load" xml:space="preserve">
     <value>Change the load</value>
+  </data>
+  <data name="Change the prices and save it again: within the limit it needs no approval, past it it's asked again." xml:space="preserve">
+    <value>Change the prices and save it again: within the limit it needs no approval, past it it's asked again.</value>
+  </data>
+  <data name="Change their prices and save them again" xml:space="preserve">
+    <value>Change their prices and save them again</value>
   </data>
   <data name="Change this product or service (Ctrl + E)" xml:space="preserve">
     <value>Change this product or service (Ctrl + E)</value>
@@ -1583,6 +1595,15 @@
   <data name="Disconnect" xml:space="preserve">
     <value>Disconnect</value>
   </data>
+  <data name="Discount approvals" xml:space="preserve">
+    <value>Discount approvals</value>
+  </data>
+  <data name="Discount limit (%)" xml:space="preserve">
+    <value>Discount limit (%)</value>
+  </data>
+  <data name="Discounts" xml:space="preserve">
+    <value>Discounts</value>
+  </data>
   <data name="Dismiss" xml:space="preserve">
     <value>Dismiss</value>
   </data>
@@ -1801,6 +1822,9 @@
   </data>
   <data name="Estimate" xml:space="preserve">
     <value>Estimate</value>
+  </data>
+  <data name="Estimate {0}" xml:space="preserve">
+    <value>Estimate {0}</value>
   </data>
   <data name="Estimates" xml:space="preserve">
     <value>Estimates</value>
@@ -2327,6 +2351,9 @@
   <data name="How dates look on invoices, statements and emails, whoever opens them, and in what OpenBook sends on its own. Screens follow each person's region." xml:space="preserve">
     <value>How dates look on invoices, statements and emails, whoever opens them, and in what OpenBook sends on its own. Screens follow each person's region.</value>
   </data>
+  <data name="How far below the customer's own price (their price list, then the item's price) they may sell, line by line and with the document's discounts. A quote or sales order past it waits for approval by someone with accountant level in sales, and can't be sent or invoiced until then; an invoice or sales receipt past it is refused. Leave it blank for no limit." xml:space="preserve">
+    <value>How far below the customer's own price (their price list, then the item's price) they may sell, line by line and with the document's discounts. A quote or sales order past it waits for approval by someone with accountant level in sales, and can't be sent or invoiced until then; an invoice or sales receipt past it is refused. Leave it blank for no limit.</value>
+  </data>
   <data name="How invoices look, how they're sent and paid, and what you charge." xml:space="preserve">
     <value>How invoices look, how they're sent and paid, and what you charge.</value>
   </data>
@@ -2473,6 +2500,9 @@
   </data>
   <data name="It can't be sent yet:" xml:space="preserve">
     <value>It can't be sent yet:</value>
+  </data>
+  <data name="It can't be sent, printed for the customer, offered in the portal or invoiced until someone who can approve discounts approves it." xml:space="preserve">
+    <value>It can't be sent, printed for the customer, offered in the portal or invoiced until someone who can approve discounts approves it.</value>
   </data>
   <data name="It didn't go through" xml:space="preserve">
     <value>It didn't go through</value>
@@ -3113,6 +3143,9 @@
   <data name="No items match." xml:space="preserve">
     <value>No items match.</value>
   </data>
+  <data name="No limit" xml:space="preserve">
+    <value>No limit</value>
+  </data>
   <data name="No loads yet." xml:space="preserve">
     <value>No loads yet.</value>
   </data>
@@ -3349,6 +3382,9 @@
   </data>
   <data name="Nothing to replenish: the books say the box holds its float." xml:space="preserve">
     <value>Nothing to replenish: the books say the box holds its float.</value>
+  </data>
+  <data name="Nothing waiting for approval." xml:space="preserve">
+    <value>Nothing waiting for approval.</value>
   </data>
   <data name="Nothing: the list price" xml:space="preserve">
     <value>Nothing: the list price</value>
@@ -3770,6 +3806,9 @@
   <data name="Password changed." xml:space="preserve">
     <value>Password changed.</value>
   </data>
+  <data name="Past the limit" xml:space="preserve">
+    <value>Past the limit</value>
+  </data>
   <data name="Paste lines from a spreadsheet" xml:space="preserve">
     <value>Paste lines from a spreadsheet</value>
   </data>
@@ -3971,6 +4010,18 @@
   <data name="Price, percent or amount" xml:space="preserve">
     <value>Price, percent or amount</value>
   </data>
+  <data name="Priced past a salesperson's discount limit" xml:space="preserve">
+    <value>Priced past a salesperson's discount limit</value>
+  </data>
+  <data name="Prices approved by {0}." xml:space="preserve">
+    <value>Prices approved by {0}.</value>
+  </data>
+  <data name="Prices approved: it can be invoiced now." xml:space="preserve">
+    <value>Prices approved: it can be invoiced now.</value>
+  </data>
+  <data name="Prices approved: it can go to the customer now." xml:space="preserve">
+    <value>Prices approved: it can go to the customer now.</value>
+  </data>
   <data name="Prices on this list" xml:space="preserve">
     <value>Prices on this list</value>
   </data>
@@ -4072,6 +4123,15 @@
   </data>
   <data name="Quote a price before the work" xml:space="preserve">
     <value>Quote a price before the work</value>
+  </data>
+  <data name="Quotes and orders sent back to you" xml:space="preserve">
+    <value>Quotes and orders sent back to you</value>
+  </data>
+  <data name="Quotes and orders waiting for approval" xml:space="preserve">
+    <value>Quotes and orders waiting for approval</value>
+  </data>
+  <data name="Quotes and sales orders priced further below the customer's own price than the discount limit of the person who saved them (Settings → Permission sets). They can't be sent, printed for the customer, offered in the portal or invoiced until they're approved. Someone other than the person who saved them, with no discount limit of their own, approves them or sends them back with a note." xml:space="preserve">
+    <value>Quotes and sales orders priced further below the customer's own price than the discount limit of the person who saved them (Settings → Permission sets). They can't be sent, printed for the customer, offered in the portal or invoiced until they're approved. Someone other than the person who saved them, with no discount limit of their own, approves them or sends them back with a note.</value>
   </data>
   <data name="Raise by %" xml:space="preserve">
     <value>Raise by %</value>
@@ -4553,6 +4613,9 @@
   <data name="Sales order" xml:space="preserve">
     <value>Sales order</value>
   </data>
+  <data name="Sales order {0}" xml:space="preserve">
+    <value>Sales order {0}</value>
+  </data>
   <data name="Sales orders" xml:space="preserve">
     <value>Sales orders</value>
   </data>
@@ -4664,6 +4727,12 @@
   <data name="Saved as a draft. Continue it from Drafts at the top of any page." xml:space="preserve">
     <value>Saved as a draft. Continue it from Drafts at the top of any page.</value>
   </data>
+  <data name="Saved by" xml:space="preserve">
+    <value>Saved by</value>
+  </data>
+  <data name="Saved by {0}." xml:space="preserve">
+    <value>Saved by {0}.</value>
+  </data>
   <data name="Saved." xml:space="preserve">
     <value>Saved.</value>
   </data>
@@ -4760,6 +4829,9 @@
   <data name="Send a test text" xml:space="preserve">
     <value>Send a test text</value>
   </data>
+  <data name="Send back" xml:space="preserve">
+    <value>Send back</value>
+  </data>
   <data name="Send from" xml:space="preserve">
     <value>Send from</value>
   </data>
@@ -4774,6 +4846,18 @@
   </data>
   <data name="Sends the claim back to be fixed and handed in again." xml:space="preserve">
     <value>Sends the claim back to be fixed and handed in again.</value>
+  </data>
+  <data name="Sent back" xml:space="preserve">
+    <value>Sent back</value>
+  </data>
+  <data name="Sent back by" xml:space="preserve">
+    <value>Sent back by</value>
+  </data>
+  <data name="Sent back by {0}: {1}" xml:space="preserve">
+    <value>Sent back by {0}: {1}</value>
+  </data>
+  <data name="Sent back with your note." xml:space="preserve">
+    <value>Sent back with your note.</value>
   </data>
   <data name="Sent to" xml:space="preserve">
     <value>Sent to</value>
@@ -5929,6 +6013,9 @@
   </data>
   <data name="Waiting for approval" xml:space="preserve">
     <value>Waiting for approval</value>
+  </data>
+  <data name="Waiting for approval of its prices." xml:space="preserve">
+    <value>Waiting for approval of its prices.</value>
   </data>
   <data name="Waiting to post" xml:space="preserve">
     <value>Waiting to post</value>

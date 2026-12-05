@@ -48,6 +48,13 @@ public sealed class PermissionSet
     /// </summary>
     public bool HideCost { get; private set; }
 
+    /// <summary>
+    /// How far, in percent, the person may price a line below the customer's own price (price list, then level, then the
+    /// item's price) without approval, the document's discount included (L22 S6); null for no limit. A quote or sales order
+    /// past it waits for approval, and an invoice or sales receipt past it is refused.
+    /// </summary>
+    public decimal? MaxDiscountPercent { get; private set; }
+
     public bool IsActive { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -61,6 +68,14 @@ public sealed class PermissionSet
     }
 
     public void SetHideCost(bool hide) => HideCost = hide;
+
+    /// <param name="percent">0 to 100 with at most two decimals; null for no limit.</param>
+    public void SetMaxDiscount(decimal? percent)
+    {
+        if (percent is { } p && (p < 0m || p > 100m || decimal.Round(p, 2) != p))
+            throw new DomainException("permission_set.discount_invalid", "The discount limit is a percentage from 0 to 100, with at most two decimals.");
+        MaxDiscountPercent = percent;
+    }
 
     public void SetCustomerScope(CustomerScope scope)
     {

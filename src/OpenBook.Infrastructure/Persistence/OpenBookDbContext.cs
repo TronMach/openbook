@@ -1091,6 +1091,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(s => s.Levels).HasMaxLength(500);
             b.Ignore(s => s.LevelMap);
             b.Ignore(s => s.Highest);
+            b.Property(s => s.MaxDiscountPercent).HasColumnName("MaxDiscountPercentTenThousandths").HasConversion(NullableTenThousandths);
         });
 
         modelBuilder.Entity<UserInvite>(b =>
@@ -2618,6 +2619,18 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             l.HasOne<Segment>().WithMany().HasForeignKey(x => x.ClassId).OnDelete(DeleteBehavior.Restrict);
         }
 
+        // Quotes and sales orders waiting for approval of their prices (L22 S6).
+        void PriceApproved<TDocument>(EntityTypeBuilder<TDocument> b)
+            where TDocument : class
+        {
+            b.Property<PriceApproval>("Approval").HasConversion<string>().HasMaxLength(20);
+            b.Property<string?>("ApprovalReason").HasMaxLength(PriceApprovals.MaxReasonLength);
+            b.Property<string?>("ApprovalAskedBy").HasMaxLength(200);
+            b.Property<string?>("ApprovalDecidedBy").HasMaxLength(200);
+            b.Property<string?>("ApprovalNote").HasMaxLength(500);
+            b.Ignore("CanGoOut");
+        }
+
         void TaxedDocument<TDocument>(EntityTypeBuilder<TDocument> b)
             where TDocument : class
         {
@@ -2727,6 +2740,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
         modelBuilder.Entity<Estimate>(b =>
         {
             b.ToTable("Estimates");
+            PriceApproved(b);
             TaxedDocument(b);
             b.HasKey(e => e.Id);
             b.Property(e => e.Number).HasMaxLength(20);
@@ -3285,6 +3299,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
         modelBuilder.Entity<SalesOrder>(b =>
         {
             b.ToTable("SalesOrders");
+            PriceApproved(b);
             TaxedDocument(b);
             b.HasKey(o => o.Id);
             b.Property(o => o.Number).HasMaxLength(20);

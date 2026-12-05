@@ -75,6 +75,8 @@ public static class DependencyInjection
         services.AddScoped<CreditService>();
         services.AddScoped<WriteOffService>();
         services.AddScoped<SalesOrderService>();
+        services.AddScoped<DiscountLimits>();
+        services.AddScoped<PriceApprovalService>();
         services.AddScoped<PurchaseOrderService>();
         services.AddScoped<BillApprovalService>();
         services.AddScoped<AchService>();

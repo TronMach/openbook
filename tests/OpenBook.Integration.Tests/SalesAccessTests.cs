@@ -155,6 +155,205 @@ public sealed class SalesAccessTests : IAsyncLifetime
             Run(sp => CustomersAs(sp, "pat").SetPriceLevelAsync(level.Id, [], [added.Id])))).Code);
     }
 
+    /// <summary>Runs <paramref name="work"/> in its own scope as <paramref name="username"/>, every service of it included.</summary>
+    private async Task<T> As<T>(string username, Func<IServiceProvider, Task<T>> work)
+    {
+        TestUser.Acting.Value = username;
+        try
+        {
+            return await Run(work);
+        }
+        finally
+        {
+            TestUser.Acting.Value = null;
+        }
+    }
+
+    private Task<DateOnly> Today() => Run(sp => Task.FromResult(CompanyTime.TodayAt(sp.GetRequiredService<IClock>().UtcNow, CompanyTime.Zone)));
+
+    /// <summary>A salesperson with a 10% discount limit, a customer of theirs, and a $100 item.</summary>
+    private async Task<(PermissionSet Set, User User, Customer Customer, Item Item, DateOnly Today)> LimitedSalesperson()
+    {
+        var (set, user) = await Salesperson("pat", CustomerScope.All);
+        set = await Run(sp => sp.GetRequiredService<PermissionSetService>().UpdateAsync(set.Id, set.Name, null, Sales(), discountLimit: new DiscountLimit(10m)));
+        var income = await _db.CreateAccount("Sales", OpenBook.Domain.Accounts.AccountType.Income, "4000");
+        var item = await Run(sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemDetails("Widget", ItemType.Service, income.Id, 100m)));
+        return (set, user, await Customer("Acme"), item, await Today());
+    }
+
+    private static SaveEstimateCommand Quote(Customer customer, Item item, DateOnly date, decimal rate, params SalesLineDraft[] more) =>
+        new(customer.Id, date, [new SalesLineDraft(item.Id, "Widgets", 2m, rate), .. more]);
+
+    [Fact]
+    public async Task A_sets_discount_limit_is_kept_audited_and_signs_its_people_out_when_it_changes()
+    {
+        var (set, pat) = await Salesperson("pat", CustomerScope.All);
+        Assert.Null(set.MaxDiscountPercent);
+        var sets = (IServiceProvider sp) => sp.GetRequiredService<PermissionSetService>();
+
+        await Run(sp => sets(sp).UpdateAsync(set.Id, set.Name, null, Sales(), discountLimit: new DiscountLimit(12.5m)));
+        var after = await _db.InDb(db => db.Users.SingleAsync(u => u.Id == pat.Id));
+        Assert.NotEqual(pat.SecurityStamp, after.SecurityStamp);
+
+        // Null keeps it; a limit with no percent takes it away.
+        Assert.Equal(12.5m, (await Run(sp => sets(sp).UpdateAsync(set.Id, "Sales team", null, Sales()))).MaxDiscountPercent);
+        var last = await _db.InDb(db => db.AuditRecords.Where(r => r.EntityType == PermissionSetService.EntityType && r.EntityId == set.Id)
+            .OrderByDescending(r => r.Id).FirstAsync());
+        Assert.Contains("\"MaxDiscountPercent\":12.5", last.After, StringComparison.Ordinal);
+        Assert.Null((await Run(sp => sets(sp).UpdateAsync(set.Id, "Sales team", null, Sales(), discountLimit: new DiscountLimit(null)))).MaxDiscountPercent);
+
+        foreach (var wrong in new[] { -1m, 100.5m, 10.123m })
+            Assert.Equal("permission_set.discount_invalid", (await Assert.ThrowsAsync<DomainException>(() =>
+                Run(sp => sets(sp).UpdateAsync(set.Id, "Sales team", null, Sales(), discountLimit: new DiscountLimit(wrong))))).Code);
+
+        // What services go by is read from the database, so it counts at once.
+        await Run(sp => sets(sp).UpdateAsync(set.Id, "Sales team", null, Sales(), discountLimit: new DiscountLimit(5m)));
+        Assert.Equal(5m, await As("pat", sp => sp.GetRequiredService<DiscountLimits>().LimitAsync()));
+        Assert.Null(await Run(sp => sp.GetRequiredService<DiscountLimits>().LimitAsync()));
+    }
+
+    [Fact]
+    public async Task A_quote_past_the_limit_waits_for_approval_before_it_can_go_to_the_customer()
+    {
+        var (_, _, acme, item, today) = await LimitedSalesperson();
+
+        // At 8% off it's within the limit; at 15% off it waits, saying why.
+        var within = await As("pat", sp => sp.GetRequiredService<EstimateService>().CreateAsync(Quote(acme, item, today, 92m)));
+        Assert.Equal(PriceApproval.NotRequired, within.Approval);
+        var quote = await As("pat", sp => sp.GetRequiredService<EstimateService>().CreateAsync(Quote(acme, item, today, 85m)));
+        Assert.Equal((PriceApproval.Pending, "pat"), (quote.Approval, quote.ApprovalAskedBy));
+        Assert.Contains("Line 1 (Widgets) at 85.00 is 15% below Acme's price of 100.00", quote.ApprovalReason, StringComparison.Ordinal);
+
+        // Until it's approved it can't be printed, sent, queued, offered in the portal or invoiced.
+        Assert.Equal("sales.not_approved", (await Assert.ThrowsAsync<DomainException>(() =>
+            Run(sp => sp.GetRequiredService<OpenBook.Application.Forms.FormService>().RenderAsync(OpenBook.Application.Forms.FormKind.Estimate, quote.Id, null)))).Code);
+        Assert.Equal("sales.not_approved", (await Assert.ThrowsAsync<DomainException>(() =>
+            Run(sp => sp.GetRequiredService<OpenBook.Application.Forms.EmailService>().SendAsync(
+                new OpenBook.Application.Forms.EmailSource(OpenBook.Domain.Email.EmailKind.Estimate, quote.Id), new OpenBook.Application.Forms.EmailDraft("a@example.com", "Quote", "Here"))))).Code);
+        Assert.Equal("sales.not_approved", (await Assert.ThrowsAsync<DomainException>(() =>
+            Run(sp => sp.GetRequiredService<OpenBook.Application.Forms.PrintService>().AddAsync(FormDocuments.Estimate, quote.Id)))).Code);
+        Assert.Equal("sales.not_approved", (await Assert.ThrowsAsync<DomainException>(() =>
+            Run(sp => sp.GetRequiredService<EstimateService>().ConvertToInvoiceAsync(quote.Id, today)))).Code);
+        var token = (await Run(sp => sp.GetRequiredService<CustomerPortalService>().CreateAsync(acme.Id))).Token;
+        var portal = await Run(sp => sp.GetRequiredService<CustomerPortalService>().ViewAsync(token));
+        Assert.Equal([within.Id], portal!.Estimates.Select(e => e.Id));
+        Assert.Null(await Run(sp => sp.GetRequiredService<CustomerPortalService>().EstimateForAsync(token, quote.Id)));
+        Assert.Equal([quote.Id], (await Run(sp => sp.GetRequiredService<PriceApprovalService>().ListAsync())).Select(i => i.Id));
+
+        // The salesperson can't approve their own discount; someone without a limit can.
+        Assert.Equal("approval.limited", (await Assert.ThrowsAsync<DomainException>(() =>
+            As("pat", sp => sp.GetRequiredService<PriceApprovalService>().ApproveEstimateAsync(quote.Id, null)))).Code);
+        var approved = await Run(sp => sp.GetRequiredService<PriceApprovalService>().ApproveEstimateAsync(quote.Id, "Long-standing customer"));
+        Assert.Equal((PriceApproval.Approved, LedgerDatabase.OwnerUsername), (approved.Approval, approved.ApprovalDecidedBy));
+        Assert.Empty(await Run(sp => sp.GetRequiredService<PriceApprovalService>().ListAsync()));
+
+        // The audit log has who asked, who approved and the prices.
+        var decision = await _db.InDb(db => db.AuditRecords.Where(r => r.EntityType == "estimate" && r.EntityId == quote.Id).OrderByDescending(r => r.Id).FirstAsync());
+        Assert.Equal(LedgerDatabase.OwnerUsername, decision.Actor);
+        Assert.Contains("\"Approval\":\"Approved\"", decision.After, StringComparison.Ordinal);
+        Assert.Contains("\"ApprovalAskedBy\":\"pat\"", decision.After, StringComparison.Ordinal);
+        Assert.Contains("\"Rate\":85", decision.After, StringComparison.Ordinal);
+        var asked = await _db.InDb(db => db.AuditRecords.SingleAsync(r => r.EntityType == "estimate" && r.EntityId == quote.Id && r.Action == OpenBook.Domain.Auditing.AuditAction.Created));
+        Assert.Equal("pat", asked.Actor);
+
+        // Saved again as it was, it stays approved; with a deeper cut it waits again.
+        Assert.Equal(PriceApproval.Approved, (await As("pat", sp => sp.GetRequiredService<EstimateService>().UpdateAsync(quote.Id, Quote(acme, item, today, 85m) with { Memo = "Thanks" }))).Approval);
+        Assert.Equal(PriceApproval.Pending, (await As("pat", sp => sp.GetRequiredService<EstimateService>().UpdateAsync(quote.Id, Quote(acme, item, today, 80m)))).Approval);
+        await Run(sp => sp.GetRequiredService<PriceApprovalService>().ApproveEstimateAsync(quote.Id, null));
+
+        var invoice = await As("pat", sp => sp.GetRequiredService<EstimateService>().ConvertToInvoiceAsync(quote.Id, today));
+        Assert.Equal(160m, invoice.Subtotal);
+    }
+
+    [Fact]
+    public async Task A_quote_sent_back_needs_a_note_and_goes_back_to_the_salesperson()
+    {
+        var (set, _, acme, item, today) = await LimitedSalesperson();
+        var quote = await As("pat", sp => sp.GetRequiredService<EstimateService>().CreateAsync(Quote(acme, item, today, 70m)));
+
+        Assert.Equal("approval.reason_required", (await Assert.ThrowsAsync<DomainException>(() =>
+            Run(sp => sp.GetRequiredService<PriceApprovalService>().SendBackEstimateAsync(quote.Id, " ")))).Code);
+        var back = await Run(sp => sp.GetRequiredService<PriceApprovalService>().SendBackEstimateAsync(quote.Id, "No more than 10% off"));
+        Assert.Equal((PriceApproval.SentBack, "No more than 10% off"), (back.Approval, back.ApprovalNote));
+        Assert.False(back.CanGoOut);
+        Assert.Equal([quote.Id], (await As("pat", sp => sp.GetRequiredService<PriceApprovalService>().SentBackToMeAsync())).Select(i => i.Id));
+        Assert.Equal("approval.not_pending", (await Assert.ThrowsAsync<DomainException>(() =>
+            Run(sp => sp.GetRequiredService<PriceApprovalService>().ApproveEstimateAsync(quote.Id, null)))).Code);
+
+        // Still past the limit it's asked again; within it, it needs nothing.
+        Assert.Equal(PriceApproval.Pending, (await As("pat", sp => sp.GetRequiredService<EstimateService>().UpdateAsync(quote.Id, Quote(acme, item, today, 88m)))).Approval);
+
+        // Whoever saved the prices can't decide on them, even once they have no limit themselves.
+        await Run(sp => sp.GetRequiredService<PermissionSetService>().UpdateAsync(set.Id, set.Name, null, Sales(), discountLimit: new DiscountLimit(null)));
+        Assert.Equal("approval.own_document", (await Assert.ThrowsAsync<DomainException>(() =>
+            As("pat", sp => sp.GetRequiredService<PriceApprovalService>().ApproveEstimateAsync(quote.Id, null)))).Code);
+        await Run(sp => sp.GetRequiredService<PermissionSetService>().UpdateAsync(set.Id, set.Name, null, Sales(), discountLimit: new DiscountLimit(10m)));
+        Assert.Equal(PriceApproval.NotRequired, (await As("pat", sp => sp.GetRequiredService<EstimateService>().UpdateAsync(quote.Id, Quote(acme, item, today, 95m)))).Approval);
+    }
+
+    [Fact]
+    public async Task The_limit_counts_from_the_customers_own_price_with_the_documents_discount()
+    {
+        var (_, _, acme, item, today) = await LimitedSalesperson();
+        var level = await Run(sp => sp.GetRequiredService<PricingService>().CreateLevelAsync(new PriceLevelDetails("Wholesale", PriceLevelKind.FixedPercent, -20m)));
+        await Run(sp => sp.GetRequiredService<CustomerService>().SetPriceLevelAsync(level.Id, [acme.Id], []));
+
+        // Their price list's 80.00 is their own price: 75.00 is 6.25% below it.
+        Assert.Equal(PriceApproval.NotRequired, (await As("pat", sp => sp.GetRequiredService<EstimateService>().CreateAsync(Quote(acme, item, today, 75m)))).Approval);
+
+        // 6.25% on the line and 5% on the document is 10.94%.
+        var discount = new SalesLineDraft(null, "Spring", 0m, 5m, SalesLineKind.DiscountPercent);
+        var both = await As("pat", sp => sp.GetRequiredService<EstimateService>().CreateAsync(Quote(acme, item, today, 75m, discount)));
+        Assert.Equal(PriceApproval.Pending, both.Approval);
+        Assert.Contains("10.94% with the discount lines", both.ApprovalReason, StringComparison.Ordinal);
+
+        // A discount line alone past the limit, or a negative line on an income account, counts too.
+        var big = new SalesLineDraft(null, "Deal", 0m, 30m, SalesLineKind.DiscountAmount);
+        var off = await As("pat", sp => sp.GetRequiredService<EstimateService>().CreateAsync(Quote(acme, item, today, 80m, big)));
+        Assert.Contains("The discount lines take 18.75% off", off.ApprovalReason, StringComparison.Ordinal);
+        var credit = new SalesLineDraft(item.Id, "Goodwill", -1m, 30m);
+        Assert.Equal(PriceApproval.Pending, (await As("pat", sp => sp.GetRequiredService<EstimateService>().CreateAsync(Quote(acme, item, today, 80m, credit)))).Approval);
+
+        // The office has no limit.
+        Assert.Equal(PriceApproval.NotRequired, (await Run(sp => sp.GetRequiredService<EstimateService>().CreateAsync(Quote(acme, item, today, 10m)))).Approval);
+    }
+
+    [Fact]
+    public async Task Orders_wait_too_and_invoices_and_receipts_past_the_limit_are_refused()
+    {
+        var (_, _, acme, item, today) = await LimitedSalesperson();
+        var order = await As("pat", sp => sp.GetRequiredService<SalesOrderService>().CreateAsync(
+            new SaveSalesOrderCommand(acme.Id, today, [new SalesLineDraft(item.Id, "Widgets", 2m, 50m)])));
+        Assert.Equal(PriceApproval.Pending, order.Approval);
+        Assert.Equal("sales.not_approved", (await Assert.ThrowsAsync<DomainException>(() =>
+            Run(sp => sp.GetRequiredService<SalesOrderService>().InvoiceAsync(order.Id, new InvoiceFromSourceCommand(today))))).Code);
+        Assert.Equal([order.Id], (await Run(sp => sp.GetRequiredService<PriceApprovalService>().ListAsync())).Select(i => i.Id));
+        await Run(sp => sp.GetRequiredService<PriceApprovalService>().ApproveSalesOrderAsync(order.Id, null));
+
+        // Invoiced from the approved order it's at the order's prices.
+        var fromOrder = await As("pat", sp => sp.GetRequiredService<SalesOrderService>().InvoiceAsync(order.Id, new InvoiceFromSourceCommand(today)));
+        Assert.Equal(100m, fromOrder.Subtotal);
+
+        // Made directly, an invoice or sales receipt past the limit is refused; within it, it posts as ever.
+        var refused = await Assert.ThrowsAsync<DomainException>(() => As("pat", sp => sp.GetRequiredService<InvoiceService>().CreateAsync(
+            new CreateInvoiceCommand(acme.Id, today, [new SalesLineDraft(item.Id, "Widgets", 1m, 60m)]))));
+        Assert.Equal("sales.discount_over_limit", refused.Code);
+        Assert.Contains("discount limit of 10%", refused.Message, StringComparison.Ordinal);
+        var invoice = await As("pat", sp => sp.GetRequiredService<InvoiceService>().CreateAsync(
+            new CreateInvoiceCommand(acme.Id, today, [new SalesLineDraft(item.Id, "Widgets", 1m, 95m)])));
+        var bank = await _db.CreateAccount("Checking", OpenBook.Domain.Accounts.AccountType.Bank, "1000");
+        Assert.Equal("sales.discount_over_limit", (await Assert.ThrowsAsync<DomainException>(() => As("pat", sp => sp.GetRequiredService<SalesReceiptService>().CreateAsync(
+            new CreateSalesReceiptCommand(null, today, bank.Id, [new SalesLineDraft(item.Id, "Widgets", 1m, 50m)]))))).Code);
+
+        // Changing an invoice is checked the same way, but lines left at their price aren't asked about again.
+        var change = new ChangeInvoiceCommand(today, [new SalesLineDraft(item.Id, "Widgets", 1m, 70m)], "Price agreed");
+        Assert.Equal("sales.discount_over_limit", (await Assert.ThrowsAsync<DomainException>(() =>
+            As("pat", sp => sp.GetRequiredService<InvoiceService>().ChangeAsync(invoice.Id, change)))).Code);
+        var kept = await Run(sp => sp.GetRequiredService<InvoiceService>().ChangeAsync(invoice.Id, change));
+        Assert.Equal(70m, (await As("pat", sp => sp.GetRequiredService<InvoiceService>().ChangeAsync(invoice.Id, change with { Reason = "Memo", Memo = "Thanks" }))).Subtotal);
+        Assert.Equal(70m, kept.Subtotal);
+    }
+
     private static CustomerService CustomersAs(IServiceProvider sp, string username)
     {
         var user = new SignedIn(username);
