@@ -27,6 +27,7 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
 {
     private const string Password = "a long password";
     private const string Sales = "sales";
+    private const string Reports = "reports";
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"openbook-customer-scope-{Guid.NewGuid():N}");
     private WebTestDatabase _database = null!;
     private WebApplicationFactory<Program> _app = null!;
@@ -88,7 +89,7 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
     private async Task SalespersonAsync(Guid own)
     {
         var set = await In(sp => sp.GetRequiredService<PermissionSetService>().CreateAsync(
-            "Salespeople", null, new Dictionary<string, UserRole> { [Sales] = UserRole.Standard }, CustomerScope.Own));
+            "Salespeople", null, new Dictionary<string, UserRole> { [Sales] = UserRole.Standard, [Reports] = UserRole.ViewOnly }, CustomerScope.Own));
         var user = await In(sp => sp.GetRequiredService<UserService>().CreateAsync("rep", Password, UserRole.ViewOnly));
         await In(sp => sp.GetRequiredService<UserService>().AssignPermissionSetAsync(user.Id, set.Id));
         var rep = await In(sp => sp.GetRequiredService<WorkerService>().CreateAsync(new WorkerDetails("Robin Rep", Username: "rep")));
@@ -98,7 +99,7 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
     private IEnumerable<RouteEndpoint> SalesRoutes() =>
         _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.Metadata.GetMetadata<IHttpMethodMetadata>() is not { } methods || methods.HttpMethods.Contains("GET"))
-            .Where(e => AccessRules.AreaOf(new PathString(Literal(e))) == Sales);
+            .Where(e => AccessRules.AreaOf(new PathString(Literal(e))) is Sales or Reports);
 
     // The route with its parameters as "{name}", for its area.
     private static string Literal(RouteEndpoint endpoint) =>
@@ -166,6 +167,16 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
         }
 
         Visit($"/customers/{own.Id}");
+        // The reports about customers, on screen, as tables and as files, with their detail where they have it.
+        foreach (var key in OpenBook.Application.Reporting.CustomerScopedReports.Keys)
+        {
+            Visit($"/reports/{key}");
+            Visit($"/reports/{key}?detail=true");
+            Visit($"/reports/{key}?preset=AllDates");
+            Visit($"/api/reports/{key}/table?preset=AllDates");
+            Visit($"/api/reports/{key}/export?format=csv&preset=AllDates&detail=true");
+        }
+
         // Search, open to everyone, and the pages everyone starts from.
         Visit("/");
         Visit("/home");
@@ -183,9 +194,15 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
                 problems.Add($"{path}: {status}");
             if (response.StatusCode != HttpStatusCode.OK)
                 continue;
+            if (path.Contains("format=csv", StringComparison.Ordinal) && response.Content.Headers.ContentType?.MediaType != "text/csv")
+                problems.Add($"{path}: not a CSV file ({response.Content.Headers.ContentType})");
             answered.Add(path);
+            // Text answers only: pages, JSON and CSV (files such as PDFs and workbooks are made from the same tables).
+            var media = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
+            if (media is not ("text/html" or "application/json" or "text/csv" or "text/plain"))
+                continue;
             var text = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
-            if (path.StartsWith("/api/", StringComparison.Ordinal))
+            if (media == "application/json")
                 text = Regex.Unescape(text);
             // A search repeats what was asked.
             if (path.Split("q=") is [_, var asked])
@@ -196,7 +213,7 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
                 foreach (Match link in Link().Matches(text))
                 {
                     var target = link.Groups[1].Value.Split('?')[0];
-                    if (AccessRules.AreaOf(new PathString(target)) == Sales && !target.Contains("/pdf", StringComparison.Ordinal))
+                    if (AccessRules.AreaOf(new PathString(target)) is Sales or Reports && !target.Contains("/pdf", StringComparison.Ordinal))
                         Visit(link.Groups[1].Value);
                 }
         }
@@ -227,6 +244,31 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
         Assert.Contains(seen, p => ownInvoices.Any(id => p.Contains(id.ToString(), StringComparison.Ordinal)));
         Assert.Contains($"/customers/{own.Id}", seen);
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems.Distinct().Take(80)));
+
+        // Reports about the whole business are refused, not shown in part; the ones about customers are theirs alone.
+        foreach (var page in new[] { "/reports/profit-and-loss", "/reports/general-ledger", "/reports/trial-balance", "/dashboard", "/reports/builder", "/sales-tax", "/sales-tax/nexus" })
+        {
+            var refused = await rep.GetAsync(page);
+            Assert.Equal(HttpStatusCode.Redirect, refused.StatusCode);
+            Assert.Contains("reason=own-customers", refused.Headers.Location?.OriginalString, StringComparison.Ordinal);
+            Assert.Contains("covers the whole business", WebUtility.HtmlDecode(await rep.GetStringAsync(refused.Headers.Location!.OriginalString)),
+                StringComparison.Ordinal);
+        }
+
+        foreach (var path in new[] { "/api/reports/profit-and-loss/table", "/api/reports/kpis", "/api/sales-tax/liability", "/api/sales-tax/exempt-customers" })
+        {
+            var api = await rep.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Forbidden, api.StatusCode);
+            Assert.Contains("auth.own_customers", await api.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await rep.GetAsync("/api/sales-tax/codes")).StatusCode);
+        var hub = WebUtility.HtmlDecode(await rep.GetStringAsync("/reports"));
+        Assert.Contains("Sales by customer", hub, StringComparison.Ordinal);
+        Assert.DoesNotContain("Profit and loss", hub, StringComparison.Ordinal);
+        var byCustomer = WebUtility.HtmlDecode(await rep.GetStringAsync("/reports/sales-by-customer?preset=AllDates"));
+        Assert.Contains(own.DisplayName, byCustomer, StringComparison.Ordinal);
+        Assert.DoesNotContain("Income not from sales forms", byCustomer, StringComparison.Ordinal);
 
         // Their own customer still opens, with its name.
         var mine = WebUtility.HtmlDecode(await rep.GetStringAsync($"/customers/{own.Id}"));

@@ -6275,6 +6275,9 @@
   <data name="Your payment provider gave no answer, or the books couldn't take them" xml:space="preserve">
     <value>Your payment provider gave no answer, or the books couldn't take them</value>
   </data>
+  <data name="Your permission set reaches only your own customers, and that covers the whole business, so it isn't open to you. The reports about your customers are on the Reports page." xml:space="preserve">
+    <value>Your permission set reaches only your own customers, and that covers the whole business, so it isn't open to you. The reports about your customers are on the Reports page.</value>
+  </data>
   <data name="Your recovery codes" xml:space="preserve">
     <value>Your recovery codes</value>
   </data>

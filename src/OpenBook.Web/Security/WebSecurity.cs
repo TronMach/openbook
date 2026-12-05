@@ -76,7 +76,8 @@ public static class WebSecurity
     {
         ArgumentNullException.ThrowIfNull(user);
         Claim[] areas = user.Areas is { } levels
-            ? [new Claim(PermissionSetClaim, "true"), .. levels.Select(l => new Claim(AreaClaim, $"{l.Key}:{l.Value}"))]
+            ? [new Claim(PermissionSetClaim, "true"), .. levels.Select(l => new Claim(AreaClaim, $"{l.Key}:{l.Value}")),
+                .. user.CustomerScope == OpenBook.Domain.Companies.CustomerScope.Own ? [new Claim(AuthClaims.OwnCustomers, "true")] : Array.Empty<Claim>()]
             : [];
         return
         [

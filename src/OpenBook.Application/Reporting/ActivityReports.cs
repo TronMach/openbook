@@ -24,7 +24,8 @@ public sealed class ActivityReports(
     ReceivablesService receivables,
     PayablesService payables,
     Channels.ChannelOrderService channelOrders,
-    IInventoryStore inventory)
+    IInventoryStore inventory,
+    ICustomerFilter customerFilter)
 {
     /// <summary>
     /// Income from the ledger (so it ties to the profit and loss, on either basis) credited to each customer
@@ -67,6 +68,10 @@ public sealed class ActivityReports(
                 noCustomer -= line.Amount;
         }
 
+        // Someone limited to their own customers: income from everyone else's documents, and income not from sales
+        // forms, isn't theirs to see, so the total is of their customers' (L22).
+        if (customerFilter.CustomersLimited)
+            other = 0m;
         var total = byCustomer.Values.Sum() + noCustomer + other;
         var rows = byCustomer
             .Where(kv => kv.Value != 0m)

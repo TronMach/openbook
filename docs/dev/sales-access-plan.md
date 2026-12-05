@@ -12,7 +12,7 @@ The new idea, and the risk: until now access is per area. This adds access per *
 |---|---|---|---|
 | S1 | A user is a sales rep; customer scope on the permission set (**done** 2026-12-04, `security.md`) | M | — |
 | S2 | The customer filter everywhere (lists, pickers, documents, search, centers, API) (**done** 2026-12-04, `security.md`) | L | S1 |
-| S3 | Reports and exports under the filter | M–L | S2 |
+| S3 | Reports and exports under the filter (**done** 2026-12-04, `security.md`) | M–L | S2 |
 | S4 | Prices only from the customer: price lists and other customers' prices hidden | M | S2 |
 | S5 | Cost, margin and vendor prices hidden | M | S1 |
 | S6 | Discount limit and quote approval | M–L | S4 |
@@ -31,14 +31,16 @@ Built as planned except the link: workers already had `Username` (Projects → P
 
 ## S2 The filter everywhere (L) — done 2026-12-04
 
-Built as one EF query filter on customers and the sales records made out to them, applied per request and per interactive action; the rules are in `security.md` (Customer filter). Differences from the plan: no separate `ICustomerScope` (`CustomerAccess` and the DbContext's `ICustomerFilter`); a sub-customer billed with its parent goes with the parent; the test walks the sales area's routes and links rather than being wired into `AccessRulesTests`, so a new sales route is in it by itself. Still to do with S3: reports, the dashboard and exports.
+Built as one EF query filter on customers and the sales records made out to them, applied per request and per interactive action; the rules are in `security.md` (Customer filter). Differences from the plan: no separate `ICustomerScope` (`CustomerAccess` and the DbContext's `ICustomerFilter`); a sub-customer billed with its parent goes with the parent; the test walks the sales area's routes and links rather than being wired into `AccessRulesTests`, so a new sales route is in it by itself. Reports, the dashboard and exports followed in S3.
 
 - `ICustomerScope` (scoped, from `ICurrentUser`): `All`, or the set of customer ids, worked out once per request or `Operations.RunAsync` turn. A circuit asks again each action (the scope can change when a manager reassigns a customer).
 - Applied in the stores, not the pages: customers, sub-customers, estimates, sales orders, invoices, receipts, credit memos, payments, refunds, retainers, statements, the customer center, `SearchSelect` and `data-search` pickers, search (`SearchAreas`), record pages by id (outside scope = not found, as for a missing record, so ids can't be probed), attachments and notes on those records (`RecordAreas`), print and email, the customer portal links they send, `/api` (scoped keys inherit it).
 - Documents with no customer (a cash sale with none chosen) stay visible to the area as today.
 - Tests: one `CustomerScopeTests` that walks every page and API route under `sales` with a scoped user and two customers, and fails on any sight of the other customer's name, number or amount. Wired into `AccessRulesTests` so a new route can't skip it.
 
-## S3 Reports and exports (M–L)
+## S3 Reports and exports (M–L) — done 2026-12-04
+
+Built as an allow-list rather than filtering every report: the customer reports run on the filtered records, and everything that adds up the whole business (statements, ledgers, the dashboard, the report builder, budgets, sales tax) is refused for a limited person, with the reason on the access page. Schedules are refused too, so no job ever runs a report for them. Rules in `security.md` (What covers the whole business).
 
 - Sales reports (sales by customer/item/rep, open quotes and orders, A/R aging, statements, customer balance) run under the filter; the report builder's customer source too.
 - Reports from other areas (P&L, balance sheet, bank) aren't in a sales set's areas anyway; the dashboard shows only scoped tiles.

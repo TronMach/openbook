@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using OpenBook.Application.Companies;
+using OpenBook.Application.Reporting;
 using OpenBook.Domain.Companies;
 
 namespace OpenBook.Web.Security;
@@ -329,9 +330,35 @@ public static class AccessRules
         // Reading a file follows the record it's on, which the endpoint checks.
         if (HttpMethods.IsGet(method) && path.StartsWithSegments("/attachments"))
             return true;
+        if (user.HasClaim(c => c.Type == AuthClaims.OwnCustomers) && !OpenToOwnCustomers(path))
+            return false;
         return AreaOf(path) is { } area
             ? LevelIn(user, area) is { } level && level >= needed
             : needed == UserRole.ViewOnly;
+    }
+
+    /// <summary>
+    /// Whether someone limited to their own customers (L22) may open the path: everything except what covers the whole
+    /// business. Of the reports area they get the hub, saved reports and the reports in <see cref="CustomerScopedReports.Keys"/>
+    /// (pages <c>/reports/{key}</c>, API <c>/api/reports/{key}/table|export</c>); of sales tax, which is owed and filed for
+    /// everyone's sales, only the codes, rates and agencies the API offers for entering sales.
+    /// </summary>
+    public static bool OpenToOwnCustomers(PathString path)
+    {
+        var segments = (path.Value ?? "/").Trim('/').ToLowerInvariant().Split('/');
+        if (segments is ["sales-tax", ..])
+            return false;
+        if (segments is ["api", "sales-tax", ..])
+            return segments is ["api", "sales-tax", "codes" or "rates" or "agencies", ..];
+        if (AreaOf(path) != "reports")
+            return true;
+        return segments switch
+        {
+            ["reports"] or ["reports", "saved", ..] or ["api", "saved-reports", ..] or ["api", "reports", "catalog"] => true,
+            ["reports", var key] => CustomerScopedReports.Keys.Contains(key),
+            ["api", "reports", var key, "table" or "export"] => CustomerScopedReports.Keys.Contains(key),
+            _ => false,
+        };
     }
 
     /// <summary>A permission set's level in an area (null: none); for users with a built-in role, their role.</summary>
@@ -364,6 +391,8 @@ public static class AccessRules
         var url = $"/access-denied?needed={needed}";
         if (area is not null)
             url += $"&area={Uri.EscapeDataString(area)}";
+        if (user.HasClaim(c => c.Type == AuthClaims.OwnCustomers) && !OpenToOwnCustomers(path))
+            url += "&reason=own-customers";
         if (LocalPath(back) is { } local)
             url += $"&back={Uri.EscapeDataString(local)}";
         return url;
@@ -447,7 +476,13 @@ public sealed class AccessMiddleware(RequestDelegate next)
 
             if (!AccessRules.Allows(http.User, http.Request.Path, http.Request.Method, out var needed))
             {
-                if (http.Request.Path.StartsWithSegments("/api"))
+                if (http.Request.Path.StartsWithSegments("/api") && http.User.HasClaim(c => c.Type == AuthClaims.OwnCustomers)
+                    && !AccessRules.OpenToOwnCustomers(http.Request.Path))
+                {
+                    http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await http.Response.WriteAsJsonAsync(new { code = CustomerScopedReports.RefusedCode, message = CustomerScopedReports.RefusedMessage });
+                }
+                else if (http.Request.Path.StartsWithSegments("/api"))
                 {
                     http.Response.StatusCode = StatusCodes.Status403Forbidden;
                     var area = AccessRules.AreaOf(http.Request.Path);

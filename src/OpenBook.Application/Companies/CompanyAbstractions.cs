@@ -142,7 +142,8 @@ public static class CompanyStoreExtensions
     {
         ArgumentNullException.ThrowIfNull(user);
         var set = user.PermissionSetId is { } id ? await store.GetPermissionSetAsync(id, ct) : null;
-        return new AuthenticatedUser(user.Id, user.Username, user.SecurityStamp, user.Role, set?.LevelMap ?? (user.PermissionSetId is null ? null : new Dictionary<string, UserRole>()));
+        return new AuthenticatedUser(user.Id, user.Username, user.SecurityStamp, user.Role, set?.LevelMap ?? (user.PermissionSetId is null ? null : new Dictionary<string, UserRole>()),
+            set?.CustomerScope ?? CustomerScope.All);
     }
 
     public static async Task<Company> GetRequiredCompanyAsync(this ICompanyStore store, CancellationToken ct) =>

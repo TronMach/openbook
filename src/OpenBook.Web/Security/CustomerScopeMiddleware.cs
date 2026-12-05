@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using OpenBook.Application.Reporting;
 using OpenBook.Application.Sales;
 
 namespace OpenBook.Web.Security;
@@ -19,12 +20,30 @@ public sealed partial class CustomerScopeMiddleware(RequestDelegate next)
     public async Task InvokeAsync(HttpContext http)
     {
         if (http.User.Identity?.IsAuthenticated == true && http.User.HasClaim(c => c.Type == WebSecurity.PermissionSetClaim)
-            && !(await http.RequestServices.GetRequiredService<CustomerAccess>().ApplyAsync(http.RequestAborted)).All
-            && RecordOf(http.Request.Path.Value) is var (type, id)
-            && !await http.RequestServices.GetRequiredService<ICustomerFilter>().InReachAsync(type, id, http.RequestAborted))
+            && !(await http.RequestServices.GetRequiredService<CustomerAccess>().ApplyAsync(http.RequestAborted)).All)
         {
-            http.Response.StatusCode = StatusCodes.Status404NotFound;
-            return;
+            // Reports about the whole business (S3); the sign-in's claim hides them from menus, this holds for any session.
+            if (!AccessRules.OpenToOwnCustomers(http.Request.Path))
+            {
+                if (http.Request.Path.StartsWithSegments("/api"))
+                {
+                    http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await http.Response.WriteAsJsonAsync(new { code = CustomerScopedReports.RefusedCode, message = CustomerScopedReports.RefusedMessage });
+                }
+                else
+                {
+                    http.Response.Redirect("/access-denied?reason=own-customers");
+                }
+
+                return;
+            }
+
+            if (RecordOf(http.Request.Path.Value) is var (type, id)
+                && !await http.RequestServices.GetRequiredService<ICustomerFilter>().InReachAsync(type, id, http.RequestAborted))
+            {
+                http.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
         }
 
         await next(http);

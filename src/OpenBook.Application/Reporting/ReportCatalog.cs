@@ -347,6 +347,8 @@ public sealed class ReportCatalog(IServiceProvider services, ICompanyStore compa
     {
         ArgumentNullException.ThrowIfNull(p);
         var definition = Find(key) ?? throw new DomainException("report.unknown", "Unknown report.");
+        if (services.GetService<Sales.ICustomerFilter>() is { CustomersLimited: true } && !CustomerScopedReports.Keys.Contains(definition.Key))
+            throw new DomainException(CustomerScopedReports.RefusedCode, CustomerScopedReports.RefusedMessage);
         var company = await companies.GetRequiredCompanyAsync(ct);
         var today = CompanyTime.Today;
         var (_, range) = p.Period(company, definition.DefaultPreset, today);

@@ -13,6 +13,12 @@ public static class AuthClaims
     public const string PermissionSet = "openbook:permission-set";
     public const string Area = "openbook:area";
 
+    /// <summary>
+    /// On the principal of a user whose permission set reaches only their own customers (L22): menus and links leave out
+    /// what covers the whole business. What they reach is worked out from the database each request, not from this.
+    /// </summary>
+    public const string OwnCustomers = "openbook:own-customers";
+
     /// <summary>On a principal signed in with a key limited to some areas; the areas are <see cref="Scope"/>s.</summary>
     public const string Scoped = "obk:scoped";
     public const string Scope = "obk:scope";
