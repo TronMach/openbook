@@ -145,11 +145,14 @@
                 {
                     @TrackingFields
                 }
-                <div class="field">
-                    <label for="purchase-cost">@(_simple ? "What does it cost you?" : "Purchase cost")</label>
-                    <InputNumber id="purchase-cost" step="any" @bind-Value="Input.PurchaseCost" />
-                    <span class="hint">Default unit cost for stock added by adjustments.</span>
-                </div>
+                @if (!_hideCost)
+                {
+                    <div class="field">
+                        <label for="purchase-cost">@(_simple ? "What does it cost you?" : "Purchase cost")</label>
+                        <InputNumber id="purchase-cost" step="any" @bind-Value="Input.PurchaseCost" />
+                        <span class="hint">Default unit cost for stock added by adjustments.</span>
+                    </div>
+                }
                 <div class="field">
                     <label for="reorder">@(_simple ? "Reorder when you're down to" : "Reorder point") <span class="muted">(optional)</span></label>
                     <InputNumber id="reorder" step="any" @bind-Value="Input.ReorderPoint" />
@@ -373,11 +376,11 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
         <div class="toolbar">
             <h2>Stock</h2>
             <ActionLink Href="@($"/inventory/adjustments/new?item={_item.Id}")">Adjust quantity</ActionLink>
-            <a href="/reports/inventory-valuation?detail=true">Valuation</a>
+            <ActionLink Href="/reports/inventory-valuation?detail=true">Valuation</ActionLink>
         </div>
         <p>
-            <strong>@Labels.Quantity(_stock.Quantity)</strong> on hand, worth @Labels.Amount(_stock.Value)
-            @if (_stock.AverageCost is { } average)
+            <strong>@Labels.Quantity(_stock.Quantity)</strong> on hand@(_hideCost ? "" : $", worth {Labels.Amount(_stock.Value)}")
+            @if (!_hideCost && _stock.AverageCost is { } average)
             {
                 <span class="muted"> (@Labels.Amount(average) each on average)</span>
             }
@@ -389,7 +392,7 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
         @if (_byPlace.Count > 0 && (_byPlace.Count > 1 || _byPlace[0].Lot is not null || _byPlace[0].Place != OpenBook.Domain.Inventory.StockPlace.Default))
         {
             <table class="data">
-                <thead><tr><th>Where</th>@if (_item.Tracking != ItemTracking.None) { <th>@(_item.Tracking == ItemTracking.Serial ? "Serial" : "Lot")</th><th>Received</th> }<th class="num">On hand</th><th class="num">Value</th></tr></thead>
+                <thead><tr><th>Where</th>@if (_item.Tracking != ItemTracking.None) { <th>@(_item.Tracking == ItemTracking.Serial ? "Serial" : "Lot")</th><th>Received</th> }<th class="num">On hand</th>@if (!_hideCost) { <th class="num">Value</th> }</tr></thead>
                 <tbody>
                     @foreach (var s in _byPlace.OrderBy(p => _place(p.Place)).ThenBy(p => p.Received).ThenBy(p => p.Lot))
                     {
@@ -401,7 +404,10 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
                                 <td>@Labels.Date(s.Received)</td>
                             }
                             <td class="num">@Labels.Quantity(s.Quantity)</td>
-                            <td class="num">@Labels.Amount(s.Value)</td>
+                            @if (!_hideCost)
+                            {
+                                <td class="num">@Labels.Amount(s.Value)</td>
+                            }
                         </tr>
                     }
                 </tbody>
@@ -454,7 +460,7 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
         {
             <div class="table-wrap">
                 <table class="data">
-                    <thead><tr><th>Date</th><th>From</th><th class="num">Quantity</th><th class="num">Cost</th><th class="num">On hand</th></tr></thead>
+                    <thead><tr><th>Date</th><th>From</th><th class="num">Quantity</th>@if (!_hideCost) { <th class="num">Cost</th> }<th class="num">On hand</th></tr></thead>
                     <tbody>
                         @{ var running = 0m; }
                         @foreach (var group in Grouped())
@@ -465,7 +471,10 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
                                 <td>@Labels.Date(first.Date)</td>
                                 <td><a href="@Links.ForAuditEntity(first.SourceType, first.SourceId)">@SourceName(first)</a></td>
                                 <td class="num">@Labels.Quantity(group.Sum(m => m.Quantity))</td>
-                                <td class="num">@Labels.Amount(group.Sum(m => m.Cost))</td>
+                                @if (!_hideCost)
+                                {
+                                    <td class="num">@Labels.Amount(group.Sum(m => m.Cost))</td>
+                                }
                                 <td class="num">@Labels.Quantity(running)</td>
                             </tr>
                         }
@@ -641,8 +650,13 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
         </div>
     </text>;
 
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool _hideCost;
+
     protected override async Task OnInitializedAsync()
     {
+        _hideCost = await AuthState.HidesCostAsync();
         var opened = Id is { } version ? await Versions.GetAsync<Item>(version) : null;
         _simple = (await Views.CurrentAsync()).Mode == OpenBook.Domain.Companies.ViewMode.Simple;
         _sellShortAllowed = (await Companies.GetCompanyAsync(default))?.AllowSellingShort ?? false;

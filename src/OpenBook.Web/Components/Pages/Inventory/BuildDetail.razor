@@ -30,7 +30,10 @@
         <dl class="facts">
             <dt>Date</dt><dd>@Labels.Date(_build.Date)</dd>
             <dt>Assembly</dt><dd><a href="/items/@_build.ItemId">@Name(_build.ItemId)</a></dd>
-            <dt>Cost</dt><dd>@Labels.Amount(_build.Cost) (@Labels.Amount(_build.Cost / _build.Quantity) each)</dd>
+            @if (!_hideCost)
+            {
+                <dt>Cost</dt><dd>@Labels.Amount(_build.Cost) (@Labels.Amount(_build.Cost / _build.Quantity) each)</dd>
+            }
             <dt>Warehouse</dt><dd>@_place(new StockPlace(_build.WarehouseId, null))</dd>
             @if (_build.Lots is { } lots)
             {
@@ -45,7 +48,7 @@
     </div>
 
     <table class="data">
-        <thead><tr><th>Component used</th><th>Lots or serials</th><th class="num">Quantity</th><th class="num">Cost</th></tr></thead>
+        <thead><tr><th>Component used</th><th>Lots or serials</th><th class="num">Quantity</th>@if (!_hideCost) { <th class="num">Cost</th> }</tr></thead>
         <tbody>
             @foreach (var line in _build.Lines.OrderBy(l => l.LineNumber))
             {
@@ -53,11 +56,17 @@
                     <td><a href="/items/@line.ItemId">@Name(line.ItemId)</a></td>
                     <td>@line.Lots</td>
                     <td class="num">@Labels.Quantity(line.Quantity)</td>
-                    <td class="num">@Labels.Amount(line.Cost)</td>
+                    @if (!_hideCost)
+                    {
+                        <td class="num">@Labels.Amount(line.Cost)</td>
+                    }
                 </tr>
             }
         </tbody>
-        <tfoot><tr><td colspan="3">Total</td><td class="num">@Labels.Amount(_build.Cost)</td></tr></tfoot>
+        @if (!_hideCost)
+        {
+            <tfoot><tr><td colspan="3">Total</td><td class="num">@Labels.Amount(_build.Cost)</td></tr></tfoot>
+        }
     </table>
 
     <Attachments EntityType="assembly_build" EntityId="_build.Id" />
@@ -100,8 +109,13 @@
     [SupplyParameterFromForm(FormName = "void")]
     private VoidModel VoidInput { get; set; } = default!;
 
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool _hideCost;
+
     protected override async Task OnInitializedAsync()
     {
+        _hideCost = await AuthState.HidesCostAsync();
         VoidInput ??= new();
         _build = await Builds.GetAsync(Id);
         _items = (await Items.ListAsync(includeInactive: true)).ToDictionary(i => i.Id);

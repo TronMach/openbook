@@ -12,7 +12,8 @@ namespace OpenBook.Application.Sales;
 public sealed record VariantOption(string Name, IReadOnlyList<string> Values);
 
 /// <summary>Products and services.</summary>
-public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore purchases, AccountService accounts, IInventoryStore inventory, InventoryAccounts inventoryAccounts, IClock clock, ICurrentUser user)
+public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore purchases, AccountService accounts, IInventoryStore inventory, InventoryAccounts inventoryAccounts, IClock clock, ICurrentUser user,
+    CustomerAccess access)
 {
     private const string EntityType = "item";
 
@@ -146,6 +147,9 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
     public async Task<Item> UpdateAsync(Guid id, ItemDetails details, CancellationToken ct = default)
     {
         var item = await GetAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        // Someone whose permission set hides cost never sees the field, so the item keeps its cost (L22 S5).
+        if (await access.HideCostAsync(ct))
+            details = details with { PurchaseCost = item.PurchaseCost };
         details = await WithInventoryAccountsAsync(details, ct);
         await ValidateAsync(details, except: id, ct);
         if ((item.IsInventory || Item.IsTracked(details.Type)) && await inventory.HasMovementsAsync(id, ct))

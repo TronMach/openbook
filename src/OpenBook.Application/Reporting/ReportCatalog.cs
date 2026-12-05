@@ -349,6 +349,15 @@ public sealed class ReportCatalog(IServiceProvider services, ICompanyStore compa
         var definition = Find(key) ?? throw new DomainException("report.unknown", "Unknown report.");
         if (services.GetService<Sales.ICustomerFilter>() is { CustomersLimited: true } && !CustomerScopedReports.Keys.Contains(definition.Key))
             throw new DomainException(CustomerScopedReports.RefusedCode, CustomerScopedReports.RefusedMessage);
+        var hideCost = services.GetService<CustomerAccess>() is { } access && await access.HideCostAsync(ct);
+        if (hideCost && CostHiddenReports.RefusedKeys.Contains(definition.Key))
+            throw new DomainException(CostHiddenReports.RefusedCode, CostHiddenReports.RefusedMessage);
+        var table = await RunDefinitionAsync(definition, p, ct);
+        return hideCost ? CostHiddenReports.Strip(table) : table;
+    }
+
+    private async Task<ReportTable> RunDefinitionAsync(ReportDefinition definition, ReportParameters p, CancellationToken ct)
+    {
         var company = await companies.GetRequiredCompanyAsync(ct);
         var today = CompanyTime.Today;
         var (_, range) = p.Period(company, definition.DefaultPreset, today);

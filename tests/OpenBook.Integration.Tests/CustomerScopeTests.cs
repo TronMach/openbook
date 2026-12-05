@@ -312,4 +312,121 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
             (await missing.Content.ReadAsStringAsync()).Replace(missing.RequestMessage!.RequestUri!.AbsolutePath, "", StringComparison.Ordinal).Length,
             (await theirs.Content.ReadAsStringAsync()).Replace(theirs.RequestMessage!.RequestUri!.AbsolutePath, "", StringComparison.Ordinal).Length);
     }
+
+    [GeneratedRegex("""<th[^>]*>\s*(?:<[^>]+>\s*)*(Cost|Unit cost|Unit cost \(increases\)|Average cost|Purchase cost|Value|Value change|Asset value|Profit|Gross profit|Margin|Markup|Landed cost)\s*<|<dt>\s*(Cost|Average cost|Purchase cost|Value)\s*</dt>|id="purchase-cost"|class="label">\s*(Cost|Average cost|Value)\s*<""")]
+    private static partial Regex CostOnPage();
+
+    [GeneratedRegex("\"(purchaseCost|averageCost|unitCost|cost|stockValue|valueChange)\"\\s*:\\s*-?\\d")]
+    private static partial Regex CostInJson();
+
+    /// <summary>
+    /// L22 S5: someone whose permission set hides what items cost walks every page, API answer and report of sales,
+    /// inventory and reports, and every link from them, and sees no cost, stock value or margin; what is about cost is refused.
+    /// </summary>
+    [Fact]
+    public async Task Someone_whose_set_hides_cost_never_sees_what_items_cost()
+    {
+        var set = await In(sp => sp.GetRequiredService<PermissionSetService>().CreateAsync("Warehouse", null,
+            new Dictionary<string, UserRole> { [Sales] = UserRole.Standard, ["inventory"] = UserRole.Standard, [Reports] = UserRole.ViewOnly }, hideCost: true));
+        var user = await In(sp => sp.GetRequiredService<UserService>().CreateAsync("clerk", Password, UserRole.ViewOnly));
+        await In(sp => sp.GetRequiredService<UserService>().AssignPermissionSetAsync(user.Id, set.Id));
+        var (items, records) = await In(async sp =>
+        {
+            var db = sp.GetRequiredService<OpenBookDbContext>();
+            var stocked = await db.Items.Where(i => i.Type == OpenBook.Domain.Sales.ItemType.Inventory).Select(i => i.Id).ToListAsync();
+            var more = new List<Guid?>
+            {
+                await db.InventoryAdjustments.Select(a => (Guid?)a.Id).FirstOrDefaultAsync(),
+                await db.AssemblyBuilds.Select(a => (Guid?)a.Id).FirstOrDefaultAsync(),
+                await db.StockTransfers.Select(a => (Guid?)a.Id).FirstOrDefaultAsync(),
+                await db.Invoices.Select(a => (Guid?)a.Id).FirstOrDefaultAsync(),
+            }.OfType<Guid>().ToList();
+            return (stocked, more);
+        });
+        Assert.NotEmpty(items);
+        string[] areas = [Sales, "inventory", Reports];
+        var clerk = await SignInAsync("clerk");
+        var problems = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var queue = new Queue<string>();
+        void Visit(string path)
+        {
+            if (seen.Count < 2500 && seen.Add(path))
+                queue.Enqueue(path);
+        }
+
+        foreach (var route in _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<IHttpMethodMetadata>() is not { } methods || methods.HttpMethods.Contains("GET"))
+            .Where(e => areas.Contains(AccessRules.AreaOf(new PathString(Literal(e))))))
+        {
+            var literal = Literal(route);
+            if (route.RoutePattern.Parameters.Count == 0)
+                Visit(literal);
+            else if (route.RoutePattern.Parameters.Count == 1 && route.RoutePattern.Parameters[0].ParameterPolicies.Any(p => p.Content == "guid"))
+                foreach (var id in items.Take(3).Concat(records))
+                    Visit(Regex.Replace(literal, "\\{[^}]+\\}", id.ToString()));
+        }
+
+        foreach (var key in new[] { "product-list", "inventory-stock", "sales-by-item", "physical-inventory-worksheet" })
+        {
+            Visit($"/reports/{key}");
+            Visit($"/api/reports/{key}/table");
+            Visit($"/api/reports/{key}/export?format=csv");
+        }
+
+        while (queue.TryDequeue(out var path))
+        {
+            using var response = await clerk.GetAsync(path);
+            if ((int)response.StatusCode >= 500)
+                problems.Add($"{path}: {(int)response.StatusCode}");
+            if (response.StatusCode != HttpStatusCode.OK)
+                continue;
+            var media = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
+            var text = await response.Content.ReadAsStringAsync();
+            if (media == "text/html")
+            {
+                if (CostOnPage().Match(text) is { Success: true } m)
+                    problems.Add($"{path}: shows {m.Value}");
+                foreach (Match link in Link().Matches(text))
+                {
+                    var target = link.Groups[1].Value.Split('?')[0];
+                    if (areas.Contains(AccessRules.AreaOf(new PathString(target))) && !target.Contains("/pdf", StringComparison.Ordinal))
+                        Visit(WebUtility.HtmlDecode(link.Groups[1].Value));
+                }
+            }
+            else if (media == "application/json" && CostInJson().Match(text) is { Success: true } j)
+                problems.Add($"{path}: answers {j.Value}");
+            else if (media == "text/csv" && text.Split('\n')[0].Split(',').Select(h => h.Trim().Trim('"')).FirstOrDefault(OpenBook.Application.Reporting.CostHiddenReports.Columns.Contains) is { } column)
+                problems.Add($"{path}: has the column {column}");
+        }
+
+        Assert.True(seen.Count > 100, $"Only {seen.Count} pages walked.");
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems.Distinct().Take(80)));
+
+        // What is about cost is refused, with the reason.
+        foreach (var page in new[] { "/inventory/landed-costs/new", "/items/batch", "/inventory/items/import", "/reports/inventory-valuation", "/reports/profit-by-product" })
+        {
+            var refused = await clerk.GetAsync(page);
+            Assert.Equal(HttpStatusCode.Redirect, refused.StatusCode);
+            Assert.Contains("reason=hide-cost", refused.Headers.Location?.OriginalString, StringComparison.Ordinal);
+        }
+
+        var api = await clerk.GetAsync($"/api/inventory/items/{items[0]}/layers");
+        Assert.Equal(HttpStatusCode.Forbidden, api.StatusCode);
+        Assert.Contains("auth.hide_cost", await api.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        // Saving an item keeps the cost they never saw.
+        var before = await In(sp => sp.GetRequiredService<OpenBookDbContext>().Items.AsNoTracking().SingleAsync(i => i.Id == items[0]));
+        var circuit = new CircuitUser
+        {
+            Principal = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                WebSecurity.Claims((await In(sp => sp.GetRequiredService<AuthService>().SignInAsync("clerk", Password))).User!), "test")),
+        };
+        var operations = ActivatorUtilities.CreateInstance<Operations>(_app.Services, circuit);
+        var saved = await operations.RunAsync<ItemService, OpenBook.Domain.Sales.Item>(s => s.UpdateAsync(before.Id,
+            new OpenBook.Domain.Sales.ItemDetails(before.Name + " (renamed)", before.Type, before.IncomeAccountId, before.Rate, InventoryAssetAccountId: before.InventoryAssetAccountId,
+                CostAccountId: before.CostAccountId, PurchaseCost: 0m)));
+        Assert.Equal(before.PurchaseCost, saved.PurchaseCost);
+        Assert.True(before.PurchaseCost > 0m);
+    }
 }

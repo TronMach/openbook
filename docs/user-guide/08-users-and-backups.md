@@ -86,7 +86,9 @@ The areas are accounts and journal (including company settings and the audit log
 2. On each of their customers, choose them as **Responsible**.
 3. Give them a permission set with **Customers, items, sales and printing** at **Standard** and **Only their own customers**.
 
-Customers they add are theirs automatically. Someone with no linked person sees no customers, and OpenBook won't let them add one. Handing a customer to someone else (changing its **Responsible** person) moves it at once; nobody needs to sign in again. Changing a set's **Customers** choice signs out everyone who has it, as changing its levels does.
+Customers they add are theirs automatically.
+
+**Hiding what items cost.** Under **Costs**, tick **Hide what items cost** on any permission set, for a salesperson or a warehouse clerk who needs quantities but not costs. Someone with the set doesn't see purchase costs, average costs, stock value, margins or landed costs on item and inventory pages, in reports (cost columns are left out, and the inventory valuation, aging and roll-forward, profit by product, purchases by product and received-not-billed reports aren't open to them) or through the API. Landed costs, opening stock, the items spreadsheet and the item batch change aren't open to them either. When they save an item, its purchase cost stays as it was. Bills and purchase orders show what was paid, so leave vendors and purchases out of such a set. Changing the box signs out everyone who has the set. Someone with no linked person sees no customers, and OpenBook won't let them add one. Handing a customer to someone else (changing its **Responsible** person) moves it at once; nobody needs to sign in again. Changing a set's **Customers** choice signs out everyone who has it, as changing its levels does.
 
 A set gives a record's files with the record, so someone with sales sees the files on invoices. Batch printing belongs with sales, and purchase orders in a batch need vendors and purchases too. What offline capture enters needs that area as well: an invoice from a phone needs sales. Item and customer Centers leave out documents from areas the set doesn't cover.
 

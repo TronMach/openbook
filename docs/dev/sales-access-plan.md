@@ -14,7 +14,7 @@ The new idea, and the risk: until now access is per area. This adds access per *
 | S2 | The customer filter everywhere (lists, pickers, documents, search, centers, API) (**done** 2026-12-04, `security.md`) | L | S1 |
 | S3 | Reports and exports under the filter (**done** 2026-12-04, `security.md`) | M–L | S2 |
 | S4 | Prices only from the customer: price lists and other customers' prices hidden (**done** 2026-12-04, `security.md`) | M | S2 |
-| S5 | Cost, margin and vendor prices hidden | M | S1 |
+| S5 | Cost, margin and vendor prices hidden (**done** 2026-12-04, `security.md`) | M | S1 |
 | S6 | Discount limit and quote approval | M–L | S4 |
 | S7 | Territories (optional) and the guide | S–M | S2 |
 
@@ -54,7 +54,9 @@ Built: price lists and price rules closed to a limited person (pages and API, bu
 - On a quote or order, the line price is the customer's (price list, then level, then item price) as today; the picker shows that price, not the list price, beside each item.
 - "Last price sold" shows only the scoped customer's history.
 
-## S5 Cost and margin hidden (M)
+## S5 Cost and margin hidden (M) — done 2026-12-04
+
+Built as planned for item cost, stock value and margins on pages, reports and the API, by closing what is about cost and leaving cost out elsewhere. Vendor prices and purchase history are hidden by leaving purchases out of the set (bills and orders are what was paid), not field by field; the invoice has no profit panel today. Rules in `security.md` (Hide cost).
 
 - `PermissionSet.HideCost`: item cost, average and FIFO cost, margin and markup, vendor prices, purchase history, landed costs, inventory valuation, and gross profit columns on sales reports and the invoice's profit panel left out — at the store/DTO, so the API doesn't return them either.
 - Any set, not only scoped ones (a warehouse clerk may need quantities without cost).

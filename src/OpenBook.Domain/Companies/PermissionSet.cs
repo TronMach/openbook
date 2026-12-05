@@ -42,17 +42,25 @@ public sealed class PermissionSet
     /// <summary>Which customers the set reaches; <see cref="CustomerScope.All"/> unless chosen.</summary>
     public CustomerScope CustomerScope { get; private set; }
 
+    /// <summary>
+    /// Leaves out what items cost (purchase, average and FIFO cost, stock value, margins, landed costs) on pages, reports
+    /// and API answers (L22 S5). For any set, such as a salesperson's or a warehouse clerk's.
+    /// </summary>
+    public bool HideCost { get; private set; }
+
     public bool IsActive { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
     public static PermissionSet Create(string name, string? description, IReadOnlyDictionary<string, UserRole> levels, DateTimeOffset now,
-        CustomerScope customerScope = CustomerScope.All)
+        CustomerScope customerScope = CustomerScope.All, bool hideCost = false)
     {
-        var set = new PermissionSet { Id = Guid.CreateVersion7(), IsActive = true, CreatedAt = now.ToUniversalTime() };
+        var set = new PermissionSet { Id = Guid.CreateVersion7(), IsActive = true, CreatedAt = now.ToUniversalTime(), HideCost = hideCost };
         set.Update(name, description, levels);
         set.SetCustomerScope(customerScope);
         return set;
     }
+
+    public void SetHideCost(bool hide) => HideCost = hide;
 
     public void SetCustomerScope(CustomerScope scope)
     {

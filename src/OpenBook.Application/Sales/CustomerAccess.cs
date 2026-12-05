@@ -90,11 +90,28 @@ public sealed class CustomerAccess(ICompanyStore companies, IProjectStore projec
     /// <summary>A customer the person just added: within reach for the rest of this scope too.</summary>
     public void Admit(Guid customerId) => filter.Admit(customerId);
 
+    /// <summary>Whether the person's permission set hides what items cost (L22 S5); false for the built-in roles and jobs.</summary>
+    public async Task<bool> HideCostAsync(CancellationToken ct = default) => (await SetAsync(ct))?.HideCost == true;
+
+    private PermissionSet? _set;
+    private bool _setRead;
+
+    private async Task<PermissionSet?> SetAsync(CancellationToken ct)
+    {
+        if (!_setRead)
+        {
+            _set = await companies.FindUserAsync(User.NormalizeUsername(user.Actor), ct) is { PermissionSetId: { } setId }
+                ? await companies.GetPermissionSetAsync(setId, ct)
+                : null;
+            _setRead = true;
+        }
+
+        return _set;
+    }
+
     private async Task<CustomerReach> WorkOutAsync(CancellationToken ct)
     {
-        if (await companies.FindUserAsync(User.NormalizeUsername(user.Actor), ct) is not { PermissionSetId: { } setId })
-            return CustomerReach.Everyone;
-        if (await companies.GetPermissionSetAsync(setId, ct) is not { CustomerScope: CustomerScope.Own })
+        if (await SetAsync(ct) is not { CustomerScope: CustomerScope.Own })
             return CustomerReach.Everyone;
         var worker = (await projects.ListWorkersAsync(ct))
             .FirstOrDefault(w => w.IsActive && string.Equals(w.Username, user.Actor, StringComparison.OrdinalIgnoreCase));

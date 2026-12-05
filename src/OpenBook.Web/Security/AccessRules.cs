@@ -332,6 +332,8 @@ public static class AccessRules
             return true;
         if (user.HasClaim(c => c.Type == AuthClaims.OwnCustomers) && !OpenToOwnCustomers(path))
             return false;
+        if (AuthClaims.HidesCost(user) && !OpenWithCostHidden(path))
+            return false;
         return AreaOf(path) is { } area
             ? LevelIn(user, area) is { } level && level >= needed
             : needed == UserRole.ViewOnly;
@@ -344,6 +346,26 @@ public static class AccessRules
     /// everyone's sales, only the codes, rates and agencies the API offers for entering sales; of pricing (S4), whose price
     /// lists are other customers' prices, only a quote and the last prices charged, for a customer of theirs.
     /// </summary>
+    /// <summary>
+    /// Whether someone whose permission set hides what items cost (L22 S5) may open the path: everything except what is
+    /// about cost (landed costs, opening stock, the item batch change and import, which set costs, the inventory API's
+    /// adjustments, builds, cost layers, movements and items spreadsheet, and the reports in <see cref="CostHiddenReports.RefusedKeys"/>).
+    /// Other pages leave their cost out themselves.
+    /// </summary>
+    public static bool OpenWithCostHidden(PathString path)
+    {
+        var segments = (path.Value ?? "/").Trim('/').ToLowerInvariant().Split('/');
+        return segments switch
+        {
+            ["inventory", "landed-costs" or "opening-stock" or "items.csv", ..] or ["inventory", "items", "import"] or ["items", "batch" or "import", ..] => false,
+            ["api", "inventory", "landed-costs" or "adjustments" or "builds", ..] or ["api", "inventory", "items", "file"] => false,
+            ["api", "inventory", "items", _, "layers" or "movements"] or ["api", "items", "batch", ..] => false,
+            ["reports", var key] => !CostHiddenReports.RefusedKeys.Contains(key),
+            ["api", "reports", var key, ..] => !CostHiddenReports.RefusedKeys.Contains(key),
+            _ => true,
+        };
+    }
+
     public static bool OpenToOwnCustomers(PathString path)
     {
         var segments = (path.Value ?? "/").Trim('/').ToLowerInvariant().Split('/');
@@ -398,6 +420,8 @@ public static class AccessRules
             url += $"&area={Uri.EscapeDataString(area)}";
         if (user.HasClaim(c => c.Type == AuthClaims.OwnCustomers) && !OpenToOwnCustomers(path))
             url += "&reason=own-customers";
+        else if (AuthClaims.HidesCost(user) && !OpenWithCostHidden(path))
+            url += "&reason=hide-cost";
         if (LocalPath(back) is { } local)
             url += $"&back={Uri.EscapeDataString(local)}";
         return url;
@@ -486,6 +510,11 @@ public sealed class AccessMiddleware(RequestDelegate next)
                 {
                     http.Response.StatusCode = StatusCodes.Status403Forbidden;
                     await http.Response.WriteAsJsonAsync(new { code = CustomerScopedReports.RefusedCode, message = CustomerScopedReports.RefusedMessage });
+                }
+                else if (http.Request.Path.StartsWithSegments("/api") && AuthClaims.HidesCost(http.User) && !AccessRules.OpenWithCostHidden(http.Request.Path))
+                {
+                    http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await http.Response.WriteAsJsonAsync(new { code = CostHiddenReports.RefusedCode, message = CostHiddenReports.RefusedMessage });
                 }
                 else if (http.Request.Path.StartsWithSegments("/api"))
                 {

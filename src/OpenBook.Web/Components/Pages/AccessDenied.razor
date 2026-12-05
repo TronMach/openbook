@@ -10,6 +10,10 @@
     {
         <p>@L["Your permission set reaches only your own customers, and that covers the whole business, so it isn't open to you. The reports about your customers are on the Reports page."]</p>
     }
+    else if (Reason == "hide-cost")
+    {
+        <p>@L["Your permission set hides what items cost, and that is about cost, so it isn't open to you."]</p>
+    }
     else if (_user.HasClaim(c => c.Type == WebSecurity.PermissionSetClaim) && Area is not null && ApiScopes.Areas.TryGetValue(Area, out var area) && Needed != nameof(UserRole.Admin))
     {
         <p>

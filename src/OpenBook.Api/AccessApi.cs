@@ -52,11 +52,14 @@ public sealed record ChangeRoleRequest(UserRole Role, Guid? PermissionSetId = nu
 
 /// <param name="Levels">Area key (as in API key scopes) → ViewOnly, Standard or Accountant; areas left out have none.</param>
 /// <param name="CustomerScope">All customers, or only the person's own (customers whose responsible person is the worker linked to them); null keeps a set's, and a new set reaches all.</param>
-public sealed record PermissionSetRequest(string Name, IReadOnlyDictionary<string, UserRole> Levels, string? Description = null, CustomerScope? CustomerScope = null);
+/// <param name="HideCost">Leaves out what items cost; null keeps a set's, and a new set shows it.</param>
+public sealed record PermissionSetRequest(string Name, IReadOnlyDictionary<string, UserRole> Levels, string? Description = null, CustomerScope? CustomerScope = null,
+    bool? HideCost = null);
 
-public sealed record PermissionSetResponse(Guid Id, string Name, string? Description, IReadOnlyDictionary<string, UserRole> Levels, bool IsActive, CustomerScope CustomerScope = CustomerScope.All)
+public sealed record PermissionSetResponse(Guid Id, string Name, string? Description, IReadOnlyDictionary<string, UserRole> Levels, bool IsActive, CustomerScope CustomerScope = CustomerScope.All,
+    bool HideCost = false)
 {
-    public static PermissionSetResponse From(PermissionSet s) => new(s.Id, s.Name, s.Description, s.LevelMap, s.IsActive, s.CustomerScope);
+    public static PermissionSetResponse From(PermissionSet s) => new(s.Id, s.Name, s.Description, s.LevelMap, s.IsActive, s.CustomerScope, s.HideCost);
 }
 
 public sealed record ResetPasswordRequest(string NewPassword);
@@ -131,11 +134,11 @@ internal static class AccessApi
         sets.MapGet("/", async (PermissionSetService s, CancellationToken ct) => (await s.ListAsync(ct)).Select(PermissionSetResponse.From));
         sets.MapPost("/", async (PermissionSetRequest r, PermissionSetService s, CancellationToken ct) =>
         {
-            var set = await s.CreateAsync(r.Name, r.Description, r.Levels ?? new Dictionary<string, UserRole>(), r.CustomerScope ?? CustomerScope.All, ct);
+            var set = await s.CreateAsync(r.Name, r.Description, r.Levels ?? new Dictionary<string, UserRole>(), r.CustomerScope ?? CustomerScope.All, r.HideCost ?? false, ct);
             return Results.Created($"/api/users/permission-sets/{set.Id}", PermissionSetResponse.From(set));
         });
         sets.MapPut("/{id:guid}", async (Guid id, PermissionSetRequest r, PermissionSetService s, CancellationToken ct) =>
-            PermissionSetResponse.From(await s.UpdateAsync(id, r.Name, r.Description, r.Levels ?? new Dictionary<string, UserRole>(), r.CustomerScope, ct)));
+            PermissionSetResponse.From(await s.UpdateAsync(id, r.Name, r.Description, r.Levels ?? new Dictionary<string, UserRole>(), r.CustomerScope, r.HideCost, ct)));
         sets.MapPut("/{id:guid}/active", async (Guid id, SetActiveRequest r, PermissionSetService s, CancellationToken ct) =>
             PermissionSetResponse.From(await s.SetActiveAsync(id, r.Active, ct)));
         users.MapPut("/{id:guid}/active", async (Guid id, SetActiveRequest r, UserService s, CancellationToken ct) => UserResponse.From(await s.SetActiveAsync(id, r.Active, ct)));

@@ -1379,6 +1379,9 @@
   <data name="Cost of budget line {0}" xml:space="preserve">
     <value>Cost of budget line {0}</value>
   </data>
+  <data name="Costs" xml:space="preserve">
+    <value>Costs</value>
+  </data>
   <data name="Count recorded. The box agrees with the books." xml:space="preserve">
     <value>Count recorded. The box agrees with the books.</value>
   </data>
@@ -2276,6 +2279,9 @@
   <data name="Hide this card" xml:space="preserve">
     <value>Hide this card</value>
   </data>
+  <data name="Hide what items cost" xml:space="preserve">
+    <value>Hide what items cost</value>
+  </data>
   <data name="History" xml:space="preserve">
     <value>History</value>
   </data>
@@ -2656,6 +2662,9 @@
   </data>
   <data name="Leave the box; a name typed exactly is chosen" xml:space="preserve">
     <value>Leave the box; a name typed exactly is chosen</value>
+  </data>
+  <data name="Leaves out purchase, average and stock costs, stock value, margins and landed costs on item and inventory pages, reports and the API. Purchases show what was paid, so leave vendors and purchases out of the set too." xml:space="preserve">
+    <value>Leaves out purchase, average and stock costs, stock value, margins and landed costs on item and inventory pages, reports and the API. Purchases show what was paid, so leave vendors and purchases out of the set too.</value>
   </data>
   <data name="Left" xml:space="preserve">
     <value>Left</value>
@@ -6283,6 +6292,9 @@
   </data>
   <data name="Your payment provider gave no answer, or the books couldn't take them" xml:space="preserve">
     <value>Your payment provider gave no answer, or the books couldn't take them</value>
+  </data>
+  <data name="Your permission set hides what items cost, and that is about cost, so it isn't open to you." xml:space="preserve">
+    <value>Your permission set hides what items cost, and that is about cost, so it isn't open to you.</value>
   </data>
   <data name="Your permission set reaches only your own customers, and that covers the whole business, so it isn't open to you. The reports about your customers are on the Reports page." xml:space="preserve">
     <value>Your permission set reaches only your own customers, and that covers the whole business, so it isn't open to you. The reports about your customers are on the Reports page.</value>

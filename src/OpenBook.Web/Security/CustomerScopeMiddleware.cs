@@ -20,6 +20,24 @@ public sealed partial class CustomerScopeMiddleware(RequestDelegate next)
     public async Task InvokeAsync(HttpContext http)
     {
         if (http.User.Identity?.IsAuthenticated == true && http.User.HasClaim(c => c.Type == WebSecurity.PermissionSetClaim)
+            && !AccessRules.OpenWithCostHidden(http.Request.Path)
+            && await http.RequestServices.GetRequiredService<CustomerAccess>().HideCostAsync(http.RequestAborted))
+        {
+            // What is about cost (S5), for any session, as for the whole business below.
+            if (http.Request.Path.StartsWithSegments("/api"))
+            {
+                http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await http.Response.WriteAsJsonAsync(new { code = CostHiddenReports.RefusedCode, message = CostHiddenReports.RefusedMessage });
+            }
+            else
+            {
+                http.Response.Redirect("/access-denied?reason=hide-cost");
+            }
+
+            return;
+        }
+
+        if (http.User.Identity?.IsAuthenticated == true && http.User.HasClaim(c => c.Type == WebSecurity.PermissionSetClaim)
             && !(await http.RequestServices.GetRequiredService<CustomerAccess>().ApplyAsync(http.RequestAborted)).All)
         {
             // Reports about the whole business (S3); the sign-in's claim hides them from menus, this holds for any session.

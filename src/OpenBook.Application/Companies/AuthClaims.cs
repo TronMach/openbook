@@ -19,6 +19,16 @@ public static class AuthClaims
     /// </summary>
     public const string OwnCustomers = "openbook:own-customers";
 
+    /// <summary>On the principal of a user whose permission set hides what items cost (L22 S5), for pages and menus.</summary>
+    public const string HideCost = "openbook:hide-cost";
+
+    /// <summary>Whether what items cost is left out for this principal (L22 S5).</summary>
+    public static bool HidesCost(ClaimsPrincipal user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return user.HasClaim(c => c.Type == HideCost);
+    }
+
     /// <summary>On a principal signed in with a key limited to some areas; the areas are <see cref="Scope"/>s.</summary>
     public const string Scoped = "obk:scoped";
     public const string Scope = "obk:scope";
