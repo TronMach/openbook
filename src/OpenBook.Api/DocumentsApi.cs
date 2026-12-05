@@ -42,6 +42,8 @@ public static class DocumentsApi
         documents.MapGet("/{id:guid}/duplicates", async (Guid id, DocumentCaptureService s, CancellationToken ct) =>
             await s.GetAsync(id, ct) is { } d ? Results.Ok(await s.DuplicatesAsync(d, ct)) : Results.NotFound());
         documents.MapPut("/{id:guid}", async (Guid id, DocumentReview r, DocumentCaptureService s, CancellationToken ct) => await s.ReviewAsync(id, r, ct));
+        // A check's own fields (L21 K1), with the payer's account number when it's typed to correct the one read (only its last four digits and a keyed hash are kept).
+        documents.MapPut("/{id:guid}/check", async (Guid id, CheckReviewCommand r, DocumentCaptureService s, CancellationToken ct) => await s.ReviewCheckAsync(id, r, ct));
         documents.MapPost("/{id:guid}/read", async (Guid id, ReadDocumentRequest r, DocumentCaptureService s, CancellationToken ct) => await s.ReadAgainAsync(id, r.UseClaude, ct));
         documents.MapPost("/{id:guid}/dismiss", async (Guid id, DocumentCaptureService s, CancellationToken ct) => await s.DismissAsync(id, ct));
         documents.MapPost("/{id:guid}/restore", async (Guid id, DocumentCaptureService s, CancellationToken ct) => await s.RestoreAsync(id, ct));

@@ -76,6 +76,15 @@ public sealed class FuzzTests
         new("document-text", b => { foreach (var kind in Enum.GetValues<DocumentKind>()) DocumentParser.Parse(Text(b), kind, ["Paper Co", "Acme"], "Browser Test Co"); }, Seeds.VendorInvoice),
         new("receipt-text", b => ReceiptParser.Parse(Text(b), ["Corner Cafe", "Paper Co"]), Seeds.Receipt),
         new("claude-answer", b => ClaudeDocumentReader.Parse(Text(b)), Seeds.ClaudeAnswer),
+        new("check-answer", b =>
+        {
+            var reading = OpenBook.Application.Documents.CheckReading.Parse(Text(b));
+            // What a reading stores: the amounts weighed against each other on a check.
+            var check = CapturedDocument.Create(DocumentKind.CustomerCheck, "check.jpg", DateTimeOffset.UnixEpoch, null);
+            check.ReadCheck(DocumentReadMethods.Claude, null, new CheckFields(reading.Payer, reading.PayerAddress, reading.Number, reading.Date, reading.AmountInFigures,
+                reading.AmountInWords, reading.Memo, reading.BankName, reading.RoutingNumber, null, null));
+        }, Seeds.CheckAnswer),
+        new("check-words", b => CheckAmountWords.Parse(Text(b)), Seeds.CheckWords),
         new("simplefin", b => SimpleFin.Parse(Text(b), TimeZoneInfo.Utc), Seeds.SimpleFin),
         new("passkey", b =>
         {

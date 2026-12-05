@@ -44,4 +44,25 @@ internal sealed class EfDocumentStore(OpenBookDbContext db) : IDocumentStore
     public void Add(AuditRecord record) => db.AuditRecords.Add(record);
 
     public Task SaveChangesAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+
+    public async Task<string?> GetHashKeyAsync(string purpose, CancellationToken ct) =>
+        await db.HashKeys.AsNoTracking().Where(k => k.Purpose == purpose).Select(k => k.ProtectedKey).SingleOrDefaultAsync(ct);
+
+    public async Task<bool> TryAddHashKeyAsync(Domain.Common.HashKey key, AuditRecord audit, CancellationToken ct)
+    {
+        var added = db.HashKeys.Add(key);
+        var record = db.AuditRecords.Add(audit);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (Domain.Common.ConcurrencyConflictException)
+        {
+            // Another save made the key first: forget this one, and use theirs.
+            added.State = EntityState.Detached;
+            record.State = EntityState.Detached;
+            return false;
+        }
+    }
 }

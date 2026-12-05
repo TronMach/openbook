@@ -6,7 +6,8 @@ namespace OpenBook.Infrastructure.Documents;
 
 /// <summary>
 /// Reads a document with Claude through Anthropic's SDK: the file goes as a PDF, image or text block, and the answer comes
-/// back as JSON in a fixed schema (structured output), mapped to <see cref="DocumentFields"/>. Only used once an admin
+/// back as JSON in a fixed schema (structured output), mapped to <see cref="DocumentFields"/> (a check to
+/// <see cref="CheckReading"/>, with its own schema). Only used once an admin
 /// has switched it on with an API key.
 /// </summary>
 public sealed class ClaudeDocumentReader : IClaudeDocumentReader
@@ -31,6 +32,54 @@ public sealed class ClaudeDocumentReader : IClaudeDocumentReader
         ArgumentNullException.ThrowIfNull(content);
         return Parse(await ClaudeRequest.AskAsync(new ClaudeQuestion(apiKey, model, Instructions, $"This is a {DocumentKinds.Label(kind).ToLowerInvariant()}. Read it into the schema.",
             fileName, content, Schema(), 16000, TimeSpan.FromMinutes(3)), ct));
+    }
+
+    private const string CheckInstructions = """
+        You read a paper check that a customer or donor sent to a business, for its bookkeeping program, and copy what it says into the given JSON schema.
+        Copy values exactly as printed or written; never guess or calculate a value that isn't on the check. For anything missing or unreadable, use an empty string for text and null for a number.
+        - payer: the name of the person or business whose account the check is drawn on, as printed in the top left corner (not the payee on the "Pay to the order of" line).
+        - payer_address: the payer's address printed under their name, with its lines separated by ", ".
+        - check_number: the check's number, as printed in the top right corner.
+        - date: the date written on the check, as YYYY-MM-DD.
+        - amount_figures: the amount in figures from the box beside the payee, as a plain number without a currency symbol or thousands separators.
+        - amount_words: the amount written out in words on the line below the payee, exactly as written, including any cents fraction such as "and 50/100".
+          Read it on its own; don't make it agree with the figures.
+        - memo: what is written on the memo or "for" line.
+        - bank_name: the name of the bank the check is drawn on, as printed on its face.
+        - routing_number and account_number: from the MICR line along the bottom edge. The routing number is the nine digits between the two transit symbols;
+          the account number is the digits before the on-us symbol. Digits only, without the symbols, spaces or dashes; don't include the check number.
+        """;
+
+    public async Task<CheckReading> ReadCheckAsync(string apiKey, string model, string fileName, byte[] content, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return CheckReading.Parse(await ClaudeRequest.AskAsync(new ClaudeQuestion(apiKey, model, CheckInstructions, "This is a check from a customer. Read it into the schema.",
+            fileName, content, CheckSchema(), 4000, TimeSpan.FromMinutes(2)), ct));
+    }
+
+    /// <summary>
+    /// The check's schema: every field required, text never null (empty when missing) and only the amount nullable,
+    /// as for settlements, since Anthropic limits the nullable (union) fields a schema may have.
+    /// </summary>
+    public static Dictionary<string, JsonElement> CheckSchema()
+    {
+        static object Of(string type) => new { type };
+        static object Nullable(string type) => new { type = new[] { type, "null" } };
+        return ClaudeRequest.Schema(
+            ["payer", "payer_address", "check_number", "date", "amount_figures", "amount_words", "memo", "bank_name", "routing_number", "account_number"],
+            new
+            {
+                payer = Of("string"),
+                payer_address = Of("string"),
+                check_number = Of("string"),
+                date = Of("string"),
+                amount_figures = Nullable("number"),
+                amount_words = Of("string"),
+                memo = Of("string"),
+                bank_name = Of("string"),
+                routing_number = Of("string"),
+                account_number = Of("string"),
+            });
     }
 
     /// <summary>Maps Claude's JSON answer to the fields; anything malformed is a read failure.</summary>

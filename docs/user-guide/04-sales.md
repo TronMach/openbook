@@ -167,6 +167,8 @@ When a customer pays an invoice, record it with **Receive payment**: on the invo
    - A **bank account** if the money went straight in, such as a bank transfer.
 5. **Save payment**.
 
+A pile of checks in the mail? **Sales → Scan checks** (or **Scan checks** on the **Receive payment** page) reads a scan or photo of each one: the payer, check number, date, amount (checked against the amount in words), memo and bank. The picture of the check is kept as the record of it; of the payer's account number only the last four digits are kept. See [Checks from customers](16-document-inbox.md#checks-from-customers).
+
 If the amount is more than the invoices you apply it to, the rest stays with the customer as a **credit**, which you can apply to a later invoice (**Apply credit** on the invoice) or refund.
 
 To correct a payment, for example one applied to the wrong invoice, open it and use **Change**: the amount received, date, **Deposit to**, reference, memo and how much goes to each invoice (the customer stays). Say **Why are you changing it?** and **Save changes**. OpenBook reverses the payment's journal entry on its original date, posts the corrected one and settles the invoices again; each change is listed under **Changes** on the payment.

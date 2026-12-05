@@ -33,6 +33,8 @@
   "OpenBook.Integration.Tests.ChartImportTests": 0,
   "OpenBook.Integration.Tests.ChartTemplateTaxTests": 0,
   "OpenBook.Integration.Tests.ChartTemplateTests": 0,
+  "OpenBook.Integration.Tests.CheckCaptureTests": 15,
+  "OpenBook.Integration.Tests.CheckScanWebTests": 80,
   "OpenBook.Integration.Tests.CliTests": 152,
   "OpenBook.Integration.Tests.Code128Tests": 0,
   "OpenBook.Integration.Tests.CollectionsTests": 3,

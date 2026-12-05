@@ -137,6 +137,9 @@
   <data name="1 bill made." xml:space="preserve">
     <value>1 bill made.</value>
   </data>
+  <data name="1 check was uploaded and read. Check it below." xml:space="preserve">
+    <value>1 check was uploaded and read. Check it below.</value>
+  </data>
   <data name="1 connection" xml:space="preserve">
     <value>1 connection</value>
   </data>
@@ -184,6 +187,9 @@
   </data>
   <data name="A carrier pays us by settlement statement" xml:space="preserve">
     <value>A carrier pays us by settlement statement</value>
+  </data>
+  <data name="A check from a customer is read for its payer, number, amount and bank, and the picture is kept as the record of it." xml:space="preserve">
+    <value>A check from a customer is read for its payer, number, amount and bank, and the picture is kept as the record of it.</value>
   </data>
   <data name="a copy of your books every day, kept somewhere safe" xml:space="preserve">
     <value>a copy of your books every day, kept somewhere safe</value>
@@ -590,6 +596,9 @@
   <data name="Amount counted" xml:space="preserve">
     <value>Amount counted</value>
   </data>
+  <data name="Amount in words" xml:space="preserve">
+    <value>Amount in words</value>
+  </data>
   <data name="Amount of line {0}" xml:space="preserve">
     <value>Amount of line {0}</value>
   </data>
@@ -817,6 +826,9 @@
   </data>
   <data name="Balances carried forward go to" xml:space="preserve">
     <value>Balances carried forward go to</value>
+  </data>
+  <data name="Bank" xml:space="preserve">
+    <value>Bank</value>
   </data>
   <data name="Bank connections" xml:space="preserve">
     <value>Bank connections</value>
@@ -1172,6 +1184,9 @@
   <data name="Check it" xml:space="preserve">
     <value>Check it</value>
   </data>
+  <data name="Check number" xml:space="preserve">
+    <value>Check number</value>
+  </data>
   <data name="Check or expense" xml:space="preserve">
     <value>Check or expense</value>
   </data>
@@ -1187,6 +1202,9 @@
   <data name="Check this" xml:space="preserve">
     <value>Check this</value>
   </data>
+  <data name="Check what was read" xml:space="preserve">
+    <value>Check what was read</value>
+  </data>
   <data name="Checked against the statement by {0} on {1}." xml:space="preserve">
     <value>Checked against the statement by {0} on {1}.</value>
   </data>
@@ -1195,6 +1213,15 @@
   </data>
   <data name="Checked. Changing a line asks for it to be checked again." xml:space="preserve">
     <value>Checked. Changing a line asks for it to be checked again.</value>
+  </data>
+  <data name="Checks" xml:space="preserve">
+    <value>Checks</value>
+  </data>
+  <data name="Checks are read with Claude, which an admin switches on under Settings → Document reading. Until then the check is kept and you type its fields." xml:space="preserve">
+    <value>Checks are read with Claude, which an admin switches on under Settings → Document reading. Until then the check is kept and you type its fields.</value>
+  </data>
+  <data name="Checks to record" xml:space="preserve">
+    <value>Checks to record</value>
   </data>
   <data name="Choose" xml:space="preserve">
     <value>Choose</value>
@@ -1534,6 +1561,9 @@
   </data>
   <data name="Date of line {0}" xml:space="preserve">
     <value>Date of line {0}</value>
+  </data>
+  <data name="Date on the check" xml:space="preserve">
+    <value>Date on the check</value>
   </data>
   <data name="Dates" xml:space="preserve">
     <value>Dates</value>
@@ -3158,6 +3188,9 @@
   <data name="No charges yet." xml:space="preserve">
     <value>No charges yet.</value>
   </data>
+  <data name="No checks waiting." xml:space="preserve">
+    <value>No checks waiting.</value>
+  </data>
   <data name="No claims are waiting for approval." xml:space="preserve">
     <value>No claims are waiting for approval.</value>
   </data>
@@ -3332,6 +3365,9 @@
   <data name="Not billable" xml:space="preserve">
     <value>Not billable</value>
   </data>
+  <data name="Not chosen" xml:space="preserve">
+    <value>Not chosen</value>
+  </data>
   <data name="Not chosen yet: each person's own" xml:space="preserve">
     <value>Not chosen yet: each person's own</value>
   </data>
@@ -3349,6 +3385,9 @@
   </data>
   <data name="Not needed" xml:space="preserve">
     <value>Not needed</value>
+  </data>
+  <data name="Not read. Type it from the bottom of the check if you like; it isn't kept, only its last four digits." xml:space="preserve">
+    <value>Not read. Type it from the bottom of the check if you like; it isn't kept, only its last four digits.</value>
   </data>
   <data name="Not refunded" xml:space="preserve">
     <value>Not refunded</value>
@@ -3437,6 +3476,9 @@
   <data name="Nothing waiting for approval." xml:space="preserve">
     <value>Nothing waiting for approval.</value>
   </data>
+  <data name="Nothing was read from this check." xml:space="preserve">
+    <value>Nothing was read from this check.</value>
+  </data>
   <data name="Nothing: the list price" xml:space="preserve">
     <value>Nothing: the list price</value>
   </data>
@@ -3505,6 +3547,9 @@
   </data>
   <data name="On: invoices can be paid online" xml:space="preserve">
     <value>On: invoices can be paid online</value>
+  </data>
+  <data name="One check per file; choose up to {0} at once." xml:space="preserve">
+    <value>One check per file; choose up to {0} at once.</value>
   </data>
   <data name="One line per receipt. Saving hands the claim in for approval; attach the receipts on the claim's page afterwards." xml:space="preserve">
     <value>One line per receipt. Saving hands the claim in for approval; attach the receipts on the claim's page afterwards.</value>
@@ -3896,6 +3941,15 @@
   <data name="Payee" xml:space="preserve">
     <value>Payee</value>
   </data>
+  <data name="Payer as printed" xml:space="preserve">
+    <value>Payer as printed</value>
+  </data>
+  <data name="Payer's account number" xml:space="preserve">
+    <value>Payer's account number</value>
+  </data>
+  <data name="Payer's address" xml:space="preserve">
+    <value>Payer's address</value>
+  </data>
   <data name="Payment" xml:space="preserve">
     <value>Payment</value>
   </data>
@@ -4226,6 +4280,12 @@
   <data name="Read about this in the user guide" xml:space="preserve">
     <value>Read about this in the user guide</value>
   </data>
+  <data name="Read again with Claude" xml:space="preserve">
+    <value>Read again with Claude</value>
+  </data>
+  <data name="Read as ending in {0}. Type the whole number only to correct it; it isn't kept, only its last four digits." xml:space="preserve">
+    <value>Read as ending in {0}. Type the whole number only to correct it; it isn't kept, only its last four digits.</value>
+  </data>
   <data name="Read by Claude from the pages you chose. Check it against the statement before posting." xml:space="preserve">
     <value>Read by Claude from the pages you chose. Check it against the statement before posting.</value>
   </data>
@@ -4244,6 +4304,9 @@
   <data name="Read on this server" xml:space="preserve">
     <value>Read on this server</value>
   </data>
+  <data name="Read them with Claude (sent to Anthropic)" xml:space="preserve">
+    <value>Read them with Claude (sent to Anthropic)</value>
+  </data>
   <data name="Read with Claude" xml:space="preserve">
     <value>Read with Claude</value>
   </data>
@@ -4252,6 +4315,9 @@
   </data>
   <data name="Reading a scan on this computer often makes mistakes, such as 8 for 3, a lost decimal point or a missing minus sign. Check every line against the statement. Nothing can be posted until you say you have." xml:space="preserve">
     <value>Reading a scan on this computer often makes mistakes, such as 8 for 3, a lost decimal point or a missing minus sign. Check every line against the statement. Nothing can be posted until you say you have.</value>
+  </data>
+  <data name="Reading again replaces the fields above, including anything you corrected." xml:space="preserve">
+    <value>Reading again replaces the fields above, including anything you corrected.</value>
   </data>
   <data name="Reading the pages on this computer…" xml:space="preserve">
     <value>Reading the pages on this computer…</value>
@@ -4291,6 +4357,12 @@
   </data>
   <data name="Receive Payments" xml:space="preserve">
     <value>Receive Payments</value>
+  </data>
+  <data name="Receive the payment" xml:space="preserve">
+    <value>Receive the payment</value>
+  </data>
+  <data name="Receive the payment with the check's number as the reference and Check as the method, so it waits in Undeposited Funds for the deposit. Then dismiss this check here." xml:space="preserve">
+    <value>Receive the payment with the check's number as the reference and Check as the method, so it waits in Undeposited Funds for the deposit. Then dismiss this check here.</value>
   </data>
   <data name="Received" xml:space="preserve">
     <value>Received</value>
@@ -4336,6 +4408,9 @@
   </data>
   <data name="Record spending" xml:space="preserve">
     <value>Record spending</value>
+  </data>
+  <data name="Record the payment" xml:space="preserve">
+    <value>Record the payment</value>
   </data>
   <data name="Record what vendors bill you" xml:space="preserve">
     <value>Record what vendors bill you</value>
@@ -4619,6 +4694,9 @@
   <data name="Route" xml:space="preserve">
     <value>Route</value>
   </data>
+  <data name="Routing number" xml:space="preserve">
+    <value>Routing number</value>
+  </data>
   <data name="Rows to add" xml:space="preserve">
     <value>Rows to add</value>
   </data>
@@ -4831,6 +4909,9 @@
   </data>
   <data name="Say who pays you and which bank account the money goes into. After that, each statement's codes are given accounts once and remembered." xml:space="preserve">
     <value>Say who pays you and which bank account the money goes into. After that, each statement's codes are given accounts once and remembered.</value>
+  </data>
+  <data name="Scan checks" xml:space="preserve">
+    <value>Scan checks</value>
   </data>
   <data name="Schedule" xml:space="preserve">
     <value>Schedule</value>
@@ -5408,6 +5489,9 @@
   <data name="The agencies you pay, the rates they charge and the tax codes customers and invoices use." xml:space="preserve">
     <value>The agencies you pay, the rates they charge and the tax codes customers and invoices use.</value>
   </data>
+  <data name="The amount in figures ({0}) and the amount in words ({1}) don't agree. Type the amount from the check." xml:space="preserve">
+    <value>The amount in figures ({0}) and the amount in words ({1}) don't agree. Type the amount from the check.</value>
+  </data>
   <data name="The amount, date, account and truck are the expense's: change them there. What it was for, the gallons and where it was bought stay with the receipt." xml:space="preserve">
     <value>The amount, date, account and truck are the expense's: change them there. What it was for, the gallons and where it was bought stay with the receipt.</value>
   </data>
@@ -5446,6 +5530,9 @@
   </data>
   <data name="The check file some banks want before they'll cash your checks." xml:space="preserve">
     <value>The check file some banks want before they'll cash your checks.</value>
+  </data>
+  <data name="The check is from {0}; choose them above if they're on the list." xml:space="preserve">
+    <value>The check is from {0}; choose them above if they're on the list.</value>
   </data>
   <data name="The check opens the address in customers' links from this server, the way a customer's browser would, and says whether it came back to this OpenBook and by which port. How to set this up is in the remote access guide (docs/admin/remote-access.md)." xml:space="preserve">
     <value>The check opens the address in customers' links from this server, the way a customer's browser would, and says whether it came back to this OpenBook and by which port. How to set this up is in the remote access guide (docs/admin/remote-access.md).</value>
@@ -5533,6 +5620,12 @@
   </data>
   <data name="The photo kept here will be deleted. Have you saved it?" xml:space="preserve">
     <value>The photo kept here will be deleted. Have you saved it?</value>
+  </data>
+  <data name="The picture of the check stays attached as the record of it. OpenBook keeps the routing number and only the last four digits of the payer's account number." xml:space="preserve">
+    <value>The picture of the check stays attached as the record of it. OpenBook keeps the routing number and only the last four digits of the payer's account number.</value>
+  </data>
+  <data name="The picture of the check stays attached as the record of it; OpenBook keeps the routing number and only the last four digits of the payer's account number." xml:space="preserve">
+    <value>The picture of the check stays attached as the record of it; OpenBook keeps the routing number and only the last four digits of the payer's account number.</value>
   </data>
   <data name="The places you keep stock, and the bins inside them." xml:space="preserve">
     <value>The places you keep stock, and the bins inside them.</value>
@@ -5783,6 +5876,9 @@
   <data name="To pay" xml:space="preserve">
     <value>To pay</value>
   </data>
+  <data name="To type" xml:space="preserve">
+    <value>To type</value>
+  </data>
   <data name="to {0}" xml:space="preserve">
     <value>to {0}</value>
   </data>
@@ -5969,11 +6065,20 @@
   <data name="Up to {0}" xml:space="preserve">
     <value>Up to {0}</value>
   </data>
+  <data name="Upload a scan or photo of each check a customer or donor sent you. OpenBook reads the payer, the check number, the date, the amount in figures and in words, the memo, the bank and the numbers along the bottom, and you check them before receiving the payment." xml:space="preserve">
+    <value>Upload a scan or photo of each check a customer or donor sent you. OpenBook reads the payer, the check number, the date, the amount in figures and in words, the memo, the bank and the numbers along the bottom, and you check them before receiving the payment.</value>
+  </data>
+  <data name="Upload and read" xml:space="preserve">
+    <value>Upload and read</value>
+  </data>
   <data name="Upload photos" xml:space="preserve">
     <value>Upload photos</value>
   </data>
   <data name="Upload the mapping" xml:space="preserve">
     <value>Upload the mapping</value>
+  </data>
+  <data name="Uploaded" xml:space="preserve">
+    <value>Uploaded</value>
   </data>
   <data name="Use account numbers" xml:space="preserve">
     <value>Use account numbers</value>
@@ -6511,6 +6616,9 @@
   </data>
   <data name="{0} characters · {1} parts" xml:space="preserve">
     <value>{0} characters · {1} parts</value>
+  </data>
+  <data name="{0} checks were uploaded and read. Check each one below." xml:space="preserve">
+    <value>{0} checks were uploaded and read. Check each one below.</value>
   </data>
   <data name="{0} connections" xml:space="preserve">
     <value>{0} connections</value>

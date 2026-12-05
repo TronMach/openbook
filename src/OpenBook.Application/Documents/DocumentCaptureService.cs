@@ -60,6 +60,12 @@ public interface IDocumentStore
     void Add(DocumentReadingSettings settings);
     void Add(AuditRecord record);
     Task SaveChangesAsync(CancellationToken ct);
+
+    /// <summary>The protected key for a keyed hash, or null until it's made.</summary>
+    Task<string?> GetHashKeyAsync(string purpose, CancellationToken ct);
+
+    /// <summary>Saves a new hash key with its audit record (nothing else may be waiting to save); false when another save made one first.</summary>
+    Task<bool> TryAddHashKeyAsync(HashKey key, AuditRecord audit, CancellationToken ct);
 }
 
 /// <summary>Reads a document with Claude (Anthropic's API). Implemented in Infrastructure.</summary>
@@ -70,9 +76,21 @@ public interface IClaudeDocumentReader
 
     /// <exception cref="DocumentReadException">Claude couldn't be reached, refused, or gave nothing usable.</exception>
     Task<DocumentFields> ReadAsync(string apiKey, string model, DocumentKind kind, string fileName, byte[] content, CancellationToken ct);
+
+    /// <summary>Reads a check from a customer (L21 K1): the payer, number, date, amount in figures and words, memo, bank and MICR line.</summary>
+    /// <exception cref="DocumentReadException">Claude couldn't be reached, refused, or gave nothing usable.</exception>
+    Task<CheckReading> ReadCheckAsync(string apiKey, string model, string fileName, byte[] content, CancellationToken ct);
 }
 
 public sealed class DocumentReadException(string message) : Exception(message);
+
+/// <summary>A check's fields as checked by a person, with a payer account number typed in place of the one read.</summary>
+/// <param name="AccountNumber">The payer's full account number, typed to replace the one read; null keeps it. Only its last four digits and a keyed hash are stored.</param>
+public sealed record CheckReviewCommand(CheckReview Review, string? AccountNumber = null)
+{
+    // A record would print the account number into a log or an exception.
+    public override string ToString() => $"Check review {Review.Number}";
+}
 
 /// <param name="ApiKey">A new key; null or blank keeps the saved one.</param>
 public sealed record DocumentReadingSettingsCommand(bool UseClaude, string? Model = null, string? ApiKey = null, bool ClearApiKey = false);
@@ -105,6 +123,9 @@ public sealed class DocumentCaptureService(
 {
     public const string EntityType = "captured_document";
     public const string SettingsEntity = "document_reading_settings";
+
+    /// <summary>Audit entity type for a hash key made (<see cref="HashKey"/>): who and when, never the key.</summary>
+    public const string HashKeyEntity = "hash_key";
 
     private static readonly HashSet<string> Images = new(StringComparer.OrdinalIgnoreCase) { ".png", ".jpg", ".jpeg", ".gif", ".webp", ".tif", ".tiff", ".bmp" };
 
@@ -166,7 +187,10 @@ public sealed class DocumentCaptureService(
         buffer.Position = 0;
         await attachments.AddAsync(EntityType, document.Id, fileName, buffer, ct);
 
+        // The reading is audited too, so the history (and webhooks) show what was read, not only the empty document.
+        var unread = Snapshot(document);
         await ReadAsync(document, useClaude ?? true, ct, purchaseOrderId);
+        store.Add(Audit(AuditAction.Updated, document, unread));
         await store.SaveChangesAsync(ct);
         return document;
     }
@@ -212,6 +236,9 @@ public sealed class DocumentCaptureService(
             throw new DomainException("document.done", "This document has already been dealt with.");
         if (useClaude && !(await GetSettingsAsync(ct)).IsReady)
             throw new DomainException("document_reading.claude_off", "Reading with Claude isn't switched on.");
+        // Reading a check on this server finds nothing yet (K6), and would only wipe what was read.
+        if (!useClaude && document.Kind == DocumentKind.CustomerCheck)
+            throw new DomainException("document_reading.check_needs_claude", "Checks are read with Claude.");
         var before = Snapshot(document);
         await ReadAsync(document, useClaude, ct);
         store.Add(Audit(AuditAction.Updated, document, before));
@@ -244,6 +271,60 @@ public sealed class DocumentCaptureService(
         store.Add(Audit(AuditAction.Updated, document, before));
         await store.SaveChangesAsync(ct);
         return document;
+    }
+
+    /// <summary>
+    /// Saves a check's fields as checked: the customer must exist, and an account number typed in place of the one read
+    /// is kept only as its last four digits and keyed hash (it needs the routing number beside it).
+    /// </summary>
+    public async Task<CapturedDocument> ReviewCheckAsync(Guid id, CheckReviewCommand command, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var review = command.Review ?? throw new DomainException("check.review_missing", "Send the check's fields.");
+        var document = await store.GetDocumentAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        if (document.Kind != DocumentKind.CustomerCheck)
+            throw new DomainException("document.wrong_kind", "This document isn't a check.");
+        if (review.CustomerId is { } customerId && await sales.GetCustomerAsync(customerId, ct) is null)
+            throw new EntityNotFoundException("customer", customerId);
+        (string Last4, string Hash)? account = null;
+        if (!string.IsNullOrWhiteSpace(command.AccountNumber))
+        {
+            var digits = PayerAccounts.Account(command.AccountNumber)
+                ?? throw new DomainException("check.account_invalid", $"An account number has {PayerAccounts.MinAccountDigits} to {PayerAccounts.MaxAccountDigits} digits.");
+            var routing = PayerAccounts.Routing(review.RoutingNumber)
+                ?? throw new DomainException("check.account_needs_routing", "Enter the routing number with the account number.");
+            if (document.Status != CapturedDocumentStatus.New)
+                throw new DomainException("document.done", "This document has already been dealt with.");
+            account = (PayerAccounts.Last4(digits), await HashAccountAsync(routing, digits, ct));
+        }
+
+        var before = Snapshot(document);
+        document.ReviewCheck(review, account);
+        store.Add(Audit(AuditAction.Updated, document, before));
+        await store.SaveChangesAsync(ct);
+        return document;
+    }
+
+    /// <summary>
+    /// The keyed hash of a payer's routing and account numbers (<see cref="PayerAccounts.Hash"/>), under this install's
+    /// key for it: 32 random bytes made the first time, stored protected by Data Protection (<see cref="HashKey"/>).
+    /// Saves the key when it's new, so nothing else may be waiting to save.
+    /// </summary>
+    private async Task<string> HashAccountAsync(string routing, string account, CancellationToken ct)
+    {
+        var stored = await store.GetHashKeyAsync(HashKey.CheckAccounts, ct);
+        if (stored is null)
+        {
+            var company = await companies.GetRequiredCompanyAsync(ct);
+            var made = HashKey.Create(HashKey.CheckAccounts, secrets.Protect(Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))), clock.UtcNow);
+            var audit = AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Created, HashKeyEntity, company.Id, null, JsonSerializer.Serialize(new { made.Purpose }));
+            stored = await store.TryAddHashKeyAsync(made, audit, ct) ? made.ProtectedKey : await store.GetHashKeyAsync(HashKey.CheckAccounts, ct);
+        }
+
+        var key = stored is null ? null : secrets.Unprotect(stored);
+        if (key is null)
+            throw new DomainException("check.key_unreadable", "The key that recognises payers' accounts can't be read on this server, so the account wasn't kept. Restore this install's keys.");
+        return PayerAccounts.Hash(Convert.FromBase64String(key), routing, account);
     }
 
     /// <summary>
@@ -306,6 +387,12 @@ public sealed class DocumentCaptureService(
     /// <param name="orderHint">The purchase order to fall back on when reading finds none (the one it was uploaded from, or the one chosen before).</param>
     private async Task ReadAsync(CapturedDocument document, bool useClaude, CancellationToken ct, Guid? orderHint = null)
     {
+        if (document.Kind == DocumentKind.CustomerCheck)
+        {
+            await ReadCheckAsync(document, useClaude, ct);
+            return;
+        }
+
         orderHint ??= document.PurchaseOrderId;
         var files = await attachments.ListAsync(EntityType, document.Id, ct);
         var file = files.Count > 0 ? files[0] : null;
@@ -387,6 +474,61 @@ public sealed class DocumentCaptureService(
                 ?? DocumentMatching.Item(l.Sku, l.Description, items, order))).ToList()));
     }
 
+    /// <summary>
+    /// Reads a check with Claude (reading checks on this server comes in K6): the full account number is turned into its
+    /// last four digits and keyed hash here and goes no further. The text isn't kept, since it would hold the MICR line.
+    /// </summary>
+    private async Task ReadCheckAsync(CapturedDocument document, bool useClaude, CancellationToken ct)
+    {
+        var files = await attachments.ListAsync(EntityType, document.Id, ct);
+        var file = files.Count > 0 ? files[0] : null;
+        var bytes = file is null ? [] : await attachments.GetContentAsync(file.Id, ct) ?? [];
+        var settings = await GetSettingsAsync(ct);
+        string? method = null, note = null;
+        var reading = CheckReading.Empty;
+        if (!useClaude || !settings.IsReady)
+        {
+            note = "Checks are read with Claude, which isn't switched on" + (settings.IsReady ? " for this upload" : "") + ". Fill in the fields from the check.";
+        }
+        else if (!claude.CanRead(document.FileName))
+        {
+            note = "Claude doesn't read this kind of file. Fill in the fields from the check, or upload a PDF or a photo.";
+        }
+        else if (secrets.Unprotect(settings.ProtectedApiKey!) is not { } key)
+        {
+            note = "The Anthropic API key can't be read on this server; enter it again in Settings. Fill in the fields from the check.";
+        }
+        else
+        {
+            try
+            {
+                reading = await claude.ReadCheckAsync(key, settings.Model, document.FileName, bytes, ct);
+                method = DocumentReadMethods.Claude;
+            }
+            catch (DocumentReadException ex)
+            {
+                note = $"Claude couldn't read it ({ex.Message}). Fill in the fields from the check.";
+            }
+        }
+
+        string? last4 = null, hash = null;
+        if (PayerAccounts.Account(reading.AccountNumber) is { } account)
+        {
+            last4 = PayerAccounts.Last4(account);
+            if (PayerAccounts.Routing(reading.RoutingNumber) is { } routing)
+                hash = await HashAccountAsync(routing, account, ct);
+        }
+
+        document.ReadCheck(method, note, new CheckFields(reading.Payer, reading.PayerAddress, reading.Number, reading.Date, reading.AmountInFigures, reading.AmountInWords,
+            reading.Memo, reading.BankName, reading.RoutingNumber, last4, hash));
+
+        // The payer by name, as for any document from a customer; matching by account and address comes in K2.
+        var customers = (await sales.ListCustomersAsync(ct)).Where(c => c.IsActive).ToList();
+        var customerId = DocumentMatching.Party(document.Party, document.Party, customers.Select(c => (c.Id, c.DisplayName)));
+        document.ReviewCheck(new CheckReview(document.Party, customerId, document.Number, document.Date, document.Total, document.PayerAddress, document.AmountInWords,
+            document.Memo, document.BankName, document.RoutingNumber));
+    }
+
     private AuditRecord Audit(AuditAction action, CapturedDocument d, string? before) =>
         AuditRecord.Create(clock.UtcNow, user.Actor, action, EntityType, d.Id, before, Snapshot(d));
 
@@ -409,6 +551,14 @@ public sealed class DocumentCaptureService(
         d.Shipping,
         d.Total,
         Lines = d.Lines.Count,
+        // A check's fields; the payer's account only as its last four digits (never the number, nor its hash).
+        d.PayerAddress,
+        d.AmountInFigures,
+        d.AmountInWords,
+        d.Memo,
+        d.BankName,
+        d.RoutingNumber,
+        d.PayerAccountLast4,
         d.ResultType,
         d.ResultId,
     });

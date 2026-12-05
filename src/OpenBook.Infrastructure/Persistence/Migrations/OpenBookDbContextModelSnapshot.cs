@@ -1389,6 +1389,25 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.ToTable("SalesChannels", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Common.HashKey", b =>
+                {
+                    b.Property<string>("Purpose")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProtectedKey")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Purpose");
+
+                    b.ToTable("HashKeys", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Companies.ApiKey", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2574,6 +2593,18 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("AmountInFigures")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("AmountInFiguresMinor");
+
+                    b.Property<string>("AmountInWords")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -2607,6 +2638,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Memo")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Number")
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
@@ -2617,6 +2652,18 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Party")
                         .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayerAccountHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayerAccountLast4")
+                        .HasMaxLength(4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayerAddress")
+                        .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("PurchaseOrderId")
@@ -2639,6 +2686,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("ResultType")
                         .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RoutingNumber")
+                        .HasMaxLength(9)
                         .HasColumnType("TEXT");
 
                     b.Property<long?>("Shipping")
@@ -2674,6 +2725,8 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasIndex("CustomerId");
 
                     b.HasIndex("FileHash");
+
+                    b.HasIndex("PayerAccountHash");
 
                     b.HasIndex("PurchaseOrderId");
 

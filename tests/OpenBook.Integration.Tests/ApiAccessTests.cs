@@ -514,6 +514,10 @@ public sealed class AccessRulesTests
     [InlineData("/api/settings/document-reading", "PUT", UserRole.Admin)]
     [InlineData("/documents", "GET", UserRole.ViewOnly)]
     [InlineData("/documents/upload", "POST", UserRole.Standard)]
+    [InlineData("/documents/0190a7a2-0000-7000-8000-000000000000/check", "POST", UserRole.Standard)]
+    [InlineData("/api/documents/0190a7a2-0000-7000-8000-000000000000/check", "PUT", UserRole.Standard)]
+    [InlineData("/sales/payments/scan", "GET", UserRole.ViewOnly)]
+    [InlineData("/sales/payments/scan", "POST", UserRole.Standard)]
     [InlineData("/api/documents", "POST", UserRole.Standard)]
     [InlineData("/portal/obp_abc/invoices/0190a7a2-0000-7000-8000-000000000000/pay", "POST", UserRole.ViewOnly)]
     [InlineData("/hooks/stripe", "POST", UserRole.ViewOnly)]
@@ -739,6 +743,9 @@ public sealed class AccessRulesTests
     [InlineData("/banking/reconciliations", "banking")]
     [InlineData("/documents/abc", "documents")]
     [InlineData("/documents/abc/review", "documents")]
+    [InlineData("/documents/abc/check", "documents")]
+    [InlineData("/api/documents/abc/check", "documents")]
+    [InlineData("/sales/payments/scan", "sales")]
     [InlineData("/documents/abc/bill", "purchases")]
     [InlineData("/documents/abc/receive", "purchases")]
     [InlineData("/documents/abc/purchase-order", "purchases")]
@@ -787,6 +794,13 @@ public sealed class AccessRulesTests
 
     private static System.Security.Claims.ClaimsPrincipal Principal(UserRole role, IReadOnlyDictionary<string, UserRole>? areas = null) =>
         new(new System.Security.Claims.ClaimsIdentity(WebSecurity.Claims(new AuthenticatedUser(Guid.NewGuid(), "pat", "stamp", role, areas)), "test"));
+
+    [Theory]
+    [InlineData("/sales/payments/scan", false)]
+    [InlineData("/sales/payments/new", true)]
+    [InlineData("/documents", true)]
+    public void Scanned_checks_are_closed_to_someone_limited_to_their_own_customers(string path, bool open) =>
+        Assert.Equal(open, AccessRules.OpenToOwnCustomers(new PathString(path)));
 
     [Fact]
     public void A_permission_set_can_open_the_connection_of_interactive_pages()

@@ -1,6 +1,6 @@
 # The document inbox and receipt capture
 
-Paper and PDFs arrive all day: vendors' invoices, customers' purchase orders, packing slips, quotes, till receipts. Instead of typing them in, upload the file. OpenBook reads it, fills in what it can, and lets you check it before anything is posted.
+Paper and PDFs arrive all day: vendors' invoices, customers' purchase orders, packing slips, quotes, checks from customers, till receipts. Instead of typing them in, upload the file. OpenBook reads it, fills in what it can, and lets you check it before anything is posted.
 
 ## Two places to upload
 
@@ -8,6 +8,7 @@ Paper and PDFs arrive all day: vendors' invoices, customers' purchase orders, pa
 | --- | --- | --- |
 | **Purchases → Receipts** | Till receipts and card slips for things already paid | An expense |
 | **Document inbox** (from Sales or Purchases) | Vendor invoices, customer purchase orders, packing slips, vendor quotes | A bill, a sales order, a received delivery, a purchase order |
+| **Sales → Scan checks**, or the document inbox | Checks from customers and donors | A customer payment |
 
 ## How files are read
 
@@ -52,6 +53,20 @@ Before you enter it, the page warns when the document may already be in the book
 Documents waiting to be checked and receipts waiting to be recorded are listed on the home page's to-do list.
 
 **Read again** (with Claude or on the server) replaces the fields, including your corrections. **Dismiss** removes a document from the inbox; **Put it back in the inbox** restores it.
+
+## Checks from customers
+
+Upload a scan or photo of each check a customer or donor sent you under **Sales → Scan checks** (also on the **Receive payment** page), or in the document inbox as **Check from a customer**. Choose several at once if you like (up to 10, one check per file). Checks are read with Claude, so an administrator has to switch on reading with Claude first; until then the check is kept and you type its details.
+
+OpenBook reads the **payer** as printed in the corner and their **address**, the **check number**, the **date**, the **amount** in figures and in words, the **memo** line, the **bank** and the numbers along the bottom (the routing number and the payer's account number). The customer is matched by name; choose the right one if it isn't.
+
+- The **amount in words** is checked against the **amount in figures**. If they don't agree, the page says so and the amount is left blank: type it from the check. If only one of them could be read, it's kept with a note to check it.
+- Only the **routing number** and the **last four digits of the payer's account number** are kept. The whole account number is never stored, shown, or sent anywhere: OpenBook keeps a scrambled fingerprint of it, which it can only use to recognise the same account on a later check. If the account was misread, type the whole number under **Payer's account number** and **Save**; again only the last four digits are kept.
+- The **picture of the check stays attached as the record of it**, as it was uploaded, account number and all. Anyone who can open the document inbox can see it, so keep that in mind when deciding who can.
+
+To record it, **Receive the payment** opens **Receive payment** for the customer: enter the check number as the reference and **Check** as the method, leave it in **Undeposited Funds**, and **Dismiss** the check here once it's saved. **Sales → Scan checks** lists the checks waiting. Take the checks to the bank as usual: OpenBook doesn't send pictures of checks to a bank.
+
+**Read again with Claude** replaces the fields with a new reading, including your corrections.
 
 ## Bills by email
 

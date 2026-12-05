@@ -140,6 +140,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<OpenBook.Domain.Documents.CapturedDocument> CapturedDocuments => Set<OpenBook.Domain.Documents.CapturedDocument>();
     public DbSet<OpenBook.Domain.Documents.DocumentItemCode> DocumentItemCodes => Set<OpenBook.Domain.Documents.DocumentItemCode>();
     public DbSet<OpenBook.Domain.Documents.DocumentReadingSettings> DocumentReadingSettings => Set<OpenBook.Domain.Documents.DocumentReadingSettings>();
+    public DbSet<OpenBook.Domain.Common.HashKey> HashKeys => Set<OpenBook.Domain.Common.HashKey>();
     public DbSet<OpenBook.Domain.CustomFields.CustomField> CustomFields => Set<OpenBook.Domain.CustomFields.CustomField>();
     public DbSet<FormDesign> FormDesigns => Set<FormDesign>();
     public DbSet<FormFont> FormFonts => Set<FormFont>();
@@ -3032,6 +3033,15 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(d => d.Shipping).HasColumnName("ShippingMinor").HasConversion(NullableMinorUnits);
             b.Property(d => d.Total).HasColumnName("TotalMinor").HasConversion(NullableMinorUnits);
             b.Property(d => d.ResultType).HasMaxLength(50);
+            b.Property(d => d.PayerAddress).HasMaxLength(OpenBook.Domain.Documents.CapturedDocument.MaxPayerAddress);
+            b.Property(d => d.AmountInFigures).HasColumnName("AmountInFiguresMinor").HasConversion(NullableMinorUnits);
+            b.Property(d => d.AmountInWords).HasMaxLength(OpenBook.Domain.Documents.CapturedDocument.MaxAmountInWords);
+            b.Property(d => d.Memo).HasMaxLength(OpenBook.Domain.Documents.CapturedDocument.MaxMemo);
+            b.Property(d => d.BankName).HasMaxLength(OpenBook.Domain.Documents.CapturedDocument.MaxBankName);
+            b.Property(d => d.RoutingNumber).HasMaxLength(9);
+            b.Property(d => d.PayerAccountLast4).HasMaxLength(4);
+            b.Property(d => d.PayerAccountHash).HasMaxLength(64);
+            b.HasIndex(d => d.PayerAccountHash);
             b.HasOne<Vendor>().WithMany().HasForeignKey(d => d.VendorId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Customer>().WithMany().HasForeignKey(d => d.CustomerId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<PurchaseOrder>().WithMany().HasForeignKey(d => d.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
@@ -3058,6 +3068,14 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(c => c.Code).HasMaxLength(50);
             b.HasIndex(c => new { c.PartyId, c.Code }).IsUnique();
             b.HasOne<Item>().WithMany().HasForeignKey(c => c.ItemId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<OpenBook.Domain.Common.HashKey>(b =>
+        {
+            b.ToTable("HashKeys");
+            b.HasKey(k => k.Purpose);
+            b.Property(k => k.Purpose).HasMaxLength(50);
+            b.Property(k => k.ProtectedKey).HasMaxLength(2000);
         });
 
         modelBuilder.Entity<OpenBook.Domain.Documents.DocumentReadingSettings>(b =>

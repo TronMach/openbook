@@ -93,6 +93,7 @@
             DocumentReadMethods.Claude => "Read by Claude.",
             DocumentReadMethods.Ocr => "Read on this server with OCR; scans can be misread, so check every figure.",
             DocumentReadMethods.Text => "Read from the file's text on this server.",
+            _ when _check => L["Nothing was read from this check."],
             _ => "Nothing was read from this file.",
         })
         @_document.ReadNote
@@ -117,7 +118,115 @@
         </details>
     }
 
-    @if (_document.Status == CapturedDocumentStatus.New)
+    @if (_document.Status == CapturedDocumentStatus.New && _check)
+    {
+        <div class="card">
+            <h2>@L["Check what was read"]</h2>
+            <p class="muted">@L["The picture of the check stays attached as the record of it. OpenBook keeps the routing number and only the last four digits of the payer's account number."]</p>
+            @if (_document.CheckAmountsDisagree())
+            {
+                <div class="alert error" role="alert">@L["The amount in figures ({0}) and the amount in words ({1}) don't agree. Type the amount from the check.", Labels.Amount(_document.AmountInFigures!.Value), _document.AmountInWords!]</div>
+            }
+            <PostForm Action="@($"/documents/{_document.Id}/check")" data-enhance="false" data-unsaved-watch="true">
+                <AntiforgeryToken />
+                <div class="row">
+                    <div class="field">
+                        <label for="partyId">@L["Customer"]</label>
+                        <select id="partyId" name="partyId" data-search>
+                            <option value="">@L["Not chosen"]</option>
+                            @foreach (var (id, name) in _parties)
+                            {
+                                <option value="@id" selected="@(id == _document.CustomerId)">@name</option>
+                            }
+                        </select>
+                        @if (_document.Party is { } printed && _document.CustomerId is null)
+                        {
+                            <span class="hint">@L["The check is from {0}; choose them above if they're on the list.", printed]</span>
+                        }
+                    </div>
+                    <div class="field">
+                        <label for="party">@L["Payer as printed"]</label>
+                        <input id="party" name="party" maxlength="200" value="@_document.Party" />
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="payerAddress">@L["Payer's address"]</label>
+                    <input id="payerAddress" name="payerAddress" maxlength="@CapturedDocument.MaxPayerAddress" value="@_document.PayerAddress" />
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="number">@L["Check number"]</label>
+                        <input id="number" name="number" maxlength="50" value="@_document.Number" />
+                    </div>
+                    <div class="field">
+                        <label for="date">@L["Date on the check"]</label>
+                        <input id="date" type="date" name="date" value="@_document.Date?.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="field">
+                        <label for="total">@L["Amount"]</label>
+                        <input id="total" name="total" class="amount" inputmode="decimal" value="@Money(_document.Total)" />
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="amountInWords">@L["Amount in words"]</label>
+                    <input id="amountInWords" name="amountInWords" maxlength="@CapturedDocument.MaxAmountInWords" value="@_document.AmountInWords" />
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="memo">@L["Memo"]</label>
+                        <input id="memo" name="memo" maxlength="@CapturedDocument.MaxMemo" value="@_document.Memo" />
+                    </div>
+                    <div class="field">
+                        <label for="bankName">@L["Bank"]</label>
+                        <input id="bankName" name="bankName" maxlength="@CapturedDocument.MaxBankName" value="@_document.BankName" />
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="routingNumber">@L["Routing number"]</label>
+                        <input id="routingNumber" name="routingNumber" maxlength="11" inputmode="numeric" autocomplete="off" value="@_document.RoutingNumber" />
+                    </div>
+                    <div class="field">
+                        <label for="accountNumber">@L["Payer's account number"]</label>
+                        <input id="accountNumber" name="accountNumber" maxlength="20" inputmode="numeric" autocomplete="off"
+                               placeholder="@(_document.PayerAccountLast4 is { } last4 ? $"••••{last4}" : null)" />
+                        <span class="hint">@(_document.PayerAccountLast4 is { } shown
+                            ? L["Read as ending in {0}. Type the whole number only to correct it; it isn't kept, only its last four digits.", shown]
+                            : L["Not read. Type it from the bottom of the check if you like; it isn't kept, only its last four digits."])</span>
+                    </div>
+                </div>
+                <div class="actions"><button type="submit">@L["Save"]</button></div>
+            </PostForm>
+
+            <div class="actions">
+                @if (_settings.IsReady)
+                {
+                    <PostForm Action="@($"/documents/{_document.Id}/read")" data-enhance="false" style="display:inline">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="with" value="claude" />
+                        <button type="submit" class="secondary">@L["Read again with Claude"]</button>
+                    </PostForm>
+                }
+                <PostForm Action="@($"/documents/{_document.Id}/dismiss")" data-enhance="false" style="display:inline">
+                    <AntiforgeryToken />
+                    <button type="submit" class="secondary">@L["Dismiss"]</button>
+                </PostForm>
+            </div>
+            @if (_settings.IsReady)
+            {
+                <p class="hint">@L["Reading again replaces the fields above, including anything you corrected."]</p>
+            }
+        </div>
+
+        <div class="card" id="make">
+            <h2>@L["Record the payment"]</h2>
+            <p class="muted">@L["Receive the payment with the check's number as the reference and Check as the method, so it waits in Undeposited Funds for the deposit. Then dismiss this check here."]</p>
+            <div class="actions">
+                <ActionLink Class="button" Href="@(_document.CustomerId is { } payer ? $"/sales/payments/new?customer={payer}" : "/sales/payments/new")">@L["Receive the payment"]</ActionLink>
+            </div>
+        </div>
+    }
+    else if (_document.Status == CapturedDocumentStatus.New)
     {
         <div class="card">
             <h2>Check what was read</h2>
@@ -380,6 +489,7 @@
     private OpenBook.Domain.Attachments.Attachment? _file;
     private DocumentReadingSettings _settings = default!;
     private bool _fromVendor;
+    private bool _check;
     private bool _prices;
     private int _rows;
     private decimal? _linesTotal;
@@ -412,6 +522,7 @@
         var files = await AttachmentService.ListAsync(DocumentCaptureService.EntityType, _document.Id);
         _file = files.Count > 0 ? files[0] : null;
         _fromVendor = DocumentKinds.IsFromVendor(_document.Kind);
+        _check = _document.Kind == DocumentKind.CustomerCheck;
         _prices = DocumentKinds.HasPrices(_document.Kind);
         _rows = _document.Lines.Count + 5;
         _linesTotal = _document.Lines.Any(l => l.Amount is not null) ? _document.Lines.Sum(l => l.Amount ?? 0m) : null;

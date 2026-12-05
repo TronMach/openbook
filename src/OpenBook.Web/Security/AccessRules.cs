@@ -381,6 +381,9 @@ public static class AccessRules
             return segments is ["api", "sales-tax", "codes" or "rates" or "agencies", ..];
         if (segments is ["pricing", ..])
             return false;
+        // Scanned checks (L21) come from anyone who pays, so their payers are other people's customers too.
+        if (segments is ["sales", "payments", "scan", ..])
+            return false;
         if (segments is ["api", "pricing", ..])
             return segments is ["api", "pricing", "quote" or "last-prices", ..];
         if (AreaOf(path) != "reports")

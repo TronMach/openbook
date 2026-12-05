@@ -8,7 +8,7 @@ What exists to build on: the document inbox (`CapturedDocument`, `DocumentCaptur
 
 | Step | What | Size | Needs |
 |---|---|---|---|
-| K1 | A check as a kind of captured document, read with Claude | M | — |
+| K1 | A check as a kind of captured document, read with Claude (**done** 2026-12-05, `purchases.md` Document inbox) | M | — |
 | K2 | Matching the payer and the invoices | M | K1 |
 | K3 | Record as a customer payment (and a gift for nonprofits) | M | K2 |
 | K4 | A stack of checks: many per upload, many per page, front and back | M–L | K1 |
@@ -19,6 +19,8 @@ What exists to build on: the document inbox (`CapturedDocument`, `DocumentCaptur
 Total: about 15–25 M tokens. K4 and K6 can go alongside K2–K3 (different files).
 
 ## K1 A check as a captured document (M)
+
+Built as planned; the rules are in `purchases.md` (Document inbox) and `sales.md`. Decisions: the hash key is 32 random bytes kept protected by Data Protection (`HashKey`, `ProtectedKey`) rather than derived from the key ring, which rotates and is rekeyed, so hashes stay comparable for K2; when only one of figures and words is read (or the words can't be worked out) that amount is kept with a note, and only a real disagreement leaves it blank; checks are read with Claude only until K6, and keep no text. The check's page offers a typed account number (to correct a misread MICR line), hashed the same way. Left for later steps: the check's page is in the documents area, so someone with only sales can scan from **Scan checks** but not open the check (K3 records it from the sales side); the inbox and check pages show checks to anyone in the documents area, including someone limited to their own customers.
 
 - `DocumentKind.CustomerCheck` (from a customer or donor; not `IsFromVendor`, no lines). What's read: payer name and address as printed, check number, date, amount in figures and in words, memo line, bank name, and the MICR line's routing number and account number.
 - The amount in words is read too, and the two must agree; when they don't, the document says so and the amount stays blank for a person to type (the words win in law, but a misread is likelier).

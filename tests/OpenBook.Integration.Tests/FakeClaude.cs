@@ -28,4 +28,13 @@ public sealed class FakeClaude : IClaudeDocumentReader, OpenBook.Application.Set
         Calls.Add((apiKey, model, kind, fileName));
         return Failure is { } message ? throw new DocumentReadException(message) : Task.FromResult(Answer);
     }
+
+    /// <summary>What a check reads as: the JSON answer Claude would give, put through the real parse.</summary>
+    public string CheckAnswer { get; set; } = "{}";
+
+    public Task<CheckReading> ReadCheckAsync(string apiKey, string model, string fileName, byte[] content, CancellationToken ct)
+    {
+        Calls.Add((apiKey, model, DocumentKind.CustomerCheck, fileName));
+        return Failure is { } message ? throw new DocumentReadException(message) : Task.FromResult(CheckReading.Parse(CheckAnswer));
+    }
 }
