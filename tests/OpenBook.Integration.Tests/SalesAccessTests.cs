@@ -2,10 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using OpenBook.Application;
 using OpenBook.Application.Companies;
+using OpenBook.Application.Pricing;
 using OpenBook.Application.Projects;
 using OpenBook.Application.Sales;
 using OpenBook.Domain.Common;
 using OpenBook.Domain.Companies;
+using OpenBook.Domain.Pricing;
 using OpenBook.Domain.Projects;
 using OpenBook.Domain.Sales;
 
@@ -131,6 +133,26 @@ public sealed class SalesAccessTests : IAsyncLifetime
 
         // Everyone else adds customers as before, with nobody responsible.
         Assert.Null((await Customer("Fir Lodge")).ResponsibleWorkerId);
+    }
+
+    [Fact]
+    public async Task Someone_limited_to_their_own_customers_keeps_the_price_list_the_office_chose()
+    {
+        await Salesperson("pat");
+        await Rep("Pat Jones", "pat");
+        var level = await Run(sp => sp.GetRequiredService<PricingService>().CreateLevelAsync(new PriceLevelDetails("Wholesale", PriceLevelKind.FixedPercent, -10m)));
+
+        // What they add starts at list prices, whatever they asked for.
+        var added = await Run(sp => CustomersAs(sp, "pat").CreateAsync(new CustomerDetails("Gale Goods", PriceLevelId: level.Id)));
+        Assert.Null(added.PriceLevelId);
+
+        // The office chooses the list; saving the customer again keeps it, and they can't hand out lists.
+        await Run(sp => sp.GetRequiredService<CustomerService>().SetPriceLevelAsync(level.Id, [added.Id], []));
+        var kept = await Run(sp => CustomersAs(sp, "pat").UpdateAsync(added.Id, new CustomerDetails("Gale Goods Ltd")));
+        Assert.Equal("Gale Goods Ltd", kept.DisplayName);
+        Assert.Equal(level.Id, kept.PriceLevelId);
+        Assert.Equal("customer.price_level_locked", (await Assert.ThrowsAsync<DomainException>(() =>
+            Run(sp => CustomersAs(sp, "pat").SetPriceLevelAsync(level.Id, [], [added.Id])))).Code);
     }
 
     private static CustomerService CustomersAs(IServiceProvider sp, string username)

@@ -13,7 +13,7 @@ The new idea, and the risk: until now access is per area. This adds access per *
 | S1 | A user is a sales rep; customer scope on the permission set (**done** 2026-12-04, `security.md`) | M | — |
 | S2 | The customer filter everywhere (lists, pickers, documents, search, centers, API) (**done** 2026-12-04, `security.md`) | L | S1 |
 | S3 | Reports and exports under the filter (**done** 2026-12-04, `security.md`) | M–L | S2 |
-| S4 | Prices only from the customer: price lists and other customers' prices hidden | M | S2 |
+| S4 | Prices only from the customer: price lists and other customers' prices hidden (**done** 2026-12-04, `security.md`) | M | S2 |
 | S5 | Cost, margin and vendor prices hidden | M | S1 |
 | S6 | Discount limit and quote approval | M–L | S4 |
 | S7 | Territories (optional) and the guide | S–M | S2 |
@@ -46,7 +46,9 @@ Built as an allow-list rather than filtering every report: the customer reports 
 - Reports from other areas (P&L, balance sheet, bank) aren't in a sales set's areas anyway; the dashboard shows only scoped tiles.
 - Export and the scheduled reports a scoped person sets up run as them.
 
-## S4 Prices only from the customer (M)
+## S4 Prices only from the customer (M) — done 2026-12-04
+
+Built: price lists and price rules closed to a limited person (pages and API, but for quotes and last prices), the price list and discounts reports refused, and their customers' price lists locked (set by the office). Not built: `ShowListPrice` (the item's price is every document's starting price, so hiding it saves little) and prices in the item picker (it shows none today, so nothing leaks). "Last price sold" already shows only their customers' history (S2). Rules in `security.md` (Prices).
 
 - With `Own`, the price lists page, other customers' price lists and the "pricing source" link to them are out of reach; an item page shows its own list price only (or none, a set option `ShowListPrice`).
 - On a quote or order, the line price is the customer's (price list, then level, then item price) as today; the picker shows that price, not the list price, beside each item.

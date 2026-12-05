@@ -341,7 +341,8 @@ public static class AccessRules
     /// Whether someone limited to their own customers (L22) may open the path: everything except what covers the whole
     /// business. Of the reports area they get the hub, saved reports and the reports in <see cref="CustomerScopedReports.Keys"/>
     /// (pages <c>/reports/{key}</c>, API <c>/api/reports/{key}/table|export</c>); of sales tax, which is owed and filed for
-    /// everyone's sales, only the codes, rates and agencies the API offers for entering sales.
+    /// everyone's sales, only the codes, rates and agencies the API offers for entering sales; of pricing (S4), whose price
+    /// lists are other customers' prices, only a quote and the last prices charged, for a customer of theirs.
     /// </summary>
     public static bool OpenToOwnCustomers(PathString path)
     {
@@ -350,6 +351,10 @@ public static class AccessRules
             return false;
         if (segments is ["api", "sales-tax", ..])
             return segments is ["api", "sales-tax", "codes" or "rates" or "agencies", ..];
+        if (segments is ["pricing", ..])
+            return false;
+        if (segments is ["api", "pricing", ..])
+            return segments is ["api", "pricing", "quote" or "last-prices", ..];
         if (AreaOf(path) != "reports")
             return true;
         return segments switch

@@ -120,8 +120,16 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
             .OrderByDescending(c => invoiced.FirstOrDefault(i => i.Id == c.Id)?.Count ?? 0).First();
         await SalespersonAsync(own.Id);
         var others = customers.Where(c => c.Id != own.Id).ToList();
+        // Price lists: theirs, and one only someone else's customer is on, which must never show.
+        var hiddenList = await In(sp => sp.GetRequiredService<OpenBook.Application.Pricing.PricingService>().CreateLevelAsync(
+            new OpenBook.Application.Pricing.PriceLevelDetails("Quartermaine Wholesale", OpenBook.Domain.Pricing.PriceLevelKind.FixedPercent, -20m)));
+        var ownList = await In(sp => sp.GetRequiredService<OpenBook.Application.Pricing.PricingService>().CreateLevelAsync(
+            new OpenBook.Application.Pricing.PriceLevelDetails("Robin's List", OpenBook.Domain.Pricing.PriceLevelKind.FixedPercent, -5m)));
+        await In(sp => sp.GetRequiredService<CustomerService>().SetPriceLevelAsync(hiddenList.Id, [others[0].Id], []));
+        await In(sp => sp.GetRequiredService<CustomerService>().SetPriceLevelAsync(ownList.Id, [own.Id], []));
         Assert.True(others.Count > 3, "The demo company should have several customers.");
-        var hidden = others.Select(c => c.DisplayName).Where(n => n.Length >= 4 && !own.DisplayName.Contains(n, StringComparison.OrdinalIgnoreCase)).ToList();
+        var hidden = others.Select(c => c.DisplayName).Where(n => n.Length >= 4 && !own.DisplayName.Contains(n, StringComparison.OrdinalIgnoreCase))
+            .Append(hiddenList.Name).ToList();
 
         // Each kind of record made out to someone else, which must answer as if it didn't exist.
         var foreign = await In(async sp =>
@@ -246,7 +254,8 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems.Distinct().Take(80)));
 
         // Reports about the whole business are refused, not shown in part; the ones about customers are theirs alone.
-        foreach (var page in new[] { "/reports/profit-and-loss", "/reports/general-ledger", "/reports/trial-balance", "/dashboard", "/reports/builder", "/sales-tax", "/sales-tax/nexus" })
+        foreach (var page in new[] { "/reports/profit-and-loss", "/reports/general-ledger", "/reports/trial-balance", "/dashboard", "/reports/builder", "/sales-tax", "/sales-tax/nexus",
+            "/pricing", $"/pricing/levels/{ownList.Id}" })
         {
             var refused = await rep.GetAsync(page);
             Assert.Equal(HttpStatusCode.Redirect, refused.StatusCode);
@@ -255,7 +264,8 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
                 StringComparison.Ordinal);
         }
 
-        foreach (var path in new[] { "/api/reports/profit-and-loss/table", "/api/reports/kpis", "/api/sales-tax/liability", "/api/sales-tax/exempt-customers" })
+        foreach (var path in new[] { "/api/reports/profit-and-loss/table", "/api/reports/kpis", "/api/sales-tax/liability", "/api/sales-tax/exempt-customers",
+            "/api/pricing/levels", "/api/pricing/rules", $"/api/pricing/levels/{ownList.Id}" })
         {
             var api = await rep.GetAsync(path);
             Assert.Equal(HttpStatusCode.Forbidden, api.StatusCode);
@@ -263,6 +273,14 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
         }
 
         Assert.Equal(HttpStatusCode.OK, (await rep.GetAsync("/api/sales-tax/codes")).StatusCode);
+
+        // Their customer's own list shows on its page, without a way to change it.
+        var customerPage = WebUtility.HtmlDecode(await rep.GetStringAsync($"/customers/{own.Id}"));
+        Assert.Contains("Robin's List", customerPage, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"price-level\"", customerPage, StringComparison.Ordinal);
+        var item = await In(sp => sp.GetRequiredService<OpenBook.Infrastructure.Persistence.OpenBookDbContext>().Items.Select(i => i.Id).FirstAsync());
+        var quote = await rep.GetStringAsync($"/api/pricing/quote?itemId={item}&customerId={own.Id}");
+        Assert.Contains("Robin", quote, StringComparison.Ordinal);
         var hub = WebUtility.HtmlDecode(await rep.GetStringAsync("/reports"));
         Assert.Contains("Sales by customer", hub, StringComparison.Ordinal);
         Assert.DoesNotContain("Profit and loss", hub, StringComparison.Ordinal);

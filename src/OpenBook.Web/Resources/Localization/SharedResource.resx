@@ -1217,6 +1217,9 @@
   <data name="Choosing a customer, item or account" xml:space="preserve">
     <value>Choosing a customer, item or account</value>
   </data>
+  <data name="Chosen by someone who can reach every customer." xml:space="preserve">
+    <value>Chosen by someone who can reach every customer.</value>
+  </data>
   <data name="City" xml:space="preserve">
     <value>City</value>
   </data>
@@ -2723,6 +2726,9 @@
   <data name="List price" xml:space="preserve">
     <value>List price</value>
   </data>
+  <data name="List prices" xml:space="preserve">
+    <value>List prices</value>
+  </data>
   <data name="Lists:" xml:space="preserve">
     <value>Lists:</value>
   </data>
@@ -3943,6 +3949,9 @@
   </data>
   <data name="Price" xml:space="preserve">
     <value>Price</value>
+  </data>
+  <data name="Price level:" xml:space="preserve">
+    <value>Price level:</value>
   </data>
   <data name="Price levels and rules" xml:space="preserve">
     <value>Price levels and rules</value>
