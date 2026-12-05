@@ -58,11 +58,36 @@ Documents waiting to be checked and receipts waiting to be recorded are listed o
 
 Upload a scan or photo of each check a customer or donor sent you under **Sales → Scan checks** (also on the **Receive payment** page), or in the document inbox as **Check from a customer**. Choose several at once if you like (up to 10, one check per file). Checks are read with Claude, so an administrator has to switch on reading with Claude first; until then the check is kept and you type its details.
 
-OpenBook reads the **payer** as printed in the corner and their **address**, the **check number**, the **date**, the **amount** in figures and in words, the **memo** line, the **bank** and the numbers along the bottom (the routing number and the payer's account number). The customer is matched by name; choose the right one if it isn't.
+OpenBook reads the **payer** as printed in the corner and their **address**, the **check number**, the **date**, the **amount** in figures and in words, the **memo** line, the **bank** and the numbers along the bottom (the routing number and the payer's account number). OpenBook then works out who sent it and what it pays (see [Who sent it and what it pays](#who-sent-it-and-what-it-pays)).
 
 - The **amount in words** is checked against the **amount in figures**. If they don't agree, the page says so and the amount is left blank: type it from the check. If only one of them could be read, it's kept with a note to check it.
 - Only the **routing number** and the **last four digits of the payer's account number** are kept. The whole account number is never stored, shown, or sent anywhere: OpenBook keeps a scrambled fingerprint of it, which it can only use to recognise the same account on a later check. If the account was misread, type the whole number under **Payer's account number** and **Save**; again only the last four digits are kept.
 - The **picture of the check stays attached as the record of it**, as it was uploaded, account number and all. Anyone who can open the document inbox can see it, so keep that in mind when deciding who can.
+
+### Who sent it and what it pays
+
+The **Suggested** card on the check's page, and the **Suggested** column of **Sales → Scan checks**, say who OpenBook thinks sent the check and what it pays. Nothing is recorded until you save the payment.
+
+**Who sent it.** OpenBook tries, in this order:
+
+1. **The account it came from.** Once you've confirmed who sent a check from an account, the next check from the same account is theirs, whatever name is printed on it.
+2. **The name** printed on the check, against each customer's name and company name. Capitals, punctuation, middle initials, titles such as "Mrs." and endings such as "Inc." don't matter, and either name on a joint check ("John and Mary Smith", "John Smith or Mary Smith") counts.
+3. **The address** printed on the check, against each customer's billing and shipping address ("St" and "Street" are the same; the ZIP code must agree when both have one).
+
+When exactly one active customer fits, they're chosen for the check. When several do (two customers with the same company name, say), OpenBook lists them all and chooses none: the address is used to tell them apart if it can, and otherwise you **Choose** the right one. Choosing a customer, or saving the check's details with a customer, remembers the account as theirs (the card says which one, by its last four digits), so their next check is recognised by it. One account can be remembered for several customers, such as a parent paying for two children; then their checks list both.
+
+**What it pays.** Once the customer and the amount are known, OpenBook matches the amount to their open invoices, in this order:
+
+1. **One invoice for exactly that amount.** If an early payment discount still open today makes it exact, the discount is taken. If several invoices are for that amount, the one the memo names is suggested, otherwise the oldest, and the card says how many there were.
+2. **The invoice number in the memo** ("Inv #1043"): the invoices named there are paid first, then the rest, oldest first.
+3. **Invoices that add up to exactly the amount**, looking at the oldest invoices first, with early payment discounts where that makes it exact.
+4. **Otherwise the oldest invoices first**, as **Receive payment** spreads an amount, with anything left over as a credit for the customer.
+
+Someone who sees only their own customers is only ever offered their own customers and invoices.
+
+For nonprofits, see [Checks from donors](23-nonprofits.md#checks-from-donors).
+
+### Recording it
 
 To record it, **Receive the payment** opens **Receive payment** for the customer: enter the check number as the reference and **Check** as the method, leave it in **Undeposited Funds**, and **Dismiss** the check here once it's saved. **Sales → Scan checks** lists the checks waiting. Take the checks to the bank as usual: OpenBook doesn't send pictures of checks to a bank.
 

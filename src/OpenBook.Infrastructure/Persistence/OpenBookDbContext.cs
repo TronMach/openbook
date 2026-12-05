@@ -141,6 +141,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<OpenBook.Domain.Documents.DocumentItemCode> DocumentItemCodes => Set<OpenBook.Domain.Documents.DocumentItemCode>();
     public DbSet<OpenBook.Domain.Documents.DocumentReadingSettings> DocumentReadingSettings => Set<OpenBook.Domain.Documents.DocumentReadingSettings>();
     public DbSet<OpenBook.Domain.Common.HashKey> HashKeys => Set<OpenBook.Domain.Common.HashKey>();
+    public DbSet<OpenBook.Domain.Documents.CheckPayerLink> CheckPayerLinks => Set<OpenBook.Domain.Documents.CheckPayerLink>();
     public DbSet<OpenBook.Domain.CustomFields.CustomField> CustomFields => Set<OpenBook.Domain.CustomFields.CustomField>();
     public DbSet<FormDesign> FormDesigns => Set<FormDesign>();
     public DbSet<FormFont> FormFonts => Set<FormFont>();
@@ -1237,6 +1238,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
         modelBuilder.Entity<DocumentLink>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
         modelBuilder.Entity<SavedCard>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
         modelBuilder.Entity<CardCharge>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<OpenBook.Domain.Documents.CheckPayerLink>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
     }
 
     private static void ConfigureAssets(ModelBuilder modelBuilder)
@@ -3068,6 +3070,20 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(c => c.Code).HasMaxLength(50);
             b.HasIndex(c => new { c.PartyId, c.Code }).IsUnique();
             b.HasOne<Item>().WithMany().HasForeignKey(c => c.ItemId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // A payer's account confirmed as a customer's (L21 K2): one row per account and customer.
+        modelBuilder.Entity<OpenBook.Domain.Documents.CheckPayerLink>(b =>
+        {
+            b.ToTable("CheckPayerLinks");
+            b.HasKey(l => l.Id);
+            b.Property(l => l.Id).ValueGeneratedNever();
+            b.Property(l => l.AccountHash).HasMaxLength(64);
+            b.Property(l => l.AccountLast4).HasMaxLength(4);
+            b.Property(l => l.ConfirmedBy).HasMaxLength(200);
+            b.HasIndex(l => new { l.AccountHash, l.CustomerId }).IsUnique();
+            b.HasIndex(l => l.CustomerId);
+            b.HasOne<Customer>().WithMany().HasForeignKey(l => l.CustomerId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<OpenBook.Domain.Common.HashKey>(b =>

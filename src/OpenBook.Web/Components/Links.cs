@@ -183,6 +183,7 @@ public static class Links
         "commission_run" => $"/sales/commissions?run={id}#run",
         "commission_rate" or "commission_settings" => "/sales/commissions/settings",
         "form_font" => "/settings/forms",
+        "check_payer_link" => "/sales/payments/scan",
         _ => null,
     };
 

@@ -9,7 +9,7 @@ What exists to build on: the document inbox (`CapturedDocument`, `DocumentCaptur
 | Step | What | Size | Needs |
 |---|---|---|---|
 | K1 | A check as a kind of captured document, read with Claude (**done** 2026-12-05, `purchases.md` Document inbox) | M | — |
-| K2 | Matching the payer and the invoices | M | K1 |
+| K2 | Matching the payer and the invoices (**done** 2026-12-05, `purchases.md` Document inbox, `sales.md` Scanned checks) | M | K1 |
 | K3 | Record as a customer payment (and a gift for nonprofits) | M | K2 |
 | K4 | A stack of checks: many per upload, many per page, front and back | M–L | K1 |
 | K5 | Deposit the scanned checks, with a deposit slip | S–M | K3 |
@@ -29,6 +29,8 @@ Built as planned; the rules are in `purchases.md` (Document inbox) and `sales.md
 - Upload on `/documents` (kind "Check from a customer") and **Sales → Receive payment → Scan checks**. Guide: `16-document-inbox.md` and `04-sales.md`.
 
 ## K2 Matching (M)
+
+Built as planned; the rules are in `purchases.md` (Document inbox: payer rules, `CheckPayerLink`, suggestions), `sales.md` (Scanned checks: invoice rules) and `nonprofit.md` (gifts and pledges). Decisions: one account may be linked to several customers (unique account + customer), and a link is made only by a person's save (choosing a suggested payer, or saving the check's fields with a customer), never by a reading's own guess; when a rule finds several customers the later rules narrow them only if they leave some, so a shared company name is told apart by the address, and a tie that remains is shown, not chosen; "oldest" is the payment page's order (oldest due first); of several invoices for the amount the memo's or else the oldest is suggested and the page says how many there were; early payment discounts are worked out for today, the date K3 receives the payment on; in the nonprofit edition a check is a gift unless it pays the donor's invoices exactly. Suggestions are worked out when the page is drawn (only the payer chosen on reading is stored), so they always follow what's open and what the viewer reaches. The links are deleted when a customer is erased and moved when merged. The check's page and Scan checks show them; **Record the gift** links to the gift form for the donor and pledge.
 
 - Payer → customer, in order: the same account hash seen on an earlier check (`CheckPayerLink`, saved when a person confirms a match), the customer's name or company name, then the address. Shown as a suggestion; never chosen silently when two fit.
 - Amount → open invoices: one invoice of that amount; an invoice number in the memo line; invoices that add up exactly (small search, oldest first, capped); otherwise oldest first, with what's left as customer credit. Early payment discounts that make it exact are offered, as on the payment page.

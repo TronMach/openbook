@@ -3,6 +3,7 @@
 @using OpenBook.Domain.Documents
 @inject DocumentCaptureService DocumentService
 @inject CustomerService CustomerService
+@inject CheckMatchService CheckMatches
 
 <PageTitle>@L["Scan checks"] · OpenBook</PageTitle>
 
@@ -58,7 +59,7 @@
     {
         <div class="table-wrap">
             <table class="data">
-                <thead><tr><th>@L["Uploaded"]</th><th>@L["From"]</th><th>@L["Check number"]</th><th>@L["Date"]</th><th class="num">@L["Amount"]</th></tr></thead>
+                <thead><tr><th>@L["Uploaded"]</th><th>@L["From"]</th><th>@L["Check number"]</th><th>@L["Date"]</th><th class="num">@L["Amount"]</th><th>@L["Suggested"]</th></tr></thead>
                 <tbody>
                     @foreach (var c in _checks)
                     {
@@ -68,6 +69,7 @@
                             <td>@c.Number</td>
                             <td>@(c.Date is { } date ? Labels.Date(date) : "")</td>
                             <td class="num">@(c.Total is { } t ? Labels.Amount(t) : c.CheckAmountsDisagree() ? L["To type"] : "")</td>
+                            <td>@(_suggestions.TryGetValue(c.Id, out var s) ? Suggested(c, s) : "")</td>
                         </tr>
                     }
                 </tbody>
@@ -80,6 +82,7 @@
     private List<CapturedDocument> _checks = [];
     private Dictionary<Guid, string> _names = [];
     private DocumentReadingSettings _settings = default!;
+    private IReadOnlyDictionary<Guid, CheckSuggestion> _suggestions = new Dictionary<Guid, CheckSuggestion>();
 
     [SupplyParameterFromQuery] private string? Error { get; set; }
     [SupplyParameterFromQuery] private int? Uploaded { get; set; }
@@ -92,6 +95,27 @@
             .OrderBy(d => d.CreatedAt).ToList();
         foreach (var c in await CustomerService.ListRecordsAsync())
             _names[c.Customer.Id] = c.Customer.DisplayName;
+        _suggestions = await CheckMatches.SuggestAsync(_checks);
+    }
+
+    /// <summary>The suggestion in a few words (L21 K2): a tie or no match, the gift and its pledge, or the invoices and any credit.</summary>
+    private string Suggested(CapturedDocument check, CheckSuggestion s)
+    {
+        if (s.CustomerId is null)
+            return s.Payer.Tied ? L["{0} customers fit: choose one", s.Payer.Customers.Count] : L["No customer matches"];
+        var who = check.CustomerId is null && s.CustomerName is { } name ? L["{0}?", name] + " " : "";
+        if (s.Gift)
+            return who + (s.Pledge is { } p ? L["Gift, paying pledge {0}", p.Number] : L["Gift"]);
+        if (s.Invoices is not { } match)
+            return who + L["Amount to type"];
+        var paid = match.Applications.Count switch
+        {
+            0 => "",
+            1 => L["Invoice {0}", match.Applications[0].Number].Value,
+            _ => L["Invoices {0}", string.Join(", ", match.Applications.Select(a => a.Number))].Value,
+        };
+        var credit = match.Credit > 0m ? L["{0} credit", Labels.Amount(match.Credit)].Value : "";
+        return who + string.Join(" + ", new[] { paid, credit }.Where(x => x.Length > 0)) + (match.Exact || match.Rule == InvoiceRule.None ? "" : " " + L["(oldest first)"]);
     }
 
     private string? From(CapturedDocument d) => d.CustomerId is { } id && _names.TryGetValue(id, out var name) ? name : d.Party;

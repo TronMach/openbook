@@ -37,7 +37,7 @@ A customer's own page has a **Sales territory** card for the same choice. A sub-
 
 ### Merging duplicates
 
-When the same customer was entered twice, open the one to get rid of and use **Merge into another customer…** at the bottom of its page: choose the customer to keep, tick the box to confirm, and **Merge**. Everything the duplicate had (invoices, payments, estimates, orders, credits, time, notes, files and custom field values) moves to the one kept, and the duplicate is made inactive with "(merged)" after its name. If the one kept has no sales territory (of its own or its parent's), it takes the duplicate's. Amounts and accounts already posted don't change, and the audit log records the merge. It needs the accountant role and can't be undone.
+When the same customer was entered twice, open the one to get rid of and use **Merge into another customer…** at the bottom of its page: choose the customer to keep, tick the box to confirm, and **Merge**. Everything the duplicate had (invoices, payments, estimates, orders, credits, time, notes, files and custom field values) moves to the one kept, and the duplicate is made inactive with "(merged)" after its name. If the one kept has no sales territory (of its own or its parent's), it takes the duplicate's. Bank accounts remembered from their scanned checks move to the one kept too. Amounts and accounts already posted don't change, and the audit log records the merge. It needs the accountant role and can't be undone.
 
 A customer with sub-customers can't be merged until they're moved; two customers that each have something only one may have (each a project, say) can't be merged either. Vendors merge the same way from the vendor's page (bills, payments, expenses, purchase orders, and items that name it as their preferred vendor), and services and non-inventory products from the item's page (two items of the same type; inventory products, bundles and assemblies keep their own stock histories and can't be merged).
 
@@ -167,7 +167,7 @@ When a customer pays an invoice, record it with **Receive payment**: on the invo
    - A **bank account** if the money went straight in, such as a bank transfer.
 5. **Save payment**.
 
-A pile of checks in the mail? **Sales → Scan checks** (or **Scan checks** on the **Receive payment** page) reads a scan or photo of each one: the payer, check number, date, amount (checked against the amount in words), memo and bank. The picture of the check is kept as the record of it; of the payer's account number only the last four digits are kept. See [Checks from customers](16-document-inbox.md#checks-from-customers).
+A pile of checks in the mail? **Sales → Scan checks** (or **Scan checks** on the **Receive payment** page) reads a scan or photo of each one: the payer, check number, date, amount (checked against the amount in words), memo and bank. The picture of the check is kept as the record of it; of the payer's account number only the last four digits are kept. OpenBook suggests who sent each check (by the account it came from, the name, then the address) and which open invoices it pays. See [Checks from customers](16-document-inbox.md#checks-from-customers).
 
 If the amount is more than the invoices you apply it to, the rest stays with the customer as a **credit**, which you can apply to a later invoice (**Apply credit** on the invoice) or refund.
 

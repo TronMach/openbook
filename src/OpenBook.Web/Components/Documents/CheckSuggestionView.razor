@@ -1,0 +1,130 @@
+@using OpenBook.Application.Documents
+@using OpenBook.Domain.Documents
+
+@* What OpenBook suggests for a scanned check (L21 K2): who sent it, why, and what its amount pays. Each payer that fits
+   but isn't the check's customer yet gets a button choosing them; nothing is recorded here. *@
+<h3>@L["From"]</h3>
+@if (Suggestion.Payer.Customers.Count == 0)
+{
+    <p>@(Document.Party is { } printed ? L["No customer matches {0} by name, address or an earlier check. Choose them on the form if they're on the list.", printed] : L["No payer was read, so no customer could be matched. Choose them on the form."])</p>
+}
+else
+{
+    <p>
+        @(Suggestion.Payer.Rule switch
+        {
+            PayerRule.SameAccount => Suggestion.Payer.Tied ? L["Checks from this account were confirmed for several customers:"] : L["Checks from this account were confirmed for this customer before."],
+            PayerRule.Name => Suggestion.Payer.Tied ? L["Several customers have the name on the check:"] : L["The name on the check is this customer's."],
+            _ => Suggestion.Payer.Tied ? L["Several customers have the address on the check:"] : L["The address on the check is this customer's."],
+        })
+        @if (Suggestion.Payer.Narrowed)
+        {
+            @(" ")@L["Others share the name; the address told them apart."]
+        }
+    </p>
+    @if (Suggestion.Payer.Tied)
+    {
+        <p class="muted">@L["OpenBook doesn't choose between them. Choose the one who sent it."]</p>
+    }
+    <ul>
+        @foreach (var c in Suggestion.Payer.Customers)
+        {
+            <li>
+                <a href="/customers/@c.Id">@c.Name</a>
+                @if (c.Id == Document.CustomerId)
+                {
+                    <span class="badge">@L["Chosen"]</span>
+                    @if (Document.PayerAccountHash is not null && Suggestion.Payer.Rule != PayerRule.SameAccount)
+                    {
+                        <PostForm Action="@($"/documents/{Document.Id}/check/payer")" data-enhance="false" style="display:inline">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="customerId" value="@c.Id" />
+                            <button type="submit" class="secondary" aria-label="@L["Confirm and remember the account for {0}", c.Name]">@L["Confirm and remember the account"]</button>
+                        </PostForm>
+                    }
+                }
+                else
+                {
+                    <PostForm Action="@($"/documents/{Document.Id}/check/payer")" data-enhance="false" style="display:inline">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="customerId" value="@c.Id" />
+                        <button type="submit" class="secondary" aria-label="@L["Choose {0}", c.Name]">@L["Choose"]</button>
+                    </PostForm>
+                }
+            </li>
+        }
+    </ul>
+    @if (Document.PayerAccountHash is not null && Suggestion.Payer.Rule != PayerRule.SameAccount)
+    {
+        <p class="hint">@L["Choosing the customer remembers the account ending {0} as theirs, so their next check is matched by it.", Document.PayerAccountLast4 ?? "····"]</p>
+    }
+}
+
+@if (Suggestion.CustomerId is { } customerId)
+{
+    <h3>@(Suggestion.Gift ? L["The gift"] : L["What it pays"])</h3>
+    @if (Document.Total is not { } amount || amount <= 0m)
+    {
+        <p>@L["Type the check's amount above to see what it pays."]</p>
+    }
+    else if (Suggestion.Gift)
+    {
+        <p>@L["A gift of {0} from {1}.", Labels.Amount(amount), Suggestion.CustomerName ?? ""]</p>
+        @if (Suggestion.Pledge is { } pledge)
+        {
+            <p>@L["It pays pledge {0} of {1}, which has {2} left.", pledge.Number, Labels.Date(pledge.Date), Labels.Amount(pledge.Balance)] <a href="/nonprofit/pledges/@pledge.Id">@L["See the pledge"]</a></p>
+        }
+        else
+        {
+            <p class="muted">@L["No open pledge of theirs fits it."]</p>
+        }
+        @if (Suggestion.Invoices is { Applications.Count: > 0 })
+        {
+            <p class="muted">@L["They also have open invoices; receive a payment instead if the check is for those."]</p>
+        }
+    }
+    else if (Suggestion.Invoices is { } match)
+    {
+        <p>
+            @(match.Rule switch
+            {
+                InvoiceRule.ExactAmount => match.SameAmount > 1 ? L["{0} open invoices are for exactly this amount; the oldest is suggested.", match.SameAmount] : L["One open invoice is for exactly this amount."],
+                InvoiceRule.MemoNumber => L["The memo names the invoice it pays."],
+                InvoiceRule.AddsUp => L["These open invoices add up to exactly this amount."],
+                InvoiceRule.OldestFirst => L["No invoices add up to exactly this amount, so it goes to the oldest first."],
+                _ => L["{0} has no open invoices.", Suggestion.CustomerName ?? ""],
+            })
+        </p>
+        @if (match.Applications.Count > 0)
+        {
+            <div class="table-wrap">
+                <table class="data">
+                    <thead><tr><th>@L["Invoice"]</th><th class="num">@L["Payment"]</th><th class="num">@L["Discount"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in match.Applications)
+                        {
+                            <tr>
+                                <td><a href="/sales/invoices/@a.InvoiceId">@a.Number</a></td>
+                                <td class="num">@Labels.Amount(a.Amount)</td>
+                                <td class="num">@(a.Discount > 0m ? Labels.Amount(a.Discount) : "")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @if (match.Credit > 0m)
+        {
+            <p>@L["{0} is left over as a credit for the customer.", Labels.Amount(match.Credit)]</p>
+        }
+        @if (match.Discount > 0m)
+        {
+            <p class="hint">@L["Early payment discounts are worked out for a payment received today, {0}.", Labels.Date(Suggestion.ReceivedOn)]</p>
+        }
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public CheckSuggestion Suggestion { get; set; } = default!;
+    [Parameter, EditorRequired] public CapturedDocument Document { get; set; } = default!;
+}

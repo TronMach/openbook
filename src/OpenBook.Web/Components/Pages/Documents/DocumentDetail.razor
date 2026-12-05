@@ -9,6 +9,7 @@
 @inject ItemService ItemService
 @inject PurchaseOrderService Orders
 @inject AccountService AccountService
+@inject CheckMatchService CheckMatches
 
 <PageTitle>Document · OpenBook</PageTitle>
 
@@ -40,6 +41,10 @@
     @if (Done is "saved")
     {
         <div class="alert notice" role="status">Saved.</div>
+    }
+    else if (Done is "payer")
+    {
+        <div class="alert notice" role="status">@L["The customer is chosen."]</div>
     }
     else if (Done is "read")
     {
@@ -218,12 +223,32 @@
             }
         </div>
 
-        <div class="card" id="make">
-            <h2>@L["Record the payment"]</h2>
-            <p class="muted">@L["Receive the payment with the check's number as the reference and Check as the method, so it waits in Undeposited Funds for the deposit. Then dismiss this check here."]</p>
-            <div class="actions">
-                <ActionLink Class="button" Href="@(_document.CustomerId is { } payer ? $"/sales/payments/new?customer={payer}" : "/sales/payments/new")">@L["Receive the payment"]</ActionLink>
+        @if (_suggestion is { } suggestion)
+        {
+            <div class="card" id="suggested">
+                <h2>@L["Suggested"]</h2>
+                <OpenBook.Web.Components.Documents.CheckSuggestionView Suggestion="suggestion" Document="_document" />
             </div>
+        }
+
+        <div class="card" id="make">
+            @if (_suggestion is { Gift: true, CustomerId: { } donor } gift)
+            {
+                <h2>@L["Record the gift"]</h2>
+                <p class="muted">@L["Record the gift with the check's number as the reference and Check as the method, so it waits in Undeposited Funds for the deposit. Then dismiss this check here."]</p>
+                <div class="actions">
+                    <ActionLink Class="button" Href="@($"/nonprofit/gifts/new?donor={donor}" + (gift.Pledge is { } p ? $"&pledge={p.Id}" : ""))">@L["Record the gift"]</ActionLink>
+                    <ActionLink Class="button secondary" Href="@($"/sales/payments/new?customer={donor}")">@L["Receive a payment instead"]</ActionLink>
+                </div>
+            }
+            else
+            {
+                <h2>@L["Record the payment"]</h2>
+                <p class="muted">@L["Receive the payment with the check's number as the reference and Check as the method, so it waits in Undeposited Funds for the deposit. Then dismiss this check here."]</p>
+                <div class="actions">
+                    <ActionLink Class="button" Href="@((_suggestion?.CustomerId ?? _document.CustomerId) is { } payer ? $"/sales/payments/new?customer={payer}" : "/sales/payments/new")">@L["Receive the payment"]</ActionLink>
+                </div>
+            }
         </div>
     }
     else if (_document.Status == CapturedDocumentStatus.New)
@@ -485,6 +510,7 @@
 @code {
     private CapturedDocument? _document;
     private DocumentDuplicates? _duplicates;
+    private CheckSuggestion? _suggestion;
     private CapturedDocument? _next;
     private OpenBook.Domain.Attachments.Attachment? _file;
     private DocumentReadingSettings _settings = default!;
@@ -523,6 +549,8 @@
         _file = files.Count > 0 ? files[0] : null;
         _fromVendor = DocumentKinds.IsFromVendor(_document.Kind);
         _check = _document.Kind == DocumentKind.CustomerCheck;
+        if (_check && _document.Status == CapturedDocumentStatus.New)
+            _suggestion = await CheckMatches.SuggestAsync(_document.Id);
         _prices = DocumentKinds.HasPrices(_document.Kind);
         _rows = _document.Lines.Count + 5;
         _linesTotal = _document.Lines.Any(l => l.Amount is not null) ? _document.Lines.Sum(l => l.Amount ?? 0m) : null;

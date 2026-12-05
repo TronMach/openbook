@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -142,5 +143,55 @@ public sealed partial class CheckScanWebTests : IAsyncLifetime
         var uploaded = await UploadAsync(clerk, await scan.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.Redirect, uploaded.StatusCode);
         Assert.Equal(1, await In(sp => sp.GetRequiredService<OpenBookDbContext>().CapturedDocuments.CountAsync(d => d.Kind == DocumentKind.CustomerCheck)));
+    }
+
+    [Fact]
+    public async Task The_checks_page_and_the_scan_list_show_who_sent_it_and_what_it_pays()
+    {
+        var income = await In(sp => sp.GetRequiredService<OpenBook.Application.Accounts.AccountService>().CreateAsync(
+            new OpenBook.Application.Accounts.CreateAccountCommand("Service Revenue", OpenBook.Domain.Accounts.AccountType.Income, "4000")));
+        var item = await In(sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemDetails("Service", ItemType.Service, income.Id, 1m)));
+        var invoice = await In(sp => sp.GetRequiredService<InvoiceService>().CreateAsync(new CreateInvoiceCommand(_customerId, new DateOnly(2026, 11, 2),
+            [new SalesLineDraft(item.Id, "Work", 1m, 125.50m)])));
+        var other = (await In(sp => sp.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails("Bea Lopez")))).Id;
+
+        var owner = await SignInAsync("owner");
+        var uploaded = await UploadAsync(owner, await owner.GetStringAsync("/sales/payments/scan"));
+        var at = uploaded.Headers.Location!.OriginalString;
+        var page = await owner.GetStringAsync(at);
+        Assert.Contains("No payer was read", page, StringComparison.Ordinal);
+
+        // The fields typed as read: the name and amount find Ana and her invoice.
+        await owner.PostAsync($"{at}/check", new FormUrlEncodedContent(
+        [
+            new("__RequestVerificationToken", TokenOf(page)), new("party", "Ana Lopez"), new("number", "1042"), new("total", "125.50"),
+            new("routingNumber", "021000021"), new("accountNumber", Account),
+        ]));
+        page = await owner.GetStringAsync(at);
+        Assert.Contains("The name on the check is this customer", page, StringComparison.Ordinal);
+        Assert.Contains("One open invoice is for exactly this amount.", page, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/sales/invoices/{invoice.Id}\"", page, StringComparison.Ordinal);
+        Assert.Contains("remembers the account ending 1012", page, StringComparison.Ordinal);
+        Assert.Contains($"Invoice {invoice.Number}", await owner.GetStringAsync("/sales/payments/scan"), StringComparison.Ordinal);
+
+        // Choosing a customer from the suggestion makes it the check's and remembers the account.
+        var chosen = await owner.PostAsync($"{at}/check/payer", new FormUrlEncodedContent(
+            [new("__RequestVerificationToken", TokenOf(page)), new("customerId", other.ToString())]));
+        Assert.Equal($"{at}?done=payer", chosen.Headers.Location?.OriginalString);
+        Assert.Equal(other, (await In(sp => sp.GetRequiredService<OpenBookDbContext>().CapturedDocuments.AsNoTracking().SingleAsync())).CustomerId);
+        Assert.Equal(other, (await In(sp => sp.GetRequiredService<OpenBookDbContext>().CheckPayerLinks.AsNoTracking().SingleAsync())).CustomerId);
+
+        // The API gives the suggestion too: Bea now by the account remembered, with nothing open.
+        var ownerId = await In(sp => sp.GetRequiredService<OpenBookDbContext>().Users.Where(u => u.Username == "owner").Select(u => u.Id).SingleAsync());
+        var key = await In(sp => sp.GetRequiredService<ApiKeyService>().CreateAsync(ownerId, "checks"));
+        var api = _app.CreateClient();
+        api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key.Token);
+        var json = await api.GetStringAsync($"/api{at}/check/suggestion");
+        Assert.Contains("\"payerRule\":\"sameAccount\"", json, StringComparison.Ordinal);
+        Assert.Contains($"\"customerId\":\"{other}\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"invoiceRule\":\"none\"", json, StringComparison.Ordinal);
+        Assert.DoesNotContain(Account, json, StringComparison.Ordinal);
+        var put = await api.PutAsJsonAsync($"/api{at}/check/payer", new { customerId = _customerId });
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
     }
 }

@@ -89,6 +89,10 @@ Gifts cleared this way don't wait to be deposited, and can't be voided until the
 
 A recurring gift is recorded on its date whether or not the money came: OpenBook can't see the donor's card or bank. Check each one against the bank (reconciling does this), and void any that didn't arrive, or the books and the donor's statement will show money you never received.
 
+### Checks from donors
+
+Checks donors send can be scanned like any other check from a customer ([Checks from customers](16-document-inbox.md#checks-from-customers)): OpenBook works out who sent it the same way. In the Nonprofit edition it then suggests a **gift** instead of a payment, unless the check pays the donor's open invoices exactly (an event fee, say). If the donor has an open pledge it fits, it names it: a pledge with exactly that much left, else one with exactly that much due by now, else the oldest pledge with enough left. **Record the gift** opens **Record a gift** for the donor, with the pledge chosen; **Receive a payment instead** is there when the check is for something else.
+
 ## Thanking donors
 
 **Nonprofit → Thank donors**:

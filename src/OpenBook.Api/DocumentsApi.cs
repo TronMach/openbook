@@ -44,6 +44,11 @@ public static class DocumentsApi
         documents.MapPut("/{id:guid}", async (Guid id, DocumentReview r, DocumentCaptureService s, CancellationToken ct) => await s.ReviewAsync(id, r, ct));
         // A check's own fields (L21 K1), with the payer's account number when it's typed to correct the one read (only its last four digits and a keyed hash are kept).
         documents.MapPut("/{id:guid}/check", async (Guid id, CheckReviewCommand r, DocumentCaptureService s, CancellationToken ct) => await s.ReviewCheckAsync(id, r, ct));
+        // Who sent a check and what it pays (L21 K2): suggestions only, among the customers the caller reaches.
+        documents.MapGet("/{id:guid}/check/suggestion", async (Guid id, CheckMatchService s, CancellationToken ct) =>
+            await s.SuggestAsync(id, ct) is { } suggestion ? Results.Ok(CheckSuggestionResponse.From(suggestion)) : Results.NotFound());
+        // Confirms the check's customer; its account, when read, is remembered as theirs for the next check.
+        documents.MapPut("/{id:guid}/check/payer", async (Guid id, ConfirmPayerRequest r, DocumentCaptureService s, CancellationToken ct) => await s.ConfirmPayerAsync(id, r.CustomerId, ct));
         documents.MapPost("/{id:guid}/read", async (Guid id, ReadDocumentRequest r, DocumentCaptureService s, CancellationToken ct) => await s.ReadAgainAsync(id, r.UseClaude, ct));
         documents.MapPost("/{id:guid}/dismiss", async (Guid id, DocumentCaptureService s, CancellationToken ct) => await s.DismissAsync(id, ct));
         documents.MapPost("/{id:guid}/restore", async (Guid id, DocumentCaptureService s, CancellationToken ct) => await s.RestoreAsync(id, ct));
@@ -77,4 +82,29 @@ public static class DocumentsApi
         api.MapPost("/settings/bills-mailbox/check", async (BillsMailboxService s, CancellationToken ct) => await s.CheckAsync(ct));
         return api;
     }
+}
+
+public sealed record ConfirmPayerRequest(Guid CustomerId);
+
+/// <summary>A suggested payer: the customer's id and name.</summary>
+public sealed record SuggestedPayerResponse(Guid Id, string Name);
+
+/// <summary>Part of the check's amount suggested for an invoice.</summary>
+public sealed record SuggestedApplicationResponse(Guid InvoiceId, string Number, decimal Amount, decimal Discount);
+
+/// <summary>
+/// What OpenBook suggests for a scanned check (L21 K2). <c>payerRule</c>: none, sameAccount, name or address;
+/// <c>invoiceRule</c>: none, exactAmount, memoNumber, addsUp or oldestFirst; <c>gift</c> in the nonprofit edition.
+/// </summary>
+public sealed record CheckSuggestionResponse(
+    string PayerRule, IReadOnlyList<SuggestedPayerResponse> Payers, bool Tied, Guid? CustomerId, string? CustomerName, string? InvoiceRule,
+    IReadOnlyList<SuggestedApplicationResponse> Applications, decimal Credit, bool Gift, Guid? PledgeId, int? PledgeNumber, DateOnly ReceivedOn)
+{
+    public static CheckSuggestionResponse From(CheckSuggestion s) => new(
+        Camel(s.Payer.Rule.ToString()), [.. s.Payer.Customers.Select(c => new SuggestedPayerResponse(c.Id, c.Name))], s.Payer.Tied, s.CustomerId, s.CustomerName,
+        s.Invoices is { } i ? Camel(i.Rule.ToString()) : null,
+        s.Invoices is { } m ? [.. m.Applications.Select(a => new SuggestedApplicationResponse(a.InvoiceId, a.Number, a.Amount, a.Discount))] : [],
+        s.Invoices?.Credit ?? 0m, s.Gift, s.Pledge?.Id, s.Pledge?.Number, s.ReceivedOn);
+
+    private static string Camel(string name) => char.ToLowerInvariant(name[0]) + name[1..];
 }

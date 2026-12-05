@@ -48,6 +48,11 @@ internal sealed class EfDocumentStore(OpenBookDbContext db) : IDocumentStore
     public async Task<string?> GetHashKeyAsync(string purpose, CancellationToken ct) =>
         await db.HashKeys.AsNoTracking().Where(k => k.Purpose == purpose).Select(k => k.ProtectedKey).SingleOrDefaultAsync(ct);
 
+    public async Task<IReadOnlyList<Domain.Documents.CheckPayerLink>> ListPayerLinksAsync(string accountHash, CancellationToken ct) =>
+        await db.CheckPayerLinks.Where(l => l.AccountHash == accountHash).ToListAsync(ct);
+
+    public void Add(Domain.Documents.CheckPayerLink link) => db.CheckPayerLinks.Add(link);
+
     public async Task<bool> TryAddHashKeyAsync(Domain.Common.HashKey key, AuditRecord audit, CancellationToken ct)
     {
         var added = db.HashKeys.Add(key);

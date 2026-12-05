@@ -40,6 +40,14 @@ public static class DocumentEndpoints
                 return "done=saved";
             })).RequireAuthorization();
 
+        // Field: customerId, one of the suggested payers (L21 K2): it becomes the check's customer and its account is remembered as theirs.
+        app.MapPost("/documents/{id:guid}/check/payer", async (Guid id, IFormCollection form, DocumentCaptureService documents, CancellationToken ct) =>
+            await Back($"/documents/{id}", async () =>
+            {
+                await documents.ConfirmPayerAsync(id, Id(form["customerId"]) ?? throw new DomainException("check.customer_required", "Choose the customer."), ct);
+                return "done=payer";
+            })).RequireAuthorization();
+
         // Fields: party, partyId, number, date, dueDate, orderReference, purchaseOrderId, subtotal, tax, shipping, total, rows,
         // and per row i: desc:i, sku:i, qty:i, price:i, amount:i, item:i.
         app.MapPost("/documents/{id:guid}/review", async (Guid id, IFormCollection form, DocumentCaptureService documents, CancellationToken ct) =>

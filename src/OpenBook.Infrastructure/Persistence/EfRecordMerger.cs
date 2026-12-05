@@ -38,6 +38,8 @@ internal sealed class EfRecordMerger(OpenBookDbContext db) : IRecordMerger
         // A donor is in one household: the merged one's membership goes when the kept one has one (C622).
         ("HouseholdMembers", "DonorId", []),
         ("SoftCredits", "DonorId", ["DonationId"]),
+        // A payer account confirmed for both (L21 K2): one link is enough.
+        ("CheckPayerLinks", "CustomerId", ["AccountHash"]),
     ];
 
     public async Task<int> MoveReferencesAsync(MergeKind kind, Guid mergeId, Guid keepId, CancellationToken ct)

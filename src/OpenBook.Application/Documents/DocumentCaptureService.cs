@@ -66,6 +66,11 @@ public interface IDocumentStore
 
     /// <summary>Saves a new hash key with its audit record (nothing else may be waiting to save); false when another save made one first.</summary>
     Task<bool> TryAddHashKeyAsync(HashKey key, AuditRecord audit, CancellationToken ct);
+
+    /// <summary>Tracked; the customers a payer's account was confirmed for (L21 K2), as far as the customer filter reaches.</summary>
+    Task<IReadOnlyList<CheckPayerLink>> ListPayerLinksAsync(string accountHash, CancellationToken ct);
+
+    void Add(CheckPayerLink link);
 }
 
 /// <summary>Reads a document with Claude (Anthropic's API). Implemented in Infrastructure.</summary>
@@ -300,9 +305,50 @@ public sealed class DocumentCaptureService(
 
         var before = Snapshot(document);
         document.ReviewCheck(review, account);
+        await LinkPayerAsync(document, ct);
         store.Add(Audit(AuditAction.Updated, document, before));
         await store.SaveChangesAsync(ct);
         return document;
+    }
+
+    /// <summary>
+    /// A person confirms who sent a check (L21 K2: one of the suggested customers, or any they reach): it becomes the
+    /// check's customer, and the payer's account, when it was read, is remembered as theirs for the next check.
+    /// </summary>
+    public async Task<CapturedDocument> ConfirmPayerAsync(Guid id, Guid customerId, CancellationToken ct = default)
+    {
+        var document = await store.GetDocumentAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        if (document.Kind != DocumentKind.CustomerCheck)
+            throw new DomainException("document.wrong_kind", "This document isn't a check.");
+        var customer = await sales.GetCustomerAsync(customerId, ct) ?? throw new EntityNotFoundException("customer", customerId);
+        if (!customer.IsActive)
+            throw new DomainException("customer.inactive", "This customer is inactive.");
+        var before = Snapshot(document);
+        document.ReviewCheck(new CheckReview(document.Party, customer.Id, document.Number, document.Date, document.Total, document.PayerAddress, document.AmountInWords,
+            document.Memo, document.BankName, document.RoutingNumber));
+        await LinkPayerAsync(document, ct);
+        store.Add(Audit(AuditAction.Updated, document, before));
+        await store.SaveChangesAsync(ct);
+        return document;
+    }
+
+    /// <summary>Audit entity type for a payer's account confirmed as a customer's (<see cref="CheckPayerLink"/>): the customer and the last four digits, never the hash.</summary>
+    public const string PayerLinkEntity = "check_payer_link";
+
+    /// <summary>
+    /// Remembers the check's account as its customer's (<see cref="CheckPayerLink"/>), when the account was read and
+    /// they aren't linked yet. Called from a person's save only, so a reading's own guess never teaches anything.
+    /// </summary>
+    private async Task LinkPayerAsync(CapturedDocument document, CancellationToken ct)
+    {
+        if (document.PayerAccountHash is not { } hash || document.CustomerId is not { } customerId)
+            return;
+        if ((await store.ListPayerLinksAsync(hash, ct)).Any(l => l.CustomerId == customerId))
+            return;
+        var link = CheckPayerLink.Create(hash, document.PayerAccountLast4, customerId, document.Id, clock.UtcNow, user.Actor);
+        store.Add(link);
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Created, PayerLinkEntity, link.Id, null,
+            JsonSerializer.Serialize(new { link.CustomerId, link.AccountLast4, link.DocumentId })));
     }
 
     /// <summary>
@@ -522,10 +568,10 @@ public sealed class DocumentCaptureService(
         document.ReadCheck(method, note, new CheckFields(reading.Payer, reading.PayerAddress, reading.Number, reading.Date, reading.AmountInFigures, reading.AmountInWords,
             reading.Memo, reading.BankName, reading.RoutingNumber, last4, hash));
 
-        // The payer by name, as for any document from a customer; matching by account and address comes in K2.
-        var customers = (await sales.ListCustomersAsync(ct)).Where(c => c.IsActive).ToList();
-        var customerId = DocumentMatching.Party(document.Party, document.Party, customers.Select(c => (c.Id, c.DisplayName)));
-        document.ReviewCheck(new CheckReview(document.Party, customerId, document.Number, document.Date, document.Total, document.PayerAddress, document.AmountInWords,
+        // The payer (L21 K2): the account confirmed before, the name, then the address; chosen only when exactly one
+        // customer fits (among those whoever uploads it reaches), never one of several.
+        var payer = await CheckMatchService.PayerAsync(store, sales, document, ct);
+        document.ReviewCheck(new CheckReview(document.Party, payer.Chosen, document.Number, document.Date, document.Total, document.PayerAddress, document.AmountInWords,
             document.Memo, document.BankName, document.RoutingNumber));
     }
 
