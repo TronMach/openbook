@@ -271,6 +271,7 @@ app.MapBankingEndpoints();
 app.MapInventoryEndpoints();
 app.MapReportEndpoints();
 app.MapPricingEndpoints();
+app.MapTerritoryEndpoints();
 app.MapSegmentEndpoints();
 app.MapCollectionEndpoints();
 app.MapSalesFlowEndpoints();

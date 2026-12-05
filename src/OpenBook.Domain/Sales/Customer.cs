@@ -84,6 +84,11 @@ public sealed class Customer
 
     public void SetResponsible(Guid? workerId) => ResponsibleWorkerId = workerId == Guid.Empty ? null : workerId;
 
+    /// <summary>The sales territory the customer belongs to (L22 S7); null = the parent's, up the tree, if any.</summary>
+    public Guid? TerritoryId { get; private set; }
+
+    public void SetTerritory(Guid? territoryId) => TerritoryId = territoryId == Guid.Empty ? null : territoryId;
+
     /// <summary>How billed time shows on this client's invoices.</summary>
     public TimeBillingFormat TimeBillingFormat { get; private set; }
 
@@ -349,9 +354,6 @@ public static class CustomerTree
         return names;
     }
 
-    /// <summary>
-    /// Who is billed for the customer's invoices: walks up through sub-customers billed with their parent.
-    /// </summary>
     /// <summary>Who's responsible for the customer: its own person, else the nearest one up the tree.</summary>
     public static Guid? Responsible(Guid customerId, IReadOnlyDictionary<Guid, Customer> byId)
     {
@@ -367,6 +369,24 @@ public static class CustomerTree
         return null;
     }
 
+    /// <summary>The customer's sales territory (L22 S7): its own, else the nearest one up the tree.</summary>
+    public static Guid? Territory(Guid customerId, IReadOnlyDictionary<Guid, Customer> byId)
+    {
+        ArgumentNullException.ThrowIfNull(byId);
+        var id = (Guid?)customerId;
+        for (var i = 0; i <= MaxDepth && id is { } current && byId.TryGetValue(current, out var c); i++)
+        {
+            if (c.TerritoryId is { } territory)
+                return territory;
+            id = c.ParentId;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Who is billed for the customer's invoices: walks up through sub-customers billed with their parent.
+    /// </summary>
     public static Guid BillTo(Guid customerId, IReadOnlyDictionary<Guid, Customer> byId)
     {
         var id = customerId;

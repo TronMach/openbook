@@ -85,8 +85,11 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
         return browser;
     }
 
-    /// <summary>A salesperson reaching only their own customers, linked to a person who looks after <paramref name="own"/>.</summary>
-    private async Task SalespersonAsync(Guid own)
+    /// <summary>
+    /// A salesperson reaching only their own customers, linked to a person who looks after <paramref name="own"/> and covers
+    /// the territory <paramref name="shared"/> is in (L22 S7); <paramref name="elsewhere"/> is in a territory they don't cover.
+    /// </summary>
+    private async Task SalespersonAsync(Guid own, Guid? shared = null, Guid? elsewhere = null)
     {
         var set = await In(sp => sp.GetRequiredService<PermissionSetService>().CreateAsync(
             "Salespeople", null, new Dictionary<string, UserRole> { [Sales] = UserRole.Standard, [Reports] = UserRole.ViewOnly }, CustomerScope.Own));
@@ -94,6 +97,18 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
         await In(sp => sp.GetRequiredService<UserService>().AssignPermissionSetAsync(user.Id, set.Id));
         var rep = await In(sp => sp.GetRequiredService<WorkerService>().CreateAsync(new WorkerDetails("Robin Rep", Username: "rep")));
         await In(sp => sp.GetRequiredService<ProjectService>().SetResponsibleAsync(own, rep.Id));
+        if (shared is { } inTerritory)
+        {
+            var route = await In(sp => sp.GetRequiredService<TerritoryService>().CreateAsync("Route Nine"));
+            await In(sp => sp.GetRequiredService<TerritoryService>().SetCustomerTerritoryAsync(inTerritory, route.Id));
+            await In(sp => sp.GetRequiredService<TerritoryService>().SetCoveredAsync(rep.Id, [route.Id]));
+        }
+
+        if (elsewhere is { } other)
+        {
+            var harbour = await In(sp => sp.GetRequiredService<TerritoryService>().CreateAsync("Harbour"));
+            await In(sp => sp.GetRequiredService<TerritoryService>().SetCustomerTerritoryAsync(other, harbour.Id));
+        }
     }
 
     private IEnumerable<RouteEndpoint> SalesRoutes() =>
@@ -116,10 +131,14 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
         var customers = await In(sp => sp.GetRequiredService<OpenBookDbContext>().Customers.AsNoTracking().ToListAsync());
         var invoiced = await In(sp => sp.GetRequiredService<OpenBookDbContext>().Invoices.AsNoTracking()
             .GroupBy(i => i.CustomerId).Select(g => new { Id = g.Key, Count = g.Count() }).ToListAsync());
-        var own = customers.Where(c => c.ParentId is null && !customers.Any(x => x.ParentId == c.Id))
-            .OrderByDescending(c => invoiced.FirstOrDefault(i => i.Id == c.Id)?.Count ?? 0).First();
-        await SalespersonAsync(own.Id);
-        var others = customers.Where(c => c.Id != own.Id).ToList();
+        var candidates = customers.Where(c => c.ParentId is null && !customers.Any(x => x.ParentId == c.Id))
+            .OrderByDescending(c => invoiced.FirstOrDefault(i => i.Id == c.Id)?.Count ?? 0).ToList();
+        var own = candidates[0];
+        // L22 S7: a customer they reach through a territory they cover, and one in a territory they don't.
+        var shared = candidates[1];
+        var elsewhere = candidates[2];
+        await SalespersonAsync(own.Id, shared.Id, elsewhere.Id);
+        var others = customers.Where(c => c.Id != own.Id && c.Id != shared.Id).OrderBy(c => c.Id == elsewhere.Id ? 0 : 1).ToList();
         // Price lists: theirs, and one only someone else's customer is on, which must never show.
         var hiddenList = await In(sp => sp.GetRequiredService<OpenBook.Application.Pricing.PricingService>().CreateLevelAsync(
             new OpenBook.Application.Pricing.PriceLevelDetails("Quartermaine Wholesale", OpenBook.Domain.Pricing.PriceLevelKind.FixedPercent, -20m)));
@@ -128,7 +147,8 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
         await In(sp => sp.GetRequiredService<CustomerService>().SetPriceLevelAsync(hiddenList.Id, [others[0].Id], []));
         await In(sp => sp.GetRequiredService<CustomerService>().SetPriceLevelAsync(ownList.Id, [own.Id], []));
         Assert.True(others.Count > 3, "The demo company should have several customers.");
-        var hidden = others.Select(c => c.DisplayName).Where(n => n.Length >= 4 && !own.DisplayName.Contains(n, StringComparison.OrdinalIgnoreCase))
+        var hidden = others.Select(c => c.DisplayName).Where(n => n.Length >= 4 && !own.DisplayName.Contains(n, StringComparison.OrdinalIgnoreCase)
+                && !shared.DisplayName.Contains(n, StringComparison.OrdinalIgnoreCase))
             .Append(hiddenList.Name).ToList();
 
         // Each kind of record made out to someone else, which must answer as if it didn't exist.
@@ -291,6 +311,13 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
         // Their own customer still opens, with its name.
         var mine = WebUtility.HtmlDecode(await rep.GetStringAsync($"/customers/{own.Id}"));
         Assert.Contains(own.DisplayName, mine, StringComparison.Ordinal);
+        // So does the one in the territory they cover, with the territory shown but not theirs to change (L22 S7).
+        var territoryCustomer = WebUtility.HtmlDecode(await rep.GetStringAsync($"/customers/{shared.Id}"));
+        Assert.Contains(shared.DisplayName, territoryCustomer, StringComparison.Ordinal);
+        Assert.Contains("Route Nine", territoryCustomer, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"territory-choice\"", territoryCustomer, StringComparison.Ordinal);
+        Assert.Contains(shared.DisplayName, WebUtility.HtmlDecode(await rep.GetStringAsync("/customers")), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NotFound, (await rep.GetAsync($"/api/customers/{elsewhere.Id}")).StatusCode);
         // Someone else's answers exactly as a customer that doesn't exist does, so ids can't be probed.
         var missing = await rep.GetAsync($"/customers/{Guid.CreateVersion7()}");
         var theirs = await rep.GetAsync($"/customers/{others[0].Id}");
@@ -307,7 +334,7 @@ public sealed partial class CustomerScopeTests : IAsyncLifetime
         };
         var operations = ActivatorUtilities.CreateInstance<Operations>(_app.Services, circuit);
         var picked = await operations.RunAsync<ISalesStore, IReadOnlyList<OpenBook.Domain.Sales.Customer>>(s => s.ListCustomersAsync(default));
-        Assert.Equal([own.Id], picked.Select(c => c.Id));
+        Assert.Equal(new HashSet<Guid> { own.Id, shared.Id }, picked.Select(c => c.Id).ToHashSet());
         Assert.Equal(
             (await missing.Content.ReadAsStringAsync()).Replace(missing.RequestMessage!.RequestUri!.AbsolutePath, "", StringComparison.Ordinal).Length,
             (await theirs.Content.ReadAsStringAsync()).Replace(theirs.RequestMessage!.RequestUri!.AbsolutePath, "", StringComparison.Ordinal).Length);

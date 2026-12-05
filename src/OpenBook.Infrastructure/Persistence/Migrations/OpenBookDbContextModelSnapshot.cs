@@ -6696,6 +6696,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("TaxCodeId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("TerritoryId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("TextNumber")
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
@@ -6724,6 +6727,8 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasIndex("PriceLevelId");
 
                     b.HasIndex("TaxCodeId");
+
+                    b.HasIndex("TerritoryId");
 
                     b.ToTable("Customers", (string)null);
                 });
@@ -8118,6 +8123,43 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("ScheduledEmails", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Sales.Territory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Territories", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Sales.TerritoryCover", b =>
+                {
+                    b.Property<Guid>("WorkerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TerritoryId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("WorkerId", "TerritoryId");
+
+                    b.HasIndex("TerritoryId");
+
+                    b.ToTable("TerritoryCovers", (string)null);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.SalesTax.NexusThreshold", b =>
@@ -12948,6 +12990,11 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TaxCodeId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Sales.Territory", null)
+                        .WithMany()
+                        .HasForeignKey("TerritoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Sales.CustomerPayment", b =>
@@ -14050,6 +14097,21 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasOne("OpenBook.Domain.Sales.Invoice", null)
                         .WithMany()
                         .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Sales.TerritoryCover", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Sales.Territory", null)
+                        .WithMany()
+                        .HasForeignKey("TerritoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OpenBook.Domain.Projects.Worker", null)
+                        .WithMany()
+                        .HasForeignKey("WorkerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

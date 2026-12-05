@@ -6,13 +6,6 @@ using OpenBook.Domain.Sales;
 namespace OpenBook.Application.Sales;
 
 /// <summary>
-/// Which customers the person asking may reach. Everyone reaches every customer, except someone whose permission set
-/// is limited to their own customers (<see cref="CustomerScope.Own"/>): they reach the customers whose responsible
-/// person, their own or the nearest up the tree (<see cref="CustomerTree.Responsible"/>), is the worker linked to them
-/// by <see cref="Domain.Projects.Worker.Username"/>.
-/// </summary>
-/// <param name="WorkerId">The linked worker, when the scope is limited; null there means no customers at all.</param>
-/// <summary>
 /// Keeps the customers, and the sales records made out to them, that the person can't reach out of every query of the
 /// scope (the database's query filter). Not limited until <see cref="Limit"/> is called.
 /// </summary>
@@ -32,7 +25,16 @@ public interface ICustomerFilter
     Task<bool> InReachAsync(string entityType, Guid id, CancellationToken ct = default);
 }
 
-public sealed record CustomerReach(bool All, Guid? WorkerId)
+/// <summary>
+/// Which customers the person asking may reach. Everyone reaches every customer, except someone whose permission set
+/// is limited to their own customers (<see cref="CustomerScope.Own"/>): they reach the customers whose responsible
+/// person, their own or the nearest up the tree (<see cref="CustomerTree.Responsible"/>), is the worker linked to them
+/// by <see cref="Domain.Projects.Worker.Username"/>, and the customers whose territory, their own or the nearest up the
+/// tree (<see cref="CustomerTree.Territory"/>), that worker covers (L22 S7).
+/// </summary>
+/// <param name="WorkerId">The linked worker, when the scope is limited; null there means no customers at all.</param>
+/// <param name="Territories">The active territories the linked worker covers; null or empty for none.</param>
+public sealed record CustomerReach(bool All, Guid? WorkerId, IReadOnlySet<Guid>? Territories = null)
 {
     public static readonly CustomerReach Everyone = new(true, null);
 
@@ -40,8 +42,14 @@ public sealed record CustomerReach(bool All, Guid? WorkerId)
     public bool Allows(Guid customerId, IReadOnlyDictionary<Guid, Customer> byId)
     {
         ArgumentNullException.ThrowIfNull(byId);
+        if (All)
+            return true;
+        if (WorkerId is not { } worker)
+            return false;
         // A sub-customer billed with its parent goes with the parent: the bill, its tax exemption and its statement are the parent's.
-        return All || (WorkerId is { } worker && CustomerTree.Responsible(CustomerTree.BillTo(customerId, byId), byId) == worker);
+        var billTo = CustomerTree.BillTo(customerId, byId);
+        return CustomerTree.Responsible(billTo, byId) == worker
+            || (Territories is { Count: > 0 } covered && CustomerTree.Territory(billTo, byId) is { } territory && covered.Contains(territory));
     }
 
     /// <summary>The reachable customers' ids out of all of them.</summary>
@@ -118,6 +126,11 @@ public sealed class CustomerAccess(ICompanyStore companies, IProjectStore projec
             return CustomerReach.Everyone;
         var worker = (await projects.ListWorkersAsync(ct))
             .FirstOrDefault(w => w.IsActive && string.Equals(w.Username, user.Actor, StringComparison.OrdinalIgnoreCase));
-        return new CustomerReach(false, worker?.Id);
+        if (worker is null)
+            return new CustomerReach(false, null);
+        // The territories they cover (L22 S7), read afresh each scope, so a change moves access at once. Switched off ones count as none.
+        var active = (await sales.ListTerritoriesAsync(ct)).Where(t => t.IsActive).Select(t => t.Id).ToHashSet();
+        var covered = (await sales.ListTerritoryCoversAsync(worker.Id, ct)).Select(c => c.TerritoryId).Where(active.Contains).ToHashSet();
+        return new CustomerReach(false, worker.Id, covered);
     }
 }

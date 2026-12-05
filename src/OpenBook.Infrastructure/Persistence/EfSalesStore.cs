@@ -16,6 +16,13 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
 
     public Task<Customer?> GetCustomerAsync(Guid id, CancellationToken ct) => db.Customers.SingleOrDefaultAsync(c => c.Id == id, ct);
 
+    public async Task<IReadOnlyList<Territory>> ListTerritoriesAsync(CancellationToken ct) => await db.Territories.ToListAsync(ct);
+
+    public Task<Territory?> GetTerritoryAsync(Guid id, CancellationToken ct) => db.Territories.SingleOrDefaultAsync(t => t.Id == id, ct);
+
+    public async Task<IReadOnlyList<TerritoryCover>> ListTerritoryCoversAsync(Guid? workerId, CancellationToken ct) =>
+        await db.TerritoryCovers.Where(c => workerId == null || c.WorkerId == workerId).ToListAsync(ct);
+
     public async Task<IReadOnlyList<Item>> ListItemsAsync(CancellationToken ct) => await db.Items.ToListAsync(ct);
 
     public async Task<IReadOnlyDictionary<Guid, Item>> GetItemsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
@@ -510,6 +517,12 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
     public Task<PortalAccess?> FindPortalAccessAsync(string tokenHash, CancellationToken ct) => db.PortalAccess.SingleOrDefaultAsync(a => a.TokenHash == tokenHash, ct);
 
     public void Add(Customer customer) => db.Customers.Add(customer);
+
+    public void Add(Territory territory) => db.Territories.Add(territory);
+
+    public void Add(TerritoryCover cover) => db.TerritoryCovers.Add(cover);
+
+    public void Remove(TerritoryCover cover) => db.TerritoryCovers.Remove(cover);
 
     public void Add(Item item) => db.Items.Add(item);
 

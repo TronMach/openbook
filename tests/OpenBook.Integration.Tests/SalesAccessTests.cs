@@ -155,6 +155,157 @@ public sealed class SalesAccessTests : IAsyncLifetime
             Run(sp => CustomersAs(sp, "pat").SetPriceLevelAsync(level.Id, [], [added.Id])))).Code);
     }
 
+    private Task<Territory> NewTerritory(string name) => Run(sp => sp.GetRequiredService<TerritoryService>().CreateAsync(name));
+
+    private Task<Customer> InTerritory(Customer customer, Territory? territory) =>
+        Run(sp => sp.GetRequiredService<TerritoryService>().SetCustomerTerritoryAsync(customer.Id, territory?.Id));
+
+    private Task<IReadOnlySet<Guid>> Covers(Worker worker, params Territory[] territories) =>
+        Run(sp => sp.GetRequiredService<TerritoryService>().SetCoveredAsync(worker.Id, territories.Select(t => t.Id).ToList()));
+
+    [Fact]
+    public async Task Someone_limited_to_their_own_customers_also_reaches_the_customers_of_the_territories_they_cover()
+    {
+        await Salesperson("pat");
+        await Salesperson("kim");
+        var patRep = await Rep("Pat Jones", "pat");
+        var kimRep = await Rep("Kim Lee", "kim");
+        var north = await NewTerritory("North");
+        var south = await NewTerritory("South");
+        var acme = await Customer("Acme");
+        var acmeSite = await Customer("Acme site", acme.Id);   // no territory of its own: Acme's, up the tree
+        var birch = await Customer("Birch");
+        var cedar = await Customer("Cedar");
+        var dune = await Customer("Dune");                      // no territory, nobody's
+        await InTerritory(acme, north);
+        await InTerritory(birch, north);
+        await InTerritory(cedar, south);
+        await Responsible(cedar, patRep);
+
+        // Pat covers no territory: only the customer Pat looks after.
+        Assert.Equal(new HashSet<Guid> { cedar.Id }, await Reachable("pat"));
+
+        // Covering North adds its customers, and Acme's site through Acme, at once.
+        await Covers(patRep, north);
+        Assert.Equal(new HashSet<Guid> { acme.Id, acmeSite.Id, birch.Id, cedar.Id }, await Reachable("pat"));
+
+        // Several people may cover one territory, and one person several.
+        await Covers(kimRep, north, south);
+        Assert.Equal(new HashSet<Guid> { acme.Id, acmeSite.Id, birch.Id, cedar.Id }, await Reachable("kim"));
+
+        // A sub-customer with a territory of its own goes with that one, unless it's billed with its parent, which decides.
+        var store = await Customer("Acme store", acme.Id);
+        await InTerritory(store, south);
+        Assert.DoesNotContain(store.Id, await Reachable("pat"));
+        var billed = await Run(sp => sp.GetRequiredService<CustomerService>().UpdateAsync(store.Id, new CustomerDetails("Acme store", ParentId: acme.Id, BillWithParent: true)));
+        Assert.Equal(south.Id, billed.TerritoryId);
+        Assert.Contains(store.Id, await Reachable("pat"));
+
+        // Without a linked person, territories reach nothing either; nor do they for someone switched off.
+        await Run(sp => sp.GetRequiredService<WorkerService>().SetActiveAsync(kimRep.Id, false));
+        Assert.Empty(await Reachable("kim"));
+        Assert.DoesNotContain(dune.Id, await Reachable("pat"));
+        Assert.Equal(6, (await Reachable(LedgerDatabase.OwnerUsername)).Count);
+    }
+
+    [Fact]
+    public async Task Moving_a_customer_or_a_territory_moves_access_at_once_without_signing_anyone_out()
+    {
+        var (_, pat) = await Salesperson("pat");
+        var patRep = await Rep("Pat Jones", "pat");
+        var kimRep = await Rep("Kim Lee", "kim");
+        var north = await NewTerritory("North");
+        var south = await NewTerritory("South");
+        var acme = await Customer("Acme");
+        var birch = await Customer("Birch");
+        await Covers(patRep, north);
+        Assert.Empty(await Reachable("pat"));
+
+        // Each change is seen by the next request (scope), as a manager makes it.
+        await InTerritory(acme, north);
+        Assert.Equal(new HashSet<Guid> { acme.Id }, await Reachable("pat"));
+        await InTerritory(acme, south);
+        Assert.Empty(await Reachable("pat"));
+        await Run(sp => sp.GetRequiredService<TerritoryService>().SetCustomersAsync(south.Id, [birch.Id], [acme.Id]));
+        Assert.Null((await _db.InDb(db => db.Customers.SingleAsync(c => c.Id == acme.Id))).TerritoryId);
+        await Covers(patRep, south);
+        Assert.Equal(new HashSet<Guid> { birch.Id }, await Reachable("pat"));
+        await Responsible(acme, patRep);
+        Assert.Equal(new HashSet<Guid> { acme.Id, birch.Id }, await Reachable("pat"));
+        await Responsible(acme, kimRep);
+        await Covers(patRep);
+        Assert.Empty(await Reachable("pat"));
+
+        // Through the request's own filter too: what a page or the API reads in a new scope.
+        await Covers(patRep, south);
+        var listed = await As("pat", async sp =>
+        {
+            await sp.GetRequiredService<CustomerAccess>().ApplyAsync();
+            return (await sp.GetRequiredService<ISalesStore>().ListCustomersAsync(default)).Select(c => c.Id).ToList();
+        });
+        Assert.Equal([birch.Id], listed);
+
+        // Nobody was signed out: the scope is worked out per request, not kept in the cookie.
+        Assert.Equal(pat.SecurityStamp, (await _db.InDb(db => db.Users.SingleAsync(u => u.Id == pat.Id))).SecurityStamp);
+    }
+
+    [Fact]
+    public async Task Territories_are_audited_kept_unique_and_handed_out_only_by_someone_who_reaches_everyone()
+    {
+        await Salesperson("pat");
+        var patRep = await Rep("Pat Jones", "pat");
+        var north = await NewTerritory("North");
+        var acme = await Customer("Acme");
+        await Covers(patRep, north);
+        await InTerritory(acme, north);
+        var territories = (IServiceProvider sp) => sp.GetRequiredService<TerritoryService>();
+
+        Assert.Equal("territory.name_taken", (await Assert.ThrowsAsync<DomainException>(() => NewTerritory(" north "))).Code);
+        Assert.Equal("territory.name_required", (await Assert.ThrowsAsync<DomainException>(() => NewTerritory(" "))).Code);
+
+        // Switched off only once nobody's in it; a switched-off territory can't be newly given.
+        Assert.Equal("territory.has_customers", (await Assert.ThrowsAsync<DomainException>(() =>
+            Run(sp => territories(sp).UpdateAsync(north.Id, "North", active: false)))).Code);
+        var east = await NewTerritory("East");
+        await Run(sp => territories(sp).UpdateAsync(east.Id, "East coast", active: false));
+        Assert.Equal("territory.inactive", (await Assert.ThrowsAsync<DomainException>(() => InTerritory(acme, east))).Code);
+        Assert.Equal("territory.inactive", (await Assert.ThrowsAsync<DomainException>(() => Covers(patRep, north, east))).Code);
+
+        // Someone limited to their own customers sees their territories but doesn't hand them out; saving the same is fine.
+        Assert.Equal("territory.locked", (await Assert.ThrowsAsync<DomainException>(() =>
+            As("pat", sp => territories(sp).SetCustomerTerritoryAsync(acme.Id, null)))).Code);
+        Assert.Equal("territory.locked", (await Assert.ThrowsAsync<DomainException>(() =>
+            As("pat", sp => territories(sp).SetCustomersAsync(north.Id, [], [acme.Id])))).Code);
+        Assert.Equal("territory.locked", (await Assert.ThrowsAsync<DomainException>(() =>
+            As("pat", sp => territories(sp).SetCoveredAsync(patRep.Id, [north.Id, east.Id])))).Code);
+        Assert.Equal(new[] { north.Id }, await As("pat", sp => territories(sp).SetCoveredAsync(patRep.Id, [north.Id])));
+        Assert.Equal(north.Id, (await _db.InDb(db => db.Customers.SingleAsync(c => c.Id == acme.Id))).TerritoryId);
+
+        // Every change is audited: the territory's own, the customer's territory and what a person covers.
+        var records = await _db.InDb(db => db.AuditRecords.AsNoTracking().ToListAsync());
+        Assert.Contains(records, r => r.EntityType == TerritoryService.EntityType && r.EntityId == east.Id && r.After!.Contains("\"IsActive\":false", StringComparison.Ordinal)
+            && r.After.Contains("East coast", StringComparison.Ordinal));
+        Assert.Contains(records, r => r.EntityType == "customer" && r.EntityId == acme.Id && r.After!.Contains("\"Territory\":\"North\"", StringComparison.Ordinal));
+        Assert.Contains(records, r => r.EntityType == WorkerService.EntityType && r.EntityId == patRep.Id && r.After!.Contains("\"Territories\":[\"North\"]", StringComparison.Ordinal)
+            && r.Before!.Contains("\"Territories\":[]", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_merged_customer_hands_its_territory_to_the_one_kept_when_that_has_none()
+    {
+        var north = await NewTerritory("North");
+        var south = await NewTerritory("South");
+        var duplicate = await InTerritory(await Customer("Acme Inc"), north);
+        var kept = await Customer("Acme");
+        await Run(sp => sp.GetRequiredService<OpenBook.Application.Lists.MergeService>().MergeCustomersAsync(duplicate.Id, kept.Id));
+        Assert.Equal(north.Id, (await _db.InDb(db => db.Customers.SingleAsync(c => c.Id == kept.Id))).TerritoryId);
+
+        // One with a territory of its own keeps it.
+        var other = await InTerritory(await Customer("Acme Ltd"), south);
+        await Run(sp => sp.GetRequiredService<OpenBook.Application.Lists.MergeService>().MergeCustomersAsync(other.Id, kept.Id));
+        Assert.Equal(north.Id, (await _db.InDb(db => db.Customers.SingleAsync(c => c.Id == kept.Id))).TerritoryId);
+    }
+
     /// <summary>Runs <paramref name="work"/> in its own scope as <paramref name="username"/>, every service of it included.</summary>
     private async Task<T> As<T>(string username, Func<IServiceProvider, Task<T>> work)
     {

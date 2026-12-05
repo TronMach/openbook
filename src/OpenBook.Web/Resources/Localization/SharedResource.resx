@@ -50,6 +50,9 @@
   <data name="(any)" xml:space="preserve">
     <value>(any)</value>
   </data>
+  <data name="(as above)" xml:space="preserve">
+    <value>(as above)</value>
+  </data>
   <data name="(before typing: the page reloads)" xml:space="preserve">
     <value>(before typing: the page reloads)</value>
   </data>
@@ -254,6 +257,12 @@
   <data name="A shorter menu and a home page that shows each step of the work" xml:space="preserve">
     <value>A shorter menu and a home page that shows each step of the work</value>
   </data>
+  <data name="a territory no longer listed" xml:space="preserve">
+    <value>a territory no longer listed</value>
+  </data>
+  <data name="A territory with customers in it stays active: move them first." xml:space="preserve">
+    <value>A territory with customers in it stays active: move them first.</value>
+  </data>
   <data name="Accepted" xml:space="preserve">
     <value>Accepted</value>
   </data>
@@ -388,6 +397,9 @@
   </data>
   <data name="Add a stop" xml:space="preserve">
     <value>Add a stop</value>
+  </data>
+  <data name="Add a territory" xml:space="preserve">
+    <value>Add a territory</value>
   </data>
   <data name="Add a truck" xml:space="preserve">
     <value>Add a truck</value>
@@ -533,6 +545,9 @@
   <data name="All settlements" xml:space="preserve">
     <value>All settlements</value>
   </data>
+  <data name="All territories" xml:space="preserve">
+    <value>All territories</value>
+  </data>
   <data name="All transactions" xml:space="preserve">
     <value>All transactions</value>
   </data>
@@ -676,6 +691,9 @@
   </data>
   <data name="As a report" xml:space="preserve">
     <value>As a report</value>
+  </data>
+  <data name="As above: {0}" xml:space="preserve">
+    <value>As above: {0}</value>
   </data>
   <data name="as accounts of type Bank or Credit card" xml:space="preserve">
     <value>as accounts of type Bank or Credit card</value>
@@ -1208,6 +1226,9 @@
   <data name="Choose the statement, then the pages that are the settlement itself. Only those pages are read and kept: statements often have other people's pay stubs and bank details further on. What's read waits for you to check; nothing is posted." xml:space="preserve">
     <value>Choose the statement, then the pages that are the settlement itself. Only those pages are read and kept: statements often have other people's pay stubs and bank details further on. What's read waits for you to check; nothing is posted.</value>
   </data>
+  <data name="Choose the territories each person covers on Projects → People. A salesperson limited to their own customers reaches every customer here once their OpenBook user is linked to a person covering it." xml:space="preserve">
+    <value>Choose the territories each person covers on Projects → People. A salesperson limited to their own customers reaches every customer here once their OpenBook user is linked to a person covering it.</value>
+  </data>
   <data name="Choose what the dashboard shows" xml:space="preserve">
     <value>Choose what the dashboard shows</value>
   </data>
@@ -1415,6 +1436,9 @@
   <data name="Counts toward" xml:space="preserve">
     <value>Counts toward</value>
   </data>
+  <data name="Covered by" xml:space="preserve">
+    <value>Covered by</value>
+  </data>
   <data name="Create Credit Memos" xml:space="preserve">
     <value>Create Credit Memos</value>
   </data>
@@ -1492,6 +1516,9 @@
   </data>
   <data name="Customers" xml:space="preserve">
     <value>Customers</value>
+  </data>
+  <data name="Customers in this territory" xml:space="preserve">
+    <value>Customers in this territory</value>
   </data>
   <data name="Customers on this list" xml:space="preserve">
     <value>Customers on this list</value>
@@ -1679,6 +1706,9 @@
   <data name="Due date" xml:space="preserve">
     <value>Due date</value>
   </data>
+  <data name="e.g. North" xml:space="preserve">
+    <value>e.g. North</value>
+  </data>
   <data name="Each change reversed the previous journal entry on its date and posted a new one; all of them stay in the journal." xml:space="preserve">
     <value>Each change reversed the previous journal entry on its date and posted a new one; all of them stay in the journal.</value>
   </data>
@@ -1687,6 +1717,9 @@
   </data>
   <data name="Each code signs you in once if you lose your phone. Save them somewhere safe now (print them or keep them in a password manager): they won't be shown again." xml:space="preserve">
     <value>Each code signs you in once if you lose your phone. Save them somewhere safe now (print them or keep them in a password manager): they won't be shown again.</value>
+  </data>
+  <data name="Each customer can be in one territory; it's also chosen on the customer's page. Sub-customers without a territory of their own go with their parent's." xml:space="preserve">
+    <value>Each customer can be in one territory; it's also chosen on the customer's page. Sub-customers without a territory of their own go with their parent's.</value>
   </data>
   <data name="Each customer can be on one price list; it's also chosen on the customer's page." xml:space="preserve">
     <value>Each customer can be on one price list; it's also chosen on the customer's page.</value>
@@ -2060,6 +2093,9 @@
   <data name="For a paper receipt: type in what's on it and it's recorded as an expense straight away, with a photo of it if you add one." xml:space="preserve">
     <value>For a paper receipt: type in what's on it and it's recorded as an expense straight away, with a photo of it if you add one.</value>
   </data>
+  <data name="For a sales team that shares customers. Put each customer in a territory (on this page or on the customer's page; sub-customers without one go with their parent's), and choose on Projects → People which territories each salesperson covers. Someone whose permission set reaches only their own customers then also reaches every customer in the territories they cover. Territories are optional: without them, each customer is reached by its responsible person." xml:space="preserve">
+    <value>For a sales team that shares customers. Put each customer in a territory (on this page or on the customer's page; sub-customers without one go with their parent's), and choose on Projects → People which territories each salesperson covers. Someone whose permission set reaches only their own customers then also reaches every customer in the territories they cover. Territories are optional: without them, each customer is reached by its responsible person.</value>
+  </data>
   <data name="For a shop or chain you want in Expenses by vendor." xml:space="preserve">
     <value>For a shop or chain you want in Expenses by vendor.</value>
   </data>
@@ -2308,6 +2344,9 @@
   </data>
   <data name="History" xml:space="preserve">
     <value>History</value>
+  </data>
+  <data name="Hold Ctrl (⌘ on a Mac) to choose several. A customer in another territory moves to this one." xml:space="preserve">
+    <value>Hold Ctrl (⌘ on a Mac) to choose several. A customer in another territory moves to this one.</value>
   </data>
   <data name="Hold Ctrl (⌘ on a Mac) to choose several. A customer on another list moves to this one." xml:space="preserve">
     <value>Hold Ctrl (⌘ on a Mac) to choose several. A customer on another list moves to this one.</value>
@@ -3134,6 +3173,9 @@
   <data name="No custom fields" xml:space="preserve">
     <value>No custom fields</value>
   </data>
+  <data name="No customers are in this territory yet." xml:space="preserve">
+    <value>No customers are in this territory yet.</value>
+  </data>
   <data name="No customers are on this list yet." xml:space="preserve">
     <value>No customers are on this list yet.</value>
   </data>
@@ -3206,6 +3248,9 @@
   <data name="No such chapter" xml:space="preserve">
     <value>No such chapter</value>
   </data>
+  <data name="No territories yet." xml:space="preserve">
+    <value>No territories yet.</value>
+  </data>
   <data name="No transactions match." xml:space="preserve">
     <value>No transactions match.</value>
   </data>
@@ -3230,11 +3275,17 @@
   <data name="Nobody (each person decides)" xml:space="preserve">
     <value>Nobody (each person decides)</value>
   </data>
+  <data name="Nobody covers this territory yet." xml:space="preserve">
+    <value>Nobody covers this territory yet.</value>
+  </data>
   <data name="Nobody has a passkey yet." xml:space="preserve">
     <value>Nobody has a passkey yet.</value>
   </data>
   <data name="Nobody here yet." xml:space="preserve">
     <value>Nobody here yet.</value>
+  </data>
+  <data name="Nobody yet" xml:space="preserve">
+    <value>Nobody yet</value>
   </data>
   <data name="None" xml:space="preserve">
     <value>None</value>
@@ -4646,11 +4697,23 @@
   <data name="Sales tax returns to file" xml:space="preserve">
     <value>Sales tax returns to file</value>
   </data>
+  <data name="Sales territories" xml:space="preserve">
+    <value>Sales territories</value>
+  </data>
+  <data name="Sales territories they cover" xml:space="preserve">
+    <value>Sales territories they cover</value>
+  </data>
+  <data name="Sales territory" xml:space="preserve">
+    <value>Sales territory</value>
+  </data>
   <data name="Sales this month" xml:space="preserve">
     <value>Sales this month</value>
   </data>
   <data name="Sales this year" xml:space="preserve">
     <value>Sales this year</value>
+  </data>
+  <data name="Salespeople limited to their own customers also reach the customers of the territories they cover. Sub-customers without a territory of their own go with this one." xml:space="preserve">
+    <value>Salespeople limited to their own customers also reach the customers of the territories they cover. Sub-customers without a territory of their own go with this one.</value>
   </data>
   <data name="Save" xml:space="preserve">
     <value>Save</value>
@@ -5057,6 +5120,9 @@
   <data name="Someone" xml:space="preserve">
     <value>Someone</value>
   </data>
+  <data name="Someone whose permission set reaches only their own customers, linked to this person, also reaches every customer in these." xml:space="preserve">
+    <value>Someone whose permission set reaches only their own customers, linked to this person, also reaches every customer in these.</value>
+  </data>
   <data name="Something answered at {0}, but not this OpenBook ({1}). Check where the tunnel or proxy points." xml:space="preserve">
     <value>Something answered at {0}, but not this OpenBook ({1}). Check where the tunnel or proxy points.</value>
   </data>
@@ -5252,6 +5318,12 @@
   <data name="Terms and everything else can be added on their page later." xml:space="preserve">
     <value>Terms and everything else can be added on their page later.</value>
   </data>
+  <data name="Territories" xml:space="preserve">
+    <value>Territories</value>
+  </data>
+  <data name="Territory" xml:space="preserve">
+    <value>Territory</value>
+  </data>
   <data name="Text" xml:space="preserve">
     <value>Text</value>
   </data>
@@ -5311,6 +5383,9 @@
   </data>
   <data name="That settlement doesn't exist." xml:space="preserve">
     <value>That settlement doesn't exist.</value>
+  </data>
+  <data name="That territory doesn't exist." xml:space="preserve">
+    <value>That territory doesn't exist.</value>
   </data>
   <data name="That took too long. Try again." xml:space="preserve">
     <value>That took too long. Try again.</value>
@@ -5659,6 +5734,9 @@
   </data>
   <data name="Tick customers to take off the list (back to list prices)" xml:space="preserve">
     <value>Tick customers to take off the list (back to list prices)</value>
+  </data>
+  <data name="Tick customers to take out of the territory" xml:space="preserve">
+    <value>Tick customers to take out of the territory</value>
   </data>
   <data name="Tick every item shown" xml:space="preserve">
     <value>Tick every item shown</value>

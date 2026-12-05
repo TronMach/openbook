@@ -116,6 +116,8 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<PositivePaySettings> PositivePaySettings => Set<PositivePaySettings>();
 
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Territory> Territories => Set<Territory>();
+    public DbSet<TerritoryCover> TerritoryCovers => Set<TerritoryCover>();
     public DbSet<Item> Items => Set<Item>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<CustomerPayment> CustomerPayments => Set<CustomerPayment>();
@@ -2326,6 +2328,25 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(c => c.TimeBillingFormat).HasConversion<string>().HasMaxLength(20);
             b.Property(c => c.DefaultMarkupPercent).HasColumnName("DefaultMarkupTenThousandths").HasConversion(TenThousandths);
             b.HasOne<Customer>().WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Territory>().WithMany().HasForeignKey(c => c.TerritoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Sales territories (L22 S7): never deleted, so a customer's or a cover's territory always exists.
+        modelBuilder.Entity<Territory>(b =>
+        {
+            b.ToTable("Territories");
+            b.HasKey(t => t.Id);
+            b.Property(t => t.Name).HasMaxLength(Territory.MaxNameLength);
+            b.HasIndex(t => t.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<TerritoryCover>(b =>
+        {
+            b.ToTable("TerritoryCovers");
+            b.HasKey(c => new { c.WorkerId, c.TerritoryId });
+            b.HasIndex(c => c.TerritoryId);
+            b.HasOne<OpenBook.Domain.Projects.Worker>().WithMany().HasForeignKey(c => c.WorkerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Territory>().WithMany().HasForeignKey(c => c.TerritoryId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PriceLevel>(b =>

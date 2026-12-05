@@ -71,6 +71,15 @@ public interface ISalesStore
 
     Task<Customer?> GetCustomerAsync(Guid id, CancellationToken ct);
 
+    /// <summary>Sales territories (L22 S7), active or not.</summary>
+    Task<IReadOnlyList<Territory>> ListTerritoriesAsync(CancellationToken ct);
+
+    /// <summary>Tracked.</summary>
+    Task<Territory?> GetTerritoryAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Who covers which territory; one person's when <paramref name="workerId"/> is given. Tracked, for taking rows away.</summary>
+    Task<IReadOnlyList<TerritoryCover>> ListTerritoryCoversAsync(Guid? workerId, CancellationToken ct);
+
     Task<IReadOnlyList<Item>> ListItemsAsync(CancellationToken ct);
     Task<IReadOnlyDictionary<Guid, Item>> GetItemsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 
@@ -326,6 +335,9 @@ public interface ISalesStore
     Task<PortalAccess?> FindPortalAccessAsync(string tokenHash, CancellationToken ct);
 
     void Add(Customer customer);
+    void Add(Territory territory);
+    void Add(TerritoryCover cover);
+    void Remove(TerritoryCover cover);
     void Add(Item item);
     void Add(Invoice invoice);
     void Add(CustomerPayment payment);

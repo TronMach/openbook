@@ -112,6 +112,9 @@ public static class AccessRules
         // Discounts past a salesperson's limit (L22 S6).
         ("/sales/approvals", UserRole.Accountant, UserRole.Accountant),
         ("/api/sales/approvals", UserRole.Accountant, UserRole.Accountant),
+        // Sales territories (L22 S7), and putting a customer in one (/sales/territories/customer), decide who reaches which customers.
+        ("/sales/territories", UserRole.ViewOnly, UserRole.Accountant),
+        ("/api/sales/territories", UserRole.ViewOnly, UserRole.Accountant),
         ("/purchases/ach", UserRole.Accountant, UserRole.Accountant),
         ("/api/purchases/ach", UserRole.Accountant, UserRole.Accountant),
         ("/purchases/backup-withholding", UserRole.Accountant, UserRole.Accountant),

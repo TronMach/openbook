@@ -247,6 +247,10 @@ internal static class EveryRecordKind
         // Settings and lists.
         await Do<BudgetService>(s => s.CreateAsync(new CreateBudgetCommand("Next year", today.Year + 1)));
         await Do<SegmentService>(s => s.CreateAsync(SegmentKind.Location, "Main street"));
+        // A sales territory with a customer and a person covering it (L22 S7), for its page, the customer's card and the people page.
+        var territory = await In<TerritoryService, Territory>(s => s.CreateAsync("North"));
+        await Do<TerritoryService>(s => s.SetCustomerTerritoryAsync(customer.Id, territory.Id));
+        await Do<TerritoryService>(s => s.SetCoveredAsync(worker.Id, [territory.Id]));
         await Do<CustomFieldService>(s => s.CreateAsync(CustomFieldTarget.Customer, new CustomFieldDetails("Pack size", CustomFieldType.Text)));
         await Do<PermissionSetService>(s => s.CreateAsync("Sales clerk", null, new Dictionary<string, UserRole> { ["sales"] = UserRole.Standard }));
         await Do<WebhookService>(s => s.CreateAsync("https://example.com/hook", null, null));

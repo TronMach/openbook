@@ -16,7 +16,7 @@ The new idea, and the risk: until now access is per area. This adds access per *
 | S4 | Prices only from the customer: price lists and other customers' prices hidden (**done** 2026-12-04, `security.md`) | M | S2 |
 | S5 | Cost, margin and vendor prices hidden (**done** 2026-12-04, `security.md`) | M | S1 |
 | S6 | Discount limit and quote approval (**done** 2026-12-04, `security.md`) | M–L | S4 |
-| S7 | Territories (optional) and the guide | S–M | S2 |
+| S7 | Territories (optional) and the guide (**done** 2026-12-04, `security.md`) | S–M | S2 |
 
 Total: about 20–35 M tokens. S5 can go alongside S2–S4 (different files).
 
@@ -25,7 +25,7 @@ Total: about 20–35 M tokens. S5 can go alongside S2–S4 (different files).
 Built as planned except the link: workers already had `Username` (Projects → People → OpenBook user), which commissions and expense claims use, so no `Worker.UserId`. The rules are in `security.md` (Customer scope). Not releasable on its own: until S2 the scope only decides who looks after new customers.
 
 - ~~`Worker.UserId`~~: the existing `Worker.Username` links a sales rep to the person who signs in.
-- `PermissionSet.CustomerScope`: `All` (today) or `Own` (customers whose responsible person, nearest up the customer tree, is the user's worker, plus customers in their territories from S7). Migration in both projects; audit `permission_set` shows it.
+- `PermissionSet.CustomerScope`: `All` (today) or `Own` (customers whose responsible person, nearest up the customer tree, is the user's worker, plus customers in the territories they cover, S7). Migration in both projects; audit `permission_set` shows it.
 - Only on permission sets, never the four roles, so nothing changes for anyone today. A set with `Own` and no linked worker sees no customers and its page says why.
 - A new customer made by such a person gets them as responsible person, else they couldn't open what they just made.
 
@@ -70,7 +70,9 @@ Built as planned for quotes and sales orders; the rules are in `security.md` (Di
 - Invoices made directly by a scoped person follow the same rule (held, not posted) — or the set can forbid invoices and leave them to the office (`CanInvoice`).
 - Audit records who asked and who approved, with the prices.
 
-## S7 Territories and the guide (S–M)
+## S7 Territories and the guide (S–M) — done 2026-12-04
+
+Built as planned; the rules are in `security.md` (Territories). Decisions: a customer is reached through its responsible person **or** its territory (each found by its own walk up the tree, from the customer it's billed to); who covers what is a table of its own (`TerritoryCovers`), saved from the person's form on Projects → People and audited on the person; territories, the customers in them and the cover all need accountant level (sales, or projects for the cover), stricter than the responsible person (standard), since they hand out whole groups of customers; someone limited to their own customers changes none of them (`territory.locked`), as with price lists in S4. A territory with customers in it can't be switched off, so no customer is left in a switched-off one. Not `Versioned` (a name and a switch). A merged customer's territory goes to the one kept when that has none of its own or up the tree. The plan's `## S7` heading appeared only once here; nothing to fix.
 
 - Optional `Territory` (name; customers belong to one; a rep covers several) for teams sharing customers; scope = own customers plus territories.
 - Reassigning: a customer's responsible person changed by a manager moves access at once (the scope is worked out per request).

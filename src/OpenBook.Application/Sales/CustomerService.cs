@@ -289,6 +289,7 @@ public sealed class CustomerService(ISalesStore store, ISalesTaxStore taxes, IPr
         c.ExemptionStartsOn,
         c.ExemptionRegions,
         c.PriceLevelId,
+        c.TerritoryId,
         c.ParentId,
         c.BillWithParent,
         c.NoReminders,

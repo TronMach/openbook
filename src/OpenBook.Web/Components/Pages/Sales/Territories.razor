@@ -1,0 +1,64 @@
+@page "/sales/territories"
+@inject TerritoryService TerritoryService
+
+<PageTitle>@L["Sales territories"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Sales territories"]</h1>
+        <ActionLink Class="button secondary" Href="/customers">@L["Customers"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/time/people">@L["People"]</ActionLink>
+    </div>
+    <p class="muted">
+        @L["For a sales team that shares customers. Put each customer in a territory (on this page or on the customer's page; sub-customers without one go with their parent's), and choose on Projects → People which territories each salesperson covers. Someone whose permission set reaches only their own customers then also reaches every customer in the territories they cover. Territories are optional: without them, each customer is reached by its responsible person."]
+    </p>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+
+    @if (_territories.Count == 0)
+    {
+        <p>@L["No territories yet."]</p>
+    }
+    else
+    {
+        <table class="data">
+            <thead>
+                <tr><th>@L["Territory"]</th><th class="num">@L["Customers"]</th><th>@L["Covered by"]</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var t in _territories)
+                {
+                    <tr class="@(t.Territory.IsActive ? "" : "muted")">
+                        <td><a href="/sales/territories/@t.Territory.Id">@t.Territory.Name</a>@(t.Territory.IsActive ? "" : " " + L["(inactive)"])</td>
+                        <td class="num">@t.Customers</td>
+                        <td>@(t.People.Count == 0 ? L["Nobody yet"] : string.Join(", ", t.People.Select(p => p.Name)))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    <section class="card" id="add" aria-labelledby="add-title">
+        <h2 id="add-title">@L["Add a territory"]</h2>
+        <PostForm Action="/sales/territories" class="row">
+            <AntiforgeryToken />
+            <div class="field">
+                <label for="territory-name">@L["Name"]</label>
+                <input id="territory-name" name="name" maxlength="@OpenBook.Domain.Sales.Territory.MaxNameLength" required placeholder="@L["e.g. North"]" />
+            </div>
+            <div class="actions"><button type="submit">@L["Add"]</button></div>
+        </PostForm>
+    </section>
+</div>
+
+@code {
+    private IReadOnlyList<TerritoryOverview> _territories = [];
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync() => _territories = await TerritoryService.OverviewAsync();
+}

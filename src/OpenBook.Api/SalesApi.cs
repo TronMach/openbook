@@ -41,12 +41,14 @@ public sealed record CustomerResponse(
     DateOnly? ExemptionStartsOn = null,
     string? ExemptionRegions = null,
     decimal? CreditLimit = null,
-    bool CreditHold = false)
+    bool CreditHold = false,
+    Guid? TerritoryId = null)
 {
+    /// <param name="c">Its <c>TerritoryId</c> is its own sales territory (L22 S7), changed through <c>/api/sales/territories/customers/{id}</c>.</param>
     public static CustomerResponse From(Customer c, decimal? balance = null) =>
         new(c.Id, c.DisplayName, c.CompanyName, c.Email, c.Phone, c.BillingAddress, c.ShippingAddress, c.PaymentTermsDays, c.Notes, c.IsActive, balance,
             c.EarlyPaymentDiscountPercent, c.EarlyPaymentDiscountDays, c.Terms.Label, c.TaxCodeId, c.ExemptionCertificate, c.ExemptionReason, c.ExemptionExpiresOn, c.PriceLevelId,
-            c.ParentId, c.BillWithParent, c.NoReminders, c.NoLateFees, c.ExemptionStartsOn, c.ExemptionRegions, c.CreditLimit, c.CreditHold);
+            c.ParentId, c.BillWithParent, c.NoReminders, c.NoLateFees, c.ExemptionStartsOn, c.ExemptionRegions, c.CreditLimit, c.CreditHold, c.TerritoryId);
 }
 
 public sealed record ItemResponse(

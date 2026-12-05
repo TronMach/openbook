@@ -15,6 +15,7 @@ Everything here starts from **Sales** in the menu.
 - **Price level** gives this customer a pricing baseline (see [Pricing](13-pricing.md)).
 - **Sub-customer of** puts a job, project or location under another customer, up to five levels. Tick **bill with parent** to have the parent billed and sent statements for it.
 - **Tax code** and **exemption certificate** decide the sales tax on their invoices (see [Sales tax](12-sales-tax.md)).
+- **Sales territory** (its own card on the customer's page, once there are territories) puts the customer in a territory; see [Sales territories](#sales-territories).
 
 The customer page shows their invoices, payments and balance, and has a **Statement** you can print or email. Balances on the customer and vendor lists take off unused credit, so they match the aging reports and statements.
 
@@ -24,9 +25,19 @@ A customer with unpaid invoices or a recurring invoice still running can't be ma
 
 To add many at once, use **Customers → Import CSV** with a CSV file of names, emails, phones and addresses. As with every import, you get a preview first and nothing is added until every row is good. Customers that already exist are skipped.
 
+### Sales territories
+
+Territories are optional, for a sales team sharing customers: a salesperson whose permission set reaches only their own customers also reaches every customer in the territories they cover ([Setting up a salesperson](08-users-and-backups.md#setting-up-a-salesperson)). **Sales → Sales territories** lists them with how many customers each has and who covers it; add one under **Add a territory**. On a territory's page:
+
+- Rename it, or untick **Active** to switch it off. A territory with customers in it stays active until they're moved.
+- **Covered by** names the people covering it. Choose them on **Projects → People**: edit the person and tick the territories under **Sales territories they cover**.
+- **Customers in this territory**: tick customers to take them out, or choose more under **Add customers** (hold Ctrl, or ⌘ on a Mac, for several) and **Save customers**. A customer is in at most one territory, so one in another territory moves to this one.
+
+A customer's own page has a **Sales territory** card for the same choice. A sub-customer without a territory of its own goes with its parent's (the card says **As above: North**), and one billed with its parent always goes with the parent's. Territories, the customers in them and who covers them need **Accountant** level in sales (or the accountant or admin role); who covers what is saved with the person, so it needs **Accountant** level in projects as well. A salesperson limited to their own customers sees their customers' territories but changes none. Each change moves access at once and is in the audit log: the territory's own **History**, the customer's, and the person's for what they cover.
+
 ### Merging duplicates
 
-When the same customer was entered twice, open the one to get rid of and use **Merge into another customer…** at the bottom of its page: choose the customer to keep, tick the box to confirm, and **Merge**. Everything the duplicate had (invoices, payments, estimates, orders, credits, time, notes, files and custom field values) moves to the one kept, and the duplicate is made inactive with "(merged)" after its name. Amounts and accounts already posted don't change, and the audit log records the merge. It needs the accountant role and can't be undone.
+When the same customer was entered twice, open the one to get rid of and use **Merge into another customer…** at the bottom of its page: choose the customer to keep, tick the box to confirm, and **Merge**. Everything the duplicate had (invoices, payments, estimates, orders, credits, time, notes, files and custom field values) moves to the one kept, and the duplicate is made inactive with "(merged)" after its name. If the one kept has no sales territory (of its own or its parent's), it takes the duplicate's. Amounts and accounts already posted don't change, and the audit log records the merge. It needs the accountant role and can't be undone.
 
 A customer with sub-customers can't be merged until they're moved; two customers that each have something only one may have (each a project, say) can't be merged either. Vendors merge the same way from the vendor's page (bills, payments, expenses, purchase orders, and items that name it as their preferred vendor), and services and non-inventory products from the item's page (two items of the same type; inventory products, bundles and assemblies keep their own stock histories and can't be merged).
 
@@ -210,12 +221,12 @@ To correct a sales receipt, use **Change** at the top of its page: the customer 
 
 A salesperson's permission set can have a **discount limit** ([chapter 8](08-users-and-backups.md#permission-sets)): how far below the customer's own price they may sell without asking. A quote (estimate) or sales order they save past it shows **Waiting for approval** beside its status, on its page and in the lists, with the lines past the limit: "Line 1 (Widgets) at 80.00 is 20% below Acme's price of 100.00". Until it's approved it can't be printed for the customer, emailed, texted, queued for printing, offered in the customer portal or invoiced, and a **View** link sent before shows "This link doesn't work any more".
 
-**Sales â†’ Discount approvals** lists everything waiting, oldest first, and the home page's to-do list counts it. It needs **Accountant** level in sales (or the accountant or admin role) and no discount limit of your own. Open the quote or order, or decide on the approvals page:
+**Sales → Discount approvals** lists everything waiting, oldest first, and the home page's to-do list counts it. It needs **Accountant** level in sales (or the accountant or admin role) and no discount limit of your own. Open the quote or order, or decide on the approvals page:
 
 - **Approve** (a note is optional): it can go to the customer and be invoiced at those prices.
 - **Send back** with a note saying what to change. The salesperson sees it on their home page (**Quotes and orders sent back to you**) and on the document, changes the prices and saves it again: within their limit it needs no approval; still past it, it waits again.
 
-Whoever saved the prices can't approve them. An approved quote saved again with the same prices stays approved; with a deeper cut it waits again. Saved by someone without a limit, a document needs no approval. The audit log (**History** on the document) shows who saved the prices, who approved or sent them back, the note, and every line's price.
+To set up a salesperson with a discount limit, their own customers and costs hidden, see [Setting up a salesperson](08-users-and-backups.md#setting-up-a-salesperson). Whoever saved the prices can't approve them. An approved quote saved again with the same prices stays approved; with a deeper cut it waits again. Saved by someone without a limit, a document needs no approval. The audit log (**History** on the document) shows who saved the prices, who approved or sent them back, the note, and every line's price.
 
 An invoice or sales receipt a salesperson makes directly past their limit is refused instead (it would post at once), and so is a change to an invoice or receipt that cuts a price further.
 
