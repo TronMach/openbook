@@ -35,8 +35,13 @@ public sealed class ClaudeDocumentReader : IClaudeDocumentReader
     }
 
     private const string CheckInstructions = """
-        You read a paper check that a customer or donor sent to a business, for its bookkeeping program, and copy what it says into the given JSON schema.
-        Copy values exactly as printed or written; never guess or calculate a value that isn't on the check. For anything missing or unreadable, use an empty string for text and null for a number.
+        You read one scanned page of paper checks that customers or donors sent to a business, for its bookkeeping program, and copy what it says into the given JSON schema.
+        Copy values exactly as printed or written; never guess or calculate a value that isn't on a check. For anything missing or unreadable, use an empty string for text and null for a number.
+        - side: "front" when the page shows the front of one check or more (a flatbed scan may hold several, side by side or one under another);
+          "back" when it shows only the back of a check or checks (an endorsement, a signature, "for deposit only", the bank's stamps) and no payer or amount;
+          "blank" when the page is empty; "other" when it shows anything that isn't a check.
+        - checks: one entry per check front on the page, top to bottom and then left to right; empty unless side is "front".
+        For each check:
         - payer: the name of the person or business whose account the check is drawn on, as printed in the top left corner (not the payee on the "Pay to the order of" line).
         - payer_address: the payer's address printed under their name, with its lines separated by ", ".
         - check_number: the check's number, as printed in the top right corner.
@@ -48,26 +53,42 @@ public sealed class ClaudeDocumentReader : IClaudeDocumentReader
         - bank_name: the name of the bank the check is drawn on, as printed on its face.
         - routing_number and account_number: from the MICR line along the bottom edge. The routing number is the nine digits between the two transit symbols;
           the account number is the digits before the on-us symbol. Digits only, without the symbols, spaces or dashes; don't include the check number.
+        - box: where the whole check is on the page, as whole numbers in thousandths of the page's width (left, width) and height (top, height),
+          measured from the page's top left corner: a check filling the page is 0, 0, 1000, 1000.
         """;
 
-    public async Task<CheckReading> ReadCheckAsync(string apiKey, string model, string fileName, byte[] content, CancellationToken ct)
+    public async Task<CheckPageReading> ReadCheckPageAsync(string apiKey, string model, string fileName, byte[] content, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(content);
-        return CheckReading.Parse(await ClaudeRequest.AskAsync(new ClaudeQuestion(apiKey, model, CheckInstructions, "This is a check from a customer. Read it into the schema.",
-            fileName, content, CheckSchema(), 4000, TimeSpan.FromMinutes(2)), ct));
+        return CheckPageReading.Parse(await ClaudeRequest.AskAsync(new ClaudeQuestion(apiKey, model, CheckInstructions, "This is a scanned page of checks from customers. Read it into the schema.",
+            fileName, content, CheckSchema(), 8000, TimeSpan.FromMinutes(2)), ct));
     }
 
     /// <summary>
-    /// The check's schema: every field required, text never null (empty when missing) and only the amount nullable,
-    /// as for settlements, since Anthropic limits the nullable (union) fields a schema may have.
+    /// A page of checks' schema (L21 K1, K4): its side and its checks, each with every field required, text never null
+    /// (empty when missing) and only the amount nullable, as for settlements, since Anthropic limits the nullable (union)
+    /// fields a schema may have; the box is whole thousandths of the page.
     /// </summary>
+    private static readonly string[] CheckPageRequired = ["side", "checks"];
+    private static readonly string[] CheckSides = ["front", "back", "blank", "other"];
+
     public static Dictionary<string, JsonElement> CheckSchema()
     {
         static object Of(string type) => new { type };
         static object Nullable(string type) => new { type = new[] { type, "null" } };
-        return ClaudeRequest.Schema(
-            ["payer", "payer_address", "check_number", "date", "amount_figures", "amount_words", "memo", "bank_name", "routing_number", "account_number"],
-            new
+        var box = new
+        {
+            type = "object",
+            additionalProperties = false,
+            required = new[] { "left", "top", "width", "height" },
+            properties = new { left = Of("integer"), top = Of("integer"), width = Of("integer"), height = Of("integer") },
+        };
+        var check = new
+        {
+            type = "object",
+            additionalProperties = false,
+            required = new[] { "payer", "payer_address", "check_number", "date", "amount_figures", "amount_words", "memo", "bank_name", "routing_number", "account_number", "box" },
+            properties = new
             {
                 payer = Of("string"),
                 payer_address = Of("string"),
@@ -79,7 +100,14 @@ public sealed class ClaudeDocumentReader : IClaudeDocumentReader
                 bank_name = Of("string"),
                 routing_number = Of("string"),
                 account_number = Of("string"),
-            });
+                box,
+            },
+        };
+        return ClaudeRequest.Schema(CheckPageRequired, new
+        {
+            side = new { type = "string", @enum = CheckSides },
+            checks = new { type = "array", items = check },
+        });
     }
 
     /// <summary>Maps Claude's JSON answer to the fields; anything malformed is a read failure.</summary>

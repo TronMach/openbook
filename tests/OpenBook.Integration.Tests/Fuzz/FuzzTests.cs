@@ -85,6 +85,25 @@ public sealed class FuzzTests
                 reading.AmountInWords, reading.Memo, reading.BankName, reading.RoutingNumber, null, null));
         }, Seeds.CheckAnswer),
         new("check-words", b => CheckAmountWords.Parse(Text(b)), Seeds.CheckWords),
+        new("check-page", b =>
+        {
+            // A page of checks (L21 K4): each check's position must stay on the page, and placing it in a stack must take it.
+            var page = OpenBook.Application.Documents.CheckPageReading.Parse(Text(b));
+            if (page.Checks.Count > OpenBook.Application.Documents.CheckPageReading.MaxChecks)
+                throw new InvalidOperationException("too many checks kept");
+            foreach (var found in page.Checks)
+            {
+                if (found.Crop is { } crop && (crop.Left < 0 || crop.Top < 0 || crop.Width < CheckCrop.MinSize || crop.Height < CheckCrop.MinSize
+                    || crop.Left + crop.Width > CheckCrop.Scale || crop.Top + crop.Height > CheckCrop.Scale))
+                    throw new InvalidOperationException($"crop off the page: {crop}");
+                var check = CapturedDocument.Create(DocumentKind.CustomerCheck, "page.jpg", DateTimeOffset.UnixEpoch, null);
+                check.PlaceInStack(Guid.Empty, 1, 1, 1, found.Crop);
+                if (check.Crop != found.Crop)
+                    throw new InvalidOperationException("the crop changed when it was kept");
+                check.ReadCheck(DocumentReadMethods.Claude, null, new CheckFields(found.Reading.Payer, found.Reading.PayerAddress, found.Reading.Number, found.Reading.Date,
+                    found.Reading.AmountInFigures, found.Reading.AmountInWords, found.Reading.Memo, found.Reading.BankName, found.Reading.RoutingNumber, null, null));
+            }
+        }, Seeds.CheckPage),
         new("simplefin", b => SimpleFin.Parse(Text(b), TimeZoneInfo.Utc), Seeds.SimpleFin),
         new("passkey", b =>
         {

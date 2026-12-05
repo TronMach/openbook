@@ -210,3 +210,43 @@ public static class PayerAccounts
     private static string Digits(string? value) =>
         value is null || value.Length > 64 ? string.Empty : new string(value.Where(char.IsAsciiDigit).ToArray());
 }
+
+/// <summary>
+/// Where one check sits on a scanned page holding several (L21 K4: a flatbed scan), in thousandths of the page's width and
+/// height from its top left corner. The page itself is kept whole; the crop is only drawn on it.
+/// </summary>
+public sealed record CheckCrop(int Left, int Top, int Width, int Height)
+{
+    /// <summary>The whole page's width and height.</summary>
+    public const int Scale = 1000;
+
+    /// <summary>A crop narrower or shorter than this (2% of the page) can't be a check: it's a misreading.</summary>
+    public const int MinSize = 20;
+
+    /// <summary>
+    /// A crop within the page, or null when the numbers can't be one: rounded to whole thousandths and cut at the page's
+    /// edges; anything not a number, or narrower or shorter than <see cref="MinSize"/> once cut, gives none.
+    /// </summary>
+    public static CheckCrop? Bounded(decimal? left, decimal? top, decimal? width, decimal? height)
+    {
+        if (left is not { } l || top is not { } t || width is not { } w || height is not { } h)
+            return null;
+        if (Math.Abs(l) > 1_000_000m || Math.Abs(t) > 1_000_000m || Math.Abs(w) > 1_000_000m || Math.Abs(h) > 1_000_000m)
+            return null;
+        static int OnPage(decimal value) => (int)Math.Clamp(Math.Round(value, MidpointRounding.AwayFromZero), 0m, Scale);
+        var (x, y) = (OnPage(l), OnPage(t));
+        var (cw, ch) = (OnPage(l + w) - x, OnPage(t + h) - y);
+        return cw >= MinSize && ch >= MinSize ? new CheckCrop(x, y, cw, ch) : null;
+    }
+
+    /// <summary>The share of the two crops' area they have in common (intersection over union), 0 to 1.</summary>
+    public decimal Overlap(CheckCrop other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        var w = Math.Max(0, Math.Min(Left + Width, other.Left + other.Width) - Math.Max(Left, other.Left));
+        var h = Math.Max(0, Math.Min(Top + Height, other.Top + other.Height) - Math.Max(Top, other.Top));
+        var common = (long)w * h;
+        var union = (long)Width * Height + (long)other.Width * other.Height - common;
+        return union <= 0 ? 0m : (decimal)common / union;
+    }
+}

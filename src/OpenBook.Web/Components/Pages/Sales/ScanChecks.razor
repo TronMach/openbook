@@ -4,6 +4,7 @@
 @inject DocumentCaptureService DocumentService
 @inject CustomerService CustomerService
 @inject CheckMatchService CheckMatches
+@inject CheckStackService Stacks
 
 <PageTitle>@L["Scan checks"] · OpenBook</PageTitle>
 
@@ -30,6 +31,10 @@
     {
         <div class="alert notice" role="status">@(uploaded == 1 ? L["1 check was uploaded and read. Check it below."] : L["{0} checks were uploaded and read. Check each one below.", uploaded])</div>
     }
+    @if (Notice is not null)
+    {
+        <div class="alert notice" role="status">@Notice</div>
+    }
 
     <div class="card">
         <PostForm Action="/sales/payments/scan" enctype="multipart/form-data" data-enhance="false">
@@ -37,7 +42,7 @@
             <div class="field">
                 <label for="file">@L["Checks"]</label>
                 <input id="file" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp" multiple required />
-                <span class="hint">@L["One check per file; choose up to {0} at once.", OpenBook.Web.Endpoints.DocumentEndpoints.MaxFiles]</span>
+                <span class="hint">@L["Choose up to {0} files at once. A PDF from a scanner's feeder is read a page at a time, a page holding several checks gives a check for each, and a page with a check's back is attached to the check before it.", OpenBook.Web.Endpoints.DocumentEndpoints.MaxFiles]</span>
             </div>
             @if (_settings.IsReady)
             {
@@ -49,6 +54,27 @@
             <div class="actions"><button type="submit">@L["Upload and read"]</button></div>
         </PostForm>
     </div>
+
+    @if (_stacks.Count > 0)
+    {
+        <h2>@L["Recent uploads"]</h2>
+        <div class="table-wrap">
+            <table class="data">
+                <thead><tr><th>@L["Uploaded"]</th><th>@L["By"]</th><th class="num">@L["Checks"]</th><th class="num">@L["Still to record"]</th></tr></thead>
+                <tbody>
+                    @foreach (var stack in _stacks)
+                    {
+                        <tr>
+                            <td><ActionLink Href="@($"/sales/payments/scan/{stack.Id}")">@stack.UploadedAt.InCompanyTime().ToString("g")</ActionLink></td>
+                            <td>@stack.UploadedBy</td>
+                            <td class="num">@stack.Checks</td>
+                            <td class="num">@stack.Waiting</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 
     <h2>@L["Checks to record"]</h2>
     @if (_checks.Count == 0)
@@ -69,7 +95,7 @@
                             <td>@c.Number</td>
                             <td>@(c.Date is { } date ? Labels.Date(date) : "")</td>
                             <td class="num">@(c.Total is { } t ? Labels.Amount(t) : c.CheckAmountsDisagree() ? L["To type"] : "")</td>
-                            <td>@(_suggestions.TryGetValue(c.Id, out var s) ? Suggested(c, s) : "")</td>
+                            <td>@if (_suggestions.TryGetValue(c.Id, out var s)) { <OpenBook.Web.Components.Documents.CheckSuggestionSummary Check="c" Suggestion="s" /> }</td>
                             <td>
                                 @if (_suggestions.TryGetValue(c.Id, out var g) && g.Gift)
                                 {
@@ -96,6 +122,8 @@
 
     [SupplyParameterFromQuery] private string? Error { get; set; }
     [SupplyParameterFromQuery] private int? Uploaded { get; set; }
+    [SupplyParameterFromQuery] private string? Notice { get; set; }
+    private IReadOnlyList<CheckStackSummary> _stacks = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -106,26 +134,8 @@
         foreach (var c in await CustomerService.ListRecordsAsync())
             _names[c.Customer.Id] = c.Customer.DisplayName;
         _suggestions = await CheckMatches.SuggestAsync(_checks);
-    }
-
-    /// <summary>The suggestion in a few words (L21 K2): a tie or no match, the gift and its pledge, or the invoices and any credit.</summary>
-    private string Suggested(CapturedDocument check, CheckSuggestion s)
-    {
-        if (s.CustomerId is null)
-            return s.Payer.Tied ? L["{0} customers fit: choose one", s.Payer.Customers.Count] : L["No customer matches"];
-        var who = check.CustomerId is null && s.CustomerName is { } name ? L["{0}?", name] + " " : "";
-        if (s.Gift)
-            return who + (s.Pledge is { } p ? L["Gift, paying pledge {0}", p.Number] : L["Gift"]);
-        if (s.Invoices is not { } match)
-            return who + L["Amount to type"];
-        var paid = match.Applications.Count switch
-        {
-            0 => "",
-            1 => L["Invoice {0}", match.Applications[0].Number].Value,
-            _ => L["Invoices {0}", string.Join(", ", match.Applications.Select(a => a.Number))].Value,
-        };
-        var credit = match.Credit > 0m ? L["{0} credit", Labels.Amount(match.Credit)].Value : "";
-        return who + string.Join(" + ", new[] { paid, credit }.Where(x => x.Length > 0)) + (match.Exact || match.Rule == InvoiceRule.None ? "" : " " + L["(oldest first)"]);
+        // Uploads of several checks (L21 K4) have their own review list.
+        _stacks = await Stacks.RecentAsync();
     }
 
     private string? From(CapturedDocument d) => d.CustomerId is { } id && _names.TryGetValue(id, out var name) ? name : d.Party;

@@ -41,6 +41,10 @@
     {
         <div class="alert notice" role="status">@(uploaded == 1 ? "1 document was" : $"{uploaded} documents were") uploaded and read. Check each one below.</div>
     }
+    @if (Notice is not null)
+    {
+        <div class="alert notice" role="status">@Notice</div>
+    }
 
     <div class="card">
         <PostForm Action="/documents/upload" enctype="multipart/form-data" data-enhance="false">
@@ -95,6 +99,10 @@
                         <td>@DocumentKinds.Label(d.Kind)</td>
                         <td>
                             <a href="/documents/@d.Id">@d.FileName</a>
+                            @if (d.Position is { } position)
+                            {
+                                <div class="muted">@L["Check {0} on the page", position]</div>
+                            }
                             @if (d.ReceivedFrom is { } emailed)
                             {
                                 <div class="muted">Emailed by @emailed</div>
@@ -131,6 +139,7 @@
     [SupplyParameterFromQuery] private bool ShowAll { get; set; }
     [SupplyParameterFromQuery] private string? Error { get; set; }
     [SupplyParameterFromQuery] private int? Uploaded { get; set; }
+    [SupplyParameterFromQuery] private string? Notice { get; set; }
 
     /// <summary>The kind to start with (a purchase order's page asks for a vendor invoice or a packing slip).</summary>
     [SupplyParameterFromQuery(Name = "kind")] private string? KindText { get; set; }

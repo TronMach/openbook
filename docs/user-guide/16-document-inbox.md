@@ -56,7 +56,7 @@ Documents waiting to be checked and receipts waiting to be recorded are listed o
 
 ## Checks from customers
 
-Upload a scan or photo of each check a customer or donor sent you under **Sales → Scan checks** (also on the **Receive payment** page), or in the document inbox as **Check from a customer**. Choose several at once if you like (up to 10, one check per file). Checks are read with Claude, so an administrator has to switch on reading with Claude first; until then the check is kept and you type its details.
+Upload a scan or photo of each check a customer or donor sent you under **Sales → Scan checks** (also on the **Receive payment** page), or in the document inbox as **Check from a customer**. Checks are read with Claude, so an administrator has to switch on reading with Claude first; until then the check is kept and you type its details. A pile of checks can go in one upload: see [A stack of checks](#a-stack-of-checks).
 
 OpenBook reads the **payer** as printed in the corner and their **address**, the **check number**, the **date**, the **amount** in figures and in words, the **memo** line, the **bank** and the numbers along the bottom (the routing number and the payer's account number). OpenBook then works out who sent it and what it pays (see [Who sent it and what it pays](#who-sent-it-and-what-it-pays)).
 
@@ -86,6 +86,19 @@ When exactly one active customer fits, they're chosen for the check. When severa
 Someone who sees only their own customers is only ever offered their own customers and invoices.
 
 For nonprofits, see [Checks from donors](23-nonprofits.md#checks-from-donors).
+
+### A stack of checks
+
+Choose up to 10 files at once. Each can be a photo, a scan of one check, a PDF from a scanner's feeder or a flatbed scan holding several checks:
+
+- **A PDF of several pages** (up to 30) is read a page at a time, and each page is its own check. A longer PDF is refused: split it and upload the parts.
+- **A page holding several checks** (laid side by side or one under another on a flatbed scanner) gives a check for each, top to bottom and then left to right. Each check's page shows the whole page with that check outlined and the rest dimmed; the file is kept as it was scanned.
+- **The back of a check** (the endorsement, with no payer or amount) is attached to the check before it, so scan each check's front and then its back if you keep backs. Its page then shows **The back** under the check. A back with no front before it isn't treated as a check: it's set aside (dismissed) and the upload says so. If it was really a check's front, open it, **Put it back in the inbox** and fill it in.
+- **Blank pages**, such as the empty backs a two-sided scanner makes, are left out, and the upload says which.
+
+Uploading from **Sales → Scan checks** then opens the upload's own list: every check in the order it came, who it's from, the amount read and whether it's recorded. Totals at the top show how many checks were read and for how much, how many are recorded and for how much, and what's still to record; when a check was recorded for another amount than it was read as, the list says so. **Next to check** opens the next check's **Receive payment** form (or gift form) filled in; once it's saved you're back on the list for the next one. On a check's own page, **Next to check** goes to the next check of the same upload, and **The upload** opens the list. **Recent uploads** on **Sales → Scan checks** lists the latest uploads of several checks.
+
+Uploading the same file again shows each of its checks as a possible copy of the same check before (the same page and place on it), not of the others in the file. When reading with Claude isn't switched on, each page of a PDF becomes a check to type.
 
 ### Recording it
 

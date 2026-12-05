@@ -2601,6 +2601,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("BackOnly")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("BankName")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
@@ -2611,6 +2614,18 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<string>("CreatedBy")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("CropHeight")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CropLeft")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CropTop")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CropWidth")
+                        .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("CustomerId")
                         .HasColumnType("TEXT");
@@ -2633,6 +2648,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("HasBack")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -2650,6 +2668,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("Page")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Party")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
@@ -2666,6 +2687,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("Position")
+                        .HasColumnType("INTEGER");
+
                     b.Property<Guid?>("PurchaseOrderId")
                         .HasColumnType("TEXT");
 
@@ -2681,6 +2705,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(400)
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("RecordedAmount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("RecordedAmountMinor");
+
                     b.Property<Guid?>("ResultId")
                         .HasColumnType("TEXT");
 
@@ -2695,6 +2723,12 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<long?>("Shipping")
                         .HasColumnType("INTEGER")
                         .HasColumnName("ShippingMinor");
+
+                    b.Property<Guid?>("StackId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("StackIndex")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2729,6 +2763,8 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasIndex("PayerAccountHash");
 
                     b.HasIndex("PurchaseOrderId");
+
+                    b.HasIndex("StackId");
 
                     b.HasIndex("Status");
 

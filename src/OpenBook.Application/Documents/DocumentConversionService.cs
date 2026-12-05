@@ -236,7 +236,7 @@ public sealed class DocumentConversionService(
         var chosen = document.CustomerId;
         var payment = await payments.ReceiveAsync(command, ct);
         await ConfirmPayerAsync(document, payment.CustomerId, ct);
-        await FinishAsync(document, PaymentService.EntityType, payment.Id, ct, chosen);
+        await FinishAsync(document, PaymentService.EntityType, payment.Id, ct, chosen, payment.Amount);
         await turn.CommitAsync(ct);
         return payment;
     }
@@ -256,7 +256,7 @@ public sealed class DocumentConversionService(
         await ConfirmPayerAsync(document, command.DonorId, ct);
         foreach (var gift in recorded.Skip(1))
             await CopyFilesAsync(document, GiftService.DonationEntity, gift.Id, ct);
-        await FinishAsync(document, GiftService.DonationEntity, recorded[0].Id, ct, chosen);
+        await FinishAsync(document, GiftService.DonationEntity, recorded[0].Id, ct, chosen, recorded.Sum(g => g.Amount));
         await turn.CommitAsync(ct);
         return recorded;
     }
@@ -339,7 +339,8 @@ public sealed class DocumentConversionService(
 
     /// <summary>Copies the file onto the record and marks the document done, in the record's transaction.</summary>
     /// <param name="customerBefore">A check's customer before it was recorded (its record's customer now), for the audit.</param>
-    private async Task FinishAsync(CapturedDocument document, string resultType, Guid resultId, CancellationToken ct, Guid? customerBefore = null)
+    /// <param name="recordedAmount">What a check was recorded for (L21 K4: a stack's totals weigh it against what was read).</param>
+    private async Task FinishAsync(CapturedDocument document, string resultType, Guid resultId, CancellationToken ct, Guid? customerBefore = null, decimal? recordedAmount = null)
     {
         var check = document.Kind == DocumentKind.CustomerCheck;
         var before = check
@@ -348,10 +349,10 @@ public sealed class DocumentConversionService(
         await CopyFilesAsync(document, resultType, resultId, ct);
         if ((document.VendorId ?? document.CustomerId) is { } partyId)
             await DocumentCaptureService.LearnCodesAsync(store, partyId, document.Lines, ct);
-        document.Complete(resultType, resultId, clock.UtcNow);
+        document.Complete(resultType, resultId, clock.UtcNow, recordedAmount);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, DocumentCaptureService.EntityType, document.Id, before,
             check
-                ? JsonSerializer.Serialize(new { Status = document.Status.ToString(), document.CustomerId, document.ResultType, document.ResultId })
+                ? JsonSerializer.Serialize(new { Status = document.Status.ToString(), document.CustomerId, document.ResultType, document.ResultId, document.RecordedAmount })
                 : JsonSerializer.Serialize(new { Status = document.Status.ToString(), document.ResultType, document.ResultId })));
         await store.SaveChangesAsync(ct);
     }

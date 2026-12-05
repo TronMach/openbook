@@ -357,4 +357,77 @@ public sealed partial class CheckScanWebTests : IAsyncLifetime
             customerId = _customerId, date = OpenBook.Application.CompanyTime.Today, depositAccountId = undeposited.Id, applications = Array.Empty<object>(), amount = 80m,
         })).StatusCode);
     }
+
+    /// <summary>Several files in one post from Scan checks (L21 K4).</summary>
+    private static async Task<HttpResponseMessage> UploadManyAsync(HttpClient browser, string page, params string[] names)
+    {
+        var form = new MultipartFormDataContent { { new StringContent(TokenOf(page)), "__RequestVerificationToken" } };
+        for (var i = 0; i < names.Length; i++)
+        {
+            var file = new ByteArrayContent([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, (byte)i]);
+            file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+            form.Add(file, "file", names[i]);
+        }
+
+        return await browser.PostAsync("/sales/payments/scan", form);
+    }
+
+    [Fact]
+    public async Task A_stack_of_checks_goes_to_its_review_list_with_next_to_check_and_its_totals()
+    {
+        var owner = await SignInAsync("owner");
+        var uploaded = await UploadManyAsync(owner, await owner.GetStringAsync("/sales/payments/scan"), "first.jpg", "second.jpg");
+        Assert.Equal(HttpStatusCode.Redirect, uploaded.StatusCode);
+        var at = uploaded.Headers.Location!.OriginalString;
+        Assert.Matches(@"^/sales/payments/scan/[0-9a-f-]{36}\?uploaded=2$", at);
+        var checks = await In(sp => sp.GetRequiredService<OpenBookDbContext>().CapturedDocuments.AsNoTracking().OrderBy(d => d.StackIndex).ToListAsync());
+        Assert.Equal(["first.jpg", "second.jpg"], checks.Select(c => c.FileName));
+
+        var page = await owner.GetStringAsync(at);
+        Assert.Contains("2 checks were found and read.", page, StringComparison.Ordinal);
+        Assert.Contains("Still to record", page, StringComparison.Ordinal);
+        // Next to check opens the first one's form filled in; each row records its own.
+        Assert.Contains($"href=\"/sales/payments/new?check={checks[0].Id}\">Next to check", page, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/sales/payments/new?check={checks[1].Id}\"", page, StringComparison.Ordinal);
+        Assert.Contains("Recent uploads", await owner.GetStringAsync("/sales/payments/scan"), StringComparison.Ordinal);
+        // The check's own page steps through its upload.
+        var first = await owner.GetStringAsync($"/documents/{checks[0].Id}");
+        Assert.Contains($"href=\"/documents/{checks[1].Id}\">Next to check", first, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/sales/payments/scan/{checks[0].StackId}\"", first, StringComparison.Ordinal);
+
+        // Someone who works only in sales reviews it too; a picture inside a PDF is only for PDFs.
+        var clerk = await SignInAsync("clerk");
+        Assert.Equal(HttpStatusCode.OK, (await clerk.GetAsync(at.Split('?')[0])).StatusCode);
+        var file = await In(sp => sp.GetRequiredService<OpenBookDbContext>().Attachments.AsNoTracking().FirstAsync(a => a.EntityId == checks[0].Id));
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync($"/attachments/{file.Id}/picture")).StatusCode);
+        Assert.Contains("That upload of checks doesn", await owner.GetStringAsync($"/sales/payments/scan/{Guid.NewGuid()}"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_gift_recorded_from_a_stack_goes_back_to_its_review_list()
+    {
+        await In(async sp =>
+        {
+            var db = sp.GetRequiredService<OpenBookDbContext>();
+            (await db.Companies.SingleAsync()).SetEdition(Edition.Nonprofit);
+            return await db.SaveChangesAsync();
+        });
+        var undeposited = await UndepositedAsync();
+        var owner = await SignInAsync("owner");
+        var at = (await UploadManyAsync(owner, await owner.GetStringAsync("/sales/payments/scan"), "first.jpg", "second.jpg")).Headers.Location!.OriginalString.Split('?')[0];
+        var check = await In(sp => sp.GetRequiredService<OpenBookDbContext>().CapturedDocuments.AsNoTracking().SingleAsync(d => d.StackIndex == 1));
+
+        var form = await owner.GetStringAsync($"/nonprofit/gifts/new?check={check.Id}");
+        var posted = await owner.PostAsync("/nonprofit/gifts", new FormUrlEncodedContent(
+        [
+            new("__RequestVerificationToken", TokenOf(form)), new("checkId", check.Id.ToString()), new("donorId", _customerId.ToString()),
+            new("amount", "75.00"), new("date", OpenBook.Application.CompanyTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)), new("kind", "Cash"),
+            new("debitAccountId", undeposited.Id.ToString()), new("method", "Check"),
+        ]));
+        var back = posted.Headers.Location!.OriginalString;
+        Assert.StartsWith($"{at}?done=gift&record=", back, StringComparison.Ordinal);
+        var page = await owner.GetStringAsync(back);
+        Assert.Contains("The gift is recorded.", page, StringComparison.Ordinal);
+        Assert.Equal(75m, (await In(sp => sp.GetRequiredService<OpenBookDbContext>().CapturedDocuments.AsNoTracking().SingleAsync(d => d.Id == check.Id))).RecordedAmount);
+    }
 }

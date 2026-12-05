@@ -93,7 +93,7 @@ public static class NonprofitEndpoints
 
         // checkId: a scanned check recorded as this gift (L21 K3): its picture is attached and it leaves the inbox, in the same save.
         app.MapPost("/nonprofit/gifts", async (IFormCollection form, GiftService gifts, OpenBook.Application.Documents.DocumentConversionService conversions,
-            ClosedPeriodOverride closing, CancellationToken ct) =>
+            OpenBook.Application.Documents.DocumentCaptureService documents, HttpContext http, ClosedPeriodOverride closing, CancellationToken ct) =>
         {
             var checkId = Id(form["checkId"]);
             closing.Password = Password(form);
@@ -129,6 +129,10 @@ public static class NonprofitEndpoints
                 var recorded = checkId is { } check
                     ? await conversions.RecordGiftAsync(check, command, parts, ct)
                     : await gifts.RecordSplitAsync(command, parts, ct);
+                // A check of a stack (L21 K4) goes back to its upload's list for the next one, when there's more to it.
+                if (checkId is { } recordedCheck && await StackOfAsync(documents, recordedCheck, ct) is { } stack
+                    && AccessRules.Allows(http.User, $"/sales/payments/scan/{stack}", HttpMethods.Get, out _))
+                    return Results.Redirect($"/sales/payments/scan/{stack}?done=gift&record={recorded[0].Id}");
                 return Results.Redirect(recorded.Count == 1 ? $"/nonprofit/gifts/{recorded[0].Id}" : $"/nonprofit/gifts/{recorded[0].Id}?split={recorded.Count}");
             }
             catch (DomainException ex)
@@ -643,6 +647,10 @@ public static class NonprofitEndpoints
             return Results.Redirect($"/nonprofit/households/{id}?error={Uri.EscapeDataString(ex.Message)}");
         }
     }
+
+    /// <summary>The upload a scanned check came with, when it holds other checks too (L21 K4).</summary>
+    internal static async Task<Guid?> StackOfAsync(OpenBook.Application.Documents.DocumentCaptureService documents, Guid checkId, CancellationToken ct) =>
+        await documents.GetAsync(checkId, ct) is { StackId: { } stack } && (await documents.ListStackAsync(stack, ct)).Count > 1 ? stack : null;
 
     private static Guid? Id(string? value) => Guid.TryParse(value, out var id) && id != Guid.Empty ? id : null;
 

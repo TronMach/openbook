@@ -77,6 +77,24 @@ public static class AttachmentEndpoints
             return Results.File(content, attachment.ContentType);
         }).RequireAuthorization();
 
+        // The picture a scanned one-page PDF is made of (L21 K4), to draw a check's crop on: read with the file's own rules.
+        app.MapGet("/attachments/{id:guid}/picture", async (Guid id, HttpContext http, AttachmentService attachments, OpenBook.Application.Documents.DocumentCaptureService documents,
+            OpenBook.Application.Documents.ICheckPages pages, CancellationToken ct) =>
+        {
+            var attachment = await attachments.GetAsync(id, ct);
+            var content = attachment is { ContentType: "application/pdf" } ? await attachments.GetContentAsync(id, ct) : null;
+            if (attachment is null || content is null)
+                return Results.NotFound();
+            if (AuthClaims.LevelIn(http.User, RecordAreas.Of(attachment.EntityType)) is null && !await ScannedCheckForSalesAsync(http, attachment, documents, ct))
+                return Results.Forbid();
+            if (pages.Picture(content) is not { } picture)
+                return Results.NotFound();
+            var headers = http.Response.Headers;
+            headers.XContentTypeOptions = "nosniff";
+            headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+            return Results.File(picture.Content, picture.ContentType);
+        }).RequireAuthorization();
+
         return app;
     }
 

@@ -39,17 +39,10 @@
             <div class="card" id="check">
                 <h2>@L["From a scanned check"]</h2>
                 <div class="row">
-                    @if (check.FileId is { } fileId)
+                    @if (check.File is { } file)
                     {
                         <div class="field">
-                            @if (check.IsImage)
-                            {
-                                <a href="/attachments/@fileId" target="_blank"><img src="/attachments/@fileId" alt="@L["The check"]" style="max-width: 100%; max-height: 14rem" /></a>
-                            }
-                            else
-                            {
-                                <a href="/attachments/@fileId" target="_blank">@L["Open the check"]</a>
-                            }
+                            <OpenBook.Web.Components.Documents.CheckPicture File="file" Crop="check.Crop" PdfPicture="check.PdfPicture" Alt="@L["The check"]" MaxHeight="14rem" MaxWidth="22rem" />
                         </div>
                     }
                     <dl class="facts">
@@ -210,7 +203,9 @@
         Dictionary<Guid, decimal?> Applied, Dictionary<Guid, decimal?> Discounts, Guid? CheckId = null);
 
     /// <summary>The scanned check being recorded (L21 K3), as shown beside the form.</summary>
-    private sealed record CheckOnForm(Guid Id, string? Payer, string? Number, DateOnly? Date, decimal? Amount, string? Memo, Guid? FileId, bool IsImage, bool CanOpen, bool SuggestsGift);
+    /// <param name="Stack">The upload it came with, when that holds other checks (L21 K4): the form goes back to its list once saved.</param>
+    private sealed record CheckOnForm(Guid Id, string? Payer, string? Number, DateOnly? Date, decimal? Amount, string? Memo, OpenBook.Domain.Attachments.Attachment? File,
+        CheckCrop? Crop, bool PdfPicture, bool CanOpen, bool SuggestsGift, Guid? Stack);
 
     private CheckOnForm? _check;
     private string? _checkNotice;
@@ -305,13 +300,17 @@
             return;
         }
 
-        var (document, suggestion, file) = await Ops.RunAsync(async sp =>
+        var (document, suggestion, file, picture, stack) = await Ops.RunAsync(async sp =>
         {
-            var found = await sp.GetRequiredService<DocumentCaptureService>().GetAsync(id);
+            var documents = sp.GetRequiredService<DocumentCaptureService>();
+            var found = await documents.GetAsync(id);
             if (found is not { Kind: DocumentKind.CustomerCheck, Status: CapturedDocumentStatus.New })
-                return (found, (CheckSuggestion?)null, (OpenBook.Domain.Attachments.Attachment?)null);
-            var files = await sp.GetRequiredService<AttachmentService>().ListAsync(DocumentCaptureService.EntityType, id);
-            return (found, await sp.GetRequiredService<CheckMatchService>().SuggestAsync(id), files.FirstOrDefault());
+                return (found, (CheckSuggestion?)null, (OpenBook.Domain.Attachments.Attachment?)null, false, (Guid?)null);
+            var attachments = sp.GetRequiredService<AttachmentService>();
+            var first = (await attachments.ListAsync(DocumentCaptureService.EntityType, id)).FirstOrDefault();
+            var hasPicture = first is not null && await OpenBook.Web.Components.Documents.CheckPicture.PdfHasPictureAsync(attachments, sp.GetRequiredService<ICheckPages>(), first, found.Crop);
+            Guid? inStack = found.StackId is { } s && (await documents.ListStackAsync(s)).Count > 1 ? s : null;
+            return (found, await sp.GetRequiredService<CheckMatchService>().SuggestAsync(id), first, hasPicture, inStack);
         });
         if (document is not { Kind: DocumentKind.CustomerCheck })
         {
@@ -326,8 +325,8 @@
             return;
         }
 
-        _check = new CheckOnForm(document.Id, document.Party, document.Number, document.Date, document.Total, document.Memo, file?.Id,
-            file?.ContentType.StartsWith("image/", StringComparison.Ordinal) == true, user.CanReach($"/documents/{document.Id}"), suggestion?.Gift == true);
+        _check = new CheckOnForm(document.Id, document.Party, document.Number, document.Date, document.Total, document.Memo, file, document.Crop, picture,
+            user.CanReach($"/documents/{document.Id}"), suggestion?.Gift == true, stack);
         if (!prefill)
             return;
 
@@ -462,7 +461,8 @@
                 : await Ops.RunAsync<PaymentService, CustomerPayment>(s => s.ReceiveAsync(command), _closingPassword);
             if (_draft is not null)
                 await _draft.ClearAsync();
-            Navigation.NavigateTo($"/sales/payments/{payment.Id}");
+            // A check of a stack (L21 K4) goes back to its upload's list, for the next one.
+            Navigation.NavigateTo(_check?.Stack is { } stack ? $"/sales/payments/scan/{stack}?done=payment&record={payment.Id}" : $"/sales/payments/{payment.Id}");
         }
         catch (DomainException ex)
         {

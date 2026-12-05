@@ -10,6 +10,7 @@
 @inject PurchaseOrderService Orders
 @inject AccountService AccountService
 @inject CheckMatchService CheckMatches
+@inject ICheckPages CheckPages
 
 <PageTitle>Document · OpenBook</PageTitle>
 
@@ -27,8 +28,16 @@
         {
             <ActionLink Class="button secondary" Href="@($"/documents/{_next.Id}")">Next to check</ActionLink>
         }
+        @if (_document.StackId is { } stack)
+        {
+            <ActionLink Class="button secondary" Href="@($"/sales/payments/scan/{stack}")">@L["The upload"]</ActionLink>
+        }
         <ActionLink Class="button secondary" Href="@($"/audit?entityId={_document.Id}")">History</ActionLink>
     </div>
+    @if (_check && StackPlace() is { } place)
+    {
+        <p class="muted">@place</p>
+    }
     @if (_document.ReceivedFrom is { } emailed)
     {
         <p class="muted">Emailed by @emailed. Who an email says it's from can be made up: check it as you would any bill.</p>
@@ -104,7 +113,19 @@
         @_document.ReadNote
     </p>
 
-    @if (_file is not null)
+    @if (_file is not null && _check)
+    {
+        <details class="card" open>
+            <summary>@L["The check"]</summary>
+            <OpenBook.Web.Components.Documents.CheckPicture File="_file" Crop="_document.Crop" PdfPicture="_pdfPicture" Alt="@L["The check"]" Embed="true" />
+            @if (_back is not null)
+            {
+                <h3>@L["The back"]</h3>
+                <OpenBook.Web.Components.Documents.CheckPicture File="_back" Alt="@L["The back of the check"]" MaxHeight="18rem" />
+            }
+        </details>
+    }
+    else if (_file is not null)
     {
         <details class="card" open>
             <summary>The document</summary>
@@ -516,6 +537,9 @@
     private CheckSuggestion? _suggestion;
     private CapturedDocument? _next;
     private OpenBook.Domain.Attachments.Attachment? _file;
+    private OpenBook.Domain.Attachments.Attachment? _back;
+    private int _onPage;
+    private bool _pdfPicture;
     private DocumentReadingSettings _settings = default!;
     private bool _fromVendor;
     private bool _check;
@@ -550,6 +574,11 @@
         _next = await DocumentService.NextWaitingAsync(_document.Id);
         var files = await AttachmentService.ListAsync(DocumentCaptureService.EntityType, _document.Id);
         _file = files.Count > 0 ? files[0] : null;
+        // A check's back (L21 K4) is attached after its front.
+        _back = _document.HasBack && files.Count > 1 ? files[1] : null;
+        _pdfPicture = _file is not null && await OpenBook.Web.Components.Documents.CheckPicture.PdfHasPictureAsync(AttachmentService, CheckPages, _file, _document.Crop);
+        if (_document.StackId is { } stackId && _document.Position is not null)
+            _onPage = (await DocumentService.ListStackAsync(stackId)).Count(d => d.FileHash == _document.FileHash && d.Page == _document.Page && d.Position is not null);
         _fromVendor = DocumentKinds.IsFromVendor(_document.Kind);
         _check = _document.Kind == DocumentKind.CustomerCheck;
         if (_check && _document.Status == CapturedDocumentStatus.New)
@@ -574,6 +603,15 @@
                 .OrderByDescending(o => o.Date).ToList();
         }
     }
+
+    /// <summary>Where a check of a stack came from (L21 K4): its place on the page and in the file.</summary>
+    private string? StackPlace() => (_document!.Position, _document.Page) switch
+    {
+        ({ } position, { } page) => L["Check {0} of {1} on page {2} of the file uploaded.", position, _onPage, page].Value,
+        ({ } position, null) => L["Check {0} of {1} on the page uploaded.", position, _onPage].Value,
+        (null, { } page) => L["Page {0} of the file uploaded.", page].Value,
+        _ => null,
+    };
 
     private static string? Plain(decimal? value) => value?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
 

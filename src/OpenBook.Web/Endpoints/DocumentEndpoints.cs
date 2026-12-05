@@ -166,7 +166,9 @@ public static class DocumentEndpoints
             return Results.Redirect($"{page}?error={Uri.EscapeDataString("Choose a file.")}");
         if (files.Count > MaxFiles)
             return Results.Redirect($"{page}?error={Uri.EscapeDataString($"Upload at most {MaxFiles} files at once.")}");
-        var order = kind == DocumentKind.CustomerCheck ? null : Id(form["purchaseOrderId"]);
+        if (kind == DocumentKind.CustomerCheck)
+            return await UploadChecksAsync(files, form["claude"] == "true", documents, page, ct);
+        var order = Id(form["purchaseOrderId"]);
         var made = new List<Guid>();
         var refused = new List<string>();
         foreach (var file in files)
@@ -188,6 +190,35 @@ public static class DocumentEndpoints
         if (refused.Count > 0)
             query += $"&error={Uri.EscapeDataString(string.Join(" ", refused))}";
         return Results.Redirect($"{page}?{query}");
+    }
+
+    /// <summary>
+    /// A stack of checks (L21 K4): every file, page and check on a page its own check. One check alone opens its page;
+    /// more go to the upload's review list from Scan checks, or back to the inbox, with what was left out or refused.
+    /// </summary>
+    private static async Task<IResult> UploadChecksAsync(List<IFormFile> files, bool claude, DocumentCaptureService documents, string page, CancellationToken ct)
+    {
+        var streams = files.Select(f => (f.FileName, f.OpenReadStream())).ToList();
+        CheckStackUpload upload;
+        try
+        {
+            upload = await documents.UploadChecksAsync([.. streams.Select(s => (s.FileName, (Stream)s.Item2))], claude, ct);
+        }
+        finally
+        {
+            foreach (var (_, stream) in streams)
+                await stream.DisposeAsync();
+        }
+
+        if (upload.Checks.Count == 1 && upload.SetAside.Count == 0 && upload.Notes.Count == 0 && upload.Refused.Count == 0)
+            return Results.Redirect($"/documents/{upload.Checks[0].Id}");
+        var query = $"uploaded={upload.Checks.Count}";
+        if (upload.Notes.Count > 0)
+            query += $"&notice={Uri.EscapeDataString(string.Join(" ", upload.Notes))}";
+        if (upload.Refused.Count > 0)
+            query += $"&error={Uri.EscapeDataString(string.Join(" ", upload.Refused))}";
+        var made = upload.Checks.Count + upload.SetAside.Count;
+        return Results.Redirect(made > 0 && page == "/sales/payments/scan" ? $"/sales/payments/scan/{upload.StackId}?{query}" : $"{page}?{query}");
     }
 
     private static async Task<IResult> Back(string page, Func<Task<string>> change)

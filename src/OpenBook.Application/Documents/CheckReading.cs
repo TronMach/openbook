@@ -41,10 +41,7 @@ public sealed record CheckReading(
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
                 throw new DocumentReadException("the answer wasn't in the expected form");
-            return new CheckReading(
-                ReadText(root, "payer", 200), ReadText(root, "payer_address", CapturedDocument.MaxPayerAddress), ReadText(root, "check_number", 50), ReadDate(root, "date"),
-                ReadAmount(root, "amount_figures"), ReadText(root, "amount_words", CapturedDocument.MaxAmountInWords), ReadText(root, "memo", CapturedDocument.MaxMemo),
-                ReadText(root, "bank_name", CapturedDocument.MaxBankName), PayerAccounts.Routing(ReadText(root, "routing_number", 64)), PayerAccounts.Account(ReadText(root, "account_number", 64)));
+            return From(root);
         }
         catch (JsonException)
         {
@@ -52,7 +49,14 @@ public sealed record CheckReading(
         }
     }
 
-    private static string? ReadText(JsonElement e, string name, int max)
+    /// <summary>One check's fields from an object of the answer (a whole answer, or one check of a page).</summary>
+    internal static CheckReading From(JsonElement root) =>
+        new(
+            ReadText(root, "payer", 200), ReadText(root, "payer_address", CapturedDocument.MaxPayerAddress), ReadText(root, "check_number", 50), ReadDate(root, "date"),
+            ReadAmount(root, "amount_figures"), ReadText(root, "amount_words", CapturedDocument.MaxAmountInWords), ReadText(root, "memo", CapturedDocument.MaxMemo),
+            ReadText(root, "bank_name", CapturedDocument.MaxBankName), PayerAccounts.Routing(ReadText(root, "routing_number", 64)), PayerAccounts.Account(ReadText(root, "account_number", 64)));
+
+    internal static string? ReadText(JsonElement e, string name, int max)
     {
         if (!e.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.String || v.GetString() is not { } s)
             return null;

@@ -11,7 +11,7 @@ What exists to build on: the document inbox (`CapturedDocument`, `DocumentCaptur
 | K1 | A check as a kind of captured document, read with Claude (**done** 2026-12-05, `purchases.md` Document inbox) | M | — |
 | K2 | Matching the payer and the invoices (**done** 2026-12-05, `purchases.md` Document inbox, `sales.md` Scanned checks) | M | K1 |
 | K3 | Record as a customer payment (and a gift for nonprofits) (**done** 2026-12-05, `purchases.md` Document inbox, `sales.md` Scanned checks, `nonprofit.md`) | M | K2 |
-| K4 | A stack of checks: many per upload, many per page, front and back | M–L | K1 |
+| K4 | A stack of checks: many per upload, many per page, front and back (**done** 2026-12-05, `purchases.md` Document inbox, `sales.md` Scanned checks) | M–L | K1 |
 | K5 | Deposit the scanned checks, with a deposit slip | S–M | K3 |
 | K6 | Reading on this computer (backup), duplicates and safeguards | M | K1 |
 | K7 | Phones: photograph checks from the capture page | S | K3 |
@@ -45,6 +45,8 @@ Built as planned; the rules are in `purchases.md` (Document inbox: Recording che
 - A returned payment (`PaymentService.ReturnAsync`) shows the check image on its page.
 
 ## K4 A stack of checks (M–L)
+
+Built as planned; the rules are in `purchases.md` (Document inbox: Stacks of checks) and `sales.md` (Scanned checks). Decisions: every check upload is a stack (one check alone too), with `StackId` and its place in it; a PDF's pages are split into one-page PDFs, each a check's file, while a flatbed page with several checks is attached whole to each of them and the crop only drawn (on a PDF page, over the picture it's made of when it has one); every check keeps the whole uploaded file's hash, and the duplicate check compares the same page and place, so a stack's checks aren't copies of each other; a back joins every check of the page before it (a flatbed of backs after a flatbed of fronts goes to all of them), a second back or one with nothing before it is kept but set aside (dismissed, `BackOnly`), so a front misread as a back is never lost; blank pages make nothing and the upload says which; without Claude each page is a check to type; pages are read four at a time before anything is saved; a PDF over 30 pages is refused; the check keeps what it was recorded for (`RecordedAmount`) so the review list can weigh read against recorded; the review list is in the sales area (Scan checks), the payment form and gift post return to it when the stack holds other checks; the API upload still answers with one document (the first). Left for later: the accessibility crawl (`Browser/EveryRecordKind`) still has no check document or stack page; the check-number duplicate rule is K6.
 
 - Up to the existing 10 files per upload, and a multi-page PDF from a scanner's feeder: each page read on its own.
 - Several checks on one flatbed page: Claude is asked for every check on the page with its position; each becomes its own captured document showing the crop (crop drawn on the page, the file stays whole).

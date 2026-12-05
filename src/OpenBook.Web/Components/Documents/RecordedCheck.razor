@@ -4,6 +4,7 @@
 @using OpenBook.Domain.Documents
 @inject DocumentCaptureService Documents
 @inject AttachmentService Attachments
+@inject ICheckPages Pages
 
 @* The scanned check a payment or gift was recorded from (L21 K3): what was read, and its picture, which was attached
    to the record when it was saved. Open when it matters most, as on a payment the bank returned. *@
@@ -15,14 +16,7 @@
             @if (_file is { } file)
             {
                 <div class="field">
-                    @if (file.ContentType.StartsWith("image/", StringComparison.Ordinal))
-                    {
-                        <a href="/attachments/@file.Id" target="_blank"><img src="/attachments/@file.Id" alt="@L["The check"]" style="max-width: 100%; max-height: 18rem" /></a>
-                    }
-                    else
-                    {
-                        <a href="/attachments/@file.Id" target="_blank">@L["Open the check"]</a>
-                    }
+                    <CheckPicture File="file" Crop="check.Crop" PdfPicture="_pdfPicture" Alt="@L["The check"]" MaxHeight="18rem" MaxWidth="26rem" />
                 </div>
             }
             <dl class="facts">
@@ -44,6 +38,7 @@
 
     private CapturedDocument? _check;
     private Attachment? _file;
+    private bool _pdfPicture;
 
     protected override async Task OnInitializedAsync()
     {
@@ -53,5 +48,6 @@
         // The copy on the record, which anyone who can open the record may see (the check itself is in the document inbox).
         var files = await Attachments.ListAsync(EntityType, EntityId);
         _file = files.FirstOrDefault(f => f.FileName == _check.FileName) ?? files.FirstOrDefault(f => f.ShowsInline);
+        _pdfPicture = _file is not null && await CheckPicture.PdfHasPictureAsync(Attachments, Pages, _file, _check.Crop);
     }
 }

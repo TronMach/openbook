@@ -2608,6 +2608,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<bool>("BackOnly")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("BankName")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -2618,6 +2621,18 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<string>("CreatedBy")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("CropHeight")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CropLeft")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CropTop")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CropWidth")
+                        .HasColumnType("integer");
 
                     b.Property<Guid?>("CustomerId")
                         .HasColumnType("uuid");
@@ -2640,6 +2655,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<bool>("HasBack")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -2657,6 +2675,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<int?>("Page")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Party")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -2673,6 +2694,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<int?>("Position")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("PurchaseOrderId")
                         .HasColumnType("uuid");
 
@@ -2688,6 +2712,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(400)
                         .HasColumnType("character varying(400)");
 
+                    b.Property<long?>("RecordedAmount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("RecordedAmountMinor");
+
                     b.Property<Guid?>("ResultId")
                         .HasColumnType("uuid");
 
@@ -2702,6 +2730,12 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<long?>("Shipping")
                         .HasColumnType("bigint")
                         .HasColumnName("ShippingMinor");
+
+                    b.Property<Guid?>("StackId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("StackIndex")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2736,6 +2770,8 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasIndex("PayerAccountHash");
 
                     b.HasIndex("PurchaseOrderId");
+
+                    b.HasIndex("StackId");
 
                     b.HasIndex("Status");
 

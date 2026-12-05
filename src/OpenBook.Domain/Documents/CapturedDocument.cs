@@ -229,6 +229,79 @@ public sealed class CapturedDocument
     [System.Text.Json.Serialization.JsonIgnore]
     public string? PayerAccountHash { get; private set; }
 
+    // A stack of checks (L21 K4): one upload of several files, pages and checks, each check its own document.
+
+    /// <summary>The upload a check came in with, shared by every check of it; null for other documents.</summary>
+    public Guid? StackId { get; private set; }
+
+    /// <summary>The check's place in its upload, 1 first: files in the order chosen, pages in order, checks on a page top to bottom.</summary>
+    public int? StackIndex { get; private set; }
+
+    /// <summary>The page of the uploaded file the check is on (1 first) when the file has several; <see cref="FileName"/> is then that page alone.</summary>
+    public int? Page { get; private set; }
+
+    /// <summary>Which of the checks on its page this is (1 first) when the page holds several, with its <see cref="Crop"/>.</summary>
+    public int? Position { get; private set; }
+
+    public int? CropLeft { get; private set; }
+    public int? CropTop { get; private set; }
+    public int? CropWidth { get; private set; }
+    public int? CropHeight { get; private set; }
+
+    /// <summary>Whether the back of the check (its endorsement) was scanned and attached after its front.</summary>
+    public bool HasBack { get; private set; }
+
+    /// <summary>
+    /// The page was read as the back of a check with no front before it in its upload: kept, but set aside (dismissed) so
+    /// it's never recorded unless a person puts it back.
+    /// </summary>
+    public bool BackOnly { get; private set; }
+
+    /// <summary>What the check was recorded for (the payment, or the gifts it was split into), set when it's done; it may differ from the amount read.</summary>
+    public decimal? RecordedAmount { get; private set; }
+
+    /// <summary>Where on its page the check is, when the page holds several; null when it's the whole page.</summary>
+    public CheckCrop? Crop => CropLeft is { } l && CropTop is { } t && CropWidth is { } w && CropHeight is { } h ? new CheckCrop(l, t, w, h) : null;
+
+    /// <summary>Places a check in the upload it came with (L21 K4).</summary>
+    public void PlaceInStack(Guid stackId, int index, int? page, int? position, CheckCrop? crop)
+    {
+        EnsureCheck();
+        if (index < 1 || page is < 1 || position is < 1)
+            throw new DomainException("check.stack_place", "A check's place in its upload counts from 1.");
+        StackId = stackId;
+        StackIndex = index;
+        Page = page;
+        Position = position;
+        (CropLeft, CropTop, CropWidth, CropHeight) = crop is null
+            ? ((int?)null, (int?)null, (int?)null, (int?)null)
+            : CheckCrop.Bounded(crop.Left, crop.Top, crop.Width, crop.Height) is { } c ? (c.Left, c.Top, c.Width, c.Height) : (null, null, null, null);
+    }
+
+    /// <summary>Notes that the check's back was scanned and attached to it.</summary>
+    public void AddBack()
+    {
+        EnsureCheck();
+        HasBack = true;
+    }
+
+    /// <summary>Sets aside a page read as the back of a check with no front before it (L21 K4): dismissed, so it isn't recorded.</summary>
+    public void SetAsideAsBack(DateTimeOffset now)
+    {
+        EnsureCheck();
+        EnsureNew();
+        BackOnly = true;
+        Status = CapturedDocumentStatus.Dismissed;
+        DoneAt = now.ToUniversalTime();
+    }
+
+    /// <summary>Whether the document is the same part of the same file as another: the same page and the same check on it.</summary>
+    public bool SamePartAs(CapturedDocument other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return FileHash is not null && FileHash == other.FileHash && (Page ?? 1) == (other.Page ?? 1) && (Position ?? 1) == (other.Position ?? 1);
+    }
+
     /// <summary>Whether the amount in words was read and works out to another amount than the figures.</summary>
     public bool CheckAmountsDisagree() =>
         Kind == DocumentKind.CustomerCheck && AmountInFigures is { } figures && CheckAmountWords.Parse(AmountInWords) is { } words && words != figures;
@@ -337,9 +410,12 @@ public sealed class CapturedDocument
         Apply(review, lenient: false);
     }
 
-    public void Complete(string resultType, Guid resultId, DateTimeOffset now)
+    /// <param name="recordedAmount">For a check: what it was recorded for.</param>
+    public void Complete(string resultType, Guid resultId, DateTimeOffset now, decimal? recordedAmount = null)
     {
         EnsureNew();
+        if (Kind == DocumentKind.CustomerCheck)
+            RecordedAmount = recordedAmount;
         Status = CapturedDocumentStatus.Done;
         ResultType = resultType;
         ResultId = resultId;
@@ -360,6 +436,8 @@ public sealed class CapturedDocument
             throw new DomainException("document.not_dismissed", "Only a dismissed document can be put back.");
         Status = CapturedDocumentStatus.New;
         DoneAt = null;
+        // Put back by a person, a page read as a check's back is a check to fill in after all.
+        BackOnly = false;
     }
 
     /// <param name="lenient">For readings: text too long is cut and odd numbers dropped instead of refused, since nobody typed them.</param>

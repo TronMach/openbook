@@ -3044,6 +3044,10 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(d => d.PayerAccountLast4).HasMaxLength(4);
             b.Property(d => d.PayerAccountHash).HasMaxLength(64);
             b.HasIndex(d => d.PayerAccountHash);
+            // A stack of checks (L21 K4): the upload, the check's place in it, its page and where on the page.
+            b.HasIndex(d => d.StackId);
+            b.Ignore(d => d.Crop);
+            b.Property(d => d.RecordedAmount).HasColumnName("RecordedAmountMinor").HasConversion(NullableMinorUnits);
             b.HasOne<Vendor>().WithMany().HasForeignKey(d => d.VendorId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Customer>().WithMany().HasForeignKey(d => d.CustomerId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<PurchaseOrder>().WithMany().HasForeignKey(d => d.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);

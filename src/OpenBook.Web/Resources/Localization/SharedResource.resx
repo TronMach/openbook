@@ -140,6 +140,15 @@
   <data name="1 bill made." xml:space="preserve">
     <value>1 bill made.</value>
   </data>
+  <data name="1 check" xml:space="preserve">
+    <value>1 check</value>
+  </data>
+  <data name="1 check has no amount yet: it's typed on its form." xml:space="preserve">
+    <value>1 check has no amount yet: it's typed on its form.</value>
+  </data>
+  <data name="1 check was found and read." xml:space="preserve">
+    <value>1 check was found and read.</value>
+  </data>
   <data name="1 check was uploaded and read. Check it below." xml:space="preserve">
     <value>1 check was uploaded and read. Check it below.</value>
   </data>
@@ -614,6 +623,9 @@
   <data name="Amount paid" xml:space="preserve">
     <value>Amount paid</value>
   </data>
+  <data name="Amount read" xml:space="preserve">
+    <value>Amount read</value>
+  </data>
   <data name="Amount to type" xml:space="preserve">
     <value>Amount to type</value>
   </data>
@@ -787,6 +799,9 @@
   </data>
   <data name="Back to sales" xml:space="preserve">
     <value>Back to sales</value>
+  </data>
+  <data name="Back to Scan checks" xml:space="preserve">
+    <value>Back to Scan checks</value>
   </data>
   <data name="Back to the channel" xml:space="preserve">
     <value>Back to the channel</value>
@@ -1217,6 +1232,15 @@
   <data name="Check what was read" xml:space="preserve">
     <value>Check what was read</value>
   </data>
+  <data name="Check {0} of {1} on page {2} of the file uploaded." xml:space="preserve">
+    <value>Check {0} of {1} on page {2} of the file uploaded.</value>
+  </data>
+  <data name="Check {0} of {1} on the page uploaded." xml:space="preserve">
+    <value>Check {0} of {1} on the page uploaded.</value>
+  </data>
+  <data name="Check {0} on the page" xml:space="preserve">
+    <value>Check {0} on the page</value>
+  </data>
   <data name="Checked against the statement by {0} on {1}." xml:space="preserve">
     <value>Checked against the statement by {0} on {1}.</value>
   </data>
@@ -1240,6 +1264,12 @@
   </data>
   <data name="Checks to record" xml:space="preserve">
     <value>Checks to record</value>
+  </data>
+  <data name="Checks uploaded" xml:space="preserve">
+    <value>Checks uploaded</value>
+  </data>
+  <data name="Checks uploaded {0}" xml:space="preserve">
+    <value>Checks uploaded {0}</value>
   </data>
   <data name="Choose" xml:space="preserve">
     <value>Choose</value>
@@ -1273,6 +1303,9 @@
   </data>
   <data name="Choose the territories each person covers on Projects → People. A salesperson limited to their own customers reaches every customer here once their OpenBook user is linked to a person covering it." xml:space="preserve">
     <value>Choose the territories each person covers on Projects → People. A salesperson limited to their own customers reaches every customer here once their OpenBook user is linked to a person covering it.</value>
+  </data>
+  <data name="Choose up to {0} files at once. A PDF from a scanner's feeder is read a page at a time, a page holding several checks gives a check for each, and a page with a check's back is attached to the check before it." xml:space="preserve">
+    <value>Choose up to {0} files at once. A PDF from a scanner's feeder is read a page at a time, a page holding several checks gives a check for each, and a page with a check's back is attached to the check before it.</value>
   </data>
   <data name="Choose what the dashboard shows" xml:space="preserve">
     <value>Choose what the dashboard shows</value>
@@ -1700,6 +1733,9 @@
   <data name="Dismiss" xml:space="preserve">
     <value>Dismiss</value>
   </data>
+  <data name="Dismissed" xml:space="preserve">
+    <value>Dismissed</value>
+  </data>
   <data name="Dispatch" xml:space="preserve">
     <value>Dispatch</value>
   </data>
@@ -1945,6 +1981,9 @@
   </data>
   <data name="Every change, who made it and when." xml:space="preserve">
     <value>Every change, who made it and when.</value>
+  </data>
+  <data name="Every check of this upload is dealt with." xml:space="preserve">
+    <value>Every check of this upload is dealt with.</value>
   </data>
   <data name="Every customer" xml:space="preserve">
     <value>Every customer</value>
@@ -2221,6 +2260,9 @@
   </data>
   <data name="For your screens. Printed documents and emails use the region in the company's details." xml:space="preserve">
     <value>For your screens. Printed documents and emails use the region in the company's details.</value>
+  </data>
+  <data name="for {0}" xml:space="preserve">
+    <value>for {0}</value>
   </data>
   <data name="For {0}: {1} on {2} reserves." xml:space="preserve">
     <value>For {0}: {1} on {2} reserves.</value>
@@ -3221,6 +3263,9 @@
   <data name="Next" xml:space="preserve">
     <value>Next</value>
   </data>
+  <data name="Next to check" xml:space="preserve">
+    <value>Next to check</value>
+  </data>
   <data name="Next: replenish {0} from the bank to bring the box back to its float." xml:space="preserve">
     <value>Next: replenish {0} from the bank to bring the box back to its float.</value>
   </data>
@@ -3626,9 +3671,6 @@
   <data name="On: invoices can be paid online" xml:space="preserve">
     <value>On: invoices can be paid online</value>
   </data>
-  <data name="One check per file; choose up to {0} at once." xml:space="preserve">
-    <value>One check per file; choose up to {0} at once.</value>
-  </data>
   <data name="One line per receipt. Saving hands the claim in for approval; attach the receipts on the claim's page afterwards." xml:space="preserve">
     <value>One line per receipt. Saving hands the claim in for approval; attach the receipts on the claim's page afterwards.</value>
   </data>
@@ -3743,11 +3785,17 @@
   <data name="Open the full item page" xml:space="preserve">
     <value>Open the full item page</value>
   </data>
+  <data name="Open the gift" xml:space="preserve">
+    <value>Open the gift</value>
+  </data>
   <data name="Open the guide" xml:space="preserve">
     <value>Open the guide</value>
   </data>
   <data name="Open the list, then move through the matches" xml:space="preserve">
     <value>Open the list, then move through the matches</value>
+  </data>
+  <data name="Open the payment" xml:space="preserve">
+    <value>Open the payment</value>
   </data>
   <data name="Open the product or account list" xml:space="preserve">
     <value>Open the product or account list</value>
@@ -3907,6 +3955,9 @@
   </data>
   <data name="Page {0}" xml:space="preserve">
     <value>Page {0}</value>
+  </data>
+  <data name="Page {0} of the file uploaded." xml:space="preserve">
+    <value>Page {0} of the file uploaded.</value>
   </data>
   <data name="Pages" xml:space="preserve">
     <value>Pages</value>
@@ -4376,6 +4427,9 @@
   <data name="Reaching OpenBook from outside" xml:space="preserve">
     <value>Reaching OpenBook from outside</value>
   </data>
+  <data name="Read" xml:space="preserve">
+    <value>Read</value>
+  </data>
   <data name="Read a statement" xml:space="preserve">
     <value>Read a statement</value>
   </data>
@@ -4469,6 +4523,9 @@
   <data name="Received {0}" xml:space="preserve">
     <value>Received {0}</value>
   </data>
+  <data name="Recent uploads" xml:space="preserve">
+    <value>Recent uploads</value>
+  </data>
   <data name="Recently discarded" xml:space="preserve">
     <value>Recently discarded</value>
   </data>
@@ -4543,6 +4600,9 @@
   </data>
   <data name="Record what was spent from the box as spending from its account (keep the receipts)." xml:space="preserve">
     <value>Record what was spent from the box as spending from its account (keep the receipts).</value>
+  </data>
+  <data name="Recorded" xml:space="preserve">
+    <value>Recorded</value>
   </data>
   <data name="Recorded from a trucking receipt ({0}), which keeps what it was for, the gallons and where it was bought." xml:space="preserve">
     <value>Recorded from a trucking receipt ({0}), which keeps what it was for, the gallons and where it was bought.</value>
@@ -5081,8 +5141,14 @@
   <data name="See the contents" xml:space="preserve">
     <value>See the contents</value>
   </data>
+  <data name="See the gift" xml:space="preserve">
+    <value>See the gift</value>
+  </data>
   <data name="See the open charges" xml:space="preserve">
     <value>See the open charges</value>
+  </data>
+  <data name="See the payment" xml:space="preserve">
+    <value>See the payment</value>
   </data>
   <data name="See the photo" xml:space="preserve">
     <value>See the photo</value>
@@ -5152,6 +5218,9 @@
   </data>
   <data name="Set" xml:space="preserve">
     <value>Set</value>
+  </data>
+  <data name="Set aside: read as a check's back, with no front before it" xml:space="preserve">
+    <value>Set aside: read as a check's back, with no front before it</value>
   </data>
   <data name="Set it in the email settings" xml:space="preserve">
     <value>Set it in the email settings</value>
@@ -5456,6 +5525,9 @@
   <data name="Still to find" xml:space="preserve">
     <value>Still to find</value>
   </data>
+  <data name="Still to record" xml:space="preserve">
+    <value>Still to record</value>
+  </data>
   <data name="Stock" xml:space="preserve">
     <value>Stock</value>
   </data>
@@ -5630,6 +5702,9 @@
   <data name="That truck doesn't exist." xml:space="preserve">
     <value>That truck doesn't exist.</value>
   </data>
+  <data name="That upload of checks doesn't exist." xml:space="preserve">
+    <value>That upload of checks doesn't exist.</value>
+  </data>
   <data name="That uploaded receipt has already been recorded or dismissed." xml:space="preserve">
     <value>That uploaded receipt has already been recorded or dismissed.</value>
   </data>
@@ -5656,6 +5731,12 @@
   </data>
   <data name="The audit log, and webhooks already sent from it, with what was written at the time: it can't be changed, so that nobody can rewrite history. This erasure is recorded there without the details." xml:space="preserve">
     <value>The audit log, and webhooks already sent from it, with what was written at the time: it can't be changed, so that nobody can rewrite history. This erasure is recorded there without the details.</value>
+  </data>
+  <data name="The back" xml:space="preserve">
+    <value>The back</value>
+  </data>
+  <data name="The back of the check" xml:space="preserve">
+    <value>The back of the check</value>
   </data>
   <data name="The bank account, card or cash account the money came from." xml:space="preserve">
     <value>The bank account, card or cash account the money came from.</value>
@@ -5702,6 +5783,9 @@
   <data name="The check opens the address in customers' links from this server, the way a customer's browser would, and says whether it came back to this OpenBook and by which port. How to set this up is in the remote access guide (docs/admin/remote-access.md)." xml:space="preserve">
     <value>The check opens the address in customers' links from this server, the way a customer's browser would, and says whether it came back to this OpenBook and by which port. How to set this up is in the remote access guide (docs/admin/remote-access.md).</value>
   </data>
+  <data name="The checks recorded were read as {0} but recorded for {1}: check the ones whose amounts differ below." xml:space="preserve">
+    <value>The checks recorded were read as {0} but recorded for {1}: check the ones whose amounts differ below.</value>
+  </data>
   <data name="The code's account" xml:space="preserve">
     <value>The code's account</value>
   </data>
@@ -5725,6 +5809,9 @@
   </data>
   <data name="The gift" xml:space="preserve">
     <value>The gift</value>
+  </data>
+  <data name="The gift is recorded." xml:space="preserve">
+    <value>The gift is recorded.</value>
   </data>
   <data name="The guide for this page" xml:space="preserve">
     <value>The guide for this page</value>
@@ -5789,8 +5876,14 @@
   <data name="The owner-operators you pay by settlement: what each owes you, and what you hold for them." xml:space="preserve">
     <value>The owner-operators you pay by settlement: what each owes you, and what you hold for them.</value>
   </data>
+  <data name="The page holds several checks; this one is outlined." xml:space="preserve">
+    <value>The page holds several checks; this one is outlined.</value>
+  </data>
   <data name="The pages it was read from" xml:space="preserve">
     <value>The pages it was read from</value>
+  </data>
+  <data name="The payment is recorded." xml:space="preserve">
+    <value>The payment is recorded.</value>
   </data>
   <data name="The per-mile rate for each year (the IRS business rates are filled in)." xml:space="preserve">
     <value>The per-mile rate for each year (the IRS business rates are filled in).</value>
@@ -5842,6 +5935,9 @@
   </data>
   <data name="The truck spent {0} hours at this load's stops beyond 2 free hours at each. Charge it here; charging it again replaces the detention charge." xml:space="preserve">
     <value>The truck spent {0} hours at this load's stops beyond 2 free hours at each. Charge it here; charging it again replaces the detention charge.</value>
+  </data>
+  <data name="The upload" xml:space="preserve">
+    <value>The upload</value>
   </data>
   <data name="The user guide and the keyboard shortcuts" xml:space="preserve">
     <value>The user guide and the keyboard shortcuts</value>
@@ -6068,6 +6164,9 @@
   <data name="To pay" xml:space="preserve">
     <value>To pay</value>
   </data>
+  <data name="To record" xml:space="preserve">
+    <value>To record</value>
+  </data>
   <data name="To type" xml:space="preserve">
     <value>To type</value>
   </data>
@@ -6274,6 +6373,9 @@
   </data>
   <data name="Uploaded" xml:space="preserve">
     <value>Uploaded</value>
+  </data>
+  <data name="Uploaded by {0}. Each check is its own: record them one after another with Next to check, which opens the next one's form filled in." xml:space="preserve">
+    <value>Uploaded by {0}. Each check is its own: record them one after another with Next to check, which opens the next one's form filled in.</value>
   </data>
   <data name="Use account numbers" xml:space="preserve">
     <value>Use account numbers</value>
@@ -6599,6 +6701,9 @@
   <data name="With a header row the columns can be in any order. Without one: {0}." xml:space="preserve">
     <value>With a header row the columns can be in any order. Without one: {0}.</value>
   </data>
+  <data name="With its back" xml:space="preserve">
+    <value>With its back</value>
+  </data>
   <data name="With two-factor sign-in, signing in takes your password and a code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password, Authy and others), so a stolen password isn't enough." xml:space="preserve">
     <value>With two-factor sign-in, signing in takes your password and a code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password, Authy and others), so a stolen password isn't enough.</value>
   </data>
@@ -6815,6 +6920,15 @@
   <data name="{0} characters · {1} parts" xml:space="preserve">
     <value>{0} characters · {1} parts</value>
   </data>
+  <data name="{0} checks" xml:space="preserve">
+    <value>{0} checks</value>
+  </data>
+  <data name="{0} checks have no amount yet: they're typed on their forms." xml:space="preserve">
+    <value>{0} checks have no amount yet: they're typed on their forms.</value>
+  </data>
+  <data name="{0} checks were found and read." xml:space="preserve">
+    <value>{0} checks were found and read.</value>
+  </data>
   <data name="{0} checks were uploaded and read. Check each one below." xml:space="preserve">
     <value>{0} checks were uploaded and read. Check each one below.</value>
   </data>
@@ -6970,6 +7084,18 @@
   </data>
   <data name="{0}, but OpenBook isn't listening on it: Kestrel:Endpoints in the settings needs an address on that port" xml:space="preserve">
     <value>{0}, but OpenBook isn't listening on it: Kestrel:Endpoints in the settings needs an address on that port</value>
+  </data>
+  <data name="{0}, check {1}" xml:space="preserve">
+    <value>{0}, check {1}</value>
+  </data>
+  <data name="{0}, page {1}" xml:space="preserve">
+    <value>{0}, page {1}</value>
+  </data>
+  <data name="{0}, page {1}, check {2}" xml:space="preserve">
+    <value>{0}, page {1}, check {2}</value>
+  </data>
+  <data name="{0}: check {1}" xml:space="preserve">
+    <value>{0}: check {1}</value>
   </data>
   <data name="{0}: customers' pages and payment webhooks only" xml:space="preserve">
     <value>{0}: customers' pages and payment webhooks only</value>

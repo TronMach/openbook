@@ -355,6 +355,15 @@ internal static class Seeds
          "bank_name": "First Bank", "routing_number": "⑆021000021⑆", "account_number": "987654321012⑈"}
         """;
 
+    public const string CheckPage = """
+        {"side": "front", "checks": [
+         {"payer": "Ana Lopez", "payer_address": "1 Elm St, Springfield IL 62704", "check_number": "1042", "date": "2026-12-01",
+          "amount_figures": 1234.56, "amount_words": "One thousand two hundred thirty-four and 56/100", "memo": "Invoice 1007",
+          "bank_name": "First Bank", "routing_number": "⑆021000021⑆", "account_number": "987654321012⑈", "box": {"left": 30, "top": 40, "width": 940, "height": 430}},
+         {"payer": "Ben Ortiz", "payer_address": "", "check_number": "2001", "date": "2026-12-02", "amount_figures": 250, "amount_words": "Two hundred fifty and 00/100",
+          "memo": "", "bank_name": "", "routing_number": "", "account_number": "", "box": {"left": 30, "top": 520, "width": 940, "height": 430}}]}
+        """;
+
     public const string CheckWords = "Twelve hundred thirty-four dollars and fifty-six cents; One million and 05/100; Seventy-five and xx/100 ****";
 
     public const string Passkey = "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiYyIsIm9yaWdpbiI6Imh0dHBzOi8vYi50ZXN0In0|u6Ya3F6kq0mF3yFQkM0Z8tF9hC4bq2yq9m3o1cV0aQdFAAAAAQAAAAAAAAAAAAAAAAAAAAAABAECAwQ|MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE";
