@@ -8,7 +8,7 @@ Paper and PDFs arrive all day: vendors' invoices, customers' purchase orders, pa
 | --- | --- | --- |
 | **Purchases → Receipts** | Till receipts and card slips for things already paid | An expense |
 | **Document inbox** (from Sales or Purchases) | Vendor invoices, customer purchase orders, packing slips, vendor quotes | A bill, a sales order, a received delivery, a purchase order |
-| **Sales → Scan checks**, or the document inbox | Checks from customers and donors | A customer payment |
+| **Sales → Scan checks**, or the document inbox | Checks from customers and donors | A customer payment (or a gift, for nonprofits) |
 
 ## How files are read
 
@@ -89,7 +89,21 @@ For nonprofits, see [Checks from donors](23-nonprofits.md#checks-from-donors).
 
 ### Recording it
 
-To record it, **Receive the payment** opens **Receive payment** for the customer: enter the check number as the reference and **Check** as the method, leave it in **Undeposited Funds**, and **Dismiss** the check here once it's saved. **Sales → Scan checks** lists the checks waiting. Take the checks to the bank as usual: OpenBook doesn't send pictures of checks to a bank.
+**Record payment** on the check's page (or beside the check on **Sales → Scan checks**) opens **Receive payment** already filled in from the check, with the picture of the check above the form:
+
+- the **customer** suggested (or the one you chose for the check);
+- **Payment date**: today, the day the check reached you. The date written on the check goes in the **Memo**, with the check's own memo line;
+- **Amount received**: the check's amount, applied to the invoices suggested, with any early payment discount;
+- **Reference / check no.**: the check number, and **Check** as the method;
+- **Deposit to**: **Undeposited Funds**, where it waits for the deposit.
+
+Check it against the picture and change anything you need to: choose another customer and the amount is spread over their oldest invoices instead. Nothing is recorded until you **Save payment**. Saving attaches the picture of the check to the payment, marks the check done (its page then links to the payment), and remembers the account the check came from as the customer's. Save any changes to the check's own details on its page first: the form is filled in from what's saved there. If the connection drops, the saved draft of the payment remembers which check it records.
+
+Anyone who can receive payments can record checks from **Sales → Scan checks** and see their pictures there, even without the document inbox; someone who sees only their own customers can't record scanned checks, as checks come from anyone who pays.
+
+The payment's page shows **The scanned check**: what was read and the picture. If the bank returns the check (**The payment came back**), it's shown open at the top, ready to compare with the bank's notice.
+
+Take the checks to the bank as usual: OpenBook doesn't send pictures of checks to a bank.
 
 **Read again with Claude** replaces the fields with a new reading, including your corrections.
 

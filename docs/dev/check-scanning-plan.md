@@ -10,7 +10,7 @@ What exists to build on: the document inbox (`CapturedDocument`, `DocumentCaptur
 |---|---|---|---|
 | K1 | A check as a kind of captured document, read with Claude (**done** 2026-12-05, `purchases.md` Document inbox) | M | — |
 | K2 | Matching the payer and the invoices (**done** 2026-12-05, `purchases.md` Document inbox, `sales.md` Scanned checks) | M | K1 |
-| K3 | Record as a customer payment (and a gift for nonprofits) | M | K2 |
+| K3 | Record as a customer payment (and a gift for nonprofits) (**done** 2026-12-05, `purchases.md` Document inbox, `sales.md` Scanned checks, `nonprofit.md`) | M | K2 |
 | K4 | A stack of checks: many per upload, many per page, front and back | M–L | K1 |
 | K5 | Deposit the scanned checks, with a deposit slip | S–M | K3 |
 | K6 | Reading on this computer (backup), duplicates and safeguards | M | K1 |
@@ -37,6 +37,8 @@ Built as planned; the rules are in `purchases.md` (Document inbox: payer rules, 
 - Donors (nonprofit edition): payer → donor, and a gift instead of a payment, with the pledge it pays if one fits.
 
 ## K3 Record it (M)
+
+Built as planned; the rules are in `purchases.md` (Document inbox: Recording checks), `sales.md` (Scanned checks) and `nonprofit.md`. Decisions: recording happens in `DocumentConversionService` in one turn, so a payment refused leaves the check untouched and the same check can't be recorded twice; someone limited to their own customers can't record a scanned check (as Scan checks is closed to them); a check's picture is visible from the sales area, so the sales desk sees it on the form without the documents area (K1's leftover: the check's own page still isn't); the payer link is made on every record (the record's customer confirms the payer), not only when the customer was changed; changing the customer on the form spreads the amount oldest first rather than matching again; the receive payment form's draft remembers the check and isn't offered over one; the API records a gift without a split; the payment and gift pages show the check, open on a returned payment. The discount limit (L22 S6) is about prices on sales documents, so it doesn't touch payments; the customer filter applies through `PaymentService` and `GiftService` as for any payment.
 
 - **Record payment** opens the normal receive payment form filled in: customer, date received (today, not the check's date, with the check's date in the memo), amount, method Check, reference = check number, applications from K2, deposit to Undeposited Funds. The person checks and saves; the scan is attached to the payment and the captured document goes to Done (`ResultType` = payment).
 - Nothing posts without that save. Access as for receiving payments (`AccessRules`, `AccessRulesTests`).

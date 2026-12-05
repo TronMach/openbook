@@ -1,0 +1,57 @@
+@using OpenBook.Application.Attachments
+@using OpenBook.Application.Documents
+@using OpenBook.Domain.Attachments
+@using OpenBook.Domain.Documents
+@inject DocumentCaptureService Documents
+@inject AttachmentService Attachments
+
+@* The scanned check a payment or gift was recorded from (L21 K3): what was read, and its picture, which was attached
+   to the record when it was saved. Open when it matters most, as on a payment the bank returned. *@
+@if (_check is { } check)
+{
+    <details class="card" id="scanned-check" open="@Open" style="margin-top: 1.5rem">
+        <summary><strong>@L["The scanned check"]</strong></summary>
+        <div class="row">
+            @if (_file is { } file)
+            {
+                <div class="field">
+                    @if (file.ContentType.StartsWith("image/", StringComparison.Ordinal))
+                    {
+                        <a href="/attachments/@file.Id" target="_blank"><img src="/attachments/@file.Id" alt="@L["The check"]" style="max-width: 100%; max-height: 18rem" /></a>
+                    }
+                    else
+                    {
+                        <a href="/attachments/@file.Id" target="_blank">@L["Open the check"]</a>
+                    }
+                </div>
+            }
+            <dl class="facts">
+                @if (check.Party is { } payer) { <dt>@L["Payer as printed"]</dt><dd>@payer</dd> }
+                @if (check.Number is { } number) { <dt>@L["Check number"]</dt><dd>@number</dd> }
+                @if (check.Date is { } date) { <dt>@L["Date on the check"]</dt><dd>@Labels.Date(date)</dd> }
+                @if (check.Total is { } amount) { <dt>@L["Amount"]</dt><dd>@Labels.Amount(amount)</dd> }
+                @if (check.BankName is { } bank) { <dt>@L["Bank"]</dt><dd>@bank</dd> }
+                @if (check.PayerAccountLast4 is { } last4) { <dt>@L["Payer's account"]</dt><dd>@L["ending in {0}", last4]</dd> }
+            </dl>
+        </div>
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public string EntityType { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public Guid EntityId { get; set; }
+    [Parameter] public bool Open { get; set; }
+
+    private CapturedDocument? _check;
+    private Attachment? _file;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _check = await Documents.CheckForAsync(EntityType, EntityId);
+        if (_check is null)
+            return;
+        // The copy on the record, which anyone who can open the record may see (the check itself is in the document inbox).
+        var files = await Attachments.ListAsync(EntityType, EntityId);
+        _file = files.FirstOrDefault(f => f.FileName == _check.FileName) ?? files.FirstOrDefault(f => f.ShowsInline);
+    }
+}

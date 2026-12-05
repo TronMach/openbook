@@ -59,7 +59,7 @@
     {
         <div class="table-wrap">
             <table class="data">
-                <thead><tr><th>@L["Uploaded"]</th><th>@L["From"]</th><th>@L["Check number"]</th><th>@L["Date"]</th><th class="num">@L["Amount"]</th><th>@L["Suggested"]</th></tr></thead>
+                <thead><tr><th>@L["Uploaded"]</th><th>@L["From"]</th><th>@L["Check number"]</th><th>@L["Date"]</th><th class="num">@L["Amount"]</th><th>@L["Suggested"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
                 <tbody>
                     @foreach (var c in _checks)
                     {
@@ -70,6 +70,16 @@
                             <td>@(c.Date is { } date ? Labels.Date(date) : "")</td>
                             <td class="num">@(c.Total is { } t ? Labels.Amount(t) : c.CheckAmountsDisagree() ? L["To type"] : "")</td>
                             <td>@(_suggestions.TryGetValue(c.Id, out var s) ? Suggested(c, s) : "")</td>
+                            <td>
+                                @if (_suggestions.TryGetValue(c.Id, out var g) && g.Gift)
+                                {
+                                    <ActionLink Href="@($"/nonprofit/gifts/new?check={c.Id}")" aria-label="@(c.Number is { } gn ? L["Record gift: check {0}", gn] : L["Record gift: check uploaded {0}", c.CreatedAt.InCompanyTime().ToString("g")])">@L["Record gift"]</ActionLink>
+                                }
+                                else
+                                {
+                                    <ActionLink Href="@($"/sales/payments/new?check={c.Id}")" aria-label="@(c.Number is { } pn ? L["Record payment: check {0}", pn] : L["Record payment: check uploaded {0}", c.CreatedAt.InCompanyTime().ToString("g")])">@L["Record payment"]</ActionLink>
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>

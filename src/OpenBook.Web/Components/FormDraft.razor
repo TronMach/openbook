@@ -76,6 +76,10 @@
     [Parameter, EditorRequired]
     public EventCallback<T> OnRestore { get; set; }
 
+    /// <summary>Whether to offer the person's latest draft of the form; false when the form was opened already filled in (a scanned check, L21 K3).</summary>
+    [Parameter]
+    public bool Offer { get; set; } = true;
+
     /// <summary>The document's total so far, for the drafts list.</summary>
     [Parameter]
     public Func<decimal?>? Total { get; set; }
@@ -93,7 +97,7 @@
         {
             if (DraftInAddress() is { } id)
                 await OpenAsync(id, takeOver: false);
-            else if (await Ops.RunAsync<DraftService, DocumentDraft?>(s => s.LatestAsync(Key)) is { } latest)
+            else if (Offer && await Ops.RunAsync<DraftService, DocumentDraft?>(s => s.LatestAsync(Key)) is { } latest)
                 _offer = latest;
         }
         catch (DomainException ex)

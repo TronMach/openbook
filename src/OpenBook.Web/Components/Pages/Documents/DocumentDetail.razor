@@ -232,23 +232,26 @@
         }
 
         <div class="card" id="make">
-            @if (_suggestion is { Gift: true, CustomerId: { } donor } gift)
+            @* L21 K3: the receive payment form (or the gift form) opens filled in from the check and its suggestion; saving
+               it attaches the picture and marks the check done. Nothing is recorded until then. *@
+            @if (_suggestion is { Gift: true })
             {
                 <h2>@L["Record the gift"]</h2>
-                <p class="muted">@L["Record the gift with the check's number as the reference and Check as the method, so it waits in Undeposited Funds for the deposit. Then dismiss this check here."]</p>
+                <p class="muted">@L["Opens the gift form filled in from the check: the donor and pledge suggested above, received today by check into Undeposited Funds. Check it and record it; the picture is attached to the gift."]</p>
                 <div class="actions">
-                    <ActionLink Class="button" Href="@($"/nonprofit/gifts/new?donor={donor}" + (gift.Pledge is { } p ? $"&pledge={p.Id}" : ""))">@L["Record the gift"]</ActionLink>
-                    <ActionLink Class="button secondary" Href="@($"/sales/payments/new?customer={donor}")">@L["Receive a payment instead"]</ActionLink>
+                    <ActionLink Class="button" Href="@($"/nonprofit/gifts/new?check={_document.Id}")">@L["Record gift"]</ActionLink>
+                    <ActionLink Class="button secondary" Href="@($"/sales/payments/new?check={_document.Id}")">@L["Record a payment instead"]</ActionLink>
                 </div>
             }
             else
             {
                 <h2>@L["Record the payment"]</h2>
-                <p class="muted">@L["Receive the payment with the check's number as the reference and Check as the method, so it waits in Undeposited Funds for the deposit. Then dismiss this check here."]</p>
+                <p class="muted">@L["Opens the receive payment form filled in from the check: the customer and invoices suggested above, received today by check into Undeposited Funds. Check it and save; the picture is attached to the payment."]</p>
                 <div class="actions">
-                    <ActionLink Class="button" Href="@((_suggestion?.CustomerId ?? _document.CustomerId) is { } payer ? $"/sales/payments/new?customer={payer}" : "/sales/payments/new")">@L["Receive the payment"]</ActionLink>
+                    <ActionLink Class="button" Href="@($"/sales/payments/new?check={_document.Id}")">@L["Record payment"]</ActionLink>
                 </div>
             }
+            <p class="hint">@L["Save any changes to the check's fields above first: the form is filled in from what's saved."]</p>
         </div>
     }
     else if (_document.Status == CapturedDocumentStatus.New)

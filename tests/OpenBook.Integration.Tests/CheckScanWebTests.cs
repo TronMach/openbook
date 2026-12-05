@@ -8,6 +8,8 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using OpenBook.Application.Companies;
+using OpenBook.Application.Documents;
+using OpenBook.Application.Nonprofit;
 using OpenBook.Application.Sales;
 using OpenBook.Domain.Companies;
 using OpenBook.Domain.Documents;
@@ -193,5 +195,166 @@ public sealed partial class CheckScanWebTests : IAsyncLifetime
         Assert.DoesNotContain(Account, json, StringComparison.Ordinal);
         var put = await api.PutAsJsonAsync($"/api{at}/check/payer", new { customerId = _customerId });
         Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+    }
+
+    // L21 K3: recording a check.
+
+    /// <summary>A check typed in as read (no reading here): Ana's, for the amount, with her account.</summary>
+    private async Task<CapturedDocument> CheckAsync(decimal amount, string memo = "Thank you")
+    {
+        var check = await In(sp => sp.GetRequiredService<DocumentCaptureService>().UploadAsync(DocumentKind.CustomerCheck, "check.jpg", new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]), false));
+        return await In(sp => sp.GetRequiredService<DocumentCaptureService>().ReviewCheckAsync(check.Id, new CheckReviewCommand(
+            new CheckReview("Ana Lopez", _customerId, "1042", new DateOnly(2026, 11, 28), amount, null, null, memo, "First Bank", "021000021"), Account)));
+    }
+
+    private async Task<Guid> InvoiceAsync(decimal amount)
+    {
+        var income = await In(sp => sp.GetRequiredService<OpenBook.Application.Accounts.AccountService>().CreateAsync(
+            new OpenBook.Application.Accounts.CreateAccountCommand("Service Revenue", OpenBook.Domain.Accounts.AccountType.Income, "4000")));
+        var item = await In(sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemDetails("Service", ItemType.Service, income.Id, 1m)));
+        return (await In(sp => sp.GetRequiredService<InvoiceService>().CreateAsync(new CreateInvoiceCommand(_customerId, new DateOnly(2026, 11, 2),
+            [new SalesLineDraft(item.Id, "Work", 1m, amount)])))).Id;
+    }
+
+    private Task<OpenBook.Domain.Accounts.Account> UndepositedAsync() =>
+        In(sp => sp.GetRequiredService<OpenBook.Application.Accounts.AccountService>().CreateAsync(
+            new OpenBook.Application.Accounts.CreateAccountCommand("Undeposited Funds", OpenBook.Domain.Accounts.AccountType.OtherCurrentAsset, "1200")));
+
+    [Fact]
+    public async Task Record_payment_opens_the_receive_payment_form_filled_in_from_the_check()
+    {
+        var invoice = await InvoiceAsync(125.50m);
+        var undeposited = await UndepositedAsync();
+        var check = await CheckAsync(125.50m);
+        var owner = await SignInAsync("owner");
+
+        // The check's page and the scan list offer Record payment.
+        Assert.Contains($"href=\"/sales/payments/new?check={check.Id}\"", await owner.GetStringAsync($"/documents/{check.Id}"), StringComparison.Ordinal);
+        Assert.Contains($"href=\"/sales/payments/new?check={check.Id}\"", await owner.GetStringAsync("/sales/payments/scan"), StringComparison.Ordinal);
+
+        // The form, as first drawn: the check beside it, the reference, method and memo filled in, the invoice paid, into Undeposited Funds.
+        var form = await owner.GetStringAsync($"/sales/payments/new?check={check.Id}");
+        Assert.Contains("From a scanned check", form, StringComparison.Ordinal);
+        Assert.Contains("value=\"1042\"", form, StringComparison.Ordinal);
+        Assert.Contains("Check dated", form, StringComparison.Ordinal);
+        Assert.Contains("Thank you", form, StringComparison.Ordinal);
+        Assert.Contains("value=\"125.50\"", form, StringComparison.Ordinal);
+        Assert.Matches($"<option value=\"{undeposited.Id}\" selected", form);
+        Assert.Contains($"value=\"{OpenBook.Application.CompanyTime.Today:yyyy-MM-dd}\"", form, StringComparison.Ordinal);
+        var file = await In(sp => sp.GetRequiredService<OpenBook.Application.Attachments.AttachmentService>().ListAsync(DocumentCaptureService.EntityType, check.Id));
+        Assert.Contains($"src=\"/attachments/{Assert.Single(file).Id}\"", form, StringComparison.Ordinal);
+        Assert.Equal(0, await In(sp => sp.GetRequiredService<OpenBookDbContext>().CustomerPayments.CountAsync()));
+        _ = invoice;
+
+        // Someone who works only in sales sees the check's picture too, though not other documents'.
+        var clerk = await SignInAsync("clerk");
+        Assert.Equal(HttpStatusCode.OK, (await clerk.GetAsync($"/attachments/{file[0].Id}")).StatusCode);
+        var bill = await In(sp => sp.GetRequiredService<DocumentCaptureService>().UploadAsync(DocumentKind.VendorInvoice, "bill.jpg", new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0, 9]), false));
+        var billFile = Assert.Single(await In(sp => sp.GetRequiredService<OpenBook.Application.Attachments.AttachmentService>().ListAsync(DocumentCaptureService.EntityType, bill.Id)));
+        Assert.NotEqual(HttpStatusCode.OK, (await clerk.GetAsync($"/attachments/{billFile.Id}")).StatusCode);
+
+        // A check already recorded isn't filled in again.
+        await In(sp => sp.GetRequiredService<DocumentConversionService>().RecordPaymentAsync(check.Id, new ReceivePaymentCommand(_customerId,
+            OpenBook.Application.CompanyTime.Today, undeposited.Id, [new ApplyToInvoice(invoice, 125.50m)], "1042", null, 125.50m, PaymentMethod.Check)));
+        var again = await owner.GetStringAsync($"/sales/payments/new?check={check.Id}");
+        Assert.Contains("That check has already been recorded.", again, StringComparison.Ordinal);
+        Assert.DoesNotContain("From a scanned check", again, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_payment_recorded_from_a_check_shows_the_check_and_opens_it_once_the_bank_returns_it()
+    {
+        var bank = await In(sp => sp.GetRequiredService<OpenBook.Application.Accounts.AccountService>().CreateAsync(
+            new OpenBook.Application.Accounts.CreateAccountCommand("Checking", OpenBook.Domain.Accounts.AccountType.Bank, "1000")));
+        var check = await CheckAsync(60m);
+        var payment = await In(sp => sp.GetRequiredService<DocumentConversionService>().RecordPaymentAsync(check.Id, new ReceivePaymentCommand(_customerId,
+            OpenBook.Application.CompanyTime.Today, bank.Id, [], "1042", null, 60m, PaymentMethod.Check)));
+        var owner = await SignInAsync("owner");
+
+        var page = await owner.GetStringAsync($"/sales/payments/{payment.Id}");
+        Assert.Contains("The scanned check", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"scanned-check\" open", page, StringComparison.Ordinal);
+        var copy = Assert.Single(await In(sp => sp.GetRequiredService<OpenBook.Application.Attachments.AttachmentService>().ListAsync("payment", payment.Id)));
+        Assert.Contains($"src=\"/attachments/{copy.Id}\"", page, StringComparison.Ordinal);
+        Assert.Contains("ending in 1012", page, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/sales/payments/{payment.Id}\"", await owner.GetStringAsync($"/documents/{check.Id}"), StringComparison.Ordinal);
+
+        await In(sp => sp.GetRequiredService<PaymentService>().ReturnAsync(payment.Id, OpenBook.Application.CompanyTime.Today, 0m, null, "Insufficient funds"));
+        var returned = await owner.GetStringAsync($"/sales/payments/{payment.Id}");
+        Assert.Contains("Returned by the bank", returned, StringComparison.Ordinal);
+        Assert.Contains("id=\"scanned-check\" open", returned, StringComparison.Ordinal);
+        Assert.Contains($"src=\"/attachments/{copy.Id}\"", returned, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task In_the_nonprofit_edition_record_gift_fills_in_the_gift_form_and_its_post_records_the_check()
+    {
+        await In(async sp =>
+        {
+            var db = sp.GetRequiredService<OpenBookDbContext>();
+            (await db.Companies.SingleAsync()).SetEdition(Edition.Nonprofit);
+            return await db.SaveChangesAsync();
+        });
+        var undeposited = await UndepositedAsync();
+        var check = await CheckAsync(250m);
+        var owner = await SignInAsync("owner");
+        Assert.Contains($"href=\"/nonprofit/gifts/new?check={check.Id}\"", await owner.GetStringAsync($"/documents/{check.Id}"), StringComparison.Ordinal);
+
+        var form = await owner.GetStringAsync($"/nonprofit/gifts/new?check={check.Id}");
+        Assert.Contains("From a scanned check", form, StringComparison.Ordinal);
+        Assert.Contains($"name=\"checkId\" value=\"{check.Id}\"", form, StringComparison.Ordinal);
+        Assert.Matches($"<option value=\"{_customerId}\" selected", form);
+        Assert.Matches($"<option value=\"{undeposited.Id}\" selected", form);
+        Assert.Matches("<option value=\"Check\" selected", form);
+        Assert.Contains("value=\"250.00\"", form, StringComparison.Ordinal);
+
+        var posted = await owner.PostAsync("/nonprofit/gifts", new FormUrlEncodedContent(
+        [
+            new("__RequestVerificationToken", TokenOf(form)), new("checkId", check.Id.ToString()), new("donorId", _customerId.ToString()),
+            new("amount", "250.00"), new("date", OpenBook.Application.CompanyTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)), new("kind", "Cash"),
+            new("debitAccountId", undeposited.Id.ToString()), new("method", "Check"), new("reference", "1042"),
+        ]));
+        Assert.Equal(HttpStatusCode.Redirect, posted.StatusCode);
+        var at = posted.Headers.Location!.OriginalString;
+        Assert.StartsWith("/nonprofit/gifts/", at, StringComparison.Ordinal);
+        var done = await In(sp => sp.GetRequiredService<OpenBookDbContext>().CapturedDocuments.AsNoTracking().SingleAsync(d => d.Id == check.Id));
+        Assert.Equal((CapturedDocumentStatus.Done, GiftService.DonationEntity), (done.Status, done.ResultType));
+        Assert.Equal(at, $"/nonprofit/gifts/{done.ResultId}");
+        Assert.Contains("The scanned check", await owner.GetStringAsync(at), StringComparison.Ordinal);
+
+        // Posting the same check again is refused and goes back to the form.
+        var again = await owner.PostAsync("/nonprofit/gifts", new FormUrlEncodedContent(
+        [
+            new("__RequestVerificationToken", TokenOf(form)), new("checkId", check.Id.ToString()), new("donorId", _customerId.ToString()),
+            new("amount", "250.00"), new("kind", "Cash"), new("debitAccountId", undeposited.Id.ToString()),
+        ]));
+        Assert.Contains($"check={check.Id}", again.Headers.Location!.OriginalString, StringComparison.Ordinal);
+        Assert.Contains("error=", again.Headers.Location!.OriginalString, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_api_records_a_check_as_a_payment()
+    {
+        var undeposited = await UndepositedAsync();
+        var check = await CheckAsync(80m);
+        var ownerId = await In(sp => sp.GetRequiredService<OpenBookDbContext>().Users.Where(u => u.Username == "owner").Select(u => u.Id).SingleAsync());
+        var key = await In(sp => sp.GetRequiredService<ApiKeyService>().CreateAsync(ownerId, "checks"));
+        var api = _app.CreateClient();
+        api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key.Token);
+
+        var response = await api.PostAsJsonAsync($"/api/documents/{check.Id}/payment", new
+        {
+            customerId = _customerId, date = OpenBook.Application.CompanyTime.Today, depositAccountId = undeposited.Id, applications = Array.Empty<object>(),
+            reference = "1042", amount = 80m, method = "Check",
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var payment = await In(sp => sp.GetRequiredService<OpenBookDbContext>().CustomerPayments.AsNoTracking().SingleAsync());
+        Assert.Equal($"/api/sales/payments/{payment.Id}", response.Headers.Location?.OriginalString);
+        Assert.Equal((80m, undeposited.Id), (payment.Amount, payment.DepositAccountId));
+        Assert.Equal(CapturedDocumentStatus.Done, (await In(sp => sp.GetRequiredService<OpenBookDbContext>().CapturedDocuments.AsNoTracking().SingleAsync(d => d.Id == check.Id))).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.PostAsJsonAsync($"/api/documents/{check.Id}/payment", new
+        {
+            customerId = _customerId, date = OpenBook.Application.CompanyTime.Today, depositAccountId = undeposited.Id, applications = Array.Empty<object>(), amount = 80m,
+        })).StatusCode);
     }
 }

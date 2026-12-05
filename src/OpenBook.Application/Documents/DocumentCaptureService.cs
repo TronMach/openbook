@@ -27,6 +27,9 @@ public interface IDocumentStore
     /// <summary>Tracked.</summary>
     Task<CapturedDocument?> GetDocumentAsync(Guid id, CancellationToken ct);
 
+    /// <summary>The scanned check a record was made from (L21 K3: a payment or a gift), if it was; read only.</summary>
+    Task<CapturedDocument?> GetCheckForAsync(string resultType, Guid resultId, CancellationToken ct);
+
     /// <summary>Newest first.</summary>
     Task<IReadOnlyList<CapturedDocument>> ListDocumentsAsync(CancellationToken ct);
 
@@ -137,6 +140,9 @@ public sealed class DocumentCaptureService(
     public Task<CapturedDocument?> GetAsync(Guid id, CancellationToken ct = default) => store.GetDocumentAsync(id, ct);
 
     public Task<IReadOnlyList<CapturedDocument>> ListAsync(CancellationToken ct = default) => store.ListDocumentsAsync(ct);
+
+    /// <summary>The scanned check a payment or gift was recorded from (L21 K3), if it was.</summary>
+    public Task<CapturedDocument?> CheckForAsync(string resultType, Guid resultId, CancellationToken ct = default) => store.GetCheckForAsync(resultType, resultId, ct);
 
     public Task<int> NewCountAsync(CancellationToken ct = default) => store.CountNewDocumentsAsync(ct);
 
@@ -339,7 +345,10 @@ public sealed class DocumentCaptureService(
     /// Remembers the check's account as its customer's (<see cref="CheckPayerLink"/>), when the account was read and
     /// they aren't linked yet. Called from a person's save only, so a reading's own guess never teaches anything.
     /// </summary>
-    private async Task LinkPayerAsync(CapturedDocument document, CancellationToken ct)
+    private Task LinkPayerAsync(CapturedDocument document, CancellationToken ct) => LinkPayerAsync(store, document, clock, user, ct);
+
+    /// <summary>The same, for recording a check as a payment or gift (L21 K3), whose customer confirms the payer.</summary>
+    internal static async Task LinkPayerAsync(IDocumentStore store, CapturedDocument document, IClock clock, ICurrentUser user, CancellationToken ct)
     {
         if (document.PayerAccountHash is not { } hash || document.CustomerId is not { } customerId)
             return;

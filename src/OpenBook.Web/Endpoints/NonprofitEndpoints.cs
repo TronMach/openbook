@@ -91,8 +91,11 @@ public static class NonprofitEndpoints
             }
         }).RequireAuthorization();
 
-        app.MapPost("/nonprofit/gifts", async (IFormCollection form, GiftService gifts, ClosedPeriodOverride closing, CancellationToken ct) =>
+        // checkId: a scanned check recorded as this gift (L21 K3): its picture is attached and it leaves the inbox, in the same save.
+        app.MapPost("/nonprofit/gifts", async (IFormCollection form, GiftService gifts, OpenBook.Application.Documents.DocumentConversionService conversions,
+            ClosedPeriodOverride closing, CancellationToken ct) =>
         {
+            var checkId = Id(form["checkId"]);
             closing.Password = Password(form);
             try
             {
@@ -106,7 +109,7 @@ public static class NonprofitEndpoints
                         Id(form[$"split:income:{i}"]), Id(form[$"split:class:{i}"])));
                 }
 
-                var recorded = await gifts.RecordSplitAsync(new RecordGiftCommand(
+                var command = new RecordGiftCommand(
                     Id(form["donorId"]) ?? throw new DomainException("donation.donor_required", "Choose the donor."),
                     Date(form["date"]) ?? CompanyTime.Today,
                     Number(form["amount"]) ?? throw new DomainException("donation.amount", "Enter an amount above zero."),
@@ -122,13 +125,17 @@ public static class NonprofitEndpoints
                     form["goodsDescription"],
                     Enum.TryParse<OpenBook.Domain.Sales.PaymentMethod>(form["method"], out var method) ? method : null,
                     form["campaign"],
-                    Id(form["exchangeAccountId"])), parts, ct);
+                    Id(form["exchangeAccountId"]));
+                var recorded = checkId is { } check
+                    ? await conversions.RecordGiftAsync(check, command, parts, ct)
+                    : await gifts.RecordSplitAsync(command, parts, ct);
                 return Results.Redirect(recorded.Count == 1 ? $"/nonprofit/gifts/{recorded[0].Id}" : $"/nonprofit/gifts/{recorded[0].Id}?split={recorded.Count}");
             }
             catch (DomainException ex)
             {
                 var password = ClosedPeriod.NeedsPassword(ex) ? "&password=true" : "";
-                return Results.Redirect($"/nonprofit/gifts/new?donor={form["donorId"]}&pledge={form["pledgeId"]}&kind={form["kind"]}&error={Uri.EscapeDataString(ex.Message)}{password}");
+                var fromCheck = checkId is { } c ? $"&check={c}" : "";
+                return Results.Redirect($"/nonprofit/gifts/new?donor={form["donorId"]}&pledge={form["pledgeId"]}&kind={form["kind"]}{fromCheck}&error={Uri.EscapeDataString(ex.Message)}{password}");
             }
         }).RequireAuthorization();
 

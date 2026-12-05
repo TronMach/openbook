@@ -49,6 +49,18 @@ public static class DocumentsApi
             await s.SuggestAsync(id, ct) is { } suggestion ? Results.Ok(CheckSuggestionResponse.From(suggestion)) : Results.NotFound());
         // Confirms the check's customer; its account, when read, is remembered as theirs for the next check.
         documents.MapPut("/{id:guid}/check/payer", async (Guid id, ConfirmPayerRequest r, DocumentCaptureService s, CancellationToken ct) => await s.ConfirmPayerAsync(id, r.CustomerId, ct));
+        // Records a check (L21 K3) as the payment, or in the nonprofit edition the gift, the caller sends, as POST
+        // /api/sales/payments or /api/nonprofit/gifts would: the scan is attached to it and the check marked done.
+        documents.MapPost("/{id:guid}/payment", async (Guid id, OpenBook.Application.Sales.ReceivePaymentCommand r, DocumentConversionService s, CancellationToken ct) =>
+        {
+            var payment = await s.RecordPaymentAsync(id, r, ct);
+            return Results.Created($"/api/sales/payments/{payment.Id}", new { PaymentId = payment.Id });
+        });
+        documents.MapPost("/{id:guid}/gift", async (Guid id, OpenBook.Application.Nonprofit.RecordGiftCommand r, DocumentConversionService s, CancellationToken ct) =>
+        {
+            var gift = (await s.RecordGiftAsync(id, r, ct: ct))[0];
+            return Results.Created($"/api/nonprofit/gifts/{gift.Id}", new { GiftId = gift.Id });
+        });
         documents.MapPost("/{id:guid}/read", async (Guid id, ReadDocumentRequest r, DocumentCaptureService s, CancellationToken ct) => await s.ReadAgainAsync(id, r.UseClaude, ct));
         documents.MapPost("/{id:guid}/dismiss", async (Guid id, DocumentCaptureService s, CancellationToken ct) => await s.DismissAsync(id, ct));
         documents.MapPost("/{id:guid}/restore", async (Guid id, DocumentCaptureService s, CancellationToken ct) => await s.RestoreAsync(id, ct));

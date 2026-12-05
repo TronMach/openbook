@@ -5,11 +5,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using OpenBook.Application.Accounts;
 using OpenBook.Application.Banking;
+using OpenBook.Application.Documents;
 using OpenBook.Application.Purchases;
 using OpenBook.Application.Sales;
 using OpenBook.Domain.Accounts;
 using OpenBook.Domain.Banking;
 using OpenBook.Domain.Common;
+using OpenBook.Domain.Documents;
 using OpenBook.Domain.Purchases;
 using OpenBook.Domain.Sales;
 using OpenBook.Infrastructure.Persistence;
@@ -229,6 +231,61 @@ public sealed class FormFlowTests(BrowserApp app)
         await p.WaitForURLAsync(new Regex("/sales/payments/[0-9a-f-]{36}$"), new() { Timeout = Slow });
 
         Assert.Equal(0m, (await Db(db => db.Invoices.AsNoTracking().SingleAsync(i => i.Id == invoice))).Balance);
+        await page.AssertCleanAsync();
+    }
+
+    [BrowserFact]
+    public async Task A_scanned_check_is_recorded_as_a_payment_that_waits_in_undeposited_funds()
+    {
+        var tag = Tag();
+        var (customer, invoice) = await InvoiceAsync(tag, 210m);
+        var undeposited = await app.InScope(sp => sp.GetRequiredService<SalesAccounts>().GetOrCreateUndepositedFundsAsync(default));
+        // A check as it's left once read and checked: a real picture, so the page shows it without an error.
+        var picture = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+        var check = await app.InScope(async sp =>
+        {
+            var documents = sp.GetRequiredService<DocumentCaptureService>();
+            var uploaded = await documents.UploadAsync(DocumentKind.CustomerCheck, $"check-{tag}.png", new MemoryStream(picture), false);
+            return await documents.ReviewCheckAsync(uploaded.Id, new CheckReviewCommand(new CheckReview(
+                $"Payer {tag}", customer, $"K{tag}", OpenBook.Application.CompanyTime.Today.AddDays(-3), 210m, null, null, null, null, null)));
+        });
+
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync($"/sales/payments/new?check={check.Id}");
+        await Assertions.Expect(p.Locator("#check img")).ToBeVisibleAsync(new() { Timeout = Slow });
+        await Assertions.Expect(p.Locator("input[aria-label^='Payment for invoice']")).ToHaveValueAsync(new Regex(@"^210(\.00)?$"), new() { Timeout = Slow });
+        await Assertions.Expect(p.Locator("#reference")).ToHaveValueAsync($"K{tag}");
+
+        // A click before the circuit is up reaches only the page: click until the payment's page opens.
+        var save = p.GetByRole(AriaRole.Button, new() { Name = "Save payment" });
+        var deadline = DateTime.UtcNow.AddMilliseconds(Slow);
+        while (!Regex.IsMatch(p.Url, "/sales/payments/[0-9a-f-]{36}$") && DateTime.UtcNow < deadline)
+        {
+            if (await save.IsVisibleAsync() && await save.IsEnabledAsync())
+                await save.ClickAsync();
+            try
+            {
+                await p.WaitForURLAsync(new Regex("/sales/payments/[0-9a-f-]{36}$"), new() { Timeout = 1000 });
+            }
+            catch (TimeoutException)
+            {
+            }
+        }
+
+        await p.WaitForURLAsync(new Regex("/sales/payments/[0-9a-f-]{36}$"), new() { Timeout = Slow });
+        await Assertions.Expect(p.Locator("#scanned-check")).ToBeVisibleAsync(new() { Timeout = Slow });
+
+        // The books: the invoice paid, the money in Undeposited Funds, the check done and its picture on the payment.
+        var id = Guid.Parse(p.Url[^36..]);
+        var payment = await Db(db => db.CustomerPayments.AsNoTracking().SingleAsync(x => x.Id == id));
+        Assert.Equal((customer, 210m, undeposited.Id, PaymentMethod.Check, $"K{tag}"), (payment.CustomerId, payment.Amount, payment.DepositAccountId, payment.Method, payment.Reference));
+        Assert.Equal(0m, (await Db(db => db.Invoices.AsNoTracking().SingleAsync(i => i.Id == invoice))).Balance);
+        var entry = await Db(db => db.JournalEntries.AsNoTracking().Include(e => e.Lines).SingleAsync(e => e.Id == payment.JournalEntryId));
+        Assert.Equal(210m, entry.Lines.Where(l => l.AccountId == undeposited.Id).Sum(l => l.Amount));
+        var done = await Db(db => db.CapturedDocuments.AsNoTracking().SingleAsync(d => d.Id == check.Id));
+        Assert.Equal((CapturedDocumentStatus.Done, "payment", (Guid?)id), (done.Status, done.ResultType, done.ResultId));
+        Assert.Equal(1, await Db(db => db.Attachments.CountAsync(a => a.EntityType == "payment" && a.EntityId == id)));
         await page.AssertCleanAsync();
     }
 

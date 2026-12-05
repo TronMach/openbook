@@ -167,7 +167,7 @@ When a customer pays an invoice, record it with **Receive payment**: on the invo
    - A **bank account** if the money went straight in, such as a bank transfer.
 5. **Save payment**.
 
-A pile of checks in the mail? **Sales → Scan checks** (or **Scan checks** on the **Receive payment** page) reads a scan or photo of each one: the payer, check number, date, amount (checked against the amount in words), memo and bank. The picture of the check is kept as the record of it; of the payer's account number only the last four digits are kept. OpenBook suggests who sent each check (by the account it came from, the name, then the address) and which open invoices it pays. See [Checks from customers](16-document-inbox.md#checks-from-customers).
+A pile of checks in the mail? **Sales → Scan checks** (or **Scan checks** on the **Receive payment** page) reads a scan or photo of each one: the payer, check number, date, amount (checked against the amount in words), memo and bank. The picture of the check is kept as the record of it; of the payer's account number only the last four digits are kept. OpenBook suggests who sent each check (by the account it came from, the name, then the address) and which open invoices it pays. **Record payment** beside a check opens this page filled in from it: today's date (the check's own date goes in the memo), the amount applied to the suggested invoices, the check number as the reference, **Check** as the method, into **Undeposited Funds**. Check it against the picture shown above the form and **Save payment**: the picture is attached to the payment and the check leaves the list. See [Checks from customers](16-document-inbox.md#checks-from-customers).
 
 If the amount is more than the invoices you apply it to, the rest stays with the customer as a **credit**, which you can apply to a later invoice (**Apply credit** on the invoice) or refund.
 
@@ -188,7 +188,7 @@ A check that bounces, or a transfer the bank reverses, isn't voided: the payment
 
 **Record the returned payment** takes the money (and the fee) out of the bank it was deposited to on that date, takes back any early payment discount, and makes the invoices it paid owed again from that date. Agings and statements on earlier dates still show them paid; the statement lists the return as its own line. Any credit the payment left with the customer is gone. On the cash basis the income comes off on the day it came back. To charge the customer a fee for it, make an invoice.
 
-The payment shows **Returned by the bank**, and can't then be changed, voided, refunded or applied; nor can its deposit be changed or voided. If it was recorded by mistake, **Take the return back** puts everything as it was, unless one of its invoices has been paid another way since. A payment still waiting in **Undeposited Funds** never reached the bank: void it instead.
+The payment shows **Returned by the bank**, with the picture of the check open on its page if it was recorded from a scanned check, and can't then be changed, voided, refunded or applied; nor can its deposit be changed or voided. If it was recorded by mistake, **Take the return back** puts everything as it was, unless one of its invoices has been paid another way since. A payment still waiting in **Undeposited Funds** never reached the bank: void it instead.
 
 ## Making deposits
 

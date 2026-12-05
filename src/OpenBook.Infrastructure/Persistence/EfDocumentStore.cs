@@ -18,6 +18,11 @@ internal sealed class EfDocumentStore(OpenBookDbContext db) : IDocumentStore
 
     public Task<CapturedDocument?> GetDocumentAsync(Guid id, CancellationToken ct) => db.CapturedDocuments.SingleOrDefaultAsync(d => d.Id == id, ct);
 
+    public Task<CapturedDocument?> GetCheckForAsync(string resultType, Guid resultId, CancellationToken ct) =>
+        db.CapturedDocuments.AsNoTracking()
+            .Where(d => d.Kind == DocumentKind.CustomerCheck && d.ResultType == resultType && d.ResultId == resultId)
+            .FirstOrDefaultAsync(ct);
+
     public Task<int> CountNewDocumentsAsync(CancellationToken ct) => db.CapturedDocuments.CountAsync(d => d.Status == CapturedDocumentStatus.New, ct);
 
     public async Task<IReadOnlyList<CapturedDocument>> ListDocumentsAsync(CancellationToken ct) =>
