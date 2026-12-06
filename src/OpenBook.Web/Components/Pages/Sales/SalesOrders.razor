@@ -33,7 +33,12 @@
                             <td>@_names.GetValueOrDefault(o.CustomerId)</td>
                             <td>@o.CustomerReference</td>
                             <td>@(o.ExpectedDate is { } e ? Labels.Date(e) : "")</td>
-                            <td>@o.Status</td>
+                            <td>@o.Status
+                                @if (!o.CanGoOut)
+                                {
+                                    <span class="badge warn">@(o.Approval == PriceApproval.SentBack ? L["Sent back"] : L["Waiting for approval"])</span>
+                                }
+                            </td>
                             <td class="num">@Labels.Amount(o.Total)</td>
                         </tr>
                     }

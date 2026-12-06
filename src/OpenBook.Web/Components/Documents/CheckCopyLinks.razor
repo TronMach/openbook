@@ -1,0 +1,51 @@
+@* L21 K6: after an upload of checks, the first of each file or check refused as a copy, linked. *@
+@using OpenBook.Application.Documents
+@using OpenBook.Domain.Documents
+@inject DocumentCaptureService DocumentService
+
+@if (_firsts.Count > 0)
+{
+    <div class="alert notice" role="status" id="check-copies">
+        <strong>@L["Already scanned:"]</strong>
+        <ul>
+            @foreach (var first in _firsts)
+            {
+                <li>
+                    @(first.Number is { } number
+                        ? L["Check {0} from {1}, scanned on {2}:", number, first.Party ?? L["an unnamed payer"], first.CreatedAt.InCompanyTime().ToString("g")]
+                        : L["A check scanned on {0}:", first.CreatedAt.InCompanyTime().ToString("g")])
+                    @if (first.Status == CapturedDocumentStatus.Done && first.ResultId is { } recorded)
+                    {
+                        <text>&#32;</text><ActionLink Href="@Links.ForAuditEntity(first.ResultType!, recorded)">@L["already recorded"]</ActionLink>
+                    }
+                    else
+                    {
+                        <text>&#32;</text><ActionLink Href="@Waiting(first)">@L["waiting to be recorded"]</ActionLink>
+                    }
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    /// <summary>The first copies, from the upload's redirect (<c>copy=</c>).</summary>
+    [Parameter] public Guid[]? Ids { get; set; }
+
+    /// <summary>On the sales pages a waiting check links to its upload's review list; in the inbox, to its own page.</summary>
+    [Parameter] public bool InSales { get; set; }
+
+    private List<CapturedDocument> _firsts = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        foreach (var id in (Ids ?? []).Distinct().Take(OpenBook.Web.Endpoints.DocumentEndpoints.MaxFiles * 4))
+        {
+            if (await DocumentService.GetAsync(id) is { Kind: DocumentKind.CustomerCheck } first)
+                _firsts.Add(first);
+        }
+    }
+
+    private string Waiting(CapturedDocument check) =>
+        InSales && check.StackId is { } stack ? $"/sales/payments/scan/{stack}" : $"/documents/{check.Id}";
+}

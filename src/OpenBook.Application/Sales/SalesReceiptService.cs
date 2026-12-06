@@ -71,7 +71,8 @@ public sealed class SalesReceiptService(
     SalesReps salesReps,
     IUnitOfWork unitOfWork,
     IClock clock,
-    ICurrentUser user)
+    ICurrentUser user,
+    DiscountLimits discounts)
 {
     private const string EntityType = "sales_receipt";
 
@@ -103,6 +104,7 @@ public sealed class SalesReceiptService(
 
         var built = await lineBuilder.BuildAsync(command.Lines, customer, command.TaxCodeId, command.Date, command.TaxAmount, ct);
         var (lines, taxCodeId, exemption) = built;
+        await discounts.EnsureWithinAsync("sales receipt", customer, command.Date, lines, ct: ct);
         var warehouseId = await warehouses.CheckAsync(command.WarehouseId, ct);
         var salesRepId = await salesReps.ForNewAsync(command.SalesRepId, customer?.Id, ct);
         var stock = await inventory.PlanSaleAsync(lines, command.Date, warehouseId, ct);
@@ -167,6 +169,7 @@ public sealed class SalesReceiptService(
         var built = await lineBuilder.BuildCorrectionAsync(drafts, customer, command.TaxCodeId, command.Date,
             new TaxAsCharged(receipt.TaxCodeId, receipt.TaxExemption, receipt.CustomerId, receipt.Lines, command.FromLines), command.TaxAmount, command.WorkOutTax, ct);
         var (lines, taxCodeId, exemption) = built;
+        await discounts.EnsureWithinAsync("sales receipt", customer, command.Date, lines, receipt.Lines, ct);
         if (receipt.DepositId is not null && (lines.Sum(l => l.Amount) != receipt.Total || depositAccountId != receipt.DepositAccountId))
             throw new DomainException("receipt.deposited",
                 $"Sales receipt {receipt.Number} is in a bank deposit, so its total and deposit account can't change. Void the deposit first.");

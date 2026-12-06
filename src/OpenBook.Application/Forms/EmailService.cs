@@ -513,6 +513,11 @@ public sealed class EmailService(
         {
             return null;
         }
+        catch (DomainException ex) when (ex.Code == "sales.not_approved")
+        {
+            // Changed since it was sent and now waiting for approval of its prices (L22 S6).
+            return null;
+        }
         catch (DomainException) when (link.DesignId is not null)
         {
             // The design chosen then has been switched off since.

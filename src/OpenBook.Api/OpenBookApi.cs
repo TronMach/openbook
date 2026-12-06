@@ -63,6 +63,7 @@ public static class OpenBookApi
         api.MapBankingProApi();
         api.MapSalesTaxApi();
         api.MapPricingApi();
+        api.MapTerritoriesApi();
         api.MapSegmentsApi();
         api.MapInventoryApi();
         api.MapAccessApi();

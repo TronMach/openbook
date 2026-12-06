@@ -76,6 +76,56 @@ public sealed class FuzzTests
         new("document-text", b => { foreach (var kind in Enum.GetValues<DocumentKind>()) DocumentParser.Parse(Text(b), kind, ["Paper Co", "Acme"], "Browser Test Co"); }, Seeds.VendorInvoice),
         new("receipt-text", b => ReceiptParser.Parse(Text(b), ["Corner Cafe", "Paper Co"]), Seeds.Receipt),
         new("claude-answer", b => ClaudeDocumentReader.Parse(Text(b)), Seeds.ClaudeAnswer),
+        new("check-answer", b =>
+        {
+            var reading = OpenBook.Application.Documents.CheckReading.Parse(Text(b));
+            // What a reading stores: the amounts weighed against each other on a check.
+            var check = CapturedDocument.Create(DocumentKind.CustomerCheck, "check.jpg", DateTimeOffset.UnixEpoch, null);
+            check.ReadCheck(DocumentReadMethods.Claude, null, new CheckFields(reading.Payer, reading.PayerAddress, reading.Number, reading.Date, reading.AmountInFigures,
+                reading.AmountInWords, reading.Memo, reading.BankName, reading.RoutingNumber, null, null));
+        }, Seeds.CheckAnswer),
+        new("check-words", b => CheckAmountWords.Parse(Text(b)), Seeds.CheckWords),
+        new("check-page", b =>
+        {
+            // A page of checks (L21 K4): each check's position must stay on the page, and placing it in a stack must take it.
+            var page = OpenBook.Application.Documents.CheckPageReading.Parse(Text(b));
+            if (page.Checks.Count > OpenBook.Application.Documents.CheckPageReading.MaxChecks)
+                throw new InvalidOperationException("too many checks kept");
+            foreach (var found in page.Checks)
+            {
+                if (found.Crop is { } crop && (crop.Left < 0 || crop.Top < 0 || crop.Width < CheckCrop.MinSize || crop.Height < CheckCrop.MinSize
+                    || crop.Left + crop.Width > CheckCrop.Scale || crop.Top + crop.Height > CheckCrop.Scale))
+                    throw new InvalidOperationException($"crop off the page: {crop}");
+                var check = CapturedDocument.Create(DocumentKind.CustomerCheck, "page.jpg", DateTimeOffset.UnixEpoch, null);
+                check.PlaceInStack(Guid.Empty, 1, 1, 1, found.Crop);
+                if (check.Crop != found.Crop)
+                    throw new InvalidOperationException("the crop changed when it was kept");
+                check.ReadCheck(DocumentReadMethods.Claude, null, new CheckFields(found.Reading.Payer, found.Reading.PayerAddress, found.Reading.Number, found.Reading.Date,
+                    found.Reading.AmountInFigures, found.Reading.AmountInWords, found.Reading.Memo, found.Reading.BankName, found.Reading.RoutingNumber, null, null));
+            }
+        }, Seeds.CheckPage),
+        new("micr-line", b =>
+        {
+            // The numbers along a check's bottom read on this server (L21 K6): only digits come out, in their limits.
+            if (OpenBook.Application.Documents.MicrLine.Parse(Text(b)) is { } micr
+                && (PayerAccounts.Routing(micr.Routing) != micr.Routing || (micr.Account is { } a && PayerAccounts.Account(a) != a)
+                    || (micr.CheckNumber is { } n && (n.Length > 10 || !n.All(char.IsAsciiDigit)))))
+                throw new InvalidOperationException($"MICR numbers out of bounds: {micr}");
+        }, Seeds.MicrLine),
+        new("check-text", b =>
+        {
+            // A check's printed text read on this server (L21 K6), the MICR line from the second half: what's read must store.
+            var text = Text(b);
+            var half = text.Length / 2;
+            if (OpenBook.Application.Documents.CheckTextReading.Page(text[..half], text[half..]) is { Checks: [var found, ..] })
+            {
+                var check = CapturedDocument.Create(DocumentKind.CustomerCheck, "check.jpg", DateTimeOffset.UnixEpoch, null);
+                check.ReadCheck(DocumentReadMethods.Ocr, null, new CheckFields(found.Reading.Payer, found.Reading.PayerAddress, found.Reading.Number, found.Reading.Date,
+                    found.Reading.AmountInFigures, found.Reading.AmountInWords, found.Reading.Memo, found.Reading.BankName, found.Reading.RoutingNumber, null, null));
+                if (check.Total is not null)
+                    throw new InvalidOperationException("an amount read on this server was taken");
+            }
+        }, Seeds.CheckText),
         new("simplefin", b => SimpleFin.Parse(Text(b), TimeZoneInfo.Utc), Seeds.SimpleFin),
         new("passkey", b =>
         {

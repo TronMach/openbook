@@ -31,6 +31,9 @@ internal sealed partial class Operations(IServiceScopeFactory scopes, CircuitUse
             scope.ServiceProvider.GetRequiredService<ClosedPeriodOverride>().Password = closingPassword;
             try
             {
+                // Worked out again each action: a customer handed to someone else moves at once. Also when a page
+                // runs this while it's first drawn, where the person comes from the request instead of the circuit.
+                await scope.ServiceProvider.GetRequiredService<OpenBook.Application.Sales.CustomerAccess>().ApplyAsync();
                 return await work(scope.ServiceProvider);
             }
             catch (ConcurrencyConflictException ex) when (ConflictRetry.ShouldRetry(ex, attempt, scope.ServiceProvider.GetRequiredService<IUnitOfWork>()))

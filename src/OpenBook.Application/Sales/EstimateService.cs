@@ -19,7 +19,7 @@ public sealed record SaveEstimateCommand(
 
 /// <summary>Estimates: quotes that post nothing, and become invoices when accepted.</summary>
 public sealed class EstimateService(ISalesStore store, SalesLineBuilder lineBuilder, InvoiceService invoices, CustomFields.CustomFieldStamper customFields, IClock clock, ICurrentUser user,
-    SalesAccounts salesAccounts, ItemService items, IUnitOfWork unitOfWork)
+    SalesAccounts salesAccounts, ItemService items, IUnitOfWork unitOfWork, DiscountLimits discounts)
 {
     internal const string EntityType = "estimate";
 
@@ -44,6 +44,7 @@ public sealed class EstimateService(ISalesStore store, SalesLineBuilder lineBuil
         var estimate = Estimate.Create(
             Guid.CreateVersion7(), number, customer.Id, command.Date, command.ExpirationDate, lines, clock.UtcNow, command.Memo, taxCodeId, exemption);
         estimate.SetLocation(command.LocationId);
+        estimate.CheckPrices(await discounts.ReasonsAsync(customer, command.Date, estimate.Lines, ct: ct), user.Actor);
         await SalesAddresses.KeepAsync(store, estimate.CustomerId, estimate.KeepAddresses, ct);
         store.Add(estimate);
         store.Add(Audit(AuditAction.Created, estimate, before: null));
@@ -68,6 +69,7 @@ public sealed class EstimateService(ISalesStore store, SalesLineBuilder lineBuil
         var before = Snapshot(estimate);
         estimate.Update(customer.Id, command.Date, command.ExpirationDate, lines, command.Memo, taxCodeId, exemption);
         estimate.SetLocation(command.LocationId);
+        estimate.CheckPrices(await discounts.ReasonsAsync(customer, command.Date, estimate.Lines, ct: ct), user.Actor);
         store.Add(Audit(AuditAction.Updated, estimate, before));
         await customFields.StampAsync(EntityType, estimate.Id, customer.Id, estimate.Lines.Select(l => (l.LineNumber, l.ItemId)), ct, replaceLines: true, typed: (command.Lines ?? []).Select(d => d.Fields).ToList());
         await store.SaveChangesAsync(ct);
@@ -106,6 +108,7 @@ public sealed class EstimateService(ISalesStore store, SalesLineBuilder lineBuil
             throw new DomainException("estimate.closed", $"Estimate {estimate.Number} is already invoiced.");
         if (estimate.Status == EstimateStatus.Declined)
             throw new DomainException("estimate.declined", $"Estimate {estimate.Number} was declined.");
+        estimate.EnsureCanGoOut();
         var progress = await ProgressAsync(estimate, ct);
         var picks = SalesOrderService.Picks(estimate.Lines, progress.Remaining, command);
         var (drafts, sources, completes) = PartialInvoicing.Build(estimate.Lines, progress.Remaining, picks, PartialInvoicing.Billed(estimate.Lines, progress.Invoices));
@@ -182,6 +185,11 @@ public sealed class EstimateService(ISalesStore store, SalesLineBuilder lineBuil
         e.TaxExemption,
         e.RespondedBy,
         e.ResponseNote,
+        Approval = e.Approval.ToString(),
+        e.ApprovalReason,
+        e.ApprovalAskedBy,
+        e.ApprovalDecidedBy,
+        e.ApprovalNote,
         Lines = e.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Taxable, l.TaxRateId }),
     });
 }

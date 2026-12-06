@@ -1,5 +1,6 @@
 @page "/banking/deposits/{Id:guid}"
 @using System.ComponentModel.DataAnnotations
+@using OpenBook.Web.Components.Documents
 @inject DepositService Deposits
 @inject AccountService AccountService
 @inject NavigationManager Navigation
@@ -69,6 +70,8 @@
         </tbody>
         <tfoot><tr><td colspan="4">Total</td><td class="num">@Labels.Amount(_deposit.Total)</td></tr></tfoot>
     </table>
+
+    <DepositedChecks Items="_contents" />
 
     <DocumentChangeList Changes="_changes" />
 

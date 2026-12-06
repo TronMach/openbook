@@ -15,6 +15,7 @@ Everything here starts from **Sales** in the menu.
 - **Price level** gives this customer a pricing baseline (see [Pricing](13-pricing.md)).
 - **Sub-customer of** puts a job, project or location under another customer, up to five levels. Tick **bill with parent** to have the parent billed and sent statements for it.
 - **Tax code** and **exemption certificate** decide the sales tax on their invoices (see [Sales tax](12-sales-tax.md)).
+- **Sales territory** (its own card on the customer's page, once there are territories) puts the customer in a territory; see [Sales territories](#sales-territories).
 
 The customer page shows their invoices, payments and balance, and has a **Statement** you can print or email. Balances on the customer and vendor lists take off unused credit, so they match the aging reports and statements.
 
@@ -24,9 +25,19 @@ A customer with unpaid invoices or a recurring invoice still running can't be ma
 
 To add many at once, use **Customers → Import CSV** with a CSV file of names, emails, phones and addresses. As with every import, you get a preview first and nothing is added until every row is good. Customers that already exist are skipped.
 
+### Sales territories
+
+Territories are optional, for a sales team sharing customers: a salesperson whose permission set reaches only their own customers also reaches every customer in the territories they cover ([Setting up a salesperson](08-users-and-backups.md#setting-up-a-salesperson)). **Sales → Sales territories** lists them with how many customers each has and who covers it; add one under **Add a territory**. On a territory's page:
+
+- Rename it, or untick **Active** to switch it off. A territory with customers in it stays active until they're moved.
+- **Covered by** names the people covering it. Choose them on **Projects → People**: edit the person and tick the territories under **Sales territories they cover**.
+- **Customers in this territory**: tick customers to take them out, or choose more under **Add customers** (hold Ctrl, or ⌘ on a Mac, for several) and **Save customers**. A customer is in at most one territory, so one in another territory moves to this one.
+
+A customer's own page has a **Sales territory** card for the same choice. A sub-customer without a territory of its own goes with its parent's (the card says **As above: North**), and one billed with its parent always goes with the parent's. Territories, the customers in them and who covers them need **Accountant** level in sales (or the accountant or admin role); who covers what is saved with the person, so it needs **Accountant** level in projects as well. A salesperson limited to their own customers sees their customers' territories but changes none. Each change moves access at once and is in the audit log: the territory's own **History**, the customer's, and the person's for what they cover.
+
 ### Merging duplicates
 
-When the same customer was entered twice, open the one to get rid of and use **Merge into another customer…** at the bottom of its page: choose the customer to keep, tick the box to confirm, and **Merge**. Everything the duplicate had (invoices, payments, estimates, orders, credits, time, notes, files and custom field values) moves to the one kept, and the duplicate is made inactive with "(merged)" after its name. Amounts and accounts already posted don't change, and the audit log records the merge. It needs the accountant role and can't be undone.
+When the same customer was entered twice, open the one to get rid of and use **Merge into another customer…** at the bottom of its page: choose the customer to keep, tick the box to confirm, and **Merge**. Everything the duplicate had (invoices, payments, estimates, orders, credits, time, notes, files and custom field values) moves to the one kept, and the duplicate is made inactive with "(merged)" after its name. If the one kept has no sales territory (of its own or its parent's), it takes the duplicate's. Bank accounts remembered from their scanned checks move to the one kept too. Amounts and accounts already posted don't change, and the audit log records the merge. It needs the accountant role and can't be undone.
 
 A customer with sub-customers can't be merged until they're moved; two customers that each have something only one may have (each a project, say) can't be merged either. Vendors merge the same way from the vendor's page (bills, payments, expenses, purchase orders, and items that name it as their preferred vendor), and services and non-inventory products from the item's page (two items of the same type; inventory products, bundles and assemblies keep their own stock histories and can't be merged).
 
@@ -156,6 +167,8 @@ When a customer pays an invoice, record it with **Receive payment**: on the invo
    - A **bank account** if the money went straight in, such as a bank transfer.
 5. **Save payment**.
 
+A pile of checks in the mail? **Sales → Scan checks** (or **Scan checks** on the **Receive payment** page) reads a scan or photo of each one (several files at once, a scanner's PDF a page at a time, and several checks on one flatbed page each on their own): the payer, check number, date, amount (checked against the amount in words), memo and bank. The picture of the check is kept as the record of it; of the payer's account number only the last four digits are kept. OpenBook suggests who sent each check (by the account it came from, the name, then the address) and which open invoices it pays. **Record payment** beside a check opens this page filled in from it: today's date (the check's own date goes in the memo), the amount applied to the suggested invoices, the check number as the reference, **Check** as the method, into **Undeposited Funds**. Check it against the picture shown above the form and **Save payment**: the picture is attached to the payment and the check leaves the list. An upload of several checks opens its own list, with totals of what was read against what's recorded; **Next to check** opens each one's form in turn and saving comes back to the list. When you take them to the bank, **Checks scanned today** on **Make deposit** ticks them ([Making deposits](#making-deposits)). Without Claude a check is read on this computer: only the printed parts, and you type the amount. The same check scanned twice is set aside, and the form says so and refuses to save a copy of a check already recorded or waiting; a routing number that fails its check digit is flagged as probably misread. See [Checks from customers](16-document-inbox.md#checks-from-customers), [Reading checks on this computer](16-document-inbox.md#reading-checks-on-this-computer), [Copies of a check](16-document-inbox.md#copies-of-a-check) and [A stack of checks](16-document-inbox.md#a-stack-of-checks).
+
 If the amount is more than the invoices you apply it to, the rest stays with the customer as a **credit**, which you can apply to a later invoice (**Apply credit** on the invoice) or refund.
 
 To correct a payment, for example one applied to the wrong invoice, open it and use **Change**: the amount received, date, **Deposit to**, reference, memo and how much goes to each invoice (the customer stays). Say **Why are you changing it?** and **Save changes**. OpenBook reverses the payment's journal entry on its original date, posts the corrected one and settles the invoices again; each change is listed under **Changes** on the payment.
@@ -175,7 +188,7 @@ A check that bounces, or a transfer the bank reverses, isn't voided: the payment
 
 **Record the returned payment** takes the money (and the fee) out of the bank it was deposited to on that date, takes back any early payment discount, and makes the invoices it paid owed again from that date. Agings and statements on earlier dates still show them paid; the statement lists the return as its own line. Any credit the payment left with the customer is gone. On the cash basis the income comes off on the day it came back. To charge the customer a fee for it, make an invoice.
 
-The payment shows **Returned by the bank**, and can't then be changed, voided, refunded or applied; nor can its deposit be changed or voided. If it was recorded by mistake, **Take the return back** puts everything as it was, unless one of its invoices has been paid another way since. A payment still waiting in **Undeposited Funds** never reached the bank: void it instead.
+The payment shows **Returned by the bank**, with the picture of the check open on its page if it was recorded from a scanned check, and can't then be changed, voided, refunded or applied; nor can its deposit be changed or voided. If it was recorded by mistake, **Take the return back** puts everything as it was, unless one of its invoices has been paid another way since. A payment still waiting in **Undeposited Funds** never reached the bank: void it instead.
 
 ## Making deposits
 
@@ -186,9 +199,11 @@ If you received payments into Undeposited Funds, record the trip to the bank: **
 3. If less (or more) reached the bank than the payments add up to, use **Add a fee or other line** under **Fees, cash back and other money**: **Take off** a card processor's fee or cash kept back, to an expense such as merchant fees, or **Add** money from elsewhere. So a processor that pays out 970.00 for 1,000.00 of card payments makes one deposit of 970.00, matching the bank line.
 4. **Save deposit**.
 
-When the waiting payments were made different ways, **Tick only** buttons above the list tick just the cash, the checks or the card payments, since those usually reach the bank separately.
+When the waiting payments were made different ways, **Tick only** buttons above the list tick just the cash, the checks or the card payments, since those usually reach the bank separately. Payments and gifts recorded from scanned checks are marked **Scanned** in the list, and **Checks scanned today** ticks just the ones whose checks were scanned today: the pile you're taking to the bank. When some scanned earlier are still waiting, **Every scanned check** ticks all of them.
 
-On a deposit's page, **Deposit slip** opens a PDF to take to the bank: each item with its method and check number, then the cash total, the check total with how many checks, and the deposit total. **Reports → Deposit detail** lists every deposit in a period with what went into it.
+On a deposit's page, **Deposit slip** opens a PDF to take to the bank, printed in your company's default form design: each item with its check number (or other reference), who it's from and how it was paid, then the cash total, the check total with how many checks, any fees or other money, and the deposit total. A check scanned into OpenBook gives its number even if the payment's reference was left blank. **Reports → Deposit detail** lists every deposit in a period with what went into it.
+
+A deposit with scanned checks in it shows them under **Scanned checks** on its page: each check's picture, number, payer and amount, with a link to its payment (or gift). The picture is the one kept on the payment, so it shows to people who can open the payment; others see what was read. Take the paper checks to the bank (or deposit them with your bank's own app) as usual: OpenBook doesn't send pictures of checks to a bank.
 
 This way your bank account in OpenBook shows one deposit for the whole amount, just as your bank statement does, which makes reconciling easy.
 
@@ -205,6 +220,19 @@ To correct a sales receipt, use **Change** at the top of its page: the customer 
 - Once the receipt is in a bank deposit, its total and **Deposit to** account can't change (the deposit moved that amount); other changes are fine. Void the deposit first to change them.
 - A receipt whose money is reconciled at the bank can't be changed, as it can't be voided.
 - Stock sold on the receipt is put back and taken again, so there must be enough on hand for the corrected quantities.
+
+## Approving discounts
+
+A salesperson's permission set can have a **discount limit** ([chapter 8](08-users-and-backups.md#permission-sets)): how far below the customer's own price they may sell without asking. A quote (estimate) or sales order they save past it shows **Waiting for approval** beside its status, on its page and in the lists, with the lines past the limit: "Line 1 (Widgets) at 80.00 is 20% below Acme's price of 100.00". Until it's approved it can't be printed for the customer, emailed, texted, queued for printing, offered in the customer portal or invoiced, and a **View** link sent before shows "This link doesn't work any more".
+
+**Sales → Discount approvals** lists everything waiting, oldest first, and the home page's to-do list counts it. It needs **Accountant** level in sales (or the accountant or admin role) and no discount limit of your own. Open the quote or order, or decide on the approvals page:
+
+- **Approve** (a note is optional): it can go to the customer and be invoiced at those prices.
+- **Send back** with a note saying what to change. The salesperson sees it on their home page (**Quotes and orders sent back to you**) and on the document, changes the prices and saves it again: within their limit it needs no approval; still past it, it waits again.
+
+To set up a salesperson with a discount limit, their own customers and costs hidden, see [Setting up a salesperson](08-users-and-backups.md#setting-up-a-salesperson). Whoever saved the prices can't approve them. An approved quote saved again with the same prices stays approved; with a deeper cut it waits again. Saved by someone without a limit, a document needs no approval. The audit log (**History** on the document) shows who saved the prices, who approved or sent them back, the note, and every line's price.
+
+An invoice or sales receipt a salesperson makes directly past their limit is refused instead (it would post at once), and so is a change to an invoice or receipt that cuts a price further.
 
 ## Where it shows up
 

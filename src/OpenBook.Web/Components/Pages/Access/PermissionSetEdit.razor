@@ -59,6 +59,25 @@
                     }
                 </tbody>
             </table>
+            <fieldset>
+                <legend>@L["Customers"]</legend>
+                <label><input type="radio" name="CustomerScope" value="All" checked="@(Scope == CustomerScope.All)" /> @L["Every customer"]</label>
+                <label><input type="radio" name="CustomerScope" value="Own" checked="@(Scope == CustomerScope.Own)" /> @L["Only their own customers"]</label>
+                <p class="hint">@L["Their own customers are those whose responsible person (the customer's page, Projects and time → Responsible) is the person linked to their username (Projects → People → OpenBook user). Someone with no linked person sees no customers. Customers they add are theirs."]</p>
+            </fieldset>
+            <fieldset>
+                <legend>@L["Costs"]</legend>
+                <label><input type="checkbox" name="HideCost" value="true" checked="@HideCost" /> @L["Hide what items cost"]</label>
+                <p class="hint">@L["Leaves out purchase, average and stock costs, stock value, margins and landed costs on item and inventory pages, reports and the API. Purchases show what was paid, so leave vendors and purchases out of the set too."]</p>
+            </fieldset>
+            <fieldset>
+                <legend>@L["Discounts"]</legend>
+                <div class="field">
+                    <label for="max-discount">@L["Discount limit (%)"]</label>
+                    <input id="max-discount" name="MaxDiscountPercent" class="short" inputmode="decimal" value="@MaxDiscountText" placeholder="@L["No limit"]" aria-describedby="max-discount-hint" />
+                </div>
+                <p class="hint" id="max-discount-hint">@L["How far below the customer's own price (their price list, then the item's price) they may sell, line by line and with the document's discounts. A quote or sales order past it waits for approval by someone with accountant level in sales, and can't be sent or invoiced until then; an invoice or sales receipt past it is refused. Leave it blank for no limit."]</p>
+            </fieldset>
             <p class="hint">@L["Pages outside every area (home, search, your own password and API keys) are open to everyone who can sign in; search only shows what a set can open."]</p>
             <div class="actions"><button type="submit">@L["Save"]</button></div>
         </form>
@@ -87,6 +106,18 @@
 
     [SupplyParameterFromForm(Name = "Name")] private string? PostedName { get; set; }
     [SupplyParameterFromForm(Name = "Description")] private string? PostedDescription { get; set; }
+    [SupplyParameterFromForm(Name = "CustomerScope")] private string? PostedScope { get; set; }
+    [SupplyParameterFromForm(Name = "HideCost")] private bool PostedHideCost { get; set; }
+
+    private bool HideCost => HttpMethods.IsPost(HttpContext.Request.Method) ? PostedHideCost : _set?.HideCost ?? false;
+
+    [SupplyParameterFromForm(Name = "MaxDiscountPercent")] private string? PostedMaxDiscount { get; set; }
+
+    private string? MaxDiscountText => HttpMethods.IsPost(HttpContext.Request.Method)
+        ? PostedMaxDiscount
+        : _set?.MaxDiscountPercent?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    private CustomerScope Scope => Enum.TryParse<CustomerScope>(PostedScope, out var posted) ? posted : _set?.CustomerScope ?? CustomerScope.All;
 
     protected override async Task OnInitializedAsync()
     {
@@ -109,9 +140,11 @@
             .ToDictionary(x => x.Area, x => x.Level!.Value);
         try
         {
+            var limit = OpenBook.Web.Endpoints.FormNumbers.Number(PostedMaxDiscount);
             var saved = _set is null
-                ? await Sets.CreateAsync(PostedName ?? string.Empty, PostedDescription, levels)
-                : await Sets.UpdateAsync(_set.Id, PostedName ?? string.Empty, PostedDescription, levels);
+                ? await Sets.CreateAsync(PostedName ?? string.Empty, PostedDescription, levels, customerScope: Scope, hideCost: PostedHideCost, maxDiscountPercent: limit)
+                : await Sets.UpdateAsync(_set.Id, PostedName ?? string.Empty, PostedDescription, levels, customerScope: Scope, hideCost: PostedHideCost,
+                    discountLimit: new DiscountLimit(limit));
             Navigation.NavigateTo($"/settings/permission-sets/{saved.Id}?saved=true");
         }
         catch (DomainException ex)

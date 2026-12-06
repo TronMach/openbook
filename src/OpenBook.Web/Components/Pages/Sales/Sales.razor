@@ -87,7 +87,12 @@
                                 <td>@Customer(e.CustomerId)</td>
                                 <td>@Labels.Date(e.Date)</td>
                                 <td>@(e.ExpirationDate is { } x ? Labels.Date(x) : "")</td>
-                                <td><span class="badge @(e.IsExpired(_today) ? "warn" : e.Status == EstimateStatus.Accepted ? "ok" : null)">@(e.IsExpired(_today) ? "Expired" : Labels.For(e.Status))</span></td>
+                                <td><span class="badge @(e.IsExpired(_today) ? "warn" : e.Status == EstimateStatus.Accepted ? "ok" : null)">@(e.IsExpired(_today) ? "Expired" : Labels.For(e.Status))</span>
+                                    @if (!e.CanGoOut)
+                                    {
+                                        <span class="badge warn">@(e.Approval == PriceApproval.SentBack ? L["Sent back"] : L["Waiting for approval"])</span>
+                                    }
+                                </td>
                                 <td class="num">@Labels.Amount(e.Total)</td>
                             </tr>
                         }

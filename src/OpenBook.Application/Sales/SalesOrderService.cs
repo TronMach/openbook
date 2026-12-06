@@ -41,7 +41,8 @@ public sealed record InvoicingProgress(IReadOnlyList<Invoice> Invoices, IReadOnl
 }
 
 /// <summary>Sales orders: what customers have ordered, invoiced in full or in parts as it's delivered.</summary>
-public sealed class SalesOrderService(ISalesStore store, SalesLineBuilder lineBuilder, InvoiceService invoices, WarehouseService warehouses, CustomFields.CustomFieldStamper customFields, IUnitOfWork unitOfWork, IClock clock, ICurrentUser user)
+public sealed class SalesOrderService(ISalesStore store, SalesLineBuilder lineBuilder, InvoiceService invoices, WarehouseService warehouses, CustomFields.CustomFieldStamper customFields, IUnitOfWork unitOfWork, IClock clock, ICurrentUser user,
+    DiscountLimits discounts)
 {
     internal const string EntityType = "sales_order";
 
@@ -106,6 +107,7 @@ public sealed class SalesOrderService(ISalesStore store, SalesLineBuilder lineBu
         var order = await store.GetSalesOrderAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
         if (order.Status != SalesOrderStatus.Open)
             throw new DomainException("salesorder.not_open", $"Sales order {order.Number} is {order.Status.ToString().ToLowerInvariant()}.");
+        order.EnsureCanGoOut();
         var progress = await ProgressAsync(order, ct);
         var picks = Picks(order.Lines, progress.Remaining, command);
         var (drafts, sources, completes) = PartialInvoicing.Build(order.Lines, progress.Remaining, picks, PartialInvoicing.Billed(order.Lines, progress.Invoices));
@@ -139,6 +141,7 @@ public sealed class SalesOrderService(ISalesStore store, SalesLineBuilder lineBu
         var warehouseId = await warehouses.CheckAsync(command.WarehouseId, ct);
         order.Update(customer.Id, command.Date, command.ExpectedDate, lines, command.CustomerReference, command.Memo, taxCodeId, exemption,
             command.LocationId, warehouseId);
+        order.CheckPrices(await discounts.ReasonsAsync(customer, command.Date, order.Lines, ct: ct), user.Actor);
     }
 
     private AuditRecord Audit(AuditAction action, SalesOrder o, string? before) =>
@@ -158,6 +161,11 @@ public sealed class SalesOrderService(ISalesStore store, SalesLineBuilder lineBu
         o.TaxExemption,
         o.LocationId,
         o.WarehouseId,
+        Approval = o.Approval.ToString(),
+        o.ApprovalReason,
+        o.ApprovalAskedBy,
+        o.ApprovalDecidedBy,
+        o.ApprovalNote,
         Lines = o.Lines.Select(l => new { l.LineNumber, Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Taxable }),
     });
 }

@@ -270,6 +270,14 @@ A real owner-operator's settlement statement was compared with OpenBook: its mon
 
 Asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices (L17–L19 are the wholesale edition). Plan and sizes in `docs/dev/entry-and-pricing-plan.md`: E1 keyboard shortcuts page; E2 line tax shown and flipped per line; E3 line grids with a blank line always ready and arrow keys; E4 item custom fields on entry; E5 editing an item from the document; E6 saved drafts (own, admins all); E7 lists 100 at a time with search; E8 price lists showing only what differs; E9 custom fields changed on a price list; E10 price lists based on another list. Not built yet.
 
+### Scanning checks (L21, planned 2026-12-03)
+
+Read checks from customers and donors: upload scans or photos, OpenBook reads the payer, amount (figures and words), date, check number, memo and MICR line, matches the customer and invoices, and fills in a customer payment to check and save, into Undeposited Funds. Plan and sizes in `docs/dev/check-scanning-plan.md`: K1 checks as captured documents read with Claude (only the last four of the payer's account kept); K2 matching payer and invoices; K3 recording the payment or gift; K4 stacks, several per page, front and back; K5 deposit with a deposit slip; K6 local reading, duplicates, safeguards; K7 phones. No remote deposit to banks. Built, K1 to K7, 2026-12-05 to 12-06; the rules are in the area files the plan names.
+
+### Salespeople's access (L22, planned 2026-12-03)
+
+A salesperson sees only their own customers (or territories), only those customers' prices, never cost or margin, and needs a manager's approval past a discount limit. Plan and sizes in `docs/dev/sales-access-plan.md`: S1 users linked to sales reps, customer scope on permission sets; S2 the customer filter in every store, page, picker, search and API answer; S3 reports and exports; S4 prices only from the customer; S5 cost and margin hidden; S6 discount limit and quote approval; S7 territories and the guide. First access by record rather than area. Not built yet.
+
 ### Second audit and what it led to (2026-11-24)
 
 A review of everything written since the November 3–4 audit (about 42,000 lines): 121 findings in six areas (sales and payments, purchases and banking, nonprofit, inventory and imports, projects and reports, platform and security), all fixed or answered, each with its tests (`SecondAudit*Tests`). Built alongside, from the gaps found: Microsoft's sign-in for sending email, bills by email, passkeys, refunds from inside OpenBook, saved cards and automatic payment (Stripe only: Square and PayPal need more than their checkout pages), use tax, backup withholding (not Form 945), sales rep commissions (no margin-based commission), and erasing a person's details (documents, the audit log and earlier backups keep what the law or their own design makes them keep). CI gained Linux tests and the Docker image.
@@ -340,6 +348,8 @@ Per-feature assumptions, including tests, a build/test loop and normal debugging
 | | L13 Desktop and Server editions | 15–30 M | |
 | | L14 Simple view | 25–45 M | |
 | | L20 Entry, lists and pricing (planned 2026-11-30, not in subtotal) | 30–50 M | |
+| | L21 Scanning checks (planned 2026-12-03, not in subtotal) | 15–25 M | |
+| | L22 Salespeople's access (planned 2026-12-03, not in subtotal) | 20–35 M | |
 | | **LATER subtotal (without payroll and multi-currency)** | **~290–570 M** | **~4.3–7.5 M** |
 
 **Through V1: roughly 235–400 M total tokens, ~2.7 M output.**

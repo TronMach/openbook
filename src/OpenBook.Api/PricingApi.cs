@@ -94,8 +94,8 @@ internal static class PricingApi
         pricing.MapPut("/rules/{id:guid}/active", async (Guid id, SetActiveRequest r, PricingService s, CancellationToken ct) =>
             PriceRuleResponse.From(await s.SetRuleActiveAsync(id, r.Active, ct)));
 
-        pricing.MapPut("/items/{id:guid}/quantity-breaks", async (Guid id, IReadOnlyList<QuantityBreakDto> r, PricingService s, CancellationToken ct) =>
-            ItemResponse.From(await s.SetQuantityBreaksAsync(id, r.Select(b => (b.FromQuantity, b.Kind, b.Value)).ToList(), ct)));
+        pricing.MapPut("/items/{id:guid}/quantity-breaks", async (Guid id, IReadOnlyList<QuantityBreakDto> r, PricingService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            ItemResponse.From(await s.SetQuantityBreaksAsync(id, r.Select(b => (b.FromQuantity, b.Kind, b.Value)).ToList(), ct), user));
 
         pricing.MapGet("/rounding", async (PricingService s, CancellationToken ct) => new SetRoundingRequest(await s.GetRoundingAsync(ct)));
         pricing.MapPut("/rounding", async (SetRoundingRequest r, PricingService s, CancellationToken ct) =>

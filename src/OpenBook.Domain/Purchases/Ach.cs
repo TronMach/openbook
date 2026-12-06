@@ -192,8 +192,7 @@ public static class Ach
             throw new DomainException("ach.routing_invalid", "A routing number has 9 digits.");
         if (digits.All(c => c == '0'))
             throw new DomainException("ach.routing_invalid", "A routing number can't be all zeros.");
-        var d = digits.Select(c => c - '0').ToArray();
-        if ((3 * (d[0] + d[3] + d[6]) + 7 * (d[1] + d[4] + d[7]) + d[2] + d[5] + d[8]) % 10 != 0)
+        if (!Documents.PayerAccounts.RoutingChecksumOk(digits))
             throw new DomainException("ach.routing_invalid", $"{digits} isn't a valid routing number (its check digit doesn't match).");
         return digits;
     }

@@ -176,8 +176,8 @@ public sealed class DocumentCaptureTests : IAsyncLifetime
         Assert.Equal(CapturedDocumentStatus.New, (await Get(scan.Id))!.Status);
 
         var audits = await _db.InDb(db => Task.FromResult(db.AuditRecords.Count(a => a.EntityType == DocumentCaptureService.EntityType && a.EntityId == scan.Id)));
-        // Created, the file attached, reviewed, dismissed, restored.
-        Assert.Equal(5, audits);
+        // Created, the file attached, read, reviewed, dismissed, restored.
+        Assert.Equal(6, audits);
     }
 
     [Fact]

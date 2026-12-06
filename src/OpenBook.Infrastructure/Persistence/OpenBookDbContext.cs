@@ -26,9 +26,49 @@ namespace OpenBook.Infrastructure.Persistence;
 /// fires the database's balance check (see <see cref="SqliteLedgerTriggers"/>): SQLite has no deferred
 /// constraints, so this is how the DB verifies a whole entry rather than one line at a time.
 /// </summary>
-public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> options) : DbContext(options)
+public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> options) : DbContext(options), OpenBook.Application.Sales.ICustomerFilter
 {
     internal const string IsSealed = nameof(IsSealed);
+
+    /// <summary>The name of the query filter that keeps someone limited to their own customers to those (L22).</summary>
+    public const string CustomerFilter = "Customers";
+
+    // Read by the customer filter each time a query runs: off unless Limit was called for this scope.
+    private bool _customersLimited;
+    private readonly List<Guid> _reachableCustomers = [];
+
+    public bool CustomersLimited => _customersLimited;
+
+    public void Limit(IEnumerable<Guid> reachable)
+    {
+        ArgumentNullException.ThrowIfNull(reachable);
+        _reachableCustomers.Clear();
+        _reachableCustomers.AddRange(reachable.Distinct());
+        _customersLimited = true;
+    }
+
+    public async Task<bool> InReachAsync(string entityType, Guid id, CancellationToken ct = default) =>
+        !_customersLimited || entityType switch
+        {
+            "customer" => await Customers.AnyAsync(x => x.Id == id, ct),
+            "invoice" => await Invoices.AnyAsync(x => x.Id == id, ct),
+            "payment" => await CustomerPayments.AnyAsync(x => x.Id == id, ct),
+            "sales_receipt" => await SalesReceipts.AnyAsync(x => x.Id == id, ct),
+            "estimate" => await Estimates.AnyAsync(x => x.Id == id, ct),
+            "credit_memo" => await CreditMemos.AnyAsync(x => x.Id == id, ct),
+            "refund" => await CustomerRefunds.AnyAsync(x => x.Id == id, ct),
+            "write_off" => await BadDebtWriteOffs.AnyAsync(x => x.Id == id, ct),
+            "sales_order" => await SalesOrders.AnyAsync(x => x.Id == id, ct),
+            "retainer" => await Retainers.AnyAsync(x => x.Id == id, ct),
+            "recurring_invoice" => await RecurringInvoices.AnyAsync(x => x.Id == id, ct),
+            _ => true,
+        };
+
+    public void Admit(Guid customerId)
+    {
+        if (_customersLimited && !_reachableCustomers.Contains(customerId))
+            _reachableCustomers.Add(customerId);
+    }
 
     public DbSet<OpenBook.Domain.Channels.SalesChannel> SalesChannels => Set<OpenBook.Domain.Channels.SalesChannel>();
     public DbSet<OpenBook.Domain.Channels.ChannelPayout> ChannelPayouts => Set<OpenBook.Domain.Channels.ChannelPayout>();
@@ -76,6 +116,8 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<PositivePaySettings> PositivePaySettings => Set<PositivePaySettings>();
 
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Territory> Territories => Set<Territory>();
+    public DbSet<TerritoryCover> TerritoryCovers => Set<TerritoryCover>();
     public DbSet<Item> Items => Set<Item>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<CustomerPayment> CustomerPayments => Set<CustomerPayment>();
@@ -98,6 +140,8 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<OpenBook.Domain.Documents.CapturedDocument> CapturedDocuments => Set<OpenBook.Domain.Documents.CapturedDocument>();
     public DbSet<OpenBook.Domain.Documents.DocumentItemCode> DocumentItemCodes => Set<OpenBook.Domain.Documents.DocumentItemCode>();
     public DbSet<OpenBook.Domain.Documents.DocumentReadingSettings> DocumentReadingSettings => Set<OpenBook.Domain.Documents.DocumentReadingSettings>();
+    public DbSet<OpenBook.Domain.Common.HashKey> HashKeys => Set<OpenBook.Domain.Common.HashKey>();
+    public DbSet<OpenBook.Domain.Documents.CheckPayerLink> CheckPayerLinks => Set<OpenBook.Domain.Documents.CheckPayerLink>();
     public DbSet<OpenBook.Domain.CustomFields.CustomField> CustomFields => Set<OpenBook.Domain.CustomFields.CustomField>();
     public DbSet<FormDesign> FormDesigns => Set<FormDesign>();
     public DbSet<FormFont> FormFonts => Set<FormFont>();
@@ -1051,6 +1095,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(s => s.Levels).HasMaxLength(500);
             b.Ignore(s => s.LevelMap);
             b.Ignore(s => s.Highest);
+            b.Property(s => s.MaxDiscountPercent).HasColumnName("MaxDiscountPercentTenThousandths").HasConversion(NullableTenThousandths);
         });
 
         modelBuilder.Entity<UserInvite>(b =>
@@ -1166,6 +1211,34 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
 
         foreach (var type in Versioned)
             modelBuilder.Entity(type).Property<int>(VersionProperty).IsConcurrencyToken();
+
+        FilterByCustomer(modelBuilder);
+    }
+
+    /// <summary>
+    /// Customers, and the sales records made out to one, that someone limited to their own customers can't reach are
+    /// left out of every query, as if they didn't exist (<c>docs/dev/security.md</c>, Customer scope). Numbers shared by
+    /// everyone's documents and names that must be unique read past it (<c>IgnoreQueryFilters([CustomerFilter])</c>).
+    /// </summary>
+    private void FilterByCustomer(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Customer>().HasQueryFilter(CustomerFilter, c => !_customersLimited || _reachableCustomers.Contains(c.Id));
+        modelBuilder.Entity<Invoice>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<SalesReceipt>().HasQueryFilter(CustomerFilter, d => !_customersLimited || d.CustomerId == null || _reachableCustomers.Contains(d.CustomerId.Value));
+        modelBuilder.Entity<CustomerPayment>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<Estimate>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<CreditMemo>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<CustomerRefund>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<BadDebtWriteOff>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<SalesOrder>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<Retainer>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<RecurringInvoice>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<BillableExpense>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<PortalAccess>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<DocumentLink>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<SavedCard>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<CardCharge>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<OpenBook.Domain.Documents.CheckPayerLink>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
     }
 
     private static void ConfigureAssets(ModelBuilder modelBuilder)
@@ -2258,6 +2331,25 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(c => c.TimeBillingFormat).HasConversion<string>().HasMaxLength(20);
             b.Property(c => c.DefaultMarkupPercent).HasColumnName("DefaultMarkupTenThousandths").HasConversion(TenThousandths);
             b.HasOne<Customer>().WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Territory>().WithMany().HasForeignKey(c => c.TerritoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Sales territories (L22 S7): never deleted, so a customer's or a cover's territory always exists.
+        modelBuilder.Entity<Territory>(b =>
+        {
+            b.ToTable("Territories");
+            b.HasKey(t => t.Id);
+            b.Property(t => t.Name).HasMaxLength(Territory.MaxNameLength);
+            b.HasIndex(t => t.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<TerritoryCover>(b =>
+        {
+            b.ToTable("TerritoryCovers");
+            b.HasKey(c => new { c.WorkerId, c.TerritoryId });
+            b.HasIndex(c => c.TerritoryId);
+            b.HasOne<OpenBook.Domain.Projects.Worker>().WithMany().HasForeignKey(c => c.WorkerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Territory>().WithMany().HasForeignKey(c => c.TerritoryId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PriceLevel>(b =>
@@ -2551,6 +2643,18 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             l.HasOne<Segment>().WithMany().HasForeignKey(x => x.ClassId).OnDelete(DeleteBehavior.Restrict);
         }
 
+        // Quotes and sales orders waiting for approval of their prices (L22 S6).
+        void PriceApproved<TDocument>(EntityTypeBuilder<TDocument> b)
+            where TDocument : class
+        {
+            b.Property<PriceApproval>("Approval").HasConversion<string>().HasMaxLength(20);
+            b.Property<string?>("ApprovalReason").HasMaxLength(PriceApprovals.MaxReasonLength);
+            b.Property<string?>("ApprovalAskedBy").HasMaxLength(200);
+            b.Property<string?>("ApprovalDecidedBy").HasMaxLength(200);
+            b.Property<string?>("ApprovalNote").HasMaxLength(500);
+            b.Ignore("CanGoOut");
+        }
+
         void TaxedDocument<TDocument>(EntityTypeBuilder<TDocument> b)
             where TDocument : class
         {
@@ -2660,6 +2764,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
         modelBuilder.Entity<Estimate>(b =>
         {
             b.ToTable("Estimates");
+            PriceApproved(b);
             TaxedDocument(b);
             b.HasKey(e => e.Id);
             b.Property(e => e.Number).HasMaxLength(20);
@@ -2930,6 +3035,19 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(d => d.Shipping).HasColumnName("ShippingMinor").HasConversion(NullableMinorUnits);
             b.Property(d => d.Total).HasColumnName("TotalMinor").HasConversion(NullableMinorUnits);
             b.Property(d => d.ResultType).HasMaxLength(50);
+            b.Property(d => d.PayerAddress).HasMaxLength(OpenBook.Domain.Documents.CapturedDocument.MaxPayerAddress);
+            b.Property(d => d.AmountInFigures).HasColumnName("AmountInFiguresMinor").HasConversion(NullableMinorUnits);
+            b.Property(d => d.AmountInWords).HasMaxLength(OpenBook.Domain.Documents.CapturedDocument.MaxAmountInWords);
+            b.Property(d => d.Memo).HasMaxLength(OpenBook.Domain.Documents.CapturedDocument.MaxMemo);
+            b.Property(d => d.BankName).HasMaxLength(OpenBook.Domain.Documents.CapturedDocument.MaxBankName);
+            b.Property(d => d.RoutingNumber).HasMaxLength(9);
+            b.Property(d => d.PayerAccountLast4).HasMaxLength(4);
+            b.Property(d => d.PayerAccountHash).HasMaxLength(64);
+            b.HasIndex(d => d.PayerAccountHash);
+            // A stack of checks (L21 K4): the upload, the check's place in it, its page and where on the page.
+            b.HasIndex(d => d.StackId);
+            b.Ignore(d => d.Crop);
+            b.Property(d => d.RecordedAmount).HasColumnName("RecordedAmountMinor").HasConversion(NullableMinorUnits);
             b.HasOne<Vendor>().WithMany().HasForeignKey(d => d.VendorId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Customer>().WithMany().HasForeignKey(d => d.CustomerId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<PurchaseOrder>().WithMany().HasForeignKey(d => d.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
@@ -2956,6 +3074,28 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(c => c.Code).HasMaxLength(50);
             b.HasIndex(c => new { c.PartyId, c.Code }).IsUnique();
             b.HasOne<Item>().WithMany().HasForeignKey(c => c.ItemId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // A payer's account confirmed as a customer's (L21 K2): one row per account and customer.
+        modelBuilder.Entity<OpenBook.Domain.Documents.CheckPayerLink>(b =>
+        {
+            b.ToTable("CheckPayerLinks");
+            b.HasKey(l => l.Id);
+            b.Property(l => l.Id).ValueGeneratedNever();
+            b.Property(l => l.AccountHash).HasMaxLength(64);
+            b.Property(l => l.AccountLast4).HasMaxLength(4);
+            b.Property(l => l.ConfirmedBy).HasMaxLength(200);
+            b.HasIndex(l => new { l.AccountHash, l.CustomerId }).IsUnique();
+            b.HasIndex(l => l.CustomerId);
+            b.HasOne<Customer>().WithMany().HasForeignKey(l => l.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<OpenBook.Domain.Common.HashKey>(b =>
+        {
+            b.ToTable("HashKeys");
+            b.HasKey(k => k.Purpose);
+            b.Property(k => k.Purpose).HasMaxLength(50);
+            b.Property(k => k.ProtectedKey).HasMaxLength(2000);
         });
 
         modelBuilder.Entity<OpenBook.Domain.Documents.DocumentReadingSettings>(b =>
@@ -3218,6 +3358,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
         modelBuilder.Entity<SalesOrder>(b =>
         {
             b.ToTable("SalesOrders");
+            PriceApproved(b);
             TaxedDocument(b);
             b.HasKey(o => o.Id);
             b.Property(o => o.Number).HasMaxLength(20);

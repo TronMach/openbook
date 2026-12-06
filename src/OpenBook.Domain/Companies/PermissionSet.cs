@@ -3,6 +3,19 @@ using OpenBook.Domain.Common;
 
 namespace OpenBook.Domain.Companies;
 
+/// <summary>Which customers a permission set reaches in the sales area: every one, or only the person's own.</summary>
+public enum CustomerScope
+{
+    /// <summary>Every customer, as with the built-in roles.</summary>
+    All = 0,
+
+    /// <summary>
+    /// Only customers whose responsible person (their own, else the nearest up the tree) is the worker linked to the
+    /// person signing in (<c>Worker.Username</c>). Someone with no linked worker reaches none.
+    /// </summary>
+    Own = 1,
+}
+
 /// <summary>
 /// A named set of permissions finer than the four roles: a level for each area of the books (the API scope areas,
 /// <see cref="ApiScopes.Areas"/>), none, view-only, standard or accountant. A user is given a set in place of a
@@ -26,14 +39,49 @@ public sealed class PermissionSet
     /// <summary>"area:Role" pairs, comma-separated, in area order; areas left out are none.</summary>
     public string Levels { get; private set; }
 
+    /// <summary>Which customers the set reaches; <see cref="CustomerScope.All"/> unless chosen.</summary>
+    public CustomerScope CustomerScope { get; private set; }
+
+    /// <summary>
+    /// Leaves out what items cost (purchase, average and FIFO cost, stock value, margins, landed costs) on pages, reports
+    /// and API answers (L22 S5). For any set, such as a salesperson's or a warehouse clerk's.
+    /// </summary>
+    public bool HideCost { get; private set; }
+
+    /// <summary>
+    /// How far, in percent, the person may price a line below the customer's own price (price list, then level, then the
+    /// item's price) without approval, the document's discount included (L22 S6); null for no limit. A quote or sales order
+    /// past it waits for approval, and an invoice or sales receipt past it is refused.
+    /// </summary>
+    public decimal? MaxDiscountPercent { get; private set; }
+
     public bool IsActive { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
-    public static PermissionSet Create(string name, string? description, IReadOnlyDictionary<string, UserRole> levels, DateTimeOffset now)
+    public static PermissionSet Create(string name, string? description, IReadOnlyDictionary<string, UserRole> levels, DateTimeOffset now,
+        CustomerScope customerScope = CustomerScope.All, bool hideCost = false)
     {
-        var set = new PermissionSet { Id = Guid.CreateVersion7(), IsActive = true, CreatedAt = now.ToUniversalTime() };
+        var set = new PermissionSet { Id = Guid.CreateVersion7(), IsActive = true, CreatedAt = now.ToUniversalTime(), HideCost = hideCost };
         set.Update(name, description, levels);
+        set.SetCustomerScope(customerScope);
         return set;
+    }
+
+    public void SetHideCost(bool hide) => HideCost = hide;
+
+    /// <param name="percent">0 to 100 with at most two decimals; null for no limit.</param>
+    public void SetMaxDiscount(decimal? percent)
+    {
+        if (percent is { } p && (p < 0m || p > 100m || decimal.Round(p, 2) != p))
+            throw new DomainException("permission_set.discount_invalid", "The discount limit is a percentage from 0 to 100, with at most two decimals.");
+        MaxDiscountPercent = percent;
+    }
+
+    public void SetCustomerScope(CustomerScope scope)
+    {
+        if (!Enum.IsDefined(scope))
+            throw new DomainException("permission_set.customer_scope_invalid", "Customers are all of them, or only the person's own.");
+        CustomerScope = scope;
     }
 
     public void Update(string name, string? description, IReadOnlyDictionary<string, UserRole> levels)

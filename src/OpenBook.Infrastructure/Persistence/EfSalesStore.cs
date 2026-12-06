@@ -11,7 +11,17 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
 {
     public async Task<IReadOnlyList<Customer>> ListCustomersAsync(CancellationToken ct) => await db.Customers.ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Customer>> ListAllCustomersAsync(CancellationToken ct) =>
+        await db.Customers.IgnoreQueryFilters([OpenBookDbContext.CustomerFilter]).ToListAsync(ct);
+
     public Task<Customer?> GetCustomerAsync(Guid id, CancellationToken ct) => db.Customers.SingleOrDefaultAsync(c => c.Id == id, ct);
+
+    public async Task<IReadOnlyList<Territory>> ListTerritoriesAsync(CancellationToken ct) => await db.Territories.ToListAsync(ct);
+
+    public Task<Territory?> GetTerritoryAsync(Guid id, CancellationToken ct) => db.Territories.SingleOrDefaultAsync(t => t.Id == id, ct);
+
+    public async Task<IReadOnlyList<TerritoryCover>> ListTerritoryCoversAsync(Guid? workerId, CancellationToken ct) =>
+        await db.TerritoryCovers.Where(c => workerId == null || c.WorkerId == workerId).ToListAsync(ct);
 
     public async Task<IReadOnlyList<Item>> ListItemsAsync(CancellationToken ct) => await db.Items.ToListAsync(ct);
 
@@ -237,7 +247,7 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
             .ToDictionary(g => g.Key, g => g.Max(f => f.Date));
 
     public async Task<IReadOnlyList<string>> ListInvoiceNumbersAsync(CancellationToken ct) =>
-        await db.Invoices.Select(i => i.Number).ToListAsync(ct);
+        await db.Invoices.IgnoreQueryFilters([OpenBookDbContext.CustomerFilter]).Select(i => i.Number).ToListAsync(ct);
 
     public Task<CustomerPayment?> GetPaymentAsync(Guid id, CancellationToken ct) => db.CustomerPayments.SingleOrDefaultAsync(p => p.Id == id, ct);
 
@@ -346,9 +356,15 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
             .ToList();
 
     public async Task<IReadOnlyList<string>> ListReceiptNumbersAsync(CancellationToken ct) =>
-        await db.SalesReceipts.Select(r => r.Number).ToListAsync(ct);
+        await db.SalesReceipts.IgnoreQueryFilters([OpenBookDbContext.CustomerFilter]).Select(r => r.Number).ToListAsync(ct);
 
     public Task<Estimate?> GetEstimateAsync(Guid id, CancellationToken ct) => db.Estimates.SingleOrDefaultAsync(e => e.Id == id, ct);
+
+    public async Task<IReadOnlyList<Estimate>> ListEstimatesAwaitingApprovalAsync(CancellationToken ct) =>
+        await db.Estimates.AsNoTracking().Where(e => e.Approval == PriceApproval.Pending || e.Approval == PriceApproval.SentBack).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<SalesOrder>> ListSalesOrdersAwaitingApprovalAsync(CancellationToken ct) =>
+        await db.SalesOrders.AsNoTracking().Where(o => o.Approval == PriceApproval.Pending || o.Approval == PriceApproval.SentBack).ToListAsync(ct);
 
     public async Task<IReadOnlyList<Estimate>> ListEstimatesAsync(Guid? customerId, CancellationToken ct) =>
         (await db.Estimates.AsNoTracking().Where(e => customerId == null || e.CustomerId == customerId).ToListAsync(ct))
@@ -357,7 +373,7 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
             .ToList();
 
     public async Task<IReadOnlyList<string>> ListEstimateNumbersAsync(CancellationToken ct) =>
-        await db.Estimates.Select(e => e.Number).ToListAsync(ct);
+        await db.Estimates.IgnoreQueryFilters([OpenBookDbContext.CustomerFilter]).Select(e => e.Number).ToListAsync(ct);
 
     public Task<CreditMemo?> GetCreditMemoAsync(Guid id, CancellationToken ct) => db.CreditMemos.SingleOrDefaultAsync(c => c.Id == id, ct);
 
@@ -374,7 +390,7 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<string>> ListCreditMemoNumbersAsync(CancellationToken ct) =>
-        await db.CreditMemos.Select(c => c.Number).ToListAsync(ct);
+        await db.CreditMemos.IgnoreQueryFilters([OpenBookDbContext.CustomerFilter]).Select(c => c.Number).ToListAsync(ct);
 
     public Task<CustomerRefund?> GetRefundAsync(Guid id, CancellationToken ct) => db.CustomerRefunds.SingleOrDefaultAsync(r => r.Id == id, ct);
 
@@ -435,7 +451,7 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
             .ToList();
 
     public async Task<IReadOnlyList<string>> ListSalesOrderNumbersAsync(CancellationToken ct) =>
-        await db.SalesOrders.Select(o => o.Number).ToListAsync(ct);
+        await db.SalesOrders.IgnoreQueryFilters([OpenBookDbContext.CustomerFilter]).Select(o => o.Number).ToListAsync(ct);
 
     public Task<Retainer?> GetRetainerAsync(Guid id, CancellationToken ct) => db.Retainers.SingleOrDefaultAsync(r => r.Id == id, ct);
 
@@ -501,6 +517,12 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
     public Task<PortalAccess?> FindPortalAccessAsync(string tokenHash, CancellationToken ct) => db.PortalAccess.SingleOrDefaultAsync(a => a.TokenHash == tokenHash, ct);
 
     public void Add(Customer customer) => db.Customers.Add(customer);
+
+    public void Add(Territory territory) => db.Territories.Add(territory);
+
+    public void Add(TerritoryCover cover) => db.TerritoryCovers.Add(cover);
+
+    public void Remove(TerritoryCover cover) => db.TerritoryCovers.Remove(cover);
 
     public void Add(Item item) => db.Items.Add(item);
 

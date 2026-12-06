@@ -45,6 +45,8 @@ internal sealed class EfRecordEraser(OpenBookDbContext db) : IRecordEraser
             DocumentLinks = await db.DocumentLinks.Where(l => l.CustomerId == id && l.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(l => l.RevokedAt, now), ct),
             OnlineGifts = await BlankCheckoutsAsync(id, email, ct),
             Households = await LeaveHouseholdsAsync(id, ct),
+            // Which bank account pays for them (L21 K2): the check images and their documents stay, as captured documents do.
+            PayerAccounts = await db.CheckPayerLinks.Where(l => l.CustomerId == id).ExecuteDeleteAsync(ct),
         };
     }
 

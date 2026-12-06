@@ -18,36 +18,35 @@ public static class DocumentEndpoints
         // The form is bound (not read by hand) so the antiforgery check runs.
         app.MapPost("/documents/upload", async (IFormCollection form, DocumentCaptureService documents, CancellationToken ct) =>
         {
-            var files = form.Files.GetFiles("file").Where(f => f.Length > 0).ToList();
-            if (files.Count == 0)
-                return Results.Redirect($"/documents?error={Uri.EscapeDataString("Choose a file.")}");
-            if (files.Count > MaxFiles)
-                return Results.Redirect($"/documents?error={Uri.EscapeDataString($"Upload at most {MaxFiles} files at once.")}");
             if (!Enum.TryParse<DocumentKind>(form["kind"], out var kind) || !Enum.IsDefined(kind))
                 return Results.Redirect($"/documents?error={Uri.EscapeDataString("Choose what kind of document it is.")}");
-            var order = Id(form["purchaseOrderId"]);
-            var made = new List<Guid>();
-            var refused = new List<string>();
-            foreach (var file in files)
-            {
-                try
-                {
-                    await using var stream = file.OpenReadStream();
-                    made.Add((await documents.UploadAsync(kind, file.FileName, stream, form["claude"] == "true", order, ct: ct)).Id);
-                }
-                catch (DomainException ex)
-                {
-                    refused.Add($"{file.FileName}: {ex.Message}");
-                }
-            }
-
-            if (made.Count == 1 && refused.Count == 0)
-                return Results.Redirect($"/documents/{made[0]}");
-            var query = $"uploaded={made.Count}";
-            if (refused.Count > 0)
-                query += $"&error={Uri.EscapeDataString(string.Join(" ", refused))}";
-            return Results.Redirect($"/documents?{query}");
+            return await UploadAsync(form, documents, kind, "/documents", ct);
         }).RequireAuthorization().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxUploadBytes));
+
+        // Sales → Scan checks (L21 K1): checks from customers, in the sales area, so whoever receives payments can scan them.
+        // Fields: file (one or several), claude. Several go back to the page.
+        app.MapPost("/sales/payments/scan", async (IFormCollection form, DocumentCaptureService documents, CancellationToken ct) =>
+            await UploadAsync(form, documents, DocumentKind.CustomerCheck, "/sales/payments/scan", ct))
+            .RequireAuthorization().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxUploadBytes));
+
+        // A check's fields: party, partyId, number, date, total, payerAddress, amountInWords, memo, bankName, routingNumber, accountNumber
+        // (the payer's full account number, typed to correct the one read: only its last four digits and a keyed hash are kept).
+        app.MapPost("/documents/{id:guid}/check", async (Guid id, IFormCollection form, DocumentCaptureService documents, CancellationToken ct) =>
+            await Back($"/documents/{id}", async () =>
+            {
+                await documents.ReviewCheckAsync(id, new CheckReviewCommand(new CheckReview(
+                    Text(form["party"]), Id(form["partyId"]), Text(form["number"]), Date(form["date"]), Amount(form["total"], "Amount"), Text(form["payerAddress"]),
+                    Text(form["amountInWords"]), Text(form["memo"]), Text(form["bankName"]), Text(form["routingNumber"])), Text(form["accountNumber"])), ct);
+                return "done=saved";
+            })).RequireAuthorization();
+
+        // Field: customerId, one of the suggested payers (L21 K2): it becomes the check's customer and its account is remembered as theirs.
+        app.MapPost("/documents/{id:guid}/check/payer", async (Guid id, IFormCollection form, DocumentCaptureService documents, CancellationToken ct) =>
+            await Back($"/documents/{id}", async () =>
+            {
+                await documents.ConfirmPayerAsync(id, Id(form["customerId"]) ?? throw new DomainException("check.customer_required", "Choose the customer."), ct);
+                return "done=payer";
+            })).RequireAuthorization();
 
         // Fields: party, partyId, number, date, dueDate, orderReference, purchaseOrderId, subtotal, tax, shipping, total, rows,
         // and per row i: desc:i, sku:i, qty:i, price:i, amount:i, item:i.
@@ -155,6 +154,75 @@ public static class DocumentEndpoints
 
     /// <summary>Room for <see cref="MaxFiles"/> files of the largest size an attachment may be.</summary>
     public const long MaxUploadBytes = MaxFiles * (Domain.Attachments.Attachment.MaxBytes + (64 * 1024));
+
+    /// <summary>
+    /// Uploads each file as a document of this kind: one file opens its page; several go back to <paramref name="page"/>,
+    /// saying what was read and what was refused.
+    /// </summary>
+    private static async Task<IResult> UploadAsync(IFormCollection form, DocumentCaptureService documents, DocumentKind kind, string page, CancellationToken ct)
+    {
+        var files = form.Files.GetFiles("file").Where(f => f.Length > 0).ToList();
+        if (files.Count == 0)
+            return Results.Redirect($"{page}?error={Uri.EscapeDataString("Choose a file.")}");
+        if (files.Count > MaxFiles)
+            return Results.Redirect($"{page}?error={Uri.EscapeDataString($"Upload at most {MaxFiles} files at once.")}");
+        if (kind == DocumentKind.CustomerCheck)
+            return await UploadChecksAsync(files, form["claude"] == "true", documents, page, ct);
+        var order = Id(form["purchaseOrderId"]);
+        var made = new List<Guid>();
+        var refused = new List<string>();
+        foreach (var file in files)
+        {
+            try
+            {
+                await using var stream = file.OpenReadStream();
+                made.Add((await documents.UploadAsync(kind, file.FileName, stream, form["claude"] == "true", order, ct: ct)).Id);
+            }
+            catch (DomainException ex)
+            {
+                refused.Add($"{file.FileName}: {ex.Message}");
+            }
+        }
+
+        if (made.Count == 1 && refused.Count == 0)
+            return Results.Redirect($"/documents/{made[0]}");
+        var query = $"uploaded={made.Count}";
+        if (refused.Count > 0)
+            query += $"&error={Uri.EscapeDataString(string.Join(" ", refused))}";
+        return Results.Redirect($"{page}?{query}");
+    }
+
+    /// <summary>
+    /// A stack of checks (L21 K4): every file, page and check on a page its own check. One check alone opens its page;
+    /// more go to the upload's review list from Scan checks, or back to the inbox, with what was left out or refused.
+    /// </summary>
+    private static async Task<IResult> UploadChecksAsync(List<IFormFile> files, bool claude, DocumentCaptureService documents, string page, CancellationToken ct)
+    {
+        var streams = files.Select(f => (f.FileName, f.OpenReadStream())).ToList();
+        CheckStackUpload upload;
+        try
+        {
+            upload = await documents.UploadChecksAsync([.. streams.Select(s => (s.FileName, (Stream)s.Item2))], claude, ct);
+        }
+        finally
+        {
+            foreach (var (_, stream) in streams)
+                await stream.DisposeAsync();
+        }
+
+        if (upload.Checks.Count == 1 && upload.SetAside.Count == 0 && upload.Notes.Count == 0 && upload.Refused.Count == 0 && upload.Copies.Count == 0)
+            return Results.Redirect($"/documents/{upload.Checks[0].Id}");
+        var query = $"uploaded={upload.Checks.Count}";
+        if (upload.Notes.Count > 0)
+            query += $"&notice={Uri.EscapeDataString(string.Join(" ", upload.Notes))}";
+        if (upload.Refused.Count > 0)
+            query += $"&error={Uri.EscapeDataString(string.Join(" ", upload.Refused))}";
+        // Files and checks refused as copies (L21 K6): the page links each to the first.
+        foreach (var first in upload.Copies.Select(c => c.First.Id).Distinct())
+            query += $"&copy={first}";
+        var made = upload.Checks.Count + upload.SetAside.Count;
+        return Results.Redirect(made > 0 && page == "/sales/payments/scan" ? $"/sales/payments/scan/{upload.StackId}?{query}" : $"{page}?{query}");
+    }
 
     private static async Task<IResult> Back(string page, Func<Task<string>> change)
     {

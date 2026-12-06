@@ -193,6 +193,8 @@ public sealed class FormService(
     private async Task<(SalesForm Form, Guid CustomerId)> EstimateAsync(Company company, Guid id, CancellationToken ct)
     {
         var estimate = await store.GetEstimateAsync(id, ct) ?? throw new EntityNotFoundException("estimate", id);
+        // Prices waiting for approval (L22 S6) aren't printed for the customer, nor attached to an email or opened from a link.
+        estimate.EnsureCanGoOut();
         var (customer, job) = await BilledAsync(estimate.CustomerId, ct);
         var facts = new List<(string, string)> { ("Date", D(estimate.Date)) };
         if (estimate.ExpirationDate is { } expires)

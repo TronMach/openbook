@@ -24,6 +24,8 @@ An estimate's status is **Pending** until you mark it **Accepted** or **Declined
 
 If a customer accepted or declined an estimate online and you then change its customer, lines or total, it goes back to **Pending**: they answered a different offer. Changing only the date or message keeps their answer.
 
+An estimate or sales order a salesperson priced past their discount limit shows **Waiting for approval** and can't go to the customer or be invoiced until it's approved: see [Approving discounts](04-sales.md#approving-discounts).
+
 ### Turning it into an invoice
 
 On the estimate's page, **Invoice** offers three choices:

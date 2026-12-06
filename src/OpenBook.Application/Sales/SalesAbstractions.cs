@@ -65,7 +65,20 @@ public interface ISalesStore
     Task<IReadOnlyList<SalesReceipt>> ListReceiptsForCustomerAsync(Guid customerId, CancellationToken ct);
 
     Task<IReadOnlyList<Customer>> ListCustomersAsync(CancellationToken ct);
+
+    /// <summary>Every customer, past the customer filter (<see cref="ICustomerFilter"/>): for names that must be unique and for working out who reaches what.</summary>
+    Task<IReadOnlyList<Customer>> ListAllCustomersAsync(CancellationToken ct);
+
     Task<Customer?> GetCustomerAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Sales territories (L22 S7), active or not.</summary>
+    Task<IReadOnlyList<Territory>> ListTerritoriesAsync(CancellationToken ct);
+
+    /// <summary>Tracked.</summary>
+    Task<Territory?> GetTerritoryAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Who covers which territory; one person's when <paramref name="workerId"/> is given. Tracked, for taking rows away.</summary>
+    Task<IReadOnlyList<TerritoryCover>> ListTerritoryCoversAsync(Guid? workerId, CancellationToken ct);
 
     Task<IReadOnlyList<Item>> ListItemsAsync(CancellationToken ct);
     Task<IReadOnlyDictionary<Guid, Item>> GetItemsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
@@ -182,6 +195,12 @@ public interface ISalesStore
 
     /// <summary>Untracked, newest first.</summary>
     Task<IReadOnlyList<Estimate>> ListEstimatesAsync(Guid? customerId, CancellationToken ct);
+
+    /// <summary>Untracked: estimates waiting for approval of their prices or sent back (L22 S6).</summary>
+    Task<IReadOnlyList<Estimate>> ListEstimatesAwaitingApprovalAsync(CancellationToken ct);
+
+    /// <summary>Untracked: sales orders waiting for approval of their prices or sent back (L22 S6).</summary>
+    Task<IReadOnlyList<SalesOrder>> ListSalesOrdersAwaitingApprovalAsync(CancellationToken ct);
 
     Task<IReadOnlyList<string>> ListEstimateNumbersAsync(CancellationToken ct);
 
@@ -316,6 +335,9 @@ public interface ISalesStore
     Task<PortalAccess?> FindPortalAccessAsync(string tokenHash, CancellationToken ct);
 
     void Add(Customer customer);
+    void Add(Territory territory);
+    void Add(TerritoryCover cover);
+    void Remove(TerritoryCover cover);
     void Add(Item item);
     void Add(Invoice invoice);
     void Add(CustomerPayment payment);

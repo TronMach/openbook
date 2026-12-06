@@ -79,9 +79,11 @@ public sealed class ListReportsTests : IAsyncLifetime
         Assert.Equal(100m, Cell(deposits, "Total", 5));
         Assert.Contains(deposits.Rows, r => r.Depth == 1 && r.Cells[2].Value as string == "Acme");
         Assert.Contains(deposits.Rows, r => r.Depth == 1 && r.Cells[3].Value as string == "Check" && r.Cells[4].Value as string == "1042");
-        var slip = await In<ListReports, ReportTable>(s => s.DepositSlipAsync(deposit.Id));
-        Assert.Equal((100m, 0m, 100m), ((decimal)Cell(slip, "Checks (1)", 3)!, (decimal)Cell(slip, "Cash", 3)!, (decimal)Cell(slip, "Total deposit", 3)!));
-        Assert.Equal(("Acme", "Check", "1042"), (slip.Rows[0].Cells[0].Value as string, slip.Rows[0].Cells[1].Value as string, slip.Rows[0].Cells[2].Value as string));
+        var slip = await In<DepositSlips, OpenBook.Application.Forms.DepositSlipForm>(s => s.FormAsync(deposit.Id));
+        Assert.Equal(new (string, decimal)[] { ("Cash", 0m), ("Checks (1)", 100m) }, slip.Totals);
+        Assert.Equal((100m, "Checking (1000)"), (slip.Total, slip.BankAccount));
+        Assert.Equal(new OpenBook.Application.Forms.DepositSlipLine("1042", "Acme", "Check", 100m), Assert.Single(slip.Lines));
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString((await In<DepositSlips, OpenBook.Application.Forms.RenderedForm>(s => s.RenderAsync(deposit.Id))).Pdf, 0, 4));
         var estimates = await Run("estimates-by-customer", period);
         Assert.Equal("Pending", estimates.Rows.First(r => r.Depth == 1).Cells[3].Value);
     }

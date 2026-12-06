@@ -15,6 +15,10 @@
     <div class="toolbar">
         <h1>Sales order @_order.Number</h1>
         <span class="badge @(_order.Status == SalesOrderStatus.Closed ? "ok" : null)">@_order.Status</span>
+        @if (!_order.CanGoOut)
+        {
+            <span class="badge warn">@(_order.Approval == PriceApproval.SentBack ? L["Sent back"] : L["Waiting for approval"])</span>
+        }
         <ActionLink Class="button secondary" Href="/sales/orders">Back to sales orders</ActionLink>
         <ActionLink Class="button secondary" Href="@($"/sales/orders/new?copy={_order.Id}")">Copy</ActionLink>
         <ActionLink Class="button secondary" Href="@($"/audit?entityId={_order.Id}")">History</ActionLink>
@@ -28,6 +32,11 @@
     {
         <div class="alert error no-print" role="alert">@Error</div>
     }
+    @if (Done is "approved" or "sent-back")
+    {
+        <div class="alert success no-print" role="status">@(Done == "approved" ? L["Prices approved: it can be invoiced now."] : L["Sent back with your note."])</div>
+    }
+    <PriceApprovalPanel Item="PriceApprovalItem.Of(_order)" Kind="orders" Back="@($"/sales/orders/{_order.Id}")" />
 
     <SalesDocument DocumentId="_order.Id" Company="_company" Customer="_customer" CustomerLabel="Ordered by" Facts="Facts" Lines="_order.Lines" Totals="Totals" Memo="@_order.Memo" />
 
@@ -52,7 +61,10 @@
 
     @if (_order.Status == SalesOrderStatus.Open)
     {
-        <PartialInvoiceForm Lines="_order.Lines" Progress="_progress" Action="@($"/sales/orders/{_order.Id}/invoice")" AllowPercent="true" Title="Invoice this order" Password="Password" />
+        @if (_order.CanGoOut)
+        {
+            <PartialInvoiceForm Lines="_order.Lines" Progress="_progress" Action="@($"/sales/orders/{_order.Id}/invoice")" AllowPercent="true" Title="Invoice this order" Password="Password" />
+        }
 
         <PostForm Action="@($"/sales/orders/{_order.Id}/cancel")" data-enhance="false" class="no-print actions">
             <AntiforgeryToken />
@@ -76,6 +88,7 @@
 
     [Parameter] public Guid Id { get; set; }
     [SupplyParameterFromQuery] private string? Error { get; set; }
+    [SupplyParameterFromQuery] private string? Done { get; set; }
     [SupplyParameterFromQuery] private bool Password { get; set; }
 
     private List<(string, decimal)> Totals =>

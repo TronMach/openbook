@@ -102,6 +102,14 @@
         Add((await Get<OpenBook.Application.Drafts.DraftService>().CountAsync(seesAll: false)).Yours, L["Unfinished documents"], "/drafts",
             L["Started and not saved yet: continue or discard them"]);
         Add(bills.Count(b => b.Approval == OpenBook.Domain.Purchases.BillApproval.Pending), L["Bills waiting for approval"], "/purchases/approvals");
+        // Discounts past a salesperson's limit (L22 S6): the approvers see what waits, the salesperson what came back to them.
+        var prices = await Get<PriceApprovalService>().ListAsync();
+        Add(prices.Count(i => i.Approval == PriceApproval.Pending), L["Quotes and orders waiting for approval"], "/sales/approvals", L["Priced past a salesperson's discount limit"]);
+        var me = Get<ICurrentUser>().Actor;
+        var sentBack = prices.Where(i => i.Approval == PriceApproval.SentBack && string.Equals(i.AskedBy, me, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (sentBack.Count > 0)
+            Add(sentBack.Count, L["Quotes and orders sent back to you"], $"/sales/{(sentBack[0].Kind == PriceApprovalItem.EstimateKind ? "estimates" : "orders")}/{sentBack[0].Id}",
+                L["Change their prices and save them again"], urgent: true);
         if (User.CanReach("/settings/sign-in"))
             Add(await Get<TrustedDeviceService>().CountWaitingAsync(), L["Devices waiting for approval"], "/settings/sign-in#devices",
                 L["Passkeys added where only approved devices may sign in"], urgent: true);

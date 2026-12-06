@@ -1,0 +1,31 @@
+@using OpenBook.Application.Documents
+@using OpenBook.Domain.Documents
+
+@* A check's suggestion in a few words (L21 K2), for lists of checks: a tie or no match, the gift and its pledge, or the
+   invoices and any credit. *@
+@Text()
+
+@code {
+    [Parameter, EditorRequired] public CapturedDocument Check { get; set; } = default!;
+    [Parameter, EditorRequired] public CheckSuggestion Suggestion { get; set; } = default!;
+
+    private string Text()
+    {
+        var s = Suggestion;
+        if (s.CustomerId is null)
+            return s.Payer.Tied ? L["{0} customers fit: choose one", s.Payer.Customers.Count] : L["No customer matches"];
+        var who = Check.CustomerId is null && s.CustomerName is { } name ? L["{0}?", name] + " " : "";
+        if (s.Gift)
+            return who + (s.Pledge is { } p ? L["Gift, paying pledge {0}", p.Number] : L["Gift"]);
+        if (s.Invoices is not { } match)
+            return who + L["Amount to type"];
+        var paid = match.Applications.Count switch
+        {
+            0 => "",
+            1 => L["Invoice {0}", match.Applications[0].Number].Value,
+            _ => L["Invoices {0}", string.Join(", ", match.Applications.Select(a => a.Number))].Value,
+        };
+        var credit = match.Credit > 0m ? L["{0} credit", Labels.Amount(match.Credit)].Value : "";
+        return who + string.Join(" + ", new[] { paid, credit }.Where(x => x.Length > 0)) + (match.Exact || match.Rule == InvoiceRule.None ? "" : " " + L["(oldest first)"]);
+    }
+}

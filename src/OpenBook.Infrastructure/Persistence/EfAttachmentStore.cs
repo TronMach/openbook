@@ -65,6 +65,8 @@ internal sealed class EfAttachmentStore(OpenBookDbContext db) : IAttachmentStore
         _ => Task.FromResult(false),
     };
 
+    public Task<bool> InReachAsync(string entityType, Guid entityId, CancellationToken ct) => db.InReachAsync(entityType, entityId, ct);
+
     /// <summary>A customer or vendor whose details were erased takes no new files, notes or field values.</summary>
     private static async Task<bool> NotErasedAsync(IQueryable<DateTimeOffset?> erasedAt, CancellationToken ct)
     {

@@ -1,11 +1,13 @@
 using System.Globalization;
 using System.Text.Json;
 using OpenBook.Application.Attachments;
+using OpenBook.Application.Nonprofit;
 using OpenBook.Application.Purchases;
 using OpenBook.Application.Sales;
 using OpenBook.Domain.Auditing;
 using OpenBook.Domain.Common;
 using OpenBook.Domain.Documents;
+using OpenBook.Domain.Nonprofit;
 using OpenBook.Domain.Purchases;
 using OpenBook.Domain.Sales;
 
@@ -22,7 +24,8 @@ public sealed record DocumentAccounts(
 /// <summary>
 /// Turns a checked document into its record, all or nothing: a vendor invoice into a bill (from its purchase order when it
 /// has one), a customer's purchase order into a sales order, a packing slip into goods received on its purchase order,
-/// and a vendor's quote into a purchase order. The file is attached to the record and the document marked done.
+/// a vendor's quote into a purchase order, and a check from a customer into their payment or, from a donor, a gift (L21
+/// K3). The file is attached to the record and the document marked done.
 /// </summary>
 public sealed class DocumentConversionService(
     IDocumentStore store,
@@ -31,6 +34,10 @@ public sealed class DocumentConversionService(
     BillService bills,
     PurchaseOrderService orders,
     SalesOrderService salesOrders,
+    PaymentService payments,
+    GiftService gifts,
+    CustomerAccess access,
+    CheckCopies copies,
     AttachmentService attachments,
     IUnitOfWork unitOfWork,
     IClock clock,
@@ -215,6 +222,69 @@ public sealed class DocumentConversionService(
         return order;
     }
 
+    /// <summary>
+    /// Records a scanned check as the customer payment a person checked on the receive payment form (L21 K3), in one
+    /// transaction: the payment is received as usual (its own checks, the customer filter, the closing date), the check
+    /// takes the payment's customer, whose account it was drawn on is remembered (<see cref="CheckPayerLink"/>), the scan
+    /// is attached to the payment and the check marked done. Nothing is kept if any of it is refused.
+    /// </summary>
+    public async Task<CustomerPayment> RecordPaymentAsync(Guid id, ReceivePaymentCommand command, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        // A turn from the start: the same check recorded twice at once is refused the second time, not paid twice.
+        await using var turn = await unitOfWork.BeginTurnAsync(ct);
+        var document = await OpenCheckAsync(id, ct);
+        // The same check (number, account and amount) already recorded or waiting before it is refused (L21 K6).
+        await copies.EnsureNotCopyAsync(document, command.Amount ?? command.Applications?.Sum(a => a.Amount) ?? 0m, ct);
+        var chosen = document.CustomerId;
+        var payment = await payments.ReceiveAsync(command, ct);
+        await ConfirmPayerAsync(document, payment.CustomerId, ct);
+        await FinishAsync(document, PaymentService.EntityType, payment.Id, ct, chosen, payment.Amount);
+        await turn.CommitAsync(ct);
+        return payment;
+    }
+
+    /// <summary>
+    /// Records a scanned check from a donor as the gift a person checked on the gift form (L21 K3, nonprofit edition), split
+    /// between purposes when <paramref name="parts"/> say so, as <see cref="RecordPaymentAsync"/> does a payment: the scan
+    /// is attached to every gift it became, and the check points at the first.
+    /// </summary>
+    public async Task<IReadOnlyList<Donation>> RecordGiftAsync(Guid id, RecordGiftCommand command, IReadOnlyList<GiftPart>? parts = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        await using var turn = await unitOfWork.BeginTurnAsync(ct);
+        var document = await OpenCheckAsync(id, ct);
+        await copies.EnsureNotCopyAsync(document, command.Amount, ct);
+        var chosen = document.CustomerId;
+        var recorded = await gifts.RecordSplitAsync(command, parts ?? [], ct);
+        await ConfirmPayerAsync(document, command.DonorId, ct);
+        foreach (var gift in recorded.Skip(1))
+            await CopyFilesAsync(document, GiftService.DonationEntity, gift.Id, ct);
+        await FinishAsync(document, GiftService.DonationEntity, recorded[0].Id, ct, chosen, recorded.Sum(g => g.Amount));
+        await turn.CommitAsync(ct);
+        return recorded;
+    }
+
+    /// <summary>
+    /// A check that's still to record. Refused to someone limited to their own customers, as Scan checks is: a check
+    /// comes from anyone who pays, so its payer may be anyone's customer.
+    /// </summary>
+    private async Task<CapturedDocument> OpenCheckAsync(Guid id, CancellationToken ct)
+    {
+        if (!(await access.CurrentAsync(ct)).All)
+            throw new DomainException("document.check_own_customers", "Someone limited to their own customers can't record scanned checks: they come from anyone who pays.");
+        return await OpenAsync(id, DocumentKind.CustomerCheck, ct);
+    }
+
+    /// <summary>The record's customer becomes the check's, and the account the check was drawn on is remembered as theirs.</summary>
+    private async Task ConfirmPayerAsync(CapturedDocument document, Guid customerId, CancellationToken ct)
+    {
+        if (document.CustomerId != customerId)
+            document.ReviewCheck(new CheckReview(document.Party, customerId, document.Number, document.Date, document.Total, document.PayerAddress, document.AmountInWords,
+                document.Memo, document.BankName, document.RoutingNumber));
+        await DocumentCaptureService.LinkPayerAsync(store, document, clock, user, ct);
+    }
+
     private async Task<CapturedDocument> OpenAsync(Guid id, DocumentKind kind, CancellationToken ct)
     {
         var document = await store.GetDocumentAsync(id, ct) ?? throw new EntityNotFoundException(DocumentCaptureService.EntityType, id);
@@ -272,18 +342,30 @@ public sealed class DocumentConversionService(
     }
 
     /// <summary>Copies the file onto the record and marks the document done, in the record's transaction.</summary>
-    private async Task FinishAsync(CapturedDocument document, string resultType, Guid resultId, CancellationToken ct)
+    /// <param name="customerBefore">A check's customer before it was recorded (its record's customer now), for the audit.</param>
+    /// <param name="recordedAmount">What a check was recorded for (L21 K4: a stack's totals weigh it against what was read).</param>
+    private async Task FinishAsync(CapturedDocument document, string resultType, Guid resultId, CancellationToken ct, Guid? customerBefore = null, decimal? recordedAmount = null)
+    {
+        var check = document.Kind == DocumentKind.CustomerCheck;
+        var before = check
+            ? JsonSerializer.Serialize(new { Status = document.Status.ToString(), CustomerId = customerBefore })
+            : JsonSerializer.Serialize(new { Status = document.Status.ToString() });
+        await CopyFilesAsync(document, resultType, resultId, ct);
+        if ((document.VendorId ?? document.CustomerId) is { } partyId)
+            await DocumentCaptureService.LearnCodesAsync(store, partyId, document.Lines, ct);
+        document.Complete(resultType, resultId, clock.UtcNow, recordedAmount);
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, DocumentCaptureService.EntityType, document.Id, before,
+            check
+                ? JsonSerializer.Serialize(new { Status = document.Status.ToString(), document.CustomerId, document.ResultType, document.ResultId, document.RecordedAmount })
+                : JsonSerializer.Serialize(new { Status = document.Status.ToString(), document.ResultType, document.ResultId })));
+        await store.SaveChangesAsync(ct);
+    }
+
+    private async Task CopyFilesAsync(CapturedDocument document, string resultType, Guid resultId, CancellationToken ct)
     {
         foreach (var file in await attachments.ListAsync(DocumentCaptureService.EntityType, document.Id, ct))
             if (await attachments.GetContentAsync(file.Id, ct) is { } bytes)
                 await attachments.AddAsync(resultType, resultId, file.FileName, new MemoryStream(bytes), ct);
-        if ((document.VendorId ?? document.CustomerId) is { } partyId)
-            await DocumentCaptureService.LearnCodesAsync(store, partyId, document.Lines, ct);
-        var before = JsonSerializer.Serialize(new { Status = document.Status.ToString() });
-        document.Complete(resultType, resultId, clock.UtcNow);
-        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, DocumentCaptureService.EntityType, document.Id, before,
-            JsonSerializer.Serialize(new { Status = document.Status.ToString(), document.ResultType, document.ResultId })));
-        await store.SaveChangesAsync(ct);
     }
 
     private DateOnly Today() => CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone);

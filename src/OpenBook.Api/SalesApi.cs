@@ -41,21 +41,27 @@ public sealed record CustomerResponse(
     DateOnly? ExemptionStartsOn = null,
     string? ExemptionRegions = null,
     decimal? CreditLimit = null,
-    bool CreditHold = false)
+    bool CreditHold = false,
+    Guid? TerritoryId = null)
 {
+    /// <param name="c">Its <c>TerritoryId</c> is its own sales territory (L22 S7), changed through <c>/api/sales/territories/customers/{id}</c>.</param>
     public static CustomerResponse From(Customer c, decimal? balance = null) =>
         new(c.Id, c.DisplayName, c.CompanyName, c.Email, c.Phone, c.BillingAddress, c.ShippingAddress, c.PaymentTermsDays, c.Notes, c.IsActive, balance,
             c.EarlyPaymentDiscountPercent, c.EarlyPaymentDiscountDays, c.Terms.Label, c.TaxCodeId, c.ExemptionCertificate, c.ExemptionReason, c.ExemptionExpiresOn, c.PriceLevelId,
-            c.ParentId, c.BillWithParent, c.NoReminders, c.NoLateFees, c.ExemptionStartsOn, c.ExemptionRegions, c.CreditLimit, c.CreditHold);
+            c.ParentId, c.BillWithParent, c.NoReminders, c.NoLateFees, c.ExemptionStartsOn, c.ExemptionRegions, c.CreditLimit, c.CreditHold, c.TerritoryId);
 }
 
 public sealed record ItemResponse(
     Guid Id, string Name, ItemType Type, string? Description, decimal Rate, Guid IncomeAccountId, bool IsActive, bool Taxable = true,
-    Guid? InventoryAssetAccountId = null, Guid? CostAccountId = null, decimal? ReorderPoint = null, decimal PurchaseCost = 0m,
+    Guid? InventoryAssetAccountId = null, Guid? CostAccountId = null, decimal? ReorderPoint = null, decimal? PurchaseCost = 0m,
     IReadOnlyList<QuantityBreakDto>? QuantityBreaks = null, InventoryCostMethod CostMethod = InventoryCostMethod.Fifo, IReadOnlyList<ItemComponent>? Components = null,
     OpenBook.Domain.Inventory.ItemTracking Tracking = OpenBook.Domain.Inventory.ItemTracking.None, string? Barcode = null, bool AutoBuild = false,
     ShortStock SellShort = ShortStock.Company, Guid? PreferredVendorId = null, decimal? ReorderQuantity = null, int? LeadTimeDays = null)
 {
+    /// <summary>The item as the API shows it; without its purchase cost for someone whose permission set hides cost (L22 S5).</summary>
+    public static ItemResponse From(Item i, System.Security.Claims.ClaimsPrincipal user) =>
+        OpenBook.Application.Companies.AuthClaims.HidesCost(user) ? From(i) with { PurchaseCost = null } : From(i);
+
     public static ItemResponse From(Item i) => new(
         i.Id, i.Name, i.Type, i.Description, i.Rate, i.IncomeAccountId, i.IsActive, i.Taxable, i.InventoryAssetAccountId, i.CostAccountId, i.ReorderPoint, i.PurchaseCost,
         i.QuantityBreaks.Select(b => new QuantityBreakDto(b.FromQuantity, b.Kind, b.Value)).ToList(), i.CostMethod, i.Components.ToList(), i.Tracking, i.Barcode, i.AutoBuild, i.SellShort)
@@ -222,19 +228,19 @@ internal static class SalesApi
             return dryRun == true ? await s.PreviewAsync(csv, ct) : await s.ImportAsync(csv, ct);
         }).Accepts<string>("text/csv");
 
-        api.MapGet("/items", async (bool? includeInactive, ItemService s, CancellationToken ct) =>
-            (await s.ListAsync(includeInactive ?? false, ct)).Select(ItemResponse.From));
-        api.MapGet("/items/{id:guid}", async (Guid id, ItemService s, CancellationToken ct) =>
-            await s.GetAsync(id, ct) is { } i ? Results.Ok(ItemResponse.From(i)) : Results.NotFound());
-        api.MapPost("/items", async (ItemDetails r, ItemService s, CancellationToken ct) =>
+        api.MapGet("/items", async (bool? includeInactive, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            (await s.ListAsync(includeInactive ?? false, ct)).Select(i => ItemResponse.From(i, user)));
+        api.MapGet("/items/{id:guid}", async (Guid id, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            await s.GetAsync(id, ct) is { } i ? Results.Ok(ItemResponse.From(i, user)) : Results.NotFound());
+        api.MapPost("/items", async (ItemDetails r, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
         {
             var i = await s.CreateAsync(r, ct);
-            return Results.Created($"/api/items/{i.Id}", ItemResponse.From(i));
+            return Results.Created($"/api/items/{i.Id}", ItemResponse.From(i, user));
         });
-        api.MapPut("/items/{id:guid}", async (Guid id, ItemDetails r, ItemService s, CancellationToken ct) =>
-            ItemResponse.From(await s.UpdateAsync(id, r, ct)));
-        api.MapPut("/items/{id:guid}/active", async (Guid id, SetActiveRequest r, ItemService s, CancellationToken ct) =>
-            ItemResponse.From(await s.SetActiveAsync(id, r.Active, ct)));
+        api.MapPut("/items/{id:guid}", async (Guid id, ItemDetails r, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            ItemResponse.From(await s.UpdateAsync(id, r, ct), user));
+        api.MapPut("/items/{id:guid}/active", async (Guid id, SetActiveRequest r, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            ItemResponse.From(await s.SetActiveAsync(id, r.Active, ct), user));
         // dryRun: what would change, item by item, saving nothing. Items that can't take the change are skipped with the reason.
         api.MapPost("/items/batch", async (ItemBatchRequest r, bool? dryRun, OpenBook.Application.Inventory.ItemBatchService s, CancellationToken ct) =>
         {

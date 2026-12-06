@@ -933,3 +933,16 @@ table.entry .tax-note { font-size: 0.75rem; white-space: nowrap; margin-top: 0.1
 /* Line grids (L20 E3): the buttons linegrid.js presses for Alt + Up / Down and Ctrl + D stay out of sight. */
 table.entry [data-line-action][hidden] { display: none; }
 button.small, .button.small { padding: 0.2rem 0.6rem; font-size: 0.85rem; min-height: 24px; }
+
+/* A scanned check (L21 K4): the page kept whole, the check's crop drawn on it when the page holds several. */
+.check-picture { position: relative; display: inline-block; max-width: 100%; overflow: hidden; line-height: 0; vertical-align: top; }
+.check-picture img { display: block; max-width: 100%; height: auto; }
+.check-picture .check-crop { position: absolute; outline: 3px solid var(--accent); box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45); border-radius: 2px; pointer-events: none; }
+.check-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem; margin: 0; }
+.check-totals div { border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 0.75rem; }
+.check-totals dt { font-size: 0.85rem; color: var(--muted); }
+.check-totals dd { margin: 0.15rem 0 0; font-size: 1.15rem; font-weight: 600; }
+/* The scanned checks in a deposit (L21 K5): a picture and its facts each, side by side where there is room. */
+.deposited-checks { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
+.deposited-checks li { border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.deposited-checks .facts { margin: 0; }

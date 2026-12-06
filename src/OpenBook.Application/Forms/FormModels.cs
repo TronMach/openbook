@@ -188,6 +188,27 @@ public sealed record OwnerStatementForm(
     FormStyle Style,
     string? Message = null);
 
+/// <summary>One item on a deposit slip: a check with its number, or cash and other money with its reference.</summary>
+/// <param name="Number">The check number (or another payment's reference); blank when there's none.</param>
+public sealed record DepositSlipLine(string? Number, string From, string Method, decimal Amount);
+
+/// <summary>
+/// A deposit slip to take to the bank with a deposit (L21 K5): each item, then the cash, check and other totals a bank's
+/// own slip asks for, any fees or other money, and the deposit's total. OpenBook sends nothing to the bank.
+/// </summary>
+/// <param name="BankAccount">The account in the chart it goes to, with its number there: "Checking (1010)".</param>
+/// <param name="Totals">"Cash", "Checks (3)", "Less card fee": the lines between the items and the total.</param>
+public sealed record DepositSlipForm(
+    FormParty Company,
+    string BankAccount,
+    DateOnly Date,
+    IReadOnlyList<DepositSlipLine> Lines,
+    IReadOnlyList<(string Label, decimal Amount)> Totals,
+    decimal Total,
+    string Currency,
+    FormStyle Style,
+    string? Message = null);
+
 /// <summary>Renders forms to PDF. Implemented with MigraDoc in Infrastructure.</summary>
 public interface IFormRenderer
 {
@@ -201,6 +222,8 @@ public interface IFormRenderer
     byte[] Render(IReadOnlyList<DonorLetter> letters);
 
     byte[] Render(OwnerStatementForm form);
+
+    byte[] Render(DepositSlipForm form);
 
     /// <summary>Several PDFs as one, their pages in order.</summary>
     byte[] Combine(IReadOnlyList<byte[]> pdfs);

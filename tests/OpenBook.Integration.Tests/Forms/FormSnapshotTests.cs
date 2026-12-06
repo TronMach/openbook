@@ -114,6 +114,23 @@ public sealed class FormSnapshotTests
         Matches("minimal-owner-settlement", Renderer.Render(form));
     }
 
+    [Fact]
+    public void A_deposit_slip_prints_as_saved()
+    {
+        using var region = new Region("en-US");
+        var (_, style) = Design("professional", FormParts.None, null);
+        var form = new DepositSlipForm(Company, "Checking (1000)", Date,
+            [
+                new DepositSlipLine("1042", "Acme Corporation", "Check", 1250m),
+                new DepositSlipLine("5530", "Northwind Traders", "Check", 310.45m),
+                new DepositSlipLine(null, "Walk-in customer", "Cash", 80m),
+                new DepositSlipLine("ch_3PqT", "Contoso Ltd", "Card", 99.99m),
+            ],
+            [("Cash", 80m), ("Checks (2)", 1560.45m), ("Other (card, transfer, not given)", 99.99m), ("Less Card processing fee", -3.20m)],
+            1737.24m, "USD", style, "Saturday's checks");
+        Matches("professional-deposit-slip", Renderer.Render(form));
+    }
+
     private static byte[] Sales(
         string preset, FormDocuments document, IReadOnlyList<FormLine> lines, FormParts extra = FormParts.None,
         FormPaperSize? paper = null, string currency = "USD", string culture = "en-US")

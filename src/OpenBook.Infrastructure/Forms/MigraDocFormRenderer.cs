@@ -127,6 +127,36 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
         return Pdf(document);
     }
 
+    public byte[] Render(DepositSlipForm form)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        var look = Look.For(form.Style);
+        var (document, section) = NewDocument(look, form.Style.Footer);
+        Header(section, look, form.Company, "DEPOSIT SLIP", [("Date", D(form.Date)), ("Deposit to", form.BankAccount), ("Total", Money(form.Total, form.Currency))]);
+        section.AddParagraph().Format.SpaceAfter = 10;
+
+        ColumnAlign[] aligns = [ColumnAlign.Left, ColumnAlign.Left, ColumnAlign.Left, ColumnAlign.Right];
+        var items = Table(section, look, [1.4, 3.4, 1.2, 1.2]);
+        Heading(items, look, [("Check no.", aligns[0]), ("Received from", aligns[1]), ("Method", aligns[2]), ("Amount", aligns[3])]);
+        var stripe = 0;
+        foreach (var line in form.Lines)
+            Body(items, look, aligns, stripe++, line.Number ?? "", line.From, line.Method, Amount(line.Amount));
+
+        section.AddParagraph().Format.SpaceAfter = 6;
+        ColumnAlign[] two = [ColumnAlign.Left, ColumnAlign.Right];
+        var totals = Table(section, look, [5.0, 2.2]);
+        var row = 0;
+        foreach (var (label, amount) in form.Totals)
+            Body(totals, look, two, row++, label, Amount(amount));
+        Body(totals, look, two, 0, "Total deposit", Money(form.Total, form.Currency)).Format.Font.Bold = true;
+        // The totals stay together on one page.
+        totals.Rows[0].KeepWith = totals.Rows.Count - 1;
+
+        if (!string.IsNullOrWhiteSpace(form.Message))
+            section.AddParagraph(form.Message).Format.SpaceBefore = 14;
+        return Pdf(document);
+    }
+
     public byte[] Render(IReadOnlyList<DonorLetter> letters)
     {
         ArgumentNullException.ThrowIfNull(letters);

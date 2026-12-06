@@ -3,6 +3,8 @@
 @inject OpenBook.Application.Segments.SegmentService Segments
 @inject VendorService VendorService
 @inject UserService UserService
+@inject OpenBook.Application.Sales.TerritoryService Territories
+@inject OpenBook.Application.Sales.CustomerAccess Access
 
 <PageTitle>People and rates · OpenBook</PageTitle>
 
@@ -27,7 +29,7 @@
     @if (_workers.Count > 0)
     {
         <table class="data">
-            <thead><tr><th>Name</th><th>Role</th>@if (_seesCosts) { <th class="num">Cost rate</th> }<th class="num">Bill rate</th><th class="num">Hours a week</th><th>User</th><th>Vendor</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+            <thead><tr><th>Name</th><th>Role</th>@if (_seesCosts) { <th class="num">Cost rate</th> }<th class="num">Bill rate</th><th class="num">Hours a week</th><th>User</th><th>Vendor</th>@if (_territories.Count > 0) { <th>@L["Territories"]</th> }<th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
             <tbody>
                 @foreach (var w in _workers)
                 {
@@ -42,6 +44,10 @@
                         <td class="num">@w.WeeklyHours?.ToString("0.##")</td>
                         <td>@w.Username</td>
                         <td>@(w.VendorId is { } v ? _vendors.FirstOrDefault(x => x.Id == v)?.DisplayName : "")</td>
+                        @if (_territories.Count > 0)
+                        {
+                            <td>@TerritoryNames(w.Id)</td>
+                        }
                         <td><a href="/time/people?edit=@w.Id#edit">Edit</a></td>
                     </tr>
                 }
@@ -127,6 +133,28 @@
                     </div>
                 }
             </div>
+            @if (_territories.Any(t => t.IsActive) || _editingCovers.Count > 0)
+            {
+                @* Sales territories (L22 S7): a salesperson limited to their own customers also reaches the customers of these. *@
+                <fieldset>
+                    <legend>@L["Sales territories they cover"] <span class="muted">@L["(optional)"]</span></legend>
+                    @if (_ownCustomersOnly)
+                    {
+                        <p>@(_editingCovers.Count == 0 ? L["None"] : TerritoryNames(_editing!.Id)) <span class="hint">@L["Chosen by someone who can reach every customer."]</span></p>
+                    }
+                    else
+                    {
+                        <input type="hidden" name="territoriesShown" value="true" />
+                        <ul class="check-list">
+                            @foreach (var t in _territories.Where(t => t.IsActive || _editingCovers.Contains(t.Id)))
+                            {
+                                <li><label class="check"><input type="checkbox" name="territoryId" value="@t.Id" checked="@_editingCovers.Contains(t.Id)" /> @t.Name@(t.IsActive ? "" : " " + L["(inactive)"])</label></li>
+                            }
+                        </ul>
+                        <span class="hint">@L["Someone whose permission set reaches only their own customers, linked to this person, also reaches every customer in these."] <a href="/sales/territories">@L["Sales territories"]</a></span>
+                    }
+                </fieldset>
+            }
             <div class="actions"><button type="submit">@(_editing is null ? "Add" : "Save")</button></div>
         </PostForm>
     </div>
@@ -155,5 +183,20 @@
         _editing = _workers.FirstOrDefault(w => w.Id == Edit);
         _vendors = (await VendorService.ListRecordsAsync(includeInactive: true)).ToList();
         _users = (await UserService.ListAsync()).Where(u => u.IsActive).Select(u => u.Username).ToList();
+        _territories = await Territories.ListAsync(includeInactive: true);
+        if (_territories.Count > 0)
+        {
+            _covers = await Territories.CoversAsync();
+            _editingCovers = _editing is not null && _covers.TryGetValue(_editing.Id, out var covered) ? covered : new HashSet<Guid>();
+            _ownCustomersOnly = !(await Access.CurrentAsync()).All;
+        }
     }
+
+    private IReadOnlyList<OpenBook.Domain.Sales.Territory> _territories = [];
+    private IReadOnlyDictionary<Guid, IReadOnlySet<Guid>> _covers = new Dictionary<Guid, IReadOnlySet<Guid>>();
+    private IReadOnlySet<Guid> _editingCovers = new HashSet<Guid>();
+    private bool _ownCustomersOnly;
+
+    private string TerritoryNames(Guid workerId) =>
+        string.Join(", ", _territories.Where(t => _covers.GetValueOrDefault(workerId)?.Contains(t.Id) == true).Select(t => t.Name));
 }

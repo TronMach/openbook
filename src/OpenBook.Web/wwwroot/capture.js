@@ -150,6 +150,8 @@
                     if (l.rate != null && !decimals(l.rate, 4)) return 'Rates have at most 4 decimals (leave one blank to price it automatically).';
                 }
                 return null;
+            case 'Check':
+                return p.photo ? null : 'Take a photo of the front of the check.';
             default:
                 return p.photo ? null : 'Take or choose the receipt photo.';
         }
@@ -159,12 +161,50 @@
         const file = input && input.files && input.files[0];
         if (!file) return Promise.resolve(null);
         if (file.size > MAX_PHOTO) return Promise.reject(new Error('The photo is larger than 5.5 MB.'));
+        return encode(file, 'receipt.jpg');
+    }
+
+    function encode(file, unnamed) {
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
-            reader.onload = () => resolve({ fileName: file.name || 'receipt.jpg', base64: String(reader.result).split(',')[1] });
+            reader.onload = () => resolve({ fileName: file.name || unnamed, base64: String(reader.result).split(',')[1] });
             reader.onerror = () => reject(reader.error);
             reader.readAsDataURL(file);
         });
+    }
+
+    // A picture drawn again at most 2400 pixels long (about 300 dpi across a check), as a JPEG; the file itself when it
+    // can't be drawn here (a PDF, a HEIC photo) or wouldn't get smaller.
+    async function smaller(file) {
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap) return file;
+        try {
+            const bitmap = await createImageBitmap(file);
+            const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(bitmap.width * scale);
+            canvas.height = Math.round(bitmap.height * scale);
+            canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            bitmap.close();
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+            if (!blob || blob.size >= file.size) return file;
+            return new File([blob], (file.name || 'check').replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' });
+        } catch (e) {
+            return file;
+        }
+    }
+
+    // A check's front and back go in one draft, so together they stay under the limit: photos larger than a check
+    // needs are made smaller first. The server reads the front and keeps the back beside it.
+    async function checkPhotos(form) {
+        let front = form.elements.photo.files[0] || null;
+        let back = form.elements.back.files[0] || null;
+        const size = () => (front ? front.size : 0) + (back ? back.size : 0);
+        if (size() > MAX_PHOTO) {
+            front = front && await smaller(front);
+            back = back && await smaller(back);
+        }
+        if (size() > MAX_PHOTO) throw new Error('The photos are larger than 5.5 MB together. Take them again, or leave out the back.');
+        return { photo: front && await encode(front, 'check.jpg'), back: back && await encode(back, 'check-back.jpg') };
     }
 
     async function payloadOf(form) {
@@ -174,7 +214,8 @@
             if (!el.name || el.type === 'file') continue;
             p[el.name] = el.type === 'checkbox' ? el.checked : (data.get(el.name) || '').toString();
         }
-        p.photo = await readPhoto(form.elements.photo);
+        if (form.dataset.kind === 'Check') Object.assign(p, await checkPhotos(form));
+        else p.photo = await readPhoto(form.elements.photo);
         // Invoice and estimate lines: rows without a product or service are left out.
         if (form.querySelector('.sale-line')) {
             p.lines = [...form.querySelectorAll('.sale-line')].map(row => {
@@ -194,6 +235,7 @@
         ['hours', 'miles', 'amount', 'billRate'].forEach(n => { if (out[n] != null) out[n] = Number(out[n]); });
         if (out.lines) out.lines = out.lines.map(l => ({ ...l, quantity: Number(l.quantity), rate: l.rate == null ? null : Number(l.rate) }));
         if (!out.photo) delete out.photo;
+        if (!out.back) delete out.back;
         return out;
     }
 
@@ -238,7 +280,7 @@
         let current = null;
         for (const draft of drafts) {
             // One that needed attention is only asked about: the server has it, photo and all.
-            const payload = draft.status === 'attention' ? { ...draft.payload, photo: undefined } : draft.payload;
+            const payload = draft.status === 'attention' ? { ...draft.payload, photo: undefined, back: undefined } : draft.payload;
             const wired = JSON.stringify({ id: draft.id, kind: draft.kind, capturedAt: draft.capturedAt, payload: wire(payload) });
             if (!current || current.size + wired.length > MAX_SEND || current.items.length === 200) {
                 current = { size: 0, items: [], drafts: [] };
@@ -345,6 +387,7 @@
                 const count = p.lines.length;
                 return `${d.kind} · ${p.date}${customer ? ' · ' + customer.name : ''} · ${count} ${count === 1 ? 'line' : 'lines'}`;
             }
+            case 'Check': return `Check · ${p.back ? 'front and back' : 'front'} · ${new Date(d.capturedAt).toLocaleDateString()}`;
             default: return `Receipt photo · ${new Date(d.capturedAt).toLocaleDateString()}`;
         }
     }

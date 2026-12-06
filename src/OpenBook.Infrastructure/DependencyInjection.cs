@@ -72,6 +72,7 @@ public static class DependencyInjection
         services.AddSingleton<IJobLeases, EfJobLeases>();
         services.AddSingleton<IIdempotencyStore, EfIdempotencyStore>();
         services.AddScoped<ICompanyStore, EfCompanyStore>();
+        services.AddScoped<OpenBook.Application.Sales.ICustomerFilter>(sp => sp.GetRequiredService<OpenBookDbContext>());
         services.AddScoped<IBankingStore, EfBankingStore>();
         services.AddScoped<ISalesStore, EfSalesStore>();
         services.AddScoped<IOnlineMoneyStore, EfOnlineMoneyStore>();
@@ -132,6 +133,8 @@ public static class DependencyInjection
         services.TryAddSingleton<OpenBook.Application.Documents.IClaudeDocumentReader, Documents.ClaudeDocumentReader>();
         services.TryAddSingleton<OpenBook.Application.Settlements.IClaudeSettlementReader, Documents.ClaudeSettlementReader>();
         services.TryAddSingleton<OpenBook.Application.Settlements.IStatementPages>(new Documents.StatementPages(null));
+        services.TryAddSingleton<OpenBook.Application.Documents.ICheckPages, Documents.CheckPages>();
+        services.TryAddSingleton<OpenBook.Application.Documents.ICheckTextReader>(new Documents.CheckTextReader(null, null));
         services.TryAddSingleton<OpenBook.Application.Documents.IMailboxReader, Documents.ImapMailboxReader>();
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<IClock, SystemClock>();

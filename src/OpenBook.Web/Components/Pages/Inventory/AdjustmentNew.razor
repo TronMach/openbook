@@ -62,7 +62,11 @@
                     {
                         <th>Where</th>
                     }
-                    <th class="num">On hand</th><th class="num">Quantity change</th><th class="num">Unit cost (increases)</th><th class="num">Write value down by</th>
+                    <th class="num">On hand</th><th class="num">Quantity change</th>
+                    @if (!_hideCost)
+                    {
+                        <th class="num">Unit cost (increases)</th><th class="num">Write value down by</th>
+                    }
                     @if (_tracksLots)
                     {
                         <th>Lots or serials</th>
@@ -96,8 +100,11 @@
                         }
                         <td class="num muted">@(Input.Lines[index].ItemId is { } id && _stock.FirstOrDefault(s => s.Item.Id == id) is { } level ? Labels.Quantity(level.Quantity) : "")</td>
                         <td><InputNumber class="amount" step="any" @bind-Value="Input.Lines[index].QuantityChange" aria-label="@($"Quantity change {index + 1}")" /></td>
-                        <td><InputNumber class="amount" step="any" @bind-Value="Input.Lines[index].UnitCost" aria-label="@($"Unit cost {index + 1}")" /></td>
-                        <td><InputNumber class="amount" step="any" @bind-Value="Input.Lines[index].WriteDown" aria-label="@($"Write value down by {index + 1}")" /></td>
+                        @if (!_hideCost)
+                        {
+                            <td><InputNumber class="amount" step="any" @bind-Value="Input.Lines[index].UnitCost" aria-label="@($"Unit cost {index + 1}")" /></td>
+                            <td><InputNumber class="amount" step="any" @bind-Value="Input.Lines[index].WriteDown" aria-label="@($"Write value down by {index + 1}")" /></td>
+                        }
                         @if (_tracksLots)
                         {
                             <td><InputText @bind-Value="Input.Lines[index].Lots" aria-label="@($"Lots or serials {index + 1}")" placeholder="A-1 x 3; B-2 x 2 or SN1, SN2" /></td>
@@ -136,8 +143,13 @@
     [SupplyParameterFromQuery(Name = "item")]
     private Guid? PresetItem { get; set; }
 
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool _hideCost;
+
     protected override async Task OnInitializedAsync()
     {
+        _hideCost = await AuthState.HidesCostAsync();
         _stock = (await Inventory.StockAsync()).Where(s => s.Item.IsActive).ToList();
         _places = await StockPlaces.LoadAsync(Warehouses);
         _tracksLots = _stock.Any(s => s.Item.Tracking != ItemTracking.None);

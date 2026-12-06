@@ -40,7 +40,7 @@
     </div>
 
     <table class="data">
-        <thead><tr><th>Item</th><th>Where</th><th>Lots or serials</th><th class="num">Quantity change</th><th class="num">Value change</th></tr></thead>
+        <thead><tr><th>Item</th><th>Where</th><th>Lots or serials</th><th class="num">Quantity change</th>@if (!_hideCost) { <th class="num">Value change</th> }</tr></thead>
         <tbody>
             @foreach (var line in _adjustment.Lines.OrderBy(l => l.LineNumber))
             {
@@ -49,12 +49,18 @@
                     <td>@_place(new StockPlace(line.WarehouseId, line.BinId))</td>
                     <td>@line.Lots</td>
                     <td class="num">@Labels.Quantity(line.QuantityChange)</td>
-                    <td class="num">@Labels.Amount(line.ValueChange)</td>
+                    @if (!_hideCost)
+                    {
+                        <td class="num">@Labels.Amount(line.ValueChange)</td>
+                    }
                 </tr>
             }
         </tbody>
         <tfoot>
-            <tr><td colspan="4">Total</td><td class="num">@Labels.Amount(_adjustment.ValueChange)</td></tr>
+            @if (!_hideCost)
+            {
+                <tr><td colspan="4">Total</td><td class="num">@Labels.Amount(_adjustment.ValueChange)</td></tr>
+            }
         </tfoot>
     </table>
 
@@ -99,8 +105,13 @@
     [SupplyParameterFromForm(FormName = "void")]
     private VoidModel VoidInput { get; set; } = default!;
 
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool _hideCost;
+
     protected override async Task OnInitializedAsync()
     {
+        _hideCost = await AuthState.HidesCostAsync();
         VoidInput ??= new();
         _adjustment = await Adjustments.GetAsync(Id);
         _items = (await Items.ListAsync(includeInactive: true)).ToDictionary(i => i.Id);
