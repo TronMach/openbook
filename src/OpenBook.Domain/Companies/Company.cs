@@ -15,6 +15,7 @@ public enum Edition
     ECommerce,
     Nonprofit,
     Trucking,
+    Wholesale,
 }
 
 public enum BusinessType
@@ -219,6 +220,15 @@ public sealed class Company
     public bool AllowSellingShort { get; private set; }
 
     public void SetAllowSellingShort(bool allow) => AllowSellingShort = allow;
+
+    /// <summary>
+    /// Whether stock still to deliver on open sales orders is held for them: what's available is on hand less those
+    /// orders, and sales and orders that would use held stock say so (a warning: nothing is refused). Off by default; the
+    /// wholesale edition turns it on.
+    /// </summary>
+    public bool ReservesStockForOrders { get; private set; }
+
+    public void SetReservesStockForOrders(bool reserves) => ReservesStockForOrders = reserves;
 
     /// <summary>Time dated on or before this can't be added, changed or deleted (billing it still works); null = nothing locked.</summary>
     public DateOnly? TimeLockedThrough { get; private set; }

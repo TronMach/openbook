@@ -25,6 +25,7 @@
         Edition == Edition.Nonprofit ? ("/nonprofit/gifts/new", L["Record a Gift"]) : default,
         Edition == Edition.ProfessionalServices ? ("/time", L["Enter Time"]) : default,
         ("/sales/estimates/new", L["Create Estimates"]),
+        Edition == Edition.Wholesale ? ("/sales/orders/new", L["Create Sales Orders"]) : default,
         ("/sales/invoices/new", L["Create Invoices"]),
         ("/sales/receipts/new", L["Enter Sales Receipts"]),
         ("/sales/payments/new", L["Receive Payments"]),

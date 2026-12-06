@@ -39,6 +39,7 @@ public static class Editions
         Edition.ECommerce => "E-commerce",
         Edition.Nonprofit => "Nonprofit",
         Edition.Trucking => "Trucking",
+        Edition.Wholesale => "Wholesale",
         _ => "General",
     };
 
@@ -48,6 +49,7 @@ public static class Editions
         Edition.ECommerce => "Online shops and marketplace sellers: sales, stock and purchasing lead.",
         Edition.Nonprofit => "Charities and other nonprofits: gifts, donors, restrictions and the nonprofit statements lead.",
         Edition.Trucking => "Owner-operators paid by a carrier: settlements, loads and costs per mile lead.",
+        Edition.Wholesale => "Distributors selling stock on account to other businesses: sales orders, stock and purchasing lead.",
         _ => "Every area in the menu, in the usual order.",
     };
 
@@ -73,6 +75,7 @@ public static class Editions
         Edition.ProfessionalServices => ["/", "/projects", "/time", "/customers", "/sales", "/purchases", "/banking", "/reports", "/dashboard", "/accounts", "/journal"],
         Edition.ECommerce => ["/", "/sales", "/inventory", "/purchases", "/banking", "/reports", "/dashboard", "/accounts", "/journal"],
         Edition.Trucking => ["/", "/banking", "/purchases", "/sales", "/reports", "/dashboard", "/accounts", "/journal"],
+        Edition.Wholesale => ["/", "/sales", "/inventory", "/purchases", "/banking", "/reports", "/dashboard", "/accounts", "/journal"],
         Edition.Nonprofit => ["/", "/nonprofit", "/customers", "/sales", "/purchases", "/banking", "/reports", "/dashboard", "/accounts", "/journal"],
         _ => ["/", "/accounts", "/banking", "/sales", "/purchases", "/inventory", "/projects", "/journal", "/reports", "/dashboard"],
     };
@@ -84,6 +87,7 @@ public static class Editions
         Edition.ECommerce => ["Sales and customers", "Inventory", "Taxes"],
         Edition.Nonprofit => ["Nonprofit", "Financial statements"],
         Edition.Trucking => ["Trucking", "Financial statements"],
+        Edition.Wholesale => ["Inventory", "Sales and customers", "Expenses and vendors"],
         _ => [],
     };
 
@@ -126,6 +130,17 @@ public static class Editions
             new("/banking", "Banking", "Registers, deposits to match and reconciling"),
             new("/reports/operating-statement", "Operating statement", "What the truck earned and cost, per mile"),
             new("/reports/settlement-loads", "Loads", "Each load's miles, pay and own charges"),
+        ],
+        Edition.Wholesale =>
+        [
+            new("/sales/orders", "Sales orders", "Orders waiting to be invoiced, and what each still needs"),
+            new("/sales/orders/new", "New sales order", "Take an order, warned when its stock is already held for others"),
+            new("/reports/inventory-stock", "Stock status", "On hand, on sales orders, available and what to reorder"),
+            new("/purchases/reorder", "Reorder stock", "Purchase orders for what's running low, by vendor"),
+            new("/purchases/orders", "Purchase orders", "What's on order from vendors, and receiving it"),
+            new("/reports/open-sales-orders", "Open sales orders", "Every order not fully invoiced, by customer"),
+            new("/sales/returns", "Returns", "Goods customers are sending back, and the credit when they arrive"),
+            new("/pricing", "Pricing", "Price levels, quantity breaks and price rules"),
         ],
         _ => [],
     };

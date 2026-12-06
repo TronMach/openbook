@@ -278,6 +278,7 @@ app.MapTerritoryEndpoints();
 app.MapSegmentEndpoints();
 app.MapCollectionEndpoints();
 app.MapSalesFlowEndpoints();
+app.MapReturnEndpoints();
 app.MapProjectEndpoints();
 app.MapAssetEndpoints();
 app.MapNonprofitEndpoints();

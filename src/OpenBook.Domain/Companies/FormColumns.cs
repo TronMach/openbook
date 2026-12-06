@@ -35,6 +35,9 @@ public static class FormColumns
     public const string Date = "date";
     public const string Person = "person";
 
+    /// <summary>The customer's own number for the item (L17 W4); without this column it follows the description.</summary>
+    public const string CustomerItem = "customer-item";
+
     /// <summary>
     /// Not a column: the description of a line billing one time entry or trip without the date and person it starts
     /// with, printed instead of the description when the design has a date or person column.
@@ -58,6 +61,7 @@ public static class FormColumns
         new(Item, "Item", 18, false, true, "The product or service's name"),
         new(Description, "Description", 50, false, false, "The line's description; notes and group headings go here too"),
         new(Sku, "SKU", 13, false, true, "The item's barcode or SKU"),
+        new(CustomerItem, "Your item no.", 13, false, true, "The customer's own number for the item, from their page (otherwise it follows the description)"),
         new(Lots, "Lot / serial", 15, false, true, "Lot or serial numbers sold (otherwise they follow the description)"),
         new(Class, "Class", 13, false, true, "The line's class"),
         new(Taxable, "Tax", 8, false, true, "Whether the line is taxed (only on documents that charge tax)"),

@@ -9,6 +9,7 @@
 @inject AccountService AccountService
 @inject InventoryService Inventory
 @inject WarehouseService WarehouseService
+@inject StockReservations Reservations
 @inject ViewModeService Views
 @inject ICompanyStore Companies
 @inject OpenBook.Application.SalesTax.SalesTaxService Taxes
@@ -93,7 +94,7 @@
                     <InputText id="unit" @bind-Value="Input.Unit" maxlength="@Item.MaxUnitLength" class="short" placeholder="each, kg, hour" />
                 </div>
                 <div class="field">
-                    <label for="pack-unit">Bought in packs of <span class="muted">(optional)</span></label>
+                    <label for="pack-unit">Comes in packs of <span class="muted">(optional)</span></label>
                     <InputText id="pack-unit" @bind-Value="Input.PackUnit" maxlength="@Item.MaxUnitLength" class="short" placeholder="carton" />
                 </div>
                 <div class="field">
@@ -102,6 +103,17 @@
                 </div>
             </div>
             <span class="hint">With a pack, reorder suggestions come in whole packs and purchase orders say how many packs a quantity is.</span>
+            <div class="row">
+                <div class="field">
+                    <label for="minimum-order">Minimum order <span class="muted">(optional, in single units)</span></label>
+                    <InputNumber id="minimum-order" @bind-Value="Input.MinimumOrder" class="short" />
+                </div>
+            </div>
+            <label class="check">
+                <InputCheckbox @bind-Value="Input.SellsInWholePacks" />
+                <span>Sold only in whole packs (the pack is its case pack)</span>
+            </label>
+            <span class="hint">Sales forms warn when an order is below the minimum or isn't whole packs; nothing is refused.</span>
             <div class="field">
                 <label for="barcode">Barcode <span class="muted">(optional)</span></label>
                 <InputText id="barcode" @bind-Value="Input.Barcode" maxlength="50" autocomplete="off" />
@@ -256,6 +268,43 @@
     </div>
 }
 
+@if (_item is not null)
+{
+    <div class="card" id="units">
+        <h2>@L["Units"]</h2>
+        @if (UnitError is not null)
+        {
+            <div class="alert error" role="alert">@UnitError</div>
+        }
+        else if (UnitsSaved == "saved")
+        {
+            <div class="alert notice" role="status">@L["Units saved."]</div>
+        }
+        <p class="muted">@L["Other units {0} is sold or bought in, such as a case of 12. Lines in a unit count its base units in stock and cost; leave the price blank to charge the base price times the number in it.", _item.Name]</p>
+        <PostForm Action="@($"/items/{_item.Id}/units")">
+            <AntiforgeryToken />
+            <div class="table-wrap">
+                <table class="data entry">
+                    <thead><tr><th>@L["Unit"]</th><th class="num">@L["How many {0}", _item.Unit ?? L["base units"]]</th><th class="num">@L["Price"]</th><th>@L["Barcode"]</th></tr></thead>
+                    <tbody>
+                        @for (var n = 0; n < Math.Min(_item.Units.Count + 2, Item.MaxUnits); n++)
+                        {
+                            var u = n < _item.Units.Count ? _item.Units[n] : null;
+                            <tr>
+                                <td><input name="unitName@(n)" aria-label="@L["Unit"]" value="@u?.Name" maxlength="@Item.MaxUnitLength" class="short" placeholder="case" /></td>
+                                <td><input class="amount" name="unitFactor@(n)" aria-label="@L["How many base units"]" inputmode="decimal" value="@(u?.Factor.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))" placeholder="12" /></td>
+                                <td><input class="amount" name="unitPrice@(n)" aria-label="@L["Price of one"]" inputmode="decimal" value="@(u?.Price?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))" placeholder="@(u is null ? "" : _item.PriceIn(u.Name).ToString("0.00##", System.Globalization.CultureInfo.CurrentCulture))" /></td>
+                                <td><input name="unitBarcode@(n)" aria-label="@L["Barcode"]" value="@u?.Barcode" maxlength="50" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="actions"><button type="submit" class="secondary">@L["Save units"]</button></div>
+        </PostForm>
+    </div>
+}
+
 @if (_style is not null)
 {
     <div class="card">
@@ -395,6 +444,13 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
                 <span class="badge warn">Low</span>
             }
         </p>
+        @if (_promised is { } promised)
+        {
+            <p>
+                @L["{0} held for open sales orders, so {1} available.", Labels.Quantity(promised), Labels.Quantity(_stock.Quantity - promised)]
+                <a href="/reports/open-sales-orders">@L["Open sales orders"]</a>
+            </p>
+        }
         @if (_byPlace.Count > 0 && (_byPlace.Count > 1 || _byPlace[0].Lot is not null || _byPlace[0].Place != OpenBook.Domain.Inventory.StockPlace.Default))
         {
             <table class="data">
@@ -518,6 +574,9 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
     private List<Account> _assetAccounts = [];
     private List<Account> _costAccounts = [];
     private StockLevel? _stock;
+
+    // What open sales orders still need of it, in every warehouse, when the company holds stock for them.
+    private decimal? _promised;
     private IReadOnlyList<InventoryMovement> _movements = [];
     private List<Item> _componentChoices = [];
     private IReadOnlyList<StockAt> _byPlace = [];
@@ -537,6 +596,12 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
 
     [SupplyParameterFromQuery(Name = "error")]
     public string? BreakError { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? UnitError { get; set; }
+
+    [SupplyParameterFromQuery(Name = "units")]
+    public string? UnitsSaved { get; set; }
 
     [SupplyParameterFromQuery]
     public string? ComponentError { get; set; }
@@ -694,6 +759,8 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
         if (_item is { IsInventory: true })
         {
             _stock = await Inventory.StockForAsync(_item.Id);
+            if ((await Companies.GetCompanyAsync(default))?.ReservesStockForOrders == true)
+                _promised = (await Reservations.PromisedAsync(null, allWarehouses: true)).GetValueOrDefault(_item.Id);
             _movements = await Inventory.MovementsAsync(_item.Id);
             _byPlace = await Inventory.StockByPlaceAsync(_item.Id);
             _expiries = await Inventory.ExpiriesAsync(_item.Id);
@@ -707,7 +774,8 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
             {
                 Name = _item.Name, Type = _item.Type, Description = _item.Description, Rate = _item.Rate, IncomeAccountId = _item.IncomeAccountId, Taxable = _item.Taxable,
                 InventoryAssetAccountId = _item.InventoryAssetAccountId, CostAccountId = _item.CostAccountId, ReorderPoint = _item.ReorderPoint, PurchaseCost = _item.PurchaseCost,
-                CostMethod = _item.CostMethod, Tracking = _item.Tracking, Barcode = _item.Barcode, Category = _item.Category, Weight = _item.Weight, Volume = _item.Volume, Unit = _item.Unit, PackUnit = _item.PackUnit, PackSize = _item.PackSize, AutoBuild = _item.AutoBuild, SellShort = _item.SellShort,
+                CostMethod = _item.CostMethod, Tracking = _item.Tracking, Barcode = _item.Barcode, Category = _item.Category, Weight = _item.Weight, Volume = _item.Volume, Unit = _item.Unit, PackUnit = _item.PackUnit, PackSize = _item.PackSize,
+                MinimumOrder = _item.MinimumOrder, SellsInWholePacks = _item.SellsInWholePacks, AutoBuild = _item.AutoBuild, SellShort = _item.SellShort,
                 PreferredVendorId = _item.PreferredVendorId, ReorderQuantity = _item.ReorderQuantity, LeadTimeDays = _item.LeadTimeDays,
             };
         Input.Version ??= opened;
@@ -750,7 +818,7 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
             var details = new ItemDetails(Input.Name, Input.Type, Input.IncomeAccountId!.Value, Input.Rate ?? 0m, Input.Description, Input.Taxable,
                 asset, Input.CostAccountId, Input.ReorderPoint, Input.PurchaseCost ?? 0m, method, tracking, Input.Barcode, Input.AutoBuild, Input.SellShort,
                 Input.PreferredVendorId, Input.ReorderQuantity, Input.LeadTimeDays, Input.Category ?? "", Input.Weight ?? 0m, Input.Volume ?? 0m,
-                Input.Unit ?? "", Input.PackUnit ?? "", Input.PackSize);
+                Input.Unit ?? "", Input.PackUnit ?? "", Input.PackSize, MinimumOrder: Input.MinimumOrder ?? 0m, SellsInWholePacks: Input.SellsInWholePacks);
             await Versions.EnsureUnchangedAsync<Item>(_item?.Id ?? Guid.Empty, Input.Version);
             var saved = _item is null ? await ItemService.CreateAsync(details) : await ItemService.UpdateAsync(_item.Id, details);
             // A new bundle or assembly goes straight on to its components.
@@ -815,6 +883,10 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
         public string? Unit { get; set; }
         public string? PackUnit { get; set; }
         public decimal? PackSize { get; set; }
+
+        public decimal? MinimumOrder { get; set; }
+
+        public bool SellsInWholePacks { get; set; }
 
         public Guid? PreferredVendorId { get; set; }
 

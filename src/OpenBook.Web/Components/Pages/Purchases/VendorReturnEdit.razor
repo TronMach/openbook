@@ -1,0 +1,267 @@
+@page "/purchases/returns/new"
+@page "/purchases/returns/{Id:guid}/edit"
+@using OpenBook.Domain.Inventory
+@inject VendorReturnService Returns
+@inject BillService Bills
+@inject VendorService VendorService
+@inject ItemService ItemService
+@inject OpenBook.Application.Inventory.WarehouseService WarehouseService
+
+@* A vendor return (L17 W5), static: from a bill (?bill=), its item lines with how many go back; on its own, a vendor and
+   rows of items. Posts to /purchases/returns/save (ReturnEndpoints). *@
+
+<PageTitle>@(Id is null ? L["New vendor return"] : L["Change vendor return"]) · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@(Id is null ? L["New vendor return"] : L["Change vendor return {0}", _existing?.Number ?? ""])</h1>
+        <a class="button secondary" href="@(Id is { } id ? $"/purchases/returns/{id}" : _bill is not null ? $"/purchases/bills/{_bill.Id}" : "/purchases/returns")">@L["Cancel"]</a>
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+
+    @if (_missing is not null)
+    {
+        <div class="card"><p>@_missing <a href="/purchases/returns">@L["Back to vendor returns"]</a>.</p></div>
+    }
+    else
+    {
+        <PostForm Action="/purchases/returns/save" data-enhance="false">
+            <AntiforgeryToken />
+            @if (Id is { } editing)
+            {
+                <input type="hidden" name="id" value="@editing" />
+            }
+            <section class="card">
+                <div class="row">
+                    @if (_bill is not null)
+                    {
+                        <input type="hidden" name="billId" value="@_bill.Id" />
+                        <div class="field">
+                            <span class="label">@L["Vendor"]</span>
+                            <span>@(_names.GetValueOrDefault(_bill.VendorId)) · @(_bill.Reference is { } reference ? L["bill {0}", reference] : L["bill of {0}", Labels.Date(_bill.Date)])</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="field">
+                            <label for="vreturn-vendor">@L["Vendor"]</label>
+                            <select id="vreturn-vendor" name="vendorId" data-search required>
+                                <option value="">@L["Choose a vendor…"]</option>
+                                @foreach (var (id, name) in _names.Where(n => _active.Contains(n.Key) || n.Key == _existing?.VendorId).OrderBy(n => n.Value, StringComparer.CurrentCultureIgnoreCase))
+                                {
+                                    <option value="@id" selected="@(id == (_existing?.VendorId ?? Vendor))">@name</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    <div class="field">
+                        <label for="vreturn-date">@L["Date"]</label>
+                        <input id="vreturn-date" type="date" name="date" value="@((_existing?.Date ?? CompanyTime.Today).ToString("yyyy-MM-dd"))" required />
+                    </div>
+                    @if (Id is null)
+                    {
+                        <div class="field">
+                            <label for="vreturn-number">@L["Return no."]</label>
+                            <input id="vreturn-number" name="number" maxlength="20" placeholder="@_suggested" />
+                        </div>
+                    }
+                    <div class="field">
+                        <label for="vreturn-reference">@L["Vendor's RA no."]</label>
+                        <input id="vreturn-reference" name="reference" maxlength="30" value="@_existing?.VendorReference" />
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="field grow">
+                        <label for="vreturn-reason">@L["Reason"]</label>
+                        <input id="vreturn-reason" name="reason" maxlength="500" list="vreturn-reasons" required value="@_existing?.Reason" />
+                        <datalist id="vreturn-reasons">
+                            <option value="@L["Damaged on arrival"]"></option>
+                            <option value="@L["Defective"]"></option>
+                            <option value="@L["Wrong item received"]"></option>
+                            <option value="@L["Overstock"]"></option>
+                            <option value="@L["Customer returned it"]"></option>
+                        </datalist>
+                    </div>
+                    <div class="field">
+                        <label for="vreturn-fee">@L["Their restocking fee (%)"]</label>
+                        <input id="vreturn-fee" name="fee" class="short" inputmode="decimal" placeholder="0"
+                               value="@(_existing is { RestockingFeePercent: > 0m } saved ? saved.RestockingFeePercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : null)" />
+                    </div>
+                    @if (_warehouses.Count > 1)
+                    {
+                        <div class="field">
+                            <label for="vreturn-warehouse">@L["From warehouse"]</label>
+                            <select id="vreturn-warehouse" name="warehouseId">
+                                @foreach (var w in _warehouses)
+                                {
+                                    <option value="@(w.IsDefault ? "" : w.Id.ToString())" selected="@(w.IsDefault ? _warehouseId is null : _warehouseId == w.Id)">@w.Name</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                </div>
+            </section>
+
+            <section class="card">
+                <h2>@L["What's going back"]</h2>
+                @if (_bill is not null)
+                {
+                    <p class="muted">@L["Credited at what the bill charged. Enter how many of each line go back."]</p>
+                    <div class="table-wrap">
+                        <table class="data">
+                            <thead><tr><th>@L["Line"]</th><th class="num">@L["Billed"]</th><th class="num">@L["Can go back"]</th><th class="num">@L["Cost"]</th><th class="num">@L["Going back"]</th></tr></thead>
+                            <tbody>
+                                @foreach (var r in _returnable)
+                                {
+                                    <tr class="@(r.Returnable == 0m ? "inactive" : null)">
+                                        <td>
+                                            @(r.Line.Description ?? r.Item.Name)@if (r.Line.UnitLabel is { } unit) { <span class="muted"> (@unit)</span> }
+                                            @if (r.Line.DropShip)
+                                            {
+                                                <div class="muted">@L["Drop shipped: it goes back from the customer"]</div>
+                                            }
+                                        </td>
+                                        <td class="num">@Labels.Quantity(r.Line.QuantityInUnit ?? 0m)</td>
+                                        <td class="num">@Labels.Quantity(r.Returnable)</td>
+                                        <td class="num">@OpenBook.Web.Endpoints.ReturnEndpoints.CostOf(r.Line).ToString("#,##0.00##")</td>
+                                        <td class="num">
+                                            @if (r.Returnable > 0m)
+                                            {
+                                                <input name="qty:@r.Line.LineNumber" class="amount" inputmode="decimal" aria-label="@L["How many of line {0} go back", r.Line.LineNumber]"
+                                                       value="@(_current.GetValueOrDefault(r.Line.LineNumber) is var q and > 0m ? q.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) : null)" />
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <p class="muted">@L["Leave the cost blank to credit the item's purchase cost."]</p>
+                    <input type="hidden" name="rows" value="@_rows.Count" />
+                    <div class="table-wrap">
+                        <table class="data">
+                            <thead><tr><th>@L["Item"]</th><th class="num">@L["Quantity"]</th><th class="num">@L["Cost"]</th><th>@L["Drop shipped"]</th></tr></thead>
+                            <tbody>
+                                @for (var i = 0; i < _rows.Count; i++)
+                                {
+                                    var n = i;
+                                    var row = _rows[n];
+                                    <tr>
+                                        <td>
+                                            <select name="item@(n)" data-search aria-label="@L["Item on row {0}", n + 1]">
+                                                <option value="">@L["Choose an item…"]</option>
+                                                @foreach (var item in _items)
+                                                {
+                                                    <option value="@item.Id" selected="@(item.Id == row.ItemId)">@item.Name</option>
+                                                }
+                                            </select>
+                                            @if (row.Unit is { } unit)
+                                            {
+                                                <input type="hidden" name="unit@(n)" value="@unit" />
+                                                <span class="muted">@unit</span>
+                                            }
+                                        </td>
+                                        <td class="num"><input name="qty@(n)" class="amount" inputmode="decimal" aria-label="@L["Quantity on row {0}", n + 1]" value="@row.Quantity" /></td>
+                                        <td class="num"><input name="cost@(n)" class="amount" inputmode="decimal" aria-label="@L["Cost on row {0}", n + 1]" value="@row.Cost" /></td>
+                                        <td><label class="check small"><input type="checkbox" name="dropShip@(n)" value="true" checked="@row.DropShip" /> <span class="visually-hidden">@L["Row {0} was drop shipped", n + 1]</span></label></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+
+            <section class="card">
+                <div class="field">
+                    <label for="vreturn-memo">@L["Note"]</label>
+                    <textarea id="vreturn-memo" name="memo" maxlength="1000" rows="3">@_existing?.Memo</textarea>
+                </div>
+            </section>
+
+            <div class="actions">
+                <button type="submit">@(Id is null ? L["Save vendor return"] : L["Save changes"])</button>
+            </div>
+        </PostForm>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+    [SupplyParameterFromQuery] private Guid? Bill { get; set; }
+    [SupplyParameterFromQuery] private Guid? Vendor { get; set; }
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    private sealed record Row(Guid? ItemId, string? Quantity, string? Cost, string? Unit, bool DropShip);
+
+    private VendorReturn? _existing;
+    private Bill? _bill;
+    private string? _missing;
+    private string _suggested = "";
+    private Guid? _warehouseId;
+    private IReadOnlyList<ReturnableBillLine> _returnable = [];
+    private Dictionary<int, decimal> _current = [];
+    private Dictionary<Guid, string> _names = [];
+    private HashSet<Guid> _active = [];
+    private IReadOnlyList<Item> _items = [];
+    private IReadOnlyList<Warehouse> _warehouses = [];
+    private List<Row> _rows = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id is { } id)
+        {
+            _existing = await Returns.GetAsync(id);
+            if (_existing is null || _existing.Status != ReturnStatus.Open || (await Returns.ProgressAsync(id)).Started)
+            {
+                _missing = L["That vendor return doesn't exist, isn't open, or goods have gone back on it already."];
+                return;
+            }
+        }
+
+        var vendors = await VendorService.ListRecordsAsync(includeInactive: true);
+        _names = vendors.ToDictionary(v => v.Id, v => v.DisplayName);
+        _active = vendors.Where(v => v.IsActive).Select(v => v.Id).ToHashSet();
+        _warehouses = await WarehouseService.ListAsync();
+        _suggested = await Returns.SuggestNumberAsync();
+        var billId = _existing is null ? Bill : _existing.BillId;
+        if (billId is { } fromBill)
+        {
+            _bill = await Bills.GetAsync(fromBill);
+            if (_bill is null || _bill.Status != DocumentStatus.Posted)
+            {
+                _missing = L["That bill doesn't exist or is voided."];
+                return;
+            }
+
+            _returnable = await Returns.ReturnableAsync(fromBill, Id);
+            _warehouseId = _existing?.WarehouseId ?? _bill.WarehouseId;
+            if (_existing is not null)
+            {
+                var left = _existing.Lines.GroupBy(l => l.ItemId).ToDictionary(g => g.Key, g => g.Sum(l => l.BaseQuantity));
+                foreach (var r in _returnable)
+                {
+                    var take = Math.Min(left.GetValueOrDefault(r.Item.Id), r.Returnable * r.Line.UnitFactor);
+                    left[r.Item.Id] = left.GetValueOrDefault(r.Item.Id) - take;
+                    _current[r.Line.LineNumber] = take / r.Line.UnitFactor;
+                }
+            }
+            return;
+        }
+
+        _items = (await ItemService.ListAsync()).Where(i => i.IsInventory).ToList();
+        _warehouseId = _existing?.WarehouseId;
+        _rows = (_existing?.Lines ?? [])
+            .Select(l => new Row(l.ItemId, l.Quantity.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture),
+                l.Cost.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture), l.UnitName, l.DropShip))
+            .ToList();
+        _rows.AddRange(Enumerable.Range(0, OpenBook.Web.Endpoints.ReturnEndpoints.BlankRows).Select(_ => new Row(null, null, null, null, false)));
+    }
+}

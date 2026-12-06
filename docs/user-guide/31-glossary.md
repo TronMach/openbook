@@ -126,7 +126,7 @@ The accounting words and OpenBook's own names used in this guide and on the page
 
 **Economic nexus**: the sales level above which a state expects you to collect its tax. **Nexus thresholds** keeps each state's figure and **Sales by state** compares. See [Sales tax](12-sales-tax.md).
 
-**Edition**: General, Professional services, E-commerce or Nonprofit. It changes only the menu order and home shortcuts; every feature stays available. See [Finding your way around](02-finding-your-way.md).
+**Edition**: General, Professional services, E-commerce, Nonprofit, Trucking or Wholesale. It changes only the menu order and home shortcuts; every feature stays available. See [Finding your way around](02-finding-your-way.md).
 
 **Equity**: what the business is worth to its owners: capital, contributions and draws, retained earnings and opening balance equity. See [Chart of accounts](03-chart-of-accounts.md).
 

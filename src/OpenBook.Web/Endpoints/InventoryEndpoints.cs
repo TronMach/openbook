@@ -4,6 +4,7 @@ using System.Globalization;
 using OpenBook.Application.Inventory;
 using OpenBook.Application.Sales;
 using OpenBook.Domain.Common;
+using OpenBook.Domain.Sales;
 
 namespace OpenBook.Web.Endpoints;
 
@@ -36,6 +37,34 @@ public static class InventoryEndpoints
             catch (DomainException ex)
             {
                 return Back(id, ex.Message);
+            }
+        }).RequireAuthorization();
+
+        // An item's other units (L17 W3). Fields: unitName{n}, unitFactor{n}, unitPrice{n}, unitBarcode{n}; blank rows are skipped.
+        app.MapPost("/items/{id:guid}/units", async (Guid id, IFormCollection form, ItemService items, CancellationToken ct) =>
+        {
+            IResult Refused(string error) => Results.Redirect($"/items/{id}?unitError={Uri.EscapeDataString(error)}#units");
+            try
+            {
+                var units = new List<ItemUnit>();
+                for (var n = 0; n < Item.MaxUnits + 5; n++)
+                {
+                    var name = form[$"unitName{n}"].ToString().Trim();
+                    var factor = form[$"unitFactor{n}"].ToString().Trim();
+                    var price = form[$"unitPrice{n}"].ToString().Trim();
+                    var barcode = form[$"unitBarcode{n}"].ToString().Trim();
+                    if (name.Length == 0 && factor.Length == 0 && price.Length == 0 && barcode.Length == 0)
+                        continue;
+                    units.Add(new ItemUnit(name, FormNumbers.Number(factor) ?? throw new DomainException("item.unit_factor", $"Say how many base units a {name} holds."),
+                        FormNumbers.Number(price), barcode));
+                }
+
+                await items.SetUnitsAsync(id, units, ct);
+                return Results.Redirect($"/items/{id}?units=saved#units");
+            }
+            catch (DomainException ex)
+            {
+                return Refused(ex.Message);
             }
         }).RequireAuthorization();
 

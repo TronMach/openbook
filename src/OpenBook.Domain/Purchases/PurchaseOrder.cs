@@ -21,8 +21,11 @@ public sealed class PurchaseOrderLine
 {
     private PurchaseOrderLine() { }
 
-    internal PurchaseOrderLine(int lineNumber, Guid? itemId, Guid? accountId, string? description, decimal quantity, decimal unitCost, decimal amount)
+    internal PurchaseOrderLine(int lineNumber, Guid? itemId, Guid? accountId, string? description, decimal quantity, decimal unitCost, decimal amount,
+        string? unitName = null, decimal unitFactor = 1m)
     {
+        UnitName = itemId is null ? null : unitName;
+        UnitFactor = UnitName is null ? 1m : unitFactor;
         LineNumber = lineNumber;
         ItemId = itemId;
         AccountId = accountId;
@@ -42,8 +45,14 @@ public sealed class PurchaseOrderLine
 
     public string? Description { get; private set; }
 
-    /// <summary>Units ordered (1 on a category line).</summary>
+    /// <summary>Units ordered (1 on a category line), in <see cref="UnitName"/>s when the line has one: receipts and bills from it count the same way.</summary>
     public decimal Quantity { get; private set; }
+
+    /// <summary>The item's unit the line is in ("case"); null for the base unit (L17 W3).</summary>
+    public string? UnitName { get; private set; }
+
+    /// <summary>Base units in one of <see cref="UnitName"/>, as when ordered; 1 for the base unit.</summary>
+    public decimal UnitFactor { get; private set; } = 1m;
 
     /// <summary>Agreed cost per unit, to 4 decimals (the amount on a category line).</summary>
     public decimal UnitCost { get; private set; }
@@ -51,13 +60,17 @@ public sealed class PurchaseOrderLine
     public decimal Amount { get; private set; }
 
     public bool IsItem => ItemId is not null;
+
+    /// <summary>"case of 12"; null for the base unit.</summary>
+    public string? UnitLabel => UnitName is null ? null : $"{UnitName} of {UnitFactor.ToString("0.####", System.Globalization.CultureInfo.CurrentCulture)}";
 }
 
 /// <param name="ItemId">An inventory item; or null with <paramref name="AccountId"/> for a category line.</param>
 /// <param name="Quantity">Units for an item line; ignored (1) on a category line.</param>
 /// <param name="UnitCost">Cost per unit for an item line; the amount of a category line.</param>
+/// <param name="Unit">L17 W3: the item's unit the quantity and cost are in; null for its base unit. <paramref name="UnitFactor"/> is set by the service.</param>
 /// <param name="Fields">Item custom field values typed for this line, used over the item's (see <c>SalesLineDraft.Fields</c>).</param>
-public sealed record PurchaseOrderLineDraft(Guid? ItemId, Guid? AccountId, string? Description, decimal Quantity, decimal UnitCost,
+public sealed record PurchaseOrderLineDraft(Guid? ItemId, Guid? AccountId, string? Description, decimal Quantity, decimal UnitCost, string? Unit = null, decimal? UnitFactor = null,
     IReadOnlyDictionary<Guid, string>? Fields = null);
 
 /// <summary>Goods received against a purchase order line (part of one receiving event, <see cref="ReceiptNumber"/>).</summary>
@@ -135,6 +148,36 @@ public sealed class PurchaseOrder
 
     public Guid? WarehouseId { get; private set; }
     public Guid? LocationId { get; private set; }
+
+    /// <summary>
+    /// Drop shipping (L17 W4): the customer the vendor ships this order to. Its deliveries never come into stock, and its
+    /// bill's item lines post to each item's cost of goods sold. Null for an order shipped to you.
+    /// </summary>
+    public Guid? DropShipCustomerId { get; private set; }
+
+    /// <summary>Where the vendor ships a drop-ship order: the customer's shipping address when it was made, printed as the ship-to.</summary>
+    public string? DropShipAddress { get; private set; }
+
+    /// <summary>The sales order whose drop-ship lines this order buys, when it was made from one.</summary>
+    public Guid? SalesOrderId { get; private set; }
+
+    public bool IsDropShip => DropShipCustomerId is not null;
+
+    /// <summary>
+    /// Ships the order to a customer (or, with null, to you again), with the address to ship to. Only before anything is
+    /// received or billed (the service checks billing): what's come in has gone into stock or not by now.
+    /// </summary>
+    public void ShipTo(Guid? customerId, string? address, Guid? salesOrderId)
+    {
+        if (customerId == Guid.Empty)
+            customerId = null;
+        if (customerId != DropShipCustomerId && _receipts.Any(r => !r.IsVoided))
+            throw new DomainException("purchaseorder.received", $"Purchase order {Number} has goods received, so where it ships can't change.");
+        DropShipCustomerId = customerId;
+        DropShipAddress = customerId is null ? null : Text.Optional(address, 1000, "purchaseorder.ship_to_too_long", "Ship-to address");
+        SalesOrderId = customerId is null || salesOrderId == Guid.Empty ? null : salesOrderId;
+    }
+
     public decimal Total { get; private set; }
     public PurchaseOrderStatus Status { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
@@ -180,8 +223,11 @@ public sealed class PurchaseOrder
                     throw new DomainException("purchaseorder.quantity_invalid", $"Line {number}: enter a quantity above zero with up to 4 decimals.");
                 if (draft.UnitCost < 0m || decimal.Round(draft.UnitCost, 4) != draft.UnitCost)
                     throw new DomainException("purchaseorder.cost_invalid", $"Line {number}: enter a unit cost of zero or more with up to 4 decimals.");
+                if (draft.UnitFactor is { } factor && decimal.Round(draft.Quantity * factor, 4) != draft.Quantity * factor)
+                    throw new DomainException("purchaseorder.unit_quantity_precision", $"Line {number}: that many {draft.Unit} is more than four decimals of base units.");
                 built.Add(new PurchaseOrderLine(number, itemId, null, description, draft.Quantity, draft.UnitCost,
-                    decimal.Round(draft.Quantity * draft.UnitCost, 2, MidpointRounding.AwayFromZero)));
+                    decimal.Round(draft.Quantity * draft.UnitCost, 2, MidpointRounding.AwayFromZero),
+                    draft.Unit is { Length: > 0 } unit && draft.UnitFactor is { } f && f != 1m ? unit : null, draft.UnitFactor ?? 1m));
             }
             else
             {

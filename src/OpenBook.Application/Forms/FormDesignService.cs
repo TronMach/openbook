@@ -318,7 +318,9 @@ public sealed class FormDesignService(
                         [FormColumns.ShortDescription] = "Consulting services",
                     })),
                 new FormLine("Widget, blue", 12m, 4.5m, 54m, LineNumber: 2, Details: "Pack size: Case of 12",
-                    Cells: Sample(new() { [FormColumns.Item] = "Widget", [FormColumns.Sku] = "WID-BLU-12", [FormColumns.Lots] = "LOT-2410 x 12", [FormColumns.Class] = "Products", [FormColumns.Taxable] = "Yes" })),
+                    Cells: Sample(new() { [FormColumns.Item] = "Widget", [FormColumns.Sku] = "WID-BLU-12", [FormColumns.Lots] = "LOT-2410 x 12", [FormColumns.Class] = "Products", [FormColumns.Taxable] = "Yes" },
+                        // Only where the design has the column: otherwise it would follow every sample's description.
+                        design.Columns.Any(c => c.Key == FormColumns.CustomerItem) ? ("C-4471", FormColumns.CustomerItem) : null)),
                 new FormLine("Delivery", 1m, 25m, 25m, LineNumber: 3,
                     Cells: Sample(new() { [FormColumns.Item] = "Delivery", [FormColumns.Class] = "Services", [FormColumns.Taxable] = "Yes" })),
             ],
@@ -329,8 +331,10 @@ public sealed class FormDesignService(
         var applied = await ApplyAsync(form, design, document, ct);
         return renderer.Render(applied with { Style = applied.Style with { Columns = [.. applied.Style.TableColumns.Select(c => FieldColumn(c, placed))] } });
 
-        Dictionary<string, string> Sample(Dictionary<string, string> cells)
+        Dictionary<string, string> Sample(Dictionary<string, string> cells, (string Value, string Key)? also = null)
         {
+            if (also is { } extra)
+                cells[extra.Key] = extra.Value;
             foreach (var field in placed.Values)
                 cells[FormColumns.Field(field.Id)] = SampleValue(field, today);
             return cells;

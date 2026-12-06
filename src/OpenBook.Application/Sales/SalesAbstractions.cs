@@ -79,6 +79,8 @@ public interface ISalesStore
 
     /// <summary>Who covers which territory; one person's when <paramref name="workerId"/> is given. Tracked, for taking rows away.</summary>
     Task<IReadOnlyList<TerritoryCover>> ListTerritoryCoversAsync(Guid? workerId, CancellationToken ct);
+    /// <summary>A customer's item numbers and descriptions (L17 W4); every customer's when <paramref name="customerId"/> is null.</summary>
+    Task<IReadOnlyList<CustomerItem>> ListCustomerItemsAsync(Guid? customerId, CancellationToken ct);
 
     Task<IReadOnlyList<Item>> ListItemsAsync(CancellationToken ct);
     Task<IReadOnlyDictionary<Guid, Item>> GetItemsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
@@ -271,6 +273,20 @@ public interface ISalesStore
 
     Task<IReadOnlyList<string>> ListSalesOrderNumbersAsync(CancellationToken ct);
 
+    /// <summary>Tracked, with lines (L17 W5).</summary>
+    Task<ReturnAuthorization?> GetReturnAuthorizationAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Untracked, with lines, newest first.</summary>
+    Task<IReadOnlyList<ReturnAuthorization>> ListReturnAuthorizationsAsync(Guid? customerId, CancellationToken ct);
+
+    /// <summary>Untracked: those made from the invoice.</summary>
+    Task<IReadOnlyList<ReturnAuthorization>> ListReturnAuthorizationsForInvoiceAsync(Guid invoiceId, CancellationToken ct);
+
+    Task<IReadOnlyList<string>> ListReturnAuthorizationNumbersAsync(CancellationToken ct);
+
+    /// <summary>Untracked: the credit memos made from the return authorization, voided ones too.</summary>
+    Task<IReadOnlyList<CreditMemo>> ListCreditMemosForReturnAsync(Guid returnAuthorizationId, CancellationToken ct);
+
     /// <summary>Tracked, with applications and refunds.</summary>
     Task<Retainer?> GetRetainerAsync(Guid id, CancellationToken ct);
 
@@ -338,6 +354,8 @@ public interface ISalesStore
     void Add(Territory territory);
     void Add(TerritoryCover cover);
     void Remove(TerritoryCover cover);
+    void Add(CustomerItem customerItem);
+    void Remove(CustomerItem customerItem);
     void Add(Item item);
     void Add(Invoice invoice);
     void Add(CustomerPayment payment);
@@ -349,6 +367,7 @@ public interface ISalesStore
     void Add(BankDeposit deposit);
     void Add(BadDebtWriteOff writeOff);
     void Add(SalesOrder order);
+    void Add(ReturnAuthorization returnAuthorization);
     void Add(OnlinePaymentSettings settings);
     void Add(PaymentLink link);
     void Add(PortalAccess access);

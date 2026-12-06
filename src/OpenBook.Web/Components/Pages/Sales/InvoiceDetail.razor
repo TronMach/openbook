@@ -41,6 +41,10 @@
         @if (_invoice.Status == DocumentStatus.Posted)
         {
             <ActionLink Class="button secondary" Href="@($"/sales/invoices/{_invoice.Id}/edit")">@L["Change"]</ActionLink>
+            @if (_invoice.Lines.Any(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && l.Quantity > 0m))
+            {
+                <ActionLink Class="button secondary" Href="@($"/sales/returns/new?invoice={_invoice.Id}")">@L["Return goods"]</ActionLink>
+            }
         }
         @if (_invoice.IsOpen)
         {
@@ -94,6 +98,14 @@
                 @if (_invoice.EstimateId is { } estimateId)
                 {
                     <dt class="no-print">@L["From"]</dt><dd class="no-print"><a href="/sales/estimates/@estimateId">@L["Estimate"]</a></dd>
+                }
+                @if (_invoice.ShipVia is { } via)
+                {
+                    <dt>@L["Ship via"]</dt><dd>@via</dd>
+                }
+                @if (_invoice.TrackingNumber is { } tracking)
+                {
+                    <dt>@L["Tracking"]</dt><dd>@tracking</dd>
                 }
                 @if (_invoice.SalesOrderId is { } orderId)
                 {
@@ -315,6 +327,32 @@
         <OpenBook.Web.Components.Projects.TakeBackTime InvoiceId="_invoice.Id" Error="@TimeError" />
     }
 
+    @if (_invoice.Status == DocumentStatus.Posted)
+    {
+        <details class="card no-print" id="shipping" open="@(ShippingError is not null)">
+            <summary>@L["Shipping details"]</summary>
+            @if (ShippingError is not null)
+            {
+                <div class="alert error" role="alert">@ShippingError</div>
+            }
+            <PostForm Action="@($"/sales/invoices/{_invoice.Id}/shipping")" data-enhance="false">
+                <AntiforgeryToken />
+                <div class="row">
+                    <div class="field">
+                        <label for="ship-via">@L["Ship via"]</label>
+                        <input id="ship-via" name="shipVia" value="@_invoice.ShipVia" maxlength="@Invoice.MaxShipViaLength" />
+                    </div>
+                    <div class="field">
+                        <label for="tracking">@L["Tracking number"]</label>
+                        <input id="tracking" name="tracking" value="@_invoice.TrackingNumber" maxlength="@Invoice.MaxTrackingNumberLength" />
+                    </div>
+                </div>
+                <p class="hint">@L["Printed on the invoice and its packing slip. Changes nothing in the books."]</p>
+                <div class="actions"><button type="submit" class="secondary">@L["Save shipping details"]</button></div>
+            </PostForm>
+        </details>
+    }
+
     <EntryTags EntryId="_invoice.JournalEntryId" />
 
     <Attachments EntityType="invoice" EntityId="_invoice.Id" />
@@ -344,6 +382,7 @@
 
     [SupplyParameterFromQuery(Name = "error")] private string? EmailError { get; set; }
     [SupplyParameterFromQuery(Name = "timeError")] private string? TimeError { get; set; }
+    [SupplyParameterFromQuery(Name = "shippingError")] private string? ShippingError { get; set; }
     private Guid? _billTo;
     private string? _salesRep;
     private bool _needsClosingPassword;
