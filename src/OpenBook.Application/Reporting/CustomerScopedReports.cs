@@ -44,10 +44,13 @@ public static class CostHiddenReports
     public const string RefusedMessage = "Your permission set hides what items cost, and this is about cost, so it isn't open to you.";
 
     /// <summary>The table without its cost columns.</summary>
-    public static ReportTable Strip(ReportTable table)
+    public static ReportTable Strip(ReportTable table) => Without(table, Columns);
+
+    /// <summary>The table without the columns headed as in <paramref name="headings"/>.</summary>
+    internal static ReportTable Without(ReportTable table, IReadOnlySet<string> headings)
     {
         ArgumentNullException.ThrowIfNull(table);
-        var keep = table.Columns.Select((c, i) => (c, i)).Where(x => !Columns.Contains(x.c.Header)).Select(x => x.i).ToList();
+        var keep = table.Columns.Select((c, i) => (c, i)).Where(x => !headings.Contains(x.c.Header)).Select(x => x.i).ToList();
         if (keep.Count == table.Columns.Count)
             return table;
         return table with
@@ -56,4 +59,28 @@ public static class CostHiddenReports
             Rows = [.. table.Rows.Select(r => r with { Cells = [.. keep.Where(i => i < r.Cells.Count).Select(i => r.Cells[i])] })],
         };
     }
+}
+
+/// <summary>
+/// Reports for someone whose permission set hides items' own (list) prices (L22 S4, <c>PermissionSet.HideListPrice</c>): the
+/// price list is refused, and the product list loses its price column. Reports of what was sold show what customers paid.
+/// </summary>
+public static class ListPriceHiddenReports
+{
+    /// <summary>Reports that are about list prices.</summary>
+    public static readonly IReadOnlySet<string> RefusedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "price-list" };
+
+    /// <summary>Per report, the column headings that show an item's own price.</summary>
+    public static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> Columns = new Dictionary<string, IReadOnlySet<string>>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["product-list"] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Price" },
+    };
+
+    public const string RefusedCode = "auth.hide_list_price";
+
+    public const string RefusedMessage = "Your permission set hides items' list prices, and this is about them, so it isn't open to you.";
+
+    /// <summary>The report's table without its list price columns.</summary>
+    public static ReportTable Strip(string key, ReportTable table) =>
+        Columns.TryGetValue(key, out var headings) ? CostHiddenReports.Without(table, headings) : table;
 }

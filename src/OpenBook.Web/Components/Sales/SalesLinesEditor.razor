@@ -91,7 +91,7 @@
                                 <div class="price-note muted">
                                     @if (line.AutoPrice && line.PriceSource is not null)
                                     {
-                                        <span title="@line.PriceSource">List @Labels.Price(line.ListRate ?? 0m) · @line.PriceSource</span>
+                                        <span title="@line.PriceSource">@(_hideListPrice ? "" : $"List {Labels.Price(line.ListRate ?? 0m)} · ")@line.PriceSource</span>
                                     }
                                     else if (!line.AutoPrice && _context is not null)
                                     {
@@ -196,18 +196,31 @@
     /// <summary>A line's item's lot or serial tracking; bundles and untracked items show no lots box.</summary>
     private ItemTracking TrackingOf(Guid itemId) => Items.FirstOrDefault(i => i.Id == itemId)?.Tracking ?? ItemTracking.None;
 
-    private IReadOnlyList<Item>? _optionsFor;
+    private (IReadOnlyList<Item>? Items, PricingContext? Context, DateOnly? Date, bool Hidden) _optionsFor;
     private IReadOnlyList<PickerOption> _itemOptions = [];
 
+    /// <summary>
+    /// The picker's items, each with the price a line would start at (L22 S4): the customer's (price list, then level and
+    /// rules, then the item's price) for one, or the item's own price with automatic pricing off. Someone whose permission
+    /// set hides list prices sees prices only once a customer is chosen.
+    /// </summary>
     private IReadOnlyList<PickerOption> ItemOptions
     {
         get
         {
-            if (!ReferenceEquals(_optionsFor, Items))
-                (_optionsFor, _itemOptions) = (Items, PickerOptions.Items(Items));
+            var key = (Items, _context, Date, _hideListPrice);
+            if (!ReferenceEquals(_optionsFor.Items, Items) || !ReferenceEquals(_optionsFor.Context, _context) || _optionsFor.Date != Date
+                || _optionsFor.Hidden != _hideListPrice)
+                (_optionsFor, _itemOptions) = (key, PickerOptions.Items(Items, PickerPrice));
             return _itemOptions;
         }
     }
+
+    private decimal? PickerPrice(Item item) =>
+        _hideListPrice && CustomerId is null ? null
+        : _context is not null && Date is { } date ? _context.Quote(item, date, 1m).Price
+        : _hideListPrice ? null
+        : item.Rate;
 
     [Parameter, EditorRequired]
     public List<SalesLineModel> Lines { get; set; } = [];
@@ -240,6 +253,7 @@
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
     private System.Security.Claims.ClaimsPrincipal? _user;
+    private bool _hideListPrice;
     private SalesLineModel? _editing;
 
     private IReadOnlyList<string> Categories => Items.Select(i => i.Category).OfType<string>().Where(c => c.Length > 0)
@@ -387,6 +401,7 @@
                 await sp.GetRequiredService<CustomFieldService>().EntryFieldsAsync(Document)));
             _fieldColumns = LineFieldValues.Columns(_fields);
             _user = AuthState is null ? null : (await AuthState).User;
+            _hideListPrice = _user is not null && AuthClaims.HidesListPrice(_user);
         }
 
         LineGrid.EnsureBlank(Lines, IsBlank, () => new SalesLineModel());

@@ -2002,6 +2002,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<bool>("HideCost")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("HideListPrice")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 

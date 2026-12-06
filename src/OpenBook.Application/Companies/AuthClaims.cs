@@ -29,6 +29,16 @@ public static class AuthClaims
         return user.HasClaim(c => c.Type == HideCost);
     }
 
+    /// <summary>On the principal of a user whose permission set hides items' own (list) prices (L22 S4), for pages.</summary>
+    public const string HideListPrice = "openbook:hide-list-price";
+
+    /// <summary>Whether items' own (list) prices are left out for this principal (L22 S4).</summary>
+    public static bool HidesListPrice(ClaimsPrincipal user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return user.HasClaim(c => c.Type == HideListPrice);
+    }
+
     /// <summary>On a principal signed in with a key limited to some areas; the areas are <see cref="Scope"/>s.</summary>
     public const string Scoped = "obk:scoped";
     public const string Scope = "obk:scope";
