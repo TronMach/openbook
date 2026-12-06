@@ -101,6 +101,9 @@ public sealed class CustomerAccess(ICompanyStore companies, IProjectStore projec
     /// <summary>Whether the person's permission set hides what items cost (L22 S5); false for the built-in roles and jobs.</summary>
     public async Task<bool> HideCostAsync(CancellationToken ct = default) => (await SetAsync(ct))?.HideCost == true;
 
+    /// <summary>Whether the person's permission set hides items' own (list) prices (L22 S4); false for the built-in roles and jobs.</summary>
+    public async Task<bool> HideListPriceAsync(CancellationToken ct = default) => (await SetAsync(ct))?.HideListPrice == true;
+
     /// <summary>How far below the customer's price the person may go without approval (L22 S6); null for no limit, the built-in roles and jobs.</summary>
     public async Task<decimal?> MaxDiscountPercentAsync(CancellationToken ct = default) => (await SetAsync(ct))?.MaxDiscountPercent;
 

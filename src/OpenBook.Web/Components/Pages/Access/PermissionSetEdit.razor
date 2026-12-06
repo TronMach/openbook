@@ -66,6 +66,11 @@
                 <p class="hint">@L["Their own customers are those whose responsible person (the customer's page, Projects and time → Responsible) is the person linked to their username (Projects → People → OpenBook user). Someone with no linked person sees no customers. Customers they add are theirs."]</p>
             </fieldset>
             <fieldset>
+                <legend>@L["Prices"]</legend>
+                <label><input type="checkbox" name="HideListPrice" value="true" checked="@HideListPrice" /> @L["Hide items' list prices"]</label>
+                <p class="hint">@L["Leaves out each item's own price on item pages, the item list, the product list report and the API, and in the line picker until a customer is chosen. Documents still start from the customer's price (their price list, then the item's price), so a customer without a price list sees the item's price on their documents."]</p>
+            </fieldset>
+            <fieldset>
                 <legend>@L["Costs"]</legend>
                 <label><input type="checkbox" name="HideCost" value="true" checked="@HideCost" /> @L["Hide what items cost"]</label>
                 <p class="hint">@L["Leaves out purchase, average and stock costs, stock value, margins and landed costs on item and inventory pages, reports and the API. Purchases show what was paid, so leave vendors and purchases out of the set too."]</p>
@@ -111,6 +116,10 @@
 
     private bool HideCost => HttpMethods.IsPost(HttpContext.Request.Method) ? PostedHideCost : _set?.HideCost ?? false;
 
+    [SupplyParameterFromForm(Name = "HideListPrice")] private bool PostedHideListPrice { get; set; }
+
+    private bool HideListPrice => HttpMethods.IsPost(HttpContext.Request.Method) ? PostedHideListPrice : _set?.HideListPrice ?? false;
+
     [SupplyParameterFromForm(Name = "MaxDiscountPercent")] private string? PostedMaxDiscount { get; set; }
 
     private string? MaxDiscountText => HttpMethods.IsPost(HttpContext.Request.Method)
@@ -142,9 +151,10 @@
         {
             var limit = OpenBook.Web.Endpoints.FormNumbers.Number(PostedMaxDiscount);
             var saved = _set is null
-                ? await Sets.CreateAsync(PostedName ?? string.Empty, PostedDescription, levels, customerScope: Scope, hideCost: PostedHideCost, maxDiscountPercent: limit)
+                ? await Sets.CreateAsync(PostedName ?? string.Empty, PostedDescription, levels, customerScope: Scope, hideCost: PostedHideCost, maxDiscountPercent: limit,
+                    hideListPrice: PostedHideListPrice)
                 : await Sets.UpdateAsync(_set.Id, PostedName ?? string.Empty, PostedDescription, levels, customerScope: Scope, hideCost: PostedHideCost,
-                    discountLimit: new DiscountLimit(limit));
+                    discountLimit: new DiscountLimit(limit), hideListPrice: PostedHideListPrice);
             Navigation.NavigateTo($"/settings/permission-sets/{saved.Id}?saved=true");
         }
         catch (DomainException ex)

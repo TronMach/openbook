@@ -114,11 +114,14 @@
             </div>
         </div>
         <div class="row">
-            <div class="field">
-                <label for="rate">@(_simple ? "What do you sell it for?" : "Price")</label>
-                <InputNumber id="rate" step="any" @bind-Value="Input.Rate" />
-                <span class="hint">Up to 4 decimal places; line totals round to the cent.</span>
-            </div>
+            @if (!_hideListPrice)
+            {
+                <div class="field">
+                    <label for="rate">@(_simple ? "What do you sell it for?" : "Price")</label>
+                    <InputNumber id="rate" step="any" @bind-Value="Input.Rate" />
+                    <span class="hint">Up to 4 decimal places; line totals round to the cent.</span>
+                </div>
+            }
             @if (!_simple)
             {
                 @IncomeField
@@ -210,7 +213,7 @@
     }
 </div>
 
-@if (_item is not null)
+@if (_item is not null && !_hideListPrice)
 {
     <div class="card">
         <div class="toolbar">
@@ -277,14 +280,17 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
         @if (_variants.Count > 0)
         {
             <table class="data">
-                <thead><tr><th>Variant</th><th>Options</th><th class="num">Price</th></tr></thead>
+                <thead><tr><th>Variant</th><th>Options</th>@if (!_hideListPrice) { <th class="num">Price</th> }</tr></thead>
                 <tbody>
                     @foreach (var v in _variants)
                     {
                         <tr>
                             <td><a href="/items/@v.Id">@v.Name</a>@(v.IsActive ? "" : " (inactive)")</td>
                             <td>@v.VariantOptions</td>
-                            <td class="num">@Labels.Price(v.Rate)</td>
+                            @if (!_hideListPrice)
+                            {
+                                <td class="num">@Labels.Price(v.Rate)</td>
+                            }
                         </tr>
                     }
                 </tbody>
@@ -653,10 +659,12 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
     private bool _hideCost;
+    private bool _hideListPrice;
 
     protected override async Task OnInitializedAsync()
     {
         _hideCost = await AuthState.HidesCostAsync();
+        _hideListPrice = await AuthState.HidesListPriceAsync();
         var opened = Id is { } version ? await Versions.GetAsync<Item>(version) : null;
         _simple = (await Views.CurrentAsync()).Mode == OpenBook.Domain.Companies.ViewMode.Simple;
         _sellShortAllowed = (await Companies.GetCompanyAsync(default))?.AllowSellingShort ?? false;

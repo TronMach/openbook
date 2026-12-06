@@ -30,6 +30,10 @@
                 var first = index++ == 0 && _query.Length > 0;
                 <li id="@($"{_listId}-{option.Id:N}")" role="option" class="search-option@(first ? " active" : "")" aria-selected="@(option.Id == Value ? "true" : "false")"
                     @onmousedown="() => PickAsync(option)" @onmousedown:preventDefault>
+                    @if (option.Price is not null)
+                    {
+                        <span class="search-price num">@option.Price</span>
+                    }
                     <span>@option.Label</span>
                     @if (option.Detail is not null)
                     {

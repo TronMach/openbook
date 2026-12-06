@@ -49,6 +49,13 @@ public sealed class PermissionSet
     public bool HideCost { get; private set; }
 
     /// <summary>
+    /// Leaves out items' own (list) prices: the item page, the item center, the line picker without a customer, the item
+    /// API and the product list's price column (L22 S4). Documents still price lines from the customer's price list, then
+    /// level and rules, then the item's price, so the price a customer pays shows on their documents. For any set.
+    /// </summary>
+    public bool HideListPrice { get; private set; }
+
+    /// <summary>
     /// How far, in percent, the person may price a line below the customer's own price (price list, then level, then the
     /// item's price) without approval, the document's discount included (L22 S6); null for no limit. A quote or sales order
     /// past it waits for approval, and an invoice or sales receipt past it is refused.
@@ -68,6 +75,8 @@ public sealed class PermissionSet
     }
 
     public void SetHideCost(bool hide) => HideCost = hide;
+
+    public void SetHideListPrice(bool hide) => HideListPrice = hide;
 
     /// <param name="percent">0 to 100 with at most two decimals; null for no limit.</param>
     public void SetMaxDiscount(decimal? percent)

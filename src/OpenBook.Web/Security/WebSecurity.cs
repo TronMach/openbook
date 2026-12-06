@@ -78,7 +78,8 @@ public static class WebSecurity
         Claim[] areas = user.Areas is { } levels
             ? [new Claim(PermissionSetClaim, "true"), .. levels.Select(l => new Claim(AreaClaim, $"{l.Key}:{l.Value}")),
                 .. user.CustomerScope == OpenBook.Domain.Companies.CustomerScope.Own ? [new Claim(AuthClaims.OwnCustomers, "true")] : Array.Empty<Claim>(),
-                .. user.HideCost ? [new Claim(AuthClaims.HideCost, "true")] : Array.Empty<Claim>()]
+                .. user.HideCost ? [new Claim(AuthClaims.HideCost, "true")] : Array.Empty<Claim>(),
+                .. user.HideListPrice ? [new Claim(AuthClaims.HideListPrice, "true")] : Array.Empty<Claim>()]
             : [];
         return
         [
