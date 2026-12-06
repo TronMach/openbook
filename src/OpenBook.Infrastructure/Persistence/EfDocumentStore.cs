@@ -28,6 +28,11 @@ internal sealed class EfDocumentStore(OpenBookDbContext db) : IDocumentStore
             .Where(d => d.Kind == DocumentKind.CustomerCheck && d.ResultId != null && resultIds.Contains(d.ResultId.Value))
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<CapturedDocument>> ListChecksByAccountAsync(string accountHash, CancellationToken ct) =>
+        (await db.CapturedDocuments.AsNoTracking()
+            .Where(d => d.Kind == DocumentKind.CustomerCheck && d.PayerAccountHash == accountHash)
+            .ToListAsync(ct)).OrderBy(d => d.CreatedAt).ThenBy(d => d.StackIndex).ToList();
+
     public Task<int> CountNewDocumentsAsync(CancellationToken ct) => db.CapturedDocuments.CountAsync(d => d.Status == CapturedDocumentStatus.New, ct);
 
     public async Task<IReadOnlyList<CapturedDocument>> ListDocumentsAsync(CancellationToken ct) =>

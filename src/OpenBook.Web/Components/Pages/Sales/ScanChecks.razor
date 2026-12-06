@@ -20,7 +20,10 @@
     </p>
     @if (!_settings.IsReady)
     {
-        <div class="alert notice" role="status">@L["Checks are read with Claude, which an admin switches on under Settings → Document reading. Until then the check is kept and you type its fields."]</div>
+        <div class="alert notice" role="status" id="read-here">
+            @L["Checks are read best with Claude, which an admin switches on under Settings → Document reading."]
+            @ReadHere
+        </div>
     }
 
     @if (Error is not null)
@@ -35,6 +38,7 @@
     {
         <div class="alert notice" role="status">@Notice</div>
     }
+    <OpenBook.Web.Components.Documents.CheckCopyLinks Ids="Copies" InSales="true" />
 
     <div class="card">
         <PostForm Action="/sales/payments/scan" enctype="multipart/form-data" data-enhance="false">
@@ -50,6 +54,7 @@
                     <input type="checkbox" name="claude" value="true" checked />
                     <span>@L["Read them with Claude (sent to Anthropic)"]</span>
                 </label>
+                <p class="hint">@L["Unticked, or when Claude can't read one, they're read on this computer instead."] @ReadHere</p>
             }
             <div class="actions"><button type="submit">@L["Upload and read"]</button></div>
         </PostForm>
@@ -123,6 +128,7 @@
     [SupplyParameterFromQuery] private string? Error { get; set; }
     [SupplyParameterFromQuery] private int? Uploaded { get; set; }
     [SupplyParameterFromQuery] private string? Notice { get; set; }
+    [SupplyParameterFromQuery(Name = "copy")] private Guid[]? Copies { get; set; }
     private IReadOnlyList<CheckStackSummary> _stacks = [];
 
     protected override async Task OnInitializedAsync()
@@ -137,6 +143,13 @@
         // Uploads of several checks (L21 K4) have their own review list.
         _stacks = await Stacks.RecentAsync();
     }
+
+    /// <summary>What reading on this computer does here (L21 K6).</summary>
+    private string ReadHere => !DocumentService.CanReadChecksHere
+        ? L["On this computer no OCR program is set up, so the checks are kept and you type their fields."]
+        : DocumentService.ReadsMicrHere
+            ? L["On this computer the printed parts and the numbers along the bottom are read, not the handwriting: you type each amount."]
+            : L["On this computer only the printed parts are read, not the handwriting or the numbers along the bottom: you type each amount, and the routing and account numbers if you want them."];
 
     private string? From(CapturedDocument d) => d.CustomerId is { } id && _names.TryGetValue(id, out var name) ? name : d.Party;
 }

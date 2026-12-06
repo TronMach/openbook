@@ -37,6 +37,7 @@ public sealed class DocumentConversionService(
     PaymentService payments,
     GiftService gifts,
     CustomerAccess access,
+    CheckCopies copies,
     AttachmentService attachments,
     IUnitOfWork unitOfWork,
     IClock clock,
@@ -233,6 +234,8 @@ public sealed class DocumentConversionService(
         // A turn from the start: the same check recorded twice at once is refused the second time, not paid twice.
         await using var turn = await unitOfWork.BeginTurnAsync(ct);
         var document = await OpenCheckAsync(id, ct);
+        // The same check (number, account and amount) already recorded or waiting before it is refused (L21 K6).
+        await copies.EnsureNotCopyAsync(document, command.Amount ?? command.Applications?.Sum(a => a.Amount) ?? 0m, ct);
         var chosen = document.CustomerId;
         var payment = await payments.ReceiveAsync(command, ct);
         await ConfirmPayerAsync(document, payment.CustomerId, ct);
@@ -251,6 +254,7 @@ public sealed class DocumentConversionService(
         ArgumentNullException.ThrowIfNull(command);
         await using var turn = await unitOfWork.BeginTurnAsync(ct);
         var document = await OpenCheckAsync(id, ct);
+        await copies.EnsureNotCopyAsync(document, command.Amount, ct);
         var chosen = document.CustomerId;
         var recorded = await gifts.RecordSplitAsync(command, parts ?? [], ct);
         await ConfirmPayerAsync(document, command.DonorId, ct);

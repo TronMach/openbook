@@ -88,6 +88,7 @@ public static class DependencyInjection
         services.AddScoped<OpenBook.Application.Documents.DocumentCaptureService>();
         services.AddScoped<OpenBook.Application.Documents.CheckMatchService>();
         services.AddScoped<OpenBook.Application.Documents.CheckStackService>();
+        services.AddScoped<OpenBook.Application.Documents.CheckCopies>();
         services.AddScoped<OpenBook.Application.Documents.DocumentConversionService>();
         services.AddScoped<RetainerService>();
         services.AddScoped<BillableExpenseService>();

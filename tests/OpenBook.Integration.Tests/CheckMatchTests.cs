@@ -59,12 +59,15 @@ public sealed class CheckMatchTests : IAsyncLifetime
     private Task<Invoice> NewInvoice(Customer customer, decimal amount, DateOnly? date = null) =>
         In<InvoiceService, Invoice>(s => s.CreateAsync(new CreateInvoiceCommand(customer.Id, date ?? Jan10, [new SalesLineDraft(_service.Id, "Work", 1m, amount)])));
 
+    // Each scan its own check number: the same number, account and amount would be a copy (L21 K6).
+    private static int _checkNumber = 1041;
+
     private static string Answer(string payer, decimal amount, string? memo = null, string? address = null, string account = Account) =>
         JsonSerializer.Serialize(new
         {
             payer,
             payer_address = address ?? "",
-            check_number = "1042",
+            check_number = (++_checkNumber).ToString(System.Globalization.CultureInfo.InvariantCulture),
             date = "2026-01-29",
             amount_figures = amount,
             amount_words = "",
@@ -77,7 +80,7 @@ public sealed class CheckMatchTests : IAsyncLifetime
     private async Task<CapturedDocument> ScanAsync(string payer, decimal amount, string? memo = null, string? address = null, string account = Account)
     {
         _db.Claude.CheckAnswer = Answer(payer, amount, memo, address, account);
-        return await In<DocumentCaptureService, CapturedDocument>(s => s.UploadAsync(DocumentKind.CustomerCheck, "check.jpg", new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]), true));
+        return await In<DocumentCaptureService, CapturedDocument>(s => s.UploadAsync(DocumentKind.CustomerCheck, "check.jpg", new MemoryStream(TestChecks.Photo()), true));
     }
 
     private Task<CheckSuggestion> SuggestAsync(CapturedDocument check) => In<CheckMatchService, CheckSuggestion>(async s => (await s.SuggestAsync(check.Id))!);
@@ -257,10 +260,10 @@ public sealed class CheckMatchTests : IAsyncLifetime
 
         // A check Pat scans from Ana's account, with her name on it, is left unmatched; one from Ben is matched to Ben.
         _db.Claude.CheckAnswer = Answer("Ana Lopez", 75m);
-        var scanned = await AsPat(sp => sp.GetRequiredService<DocumentCaptureService>().UploadAsync(DocumentKind.CustomerCheck, "check.jpg", new MemoryStream([1, 2, 3]), true));
+        var scanned = await AsPat(sp => sp.GetRequiredService<DocumentCaptureService>().UploadAsync(DocumentKind.CustomerCheck, "check.jpg", new MemoryStream(TestChecks.Photo()), true));
         Assert.Null(scanned.CustomerId);
         _db.Claude.CheckAnswer = Answer("Ben Ortiz", 75m, account: "444455556666");
-        var fromBen = await AsPat(sp => sp.GetRequiredService<DocumentCaptureService>().UploadAsync(DocumentKind.CustomerCheck, "check.jpg", new MemoryStream([1, 2, 3]), true));
+        var fromBen = await AsPat(sp => sp.GetRequiredService<DocumentCaptureService>().UploadAsync(DocumentKind.CustomerCheck, "check.jpg", new MemoryStream(TestChecks.Photo()), true));
         Assert.Equal(_ben.Id, fromBen.CustomerId);
 
         // Pat confirming Ben for Ana's account adds a link of Pat's own, and still never shows Ana.

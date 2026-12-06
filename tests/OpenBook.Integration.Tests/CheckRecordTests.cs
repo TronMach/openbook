@@ -28,7 +28,10 @@ public sealed class CheckRecordTests : IAsyncLifetime
 {
     private const string Routing = "021000021";
     private const string Account = "987654321012";
-    private static readonly byte[] Picture = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+    private static byte[] Picture => TestChecks.Photo();
+
+    /// <summary>The bytes of the last check uploaded.</summary>
+    private byte[] _picture = [];
 
     // The test clock's today is 2026-01-31.
     private static readonly DateOnly Today = new(2026, 1, 31);
@@ -75,7 +78,8 @@ public sealed class CheckRecordTests : IAsyncLifetime
             routing_number = $"⑆{Routing}⑆",
             account_number = $"{Account}⑈",
         });
-        return await In<DocumentCaptureService, CapturedDocument>(s => s.UploadAsync(DocumentKind.CustomerCheck, "check.jpg", new MemoryStream(Picture), true));
+        _picture = Picture;
+        return await In<DocumentCaptureService, CapturedDocument>(s => s.UploadAsync(DocumentKind.CustomerCheck, "check.jpg", new MemoryStream(_picture), true));
     }
 
     /// <summary>The payment the form fills in from the check and its suggestion: today, by check, into Undeposited Funds.</summary>
@@ -119,7 +123,7 @@ public sealed class CheckRecordTests : IAsyncLifetime
         Assert.Equal((CapturedDocumentStatus.Done, "payment", payment.Id), (done.Status, done.ResultType, done.ResultId));
         Assert.Equal(check.Id, (await In<DocumentCaptureService, CapturedDocument?>(s => s.CheckForAsync("payment", payment.Id)))?.Id);
         var file = Assert.Single(await In<AttachmentService, IReadOnlyList<OpenBook.Domain.Attachments.Attachment>>(s => s.ListAsync("payment", payment.Id)));
-        Assert.Equal(Picture, await In<AttachmentService, byte[]?>(s => s.GetContentAsync(file.Id)));
+        Assert.Equal(_picture, await In<AttachmentService, byte[]?>(s => s.GetContentAsync(file.Id)));
 
         // Ben's account is remembered for his next check; the check's audit says what it became.
         var link = Assert.Single(await _db.InDb(db => db.CheckPayerLinks.AsNoTracking().ToListAsync()));

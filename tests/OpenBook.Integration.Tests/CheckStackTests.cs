@@ -18,7 +18,7 @@ namespace OpenBook.Integration.Tests;
 /// </summary>
 public sealed class CheckStackTests : IAsyncLifetime
 {
-    private static readonly byte[] Photo = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+    private static byte[] Photo => TestChecks.Photo();
 
     private readonly LedgerDatabase _db = new();
     private Customer _ana = null!;
@@ -112,7 +112,8 @@ public sealed class CheckStackTests : IAsyncLifetime
     {
         ThreeOnAPage();
 
-        var upload = await UploadAsync(true, ("flatbed.jpg", Photo));
+        var photo = Photo;
+        var upload = await UploadAsync(true, ("flatbed.jpg", photo));
 
         Assert.Single(_db.Claude.Calls);
         Assert.Equal(["1001", "1002", "2001"], upload.Checks.Select(c => c.Number));
@@ -125,7 +126,7 @@ public sealed class CheckStackTests : IAsyncLifetime
         foreach (var check in upload.Checks)
         {
             var file = Assert.Single(await FilesOf(check));
-            Assert.Equal(Photo, await In<AttachmentService, byte[]?>(s => s.GetContentAsync(file.Id)));
+            Assert.Equal(photo, await In<AttachmentService, byte[]?>(s => s.GetContentAsync(file.Id)));
         }
     }
 
@@ -154,19 +155,31 @@ public sealed class CheckStackTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_same_stack_uploaded_again_shows_each_check_as_a_copy_of_its_own_earlier_one()
+    public async Task The_same_stack_uploaded_again_is_refused_until_its_checks_are_dismissed_and_then_shows_each_earlier_one()
     {
         ThreeOnAPage();
-        var first = await UploadAsync(true, ("flatbed.jpg", Photo));
+        var photo = Photo;
+        var first = await UploadAsync(true, ("flatbed.jpg", photo));
         // A stack's own checks share its file but aren't copies of each other.
         foreach (var check in first.Checks)
             Assert.False((await In<DocumentCaptureService, DocumentDuplicates>(s => s.DuplicatesAsync(check))).Any);
 
-        var again = await UploadAsync(true, ("flatbed.jpg", Photo));
+        // The same file again (L21 K6): refused, nothing made, the first check named; the API refuses it outright.
+        var again = await UploadAsync(true, ("flatbed.jpg", photo));
+        Assert.Empty(again.Checks);
+        Assert.Equal(first.Checks[0].Id, Assert.Single(again.Copies).First.Id);
+        Assert.Contains("uploaded before", Assert.Single(again.Refused), StringComparison.Ordinal);
+        Assert.Equal("check.duplicate_file", (await Assert.ThrowsAsync<DomainException>(() => In<DocumentCaptureService, CapturedDocument>(s =>
+            s.UploadAsync(DocumentKind.CustomerCheck, "flatbed.jpg", new MemoryStream(photo), true)))).Code);
 
+        // Once every check made from it is dismissed it may come again, each check showing its earlier self.
+        foreach (var check in first.Checks)
+            await In<DocumentCaptureService, CapturedDocument>(s => s.DismissAsync(check.Id));
+        var third = await UploadAsync(true, ("flatbed.jpg", photo));
+        Assert.Equal(3, third.Checks.Count);
         for (var i = 0; i < 3; i++)
         {
-            var duplicates = await In<DocumentCaptureService, DocumentDuplicates>(s => s.DuplicatesAsync(again.Checks[i]));
+            var duplicates = await In<DocumentCaptureService, DocumentDuplicates>(s => s.DuplicatesAsync(third.Checks[i]));
             Assert.Equal(first.Checks[i].Id, Assert.Single(duplicates.SameFile).Id);
         }
     }
@@ -192,7 +205,8 @@ public sealed class CheckStackTests : IAsyncLifetime
         Assert.Empty(_db.Claude.Calls);
         Assert.Equal([1, 2, 3], upload.Checks.Select(c => c.Page ?? 0));
         Assert.All(upload.Checks, c => Assert.Null(c.ReadBy));
-        Assert.All(upload.Checks, c => Assert.Contains("Checks are read with Claude", c.ReadNote, StringComparison.Ordinal));
+        // Read on this computer instead (L21 K6), which has nothing to read them with here.
+        Assert.All(upload.Checks, c => Assert.Contains("Fill in the fields from the check", c.ReadNote, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -297,7 +311,8 @@ public sealed class CheckStackTests : IAsyncLifetime
         var split = pages.Split("feeder.pdf", Pdf(3), 30);
         Assert.Equal(3, split.Count);
         Assert.All(split, p => { using var pdf = UglyToad.PdfPig.PdfDocument.Open(p); Assert.Equal(1, pdf.NumberOfPages); });
-        Assert.Same(Photo, Assert.Single(pages.Split("check.jpg", Photo, 30)));
+        var photo = Photo;
+        Assert.Same(photo, Assert.Single(pages.Split("check.jpg", photo, 30)));
         Assert.Single(pages.Split("broken.pdf", [1, 2, 3], 30));
 
         Assert.Null(pages.Picture(Pdf(1)));

@@ -104,6 +104,28 @@ public sealed class FuzzTests
                     found.Reading.AmountInFigures, found.Reading.AmountInWords, found.Reading.Memo, found.Reading.BankName, found.Reading.RoutingNumber, null, null));
             }
         }, Seeds.CheckPage),
+        new("micr-line", b =>
+        {
+            // The numbers along a check's bottom read on this server (L21 K6): only digits come out, in their limits.
+            if (OpenBook.Application.Documents.MicrLine.Parse(Text(b)) is { } micr
+                && (PayerAccounts.Routing(micr.Routing) != micr.Routing || (micr.Account is { } a && PayerAccounts.Account(a) != a)
+                    || (micr.CheckNumber is { } n && (n.Length > 10 || !n.All(char.IsAsciiDigit)))))
+                throw new InvalidOperationException($"MICR numbers out of bounds: {micr}");
+        }, Seeds.MicrLine),
+        new("check-text", b =>
+        {
+            // A check's printed text read on this server (L21 K6), the MICR line from the second half: what's read must store.
+            var text = Text(b);
+            var half = text.Length / 2;
+            if (OpenBook.Application.Documents.CheckTextReading.Page(text[..half], text[half..]) is { Checks: [var found, ..] })
+            {
+                var check = CapturedDocument.Create(DocumentKind.CustomerCheck, "check.jpg", DateTimeOffset.UnixEpoch, null);
+                check.ReadCheck(DocumentReadMethods.Ocr, null, new CheckFields(found.Reading.Payer, found.Reading.PayerAddress, found.Reading.Number, found.Reading.Date,
+                    found.Reading.AmountInFigures, found.Reading.AmountInWords, found.Reading.Memo, found.Reading.BankName, found.Reading.RoutingNumber, null, null));
+                if (check.Total is not null)
+                    throw new InvalidOperationException("an amount read on this server was taken");
+            }
+        }, Seeds.CheckText),
         new("simplefin", b => SimpleFin.Parse(Text(b), TimeZoneInfo.Utc), Seeds.SimpleFin),
         new("passkey", b =>
         {

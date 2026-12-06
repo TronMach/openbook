@@ -4,9 +4,11 @@ using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using OpenBook.Application.Companies;
 using OpenBook.Application.Documents;
 using OpenBook.Application.Nonprofit;
@@ -31,6 +33,9 @@ public sealed partial class CheckScanWebTests : IAsyncLifetime
     private WebApplicationFactory<Program> _app = null!;
     private Guid _customerId;
 
+    /// <summary>What Tesseract would read off a check on this server (L21 K6).</summary>
+    private readonly FakeCheckText _checkText = new();
+
     public async Task InitializeAsync()
     {
         Directory.CreateDirectory(_folder);
@@ -42,6 +47,7 @@ public sealed partial class CheckScanWebTests : IAsyncLifetime
             b.UseSetting("OpenBook:DataProtectionKeys", Path.Combine(_folder, "keys"));
             b.UseSetting("OpenBook:BackupDirectory", Path.Combine(_folder, "backups"));
             b.UseSetting("OpenBook:RateLimits:SignInPerMinute", "0");
+            b.ConfigureTestServices(s => s.Replace(ServiceDescriptor.Singleton<ICheckTextReader>(_checkText)));
         });
         _ = _app.Server;
         await In(sp => sp.GetRequiredService<CompanySetupService>().SetUpAsync(
@@ -85,10 +91,12 @@ public sealed partial class CheckScanWebTests : IAsyncLifetime
         return browser;
     }
 
-    private static async Task<HttpResponseMessage> UploadAsync(HttpClient browser, string page)
+    private static Task<HttpResponseMessage> UploadAsync(HttpClient browser, string page) => UploadAsync(browser, page, TestChecks.Photo());
+
+    private static async Task<HttpResponseMessage> UploadAsync(HttpClient browser, string page, byte[] photo)
     {
         var form = new MultipartFormDataContent { { new StringContent(TokenOf(page)), "__RequestVerificationToken" } };
-        var file = new ByteArrayContent([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]);
+        var file = new ByteArrayContent(photo);
         file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
         form.Add(file, "file", "check.jpg");
         return await browser.PostAsync("/sales/payments/scan", form);
@@ -102,7 +110,7 @@ public sealed partial class CheckScanWebTests : IAsyncLifetime
         Assert.Contains("href=\"/sales/payments/scan\"", home, StringComparison.Ordinal);
 
         var scan = await owner.GetStringAsync("/sales/payments/scan");
-        Assert.Contains("Checks are read with Claude", scan, StringComparison.Ordinal);
+        Assert.Contains("Checks are read best with Claude", scan, StringComparison.Ordinal);
         Assert.Contains("No checks waiting.", scan, StringComparison.Ordinal);
 
         var uploaded = await UploadAsync(owner, scan);
@@ -202,7 +210,7 @@ public sealed partial class CheckScanWebTests : IAsyncLifetime
     /// <summary>A check typed in as read (no reading here): Ana's, for the amount, with her account.</summary>
     private async Task<CapturedDocument> CheckAsync(decimal amount, string memo = "Thank you")
     {
-        var check = await In(sp => sp.GetRequiredService<DocumentCaptureService>().UploadAsync(DocumentKind.CustomerCheck, "check.jpg", new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]), false));
+        var check = await In(sp => sp.GetRequiredService<DocumentCaptureService>().UploadAsync(DocumentKind.CustomerCheck, "check.jpg", new MemoryStream(TestChecks.Photo()), false));
         return await In(sp => sp.GetRequiredService<DocumentCaptureService>().ReviewCheckAsync(check.Id, new CheckReviewCommand(
             new CheckReview("Ana Lopez", _customerId, "1042", new DateOnly(2026, 11, 28), amount, null, null, memo, "First Bank", "021000021"), Account)));
     }
@@ -473,5 +481,35 @@ public sealed partial class CheckScanWebTests : IAsyncLifetime
         var page = await owner.GetStringAsync(back);
         Assert.Contains("The gift is recorded.", page, StringComparison.Ordinal);
         Assert.Equal(75m, (await In(sp => sp.GetRequiredService<OpenBookDbContext>().CapturedDocuments.AsNoTracking().SingleAsync(d => d.Id == check.Id))).RecordedAmount);
+    }
+
+    [Fact]
+    public async Task A_check_read_on_this_computer_asks_for_the_amount_flags_the_routing_number_and_the_same_file_again_links_to_the_first()
+    {
+        _checkText.Printed = CheckSafeguardTests.Printed;
+        // One digit off a real routing number: its checksum fails.
+        _checkText.Micr = $"A021000022A {Account}C 1001";
+        var owner = await SignInAsync("owner");
+        var photo = TestChecks.Photo();
+
+        var scan = await owner.GetStringAsync("/sales/payments/scan");
+        Assert.Contains("id=\"read-here\"", scan, StringComparison.Ordinal);
+        var uploaded = await UploadAsync(owner, scan, photo);
+        Assert.Equal(HttpStatusCode.Redirect, uploaded.StatusCode);
+        var page = await owner.GetStringAsync(uploaded.Headers.Location!.OriginalString);
+        Assert.Contains("id=\"type-amount\"", page, StringComparison.Ordinal);
+        Assert.Contains("id=\"routing-checksum\"", page, StringComparison.Ordinal);
+        Assert.Contains("Read again on this computer", page, StringComparison.Ordinal);
+        Assert.DoesNotContain(Account, page, StringComparison.Ordinal);
+
+        // The same file again is refused, and Scan checks links to the first.
+        var again = await UploadAsync(owner, await owner.GetStringAsync("/sales/payments/scan"), photo);
+        var location = again.Headers.Location!.OriginalString;
+        Assert.StartsWith("/sales/payments/scan?", location, StringComparison.Ordinal);
+        Assert.Contains("copy=", location, StringComparison.Ordinal);
+        var refused = await owner.GetStringAsync(location);
+        Assert.Contains("id=\"check-copies\"", refused, StringComparison.Ordinal);
+        Assert.Contains("waiting to be recorded", refused, StringComparison.Ordinal);
+        Assert.Single(await In(sp => sp.GetRequiredService<DocumentCaptureService>().ListAsync()), d => d.Kind == DocumentKind.CustomerCheck);
     }
 }

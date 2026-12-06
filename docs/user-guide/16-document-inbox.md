@@ -56,13 +56,33 @@ Documents waiting to be checked and receipts waiting to be recorded are listed o
 
 ## Checks from customers
 
-Upload a scan or photo of each check a customer or donor sent you under **Sales → Scan checks** (also on the **Receive payment** page), or in the document inbox as **Check from a customer**. Checks are read with Claude, so an administrator has to switch on reading with Claude first; until then the check is kept and you type its details. A pile of checks can go in one upload: see [A stack of checks](#a-stack-of-checks).
+Upload a scan or photo of each check a customer or donor sent you under **Sales → Scan checks** (also on the **Receive payment** page), or in the document inbox as **Check from a customer**. Checks are read best with Claude, which an administrator switches on first. Without it, or when you untick **Read them with Claude**, or when Claude can't read one, the check is read on this computer instead: see [Reading checks on this computer](#reading-checks-on-this-computer). A pile of checks can go in one upload: see [A stack of checks](#a-stack-of-checks).
 
 OpenBook reads the **payer** as printed in the corner and their **address**, the **check number**, the **date**, the **amount** in figures and in words, the **memo** line, the **bank** and the numbers along the bottom (the routing number and the payer's account number). OpenBook then works out who sent it and what it pays (see [Who sent it and what it pays](#who-sent-it-and-what-it-pays)).
 
 - The **amount in words** is checked against the **amount in figures**. If they don't agree, the page says so and the amount is left blank: type it from the check. If only one of them could be read, it's kept with a note to check it.
 - Only the **routing number** and the **last four digits of the payer's account number** are kept. The whole account number is never stored, shown, or sent anywhere: OpenBook keeps a scrambled fingerprint of it, which it can only use to recognise the same account on a later check. If the account was misread, type the whole number under **Payer's account number** and **Save**; again only the last four digits are kept.
 - The **picture of the check stays attached as the record of it**, as it was uploaded, account number and all. Anyone who can open the document inbox can see it, so keep that in mind when deciding who can.
+- The **routing number** is checked against its last digit, which every real routing number's other digits decide. When it doesn't fit, the page says it was probably misread: compare it with the bottom of the check. It's only a warning; you can still save and record the check.
+
+### Reading checks on this computer
+
+When Claude doesn't read a check, OpenBook reads it on this computer, sending nothing anywhere. It reads less, and less surely:
+
+- **Only the printed parts** are read: the payer and address, the check number, the date, the memo line, the bank and, when the check is printed rather than handwritten, the amount. A scan or photo needs an OCR program (Tesseract) set up by whoever runs OpenBook; without one nothing is read and you type the check's details.
+- **The amount is never taken from it.** Handwriting is often misread, so the page asks you to **type the amount** from the check (it says what it seemed to be, to help). The **Receive payment** form asks for it too.
+- **The numbers along the bottom** are printed in a special magnetic-ink font that needs its own trained data, which OpenBook doesn't come with. Unless whoever runs OpenBook has added it, the routing and account numbers are left blank: type them from the check if you want OpenBook to recognise the payer's account next time (only the last four digits are kept, as above).
+- **One check a page.** Only Claude tells apart several checks on one flatbed page; such a page read on this computer is taken as one check, so scan them one to a page or read them with Claude.
+
+**Read again on this computer** on the check's page reads it this way again (it replaces the details, including anything you corrected).
+
+### Copies of a check
+
+OpenBook refuses to take the same check twice:
+
+- **The same file** uploaded again is refused, with a link to the check it made the first time (unless every check from it was dismissed). The same file twice in one upload is left out the second time.
+- **The same check** scanned again (a second scan, a photo from a phone, another page of the same pile): when its check number, the account it's drawn on and its amount are the same as a check already waiting or recorded, the new one is kept but **set aside** (dismissed), with a link to the first. A check read on this computer has no amount until you type it, so it's caught then: the check's page lists the first, and recording it is refused.
+- A copy put back in the inbox still can't be recorded while the first is waiting or recorded: record the first, or dismiss it. If the first one's payment (or gift) was voided, the check can be recorded again.
 
 ### Who sent it and what it pays
 
@@ -98,7 +118,7 @@ Choose up to 10 files at once. Each can be a photo, a scan of one check, a PDF f
 
 Uploading from **Sales → Scan checks** then opens the upload's own list: every check in the order it came, who it's from, the amount read and whether it's recorded. Totals at the top show how many checks were read and for how much, how many are recorded and for how much, and what's still to record; when a check was recorded for another amount than it was read as, the list says so. **Next to check** opens the next check's **Receive payment** form (or gift form) filled in; once it's saved you're back on the list for the next one. On a check's own page, **Next to check** goes to the next check of the same upload, and **The upload** opens the list. **Recent uploads** on **Sales → Scan checks** lists the latest uploads of several checks.
 
-Uploading the same file again shows each of its checks as a possible copy of the same check before (the same page and place on it), not of the others in the file. When reading with Claude isn't switched on, each page of a PDF becomes a check to type.
+Uploading the same file again is refused (see [Copies of a check](#copies-of-a-check)); once every check from it is dismissed it can come again, and its checks then show as possible copies of the same check before (the same page and place on it), not of the others in the file. When reading with Claude isn't switched on, each page of a PDF is read on this computer as one check.
 
 ### Recording it
 

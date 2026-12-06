@@ -132,4 +132,55 @@ public class CheckTests
         Assert.False(DocumentKinds.IsFromVendor(DocumentKind.CustomerCheck));
         Assert.False(DocumentKinds.HasLines(DocumentKind.CustomerCheck));
     }
+
+    [Theory]
+    [InlineData("021000021", true)]   // JPMorgan Chase, New York
+    [InlineData("011000015", true)]   // the Federal Reserve Bank of Boston
+    [InlineData("021000022", false)]  // one digit off
+    [InlineData("000000000", false)]  // sums to zero, but isn't one
+    [InlineData("02100002", false)]
+    [InlineData("02100002a", false)]
+    [InlineData(null, false)]
+    public void The_routing_number_checksum_is_ABA_3_7_1(string? routing, bool ok) =>
+        Assert.Equal(ok, PayerAccounts.RoutingChecksumOk(routing));
+
+    [Theory]
+    [InlineData("1001", "1001")]
+    [InlineData("001001", "1001")]
+    [InlineData(" No. 1001 ", "1001")]
+    [InlineData("0000", "0")]
+    [InlineData("abc", "ABC")]
+    [InlineData("  ", null)]
+    [InlineData(null, null)]
+    public void Check_numbers_compare_by_their_digits_without_leading_zeros(string? number, string? key) =>
+        Assert.Equal(key, PayerAccounts.NumberKey(number));
+
+    [Fact]
+    public void A_check_read_on_this_computer_never_takes_its_amount_and_says_what_it_looked_like()
+    {
+        foreach (var method in new[] { DocumentReadMethods.Ocr, DocumentReadMethods.Text })
+        {
+            var check = CapturedDocument.Create(DocumentKind.CustomerCheck, "check.jpg", Now, "owner");
+            check.ReadCheck(method, "Read on this computer.", new CheckFields("Ana Lopez", null, "1042", null, 40m, "Forty and 00/100", null, null, null, null, null));
+            Assert.Equal(((decimal?)null, (decimal?)40m), (check.Total, check.AmountInFigures));
+            Assert.Contains("looked like 40.00", check.ReadNote, StringComparison.Ordinal);
+            Assert.EndsWith("Read on this computer.", check.ReadNote, StringComparison.Ordinal);
+            Assert.True(CapturedDocument.AmountTypedAfter(check.ReadBy));
+        }
+
+        Assert.False(CapturedDocument.AmountTypedAfter(DocumentReadMethods.Claude));
+        Assert.False(CapturedDocument.AmountTypedAfter(null));
+    }
+
+    [Fact]
+    public void A_copy_is_set_aside_with_its_reason_first()
+    {
+        var check = CapturedDocument.Create(DocumentKind.CustomerCheck, "check.jpg", Now, "owner");
+        check.ReadCheck(DocumentReadMethods.Claude, "Check the date.", CheckFields.Empty);
+        check.SetAsideAsCopy(Now, "Already scanned.");
+        Assert.Equal((CapturedDocumentStatus.Dismissed, "Already scanned. Check the date."), (check.Status, check.ReadNote));
+        Assert.Throws<DomainException>(() => check.SetAsideAsCopy(Now, "Again."));
+        check.Restore();
+        Assert.Equal(CapturedDocumentStatus.New, check.Status);
+    }
 }

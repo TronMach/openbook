@@ -13,7 +13,7 @@ What exists to build on: the document inbox (`CapturedDocument`, `DocumentCaptur
 | K3 | Record as a customer payment (and a gift for nonprofits) (**done** 2026-12-05, `purchases.md` Document inbox, `sales.md` Scanned checks, `nonprofit.md`) | M | K2 |
 | K4 | A stack of checks: many per upload, many per page, front and back (**done** 2026-12-05, `purchases.md` Document inbox, `sales.md` Scanned checks) | M–L | K1 |
 | K5 | Deposit the scanned checks, with a deposit slip (**done** 2026-12-05, `banking.md` Depositing scanned checks) | S–M | K3 |
-| K6 | Reading on this computer (backup), duplicates and safeguards | M | K1 |
+| K6 | Reading on this computer (backup), duplicates and safeguards (**done** 2026-12-05, `purchases.md` Document inbox, `sales.md` Scanned checks) | M | K1 |
 | K7 | Phones: photograph checks from the capture page | S | K3 |
 
 Total: about 15–25 M tokens. K4 and K6 can go alongside K2–K3 (different files).
@@ -61,6 +61,8 @@ Built as planned; the rules are in `banking.md` (Depositing scanned checks). Dec
 - Not remote deposit capture: OpenBook doesn't send images to a bank (each bank's RDC is its own product and contract). The guide says to deposit with the bank as usual.
 
 ## K6 Backup reading, duplicates and safeguards (M)
+
+Built as planned; the rules are in `purchases.md` (Document inbox: Reading checks on this server, Copies of a check, Routing checksum) and `sales.md` (Scanned checks). Decisions: the setting is `OpenBook:Ocr:MicrTrainedData`, the path of the `.traineddata` file (its folder is Tesseract's `--tessdata-dir`, its name the language), and MICR symbols are taken as the Unicode characters or the letters A–D, since models differ; a reading on this server never fills in the amount, even from a PDF's own text, and keeps what it saw in `AmountInFigures` for the page to show; a page is one check on this server (a cropped check isn't read here again); a back is told by its endorsement words; the same file is refused unless every check from it was dismissed (so a dismissed mistake can be uploaded again), and twice in one upload too; the same check found on upload is kept but set aside (dismissed, `SetAsideAsCopy`) rather than not made, so a misreading is never lost and the stack shows it; a copy is refused on recording when the first is recorded, or waiting and uploaded first, and not when the first's payment or gift was voided; no migration (copies are worked out when needed, the reason kept in the note). Left for later: the gift form shows no copy warning before saving (the save still refuses); the accessibility crawl still has no check pages.
 
 - On this computer: Tesseract for the printed parts. The MICR line uses the E-13B font, which Tesseract reads badly without its own trained data; ship no model, read MICR only if `micr_e13b` traineddata is configured, otherwise leave routing and account blank. Handwritten amounts are often wrong: the page warns, and the amount must be typed (as trucking scans ask for the net paid).
 - Duplicates: the same file (hash), or the same check number + account hash + amount already recorded or waiting, refuse with a link to the first. Catches a check scanned twice and a mobile-deposited check recorded again.

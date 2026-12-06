@@ -80,6 +80,9 @@ public sealed class LedgerDatabase(bool setUpCompany = true) : IAsyncLifetime
     /// <summary>Stands in for the OCR program behind the real reader of statements' pages.</summary>
     public FakeStatementPages Statement { get; } = new();
 
+    /// <summary>What Tesseract would read off a check (L21 K6); nothing until a test says.</summary>
+    public FakeCheckText CheckText { get; } = new();
+
     /// <summary>Stands in for Google Fonts behind the real client.</summary>
     public FakeGoogleFonts GoogleFonts { get; } = new();
     public string ConnectionString => _connectionString;
@@ -105,7 +108,7 @@ public sealed class LedgerDatabase(bool setUpCompany = true) : IAsyncLifetime
             provider = DatabaseProvider.Sqlite;
         }
 
-        Services = BuildServices(connectionString, provider, Clock, Mail, Webhooks, Bridge, BackupDirectory, Stripe, ChannelApis, Claude, GoogleFonts, Plaid, PayPal, Square, Twilio, Mailbox, Statement);
+        Services = BuildServices(connectionString, provider, Clock, Mail, Webhooks, Bridge, BackupDirectory, Stripe, ChannelApis, Claude, GoogleFonts, Plaid, PayPal, Square, Twilio, Mailbox, Statement, CheckText);
         if (setUpCompany)
             Owner = await InDb(db => db.Users.SingleAsync(u => u.Username == OwnerUsername));
     }
@@ -178,7 +181,7 @@ public sealed class LedgerDatabase(bool setUpCompany = true) : IAsyncLifetime
         string connectionString, DatabaseProvider provider, FixedClock clock, RecordingEmailSender mail, RecordingWebhookSender webhooks,
         FakeSimpleFinBridge bridge, string backupDirectory, FakeStripe? stripe = null, FakeChannelApis? channels = null, FakeClaude? claude = null,
         FakeGoogleFonts? googleFonts = null, FakePlaid? plaid = null, FakePayPal? payPal = null, FakeSquare? square = null, FakeTwilio? twilio = null,
-        FakeMailbox? mailbox = null, FakeStatementPages? statement = null) =>
+        FakeMailbox? mailbox = null, FakeStatementPages? statement = null, FakeCheckText? checkText = null) =>
         new ServiceCollection()
             .AddOpenBookApplication()
             .AddOpenBookInfrastructure(connectionString, backupDirectory, provider: provider)
@@ -193,6 +196,7 @@ public sealed class LedgerDatabase(bool setUpCompany = true) : IAsyncLifetime
             .Replace(ServiceDescriptor.Singleton<OpenBook.Application.Documents.IClaudeDocumentReader>(claude ?? new FakeClaude()))
             .Replace(ServiceDescriptor.Singleton<OpenBook.Application.Settlements.IClaudeSettlementReader>(claude ?? new FakeClaude()))
             .Replace(ServiceDescriptor.Singleton<OpenBook.Application.Settlements.IStatementPages>(statement ?? new FakeStatementPages()))
+            .Replace(ServiceDescriptor.Singleton<OpenBook.Application.Documents.ICheckTextReader>(checkText ?? new FakeCheckText()))
             .Replace(ServiceDescriptor.Singleton<OpenBook.Application.Forms.IGoogleFonts>(new OpenBook.Infrastructure.Forms.GoogleFontsClient(googleFonts ?? new FakeGoogleFonts())))
             .Replace(ServiceDescriptor.Singleton(new OpenBook.Infrastructure.Banking.PlaidTransport(plaid ?? new FakePlaid())))
             .Replace(ServiceDescriptor.Singleton(new OpenBook.Infrastructure.Payments.PayPalGateway(payPal ?? new FakePayPal())))

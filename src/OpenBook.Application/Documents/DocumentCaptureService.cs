@@ -15,11 +15,14 @@ namespace OpenBook.Application.Documents;
 /// <summary>Earlier uploads of the same file, and bills that may already stand for a vendor's invoice.</summary>
 /// <param name="NumberedBill">The vendor's bill with the document's number, already entered.</param>
 /// <param name="SimilarBills">The vendor's bills for the same total within two weeks of the document's date.</param>
+/// <param name="SameCheck">For a scanned check: the same check (number, account and amount) scanned before, waiting or recorded (L21 K6).</param>
 public sealed record DocumentDuplicates(
     IReadOnlyList<CapturedDocument> SameFile, IReadOnlyList<Domain.Purchases.ReceiptCapture> SameFileReceipts, Domain.Purchases.Bill? NumberedBill,
-    IReadOnlyList<Domain.Purchases.Bill> SimilarBills)
+    IReadOnlyList<Domain.Purchases.Bill> SimilarBills, IReadOnlyList<CapturedDocument>? SameCheck = null)
 {
-    public bool Any => SameFile.Count > 0 || SameFileReceipts.Count > 0 || NumberedBill is not null || SimilarBills.Count > 0;
+    public IReadOnlyList<CapturedDocument> SameCheck { get; } = SameCheck ?? [];
+
+    public bool Any => SameFile.Count > 0 || SameFileReceipts.Count > 0 || NumberedBill is not null || SimilarBills.Count > 0 || this.SameCheck.Count > 0;
 }
 
 public interface IDocumentStore
@@ -43,6 +46,9 @@ public interface IDocumentStore
 
     /// <summary>The checks of one upload (L21 K4), in its order; read only.</summary>
     Task<IReadOnlyList<CapturedDocument>> ListStackAsync(Guid stackId, CancellationToken ct);
+
+    /// <summary>The scanned checks drawn on one payer account (by its keyed hash, L21 K6), oldest first; read only.</summary>
+    Task<IReadOnlyList<CapturedDocument>> ListChecksByAccountAsync(string accountHash, CancellationToken ct);
 
     /// <summary>Tracked; null until the settings are first saved.</summary>
     Task<DocumentReadingSettings?> GetReadingSettingsAsync(CancellationToken ct);
@@ -131,7 +137,19 @@ public sealed record DocumentReadingSettingsCommand(bool UseClaude, string? Mode
 /// <param name="SetAside">Pages read as a check's back with no front before it: kept, dismissed.</param>
 /// <param name="Notes">What else people should know: blank pages left out, backs set aside.</param>
 /// <param name="Refused">Files refused, each "name: why".</param>
-public sealed record CheckStackUpload(Guid StackId, IReadOnlyList<CapturedDocument> Checks, IReadOnlyList<CapturedDocument> SetAside, IReadOnlyList<string> Notes, IReadOnlyList<string> Refused);
+/// <param name="Copies">Files and checks refused as copies of one scanned before (L21 K6), each with the first: a file uploaded before isn't kept; a check already scanned is kept but set aside (dismissed).</param>
+public sealed record CheckStackUpload(
+    Guid StackId, IReadOnlyList<CapturedDocument> Checks, IReadOnlyList<CapturedDocument> SetAside, IReadOnlyList<string> Notes, IReadOnlyList<string> Refused,
+    IReadOnlyList<CheckCopy>? Copies = null)
+{
+    public IReadOnlyList<CheckCopy> Copies { get; } = Copies ?? [];
+}
+
+/// <summary>A file or check of an upload refused as a copy (L21 K6).</summary>
+/// <param name="Where">The file, or the file and page.</param>
+/// <param name="SetAside">The check kept and set aside, when it's a check rather than a whole file.</param>
+/// <param name="First">The first copy, to link to.</param>
+public sealed record CheckCopy(string Where, CapturedDocument? SetAside, CapturedDocument First);
 
 /// <summary>
 /// The document inbox: upload a vendor invoice, customer purchase order, packing slip or quote (PDF, scan or photo), have it
@@ -156,6 +174,8 @@ public sealed class DocumentCaptureService(
     IReceiptTextExtractor extractor,
     IClaudeDocumentReader claude,
     ICheckPages checkPages,
+    ICheckTextReader checkText,
+    CheckCopies copies,
     ISecretProtector secrets,
     IClock clock,
     ICurrentUser user)
@@ -213,6 +233,12 @@ public sealed class DocumentCaptureService(
 
     public bool CanReadImages => extractor.CanReadImages;
 
+    /// <summary>Whether scans and photos of checks can be read on this server (L21 K6: Tesseract is set up).</summary>
+    public bool CanReadChecksHere => checkText.CanReadPictures;
+
+    /// <summary>Whether the MICR line is read on this server (trained data for E-13B is configured); otherwise the routing and account numbers stay blank.</summary>
+    public bool ReadsMicrHere => checkText.ReadsMicr;
+
     public async Task<DocumentReadingSettings> GetSettingsAsync(CancellationToken ct = default) =>
         await store.GetReadingSettingsAsync(ct) ?? DocumentReadingSettings.Create();
 
@@ -250,8 +276,9 @@ public sealed class DocumentCaptureService(
         {
             // A file of checks may hold several (L21 K4): the first is the answer, and the others are in its upload.
             var upload = await UploadChecksAsync([(fileName, content)], useClaude, throwRefusals: true, ct);
+            // A copy of a check scanned before is answered set aside (L21 K6), with the reason in its note.
             return upload.Checks.Count > 0 ? upload.Checks[0] : upload.SetAside.Count > 0 ? upload.SetAside[0]
-                : throw new DomainException("check.nothing_found", "No check was found in the file: its pages are blank.");
+                : upload.Copies.FirstOrDefault(c => c.SetAside is not null)?.SetAside ?? throw new DomainException("check.nothing_found", "No check was found in the file: its pages are blank.");
         }
 
         using var buffer = await BufferAsync(fileName, content, ct);
@@ -327,6 +354,8 @@ public sealed class DocumentCaptureService(
         var stackId = Guid.CreateVersion7();
         var refused = new List<string>();
         var notes = new List<string>();
+        var copied = new List<CheckCopy>();
+        var hashes = new HashSet<string>(StringComparer.Ordinal);
 
         // Each file checked, hashed and taken apart into its pages.
         var pages = new List<StackPage>();
@@ -336,6 +365,25 @@ public sealed class DocumentCaptureService(
             {
                 using var buffer = await BufferAsync(fileName, content, ct);
                 var hash = Sha256(buffer);
+                if (!hashes.Add(hash))
+                {
+                    if (throwRefusals)
+                        throw new DomainException("check.duplicate_file", "The same file is in the upload twice.");
+                    refused.Add($"{fileName}: the same file is in this upload already, so it was left out.");
+                    continue;
+                }
+
+                // The same file scanned before is refused (L21 K6), unless every check made from it was dismissed.
+                if ((await store.ListDocumentsByFileHashAsync(hash, ct)).FirstOrDefault(d => d.Kind == DocumentKind.CustomerCheck && d.Status != CapturedDocumentStatus.Dismissed) is { } first)
+                {
+                    var why = $"This file was uploaded before, on {first.CreatedAt.InCompanyTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture)}, so it wasn't uploaded again.";
+                    if (throwRefusals)
+                        throw new DomainException("check.duplicate_file", $"{why} The first check from it is document {first.Id}.");
+                    refused.Add($"{fileName}: {why}");
+                    copied.Add(new CheckCopy(fileName, null, first));
+                    continue;
+                }
+
                 var split = checkPages.Split(fileName, buffer.ToArray(), MaxStackPages);
                 for (var i = 0; i < split.Count; i++)
                     pages.Add(split.Count == 1 ? new StackPage(fileName, fileName, hash, null, split[i]) : new StackPage(fileName, PageName(fileName, i + 1), hash, i + 1, split[i]));
@@ -398,17 +446,28 @@ public sealed class DocumentCaptureService(
                     for (var j = 0; j < found.Count; j++)
                     {
                         var check = found[j];
-                        before.Add(await MakeCheckAsync(stackId, ++index, page, several ? j + 1 : null, several ? check.Crop : null, check.Reading, method, note, ct));
+                        var made = await MakeCheckAsync(stackId, ++index, page, several ? j + 1 : null, several ? check.Crop : null, check.Reading, method, note, ct);
+                        before.Add(made);
+                        // The same check scanned before, here or in an earlier upload (L21 K6): kept, but set aside so it isn't recorded twice.
+                        if (await copies.OfAsync(made, ct: ct) is [var first, ..])
+                        {
+                            await SetAsideAsCopyAsync(made, first, ct);
+                            copied.Add(new CheckCopy(several ? $"{page.Where}, check {j + 1}" : page.Where, made, first));
+                            notes.Add($"{(several ? $"{page.Where}, check {j + 1}" : page.Where)}: {CheckCopies.Why(first)} It was set aside.");
+                        }
+                        else
+                        {
+                            checks.Add(made);
+                        }
                     }
 
-                    checks.AddRange(before);
                     break;
             }
         }
 
         if (blank.Count > 0)
             notes.Insert(0, blank.Count == 1 ? $"A blank page was left out ({blank[0]})." : $"{blank.Count} blank pages were left out ({string.Join("; ", blank)}).");
-        return new CheckStackUpload(stackId, checks, setAside, notes, refused);
+        return new CheckStackUpload(stackId, checks, setAside, notes, refused, copied);
     }
 
     /// <summary>A page of a file on its own: "checks.pdf" page 3 is "checks-page-3.pdf" (a long name cut to leave room).</summary>
@@ -424,23 +483,20 @@ public sealed class DocumentCaptureService(
         var results = new (CheckPageReading?, string?, string?)[pages.Count];
         var settings = await GetSettingsAsync(ct);
         string? key = null, off = null;
-        if (!useClaude || !settings.IsReady)
-            off = "Checks are read with Claude, which isn't switched on" + (settings.IsReady ? " for this upload" : "") + ". Fill in the fields from the check.";
-        else if ((key = secrets.Unprotect(settings.ProtectedApiKey!)) is null)
-            off = "The Anthropic API key can't be read on this server; enter it again in Settings. Fill in the fields from the check.";
-        if (key is null)
-        {
-            Array.Fill(results, (null, null, off));
-            return results;
-        }
+        if (!settings.IsReady)
+            off = "Reading checks with Claude isn't switched on.";
+        else if (useClaude && (key = secrets.Unprotect(settings.ProtectedApiKey!)) is null)
+            off = "The Anthropic API key can't be read on this server; enter it again in Settings.";
 
+        // Claude when it's on and wanted; otherwise, or when it fails, on this computer (L21 K6).
         using var gate = new SemaphoreSlim(ReadingsAtOnce);
         await Task.WhenAll(pages.Select(async (page, i) =>
         {
             await gate.WaitAsync(ct);
             try
             {
-                results[i] = await ReadPageAsync(key, settings.Model, page.Name, page.Content, ct);
+                var (reading, method, note) = key is null ? (null, null, off) : await ReadPageAsync(key, settings.Model, page.Name, page.Content, ct);
+                results[i] = reading is null ? await ReadHereAsync(page.Name, page.Content, note, ct) : (reading, method, note);
             }
             finally
             {
@@ -453,15 +509,36 @@ public sealed class DocumentCaptureService(
     private async Task<(CheckPageReading?, string?, string?)> ReadPageAsync(string key, string model, string name, byte[] content, CancellationToken ct)
     {
         if (!claude.CanRead(name))
-            return (null, null, "Claude doesn't read this kind of file. Fill in the fields from the check, or upload a PDF or a photo.");
+            return (null, null, "Claude doesn't read this kind of file (upload a PDF or a photo).");
         try
         {
             return (await claude.ReadCheckPageAsync(key, model, name, content, ct), DocumentReadMethods.Claude, null);
         }
         catch (DocumentReadException ex)
         {
-            return (null, null, $"Claude couldn't read it ({ex.Message}). Fill in the fields from the check.");
+            return (null, null, $"Claude couldn't read it ({ex.Message}).");
         }
+    }
+
+    /// <summary>
+    /// A page of a check read on this computer (L21 K6): its printed parts through Tesseract (or a PDF's own text), the MICR
+    /// line only when trained data for it is set up. One check a page (only Claude tells several apart). The amount is
+    /// never taken from it (<see cref="CapturedDocument.AmountTypedAfter"/>).
+    /// </summary>
+    /// <param name="why">Why it wasn't read with Claude, if it was meant to be.</param>
+    private async Task<(CheckPageReading?, string?, string?)> ReadHereAsync(string name, byte[] content, string? why, CancellationToken ct)
+    {
+        static string Join(params string?[] parts) => string.Join(" ", parts.Where(p => !string.IsNullOrEmpty(p)));
+        var text = await checkText.ReadAsync(name, content, ct);
+        var page = text is null ? null : CheckTextReading.Page(text.Printed, text.Micr);
+        if (page is null)
+            return (null, null, Join(why, checkText.CanReadPictures
+                ? "Nothing could be read from it on this computer."
+                : "No OCR program is set up to read scans and photos on this computer.", "Fill in the fields from the check."));
+        var micr = page.Side != CheckSide.Front ? null
+            : !checkText.ReadsMicr ? "The routing and account numbers aren't read on this computer (no trained data for the MICR font is set up): type them from the bottom of the check to have the payer's account remembered."
+            : page.Checks[0].Reading.RoutingNumber is null ? "The numbers along the bottom of the check couldn't be read: type them from the check." : null;
+        return (page, text!.Method, Join(why, micr));
     }
 
     /// <summary>One check of a stack: saved with its page attached and its place in the upload, then its reading stored and matched.</summary>
@@ -494,6 +571,15 @@ public sealed class DocumentCaptureService(
         await store.SaveChangesAsync(ct);
     }
 
+    /// <summary>A check that is a copy of one scanned before, set aside (dismissed) with a note saying which (L21 K6).</summary>
+    private async Task SetAsideAsCopyAsync(CapturedDocument check, CapturedDocument first, CancellationToken ct)
+    {
+        var before = Snapshot(check);
+        check.SetAsideAsCopy(clock.UtcNow, $"{CheckCopies.Why(first)} It was set aside when uploaded; put it back only if it's another check.");
+        store.Add(Audit(AuditAction.Updated, check, before));
+        await store.SaveChangesAsync(ct);
+    }
+
     /// <summary>
     /// What may make a document a duplicate: the same file uploaded before (to the inbox or as a receipt), and, for a
     /// vendor's invoice, a bill already entered with its number or for its total close to its date.
@@ -521,7 +607,9 @@ public sealed class DocumentCaptureService(
                 similar = bills.Where(b => b.Id != numbered?.Id && b.Total == total && Math.Abs(b.Date.DayNumber - date.DayNumber) <= Purchases.BillService.DuplicateDays).ToList();
         }
 
-        return new DocumentDuplicates(files, receipts, numbered, similar);
+        // The same check scanned before (number, account and amount, L21 K6), waiting or recorded.
+        var sameCheck = document.Kind == DocumentKind.CustomerCheck ? await copies.OfAsync(document, ct: ct) : [];
+        return new DocumentDuplicates(files, receipts, numbered, similar, sameCheck);
     }
 
     /// <summary>
@@ -545,9 +633,9 @@ public sealed class DocumentCaptureService(
             throw new DomainException("document.done", "This document has already been dealt with.");
         if (useClaude && !(await GetSettingsAsync(ct)).IsReady)
             throw new DomainException("document_reading.claude_off", "Reading with Claude isn't switched on.");
-        // Reading a check on this server finds nothing yet (K6), and would only wipe what was read.
-        if (!useClaude && document.Kind == DocumentKind.CustomerCheck)
-            throw new DomainException("document_reading.check_needs_claude", "Checks are read with Claude.");
+        // On this computer a page is read as one check (L21 K6): only Claude tells apart several on a page.
+        if (!useClaude && document.Kind == DocumentKind.CustomerCheck && document.Crop is not null)
+            throw new DomainException("check.page_has_several", "This check shares its page with other checks, which only Claude tells apart. Fill in its fields from the check.");
         var before = Snapshot(document);
         await ReadAsync(document, useClaude, ct);
         store.Add(Audit(AuditAction.Updated, document, before));
@@ -828,8 +916,9 @@ public sealed class DocumentCaptureService(
     }
 
     /// <summary>
-    /// Reads a check again with Claude (reading checks on this server comes in K6): its page is read, and of the checks on
-    /// it the one most over this check's crop is taken (L21 K4), or the first.
+    /// Reads a check again, with Claude or on this computer (L21 K6): its page is read, and of the checks on it the one most
+    /// over this check's crop is taken (L21 K4), or the first. A cropped check read on this computer keeps nothing, since
+    /// that reading takes the whole page as one check.
     /// </summary>
     private async Task ReadCheckAsync(CapturedDocument document, bool useClaude, CancellationToken ct)
     {
@@ -837,10 +926,12 @@ public sealed class DocumentCaptureService(
         var file = files.Count > 0 ? files[0] : null;
         var bytes = file is null ? [] : await attachments.GetContentAsync(file.Id, ct) ?? [];
         var (page, method, note) = (await ReadPagesAsync([new StackPage(document.FileName, document.FileName, "", null, bytes)], useClaude, ct))[0];
+        if (page is not null && method != DocumentReadMethods.Claude && document.Crop is not null)
+            (page, method, note) = (null, null, "This check shares its page with other checks, which only Claude tells apart. Fill in its fields from the check.");
         var reading = page?.Pick(document.Crop);
         if (page is not null && reading is null)
             note = page.Side == CheckSide.Back
-                ? "Claude read this page as the back of a check. Fill in the fields from the check's front."
+                ? "This page was read as the back of a check. Fill in the fields from the check's front."
                 : "Claude found no check on this page. Fill in the fields if it is one, or dismiss it.";
         await StoreCheckReadingAsync(document, reading ?? CheckReading.Empty, method, note, ct);
     }

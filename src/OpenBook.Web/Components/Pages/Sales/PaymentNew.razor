@@ -49,7 +49,7 @@
                         @if (check.Payer is { } payer) { <dt>@L["Payer as printed"]</dt><dd>@payer</dd> }
                         @if (check.Number is { } number) { <dt>@L["Check number"]</dt><dd>@number</dd> }
                         @if (check.Date is { } date) { <dt>@L["Date on the check"]</dt><dd>@Labels.Date(date)</dd> }
-                        <dt>@L["Amount"]</dt><dd>@(check.Amount is { } amount ? Labels.Amount(amount) : L["Not read: type it below"].Value)</dd>
+                        <dt>@L["Amount"]</dt><dd>@(check.Amount is { } amount ? Labels.Amount(amount) : check.TypeAmount ? L["Read on this computer: type it below from the check"].Value : L["Not read: type it below"].Value)</dd>
                         @if (check.Memo is { } memo) { <dt>@L["Memo"]</dt><dd>@memo</dd> }
                     </dl>
                 </div>
@@ -60,6 +60,25 @@
                         <a href="/documents/@check.Id" target="_blank">@L["Open the check's page"]</a>
                     }
                 </p>
+                @if (check.CopyOf is { } copy)
+                {
+                    <div class="alert error" role="alert" id="check-copy">
+                        @L["The same check (number {0}, the same account and amount) was scanned on {1}:", copy.Number ?? "", copy.CreatedAt.InCompanyTime().ToString("g")]
+                        @if (copy.Status == CapturedDocumentStatus.Done && copy.ResultId is { } copyRecord)
+                        {
+                            <text>&#32;</text><ActionLink Href="@Links.ForAuditEntity(copy.ResultType!, copyRecord)">@L["already recorded"]</ActionLink>
+                        }
+                        else
+                        {
+                            <text>&#32;</text><ActionLink Href="@(copy.StackId is { } copyStack ? $"/sales/payments/scan/{copyStack}" : $"/documents/{copy.Id}")">@L["waiting to be recorded"]</ActionLink>
+                        }
+                        <text>&#32;</text><span>@L["Saving this one would be refused."]</span>
+                    </div>
+                }
+                @if (check.BadRouting is { } badRouting)
+                {
+                    <div class="alert notice" role="status" id="routing-checksum">@L["The routing number {0} fails its check digit, so it was probably misread. Check it against the numbers along the bottom of the check.", badRouting]</div>
+                }
                 @if (check.SuggestsGift)
                 {
                     <p class="hint">@L["This looks like a gift rather than a payment for invoices."] <ActionLink Href="@($"/nonprofit/gifts/new?check={check.Id}")">@L["Record it as a gift instead"]</ActionLink></p>
@@ -205,7 +224,17 @@
     /// <summary>The scanned check being recorded (L21 K3), as shown beside the form.</summary>
     /// <param name="Stack">The upload it came with, when that holds other checks (L21 K4): the form goes back to its list once saved.</param>
     private sealed record CheckOnForm(Guid Id, string? Payer, string? Number, DateOnly? Date, decimal? Amount, string? Memo, OpenBook.Domain.Attachments.Attachment? File,
-        CheckCrop? Crop, bool PdfPicture, bool CanOpen, bool SuggestsGift, Guid? Stack);
+        CheckCrop? Crop, bool PdfPicture, bool CanOpen, bool SuggestsGift, Guid? Stack)
+    {
+        /// <summary>Read on this computer, whose amount a person types (L21 K6).</summary>
+        public bool TypeAmount { get; init; }
+
+        /// <summary>A routing number that fails its check digit (L21 K6): a warning only.</summary>
+        public string? BadRouting { get; init; }
+
+        /// <summary>The same check scanned before, already recorded or waiting before this one (L21 K6): saving is refused.</summary>
+        public CapturedDocument? CopyOf { get; init; }
+    }
 
     private CheckOnForm? _check;
     private string? _checkNotice;
@@ -300,17 +329,17 @@
             return;
         }
 
-        var (document, suggestion, file, picture, stack) = await Ops.RunAsync(async sp =>
+        var (document, suggestion, file, picture, stack, copyOf) = await Ops.RunAsync(async sp =>
         {
             var documents = sp.GetRequiredService<DocumentCaptureService>();
             var found = await documents.GetAsync(id);
             if (found is not { Kind: DocumentKind.CustomerCheck, Status: CapturedDocumentStatus.New })
-                return (found, (CheckSuggestion?)null, (OpenBook.Domain.Attachments.Attachment?)null, false, (Guid?)null);
+                return (found, (CheckSuggestion?)null, (OpenBook.Domain.Attachments.Attachment?)null, false, (Guid?)null, (CapturedDocument?)null);
             var attachments = sp.GetRequiredService<AttachmentService>();
             var first = (await attachments.ListAsync(DocumentCaptureService.EntityType, id)).FirstOrDefault();
             var hasPicture = first is not null && await OpenBook.Web.Components.Documents.CheckPicture.PdfHasPictureAsync(attachments, sp.GetRequiredService<ICheckPages>(), first, found.Crop);
             Guid? inStack = found.StackId is { } s && (await documents.ListStackAsync(s)).Count > 1 ? s : null;
-            return (found, await sp.GetRequiredService<CheckMatchService>().SuggestAsync(id), first, hasPicture, inStack);
+            return (found, await sp.GetRequiredService<CheckMatchService>().SuggestAsync(id), first, hasPicture, inStack, await sp.GetRequiredService<CheckCopies>().BeforeAsync(found));
         });
         if (document is not { Kind: DocumentKind.CustomerCheck })
         {
@@ -326,7 +355,12 @@
         }
 
         _check = new CheckOnForm(document.Id, document.Party, document.Number, document.Date, document.Total, document.Memo, file, document.Crop, picture,
-            user.CanReach($"/documents/{document.Id}"), suggestion?.Gift == true, stack);
+            user.CanReach($"/documents/{document.Id}"), suggestion?.Gift == true, stack)
+        {
+            TypeAmount = CapturedDocument.AmountTypedAfter(document.ReadBy) && document.Total is null,
+            BadRouting = document.RoutingNumber is { } routing && !PayerAccounts.RoutingChecksumOk(routing) ? routing : null,
+            CopyOf = copyOf,
+        };
         if (!prefill)
             return;
 

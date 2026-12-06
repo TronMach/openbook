@@ -56,7 +56,7 @@ public sealed class CheckCaptureTests : IAsyncLifetime
 
     // A photo whose bytes don't hold the account number, so finding the number anywhere means OpenBook wrote it.
     private Task<CapturedDocument> UploadAsync(string fileName = "check.jpg", bool? useClaude = null) =>
-        In<DocumentCaptureService, CapturedDocument>(s => s.UploadAsync(DocumentKind.CustomerCheck, fileName, new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]), useClaude));
+        In<DocumentCaptureService, CapturedDocument>(s => s.UploadAsync(DocumentKind.CustomerCheck, fileName, new MemoryStream(TestChecks.Photo()), useClaude));
 
     [Fact]
     public async Task Claude_reads_a_check_and_only_the_last_four_digits_and_a_keyed_hash_of_the_account_are_kept()
@@ -176,12 +176,15 @@ public sealed class CheckCaptureTests : IAsyncLifetime
         Assert.Null(check.ReadBy);
         Assert.Contains("Claude", check.ReadNote, StringComparison.Ordinal);
         Assert.Equal(((string?)null, (decimal?)null), (check.Party, check.Total));
-        Assert.Equal("document_reading.check_needs_claude", await Refused(() => In<DocumentCaptureService, CapturedDocument>(s => s.ReadAgainAsync(check.Id, useClaude: false))));
+        // Read on this computer instead (L21 K6), which here has no OCR program: still nothing.
+        var again = await In<DocumentCaptureService, CapturedDocument>(s => s.ReadAgainAsync(check.Id, useClaude: false));
+        Assert.Null(again.ReadBy);
+        Assert.Contains("No OCR program", again.ReadNote, StringComparison.Ordinal);
 
         // Unticked for this upload, or Claude failing: the same.
         await SwitchClaudeOnAsync();
         var unticked = await UploadAsync("check 2.jpg", useClaude: false);
-        Assert.Contains("for this upload", unticked.ReadNote, StringComparison.Ordinal);
+        Assert.Contains("on this computer", unticked.ReadNote, StringComparison.Ordinal);
         _db.Claude.Failure = "Anthropic couldn't be reached";
         var failed = await UploadAsync("check 3.jpg");
         Assert.Contains("Anthropic couldn't be reached", failed.ReadNote, StringComparison.Ordinal);

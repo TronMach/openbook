@@ -170,6 +170,9 @@ builder.Services.AddSingleton(OpenBook.Web.Help.HelpGuide.ForApp());
 builder.Services.AddSingleton<OpenBook.Application.Purchases.IReceiptTextExtractor>(
     new OpenBook.Infrastructure.Payments.ReceiptTextExtractor(builder.Configuration["OpenBook:Ocr:TesseractPath"]));
 builder.Services.AddSingleton<OpenBook.Application.Settlements.IStatementPages>(new OpenBook.Infrastructure.Documents.StatementPages(builder.Configuration["OpenBook:Ocr:TesseractPath"]));
+// Checks read on this server (L21 K6): the printed parts with Tesseract, the MICR line only with E-13B trained data, which OpenBook doesn't ship.
+builder.Services.AddSingleton<OpenBook.Application.Documents.ICheckTextReader>(new OpenBook.Infrastructure.Documents.CheckTextReader(
+    builder.Configuration["OpenBook:Ocr:TesseractPath"], builder.Configuration["OpenBook:Ocr:MicrTrainedData"]));
 // Webhooks and bank connections go to addresses people type in: private networks only when allowed.
 builder.Services.AddSingleton(new OpenBook.Infrastructure.Net.OutboundPolicy(builder.Configuration.GetValue<bool>("OpenBook:Outbound:AllowPrivateNetworks")));
 // Add-ins load before the services that use them (the report catalog, the importer).

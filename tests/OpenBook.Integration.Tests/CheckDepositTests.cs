@@ -20,7 +20,7 @@ namespace OpenBook.Integration.Tests;
 /// </summary>
 public sealed class CheckDepositTests : IAsyncLifetime
 {
-    private static readonly byte[] Picture = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+    private static byte[] Picture => TestChecks.Photo();
 
     // The test clock's today is 2026-01-31.
     private static readonly DateOnly Today = new(2026, 1, 31);

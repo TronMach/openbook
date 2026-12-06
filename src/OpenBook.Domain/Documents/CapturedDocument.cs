@@ -295,12 +295,30 @@ public sealed class CapturedDocument
         DoneAt = now.ToUniversalTime();
     }
 
+    /// <summary>Sets aside a check that is a copy of one scanned before (L21 K6): dismissed, with the reason first in its note.</summary>
+    public void SetAsideAsCopy(DateTimeOffset now, string note)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(note);
+        EnsureCheck();
+        EnsureNew();
+        var combined = ReadNote is null ? note : $"{note} {ReadNote}";
+        ReadNote = combined.Length > 1000 ? combined[..1000] : combined;
+        Status = CapturedDocumentStatus.Dismissed;
+        DoneAt = now.ToUniversalTime();
+    }
+
     /// <summary>Whether the document is the same part of the same file as another: the same page and the same check on it.</summary>
     public bool SamePartAs(CapturedDocument other)
     {
         ArgumentNullException.ThrowIfNull(other);
         return FileHash is not null && FileHash == other.FileHash && (Page ?? 1) == (other.Page ?? 1) && (Position ?? 1) == (other.Position ?? 1);
     }
+
+    /// <summary>
+    /// Whether a check read this way leaves its amount to be typed (L21 K6): a reading on this server (OCR, or the text of
+    /// a file) never fills in the amount to record, since handwritten amounts are often misread.
+    /// </summary>
+    public static bool AmountTypedAfter(string? readBy) => readBy is DocumentReadMethods.Ocr or DocumentReadMethods.Text;
 
     /// <summary>Whether the amount in words was read and works out to another amount than the figures.</summary>
     public bool CheckAmountsDisagree() =>
@@ -347,6 +365,15 @@ public sealed class CapturedDocument
         var figures = fields.AmountInFigures is { } f && f >= 0m && f < 100_000_000m ? decimal.Round(f, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
         var words = Field(fields.AmountInWords, MaxAmountInWords, "check.words_too_long", "Amount in words", lenient: true);
         var (amount, amountNote) = CheckAmounts.Agree(figures, words);
+        if (AmountTypedAfter(readBy))
+        {
+            // Read on this server (L21 K6): handwriting is often misread, so the amount is typed by a person, never taken from the scan.
+            amount = null;
+            amountNote = figures is { } read
+                ? $"The amount looked like {read:0.00}, but handwriting is often misread, so it isn't taken: type the amount from the check."
+                : "The amount isn't read on this computer: type the amount from the check.";
+        }
+
         Text = null;
         ReadBy = readBy;
         var combined = string.Join(" ", new[] { amountNote, note }.Where(n => n is not null));

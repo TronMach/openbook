@@ -81,6 +81,24 @@
                 {
                     <li>The vendor has a bill for the same amount close to this date: <a href="/purchases/bills/@b.Id">@(b.Reference is { } r ? $"bill {r}" : "a bill without a number") of @Labels.Date(b.Date)</a>.</li>
                 }
+                @foreach (var c in dup.SameCheck)
+                {
+                    <li>
+                        @L["The same check (number {0}, the same account, {1}) was scanned on {2}:", c.Number ?? "", Labels.Amount(c.RecordedAmount ?? c.Total ?? 0m), c.CreatedAt.InCompanyTime().ToString("g")]
+                        @if (c.Status == CapturedDocumentStatus.Done && c.ResultId is { } recordedId)
+                        {
+                            <text>&#32;</text><ActionLink Href="@Links.ForAuditEntity(c.ResultType!, recordedId)">@L["already recorded"]</ActionLink>
+                        }
+                        else
+                        {
+                            <text>&#32;</text><ActionLink Href="@($"/documents/{c.Id}")">@L["waiting to be recorded"]</ActionLink>
+                        }
+                        @if (_document.Status == CapturedDocumentStatus.New)
+                        {
+                            <text>&#32;</text><span>@L["Recording this one would be refused."]</span>
+                        }
+                    </li>
+                }
             </ul>
             <span>Dismiss this one if it's a copy.</span>
         </div>
@@ -149,9 +167,23 @@
         <div class="card">
             <h2>@L["Check what was read"]</h2>
             <p class="muted">@L["The picture of the check stays attached as the record of it. OpenBook keeps the routing number and only the last four digits of the payer's account number."]</p>
-            @if (_document.CheckAmountsDisagree())
+            @if (CapturedDocument.AmountTypedAfter(_document.ReadBy) && _document.Total is null)
+            {
+                <div class="alert error" role="alert" id="type-amount">
+                    @L["This check was read on this computer, which often misreads handwriting, so the amount isn't taken from the scan. Type it from the check."]
+                    @if (_document.AmountInFigures is { } readHere)
+                    {
+                        <text>&#32;</text><span>@L["It looked like {0}.", Labels.Amount(readHere)]</span>
+                    }
+                </div>
+            }
+            else if (_document.CheckAmountsDisagree())
             {
                 <div class="alert error" role="alert">@L["The amount in figures ({0}) and the amount in words ({1}) don't agree. Type the amount from the check.", Labels.Amount(_document.AmountInFigures!.Value), _document.AmountInWords!]</div>
+            }
+            @if (_document.RoutingNumber is { } routing && !PayerAccounts.RoutingChecksumOk(routing))
+            {
+                <div class="alert notice" role="status" id="routing-checksum">@L["The routing number {0} fails its check digit, so it was probably misread. Check it against the numbers along the bottom of the check.", routing]</div>
             }
             <PostForm Action="@($"/documents/{_document.Id}/check")" data-enhance="false" data-unsaved-watch="true">
                 <AntiforgeryToken />
@@ -233,12 +265,21 @@
                         <button type="submit" class="secondary">@L["Read again with Claude"]</button>
                     </PostForm>
                 }
+                @if (_document.Crop is null)
+                {
+                    @* L21 K6: a page holding several checks is told apart only by Claude. *@
+                    <PostForm Action="@($"/documents/{_document.Id}/read")" data-enhance="false" style="display:inline">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="with" value="server" />
+                        <button type="submit" class="secondary">@L["Read again on this computer"]</button>
+                    </PostForm>
+                }
                 <PostForm Action="@($"/documents/{_document.Id}/dismiss")" data-enhance="false" style="display:inline">
                     <AntiforgeryToken />
                     <button type="submit" class="secondary">@L["Dismiss"]</button>
                 </PostForm>
             </div>
-            @if (_settings.IsReady)
+            @if (_settings.IsReady || _document.Crop is null)
             {
                 <p class="hint">@L["Reading again replaces the fields above, including anything you corrected."]</p>
             }

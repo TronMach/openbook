@@ -195,6 +195,31 @@ public static class PayerAccounts
 
     public static string Last4(string account) => account[^4..];
 
+    /// <summary>
+    /// Whether a routing number's ninth digit checks out (ABA: 3 × the 1st, 4th and 7th digits, 7 × the 2nd, 5th and 8th,
+    /// plus the rest, is a multiple of ten, and not all zeros). A failure means a misreading or a typing slip; on a check
+    /// it's a warning, never a refusal (L21 K6). False for anything that isn't 9 digits.
+    /// </summary>
+    public static bool RoutingChecksumOk(string? routing)
+    {
+        if (routing is not { Length: 9 } || !routing.All(char.IsAsciiDigit) || routing.All(c => c == '0'))
+            return false;
+        var d = routing.Select(c => c - '0').ToArray();
+        return (3 * (d[0] + d[3] + d[6]) + 7 * (d[1] + d[4] + d[7]) + d[2] + d[5] + d[8]) % 10 == 0;
+    }
+
+    /// <summary>
+    /// A check number as compared for duplicates (L21 K6): its digits without leading zeros (the MICR line pads them, the
+    /// corner doesn't), or the number upper-cased when it has no digits; null when blank.
+    /// </summary>
+    public static string? NumberKey(string? number)
+    {
+        if (string.IsNullOrWhiteSpace(number))
+            return null;
+        var digits = new string(number.Where(char.IsAsciiDigit).ToArray()).TrimStart('0');
+        return number.Any(char.IsAsciiDigit) ? (digits.Length == 0 ? "0" : digits) : number.Trim().ToUpperInvariant();
+    }
+
     /// <summary>Lower-case hex HMAC-SHA256 of "routing:account" (digits only) under <paramref name="key"/>.</summary>
     public static string Hash(ReadOnlySpan<byte> key, string routing, string account)
     {

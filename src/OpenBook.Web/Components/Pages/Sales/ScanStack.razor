@@ -4,6 +4,7 @@
 @inject CheckStackService Stacks
 @inject CustomerService CustomerService
 @inject CheckMatchService CheckMatches
+@inject CheckCopies CheckCopies
 
 <PageTitle>@L["Checks uploaded"] · OpenBook</PageTitle>
 
@@ -39,6 +40,8 @@
     {
         <div class="alert notice" role="status">@Notice</div>
     }
+    @* Checks of this upload set aside as copies show their first in the list; whole files refused show it here. *@
+    <OpenBook.Web.Components.Documents.CheckCopyLinks Ids="@(Copies?.Where(id => !_copyOf.Values.Any(f => f.Id == id)).ToArray())" InSales="true" />
     @if (Done is "payment" or "gift" && Record is { } record)
     {
         <div class="alert notice" role="status">
@@ -107,7 +110,15 @@
                                     }
                                     break;
                                 case CapturedDocumentStatus.Dismissed:
-                                    <span>@(c.BackOnly ? L["Set aside: read as a check's back, with no front before it"] : L["Dismissed"])</span>
+                                    @if (_copyOf.TryGetValue(c.Id, out var first))
+                                    {
+                                        <span>@L["Set aside: the same check was scanned on {0}", first.CreatedAt.InCompanyTime().ToString("g")]</span>
+                                        <text>&#32;</text><ActionLink Href="@(first.Status == CapturedDocumentStatus.Done && first.ResultId is { } firstRecord ? Links.ForAuditEntity(first.ResultType!, firstRecord) : first.StackId is { } firstStack ? $"/sales/payments/scan/{firstStack}" : $"/documents/{first.Id}")">@(first.Status == CapturedDocumentStatus.Done ? L["already recorded"] : L["waiting to be recorded"])</ActionLink>
+                                    }
+                                    else
+                                    {
+                                        <span>@(c.BackOnly ? L["Set aside: read as a check's back, with no front before it"] : L["Dismissed"])</span>
+                                    }
                                     break;
                                 default:
                                     <span>@L["To record"]</span>
@@ -142,6 +153,10 @@
     [SupplyParameterFromQuery] private int? Uploaded { get; set; }
     [SupplyParameterFromQuery] private string? Done { get; set; }
     [SupplyParameterFromQuery] private Guid? Record { get; set; }
+    [SupplyParameterFromQuery(Name = "copy")] private Guid[]? Copies { get; set; }
+
+    /// <summary>Dismissed checks that are copies of one scanned before (L21 K6), with the first.</summary>
+    private readonly Dictionary<Guid, CapturedDocument> _copyOf = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -151,6 +166,11 @@
         foreach (var c in await CustomerService.ListRecordsAsync())
             _names[c.Customer.Id] = c.Customer.DisplayName;
         _suggestions = await CheckMatches.SuggestAsync([.. _stack.Waiting]);
+        foreach (var c in _stack.Checks.Where(c => c.Status == CapturedDocumentStatus.Dismissed && !c.BackOnly))
+        {
+            if (await CheckCopies.OfAsync(c) is [var first, ..])
+                _copyOf[c.Id] = first;
+        }
     }
 
     private bool Gift(CapturedDocument check) => _suggestions.TryGetValue(check.Id, out var s) && s.Gift;

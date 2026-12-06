@@ -364,6 +364,22 @@ internal static class Seeds
           "memo": "", "bank_name": "", "routing_number": "", "account_number": "", "box": {"left": 30, "top": 520, "width": 940, "height": 430}}]}
         """;
 
+    public const string MicrLine = "⑈001042⑈ ⑆021000021⑆ 987654321012⑈\nC1001C A011000015A 12-345-6789C 0042 B0000012550B";
+
+    // Printed text then (from the middle on) a MICR reading, as the check-text target splits it.
+    public const string CheckText = """
+        JOHN Q PUBLIC 1001
+        123 Main Street
+        Springfield, IL 62704
+        Date 12/01/2026
+        PAY TO THE ORDER OF Acme Supplies $ 150.00
+        One hundred fifty and 00/100 DOLLARS
+        First National Bank
+        MEMO Invoice No. 1043
+        For deposit only Endorse here
+        A021000021A 987654321012C 1001
+        """;
+
     public const string CheckWords = "Twelve hundred thirty-four dollars and fifty-six cents; One million and 05/100; Seventy-five and xx/100 ****";
 
     public const string Passkey = "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiYyIsIm9yaWdpbiI6Imh0dHBzOi8vYi50ZXN0In0|u6Ya3F6kq0mF3yFQkM0Z8tF9hC4bq2yq9m3o1cV0aQdFAAAAAQAAAAAAAAAAAAAAAAAAAAAABAECAwQ|MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE";

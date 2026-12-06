@@ -210,13 +210,16 @@ public static class DocumentEndpoints
                 await stream.DisposeAsync();
         }
 
-        if (upload.Checks.Count == 1 && upload.SetAside.Count == 0 && upload.Notes.Count == 0 && upload.Refused.Count == 0)
+        if (upload.Checks.Count == 1 && upload.SetAside.Count == 0 && upload.Notes.Count == 0 && upload.Refused.Count == 0 && upload.Copies.Count == 0)
             return Results.Redirect($"/documents/{upload.Checks[0].Id}");
         var query = $"uploaded={upload.Checks.Count}";
         if (upload.Notes.Count > 0)
             query += $"&notice={Uri.EscapeDataString(string.Join(" ", upload.Notes))}";
         if (upload.Refused.Count > 0)
             query += $"&error={Uri.EscapeDataString(string.Join(" ", upload.Refused))}";
+        // Files and checks refused as copies (L21 K6): the page links each to the first.
+        foreach (var first in upload.Copies.Select(c => c.First.Id).Distinct())
+            query += $"&copy={first}";
         var made = upload.Checks.Count + upload.SetAside.Count;
         return Results.Redirect(made > 0 && page == "/sales/payments/scan" ? $"/sales/payments/scan/{upload.StackId}?{query}" : $"{page}?{query}");
     }

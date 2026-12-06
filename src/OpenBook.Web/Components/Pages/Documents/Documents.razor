@@ -45,6 +45,7 @@
     {
         <div class="alert notice" role="status">@Notice</div>
     }
+    <OpenBook.Web.Components.Documents.CheckCopyLinks Ids="Copies" />
 
     <div class="card">
         <PostForm Action="/documents/upload" enctype="multipart/form-data" data-enhance="false">
@@ -140,6 +141,7 @@
     [SupplyParameterFromQuery] private string? Error { get; set; }
     [SupplyParameterFromQuery] private int? Uploaded { get; set; }
     [SupplyParameterFromQuery] private string? Notice { get; set; }
+    [SupplyParameterFromQuery(Name = "copy")] private Guid[]? Copies { get; set; }
 
     /// <summary>The kind to start with (a purchase order's page asks for a vendor invoice or a packing slip).</summary>
     [SupplyParameterFromQuery(Name = "kind")] private string? KindText { get; set; }

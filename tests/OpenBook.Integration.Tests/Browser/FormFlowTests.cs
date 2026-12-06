@@ -245,7 +245,7 @@ public sealed class FormFlowTests(BrowserApp app)
         var check = await app.InScope(async sp =>
         {
             var documents = sp.GetRequiredService<DocumentCaptureService>();
-            var uploaded = await documents.UploadAsync(DocumentKind.CustomerCheck, $"check-{tag}.png", new MemoryStream(picture), false);
+            var uploaded = await documents.UploadAsync(DocumentKind.CustomerCheck, $"check-{tag}.png", new MemoryStream([.. picture, .. System.Text.Encoding.ASCII.GetBytes(tag)]), false);
             return await documents.ReviewCheckAsync(uploaded.Id, new CheckReviewCommand(new CheckReview(
                 $"Payer {tag}", customer, $"K{tag}", OpenBook.Application.CompanyTime.Today.AddDays(-3), 210m, null, null, null, null, null)));
         });
@@ -389,7 +389,7 @@ public sealed class FormFlowTests(BrowserApp app)
         var scanned = await app.InScope(async sp =>
         {
             var documents = sp.GetRequiredService<DocumentCaptureService>();
-            var uploaded = await documents.UploadAsync(DocumentKind.CustomerCheck, $"check-{tag}.png", new MemoryStream(picture), false);
+            var uploaded = await documents.UploadAsync(DocumentKind.CustomerCheck, $"check-{tag}.png", new MemoryStream([.. picture, .. System.Text.Encoding.ASCII.GetBytes(tag)]), false);
             var check = await documents.ReviewCheckAsync(uploaded.Id, new CheckReviewCommand(new CheckReview(
                 $"Payer {tag}", customer, $"S{tag}", OpenBook.Application.CompanyTime.Today, 64m, null, null, null, null, null)));
             return await sp.GetRequiredService<DocumentConversionService>().RecordPaymentAsync(check.Id, new ReceivePaymentCommand(customer,
