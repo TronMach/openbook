@@ -73,7 +73,7 @@ $unplaced = @()
 $noTests = 0
 foreach ($file in $changed) {
     $leaf = Split-Path $file -Leaf
-    if (($file -match '\.(md|txt)$' -and $file -notmatch '^tests/') -or $file -match '^(docs|packaging|website|\.github)/' -or
+    if (($file -match '\.(md|txt)$' -and $file -notmatch '^tests/') -or $leaf -eq 'CLAUDE.md' -or $file -match '^(docs|packaging|website|\.github)/' -or
         ($file -match '^tools/' -and $file -notmatch '^tools/pgtest\.ps1$') -or
         $leaf -in @('LICENSE', '.gitignore', '.gitattributes', '.editorconfig', 'Dockerfile', 'docker-compose.yml', '.dockerignore')) {
         $noTests++
