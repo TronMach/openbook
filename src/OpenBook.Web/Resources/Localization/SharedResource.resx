@@ -206,6 +206,9 @@
   <data name="A check scanned on {0}:" xml:space="preserve">
     <value>A check scanned on {0}:</value>
   </data>
+  <data name="A check set aside on arrival is in the document inbox with both photos: open it to see the check it copies, and put it back only if it's another check." xml:space="preserve">
+    <value>A check set aside on arrival is in the document inbox with both photos: open it to see the check it copies, and put it back only if it's another check.</value>
+  </data>
   <data name="a copy of your books every day, kept somewhere safe" xml:space="preserve">
     <value>a copy of your books every day, kept somewhere safe</value>
   </data>
@@ -5816,8 +5819,8 @@
   <data name="The box is {0} under its float today. Replenish records a transfer of the float less the balance on the date from the bank account you choose into the box. Take the same amount of cash from the bank and put it in the box." xml:space="preserve">
     <value>The box is {0} under its float today. Replenish records a transfer of the float less the balance on the date from the bank account you choose into the box. Take the same amount of cash from the bank and put it in the box.</value>
   </data>
-  <data name="The capture page records time, mileage, expenses and receipt photos on a phone or laptop, even without a connection, and sends them here when it's back online. Each is entered by the same rules as the forms in OpenBook. Ones that couldn't be entered wait below." xml:space="preserve">
-    <value>The capture page records time, mileage, expenses and receipt photos on a phone or laptop, even without a connection, and sends them here when it's back online. Each is entered by the same rules as the forms in OpenBook. Ones that couldn't be entered wait below.</value>
+  <data name="The capture page records time, mileage, expenses, receipt photos and checks from customers on a phone or laptop, even without a connection, and sends them here when it's back online. Each is entered by the same rules as the forms in OpenBook. Ones that couldn't be entered wait below." xml:space="preserve">
+    <value>The capture page records time, mileage, expenses, receipt photos and checks from customers on a phone or laptop, even without a connection, and sends them here when it's back online. Each is entered by the same rules as the forms in OpenBook. Ones that couldn't be entered wait below.</value>
   </data>
   <data name="The card belongs to the customer billed for this one." xml:space="preserve">
     <value>The card belongs to the customer billed for this one.</value>

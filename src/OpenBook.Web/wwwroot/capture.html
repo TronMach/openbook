@@ -26,7 +26,7 @@
 <body>
     <main class="capture">
         <h1>Capture</h1>
-        <p class="muted">Time, mileage, expenses, receipt photos, invoices and estimates, with or without a connection. They wait on this device and are entered in OpenBook when it's back online, by the same rules as the online forms.</p>
+        <p class="muted">Time, mileage, expenses, receipt photos, checks from customers, invoices and estimates, with or without a connection. They wait on this device and are entered in OpenBook when it's back online, by the same rules as the online forms.</p>
 
         <div class="card status">
             <span id="online"></span>
@@ -41,6 +41,7 @@
             <button type="button" role="tab" data-tab="mileage">Mileage</button>
             <button type="button" role="tab" data-tab="expense">Expense</button>
             <button type="button" role="tab" data-tab="receipt">Receipt</button>
+            <button type="button" role="tab" data-tab="check">Check</button>
             <button type="button" role="tab" data-tab="sale">Invoice</button>
         </div>
 
@@ -80,6 +81,14 @@
         <form id="form-receipt" class="card" data-kind="Receipt" hidden>
             <p class="muted">The photo goes to the receipts inbox, where OpenBook reads the vendor, date and total for you to record.</p>
             <div class="field"><label>Receipt photo <input name="photo" type="file" accept="image/*,application/pdf" capture="environment" required /></label></div>
+            <button type="submit">Save</button>
+        </form>
+
+        <form id="form-check" class="card" data-kind="Check" hidden>
+            <p class="muted">A check a customer or donor gave you. OpenBook reads the payer, number, date and amount and finds the invoices it pays; it then waits under Sales › Receive payment › Scan checks to be recorded. Deposit the check at your bank as usual.</p>
+            <div class="field"><label>Front of the check <input name="photo" type="file" accept="image/*,application/pdf" capture="environment" required /></label></div>
+            <div class="field"><label>Back of the check <span class="muted">(optional, once it's endorsed)</span> <input name="back" type="file" accept="image/*" capture="environment" /></label></div>
+            <p class="hint">Lay the check flat on a dark surface, fill the picture with it and keep it sharp: the numbers along the bottom are read too. Each check gets its own photos.</p>
             <button type="submit">Save</button>
         </form>
 

@@ -53,6 +53,9 @@ public enum CaptureKind
 
     /// <summary>An estimate; posts nothing.</summary>
     Estimate,
+
+    /// <summary>A photo of a check from a customer or donor (and of its back), read on the server like a scanned check (L21 K7).</summary>
+    Check,
 }
 
 public enum CaptureStatus
@@ -118,7 +121,7 @@ public sealed class CaptureDraft
     public void Entered(string resultType, Guid resultId, string? note = null)
     {
         Status = CaptureStatus.Entered;
-        Error = note;
+        Error = note is { Length: > 500 } ? note[..500] : note;
         ResultType = resultType;
         ResultId = resultId;
     }

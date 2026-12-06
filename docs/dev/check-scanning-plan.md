@@ -1,6 +1,6 @@
 # Scanning checks (L21, planned 2026-12-03)
 
-The plan for reading checks that customers (and donors) send: upload a scan or photo, OpenBook reads it, matches the payer and the invoices, and records a customer payment that waits for a deposit. Not built yet. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes; move each step's rules into its area's file (`purchases.md` for capture, `sales.md` for payments, `banking.md` for deposits) as it's built. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
+The plan for reading checks that customers (and donors) send: upload a scan or photo, OpenBook reads it, matches the payer and the invoices, and records a customer payment that waits for a deposit. Built in full (K1–K7, 2026-12-05 to 12-06); the rules live in the area files named below. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes; move each step's rules into its area's file (`purchases.md` for capture, `sales.md` for payments, `banking.md` for deposits) as it's built. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
 What exists to build on: the document inbox (`CapturedDocument`, `DocumentCaptureService`, `ClaudeDocumentReader` with a fixed JSON schema, Tesseract through `IReceiptTextExtractor` as the backup, file hashes and duplicate checks, several files per upload), customer payments with `PaymentMethod.Check` and a reference, Undeposited Funds and `DepositService`, returned payments, attachments on `payment` and `deposit`, offline capture on phones.
 
@@ -14,7 +14,7 @@ What exists to build on: the document inbox (`CapturedDocument`, `DocumentCaptur
 | K4 | A stack of checks: many per upload, many per page, front and back (**done** 2026-12-05, `purchases.md` Document inbox, `sales.md` Scanned checks) | M–L | K1 |
 | K5 | Deposit the scanned checks, with a deposit slip (**done** 2026-12-05, `banking.md` Depositing scanned checks) | S–M | K3 |
 | K6 | Reading on this computer (backup), duplicates and safeguards (**done** 2026-12-05, `purchases.md` Document inbox, `sales.md` Scanned checks) | M | K1 |
-| K7 | Phones: photograph checks from the capture page | S | K3 |
+| K7 | Phones: photograph checks from the capture page (**done** 2026-12-06, `purchases.md` Document inbox, `platform.md` Offline capture) | S | K3 |
 
 Total: about 15–25 M tokens. K4 and K6 can go alongside K2–K3 (different files).
 
@@ -69,6 +69,8 @@ Built as planned; the rules are in `purchases.md` (Document inbox: Reading check
 - Checks the routing number's checksum (ABA 3-7-1); a failure is a warning, not a refusal.
 
 ## K7 Phones (S)
+
+Built as planned; the rules are in `purchases.md` (Document inbox: Checks from a phone) and `platform.md` (Offline capture). Decisions: front and back are an explicit pair rather than K4's back-joining, since the phone knows which photo is which (and without Claude or Tesseract a back would otherwise become a second check to type); only the front is read, the back attached unread to every check the front made; both photos go in one draft, kept under the 5.5 MB a photo may be by drawing larger JPEG/PNG/WebP pictures again at 2400 px on the device, so the server's 8 MB draft limit is unchanged; front and back that are one photo are refused (`check.same_photo`); a check set aside on arrival (a copy, or a front read as a back) is entered with the reason as the draft's note, and its photos leave the draft anyway, since they're on the check; access is the sales area (the capture endpoints' `MayEnter`) and not being limited to one's own customers (checked in the service, as recording is), so no new page, endpoint or access rule. The service worker's `VERSION` was raised for the new shell. Left for later: the accessibility crawl still has no check pages, and the capture page shows every tab whatever the person may enter (as before).
 
 - The capture page (`/capture`, offline capture) gets "Check": photo of the front (and the back), queued offline like receipts, read when it reaches the server. Camera input with `capture="environment"`.
 

@@ -272,7 +272,7 @@ Asked for by a user who enters many invoices by keyboard, keeps a large catalogu
 
 ### Scanning checks (L21, planned 2026-12-03)
 
-Read checks from customers and donors: upload scans or photos, OpenBook reads the payer, amount (figures and words), date, check number, memo and MICR line, matches the customer and invoices, and fills in a customer payment to check and save, into Undeposited Funds. Plan and sizes in `docs/dev/check-scanning-plan.md`: K1 checks as captured documents read with Claude (only the last four of the payer's account kept); K2 matching payer and invoices; K3 recording the payment or gift; K4 stacks, several per page, front and back; K5 deposit with a deposit slip; K6 local reading, duplicates, safeguards; K7 phones. No remote deposit to banks. Not built yet.
+Read checks from customers and donors: upload scans or photos, OpenBook reads the payer, amount (figures and words), date, check number, memo and MICR line, matches the customer and invoices, and fills in a customer payment to check and save, into Undeposited Funds. Plan and sizes in `docs/dev/check-scanning-plan.md`: K1 checks as captured documents read with Claude (only the last four of the payer's account kept); K2 matching payer and invoices; K3 recording the payment or gift; K4 stacks, several per page, front and back; K5 deposit with a deposit slip; K6 local reading, duplicates, safeguards; K7 phones. No remote deposit to banks. Built, K1 to K7, 2026-12-05 to 12-06; the rules are in the area files the plan names.
 
 ### Salespeople's access (L22, planned 2026-12-03)
 

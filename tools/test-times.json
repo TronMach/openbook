@@ -36,6 +36,7 @@
   "OpenBook.Integration.Tests.CheckCaptureTests": 15,
   "OpenBook.Integration.Tests.CheckDepositTests": 20,
   "OpenBook.Integration.Tests.CheckMatchTests": 34,
+  "OpenBook.Integration.Tests.CheckPhoneTests": 8,
   "OpenBook.Integration.Tests.CheckRecordTests": 41,
   "OpenBook.Integration.Tests.CheckSafeguardTests": 15,
   "OpenBook.Integration.Tests.CheckScanWebTests": 160,

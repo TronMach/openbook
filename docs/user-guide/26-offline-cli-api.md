@@ -10,6 +10,7 @@ It records:
 - **Mileage**: date, miles, business purpose, customer or project, bill per mile.
 - **Expense**: amount, paid from, category, vendor or payee, memo, and an optional receipt photo (up to 5.5 MB, as for any photo here).
 - **Receipt**: just a photo; it goes to the receipts inbox ([chapter 16](16-document-inbox.md#receipts)) to be read and recorded.
+- **Check**: a photo of the front of a check a customer or donor gave you, and optionally of its back; it arrives as one scanned check under **Sales → Scan checks**, read and matched to be recorded ([chapter 16](16-document-inbox.md#from-a-phone)). The two photos together can be up to 5.5 MB; larger ones are made smaller first.
 - **Invoice** or **estimate**: customer and lines (product or service, quantity, rate, description) and a message. Leave the rate blank to use the automatic price.
 
 Entries wait on the device (encrypted) under **On this device**, and are sent when there's a connection: on opening, when the connection returns, every minute, or with **Send now**. OpenBook then enters each one by the same rules as its own forms, numbering invoices and working out tax as it does. Until then an invoice shows as a draft.
@@ -18,7 +19,7 @@ The capture page keeps a copy of your customer, service, account and vendor list
 
 ### When something can't be entered
 
-On OpenBook's **Capture** page (`/capture`), entries that need attention are listed with the reason, for example a closed period, an inactive customer or a photo too large to keep. Fix the cause, then **Try again**, or **Dismiss** it.
+On OpenBook's **Capture** page (`/capture`), entries that need attention are listed with the reason, for example a closed period, an inactive customer, a photo too large to keep or a check photographed twice. Fix the cause, then **Try again**, or **Dismiss** it.
 
 An expense goes in even when its photo can't be attached, usually because of the kind of file (a TIFF scan, say). It's listed under **Entered, with a note**, and the photo stays there: **Save the photo**, convert it to JPEG, PNG or PDF and attach it to the expense, then choose **Done**.
 

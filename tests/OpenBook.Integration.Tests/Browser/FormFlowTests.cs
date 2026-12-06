@@ -290,6 +290,42 @@ public sealed class FormFlowTests(BrowserApp app)
     }
 
     [BrowserFact]
+    public async Task A_check_photographed_on_the_capture_page_arrives_as_one_check_with_its_back()
+    {
+        var tag = Tag();
+        var picture = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync("/capture.html");
+        await p.GetByRole(AriaRole.Tab, new() { Name = "Check" }).ClickAsync();
+        var form = p.Locator("#form-check");
+        await Assertions.Expect(form).ToBeVisibleAsync();
+        await Assertions.Expect(form.Locator("input[name=photo]")).ToHaveAttributeAsync("capture", "environment");
+        await form.Locator("input[name=photo]").SetInputFilesAsync(new FilePayload { Name = $"check-{tag}.png", MimeType = "image/png", Buffer = [.. picture, .. Encoding.ASCII.GetBytes(tag)] });
+        await form.Locator("input[name=back]").SetInputFilesAsync(new FilePayload { Name = $"back-{tag}.png", MimeType = "image/png", Buffer = [.. picture, .. Encoding.ASCII.GetBytes("back " + tag)] });
+        await form.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+
+        // Sent as soon as it's saved, or with Send now when the page's first send was still running.
+        CapturedDocument? check = null;
+        var deadline = DateTime.UtcNow.AddMilliseconds(Slow);
+        while (check is null && DateTime.UtcNow < deadline)
+        {
+            var send = p.Locator("#sync");
+            if (await send.IsEnabledAsync())
+                await send.ClickAsync();
+            await Task.Delay(500);
+            check = await Db(db => db.CapturedDocuments.AsNoTracking().SingleOrDefaultAsync(d => d.FileName == $"check-{tag}.png"));
+        }
+
+        Assert.NotNull(check);
+        Assert.Equal((DocumentKind.CustomerCheck, true), (check.Kind, check.HasBack));
+        Assert.Equal(2, await Db(db => db.Attachments.CountAsync(a => a.EntityType == DocumentCaptureService.EntityType && a.EntityId == check.Id)));
+        await Assertions.Expect(p.Locator("#drafts")).ToContainTextAsync("No drafts on this device", new() { Timeout = Slow });
+        await page.AssertCleanAsync();
+    }
+
+    [BrowserFact]
     public async Task Ticked_bills_are_paid_from_the_chosen_account()
     {
         var tag = Tag();

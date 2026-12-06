@@ -56,7 +56,7 @@ Documents waiting to be checked and receipts waiting to be recorded are listed o
 
 ## Checks from customers
 
-Upload a scan or photo of each check a customer or donor sent you under **Sales → Scan checks** (also on the **Receive payment** page), or in the document inbox as **Check from a customer**. Checks are read best with Claude, which an administrator switches on first. Without it, or when you untick **Read them with Claude**, or when Claude can't read one, the check is read on this computer instead: see [Reading checks on this computer](#reading-checks-on-this-computer). A pile of checks can go in one upload: see [A stack of checks](#a-stack-of-checks).
+Upload a scan or photo of each check a customer or donor sent you under **Sales → Scan checks** (also on the **Receive payment** page), or in the document inbox as **Check from a customer**. Away from your desk, photograph it on a phone instead: see [From a phone](#from-a-phone). Checks are read best with Claude, which an administrator switches on first. Without it, or when you untick **Read them with Claude**, or when Claude can't read one, the check is read on this computer instead: see [Reading checks on this computer](#reading-checks-on-this-computer). A pile of checks can go in one upload: see [A stack of checks](#a-stack-of-checks).
 
 OpenBook reads the **payer** as printed in the corner and their **address**, the **check number**, the **date**, the **amount** in figures and in words, the **memo** line, the **bank** and the numbers along the bottom (the routing number and the payer's account number). OpenBook then works out who sent it and what it pays (see [Who sent it and what it pays](#who-sent-it-and-what-it-pays)).
 
@@ -119,6 +119,15 @@ Choose up to 10 files at once. Each can be a photo, a scan of one check, a PDF f
 Uploading from **Sales → Scan checks** then opens the upload's own list: every check in the order it came, who it's from, the amount read and whether it's recorded. Totals at the top show how many checks were read and for how much, how many are recorded and for how much, and what's still to record; when a check was recorded for another amount than it was read as, the list says so. **Next to check** opens the next check's **Receive payment** form (or gift form) filled in; once it's saved you're back on the list for the next one. On a check's own page, **Next to check** goes to the next check of the same upload, and **The upload** opens the list. **Recent uploads** on **Sales → Scan checks** lists the latest uploads of several checks.
 
 Uploading the same file again is refused (see [Copies of a check](#copies-of-a-check)); once every check from it is dismissed it can come again, and its checks then show as possible copies of the same check before (the same page and place on it), not of the others in the file. When reading with Claude isn't switched on, each page of a PDF is read on this computer as one check.
+
+### From a phone
+
+On the capture page (**Time → Capture on a phone**, see [chapter 26](26-offline-cli-api.md#capturing-work-on-a-phone-even-offline)), choose **Check**, then take a photo of the **Front of the check** and, once it's endorsed, of the **Back of the check** if you keep backs, and **Save**. It works without a connection too: the photos wait on the phone and are sent when it's back online.
+
+- The two photos arrive as **one check**, read like a scan: the front is read, and the back is kept beside it as **The back**, since the phone says which side is which. It then waits under **Sales → Scan checks** to be recorded like any scanned check.
+- Fill the picture with the check, flat on a dark surface and sharp, so the numbers along the bottom can be read. Photos larger than a check needs are made smaller on the phone so the two go together; one check per pair of photos.
+- The same rules apply as for a scan: the same photo sent twice is refused, and a check already scanned (at the desk, say) is set aside as a copy. Either way OpenBook's **Capture** page says why: a refused one waits under **Needs attention**, and a set-aside one is listed under **Entered, with a note**, with a link to the check. Only the last four digits of the payer's account number are kept, as for a scan; the photos stay on the check as its record, and leave the phone once they've arrived.
+- Photographing checks needs what scanning them needs (receiving payments, and not seeing only your own customers); otherwise the photo waits on OpenBook's **Capture** page with the reason.
 
 ### Recording it
 

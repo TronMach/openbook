@@ -11,7 +11,7 @@
         <ActionLink Class="button" Href="/capture.html">@L["Open the capture page"]</ActionLink>
     </div>
     <p class="muted">
-        @L["The capture page records time, mileage, expenses and receipt photos on a phone or laptop, even without a connection, and sends them here when it's back online. Each is entered by the same rules as the forms in OpenBook. Ones that couldn't be entered wait below."]
+        @L["The capture page records time, mileage, expenses, receipt photos and checks from customers on a phone or laptop, even without a connection, and sends them here when it's back online. Each is entered by the same rules as the forms in OpenBook. Ones that couldn't be entered wait below."]
     </p>
     @if (Error is not null)
     {
@@ -75,17 +75,35 @@
                         <td>@device.Name</td>
                         <td>@draft.Error</td>
                         <td>
-                            <a class="button secondary" href="@($"/capture/drafts/{draft.Id}/photo")" data-enhance-nav="false">@L["Save the photo"]</a>
-                            <PostForm Action="@($"/capture/drafts/{draft.Id}/done")" data-enhance="false" class="inline">
-                                <AntiforgeryToken />
-                                <button type="submit" class="link" data-confirm="@L["The photo kept here will be deleted. Have you saved it?"]">@L["Done"]</button>
-                            </PostForm>
+                            @* A check's photos are on the check (L21 K7): its note only says why it was set aside. *@
+                            @if (draft.Kind == CaptureKind.Check)
+                            {
+                                <PostForm Action="@($"/capture/drafts/{draft.Id}/done")" data-enhance="false" class="inline">
+                                    <AntiforgeryToken />
+                                    <button type="submit" class="link">@L["Done"]</button>
+                                </PostForm>
+                            }
+                            else
+                            {
+                                <a class="button secondary" href="@($"/capture/drafts/{draft.Id}/photo")" data-enhance-nav="false">@L["Save the photo"]</a>
+                                <PostForm Action="@($"/capture/drafts/{draft.Id}/done")" data-enhance="false" class="inline">
+                                    <AntiforgeryToken />
+                                    <button type="submit" class="link" data-confirm="@L["The photo kept here will be deleted. Have you saved it?"]">@L["Done"]</button>
+                                </PostForm>
+                            }
                         </td>
                     </tr>
                 }
             </tbody>
         </table>
-        <p class="hint">@L["The record was entered, but its photo couldn't be attached, usually because of the kind of file. Save the photo, convert it to JPEG, PNG or PDF, and attach it to the record."]</p>
+        @if (_noted.Any(n => n.Draft.Kind != CaptureKind.Check))
+        {
+            <p class="hint">@L["The record was entered, but its photo couldn't be attached, usually because of the kind of file. Save the photo, convert it to JPEG, PNG or PDF, and attach it to the record."]</p>
+        }
+        @if (_noted.Any(n => n.Draft.Kind == CaptureKind.Check))
+        {
+            <p class="hint">@L["A check set aside on arrival is in the document inbox with both photos: open it to see the check it copies, and put it back only if it's another check."]</p>
+        }
     }
 
     <h2>@L["Your devices"]</h2>

@@ -348,6 +348,39 @@ public sealed class DocumentCaptureService(
     public Task<CheckStackUpload> UploadChecksAsync(IReadOnlyList<(string FileName, Stream Content)> files, bool? useClaude = null, CancellationToken ct = default) =>
         UploadChecksAsync(files, useClaude, throwRefusals: false, ct);
 
+    /// <summary>
+    /// A check photographed on a phone (L21 K7): the front uploaded and read as an upload of checks is, and the back, when
+    /// there is one, attached to what the front made without being read, since the phone says which side is which. Refused
+    /// as an upload of checks is (the same file as before, nothing found on it), and when front and back are one photo.
+    /// A front read as a back is set aside as K4 sets one aside, with the back photo kept beside it.
+    /// </summary>
+    public async Task<CheckStackUpload> UploadCheckPhotosAsync(string frontName, byte[] front, string? backName, byte[]? back, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(front);
+        StackPage? backPage = null;
+        if (back is { Length: > 0 })
+        {
+            var name = string.IsNullOrWhiteSpace(backName) ? "check-back.jpg" : backName;
+            using var buffer = await BufferAsync(name, new MemoryStream(back), ct);
+            var hash = Sha256(buffer);
+            if (hash == Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(front)))
+                throw new DomainException("check.same_photo", "The front and the back are the same photo. Take the back again, or leave it out.");
+            backPage = new StackPage(name, name, hash, null, buffer.ToArray());
+        }
+
+        var upload = await UploadChecksAsync([(frontName, new MemoryStream(front))], null, throwRefusals: true, ct);
+        var made = upload.Checks.Concat(upload.SetAside).Concat(upload.Copies.Select(c => c.SetAside).OfType<CapturedDocument>()).ToList();
+        if (made.Count == 0)
+            throw new DomainException("check.nothing_found", "No check was found in the photo: it's blank.");
+        if (backPage is not null)
+        {
+            foreach (var check in made.Where(c => !c.HasBack))
+                await AddBackAsync(check, backPage, ct);
+        }
+
+        return upload;
+    }
+
     private async Task<CheckStackUpload> UploadChecksAsync(IReadOnlyList<(string FileName, Stream Content)> files, bool? useClaude, bool throwRefusals, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(files);
