@@ -16,7 +16,7 @@ updates:
       tests:
         patterns: ['xunit*', 'coverlet*']
     ignore:
-      # 6.2.4 is the last MIT release; later ones are AGPL or commercial (CLAUDE.md, docs/dev/sales.md).
+      # 6.2.4 is the last MIT release; later ones are AGPL or commercial (docs/dev/testing.md, docs/dev/sales.md).
       - dependency-name: 'PDFsharp-MigraDoc'
       # A new major of .NET or EF Core comes with a new target framework: that's a change of its own, not an update.
       - dependency-name: 'Microsoft.*'

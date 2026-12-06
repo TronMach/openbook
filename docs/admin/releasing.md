@@ -63,7 +63,7 @@ gh secret set OPENBOOK_UPDATE_KEY --repo TronMach/openbook < "$USERPROFILE/.open
 
 ## Publishing a release
 
-1. Make sure the tests pass on SQLite and PostgreSQL (see CLAUDE.md), and that `master` is pushed.
+1. Make sure the tests pass on SQLite and PostgreSQL (see `docs/dev/testing.md`), and that `master` is pushed.
 2. Tag the version and push the tag:
 
 ```bash

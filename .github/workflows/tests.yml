@@ -18,7 +18,7 @@ name: Tests
 on:
   push:
     branches: [master]
-    paths-ignore: ['CLAUDE.md', 'README.md', 'ROADMAP.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'PRIVACY.md', 'docs/dev/**', 'docs/admin/**', 'website/**', '.github/workflows/website.yml', '.github/ISSUE_TEMPLATE/**', '.github/pull_request_template.md']
+    paths-ignore: ['CLAUDE.md', '**/CLAUDE.md', 'README.md', 'ROADMAP.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'PRIVACY.md', 'docs/dev/**', 'docs/admin/**', 'website/**', '.github/workflows/website.yml', '.github/ISSUE_TEMPLATE/**', '.github/pull_request_template.md']
   pull_request:
   workflow_dispatch:
 
@@ -55,7 +55,7 @@ jobs:
               docs_only=true
               while IFS= read -r f; do
                 case "$f" in
-                  CLAUDE.md|README.md|ROADMAP.md|CONTRIBUTING.md|SECURITY.md|CODE_OF_CONDUCT.md|PRIVACY.md) ;;
+                  CLAUDE.md|*/CLAUDE.md|README.md|ROADMAP.md|CONTRIBUTING.md|SECURITY.md|CODE_OF_CONDUCT.md|PRIVACY.md) ;;
                   docs/dev/*|docs/admin/*|website/*|.github/ISSUE_TEMPLATE/*) ;;
                   .github/workflows/website.yml|.github/pull_request_template.md) ;;
                   *) docs_only=false; echo "Needs the tests: $f"; break ;;

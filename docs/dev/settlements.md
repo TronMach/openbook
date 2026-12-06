@@ -2,6 +2,25 @@
 
 Developer notes (index in `CLAUDE.md`). Read this file before changing this area; keep it up to date in the same commit.
 
+## Current rules at a glance
+
+- `Carrier`, `Settlement` states; signed lines, `NetPaid`/`CarriedForward`, `Difference` zero to post; no A/R, A/P or inventory lines: "Carriers and settlements".
+- `ImportAsync` all or none, `FileHash`; `SettlementReview` warns, never refuses: "Import and review".
+- `SettlementReports`, per mile from `IMileageSource`s: "Reports".
+- Chosen pages only (`settlement.cannot_split`); Claude schema limits; OCR doubted until `Confirm` (`settlement.not_checked`): "Reading statements".
+- `Carrier.Shares`, `Settlement.Billed`, `ReviewLoad`s, typed only: "Load check".
+- `TruckReceipt` beside its spend, read back; void and copy, no change: "Receipts on the road".
+- `FixedCostService`, read only: "Fixed costs by truck".
+- `OwnerOperator`, `Truck`, `OwnerCharge`, books check `owner-receivables`: "Owner-operators".
+- `OwnerSettlement` run order, bill or zero entry, void latest only, 1099 rows: "The weekly run".
+- `OwnerDeduction`s, `CarryShort`, `ReserveInterestRun`: "Deductions and interest".
+- `Load` status, stops in UTC, `Load.Warnings`: "Loads".
+- `InvoiceAsync`, detention, `PayBasis`, pass-throughs: "Invoicing loads and pay rules".
+- `OwnerChargeReader`, `ImportChargesAsync` duplicates left out: "Fuel and toll imports".
+- `OwnerStatementForm`, `EmailKind.OwnerSettlement`, PPD batches; never claim 49 CFR 376: "Statements, email and PPD".
+- No 1099 unless `Track1099`; withholding per vendor only: "The 1099".
+- `UsesSettlements`, `Edition.Trucking`, `AddTruckingAsync`: "The edition and the setting".
+
 ## Carriers and settlements (L15, A1, 2026-11-25)
 
 - `Domain/Settlements`: `Carrier` (audit `carrier`, Versioned; name unique ignoring case, unit, deposit account (Bank or Other current asset), optional vendor, class, location and `DueAccountId`; owned `CarrierCode`s keyed by **section and code**, since one code can be a reimbursement and a deduction) and `Settlement` (audit `settlement`, Versioned; number unique per carrier except Dismissed ones, a filtered index; owned `SettlementLine`s and `SettlementDeposit`s, so it loads with `AsSplitQuery`). Waiting (changeable: `ChangeAsync` replaces every line) → Posted (`Source = settlements.settlement`) → void puts it back to Waiting; Dismissed for duplicates. Separate from `ChannelPayout`, whose lines have fixed types, one class per payout, no quantities and tax routing.
@@ -31,8 +50,8 @@ Developer notes (index in `CLAUDE.md`). Read this file before changing this area
 ## Reading statements (A5, A6, 2026-11-25)
 
 - `SettlementCaptureService.ReadAsync(carrier, file, pages, with, date)`: a person chooses the pages; `IStatementPages.Extract` (PDFsharp) takes only those out, and only they are sent, read and attached (`statement pages 1-4.pdf`). A PDF that can't be split is refused (`settlement.cannot_split`), never read whole. `FileHash` is of the whole file, so the same one is noticed; a taken number gets " (2)" and a note. Reading makes a Waiting settlement with `ReadMethod` (`claude`, `text`, `ocr`) and `ReadNote`; it never posts.
-- Claude: `ClaudeSettlementReader` (Infrastructure) over `ClaudeRequest`, which `ClaudeDocumentReader` shares (SDK call, failures as `DocumentReadException`, file block, schema helpers). Streamed, 48,000 tokens, 8 minutes: a statement can have a hundred lines. Uses the document reading settings (key, model, the admin's switch). Printed signs turn round through `SettlementSections.Counted`, like the CSV. Every field of its schema is required and only numbers are nullable (10), text being empty when missing: Anthropic refuses more than 16 nullable (union) fields, and called 19 optional ones "too complex" (both found on the first live reads, 2026-11-25; `The_schemas_sent_to_Claude_stay_within_its_limits` checks both readers).
-- On this server: `StatementPages.WordsAsync` gives a PDF's own words (PdfPig, exact) or, for pictures, Tesseract's table of words; the page's biggest image is doubled and softened first, which on a real 1-bit scan took the misread amounts from about a third of them to 1 of 54 (that one pointed out, with a few codes and words misread too). `SettlementTextParser` places words in rows, finds parts by their headings, amounts under their column's heading (the nearest right edge), miles under theirs, gallons before "GAL", and printed totals. It leaves out what it can't place; a line that starts like one but has no readable amount is kept at 0.
+- Claude: `ClaudeSettlementReader` (Infrastructure) over `ClaudeRequest`, which `ClaudeDocumentReader` shares (SDK call, failures as `DocumentReadException`, file block, schema helpers). Streamed, 48,000 tokens, 8 minutes: a statement can have a hundred lines. Uses the document reading settings (key, model, the admin's switch). Printed signs turn round through `SettlementSections.Counted`, like the CSV. Every field of its schema is required and only numbers are nullable (10), text being empty when missing: Anthropic refuses more than 16 nullable (union) fields, and calls 19 optional ones "too complex" (`The_schemas_sent_to_Claude_stay_within_its_limits` checks both readers).
+- On this server: `StatementPages.WordsAsync` gives a PDF's own words (PdfPig, exact) or, for pictures, Tesseract's table of words; the page's biggest image is doubled and softened first (keep it: it cuts misread amounts sharply). `SettlementTextParser` places words in rows, finds parts by their headings, amounts under their column's heading (the nearest right edge), miles under theirs, gallons before "GAL", and printed totals. It leaves out what it can't place; a line that starts like one but has no readable amount is kept at 0.
 - **OCR is a backup and treated as wrong until checked.** `SettlementLine.Doubt` says why a line needs looking at (a word below `SureEnough`, letters put back as digits, no amount, its part not adding up to the printed total, or no total read). `Settlement.Confirm`: every doubted line ticked (or changed), all lines ticked as checked, and the net **typed** (a scan's net is never taken); `EnsureCanPost` refuses before that (`settlement.not_checked`). Changing a scan's lines keeps the doubt on lines that say the same and asks for the check again. Two mistakes that cancel raise no doubt, which is why the whole is always checked. `CheckedBy` is in the audit snapshot.
 - `OpenBook:Ocr:TesseractPath` (the inbox's setting) turns it on; without it pictures are refused here (`settlement.cannot_read_here`).
 - Pages `/settlements/new/statement` (interactive: file, page thumbnails, Claude first, this computer folded below with its warning), `SettlementScanCheck` and `SettlementReadBanner` on the settlement; API `POST /api/settlements/read?carrierId=&pages=1-4&with=` and `POST /{id}/confirm`. Tests use `FakeStatementPages` (words instead of Tesseract, small PDFs built by hand); fuzz targets `settlement-words`, `settlement-answer`, `settlement-pdf`.
@@ -114,9 +133,9 @@ The carrier's side: the company pays owner-operators by settlement and dispatche
 
 ## The 1099 (checked 2026-11-26)
 
-Checked against IRS sources instead of an accountant (the user's choice); the guide's chapter 34, The 1099, says what people need.
+Checked against IRS sources, not an accountant; the guide's chapter 34, The 1099, says what people need.
 
-- Pay for hauling freight usually needs no 1099-NEC: the freight exception of Treas. Reg. § 1.6041-3, which IRS Information Letter 2001-0101 (not binding) applies to payments to independent truckers. Many carriers send one anyway, as a record that owners are contractors. Other work (unloading, installing, final mile) may need one; neither source gives a test. So nothing is counted unless the vendor's `Track1099` is ticked, which the guide and the Owners page now say only when a 1099 is sent.
+- Pay for hauling freight usually needs no 1099-NEC: the freight exception of Treas. Reg. § 1.6041-3, which IRS Information Letter 2001-0101 (not binding) applies to payments to independent truckers. Many carriers send one anyway, as a record that owners are contractors. Other work (unloading, installing, final mile) may need one; neither source gives a test. So nothing is counted unless the vendor's `Track1099` is ticked, which the guide and the Owners page say to tick only when a 1099 is sent.
 - Backup withholding applies only to reportable payments (§ 3406(b)), so exempt hauling pay needs none: it stays per vendor (`WithholdsOn`), never automatic.
 - When a 1099 is sent: gross before the carrier's deductions (common practice; no source speaks to carrier deductions directly), reimbursements left out only when the owner accounts for them (receipts), $2,000 threshold for 2026 (IRS instructions).
 - Not found in any source: reserves counting when held back rather than when paid out, and reserve interest on a 1099-INT (Treas. Reg. § 1.6049-5 mentions escrow interest, but not who reports it). The guide tells people to ask their accountant if unsure.
