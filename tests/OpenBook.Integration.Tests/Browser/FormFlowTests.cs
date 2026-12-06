@@ -379,6 +379,54 @@ public sealed class FormFlowTests(BrowserApp app)
     }
 
     [BrowserFact]
+    public async Task The_checks_scanned_today_are_picked_and_deposited_with_their_pictures()
+    {
+        var tag = Tag();
+        var bank = await NewAccount($"Scanned {tag}", AccountType.Bank);
+        var (customer, _) = await InvoiceAsync(tag, 1m);
+        var undeposited = await app.InScope(sp => sp.GetRequiredService<SalesAccounts>().GetOrCreateUndepositedFundsAsync(default));
+        var picture = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+        var scanned = await app.InScope(async sp =>
+        {
+            var documents = sp.GetRequiredService<DocumentCaptureService>();
+            var uploaded = await documents.UploadAsync(DocumentKind.CustomerCheck, $"check-{tag}.png", new MemoryStream(picture), false);
+            var check = await documents.ReviewCheckAsync(uploaded.Id, new CheckReviewCommand(new CheckReview(
+                $"Payer {tag}", customer, $"S{tag}", OpenBook.Application.CompanyTime.Today, 64m, null, null, null, null, null)));
+            return await sp.GetRequiredService<DocumentConversionService>().RecordPaymentAsync(check.Id, new ReceivePaymentCommand(customer,
+                OpenBook.Application.CompanyTime.Today, undeposited.Id, [], $"S{tag}", null, 64m, PaymentMethod.Check));
+        });
+        var cash = await app.InScope(sp => sp.GetRequiredService<PaymentService>().ReceiveAsync(new ReceivePaymentCommand(customer,
+            OpenBook.Application.CompanyTime.Today, undeposited.Id, [], $"C{tag}", null, 9m, PaymentMethod.Cash)));
+
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync("/banking/deposits/new");
+        var row = p.Locator("tr", new() { HasText = $"S{tag}" }).GetByRole(AriaRole.Checkbox);
+        var cashRow = p.Locator("tr", new() { HasText = $"C{tag}" }).GetByRole(AriaRole.Checkbox);
+        // A click before the circuit is up reaches only the page: click until the server ticks the row.
+        var pick = p.Locator("#tick-scanned-today");
+        var deadline = DateTime.UtcNow.AddMilliseconds(Slow);
+        while (!await row.IsCheckedAsync() && DateTime.UtcNow < deadline)
+        {
+            await pick.ClickAsync();
+            await p.WaitForTimeoutAsync(300);
+        }
+
+        Assert.True(await row.IsCheckedAsync());
+        Assert.False(await cashRow.IsCheckedAsync());
+        await p.Locator("#bank").SelectOptionAsync(bank.Id.ToString());
+
+        await p.GetByRole(AriaRole.Button, new() { Name = "Save deposit" }).ClickAsync();
+        await p.WaitForURLAsync(new Regex("/banking/deposits/[0-9a-f-]{36}$"), new() { Timeout = Slow });
+        await Assertions.Expect(p.Locator("#scanned-checks img").First).ToBeVisibleAsync(new() { Timeout = Slow });
+
+        var id = Guid.Parse(p.Url[^36..]);
+        Assert.Equal(id, (await Db(db => db.CustomerPayments.AsNoTracking().SingleAsync(x => x.Id == scanned.Id))).DepositId);
+        Assert.Null((await Db(db => db.CustomerPayments.AsNoTracking().SingleAsync(x => x.Id == cash.Id))).DepositId);
+        await page.AssertCleanAsync();
+    }
+
+    [BrowserFact]
     public async Task A_bank_account_is_reconciled_by_ticking_what_cleared()
     {
         var tag = Tag();

@@ -12,7 +12,7 @@ What exists to build on: the document inbox (`CapturedDocument`, `DocumentCaptur
 | K2 | Matching the payer and the invoices (**done** 2026-12-05, `purchases.md` Document inbox, `sales.md` Scanned checks) | M | K1 |
 | K3 | Record as a customer payment (and a gift for nonprofits) (**done** 2026-12-05, `purchases.md` Document inbox, `sales.md` Scanned checks, `nonprofit.md`) | M | K2 |
 | K4 | A stack of checks: many per upload, many per page, front and back (**done** 2026-12-05, `purchases.md` Document inbox, `sales.md` Scanned checks) | M–L | K1 |
-| K5 | Deposit the scanned checks, with a deposit slip | S–M | K3 |
+| K5 | Deposit the scanned checks, with a deposit slip (**done** 2026-12-05, `banking.md` Depositing scanned checks) | S–M | K3 |
 | K6 | Reading on this computer (backup), duplicates and safeguards | M | K1 |
 | K7 | Phones: photograph checks from the capture page | S | K3 |
 
@@ -54,6 +54,8 @@ Built as planned; the rules are in `purchases.md` (Document inbox: Stacks of che
 - A review list: **Next to check** through the stack, totals of what's read against what's recorded.
 
 ## K5 Deposit (S–M)
+
+Built as planned; the rules are in `banking.md` (Depositing scanned checks). Decisions: "scanned today" is the check's upload date in the company's time zone, and **Every scanned check** sits beside it when older scanned checks are still waiting; a split gift's parts (which the check doesn't point at) count as the check's when they share the donor, date and reference of the part it does; the slip replaced the report-table slip (`ListReports.DepositSlipAsync`) for both the page and the API rather than adding a second one, printed in the default design (deposits have no customer to pick a design by), and lists every item, not only checks, with the scanned check's number when the payment's reference is blank; no bank account number is printed (OpenBook keeps only the chart's account number); the deposit page draws a check's picture only for someone who can open its payment or gift, since the picture is that record's attachment; no new pages or posts, so no new access rules. Left for later: the accessibility crawl still has no deposit with a scanned check.
 
 - **Make deposit** already groups Undeposited Funds; add "the checks scanned today" as a quick pick, and a printable deposit slip (check number, payer, amount, total) through the form renderer. The deposit keeps the images through its payments.
 - Not remote deposit capture: OpenBook doesn't send images to a bank (each bank's RDC is its own product and contract). The guide says to deposit with the bank as usual.

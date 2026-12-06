@@ -98,6 +98,7 @@ public static class DependencyInjection
         services.AddScoped<ReminderService>();
         services.AddScoped<ScheduledEmailService>();
         services.AddScoped<DepositService>();
+        services.AddScoped<DepositSlips>();
         services.AddScoped<BatchInvoiceService>();
         services.AddScoped<RecurringInvoiceService>();
         services.AddScoped<ReceivablesService>();

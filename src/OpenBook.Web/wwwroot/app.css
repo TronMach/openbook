@@ -942,3 +942,7 @@ button.small, .button.small { padding: 0.2rem 0.6rem; font-size: 0.85rem; min-he
 .check-totals div { border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 0.75rem; }
 .check-totals dt { font-size: 0.85rem; color: var(--muted); }
 .check-totals dd { margin: 0.15rem 0 0; font-size: 1.15rem; font-weight: 600; }
+/* The scanned checks in a deposit (L21 K5): a picture and its facts each, side by side where there is room. */
+.deposited-checks { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
+.deposited-checks li { border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.deposited-checks .facts { margin: 0; }

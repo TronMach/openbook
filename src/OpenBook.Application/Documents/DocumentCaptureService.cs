@@ -30,6 +30,9 @@ public interface IDocumentStore
     /// <summary>The scanned check a record was made from (L21 K3: a payment or a gift), if it was; read only.</summary>
     Task<CapturedDocument?> GetCheckForAsync(string resultType, Guid resultId, CancellationToken ct);
 
+    /// <summary>The scanned checks these records were made from (L21 K5: a deposit's payments and gifts); read only.</summary>
+    Task<IReadOnlyList<CapturedDocument>> ListChecksForAsync(IReadOnlyCollection<Guid> resultIds, CancellationToken ct);
+
     /// <summary>Newest first.</summary>
     Task<IReadOnlyList<CapturedDocument>> ListDocumentsAsync(CancellationToken ct);
 
@@ -174,6 +177,37 @@ public sealed class DocumentCaptureService(
 
     /// <summary>The scanned check a payment or gift was recorded from (L21 K3), if it was.</summary>
     public Task<CapturedDocument?> CheckForAsync(string resultType, Guid resultId, CancellationToken ct = default) => store.GetCheckForAsync(resultType, resultId, ct);
+
+    /// <summary>
+    /// Which of these waiting or deposited items came from a scanned check (L21 K5), with the check: payments and gifts
+    /// recorded from one. A split gift's other parts aren't linked to the check, so a gift with the same donor, date and
+    /// reference as one that is counts as the same check.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<(DepositedKind Kind, Guid Id), CapturedDocument>> ChecksInAsync(IReadOnlyCollection<UndepositedItem> items, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var found = new Dictionary<(DepositedKind, Guid), CapturedDocument>();
+        var records = items.Where(i => i.Kind is DepositedKind.Payment or DepositedKind.Gift).ToList();
+        if (records.Count == 0)
+            return found;
+        var checks = await store.ListChecksForAsync([.. records.Select(i => i.Id)], ct);
+        foreach (var item in records)
+            if (checks.FirstOrDefault(c => c.ResultId == item.Id && c.ResultType == ResultTypeOf(item.Kind)) is { } check)
+                found[(item.Kind, item.Id)] = check;
+        foreach (var part in records.Where(i => i.Kind == DepositedKind.Gift && !found.ContainsKey((i.Kind, i.Id)) && i.Reference is not null))
+            if (records.FirstOrDefault(i => i.Kind == DepositedKind.Gift && found.ContainsKey((i.Kind, i.Id))
+                && i.CustomerId == part.CustomerId && i.Date == part.Date && i.Reference == part.Reference) is { } first)
+                found[(part.Kind, part.Id)] = found[(first.Kind, first.Id)];
+        return found;
+    }
+
+    /// <summary>What a recorded check's <see cref="CapturedDocument.ResultType"/> says for a deposited kind.</summary>
+    public static string? ResultTypeOf(DepositedKind kind) => kind switch
+    {
+        DepositedKind.Payment => PaymentService.EntityType,
+        DepositedKind.Gift => Nonprofit.GiftService.DonationEntity,
+        _ => null,
+    };
 
     public Task<int> NewCountAsync(CancellationToken ct = default) => store.CountNewDocumentsAsync(ct);
 

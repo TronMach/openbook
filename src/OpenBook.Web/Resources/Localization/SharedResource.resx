@@ -1232,6 +1232,9 @@
   <data name="Check what was read" xml:space="preserve">
     <value>Check what was read</value>
   </data>
+  <data name="Check {0}" xml:space="preserve">
+    <value>Check {0}</value>
+  </data>
   <data name="Check {0} of {1} on page {2} of the file uploaded." xml:space="preserve">
     <value>Check {0} of {1} on page {2} of the file uploaded.</value>
   </data>
@@ -1261,6 +1264,9 @@
   </data>
   <data name="Checks from this account were confirmed for this customer before." xml:space="preserve">
     <value>Checks from this account were confirmed for this customer before.</value>
+  </data>
+  <data name="Checks scanned today ({0})" xml:space="preserve">
+    <value>Checks scanned today ({0})</value>
   </data>
   <data name="Checks to record" xml:space="preserve">
     <value>Checks to record</value>
@@ -2002,6 +2008,9 @@
   </data>
   <data name="Every report" xml:space="preserve">
     <value>Every report</value>
+  </data>
+  <data name="Every scanned check ({0})" xml:space="preserve">
+    <value>Every scanned check ({0})</value>
   </data>
   <data name="Every visitor seems to come from the server itself, so OpenBook is behind a proxy that doesn't pass on their address. Until forwarded headers are on, everyone counts as outside: only approved devices everywhere works as meant." xml:space="preserve">
     <value>Every visitor seems to come from the server itself, so OpenBook is behind a proxy that doesn't pass on their address. Until forwarded headers are on, everyone counts as outside: only approved devices everywhere works as meant.</value>
@@ -4604,6 +4613,9 @@
   <data name="Recorded" xml:space="preserve">
     <value>Recorded</value>
   </data>
+  <data name="Recorded from a scanned check" xml:space="preserve">
+    <value>Recorded from a scanned check</value>
+  </data>
   <data name="Recorded from a trucking receipt ({0}), which keeps what it was for, the gallons and where it was bought." xml:space="preserve">
     <value>Recorded from a trucking receipt ({0}), which keeps what it was for, the gallons and where it was bought.</value>
   </data>
@@ -5098,6 +5110,12 @@
   </data>
   <data name="Scan checks" xml:space="preserve">
     <value>Scan checks</value>
+  </data>
+  <data name="Scanned" xml:space="preserve">
+    <value>Scanned</value>
+  </data>
+  <data name="Scanned checks ({0})" xml:space="preserve">
+    <value>Scanned checks ({0})</value>
   </data>
   <data name="Scanned checks are recorded by people who reach Scan checks or the document inbox, so this form is blank." xml:space="preserve">
     <value>Scanned checks are recorded by people who reach Scan checks or the document inbox, so this form is blank.</value>
@@ -5782,6 +5800,9 @@
   </data>
   <data name="The check opens the address in customers' links from this server, the way a customer's browser would, and says whether it came back to this OpenBook and by which port. How to set this up is in the remote access guide (docs/admin/remote-access.md)." xml:space="preserve">
     <value>The check opens the address in customers' links from this server, the way a customer's browser would, and says whether it came back to this OpenBook and by which port. How to set this up is in the remote access guide (docs/admin/remote-access.md).</value>
+  </data>
+  <data name="The checks in this deposit that were scanned into OpenBook. Take the paper checks to the bank as usual: OpenBook doesn't send them." xml:space="preserve">
+    <value>The checks in this deposit that were scanned into OpenBook. Take the paper checks to the bank as usual: OpenBook doesn't send them.</value>
   </data>
   <data name="The checks recorded were read as {0} but recorded for {1}: check the ones whose amounts differ below." xml:space="preserve">
     <value>The checks recorded were read as {0} but recorded for {1}: check the ones whose amounts differ below.</value>

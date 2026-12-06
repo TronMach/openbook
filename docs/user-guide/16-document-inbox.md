@@ -116,7 +116,7 @@ Anyone who can receive payments can record checks from **Sales → Scan checks**
 
 The payment's page shows **The scanned check**: what was read and the picture. If the bank returns the check (**The payment came back**), it's shown open at the top, ready to compare with the bank's notice.
 
-Take the checks to the bank as usual: OpenBook doesn't send pictures of checks to a bank.
+Take the checks to the bank as usual: OpenBook doesn't send pictures of checks to a bank. When you do, **Banking → Make deposit** has **Checks scanned today** to tick just them, and the deposit's page and slip list each check with its number and payer; see [Making deposits](04-sales.md#making-deposits).
 
 **Read again with Claude** replaces the fields with a new reading, including your corrections.
 

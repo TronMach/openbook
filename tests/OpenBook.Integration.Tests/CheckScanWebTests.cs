@@ -286,6 +286,50 @@ public sealed partial class CheckScanWebTests : IAsyncLifetime
         Assert.Contains($"src=\"/attachments/{copy.Id}\"", returned, StringComparison.Ordinal);
     }
 
+    // L21 K5: depositing scanned checks.
+
+    [Fact]
+    public async Task Make_deposit_picks_the_checks_scanned_today_and_the_deposit_shows_them_with_a_slip()
+    {
+        var bank = await In(sp => sp.GetRequiredService<OpenBook.Application.Accounts.AccountService>().CreateAsync(
+            new OpenBook.Application.Accounts.CreateAccountCommand("Checking", OpenBook.Domain.Accounts.AccountType.Bank, "1000")));
+        var undeposited = await UndepositedAsync();
+        var check = await CheckAsync(60m);
+        var payment = await In(sp => sp.GetRequiredService<DocumentConversionService>().RecordPaymentAsync(check.Id, new ReceivePaymentCommand(_customerId,
+            OpenBook.Application.CompanyTime.Today, undeposited.Id, [], "1042", null, 60m, PaymentMethod.Check)));
+        var cash = await In(sp => sp.GetRequiredService<PaymentService>().ReceiveAsync(new ReceivePaymentCommand(_customerId,
+            OpenBook.Application.CompanyTime.Today, undeposited.Id, [], null, null, 15m, PaymentMethod.Cash)));
+        var owner = await SignInAsync("owner");
+
+        // The form offers the scanned check as a pick, and marks its row.
+        var form = await owner.GetStringAsync("/banking/deposits/new");
+        Assert.Contains("Checks scanned today (1)", form, StringComparison.Ordinal);
+        Assert.Contains("title=\"Recorded from a scanned check\"", form, StringComparison.Ordinal);
+        Assert.DoesNotContain("Every scanned check", form, StringComparison.Ordinal);
+
+        var deposit = await In(sp => sp.GetRequiredService<DepositService>().DepositAsync(new MakeDepositCommand(bank.Id, OpenBook.Application.CompanyTime.Today,
+            [(OpenBook.Domain.Sales.DepositedKind.Payment, payment.Id), (OpenBook.Domain.Sales.DepositedKind.Payment, cash.Id)])));
+
+        // The deposit shows the check from the payment's copy, and links its slip.
+        var page = await owner.GetStringAsync($"/banking/deposits/{deposit.Id}");
+        Assert.Contains("Scanned checks (1)", page, StringComparison.Ordinal);
+        var copy = Assert.Single(await In(sp => sp.GetRequiredService<OpenBook.Application.Attachments.AttachmentService>().ListAsync("payment", payment.Id)));
+        Assert.Contains($"src=\"/attachments/{copy.Id}\"", page, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/banking/deposits/{deposit.Id}/slip\"", page, StringComparison.Ordinal);
+        var slip = await owner.GetAsync($"/banking/deposits/{deposit.Id}/slip");
+        Assert.Equal(("application/pdf", "%PDF"), (slip.Content.Headers.ContentType?.MediaType, System.Text.Encoding.ASCII.GetString(await slip.Content.ReadAsByteArrayAsync(), 0, 4)));
+
+        // Someone who works only in banking sees what was read but not the picture, which is the payment's (sales).
+        var set = await In(sp => sp.GetRequiredService<PermissionSetService>().CreateAsync(
+            "Bank desk", null, new Dictionary<string, UserRole> { ["banking"] = UserRole.Standard }));
+        var teller = await In(sp => sp.GetRequiredService<UserService>().CreateAsync("teller", Password, UserRole.ViewOnly));
+        await In(sp => sp.GetRequiredService<UserService>().AssignPermissionSetAsync(teller.Id, set.Id));
+        var seen = await (await SignInAsync("teller")).GetStringAsync($"/banking/deposits/{deposit.Id}");
+        Assert.Contains("Scanned checks (1)", seen, StringComparison.Ordinal);
+        Assert.DoesNotContain($"src=\"/attachments/{copy.Id}\"", seen, StringComparison.Ordinal);
+        Assert.Matches("class=\"unavailable\"[^>]*>Open the payment", seen);
+    }
+
     [Fact]
     public async Task In_the_nonprofit_edition_record_gift_fills_in_the_gift_form_and_its_post_records_the_check()
     {
