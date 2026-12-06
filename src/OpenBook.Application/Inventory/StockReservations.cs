@@ -134,7 +134,8 @@ public sealed class StockReservations(ISalesStore sales, SalesOrderService order
         var free = (await inventory.StockByPlaceAsync(null, null, ct))
             .GroupBy(s => (s.Item.Id, s.Place.WarehouseId)).ToDictionary(g => g.Key, g => Math.Max(0m, g.Sum(s => s.Quantity)));
         var result = new List<OrderShipping>();
-        foreach (var order in (await sales.ListOpenSalesOrdersAsync(ct)).OrderBy(o => o.Date).ThenBy(o => o.Number, StringComparer.OrdinalIgnoreCase))
+        // An order waiting for a discount approval (L22 S6) can't be invoiced, so it isn't shipped or picked, nor served stock first.
+        foreach (var order in (await sales.ListOpenSalesOrdersAsync(ct)).Where(o => o.CanGoOut).OrderBy(o => o.Date).ThenBy(o => o.Number, StringComparer.OrdinalIgnoreCase))
         {
             var progress = await orders.ProgressAsync(order, ct);
             var lines = new List<ShipLine>();
