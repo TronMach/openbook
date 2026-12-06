@@ -9,7 +9,8 @@ namespace OpenBook.Web.Components.Search;
 /// <param name="Detail">Shown muted after the label and searched too (a description, an open balance...).</param>
 /// <param name="Group">A heading the choice is listed under (an account class).</param>
 /// <param name="Keywords">Searched but not shown (an account number, a company name).</param>
-public sealed record PickerOption(Guid Id, string Label, string? Detail = null, string? Group = null, string? Keywords = null)
+/// <param name="Price">Shown at the right and not searched (an item's price for the document's customer).</param>
+public sealed record PickerOption(Guid Id, string Label, string? Detail = null, string? Group = null, string? Keywords = null, string? Price = null)
 {
     internal string Haystack { get; } = string.Join(' ', new[] { Label, Detail, Keywords }.Where(s => !string.IsNullOrEmpty(s)));
 }
@@ -88,8 +89,12 @@ public static class PickerOptions
     public static IReadOnlyList<PickerOption> Vendors(IEnumerable<Vendor> vendors) =>
         vendors.Select(v => new PickerOption(v.Id, v.DisplayName, Keywords: string.Join(' ', new[] { v.CompanyName, v.Email, v.AccountNumber }.OfType<string>()))).ToList();
 
-    public static IReadOnlyList<PickerOption> Items(IEnumerable<Item> items) =>
-        items.Select(i => new PickerOption(i.Id, i.Name, i.Description is { } d && d != i.Name ? d : null, Keywords: i.Barcode)).ToList();
+    public static IReadOnlyList<PickerOption> Items(IEnumerable<Item> items) => Items(items, null);
+
+    /// <summary>Items with the price each would start at on the line (<paramref name="price"/> null for none shown).</summary>
+    public static IReadOnlyList<PickerOption> Items(IEnumerable<Item> items, Func<Item, decimal?>? price) =>
+        items.Select(i => new PickerOption(i.Id, i.Name, i.Description is { } d && d != i.Name ? d : null, Keywords: i.Barcode,
+            Price: price?.Invoke(i) is { } p ? Labels.Price(p) : null)).ToList();
 
     /// <summary>Accounts grouped by class, named as the chart shows them (with numbers when the company uses them).</summary>
     public static IReadOnlyList<PickerOption> Accounts(IEnumerable<Account> accounts, ChartOfAccounts chart, bool useNumbers)

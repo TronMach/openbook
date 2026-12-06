@@ -48,7 +48,7 @@ Built as an allow-list rather than filtering every report: the customer reports 
 
 ## S4 Prices only from the customer (M) — done 2026-12-04
 
-Built: price lists and price rules closed to a limited person (pages and API, but for quotes and last prices), the price list and discounts reports refused, and their customers' price lists locked (set by the office). Not built: `ShowListPrice` (the item's price is every document's starting price, so hiding it saves little) and prices in the item picker (it shows none today, so nothing leaks). "Last price sold" already shows only their customers' history (S2). Rules in `security.md` (Prices).
+Built: price lists and price rules closed to a limited person (pages and API, but for quotes and last prices), the price list and discounts reports refused, and their customers' price lists locked (set by the office). The last two pieces followed on 2026-12-06: a set option hiding list prices (`PermissionSet.HideListPrice`, rather than `ShowListPrice`, so it reads like `HideCost` and defaults to off), and the customer's price beside each item in the line picker, for everyone. "Last price sold" already shows only their customers' history (S2). Rules in `security.md` (Prices).
 
 - With `Own`, the price lists page, other customers' price lists and the "pricing source" link to them are out of reach; an item page shows its own list price only (or none, a set option `ShowListPrice`).
 - On a quote or order, the line price is the customer's (price list, then level, then item price) as today; the picker shows that price, not the list price, beside each item.

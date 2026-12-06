@@ -340,6 +340,8 @@ public static class AccessRules
             return false;
         if (AuthClaims.HidesCost(user) && !OpenWithCostHidden(path))
             return false;
+        if (AuthClaims.HidesListPrice(user) && !OpenWithListPriceHidden(path))
+            return false;
         return AreaOf(path) is { } area
             ? LevelIn(user, area) is { } level && level >= needed
             : needed == UserRole.ViewOnly;
@@ -368,6 +370,28 @@ public static class AccessRules
             ["api", "inventory", "items", _, "layers" or "movements"] or ["api", "items", "batch", ..] => false,
             ["reports", var key] => !CostHiddenReports.RefusedKeys.Contains(key),
             ["api", "reports", var key, ..] => !CostHiddenReports.RefusedKeys.Contains(key),
+            _ => true,
+        };
+    }
+
+    /// <summary>
+    /// Whether someone whose permission set hides items' list prices (L22 S4) may open the path: everything except the items
+    /// spreadsheet, its import and the item batch change (which show or set prices), price levels, rules and quantity breaks
+    /// (all but a quote and the last prices in the API), and the reports in
+    /// <see cref="ListPriceHiddenReports.RefusedKeys"/>. Other pages leave the price out themselves.
+    /// </summary>
+    public static bool OpenWithListPriceHidden(PathString path)
+    {
+        var segments = (path.Value ?? "/").Trim('/').ToLowerInvariant().Split('/');
+        return segments switch
+        {
+            ["inventory", "items.csv", ..] or ["inventory", "items", "import"] or ["items", "batch" or "import", ..] => false,
+            ["api", "inventory", "items", "file"] or ["api", "items", "batch", ..] => false,
+            // Price levels and rules are set against list prices; a quote and the last prices charged stay open.
+            ["pricing", ..] => false,
+            ["api", "pricing", ..] => segments is ["api", "pricing", "quote" or "last-prices", ..],
+            ["reports", var key] => !ListPriceHiddenReports.RefusedKeys.Contains(key),
+            ["api", "reports", var key, ..] => !ListPriceHiddenReports.RefusedKeys.Contains(key),
             _ => true,
         };
     }
@@ -431,6 +455,8 @@ public static class AccessRules
             url += "&reason=own-customers";
         else if (AuthClaims.HidesCost(user) && !OpenWithCostHidden(path))
             url += "&reason=hide-cost";
+        else if (AuthClaims.HidesListPrice(user) && !OpenWithListPriceHidden(path))
+            url += "&reason=hide-list-price";
         if (LocalPath(back) is { } local)
             url += $"&back={Uri.EscapeDataString(local)}";
         return url;
@@ -524,6 +550,11 @@ public sealed class AccessMiddleware(RequestDelegate next)
                 {
                     http.Response.StatusCode = StatusCodes.Status403Forbidden;
                     await http.Response.WriteAsJsonAsync(new { code = CostHiddenReports.RefusedCode, message = CostHiddenReports.RefusedMessage });
+                }
+                else if (http.Request.Path.StartsWithSegments("/api") && AuthClaims.HidesListPrice(http.User) && !AccessRules.OpenWithListPriceHidden(http.Request.Path))
+                {
+                    http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await http.Response.WriteAsJsonAsync(new { code = ListPriceHiddenReports.RefusedCode, message = ListPriceHiddenReports.RefusedMessage });
                 }
                 else if (http.Request.Path.StartsWithSegments("/api"))
                 {

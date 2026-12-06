@@ -2483,6 +2483,9 @@
   <data name="Hide inactive" xml:space="preserve">
     <value>Hide inactive</value>
   </data>
+  <data name="Hide items' list prices" xml:space="preserve">
+    <value>Hide items' list prices</value>
+  </data>
   <data name="Hide the keyboard card on the home page" xml:space="preserve">
     <value>Hide the keyboard card on the home page</value>
   </data>
@@ -2893,6 +2896,9 @@
   </data>
   <data name="Leave the box; a name typed exactly is chosen" xml:space="preserve">
     <value>Leave the box; a name typed exactly is chosen</value>
+  </data>
+  <data name="Leaves out each item's own price on item pages, the item list, the product list report and the API, and in the line picker until a customer is chosen. Documents still start from the customer's price (their price list, then the item's price), so a customer without a price list sees the item's price on their documents." xml:space="preserve">
+    <value>Leaves out each item's own price on item pages, the item list, the product list report and the API, and in the line picker until a customer is chosen. Documents still start from the customer's price (their price list, then the item's price), so a customer without a price list sees the item's price on their documents.</value>
   </data>
   <data name="Leaves out purchase, average and stock costs, stock value, margins and landed costs on item and inventory pages, reports and the API. Purchases show what was paid, so leave vendors and purchases out of the set too." xml:space="preserve">
     <value>Leaves out purchase, average and stock costs, stock value, margins and landed costs on item and inventory pages, reports and the API. Purchases show what was paid, so leave vendors and purchases out of the set too.</value>
@@ -4309,6 +4315,9 @@
   </data>
   <data name="Priced past a salesperson's discount limit" xml:space="preserve">
     <value>Priced past a salesperson's discount limit</value>
+  </data>
+  <data name="Prices" xml:space="preserve">
+    <value>Prices</value>
   </data>
   <data name="Prices approved by {0}." xml:space="preserve">
     <value>Prices approved by {0}.</value>
@@ -6949,6 +6958,9 @@
   </data>
   <data name="Your payment provider gave no answer, or the books couldn't take them" xml:space="preserve">
     <value>Your payment provider gave no answer, or the books couldn't take them</value>
+  </data>
+  <data name="Your permission set hides items' list prices, and that shows or sets them, so it isn't open to you. Your customers' prices show on their documents." xml:space="preserve">
+    <value>Your permission set hides items' list prices, and that shows or sets them, so it isn't open to you. Your customers' prices show on their documents.</value>
   </data>
   <data name="Your permission set hides what items cost, and that is about cost, so it isn't open to you." xml:space="preserve">
     <value>Your permission set hides what items cost, and that is about cost, so it isn't open to you.</value>

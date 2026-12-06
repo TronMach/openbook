@@ -14,6 +14,10 @@
     {
         <p>@L["Your permission set hides what items cost, and that is about cost, so it isn't open to you."]</p>
     }
+    else if (Reason == "hide-list-price")
+    {
+        <p>@L["Your permission set hides items' list prices, and that shows or sets them, so it isn't open to you. Your customers' prices show on their documents."]</p>
+    }
     else if (_user.HasClaim(c => c.Type == WebSecurity.PermissionSetClaim) && Area is not null && ApiScopes.Areas.TryGetValue(Area, out var area) && Needed != nameof(UserRole.Admin))
     {
         <p>

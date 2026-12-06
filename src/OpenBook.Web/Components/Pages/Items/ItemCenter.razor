@@ -40,7 +40,7 @@
                         {
                             <span class="@(it.ReorderPoint is { } reorder && level.Quantity <= reorder ? "num out-of-balance" : "num")" title="@L["On hand"]">@level.Quantity.ToString("0.####")</span>
                         }
-                        else
+                        else if (!AuthClaims.HidesListPrice(HttpContext.User))
                         {
                             <span class="num muted">@Labels.AmountOrBlank(it.Rate)</span>
                         }
@@ -96,8 +96,11 @@
                         <dt>@L["Description"]</dt>
                         <dd>@item.Description</dd>
                     }
-                    <dt>@L["Price"]</dt>
-                    <dd>@Labels.Amount(item.Rate)</dd>
+                    @if (!AuthClaims.HidesListPrice(HttpContext.User))
+                    {
+                        <dt>@L["Price"]</dt>
+                        <dd>@Labels.Amount(item.Rate)</dd>
+                    }
                     @if (item.PurchaseCost > 0m && !AuthClaims.HidesCost(HttpContext.User))
                     {
                         <dt>@L["Cost"]</dt>

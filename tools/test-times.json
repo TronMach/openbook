@@ -96,6 +96,7 @@
   "OpenBook.Integration.Tests.LedgerHardeningTests": 9,
   "OpenBook.Integration.Tests.LineGridTests": 0,
   "OpenBook.Integration.Tests.ListPagingTests": 36,
+  "OpenBook.Integration.Tests.ListPriceHiddenTests": 54,
   "OpenBook.Integration.Tests.ListReportsTests": 0,
   "OpenBook.Integration.Tests.LoadTests": 1,
   "OpenBook.Integration.Tests.LocalizationTests": 94,

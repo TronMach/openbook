@@ -150,6 +150,9 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
         // Someone whose permission set hides cost never sees the field, so the item keeps its cost (L22 S5).
         if (await access.HideCostAsync(ct))
             details = details with { PurchaseCost = item.PurchaseCost };
+        // Likewise the item's own price when the set hides list prices (L22 S4).
+        if (await access.HideListPriceAsync(ct))
+            details = details with { Rate = item.Rate };
         details = await WithInventoryAccountsAsync(details, ct);
         await ValidateAsync(details, except: id, ct);
         if ((item.IsInventory || Item.IsTracked(details.Type)) && await inventory.HasMovementsAsync(id, ct))

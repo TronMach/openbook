@@ -475,6 +475,8 @@ table.entry select[aria-label="Class"] { min-width: 8rem; }
 .search-option { padding: 0.35rem 0.6rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .search-option:hover, .search-option.active { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .search-option[aria-selected="true"] { font-weight: 600; }
+/* An item's price for the document's customer (L22 S4), at the right; floated first so the name's ellipsis stops short of it. */
+.search-price { float: right; margin-left: 0.75rem; font-weight: normal; }
 .search-group { padding: 0.4rem 0.6rem 0.15rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .search-empty { padding: 0.35rem 0.6rem; }
 .search-add { color: var(--accent); border-top: 1px solid var(--border); }

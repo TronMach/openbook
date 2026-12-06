@@ -38,6 +38,24 @@ public sealed partial class CustomerScopeMiddleware(RequestDelegate next)
         }
 
         if (http.User.Identity?.IsAuthenticated == true && http.User.HasClaim(c => c.Type == WebSecurity.PermissionSetClaim)
+            && !AccessRules.OpenWithListPriceHidden(http.Request.Path)
+            && await http.RequestServices.GetRequiredService<CustomerAccess>().HideListPriceAsync(http.RequestAborted))
+        {
+            // What shows or sets list prices (S4), for any session, from the database as above.
+            if (http.Request.Path.StartsWithSegments("/api"))
+            {
+                http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await http.Response.WriteAsJsonAsync(new { code = ListPriceHiddenReports.RefusedCode, message = ListPriceHiddenReports.RefusedMessage });
+            }
+            else
+            {
+                http.Response.Redirect("/access-denied?reason=hide-list-price");
+            }
+
+            return;
+        }
+
+        if (http.User.Identity?.IsAuthenticated == true && http.User.HasClaim(c => c.Type == WebSecurity.PermissionSetClaim)
             && !(await http.RequestServices.GetRequiredService<CustomerAccess>().ApplyAsync(http.RequestAborted)).All)
         {
             // Reports about the whole business (S3); the sign-in's claim hides them from menus, this holds for any session.

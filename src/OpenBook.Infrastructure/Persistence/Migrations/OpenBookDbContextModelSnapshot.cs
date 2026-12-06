@@ -1995,6 +1995,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<bool>("HideCost")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("HideListPrice")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 

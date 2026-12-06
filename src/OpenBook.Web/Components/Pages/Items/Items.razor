@@ -82,7 +82,7 @@
             </div>
             <div class="table-wrap">
                 <table class="data">
-                    <thead><tr><th class="select-col"><input type="checkbox" data-check-all aria-label="@L["Tick every item shown"]" /></th><th>Name</th>@foreach (var column in _fields.Columns) { <th>@column.Name</th> }<th>Type</th><th>Description</th><th class="num">Price</th><th class="num">On hand</th><th>Income account</th></tr></thead>
+                    <thead><tr><th class="select-col"><input type="checkbox" data-check-all aria-label="@L["Tick every item shown"]" /></th><th>Name</th>@foreach (var column in _fields.Columns) { <th>@column.Name</th> }<th>Type</th><th>Description</th>@if (!_hideListPrice) { <th class="num">Price</th> }<th class="num">On hand</th><th>Income account</th></tr></thead>
                     <tbody>
                         @foreach (var item in _page.Rows)
                         {
@@ -98,7 +98,10 @@
                                 @foreach (var column in _fields.Columns) { <td>@(_fields.Values.GetValueOrDefault(item.Id)?.GetValueOrDefault(column.Id))</td> }
                                 <td class="muted">@Labels.For(item.Type)</td>
                                 <td class="muted">@item.Description</td>
-                                <td class="num">@item.Rate.ToString("#,##0.00##")</td>
+                                @if (!_hideListPrice)
+                                {
+                                    <td class="num">@item.Rate.ToString("#,##0.00##")</td>
+                                }
                                 <td class="num">
                                     @if (_stock.TryGetValue(item.Id, out var level))
                                     {
@@ -152,8 +155,13 @@
     [SupplyParameterFromQuery]
     private Guid? Adjustment { get; set; }
 
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool _hideListPrice;
+
     protected override async Task OnInitializedAsync()
     {
+        _hideListPrice = await AuthState.HidesListPriceAsync();
         _type = Enum.TryParse<ItemType>(Type, ignoreCase: true, out var type) && Enum.IsDefined(type) ? type : null;
         _q = ListPaging.Query(Query);
         var query = new List<string>();
