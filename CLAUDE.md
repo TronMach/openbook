@@ -67,16 +67,19 @@ Services and data:
 
 ## Area notes (`docs/dev`)
 
-Each area's rules, names and decisions, by milestone. Read the file for the area before changing it, and update it (not this file) in the same commit; add a line here only for a new file or a rule every area must follow.
+Each area's rules, names and decisions. Read the file for the area before changing it: the large ones open with **Current rules at a glance**, so read that, then the section you need (Grep its heading). Update it (not this file) in the same commit; add a line here only for a new file or a rule every area must follow.
+Rules go in the area file; how they came about (milestone narrative, measurements, replaced decisions) goes in `docs/dev/history/<same name>`, read only when you need why.
 
 - `testing.md`: the test suites and how they run, the test PostgreSQL server, changed-only runs, checkpoints, CI, package licences, browser and accessibility tests, fuzzing, restore drills, form snapshots.
 - `commands.md`: the app's own commands, the CLI, Docker, the Windows installer and the QuickBooks Desktop export helper.
 - `roadmap-history.md`: status notes, plans and designs of finished milestones, and the token estimates by milestone.
 - `ledger.md`: chart of accounts, closing and the closing password, journal entries and recurring templates, opening balances, audit log, segments (classes, locations, tags), cash forecast, adjusting entries, accountant package and partners, books check and the performance notes.
 - `banking.md`: bank documents and their corrections, reconciliation, statement and OFX imports, bank feed review and rules, checks and positive pay, live connections, petty cash, recurring expenses.
-- `sales.md`: customers, items, invoices, payments and returned payments, receipts, credit memos, refunds, deposits, estimates, terms, sub-customers, write-offs, late fees and reminders, sales orders and progress invoicing, retainers, billable expenses, online payments and the customer portal, advanced pricing, copying documents and batch invoices.
+- `sales.md`: customers, items, invoices, payments and returned payments, receipts, credit memos, refunds, deposits, estimates, terms, sub-customers, write-offs, late fees and reminders, sales orders and progress invoicing, retainers, billable expenses, advanced pricing, copying documents and batch invoices.
+- `sales-online-payments.md`: online card payments (Stripe, Square, PayPal), payment links, saved cards and refunds through the provider, the customer portal, and receipt capture (`ReceiptService`).
 - `sales-tax.md`: agencies, rates and codes, tax lines, dated rates, nexus, the liability report and filings.
 - `purchases.md`: vendors, bills, bill payments, vendor deposits and credits, 1099s, attachments, purchase orders, approvals, ACH, reordering, receipt capture and the document inbox.
+- `purchases-checks.md`: scanned checks from customers, the capture side: the payer's account number, uploading, matching, stacks, recording, reading on this server, copies, the routing checksum, checks from a phone.
 - `inventory.md`: FIFO and average costing, adjustments and counts, the items spreadsheet, bundles and assemblies, landed costs, warehouses and bins, transfers, lots and serials, labels and barcodes.
 - `reports.md`: `ReportLedger` and cash basis, the statements, search, the report catalog and exports, comparisons, budgets, tax lines and the tax summary, the report builder, dashboard and scheduled reports.
 - `forms-and-email.md`: form designs, columns and fonts, the renderer, printing and the print queue, email templates, the composer, links and history.
@@ -85,6 +88,7 @@ Each area's rules, names and decisions, by milestone. Read the file for the area
 - `settlements.md`: trucking: carriers, settlement statements and their codes, the trucking edition and setting; owner-operators, their charges, reserves and weekly settlements, and dispatch.
 - `nonprofit.md`: restricted net assets and releases, functional expenses, gifts, pledges, recurring gifts, allocations, letters and statements, grants.
 - `security.md`: sign-in throttling, cookies and sessions, two-factor, invitations, record areas, permission sets, single sign-on.
+- `security-sales-access.md`: salespeople's access (L22): customer scope and the customer filter, what covers the whole business, hidden prices and cost, the discount limit and approvals, territories.
 - `platform.md`: roles and access rules, API keys and OpenAPI, webhooks, concurrency and stale forms, encryption at rest, PostgreSQL, containers, logs and job status, CLI and PWA, add-ins and scoped keys, languages and regions, offline capture, rate limits, idempotency, job leases, limits.
 - `install-and-moving-in.md`: company setup, backup and restore, imports (IIF, journal CSV, every migration reader), the data export, notes, registers, theme and shortcuts, scheduled backups, desktop and server installs, updates, moving to PostgreSQL, the QuickBooks Desktop export helper.
 - `ui.md`: the simple view, centers, simpler forms and setup, access on pages, settings index, help, top bar and menus, home to-do list, phones, pickers, accessibility checks.
