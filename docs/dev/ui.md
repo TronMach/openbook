@@ -12,6 +12,7 @@ Developer notes moved out of `CLAUDE.md` (index there). Read this file before ch
 - `LineGrid` blank line, `DecimalBox` text numbers, `linegrid.js` keys, `ItemEditPanel` (Ctrl + E): "Line grids (L20 E3, 2026-11-30)".
 - `ListPaging` 100 a page, `<Pager>`, `<ListSearch>`; pages that save every row stay whole: "Lists 100 at a time (L20 E7, 2026-12-01)".
 - `DocumentDraft`, `DraftService`, `FormDraft<T>`; not books, not exported; `seesAll` from `CanReach`: "Saved drafts (L20 E6, 2026-12-01)".
+- A refused save's `.alert.error` box is brought into view and focused by `errors.js` when it appears off screen within 8 s of a button press or form submit; errors that appear while typing stay put: "Errors in view (2026-12-08)".
 
 ## Simple view (L14)
 
@@ -91,3 +92,8 @@ Developer notes moved out of `CLAUDE.md` (index there). Read this file before ch
 - Who: each person their own; `seesAll` comes from `CanReach("/drafts/everyone")` (admins, `AccessRules`), never `User.Can`. Rules: `/drafts` and its discard/restore posts for everyone (the service checks whose), `/drafts/everyone` and `/drafts/give` admin.
 - `FormDraft<T>` (16 forms) keeps through `Operations.RunAsync` every 5 seconds when the JSON changed and on `DisposeAsync` (leaving), shows Save as draft and "Draft kept at 10:42", offers the person's latest live draft of the form ("Continue it" / "Start fresh"; not with `Offer="false"`, for a form opened already filled in, such as a scanned check on Receive payment), opens `?draft=<id>` (with "Sam has this draft open since 10:42" and Open anyway), and on `TakenOver` goes on as a new draft. A null snapshot (no customer and no lines) isn't kept. `DraftForms` names each form key and its area (the Sales and Purchases "Unfinished" tabs) and reads the summary (party, non-blank lines, amount) from the draft by property name.
 - Finding them: top bar "Drafts (2)" ("Drafts: 1 yours · 3 others" for admins; `MainLayout`, a count query), `/drafts` (yours) and `/drafts/everyone` (Started by column and filter, Give), "Unfinished" tabs on Sales and Purchases (`DraftList`), the home to-do list (own only). Drafts untouched 30 days get an "Old" badge; nothing is removed without asking. Tests: `DraftTests` (both providers), `FormFlowTests.A_half_typed_journal_entry_comes_back_after_the_page_reloads`.
+
+## Errors in view (2026-12-08)
+
+- Forms draw a refused save's message in `<div class="alert error" role="alert">` near the top, while Save sits at the bottom of a long form. `wwwroot/errors.js` (loaded on every page by `App.razor`) watches for such a box appearing or its text changing; if a button was clicked or a form sent in the last 8 seconds (Enter and Ctrl+S save through a click or a submit, so it reads no keys) and the box is off screen, it scrolls the first one to the middle of the screen (smoothly unless reduced motion is asked for) and focuses it (`tabindex="-1"`). Messages that show while someone types are left alone, so the page never jumps under the cursor. New forms need nothing more than that markup.
+- Found by the usability pilot (`tools/usability-pilot/brief.md`): both personas clicked Save on an invoice again and again while an out-of-stock message sat above the screen. The stock message now says what to do in the pages' own words (`Fifo.NotEnoughStockNext`).
