@@ -29,7 +29,7 @@ Once stock has moved, the type, asset account, costing and lot/serial setting ar
 
 A product you sold as **Non-inventory** (or a service) can become an inventory product while it has no stock history: change its **Type** to **Inventory product** on its page, or turn many at once from **Sales → Products and services** (tick them, choose **Change ticked items…**, and set **Type** to **Inventory product**; see [Changing many items at once](04-sales.md#changing-many-items-at-once)). They get the default "Inventory Asset" and "Cost of Goods Sold" accounts and FIFO costing; change those on each item's page if you need others.
 
-A converted item starts with nothing on hand. When you change many at once, the review step asks for each one's **Starting quantity** and **Unit cost** (it starts at the item's purchase cost) and a **Starting stock date**. Saving records them as one inventory adjustment, "Batch change", against equity (Opening Balance Equity, when you have that account); the list links to it. Leave a quantity blank to bring stock in later with a bill or **Adjust quantities**. Giving starting stock there needs access to inventory adjustments; without it, the page says so and the items are converted with nothing on hand.
+A converted item starts with nothing on hand. When you change many at once, the review step asks for each one's **Starting quantity** and **Unit cost** (it starts at the item's purchase cost) and a **Starting stock date**. Saving records them as one inventory adjustment, "Batch change", against **Opening Balance Equity** (added for you if you don't have it yet); the list links to it. Leave a quantity blank to bring stock in later with a bill or **Adjust quantities**. Giving starting stock there needs access to inventory adjustments; without it, the page says so and the items are converted with nothing on hand.
 
 Sales made before the change stay as they were: they recorded no cost of goods sold. From the change on, sales take their cost from stock.
 
@@ -53,7 +53,7 @@ A sale whose shortfall has since been filled can't be voided directly, because t
 
 - **On a bill**: add an *item line* with the item and quantity; the line's amount is the cost. See [Vendors and purchases](05-purchases.md#bills).
 - **Received on a purchase order**, if your company receives goods into stock before the bill arrives (see [Purchase orders](15-purchase-orders.md)).
-- **Starting stock**: when you begin, use **Adjust quantities** with the adjustment account "Opening Balance Equity" (it's offered, and added for you, if you don't have it yet) and each item's unit cost.
+- **Starting stock**: when you begin, use **Adjust quantities** with the adjustment account "Opening Balance Equity" (it's offered, and added for you, if you don't have it yet; starting stock always goes there, even if you have another equity account such as Owner's Equity) and each item's unit cost.
 
 ## Counting and adjusting
 
