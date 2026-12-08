@@ -25,8 +25,10 @@ public static class HostMonitor
     private static readonly TimeSpan LongRequest = TimeSpan.FromSeconds(20);
 
     private static readonly ConcurrentDictionary<HttpContext, Request> Requests = new();
-    // One per web host started in the process; one still alive long after its test ended is a host that leaked.
-    private static readonly ConcurrentQueue<WeakReference<DiagnosticListener>> Hosts = new();
+    // One per web host that answered a request (its IHostApplicationLifetime, which goes with the host's services; not its
+    // DiagnosticListener, which ASP.NET Core registers as an instance, so it's never disposed and stays listed for good).
+    // More alive than tests running at once, after full collections, means hosts that outlive their tests.
+    private static readonly ConcurrentQueue<WeakReference<object>> Hosts = new();
     private static int _hostsStarted;
     private static readonly ConcurrentQueue<string> Recent = new();
     private static readonly object Writing = new();
@@ -301,8 +303,6 @@ public static class HostMonitor
         {
             if (listener.Name != "Microsoft.AspNetCore")
                 return;
-            Interlocked.Increment(ref _hostsStarted);
-            Hosts.Enqueue(new WeakReference<DiagnosticListener>(listener));
             listener.Subscribe(new Events(), name => name is "Microsoft.AspNetCore.Hosting.BeginRequest" or "Microsoft.AspNetCore.Hosting.EndRequest");
         }
 
@@ -313,6 +313,8 @@ public static class HostMonitor
 
     private sealed class Events : IObserver<KeyValuePair<string, object?>>
     {
+        private int _counted;
+
         public void OnNext(KeyValuePair<string, object?> value)
         {
             // The payload is an anonymous { httpContext, timestamp }.
@@ -320,6 +322,12 @@ public static class HostMonitor
                 return;
             if (value.Key.EndsWith("BeginRequest", StringComparison.Ordinal))
             {
+                if (Interlocked.Exchange(ref _counted, 1) == 0
+                    && context.RequestServices?.GetService(typeof(Microsoft.Extensions.Hosting.IHostApplicationLifetime)) is { } host)
+                {
+                    Interlocked.Increment(ref _hostsStarted);
+                    Hosts.Enqueue(new WeakReference<object>(host));
+                }
                 var request = new Request(Stopwatch.GetTimestamp(), $"{context.Request.Method} {context.Request.Path}{context.Request.QueryString}");
                 Requests[context] = request;
                 // A test's client giving up (its timeout, or its own token) aborts the request on the server's side.
