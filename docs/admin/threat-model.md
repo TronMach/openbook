@@ -82,7 +82,7 @@ Left to you: scoping keys, giving them an expiry and an address list, keeping th
 What OpenBook does:
 
 - Attachments must be one of a fixed list of types (PDF, images, text, CSV, Office files, email) up to 10 MB. They're served with `nosniff`, a sandboxing content security policy, and as a download unless they're an image or PDF. OpenBook never runs an uploaded file.
-- Every reader of files and service answers (migration files, OFX, CSV, statements, channel reports, document text, Claude's answers, SimpleFIN, update manifests, report queries, …) must read the input or refuse it with an ordinary error. They're **fuzzed** with damaged samples on every test run, each within 5 seconds (`tests/OpenBook.Integration.Tests/Fuzz`). XML is read with DTDs prohibited and no resolver, so no external entities. Amounts read stop at `Money.MaxAmount`, so sums can't overflow.
+- Every reader of files and service answers (migration files, OFX, CSV, statements, channel reports, document text, Claude's answers, SimpleFIN, update manifests, report queries, …) must read the input or refuse it with an ordinary error. They're **fuzzed** with damaged samples on every test run, each within 5 seconds of processor time (`tests/OpenBook.Integration.Tests/Fuzz`). XML is read with DTDs prohibited and no resolver, so no external entities. Amounts read stop at `Money.MaxAmount`, so sums can't overflow.
 - Imports preview first and go in all at once or not at all, through the same services and rules as typing.
 - Fonts are checked before use. A backup is restored only after checks (integrity, known migrations, ledger triggers present, the ledger balanced) on a migrated temporary copy, with a safety copy of the current books kept.
 
