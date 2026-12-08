@@ -328,12 +328,19 @@ public static class HostMonitor
                     Interlocked.Increment(ref _hostsStarted);
                     Hosts.Enqueue(new WeakReference<object>(host));
                 }
+                // A circuit's connection lasts as long as its page, and the browser always drops it at the end.
+                if (context.Request.Path.StartsWithSegments("/_blazor"))
+                    return;
                 var request = new Request(Stopwatch.GetTimestamp(), $"{context.Request.Method} {context.Request.Path}{context.Request.QueryString}");
                 Requests[context] = request;
                 // A test's client giving up (its timeout, or its own token) aborts the request on the server's side.
                 request.Aborted = context.RequestAborted.Register(() =>
+                {
+                    if (Stopwatch.GetElapsedTime(request.Started) < TimeSpan.FromSeconds(5))
+                        return;
                     Write($"GAVE UP: the client stopped waiting for {request.What} after {Stopwatch.GetElapsedTime(request.Started).TotalSeconds:0}s "
-                        + $"({Requests.Count} requests in flight)"));
+                        + $"({Requests.Count} requests in flight)");
+                });
             }
             else if (Requests.TryRemove(context, out var request))
             {

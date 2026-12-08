@@ -243,7 +243,7 @@ app.UseMiddleware<OpenBook.Web.Diagnostics.NotFoundMiddleware>();
 // The tunnel or proxy in front of the public port gives customers HTTPS; a redirect there would go to the ordinary port.
 app.UseWhen(http => !http.CameInOnPublicPort(), branch => branch.UseHttpsRedirection());
 // Before anything reads the request: sign-in and anonymous links are limited per address (RateLimits).
-app.UseRateLimiter();
+app.UseOpenBookRateLimits();
 app.UseRequestLocalization(OpenBook.Web.Localization.AppCulture.Options());
 
 app.UseMiddleware<SetupGateMiddleware>();
