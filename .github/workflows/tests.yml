@@ -151,6 +151,7 @@ jobs:
             ${{ runner.temp }}/test-results/*.trx
             ${{ runner.temp }}/test-results/**/Sequence_*.xml
             artifacts/browser-failures/
+            artifacts/test-monitor/
           retention-days: 14
 
   # The check master requires, under its old name: passes only when the Release build and all three parts passed. It
@@ -200,13 +201,25 @@ jobs:
         env:
           OPENBOOK_TEST_BROWSER: '0'
           OPENBOOK_TEST_TIMES: ${{ github.workspace }}/tools/test-times.json
+          OPENBOOK_TEST_MONITOR: ${{ runner.temp }}/test-monitor/
         run: dotnet test tests/OpenBook.Integration.Tests --no-build -nologo --blame-hang-timeout 15m --blame-hang-dump-type none --logger "trx;LogFilePrefix=linux" --logger "console;verbosity=minimal" --results-directory "$RUNNER_TEMP/test-results" -- xUnit.MaxParallelThreads=3
+
+      # The test host's monitor (HostMonitor: memory, GC pauses, thread pool, swap and stolen time, slow requests), kept
+      # from every run so a slow one can be compared with an ordinary one.
+      - name: Keep the test host's monitor log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-test-monitor-attempt${{ github.run_attempt }}
+          path: ${{ runner.temp }}/test-monitor/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Keep the results of a failed run
         if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
-          name: linux-test-results
+          name: linux-test-results-attempt${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/test-results/*.trx
             ${{ runner.temp }}/test-results/**/Sequence_*.xml
@@ -293,6 +306,7 @@ jobs:
             ${{ runner.temp }}/test-results/*.trx
             ${{ runner.temp }}/test-results/**/Sequence_*.xml
             artifacts/browser-failures/
+            artifacts/test-monitor/
           retention-days: 14
 
   # The check master requires, under its old name (see the SQLite one).
