@@ -65,7 +65,7 @@
                 <textarea id="memo" rows="2" @bind="_memo" maxlength="1000"></textarea>
             </div>
 
-            <div class="actions">
+            <div class="actions sticky-save">
                 <button type="button" @onclick="SaveAsync" disabled="@(!CanSave || _busy)">Save estimate</button>
                 <span class="muted">Estimates don't affect the books until you turn them into invoices.</span>
             </div>

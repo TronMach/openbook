@@ -83,7 +83,20 @@
                             <LineFieldsUnder Choices="_fields" Line="line" Changed="Changed" />
                         </td>
                         <LineFieldCells Choices="_fields" Line="line" Changed="Changed" />
-                        <td><DecimalBox AriaLabel="Quantity" @bind-Value="line.Quantity" After="Changed" data-after-pick /></td>
+                        <td>
+                            <DecimalBox AriaLabel="Quantity" @bind-Value="line.Quantity" After="Changed" data-after-pick />
+                            @if (ShortBy(line) is { } onHand)
+                            {
+                                @* Said on the line before Save, so a sale the books would refuse isn't a surprise (usability pilot). *@
+                                <div class="stock-note" role="status">
+                                    @L["Only {0} in stock", onHand.ToString("0.####", System.Globalization.CultureInfo.CurrentCulture)]
+                                    @if (_user?.CanReach("/inventory/adjustments/new") == true)
+                                    {
+                                        <a href="/inventory/adjustments/new" target="_blank" rel="noopener">@L["Add stock"]</a>
+                                    }
+                                </div>
+                            }
+                        </td>
                         <td>
                             <DecimalBox AriaLabel="Rate" @bind-Value="line.Rate" After="() => TypedRate(line)" />
                             @if (line.ItemId is { } itemId)
@@ -386,6 +399,49 @@
         return Changed();
     }
 
+    /// <summary>
+    /// New invoices and sales receipts: warn on a line whose item the sale would be refused for, when the document asks
+    /// for more than is on hand on its date (every warehouse; the save's own check stays the rule).
+    /// </summary>
+    [Parameter]
+    public bool WarnStock { get; set; }
+
+    private readonly Dictionary<Guid, decimal> _onHand = [];
+    private readonly HashSet<Guid> _stockChecked = [];
+    private DateOnly? _stockDate;
+
+    /// <summary>What's on hand when the document's lines for this item ask for more; null otherwise. Shown on the item's first line.</summary>
+    private decimal? ShortBy(SalesLineModel line)
+    {
+        if (!WarnStock || line.IsDiscount || line.ItemId is not { } id || !_onHand.TryGetValue(id, out var onHand))
+            return null;
+        var itemLines = Lines.Where(l => !l.IsDiscount && l.ItemId == id).ToList();
+        if (!ReferenceEquals(itemLines[0], line))
+            return null;
+        return itemLines.Sum(l => l.Quantity ?? 0m) > onHand ? Math.Max(onHand, 0m) : null;
+    }
+
+    private async Task CheckStockAsync()
+    {
+        if (!WarnStock || Date is not { } date)
+            return;
+        if (_stockDate != date)
+        {
+            _onHand.Clear();
+            _stockDate = date;
+            _stockChecked.Clear();
+        }
+
+        var missing = Lines.Where(l => !l.IsDiscount && l.ItemId is { } id && !_stockChecked.Contains(id)).Select(l => l.ItemId!.Value).Distinct().ToList();
+        if (missing.Count == 0)
+            return;
+        var found = await Ops.RunAsync(sp => sp.GetRequiredService<OpenBook.Application.Inventory.InventoryService>().OnHandForSaleAsync(missing, date));
+        foreach (var id in missing)
+            _stockChecked.Add(id);
+        foreach (var (id, quantity) in found)
+            _onHand[id] = quantity;
+    }
+
     private PricingContext? _context;
     private IReadOnlyDictionary<Guid, LastPrice> _lastPrices = new Dictionary<Guid, LastPrice>();
     private Guid? _loadedFor;
@@ -410,6 +466,8 @@
             _context = null;
             return;
         }
+
+        await CheckStockAsync();
 
         if (!_loaded || _loadedFor != CustomerId)
         {
@@ -445,11 +503,12 @@
         }
     }
 
-    private Task Changed()
+    private async Task Changed()
     {
         LineGrid.EnsureBlank(Lines, IsBlank, () => new SalesLineModel());
         Reprice();
-        return OnChange.InvokeAsync();
+        await CheckStockAsync();
+        await OnChange.InvokeAsync();
     }
 
     private static bool IsBlank(SalesLineModel line) => line.IsBlank && line.ClassId is null;

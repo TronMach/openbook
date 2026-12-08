@@ -68,7 +68,7 @@
                 <textarea id="memo" rows="2" @bind="_memo" maxlength="1000"></textarea>
             </div>
 
-            <div class="actions">
+            <div class="actions sticky-save">
                 <button type="button" @onclick="SaveAsync" disabled="@(!CanSave || _busy)">Save sales order</button>
                 <span class="muted">Orders don't affect the books or hold stock; their invoices do.</span>
             </div>

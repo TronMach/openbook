@@ -67,6 +67,28 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
             .ToList();
     }
 
+    /// <summary>
+    /// On hand on <paramref name="asOf"/> (every warehouse) for the items a sale would be refused for when short: tracked
+    /// items that may not be sold short and don't build themselves. The sales forms warn on a line before Save (usability
+    /// pilot, 2026-12-08); the sale's own check stays the rule.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<Guid, decimal>> OnHandForSaleAsync(IReadOnlyCollection<Guid> itemIds, DateOnly asOf, CancellationToken ct = default)
+    {
+        var result = new Dictionary<Guid, decimal>();
+        if (itemIds.Count == 0)
+            return result;
+        var allows = (await companies.GetCompanyAsync(ct))?.AllowSellingShort ?? false;
+        foreach (var item in (await sales.GetItemsAsync(itemIds, ct)).Values)
+        {
+            if (!item.IsInventory || item.AutoBuild || item.CanSellShort(allows))
+                continue;
+            var movements = await store.ListMovementsAsync(item.Id, ct);
+            result[item.Id] = movements.Where(m => m.Date <= asOf).Sum(m => m.Quantity);
+        }
+
+        return result;
+    }
+
     public async Task<StockLevel?> StockForAsync(Guid itemId, CancellationToken ct = default)
     {
         var item = (await sales.GetItemsAsync([itemId], ct)).GetValueOrDefault(itemId);

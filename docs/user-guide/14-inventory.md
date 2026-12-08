@@ -7,7 +7,7 @@ If you sell goods you keep in stock, make them **inventory** items. OpenBook the
 - **Buying** stock on a bill adds it to an asset account ("Inventory Asset"): it's something you own, not an expense yet.
 - **Selling** it moves its cost from the asset account to "Cost of Goods Sold", in the same moment as the sale. So the profit and loss shows each sale's income and its cost together, and the gross margin is right every month.
 - **Cost** is worked out first in, first out (FIFO) by default: a sale uses up the oldest stock first, at what that stock cost. You can choose **weighted average** cost per item instead.
-- Stock doesn't go below zero unless you allow it. If a sale needs more than you have, OpenBook says so; enter the bill or an adjustment for the missing stock first, or allow selling more than is on hand (below).
+- Stock doesn't go below zero unless you allow it. On a new invoice or sales receipt, a line that asks for more than you have says so under its quantity ("Only 0 in stock", with **Add stock**, which opens **Adjust quantities** in a new tab) before you save. If you save anyway, OpenBook refuses and says what to do: enter the bill or an adjustment for the missing stock first, or allow selling more than is on hand (below).
 
 ## Inventory items
 
