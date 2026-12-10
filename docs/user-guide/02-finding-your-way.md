@@ -49,8 +49,12 @@ The edition you chose at setup decides what comes first:
 | Professional services | Projects, Time, Clients | Clients |
 | E-commerce | Sales, Inventory, Purchases | Customers |
 | Nonprofit | Nonprofit, Donors | Donors |
+| Trucking | Settlements, Banking, Purchases | Customers |
+| Wholesale | Sales, Inventory, Purchases | Customers |
 
-The professional services, e-commerce and nonprofit editions also put shortcuts to their most-used pages on the home page, and list their report groups first on the Reports page.
+The professional services, e-commerce, nonprofit, trucking and wholesale editions also put shortcuts to their most-used pages on the home page, and list their report groups first on the Reports page.
+
+The wholesale edition also adds its freight, shipping and returns accounts to the starter chart and turns on **Hold stock for open sales orders** (see [Inventory](14-inventory.md#holding-stock-for-sales-orders)); both can be changed afterwards.
 
 An edition never hides anything: a page left out of your edition's menu still works, and Settings links to every area. Change it in **Settings → Company details** under **Which menu suits your work?** at any time.
 

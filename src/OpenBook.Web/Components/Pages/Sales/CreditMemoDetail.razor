@@ -1,6 +1,7 @@
 @page "/sales/credit-memos/{Id:guid}"
 @using System.ComponentModel.DataAnnotations
 @inject CreditService Credits
+@inject ReturnService Returns
 @inject InvoiceService Invoices
 @inject WorkerService WorkerService
 @inject CustomerService CustomerService
@@ -58,6 +59,10 @@
     }
 
     <SalesDocument DocumentId="_credit.Id" Company="_company" Customer="_customer" CustomerLabel="Credit to" Facts="Facts" Lines="_credit.Lines" Totals="Totals" Memo="@_credit.Memo" />
+    @if (_credit.ReturnAuthorizationId is { } returnId)
+    {
+        <p class="muted no-print">@L["Made when the goods came back on return"] <a href="/sales/returns/@returnId">@_returnNumber</a>.</p>
+    }
 
     @if (_credit.Applications.Count > 0)
     {
@@ -171,6 +176,7 @@
         : [("Credit memo", _credit!.Number), ("Date", Labels.Date(_credit.Date)), (L["Sales rep"], _salesRep)];
 
     private string? _salesRep;
+    private string? _returnNumber;
 
     private List<(string, decimal)> Totals
     {
@@ -196,6 +202,7 @@
             return;
         _customer = await CustomerService.GetAsync(_credit.CustomerId);
         _salesRep = _credit.SalesRepId is { } rep ? (await WorkerService.GetAsync(rep))?.Name : null;
+        _returnNumber = _credit.ReturnAuthorizationId is { } returnId ? (await Returns.GetAsync(returnId))?.Number : null;
         _company = await Settings.GetAsync();
         _invoiceNumbers = (await Invoices.ListAsync(_credit.CustomerId)).ToDictionary(i => i.Id, i => i.Number);
         _refunds = (await Credits.ListRefundsAsync(_credit.CustomerId)).Where(r => r.CreditMemoId == _credit.Id).ToList();

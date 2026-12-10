@@ -155,7 +155,7 @@ public sealed class ItemFileTests : IAsyncLifetime
         csv = With(csv, "Mug", "On hand", "7");
         csv = With(csv, "Design work", "Item", "Design hours");
         csv = With(csv, "Design hours", "Description", "By the hour");
-        csv += ",Bowl,Inventory,Yes,,Kitchen,,20,6,Yes,Sales,,,FIFO,None,Clay Co,,,,,,,,,,,15,Red\r\n";
+        csv += ",Bowl,Inventory,Yes,,Kitchen,,20,6,Yes,Sales,,,FIFO,None,Clay Co,,,,,,,,,,,,,15,Red\r\n";
 
         var preview = await In<ItemFileService, ItemFilePlan>(s => s.PreviewAsync(csv, Options));
         Assert.Equal((1, 2, 0), (preview.NewCount, preview.ChangedCount, preview.ErrorCount));
@@ -207,7 +207,7 @@ public sealed class ItemFileTests : IAsyncLifetime
         var csv = await Export();
         csv = With(csv, "Mug", "Price", "15");
         csv = With(csv, "Design work", "Income account", "No such account");
-        csv += ",Plate,Inventory,Yes,,,,8,3,Yes,Sales,,,FIFO,None,,,,,,,,,,10 five,,,\r\n";
+        csv += ",Plate,Inventory,Yes,,,,8,3,Yes,Sales,,,FIFO,None,,,,,,,,,,,,10 five,,,\r\n";
 
         var preview = await In<ItemFileService, ItemFilePlan>(s => s.PreviewAsync(csv, Options));
 

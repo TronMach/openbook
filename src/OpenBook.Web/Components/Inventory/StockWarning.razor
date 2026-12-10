@@ -1,0 +1,49 @@
+@* Once the company holds stock for open sales orders: the items a sales form's lines (or the rest of an order) want more
+   of than is free in the warehouse (on hand less what other orders still need). Only a warning; the save decides. *@
+@using OpenBook.Application.Inventory
+@using OpenBook.Domain.Sales
+@if (Shortages is { Count: > 0 } shortages)
+{
+    <div class="alert notice" role="status">
+        <p>@(Title ?? L["More than is free in stock:"])</p>
+        <ul>
+            @foreach (var s in shortages)
+            {
+                <li>
+                    @(s.Promised > 0m
+                        ? L["{0}: {1} wanted, {2} on hand, {3} held for other sales orders, so {4} free.", s.Item.Name, Labels.Quantity(s.Wanted), Labels.Quantity(s.OnHand), Labels.Quantity(s.Promised), Labels.Quantity(Math.Max(0m, s.Free))]
+                        : L["{0}: {1} wanted, {2} on hand.", s.Item.Name, Labels.Quantity(s.Wanted), Labels.Quantity(s.OnHand)])
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    /// <summary>The warehouse's stock and what's held from it (StockReservations.HoldAsync); null draws nothing.</summary>
+    [Parameter]
+    public StockHold? Hold { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Item> Items { get; set; } = [];
+
+    /// <summary>What the document takes: each item line's item and quantity (SalesLineModel.Stock for a form's lines).</summary>
+    [Parameter, EditorRequired]
+    public IEnumerable<(Guid ItemId, decimal Quantity)> Wanted { get; set; } = [];
+
+    /// <summary>What the list is about; "More than is free in stock:" by default.</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
+    private IReadOnlyList<Item>? _itemsSeen;
+    private IReadOnlyDictionary<Guid, Item> _byId = new Dictionary<Guid, Item>();
+
+    private IReadOnlyList<StockShortage> Shortages => Hold is null ? [] : StockReservations.Shortages(Wanted, _byId, Hold);
+
+    protected override void OnParametersSet()
+    {
+        // The item list only changes when one is added on the form.
+        if (!ReferenceEquals(Items, _itemsSeen))
+            (_itemsSeen, _byId) = (Items, Items.ToDictionary(i => i.Id));
+    }
+}

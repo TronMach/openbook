@@ -22,14 +22,18 @@ namespace OpenBook.Integration.Tests.Fuzz;
 /// Fuzzing the readers of files and text people hand OpenBook (imports, statements, channel reports, documents, typed
 /// lists, answers from services): each gets its valid samples damaged thousands of ways (<see cref="Mutator"/>) and must
 /// either read the result or refuse it with a <see cref="DomainException"/> (the message the page shows), never fail
-/// with anything else, which would be an error page, and never take more than <see cref="Limit"/>. No database.
+/// with anything else, which would be an error page, and never work for more than <see cref="Limit"/>. No database.
 /// Deterministic: the same reader and case number damage the same way, so a failure names the case to rerun. Set
 /// OPENBOOK_FUZZ_CASES for a longer run (the default keeps the suite quick); failing inputs are saved under
 /// artifacts/fuzz to look at.
 /// </summary>
 public sealed class FuzzTests
 {
+    /// <summary>Processor time one read may take (<see cref="Run"/>).</summary>
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(5);
+
+    /// <summary>Time on the clock after which a read still running fails, whatever it used: one waiting on something never ends.</summary>
+    private static readonly TimeSpan Backstop = TimeSpan.FromSeconds(60);
 
     private static int Cases => int.TryParse(Environment.GetEnvironmentVariable("OPENBOOK_FUZZ_CASES"), out var n) && n > 0 ? n : 300;
 
@@ -240,26 +244,93 @@ public sealed class FuzzTests
         Assert.Fail(report.ToString());
     }
 
+    /// <summary>The time limit's clock, on the systems the suites run on: waiting adds nothing, working does, and another thread can read it.</summary>
+    [Fact]
+    public async Task The_limit_counts_work_not_waiting()
+    {
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux())
+            return;
+        ThreadCpu? clock = null;
+        using var spinning = new ManualResetEventSlim();
+        using var stop = new ManualResetEventSlim();
+        var work = Task.Factory.StartNew(() =>
+        {
+            using var cpu = ThreadCpu.Start();
+            Assert.NotNull(cpu);
+            Thread.Sleep(500);
+            var asleep = cpu.Elapsed!.Value;
+            Volatile.Write(ref clock, cpu);
+            spinning.Set();
+            while (!stop.IsSet)
+            {
+            }
+
+            return (Asleep: asleep, Working: cpu.Elapsed!.Value - asleep);
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+        // Read from here, as Run does while a read goes on, until it has worked 250 ms, however long a busy machine takes.
+        Assert.True(spinning.Wait(TimeSpan.FromSeconds(30)));
+        var watch = Stopwatch.StartNew();
+        TimeSpan? seen;
+        while ((seen = Volatile.Read(ref clock)!.Elapsed) < TimeSpan.FromMilliseconds(250) && watch.Elapsed < TimeSpan.FromSeconds(30))
+            Thread.Sleep(10);
+        stop.Set();
+        var (asleep, working) = await work;
+
+        Assert.True(asleep < TimeSpan.FromMilliseconds(100), $"500 ms asleep counted as {asleep}");
+        Assert.True(seen >= TimeSpan.FromMilliseconds(250), $"read from another thread: {seen}");
+        Assert.True(working >= TimeSpan.FromMilliseconds(150), $"working counted as {working}");
+    }
+
     /// <summary>
-    /// Null when the reader read the input or refused it properly; otherwise what went wrong, grouped by kind. A slow
-    /// read is timed once more before it counts: a busy machine (a CI runner) can stall one thread for seconds, while
-    /// an input the reader is really slow on is slow every time (seen 2026-12-01: one SimpleFIN case at 5.8 s on CI,
-    /// all 300 in 0.12 s locally).
+    /// Null when the reader read the input or refused it properly; otherwise what went wrong, grouped by kind. The limit
+    /// is on the processor time the reading thread uses (<see cref="ThreadCpu"/>), not the time on the clock: on a busy
+    /// CI runner one thread can wait for a processor for seconds (seen 2026-12-04 and 2026-12-06: 1,631 bytes of a
+    /// returns report "still running" after 10 s, read in 1 ms alone), while a reader that is really slow on an input
+    /// spends that time working. A slow read is timed once more before it counts (seen 2026-12-01: one SimpleFIN case at
+    /// 5.8 s on CI, all 300 in 0.12 s locally). A read that uses no processor and never ends (one waiting on something)
+    /// stops at <see cref="Backstop"/> on the clock.
     /// </summary>
     private static (string Key, string Detail)? Run(Target target, byte[] input, bool again = true)
     {
-        var watch = Stopwatch.StartNew();
-        var task = Task.Factory.StartNew(() => target.Read(input), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        ThreadCpu? clock = null;
+        var spent = TimeSpan.Zero;
+        var task = Task.Factory.StartNew(() =>
+        {
+            var cpu = ThreadCpu.Start();
+            Volatile.Write(ref clock, cpu);
+            var watch = Stopwatch.StartNew();
+            try
+            {
+                target.Read(input);
+            }
+            finally
+            {
+                // Read on the thread itself: on Linux a thread's clock goes with it.
+                spent = cpu?.Elapsed ?? watch.Elapsed;
+            }
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
         // Waits without throwing: a refusal is the reader's answer, looked at below.
-        if (!((IAsyncResult)task).AsyncWaitHandle.WaitOne(Limit + Limit))
-            return ("took too long (still running)", $"more than {(Limit + Limit).TotalSeconds:N0} s on {input.Length:N0} bytes");
-        watch.Stop();
+        var wall = Stopwatch.StartNew();
+        var done = ((IAsyncResult)task).AsyncWaitHandle;
+        while (!done.WaitOne(TimeSpan.FromMilliseconds(250)))
+        {
+            // Null for a moment when the thread has just ended; the clock before it starts, and where there's no ThreadCpu.
+            var used = Volatile.Read(ref clock) is { } running ? running.Elapsed : wall.Elapsed;
+            if (used > Limit + Limit)
+                return ("took too long (still running)", $"more than {(Limit + Limit).TotalSeconds:N0} s of processor time on {input.Length:N0} bytes");
+            if (wall.Elapsed > Backstop)
+                return ("took too long (still running)", $"more than {Backstop.TotalSeconds:N0} s on the clock on {input.Length:N0} bytes, {used?.TotalSeconds:N1} s of it working");
+        }
+
+        clock?.Dispose();
         var error = task.Exception?.InnerException;
         if (error is null or DomainException or DocumentReadException)
         {
-            if (watch.Elapsed <= Limit)
+            if (spent <= Limit)
                 return null;
-            return again ? Run(target, input, again: false) : ($"slow ({watch.Elapsed.TotalSeconds:N1} s)", $"{input.Length:N0} bytes");
+            return again ? Run(target, input, again: false) : ($"slow ({spent.TotalSeconds:N1} s of processor time)", $"{input.Length:N0} bytes");
         }
         var frame = new StackTrace(error).GetFrames().Select(f => f.GetMethod()).FirstOrDefault(m => m?.DeclaringType?.Namespace?.StartsWith("OpenBook", StringComparison.Ordinal) == true);
         var where = frame is null ? "(framework)" : $"{frame.DeclaringType!.Name}.{frame.Name}";

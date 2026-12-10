@@ -26,7 +26,13 @@ The paths below are for the full view, with the simple view's menu item where it
 | Make Deposits / Undeposited Funds | **Banking → Make deposit** (simple view: **Banking → Make Deposits**) | The button shows how many payments are waiting. **Deposit slip** prints from the deposit's page |
 | Sales Receipts | **Sales → Sales receipt** | [Customers and sales](04-sales.md) |
 | Estimates | **Sales → Estimate** | Turned into an invoice whole, by percentage or by chosen quantities. [Estimates, orders, credits and recurring invoices](09-more-sales.md) |
-| Sales orders | **Sales → Sales orders** | They post nothing and don't hold stock. [Chapter 9](09-more-sales.md) |
+| Sales orders | **Sales → Sales orders** | They post nothing; stock is held for them only when the company chooses. [Chapter 9](09-more-sales.md) |
+| Units of measure (multiple U/M) | **Units** on the item's page | A price and barcode per unit; stock counts the base unit. [Inventory](14-inventory.md#units-buying-by-the-case-selling-by-the-each) |
+| Customer part numbers, case packs and minimum order quantities | **Their item numbers** on the customer's page; **Comes in packs of**, **Sold only in whole packs** and **Minimum order** on the item | Their numbers print on their documents; packs and minimums warn on sales forms. [Customers and sales](04-sales.md#their-item-numbers), [Inventory](14-inventory.md#case-packs-and-minimum-orders) |
+| Drop ship | **Drop ship** on a sales order line, then **Make purchase orders** | The vendor's bill posts to cost of goods sold; no stock passes through. [Drop shipping](09-more-sales.md#drop-shipping) |
+| Return authorizations (RMAs) | **Return goods** on an invoice, or **Sales → Returns** | Receiving the goods makes the credit memo, back in stock or written off, less a restocking fee. [Returns](09-more-sales.md#returns) |
+| Returning goods to a vendor | **Return to vendor** on a bill, or **Purchases → Vendor returns** | Shipping them makes the vendor credit. [Vendor returns](15-purchase-orders.md#vendor-returns) |
+| Pick lists, backorders, ship via and tracking (Enterprise) | **Pick list** on **Sales → Sales orders**; **Reports → Backorders**; **Shipment** when invoicing an order | Each shipment is an invoice; the rest stays on the order. [Chapter 9](09-more-sales.md#shipping-orders-and-backorders) |
 | Credit memos and refunds | **Sales → Credit memo**; **Refund** on the credit memo or payment | [Chapter 9](09-more-sales.md) |
 | Customer deposits or retainers | **Sales → Retainers** | [Chapter 9](09-more-sales.md) |
 | Memorized or recurring invoices | **Sales → Recurring invoices** | Automatic, or waiting for you to create them |
@@ -83,6 +89,7 @@ The paths below are for the full view, with the simple view's menu item where it
 | Physical inventory worksheet | **Inventory → Count sheet**, then **Count stock** | |
 | Inventory sites | **Inventory → Warehouses and bins** | **Transfer stock** moves stock between them |
 | Reorder reminders | **Purchases → Reorder stock** | Counts what's on order and what open sales orders still need |
+| Quantity on sales orders reduces available | **Hold stock for open sales orders** under **Stock** in **Settings → Company details** | Warns, as QuickBooks does; nothing is refused. On in the wholesale edition. [Inventory](14-inventory.md#holding-stock-for-sales-orders) |
 
 ### Reports
 
@@ -153,7 +160,7 @@ The paths below are for the full view, with the simple view's menu item where it
 
 **Several people work at once.** There's no single-user mode to switch to. If two of you save the same record at the same moment, OpenBook either fits both in or tells you to reload.
 
-**The edition and the view only change what's on screen.** The edition (general, professional services, e-commerce or nonprofit) decides which areas the menu leads with, and in some editions customers are called **Clients** or **Donors**. Neither the edition nor the simple view turns anything off or changes your books.
+**The edition and the view only change what's on screen.** The edition (general, professional services, e-commerce, nonprofit, trucking or wholesale) decides which areas the menu leads with, and in some editions customers are called **Clients** or **Donors**. Neither the edition nor the simple view turns anything off or changes your books.
 
 **Imported history is journal entries.** If you brought years of QuickBooks history in, those transactions are journal entries, not invoices and bills, so the aging reports only list the open documents you entered yourself. See [What to expect](24-moving-in.md#what-to-expect).
 

@@ -179,6 +179,9 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
     /// </summary>
     internal async Task<InventoryPlan> PlanSaleAsync(IReadOnlyList<SalesLine> lines, DateOnly date, Guid? warehouseId, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(lines);
+        if (lines.Any(l => l.WriteOff))
+            throw new DomainException("sales.write_off_not_return", "Only a credit memo's lines can be kept out of stock.");
         var parts = await StockPartsAsync(lines, ct);
         if (parts.Count == 0)
             return InventoryPlan.None;
@@ -257,10 +260,38 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
     /// line must name for tracked items), at the unit cost of the item's latest sale (else its average cost on hand,
     /// else its purchase cost), and that cost comes off cost of goods sold.
     /// </summary>
-    internal async Task<InventoryPlan> PlanReturnAsync(IReadOnlyList<SalesLine> lines, DateOnly date, Guid? warehouseId, CancellationToken ct)
+    /// <param name="shrinkageAccountId">Where written-off lines' cost goes (L17 W5); asked for only when there are any.</param>
+    internal async Task<InventoryPlan> PlanReturnAsync(
+        IReadOnlyList<SalesLine> lines, DateOnly date, Guid? warehouseId, CancellationToken ct, Func<CancellationToken, Task<Guid>>? shrinkageAccountId = null)
     {
         var parts = await StockPartsAsync(lines, ct);
         var postings = new List<JournalLineDraft>();
+
+        // Written off (L17 W5): credited but not back in stock, so the cost the sale took moves to shrinkage; no stock moves.
+        var writtenOff = lines.Where(l => l.WriteOff && l.ItemId is not null && l.BaseQuantity != 0m).ToList();
+        if (writtenOff.Count > 0)
+        {
+            var account = shrinkageAccountId is null
+                ? throw new InvalidOperationException("Written-off returns need the shrinkage account.")
+                : await shrinkageAccountId(ct);
+            var written = await sales.GetItemsAsync(writtenOff.Select(l => l.ItemId!.Value).Distinct().ToList(), ct);
+            foreach (var group in writtenOff.GroupBy(l => l.ItemId!.Value))
+            {
+                var item = InventoryItem(written, group.Key, group.Select(l => l.ItemId!.Value).ToHashSet());
+                if (group.Any(l => l.BaseQuantity < 0m))
+                    throw new DomainException("inventory.negative_return", $"{item.Name}: a credit memo returns stock, so the quantity must be positive.");
+                var unitCost = UnitCostForReturn(item, await store.ListMovementsAsync(item.Id, ct));
+                foreach (var byClass in group.GroupBy(l => l.ClassId))
+                {
+                    var cost = decimal.Round(byClass.Sum(l => l.BaseQuantity) * unitCost, 2, MidpointRounding.AwayFromZero);
+                    if (cost == 0m)
+                        continue;
+                    postings.Add(JournalLineDraft.Dr(account, cost, $"{item.Name} returned, not back in stock", byClass.Key));
+                    postings.Add(JournalLineDraft.Cr(item.CostAccountId!.Value, cost, $"{item.Name} returned, not back in stock", byClass.Key));
+                }
+            }
+        }
+
         var movements = new List<Func<string, Guid, DateTimeOffset, InventoryMovement>>();
         var place = new StockPlace(warehouseId, null);
         foreach (var group in parts.Where(p => p.Quantity != 0m).GroupBy(p => p.Item.Id))
@@ -340,13 +371,21 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
             }
 
             var item = InventoryItem(items, itemId);
+            var draftInUnit = WithUnit(draft, item);
+            if (draft.DropShip)
+            {
+                // Drop-shipped goods sent back (L17 W4) were never in stock: the credit comes off their cost of goods sold.
+                result.Add(DropShipped(draftInUnit, item));
+                continue;
+            }
+
             if (item.Tracking != ItemTracking.None)
                 throw new DomainException("vendorcredit.tracked_item", $"{item.Name} is tracked by lot or serial number. Send it back with a quantity adjustment naming them, and credit the amount on a category line.");
-            if (draft.Quantity is not { } quantity || quantity <= 0m || draft.Amount <= 0m)
+            if (draftInUnit.BaseQuantity is not { } quantity || quantity <= 0m || draft.Amount <= 0m)
                 throw new DomainException("vendorcredit.item_line", $"{item.Name}: a line sending stock back needs the quantity and the amount credited, both above zero.");
 
             var asset = item.InventoryAssetAccountId!.Value;
-            result.Add(draft with { AccountId = asset, Description = draft.Description ?? item.Name });
+            result.Add(draftInUnit with { AccountId = asset, Description = draft.Description ?? item.Name });
             var history = await SharedHistoryAsync(histories, item.Id, ct);
             var takes = TakeAndSimulate(item, history, quantity, date, StockFilter.In(warehouseId));
             var difference = draft.Amount - takes.Sum(t => t.Cost);
@@ -362,6 +401,28 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
         }
 
         return (result, new InventoryPlan(postings, movements));
+    }
+
+    /// <summary>A drop-shipped bill or credit line (L17 W4): the item's cost of goods sold account, no lots, no stock.</summary>
+    private static BillLineDraft DropShipped(BillLineDraft draft, Item item)
+    {
+        if (item.IsAssembly)
+            throw new DomainException("bill.drop_ship_item", $"{item.Name} is an assembly, built here, so it can't be drop shipped.");
+        if (draft.BaseQuantity is not > 0m)
+            throw new DomainException("bill.line_quantity", $"{item.Name}: enter the quantity the vendor shipped, more than zero.");
+        return draft with { AccountId = item.CostAccountId!.Value, Description = draft.Description ?? item.Name, Lots = null };
+    }
+
+    /// <summary>
+    /// A bill or credit line with its unit resolved (L17 W3): the item's unit by name and its size, unless the draft brings
+    /// its own size (a purchase order's line, as ordered). Quantity stays in that unit; <see cref="BillLineDraft.BaseQuantity"/> is stock.
+    /// </summary>
+    private static BillLineDraft WithUnit(BillLineDraft draft, Item item)
+    {
+        if (draft.UnitFactor is { } given && !string.IsNullOrWhiteSpace(draft.Unit))
+            return given == 1m ? draft with { Unit = null, UnitFactor = null } : draft;
+        var (unit, factor) = item.UnitFor(draft.Unit);
+        return unit is null ? draft with { Unit = null, UnitFactor = null } : draft with { Unit = unit, UnitFactor = factor };
     }
 
     internal async Task<(IReadOnlyList<BillLineDraft> Drafts, InventoryPlan Plan)> PlanPurchaseAsync(
@@ -388,9 +449,18 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
             }
 
             var item = InventoryItem(items, itemId, carried);
-            var lots = item.Tracking == ItemTracking.None || draft.Quantity is not > 0m
+            var inUnit = WithUnit(draft, item);
+            if (draft.DropShip)
+            {
+                // Shipped by the vendor straight to the customer (L17 W4): cost of goods sold now, no stock.
+                result.Add(DropShipped(inUnit, item));
+                continue;
+            }
+
+            var baseQuantity = inUnit.BaseQuantity;
+            var lots = item.Tracking == ItemTracking.None || baseQuantity is not > 0m
                 ? []
-                : Required(LotText.Parse(draft.Lots, item.Tracking, draft.Quantity.Value, item.Name), item);
+                : Required(LotText.Parse(draft.Lots, item.Tracking, baseQuantity.Value, item.Name), item);
             if (item.Tracking == ItemTracking.Serial)
             {
                 EnsureNewSerials(item, lots, await store.ListMovementsAsync(item.Id, ct));
@@ -398,13 +468,13 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
                     throw new DomainException("lot.duplicate", $"{item.Name}: a serial number appears twice on this bill.");
             }
 
-            result.Add(draft with
+            result.Add(inUnit with
             {
                 AccountId = item.InventoryAssetAccountId!.Value,
                 Description = draft.Description ?? item.Name,
                 Lots = item.Tracking == ItemTracking.None ? null : LotText.Format(lots, item.Tracking),
             });
-            if (draft.Quantity is not { } q || q <= 0m || draft.Amount < 0m)
+            if (baseQuantity is not { } q || q <= 0m || draft.Amount < 0m)
                 continue;
             var receipts = lots.Count > 0 ? lots.Select(l => (l.Quantity, (string?)l.Lot)).ToList() : [(q, (string?)null)];
             if (!histories.TryGetValue(item.Id, out var history))
@@ -721,7 +791,9 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
     private async Task<List<Part>> StockPartsAsync(IReadOnlyList<SalesLine> lines, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var itemLines = lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null).ToList();
+        // Drop-shipped lines (L17 W4) go from the vendor to the customer, and written-off returns (W5) stay out of stock:
+        // no stock of ours moves.
+        var itemLines = lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && !l.DropShip && !l.WriteOff).ToList();
         if (itemLines.Count == 0)
             return [];
         var items = (await sales.GetItemsAsync(itemLines.Select(l => l.ItemId!.Value).Distinct().ToList(), ct)).ToDictionary();
@@ -735,11 +807,11 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
             if (!items.TryGetValue(line.ItemId!.Value, out var item))
                 continue;
             if (item.IsInventory)
-                parts.Add(new Part(item, line.Quantity, line.ClassId, line));
+                parts.Add(new Part(item, line.BaseQuantity, line.ClassId, line));
             else if (item.IsBundle)
                 parts.AddRange(item.Components
                     .Where(c => items.TryGetValue(c.ComponentItemId, out var component) && component.IsInventory)
-                    .Select(c => new Part(items[c.ComponentItemId], decimal.Round(line.Quantity * c.Quantity, SalesLine.Precision, MidpointRounding.AwayFromZero), line.ClassId, null)));
+                    .Select(c => new Part(items[c.ComponentItemId], decimal.Round(line.BaseQuantity * c.Quantity, SalesLine.Precision, MidpointRounding.AwayFromZero), line.ClassId, null)));
         }
 
         return parts;

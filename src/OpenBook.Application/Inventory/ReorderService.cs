@@ -46,7 +46,7 @@ public sealed record ReorderLine(Guid ItemId, Guid VendorId, decimal Quantity, d
 /// counted, and making one purchase order per vendor for them in one go.
 /// </summary>
 public sealed class ReorderService(
-    InventoryService inventory, IPurchasesStore purchases, ISalesStore sales, PurchaseOrderService orders, SalesOrderService salesOrders, IUnitOfWork unitOfWork,
+    InventoryService inventory, IPurchasesStore purchases, ISalesStore sales, PurchaseOrderService orders, StockReservations reservations, IUnitOfWork unitOfWork,
     IInventoryStore movements, IClock clock)
 {
     public const int MaxLines = 500;
@@ -75,41 +75,21 @@ public sealed class ReorderService(
         bool Counts(Guid? warehouseId) => warehouse is null || warehouseId == warehouse.Key;
 
         var onOrder = new Dictionary<Guid, decimal>();
-        foreach (var order in (await purchases.ListOpenPurchaseOrdersAsync(ct)).Where(o => Counts(o.WarehouseId)))
+        // A drop-ship order (L17 W4) goes straight to its customer: none of it comes into stock.
+        foreach (var order in (await purchases.ListOpenPurchaseOrdersAsync(ct)).Where(o => Counts(o.WarehouseId) && !o.IsDropShip))
         {
             var progress = await orders.ProgressAsync(order, ct);
             foreach (var line in progress.Lines.Where(l => l.Line.ItemId is not null))
             {
                 // Units come into stock on delivery (received into stock) or with the bill's item lines.
                 var inStock = order.InStock(line.Line.LineNumber).Quantity + (line.BilledQuantity - line.BilledFromStock);
-                var waiting = line.Line.Quantity - inStock;
+                var waiting = (line.Line.Quantity - inStock) * line.Line.UnitFactor;
                 if (waiting > 0m)
                     onOrder[line.Line.ItemId!.Value] = onOrder.GetValueOrDefault(line.Line.ItemId!.Value) + waiting;
             }
         }
 
-        var items = (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Id);
-        var promised = new Dictionary<Guid, decimal>();
-        void Promise(Guid itemId, decimal quantity)
-        {
-            if (!items.TryGetValue(itemId, out var item))
-                return;
-            if (item.IsBundle)
-            {
-                foreach (var c in item.Components)
-                    Promise(c.ComponentItemId, quantity * c.Quantity);
-            }
-            else if (item.IsInventory)
-                promised[itemId] = promised.GetValueOrDefault(itemId) + quantity;
-        }
-
-        foreach (var order in (await sales.ListOpenSalesOrdersAsync(ct)).Where(o => Counts(o.WarehouseId)))
-        {
-            var progress = await salesOrders.ProgressAsync(order, ct);
-            foreach (var line in order.Lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null))
-                if (progress.Remaining.GetValueOrDefault(line.LineNumber) is > 0m and var left)
-                    Promise(line.ItemId!.Value, left);
-        }
+        var promised = await reservations.PromisedAsync(warehouse?.Key, allWarehouses: warehouse is null, ct: ct);
 
         // Units sold or built with lately, net of returns and voids (each void moves the stock back under the same source).
         var today = CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone);

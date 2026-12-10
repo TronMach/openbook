@@ -36,6 +36,10 @@
         else if (_bill.Status == DocumentStatus.Posted)
         {
             <ActionLink Class="button secondary" Href="@($"/purchases/bills/{_bill.Id}/edit")">Change</ActionLink>
+            @if (_bill.Status == DocumentStatus.Posted && _bill.Lines.Any(l => l.ItemId is not null && l.Quantity > 0m))
+            {
+                <ActionLink Class="button secondary" Href="@($"/purchases/returns/new?bill={_bill.Id}")">@L["Return to vendor"]</ActionLink>
+            }
         }
         @if (_bill.IsOpen)
         {
@@ -103,7 +107,7 @@
                         }
                         @if (line.ItemId is { } itemId && line.Quantity is { } quantity)
                         {
-                            <span class="muted"> · <a href="/items/@itemId">@Labels.Quantity(quantity) received</a></span>
+                            <span class="muted"> · <a href="/items/@itemId">@Labels.Quantity(quantity) received</a>@if (line.UnitLabel is { } unit) { <text> (@Labels.Quantity(line.QuantityInUnit ?? 0m) × @unit)</text> }</span>
                         }
                         <LineFields DocumentId="_bill.Id" LineNumber="line.LineNumber" />
                     </td>

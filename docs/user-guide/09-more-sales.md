@@ -42,11 +42,31 @@ Once part of an estimate is invoiced it can't be edited any more. Voiding one of
 
 ## Sales orders
 
-A *sales order* records what a customer has ordered, with their PO number, before you deliver and bill it. Like an estimate, it posts nothing and doesn't reserve stock.
+A *sales order* records what a customer has ordered, with their PO number, before you deliver and bill it. Like an estimate, it posts nothing. Stock isn't set aside for it unless the company holds stock for open sales orders (on in the wholesale edition; see [Inventory](14-inventory.md#holding-stock-for-sales-orders)).
 
 **Sales → Sales orders → New sales order**: customer, **order number** (its own sequence), **date**, **expected** delivery date, the **customer PO number** and the lines. The customer's PO number is copied into the memo of every invoice from the order ("Your PO …").
 
-Invoice it from its page in the same three ways as an estimate: everything left, a percentage, or chosen quantities, for example only what you've shipped this week. The order is **Open** until everything is invoiced, then **Closed**. If the customer cancels the rest, use **Cancel the rest of the order**. An order can be edited until its first invoice.
+Invoice it from its page in the same three ways as an estimate: everything left, a percentage, or chosen quantities, for example only what you've shipped this week. The order is **Open** until everything is invoiced, then **Closed**. If the customer cancels the rest, use **Cancel the rest of the order**. An order can be edited until its first invoice. When stock is held for orders, an open order's page lists anything there isn't enough free stock for, to fill the rest of it.
+
+### Shipping orders and backorders
+
+Each shipment from an order is an invoice: its stock leaves with it, and what isn't shipped stays on the order as a *backorder*. Stock in an order's warehouse goes to the oldest orders first (by order date), so an older order is filled before a newer one.
+
+- An order line in cases (see [Units](14-inventory.md#units-buying-by-the-case-selling-by-the-each)) ships whole cases.
+- **Sales → Sales orders** shows each open order's **Stock**: **Ready** (everything it still needs is in stock for it), **Part** (some is; the rest is backordered) or **Waiting** (none is).
+- **Pick list** (on the list, or on an order's page) shows what to take off the shelves for the ticked orders, or for every order that can ship something: **By bin**, each warehouse and bin in name order with the item, lot, quantity and orders, and **By order**, each order's lines with what to pick now, what's backordered and where it comes from. Lots are picked oldest first, as the sale takes them. **Print** it for the warehouse.
+- On the order's page, **Ship and invoice** has **What's in stock for it now (the rest stays on the order as a backorder)** beside the other choices, and an **In stock for it** column. Under **Shipment** you can add **Ship via** (the carrier and service), the **Tracking number** and **Shipping charged**, which goes on the invoice as a **Shipping** line. OpenBook uses your own service or non-inventory product named "Shipping" if you have one, else makes an untaxed one on a "Shipping and Delivery Income" account; tick **Taxable** on it if your state taxes shipping.
+- An invoice's page shows **Ship via** and **Tracking**, and **Shipping details** lets you add or change them later (a parcel booked after the invoice, say). They print on the invoice and change nothing in the books.
+- To put a packing slip in the box, print the shipment's invoice with a packing slip design (**Print with…**; see [Printed forms](27-printed-forms.md)).
+- **Reports → Backorders** lists every order line stock doesn't cover yet, oldest order first, with what's in stock for it and how many days it has waited.
+
+### Drop shipping
+
+When a vendor ships goods straight to your customer, the goods never pass through your warehouse. Tick **Drop ship** under a line's description on the sales order (or on an invoice) for an inventory product; one order can mix lines from your shelves and drop-shipped lines.
+
+- A drop-ship line takes no stock: it isn't held, backordered or put on a pick list, and invoicing it posts only the sale (the cost comes with the vendor's bill).
+- On the order's page, **Drop ship** lists what's still to order from vendors. Choose the **Order date** (and a **Vendor for items without a preferred vendor**) and **Make purchase orders**: one purchase order per vendor, at the item's purchase cost, shipping to the customer's shipping address, with the order's number (and their PO number) in its message. The order's page lists them under **Drop-ship purchase orders**.
+- The rest happens on the purchase order: see [Drop-ship purchase orders](15-purchase-orders.md#drop-ship-purchase-orders). Invoice the customer from the sales order as usual once the vendor has shipped.
 
 ## Retainers and deposits
 
@@ -82,6 +102,24 @@ To correct a credit memo, use **Change** at the top of its page: the number, dat
 - The new total can't be less than what's already applied and refunded, and the date can't be later than the day it was first applied.
 - If it was refunded in a closed period, changing its lines needs the closing date password (the cash basis report spreads the refund over them).
 - Returned stock is taken out and put back as corrected, which isn't possible once some of it has been sold again.
+
+Returned goods come back into stock at what they cost when sold. When they won't go back on the shelf (damaged, or the customer kept them), tick **Not back in stock** under the line: the customer is still credited, no stock comes back, and the goods' cost moves from cost of goods sold to **Inventory Shrinkage**. **Drop ship** marks goods the customer sends back to your vendor instead of to you.
+
+## Returns
+
+A *return authorization* (RA) is your agreement that a customer may send goods back: which goods, how many, why, and what they'll be credited. It posts nothing; the credit memo is made when the goods arrive. Returns are numbered RA-1001, RA-1002 and so on.
+
+- **From an invoice**: on the invoice choose **Return goods**. Each product line shows how many were sold and how many can still come back (less what the invoice's other returns cover); enter how many are **Coming back**. They're credited at the invoice's prices, units and tax code.
+- **On its own**: **Sales → Returns → New return**, choose the customer and up to five items per save; leave **Price** blank to credit the customer's own price.
+- Fill in the **Reason** (required), **Their reference** (their return or PO number), a **Restocking fee (%)** you keep back from the credit, and a **Message to the customer**. With more than one warehouse, **Back into warehouse** says where the goods go.
+- **Print** the return for the customer to put in the box: it asks them to write the return number on the outside.
+
+When the goods arrive, open the return (**Sales → Returns**) and fill in **Receive the goods**: for each line, how many go **Back in stock** and how many are **Written off** (damaged; their cost moves to Inventory Shrinkage), and the lot or serial numbers for tracked items. **Receive and make the credit memo** makes the credit memo at the return's prices, with a "Restocking fee" line taking off the percentage (on the item "Restocking fee", posted to "Restocking Fees" income; both are made the first time). Apply or refund the credit as usual.
+
+- Part of a return can come back at a time: each receipt makes its own credit memo, and the return closes once everything has come back.
+- **Close the rest of the return** when nothing more will come; one nothing came back on is cancelled instead.
+- A return can be edited until goods come back on it. Voiding a credit memo made from it opens the return again. Changing such a credit memo may change its prices, date and wording, but not what came back: void it and receive the goods again.
+- Drop-shipped goods go back to your vendor: their credit memo line is drop ship too, so nothing comes into stock. Record what the vendor takes back as a [vendor return](15-purchase-orders.md#vendor-returns).
 
 ## Refunds
 

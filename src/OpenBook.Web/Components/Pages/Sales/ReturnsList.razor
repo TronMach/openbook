@@ -1,0 +1,64 @@
+@page "/sales/returns"
+@inject ReturnService Returns
+@inject CustomerService CustomerService
+
+@* Customers' return authorizations (L17 W5): what they may send back; receiving the goods makes the credit memo. *@
+
+<PageTitle>@L["Returns"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Returns"]</h1>
+        <ActionLink Class="button secondary" Href="/sales">@L["Back to sales"]</ActionLink>
+        <a class="button secondary" href="@(ShowAll ? "/sales/returns" : "/sales/returns?showAll=true")">@(ShowAll ? L["Open only"] : L["Show all"])</a>
+        <ActionLink Class="button" Href="/sales/returns/new">@L["New return"]</ActionLink>
+    </div>
+    <p class="muted">@L["A return authorization says what a customer may send back, why, and at what credit; it posts nothing. When the goods arrive, receive them on it: that makes the credit memo, with what goes back into stock and what's written off, less any restocking fee. To return goods from an invoice, open the invoice and choose Return goods."]</p>
+
+    @if (_returns.Count == 0)
+    {
+        <div class="card"><p>@(ShowAll ? L["No returns yet."] : L["No open returns."]) <ActionLink Href="/sales/returns/new">@L["Enter one"]</ActionLink>.</p></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data">
+                <thead><tr><th>@L["No."]</th><th>@L["Date"]</th><th>@L["Customer"]</th><th>@L["Their reference"]</th><th>@L["Reason"]</th><th>@L["Status"]</th><th class="num">@L["Total"]</th></tr></thead>
+                <tbody>
+                    @foreach (var r in _returns)
+                    {
+                        <tr class="@(r.Status == ReturnStatus.Cancelled ? "inactive" : null)">
+                            <td><a href="/sales/returns/@r.Id">@r.Number</a></td>
+                            <td>@Labels.Date(r.Date)</td>
+                            <td>@_names.GetValueOrDefault(r.CustomerId)</td>
+                            <td>@r.CustomerReference</td>
+                            <td>@r.Reason</td>
+                            <td>@StatusLabel(r.Status)</td>
+                            <td class="num">@Labels.Amount(r.Total)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<ReturnAuthorization> _returns = [];
+    private IReadOnlyDictionary<Guid, string> _names = new Dictionary<Guid, string>();
+
+    [SupplyParameterFromQuery] private bool ShowAll { get; set; }
+
+    private string StatusLabel(ReturnStatus status) => status switch
+    {
+        ReturnStatus.Open => L["Open"],
+        ReturnStatus.Closed => L["Closed"],
+        _ => L["Cancelled"],
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _returns = (await Returns.ListAsync()).Where(r => ShowAll || r.Status == ReturnStatus.Open).ToList();
+        _names = await CustomerService.FullNamesAsync();
+    }
+}
