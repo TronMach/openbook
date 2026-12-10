@@ -94,13 +94,17 @@ public sealed class InventoryAccounts(AccountService accounts)
     public Task<Account> GetOrCreateLandedCostAsync(CancellationToken ct = default) =>
         GetOrCreateAsync(LandedCostName, AccountType.OtherCurrentAsset, "Freight, duty and other costs of bringing stock in, until they're spread over the stock.", ct);
 
-    /// <summary>The first active account of the type with the name; else the first of the type for the asset and cost accounts; else a new one.</summary>
+    /// <summary>
+    /// The first active account of the type with the name; else the first of the type for the asset and cost accounts; else
+    /// a new one. Starting stock always goes to Opening Balance Equity, never to another equity account standing in for it
+    /// (decided 2026-12-08: the adjustment form names it, and the usability pilot's starting stock had gone to Owner's Equity).
+    /// </summary>
     private async Task<Account> GetOrCreateAsync(string name, AccountType type, string description, CancellationToken ct)
     {
         var chart = await accounts.GetChartAsync(ct);
         var active = chart.Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type == type).ToList();
         var existing = active.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase))
-            ?? (name is ShrinkageName or LandedCostName ? null : active.FirstOrDefault(a => name != AssetName || a.Name.Contains("inventory", StringComparison.OrdinalIgnoreCase)));
+            ?? (name is ShrinkageName or LandedCostName or Ledger.OpeningBalanceService.EquityAccountName ? null : active.FirstOrDefault(a => name != AssetName || a.Name.Contains("inventory", StringComparison.OrdinalIgnoreCase)));
         if (existing is not null)
             return existing;
         var free = chart.FindByFullName(name) is null ? name : $"{name} ({type.Describe()})";

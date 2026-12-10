@@ -56,7 +56,15 @@ public sealed class SalesLineModel : ILineFieldValues
     /// <summary>Each item line's item and quantity in base units, drop-ship lines too: what's ordered (OrderQuantityWarning).</summary>
     public static IEnumerable<(Guid ItemId, decimal Quantity)> Ordered(IEnumerable<SalesLineModel> lines, IReadOnlyList<Item> items) =>
         lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && l.Quantity is not null)
-            .Select(l => (l.ItemId!.Value, l.Quantity!.Value * (items.FirstOrDefault(i => i.Id == l.ItemId)?.Units.FirstOrDefault(u => u.Name == l.Unit)?.Factor ?? 1m)));
+            .Select(l => (l.ItemId!.Value, l.Quantity!.Value * UnitFactor(l, items)));
+
+    /// <summary>How many base units one of the line's unit is: 1 when the line sells in the item's own unit.</summary>
+    public static decimal UnitFactor(SalesLineModel line, IReadOnlyList<Item> items)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        ArgumentNullException.ThrowIfNull(items);
+        return items.FirstOrDefault(i => i.Id == line.ItemId)?.Units.FirstOrDefault(u => u.Name == line.Unit)?.Factor ?? 1m;
+    }
 
     public bool IsBlank => !IsDiscount && ItemId is null && string.IsNullOrWhiteSpace(Description) && ItemAmount == 0m;
 

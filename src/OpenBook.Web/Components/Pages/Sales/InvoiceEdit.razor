@@ -103,7 +103,7 @@
 
             <ClosedPeriodPassword Visible="_needsClosingPassword" @bind-Value="_closingPassword" />
 
-            <div class="actions">
+            <div class="actions sticky-save">
                 <button type="button" @onclick="SaveAsync" disabled="@(!CanSave || _busy)">@L["Save changes"]</button>
                 <a href="/sales/invoices/@Id">@L["Cancel"]</a>
             </div>

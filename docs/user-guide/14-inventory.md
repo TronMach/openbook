@@ -7,7 +7,7 @@ If you sell goods you keep in stock, make them **inventory** items. OpenBook the
 - **Buying** stock on a bill adds it to an asset account ("Inventory Asset"): it's something you own, not an expense yet.
 - **Selling** it moves its cost from the asset account to "Cost of Goods Sold", in the same moment as the sale. So the profit and loss shows each sale's income and its cost together, and the gross margin is right every month.
 - **Cost** is worked out first in, first out (FIFO) by default: a sale uses up the oldest stock first, at what that stock cost. You can choose **weighted average** cost per item instead.
-- Stock doesn't go below zero unless you allow it. If a sale needs more than you have, OpenBook says so; enter the bill or an adjustment for the missing stock first, or allow selling more than is on hand (below).
+- Stock doesn't go below zero unless you allow it. On a new invoice or sales receipt, a line that asks for more than you have says so under its quantity ("Only 0 in stock", with **Add stock**, which opens **Adjust quantities** in a new tab) before you save. If you save anyway, OpenBook refuses and says what to do: enter the bill or an adjustment for the missing stock first, or allow selling more than is on hand (below).
 
 ## Inventory items
 
@@ -30,7 +30,7 @@ Once stock has moved, the type, asset account, costing and lot/serial setting ar
 
 A product you sold as **Non-inventory** (or a service) can become an inventory product while it has no stock history: change its **Type** to **Inventory product** on its page, or turn many at once from **Sales → Products and services** (tick them, choose **Change ticked items…**, and set **Type** to **Inventory product**; see [Changing many items at once](04-sales.md#changing-many-items-at-once)). They get the default "Inventory Asset" and "Cost of Goods Sold" accounts and FIFO costing; change those on each item's page if you need others.
 
-A converted item starts with nothing on hand. When you change many at once, the review step asks for each one's **Starting quantity** and **Unit cost** (it starts at the item's purchase cost) and a **Starting stock date**. Saving records them as one inventory adjustment, "Batch change", against equity (Opening Balance Equity, when you have that account); the list links to it. Leave a quantity blank to bring stock in later with a bill or **Adjust quantities**. Giving starting stock there needs access to inventory adjustments; without it, the page says so and the items are converted with nothing on hand.
+A converted item starts with nothing on hand. When you change many at once, the review step asks for each one's **Starting quantity** and **Unit cost** (it starts at the item's purchase cost) and a **Starting stock date**. Saving records them as one inventory adjustment, "Batch change", against **Opening Balance Equity** (added for you if you don't have it yet); the list links to it. Leave a quantity blank to bring stock in later with a bill or **Adjust quantities**. Giving starting stock there needs access to inventory adjustments; without it, the page says so and the items are converted with nothing on hand.
 
 Sales made before the change stay as they were: they recorded no cost of goods sold. From the change on, sales take their cost from stock.
 
@@ -84,7 +84,7 @@ It's a warning, not a lock: you can still save, and the sale takes the stock. No
 
 - **On a bill**: add an *item line* with the item and quantity; the line's amount is the cost. See [Vendors and purchases](05-purchases.md#bills).
 - **Received on a purchase order**, if your company receives goods into stock before the bill arrives (see [Purchase orders](15-purchase-orders.md)).
-- **Starting stock**: when you begin, use **Adjust quantities** with the adjustment account "Opening Balance Equity" (it's offered, and added for you, if you don't have it yet) and each item's unit cost.
+- **Starting stock**: when you begin, use **Adjust quantities** with the adjustment account "Opening Balance Equity" (it's offered, and added for you, if you don't have it yet; starting stock always goes there, even if you have another equity account such as Owner's Equity) and each item's unit cost.
 
 ## Counting and adjusting
 

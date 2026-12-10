@@ -70,7 +70,7 @@
                         , from the same vendor for the same amount. Save anyway if it's a different bill.</p>
                 </div>
             }
-            <div class="actions">
+            <div class="actions sticky-save">
                 <button type="button" @onclick="SaveAsync" disabled="@(!CanSave || _busy)">@(_duplicates.Count > 0 ? "Save anyway" : "Save bill")</button>
                 <a href="/purchases">Cancel</a>
             </div>

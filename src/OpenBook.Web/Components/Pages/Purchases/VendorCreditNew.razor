@@ -48,7 +48,7 @@
 
             <ClosedPeriodPassword Visible="_needsClosingPassword" @bind-Value="_closingPassword" />
 
-            <div class="actions">
+            <div class="actions sticky-save">
                 <button type="button" @onclick="SaveAsync" disabled="@(_vendorId is null || !BillLineModel.IsComplete(_lines) || _busy)">Save vendor credit</button>
             </div>
         </div>
