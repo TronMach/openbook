@@ -33,7 +33,7 @@ Of the last 200 CI runs, 14 failed. None of the test failures checked was a real
 | Step | What | Size | Needs |
 |---|---|---|---|
 | T1 | Merge PR 67 (web test apps staying in memory) | — | — |
-| T2 | Web tests copy the once-migrated database instead of migrating their own | M | — |
+| T2 | Web tests copy the once-migrated database instead of migrating their own — **done 2026-12-10** | M | — |
 | T3 | Read-only web test classes share one app per class | S–M | T2 |
 | T4 | Cut the Linux job to the tests where the operating system matters | S | — |
 | T5 | Skip on PostgreSQL the tests that don't touch the database | S | — |
@@ -48,9 +48,13 @@ Of the last 200 CI runs, 14 failed. None of the test failures checked was a real
 
 The biggest gain, and nothing is lost.
 
-**T1.** Merge PR 67. It alone took the Linux job from 61 to 38 min.
+**T1.** Merge PR 67. It alone took the Linux job from 61 to 38 min. Owned elsewhere: as of 2026-12-10 the cloud session carries that branch, with a second memory-leak fix on it, so this plan doesn't touch it.
 
-**T2.** Give web tests a copy of the database `LedgerDatabase` already migrates once per run, instead of migrating a new one for every test. On PostgreSQL that's `CREATE DATABASE … TEMPLATE`. Keep real migration at startup only where it is the thing under test: `SetupWebTests`, `MigrationTests` and `WindowsServerTests`. Time one class before and after first. Expected to be the largest single gain.
+**T2 (done 2026-12-10).** Web tests get a copy of the database `LedgerDatabase` already migrates once per run instead of migrating a new one each: `WebTestDatabase` copies the company-less template (the SQLite backup API into the test's file, `CREATE DATABASE … TEMPLATE` on PostgreSQL), and the app's startup migration then finds nothing to do. `SetupWebTests` passes `migrateForReal: true` so one web test still opens an empty database and lets the app migrate it, as a first run does; `MigrationTests` makes its own databases and is untouched. Tests go on setting their company up through `/setup`.
+
+Measured on `TrustedProxyTests` + `ListPagingTests` (6 tests, one batch, nothing else running): SQLite **57 s → 49 s**, PostgreSQL **52 s → 44 s**, about 1.3 s a test either way, so roughly 7 test-minutes across the 323 web tests in a suite.
+
+It is **not** the largest single gain, as this plan expected. Migrating was about a quarter of a web test's setup; the rest is building the host and setting the company up over HTTP in `SetUpAsync`, which every web test still does for itself. That makes T3 (one app per read-only class) the bigger prize, and a template that already holds a company worth thinking about — though tests post `/setup` themselves today, so that would change what they assert, not just what they wait for.
 
 **T3.** Where a class's tests only read, as most `PageSmokeTests` sweeps do, share one app per class instead of one per test.
 

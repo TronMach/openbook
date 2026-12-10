@@ -226,6 +226,18 @@ public sealed class LedgerDatabase(bool setUpCompany = true) : IAsyncLifetime
             Directory.Delete(directory, recursive: true);
     }
 
+    /// <summary>
+    /// Copies this run's migrated template, with no company set up, into a file for a web test's own database (T2,
+    /// <c>docs/dev/test-speed-plan.md</c>): the app then finds nothing to migrate when it starts, which is most of what
+    /// a web test used to spend its time on. The file is written and closed before the app opens it.
+    /// </summary>
+    internal static async Task CopyTemplateToFileAsync(string path)
+    {
+        await using var target = new SqliteConnection($"Data Source={path}");
+        await target.OpenAsync();
+        await CopySqliteTemplateAsync(withCompany: false, target);
+    }
+
     /// <summary>Copies the migrated in-memory template into the test's database (held open by <paramref name="target"/>).</summary>
     private static async Task CopySqliteTemplateAsync(bool withCompany, SqliteConnection target)
     {
@@ -251,7 +263,7 @@ public sealed class LedgerDatabase(bool setUpCompany = true) : IAsyncLifetime
     }
 
     /// <summary>This run's template database, migrated on first use and dropped when the test process exits.</summary>
-    private static async Task<string> PostgresTemplateAsync(bool withCompany)
+    internal static async Task<string> PostgresTemplateAsync(bool withCompany)
     {
         await TemplateLock.WaitAsync();
         try
@@ -318,7 +330,7 @@ public sealed class LedgerDatabase(bool setUpCompany = true) : IAsyncLifetime
     };
 
     /// <summary>Creates an empty database, or a copy of <paramref name="template"/>; retried while something still holds the template.</summary>
-    private static async Task CreatePostgresDatabaseAsync(string database, string? template)
+    internal static async Task CreatePostgresDatabaseAsync(string database, string? template)
     {
         await using var admin = new Npgsql.NpgsqlConnection(AdminConnection());
         await admin.OpenAsync();
