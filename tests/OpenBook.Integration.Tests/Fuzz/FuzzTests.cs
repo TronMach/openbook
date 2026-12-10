@@ -289,7 +289,10 @@ public sealed class FuzzTests
     /// returns report "still running" after 10 s, read in 1 ms alone), while a reader that is really slow on an input
     /// spends that time working. A slow read is timed once more before it counts (seen 2026-12-01: one SimpleFIN case at
     /// 5.8 s on CI, all 300 in 0.12 s locally). A read that uses no processor and never ends (one waiting on something)
-    /// stops at <see cref="Backstop"/> on the clock.
+    /// stops at <see cref="Backstop"/> on the clock. While the read hasn't begun there is no processor time to judge, so
+    /// the limit judges nothing and only the backstop applies: the thread this starts can itself be kept waiting for a
+    /// processor (seen 2026-12-10, the Linux job: the 7 MB ofx case 139 reported "more than 10 s of processor time" when
+    /// the reading thread hadn't started yet, the clock on the wall standing in for it; that input reads in 3 ms).
     /// </summary>
     private static (string Key, string Detail)? Run(Target target, byte[] input, bool again = true)
     {
@@ -316,8 +319,10 @@ public sealed class FuzzTests
         var done = ((IAsyncResult)task).AsyncWaitHandle;
         while (!done.WaitOne(TimeSpan.FromMilliseconds(250)))
         {
-            // Null for a moment when the thread has just ended; the clock before it starts, and where there's no ThreadCpu.
-            var used = Volatile.Read(ref clock) is { } running ? running.Elapsed : wall.Elapsed;
+            // Null before the read starts, for a moment when the thread has just ended, and where there's no ThreadCpu.
+            // The limit may only ever judge this, never the clock on the wall: the clock counts waiting, which is the
+            // whole thing the limit is meant not to count. Null means "nothing to judge yet", not "no time used".
+            var used = Volatile.Read(ref clock)?.Elapsed;
             if (used > Limit + Limit)
                 return ("took too long (still running)", $"more than {(Limit + Limit).TotalSeconds:N0} s of processor time on {input.Length:N0} bytes");
             if (wall.Elapsed > Backstop)
