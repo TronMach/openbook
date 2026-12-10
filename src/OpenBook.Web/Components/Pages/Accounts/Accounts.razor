@@ -143,6 +143,9 @@
                 return;
             var result = await Templates.ApplyAsync(TemplateKey);
             _imported = result.NewCount;
+            // The wholesale edition's starter chart has its freight, shipping and returns accounts too.
+            if ((await Settings.GetAsync()).Edition == OpenBook.Domain.Companies.Edition.Wholesale)
+                _imported += (await Templates.AddWholesaleAsync()).NewCount;
             _useNumbers = (await Settings.GetAsync()).UseAccountNumbers;
             await LoadAsync();
         }

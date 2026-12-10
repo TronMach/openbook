@@ -75,7 +75,19 @@
                         </td>
                         <td>
                             <input @bind="line.Description" @bind:after="Changed" aria-label="Description" />
-                            @if (line.ItemId is { } tracked && TrackingOf(tracked) is var tracking and not ItemTracking.None)
+                            @if (line.ItemId is { } theirsOf && _theirs.GetValueOrDefault(theirsOf)?.Number is { } theirNumber)
+                            {
+                                <div class="price-note muted">@L["Their item no. {0}", theirNumber]</div>
+                            }
+                            @if (DropShip && line.ItemId is { } shipOf && Items.FirstOrDefault(i => i.Id == shipOf)?.Type == ItemType.Inventory)
+                            {
+                                <label class="check small" title="@L["The vendor ships it straight to the customer: no stock of yours moves."]"><input type="checkbox" checked="@line.DropShip" @onchange="e => SetDropShip(line, e)" /> @L["Drop ship"]</label>
+                            }
+                            @if (WriteOff && !line.DropShip && line.ItemId is { } offOf && Items.FirstOrDefault(i => i.Id == offOf)?.Type == ItemType.Inventory)
+                            {
+                                <label class="check small" title="@L["Credited, but the goods don't come back into stock: their cost moves to Inventory Shrinkage."]"><input type="checkbox" checked="@line.WriteOff" @onchange="e => SetWriteOff(line, e)" /> @L["Not back in stock"]</label>
+                            }
+                            @if (!line.DropShip && !line.WriteOff && line.ItemId is { } tracked && TrackingOf(tracked) is var tracking and not ItemTracking.None)
                             {
                                 <input class="lots" @bind="line.Lots" aria-label="@(tracking == ItemTracking.Serial ? "Serial numbers" : "Lots")"
                                        placeholder="@(tracking == ItemTracking.Serial ? "Serial numbers (blank: oldest)" : "Lots, e.g. A-1 x 3 (blank: oldest)")" />
@@ -85,6 +97,16 @@
                         <LineFieldCells Choices="_fields" Line="line" Changed="Changed" />
                         <td>
                             <DecimalBox AriaLabel="Quantity" @bind-Value="line.Quantity" After="Changed" data-after-pick />
+                            @if (line.ItemId is { } unitsOf && Items.FirstOrDefault(i => i.Id == unitsOf) is { Units.Count: > 0 } withUnits)
+                            {
+                                <select class="unit" aria-label="Unit" value="@(line.Unit ?? "")" @onchange="e => SetUnit(line, withUnits, e)">
+                                    <option value="">@(withUnits.Unit ?? L["each"])</option>
+                                    @foreach (var u in withUnits.Units)
+                                    {
+                                        <option value="@u.Name">@u.Name (@Labels.Quantity(u.Factor))</option>
+                                    }
+                                </select>
+                            }
                             @if (ShortBy(line) is { } onHand)
                             {
                                 @* Said on the line before Save, so a sale the books would refuse isn't a surprise (usability pilot). *@
@@ -366,6 +388,16 @@
 
     private LineFieldChoices _fields = LineFieldChoices.None;
     private IReadOnlyList<CustomField> _fieldColumns = [];
+    /// <summary>Lines can be drop shipped (L17 W4): a tick on inventory product lines; sales orders and invoices.</summary>
+    [Parameter]
+    public bool DropShip { get; set; }
+
+    /// <summary>Credit memo lines can be kept out of stock (L17 W5): a tick on inventory product lines.</summary>
+    [Parameter]
+    public bool WriteOff { get; set; }
+
+    // What the customer calls each item (L17 W4): their description fills a picked item's line, their number shows under it.
+    private IReadOnlyDictionary<Guid, CustomerItem> _theirs = new Dictionary<Guid, CustomerItem>();
 
     /// <summary>The document's customer; prices follow their level. Null prices at list (plus rules for all customers).</summary>
     [Parameter]
@@ -413,12 +445,13 @@
     /// <summary>What's on hand when the document's lines for this item ask for more; null otherwise. Shown on the item's first line.</summary>
     private decimal? ShortBy(SalesLineModel line)
     {
-        if (!WarnStock || line.IsDiscount || line.ItemId is not { } id || !_onHand.TryGetValue(id, out var onHand))
+        if (!WarnStock || line.IsDiscount || line.DropShip || line.ItemId is not { } id || !_onHand.TryGetValue(id, out var onHand))
             return null;
-        var itemLines = Lines.Where(l => !l.IsDiscount && l.ItemId == id).ToList();
+        // Drop-ship lines take nothing from the warehouse, and a line's quantity is in its own unit (a case of 12, say).
+        var itemLines = Lines.Where(l => !l.IsDiscount && !l.DropShip && l.ItemId == id).ToList();
         if (!ReferenceEquals(itemLines[0], line))
             return null;
-        return itemLines.Sum(l => l.Quantity ?? 0m) > onHand ? Math.Max(onHand, 0m) : null;
+        return itemLines.Sum(l => (l.Quantity ?? 0m) * SalesLineModel.UnitFactor(l, Items)) > onHand ? Math.Max(onHand, 0m) : null;
     }
 
     private async Task CheckStockAsync()
@@ -447,8 +480,17 @@
     private Guid? _loadedFor;
     private bool _loaded;
 
+    private Guid? _theirsFor;
+    private bool _theirsLoaded;
+
     protected override async Task OnParametersSetAsync()
     {
+        if (!_theirsLoaded || _theirsFor != CustomerId)
+        {
+            (_theirsLoaded, _theirsFor) = (true, CustomerId);
+            _theirs = await Ops.RunAsync(sp => sp.GetRequiredService<CustomerItemService>().ForCustomerAsync(CustomerId));
+        }
+
         if (!_taxesChecked)
         {
             _taxesChecked = true;
@@ -491,12 +533,13 @@
     {
         if (_context is null || Date is not { } date)
             return;
-        var quantities = PricingContext.Quantities(Lines.Where(l => !l.IsDiscount).Select(l => (l.ItemId, l.Quantity ?? 0m)));
+        // Breaks count base units, whatever unit each line is in.
+        var quantities = PricingContext.Quantities(SalesLineModel.Ordered(Lines.Where(l => !l.IsDiscount), Items).Select(l => ((Guid?)l.ItemId, l.Quantity)));
         foreach (var line in Lines.Where(l => l.AutoPrice && !l.IsDiscount))
         {
             if (line.ItemId is not { } id || Items.FirstOrDefault(i => i.Id == id) is not { } item)
                 continue;
-            var quote = _context.Quote(item, date, quantities.GetValueOrDefault(id));
+            var quote = _context.Quote(item, date, quantities.GetValueOrDefault(id)).InUnit(item, line.Unit);
             line.Rate = quote.Price;
             line.ListRate = quote.ListPrice;
             line.PriceSource = quote.Source;
@@ -569,17 +612,46 @@
         line.ItemId = picked;
         if ((_justAdded?.Id == line.ItemId ? _justAdded : Items.FirstOrDefault(i => i.Id == line.ItemId)) is { } item)
         {
-            line.Description = item.Description ?? item.Name;
+            line.Description = _theirs.GetValueOrDefault(item.Id)?.Description ?? item.Description ?? item.Name;
             line.Rate = item.Rate;
             line.Quantity ??= 1m;
             line.Taxable = item.Taxable;
             line.AutoPrice = _context is not null;
             line.ListRate = item.Rate;
             line.PriceSource = null;
+            line.Unit = null;
+            line.DropShip = false;
+            line.WriteOff = false;
         }
 
         line.Fields = LineFieldValues.ForItem(_fields, line.ItemId);
 
+        return Changed();
+    }
+
+    private Task SetWriteOff(SalesLineModel line, ChangeEventArgs e)
+    {
+        line.WriteOff = e.Value is true || (e.Value is string text && bool.TryParse(text, out var on) && on);
+        if (line.WriteOff)
+            line.Lots = null;
+        return Changed();
+    }
+
+    private Task SetDropShip(SalesLineModel line, ChangeEventArgs e)
+    {
+        line.DropShip = e.Value is true || (e.Value is string text && bool.TryParse(text, out var on) && on);
+        if (line.DropShip)
+            line.Lots = null;
+        return Changed();
+    }
+
+    // Another unit: its list price, and the automatic price again when there is one.
+    private Task SetUnit(SalesLineModel line, Item item, ChangeEventArgs e)
+    {
+        line.Unit = e.Value as string is { Length: > 0 } unit ? unit : null;
+        line.Rate = line.ListRate = item.PriceIn(line.Unit);
+        line.AutoPrice = _context is not null;
+        line.PriceSource = null;
         return Changed();
     }
 

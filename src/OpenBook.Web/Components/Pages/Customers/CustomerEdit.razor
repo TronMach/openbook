@@ -29,6 +29,7 @@
         @if (_customer is not null)
         {
             <ActionLink Class="button secondary" Href="@($"/customers/{_customer.Id}/statement")">Statement</ActionLink>
+            <ActionLink Class="button secondary" Href="@($"/reports/price-list?customerId={_customer.Id}")">Price list</ActionLink>
             <ActionLink Class="button secondary" Href="@($"/audit?entityId={_customer.Id}")">History</ActionLink>
         }
         @if (_customer is { IsActive: true })
@@ -449,6 +450,7 @@
         @if (_customer.ErasedAt is null)
         {
             <Notes EntityType="customer" EntityId="_customer.Id" />
+            <CustomerItemNumbers CustomerId="_customer.Id" Error="@ItemsError" Saved="ItemsSaved" />
             <OpenBook.Web.Components.Documents.LearnedCodes PartyId="_customer.Id" Back="@($"/customers/{_customer.Id}")" />
             <MergeCard Kind="customers" Id="_customer.Id" Name="@_customer.DisplayName" />
             <EraseCard Kind="customers" Id="_customer.Id" />
@@ -463,6 +465,8 @@
     private IReadOnlyList<OpenBook.Domain.Companies.FormDesign> _designs = [];
 
     [SupplyParameterFromQuery] private string? DesignError { get; set; }
+    [SupplyParameterFromQuery] private string? ItemsError { get; set; }
+    [SupplyParameterFromQuery] private bool ItemsSaved { get; set; }
     [SupplyParameterFromQuery] private string? EmailError { get; set; }
 
     [SupplyParameterFromQuery] private string? TextError { get; set; }

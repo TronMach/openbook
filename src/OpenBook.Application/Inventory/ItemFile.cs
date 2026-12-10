@@ -75,7 +75,7 @@ public sealed class ItemFileService(
     [
         IdHeader, "Item", "Type", "Active", "Description", "Category", "Barcode", "Price", "Purchase cost", "Taxable", "Income account",
         "Inventory asset account", "Cost account", "Cost method", "Tracking", "Preferred vendor", "Reorder point", "Reorder quantity",
-        "Lead time days", "Weight", "Volume", "Unit", "Pack", "Pack size", "Quantity breaks", "On hand",
+        "Lead time days", "Weight", "Volume", "Unit", "Pack", "Pack size", "Whole packs only", "Minimum order", "Quantity breaks", "On hand",
     ];
 
     /// <summary>Every item (inactive ones too) as CSV, with the On hand of <paramref name="warehouseId"/> (null: the default warehouse).</summary>
@@ -118,6 +118,8 @@ public sealed class ItemFileService(
                 item.Unit,
                 item.PackUnit,
                 item.PackSize is { } packSize ? Number(packSize) : null,
+                item.SellsInWholePacks ? "Yes" : "No",
+                item.MinimumOrder is { } minimum ? Number(minimum) : null,
                 BreaksText(item.QuantityBreaks),
             };
             cells.AddRange(context.Levels.Select(l => l.LineFor(item.Id) is { } line ? LevelText(line.Kind, line.Value) : null));
@@ -325,6 +327,8 @@ public sealed class ItemFileService(
         var unitCol = Col("Unit", "U/M", "Unit of measure");
         var packCol = Col("Pack", "Purchase unit");
         var packSizeCol = Col("Pack size", "Units per pack");
+        var wholePacksCol = Col("Whole packs only");
+        var minimumCol = Col("Minimum order");
         var breaksCol = Col("Quantity breaks");
         var onHandCol = Col("On hand", "Quantity on hand", "Qty on hand", "Quantity");
         var levelCols = context.Levels.Select(l => (Level: l, Column: Col(LevelPrefix + l.Name))).Where(x => x.Column is not null).ToList();
@@ -389,6 +393,9 @@ public sealed class ItemFileService(
                     Unit: Present(unitCol) ? F(unitCol) ?? string.Empty : before?.Unit,
                     PackUnit: Present(packCol) ? F(packCol) ?? string.Empty : before?.PackUnit,
                     PackSize: Present(packSizeCol) ? F(packSizeCol) is { } ps ? Rate(ps, "pack size") : null : before?.PackSize,
+                    // L17 W4: a blank cell clears them; an absent column keeps them.
+                    MinimumOrder: Present(minimumCol) ? F(minimumCol) is { } mo ? Rate(mo, "minimum order") : 0m : null,
+                    SellsInWholePacks: Present(wholePacksCol) ? F(wholePacksCol) is { } wp && YesNo(wp, "Whole packs only") : null,
                     AutoBuild: before?.AutoBuild ?? false,
                     SellShort: before?.SellShort ?? ShortStock.Company);
                 if (tracked)
@@ -581,6 +588,11 @@ public sealed class ItemFileService(
             Add("Pack", Text(before.PackUnit), Text(after.PackUnit));
             Add("Pack size", Shown(before.PackSize), Shown(Text(after.PackUnit) is null ? null : after.PackSize));
         }
+
+        if (after.SellsInWholePacks is { } whole)
+            Add("Whole packs only", before.SellsInWholePacks == true ? "Yes" : "No", whole ? "Yes" : "No");
+        if (after.MinimumOrder is { } newMinimum)
+            Add("Minimum order", Shown(before.MinimumOrder), Shown(newMinimum == 0m ? null : newMinimum));
     }
 
     private static RowPlan Failed(int line, string? name, string message) =>

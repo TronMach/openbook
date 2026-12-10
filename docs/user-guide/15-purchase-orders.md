@@ -32,6 +32,28 @@ Goods that have arrived have to be billed, or their delivery taken back, before 
 
 To correct a bill entered from a PO, use **Change** on the bill. It lists the order's lines with what's been ordered, received and billed on other bills: change the quantity and unit cost (or the amount, on a category line) the bill covers, and the **Other lines** (freight, tax) that aren't on the order. Say **Why are you changing it?** and **Save changes**. OpenBook bills the order again as if the bill were entered now: goods received into stock clear "Received Not Billed" again, the 3-way match and approval rules run again, and the PO closes or reopens with what's left. Changing it is refused once stock it brought in has been sold or used, and on a cancelled PO (void the bill instead).
 
+### Drop-ship purchase orders
+
+A drop-ship purchase order is one the vendor ships straight to a customer. It's made from a sales order's drop-ship lines ([Drop shipping](09-more-sales.md#drop-shipping)), or by choosing **Drop ship to a customer** on any purchase order. The page shows **Drop ship to** and, when it came from one, **For sales order**; the printed PO says "Ship directly to the customer" with the customer's shipping address as the ship-to.
+
+- **Receive goods** records what the vendor says it shipped, to match against their bill. Nothing comes into stock, even with receiving into stock on.
+- **Enter the vendor's bill** posts each item line to the item's cost of goods sold account, not its inventory asset account, and no stock comes in. A vendor credit for drop-shipped goods credits cost of goods sold back the same way.
+- Drop-ship orders don't count as stock on order when reordering.
+
+Choose **(ship to us)** in **Drop ship to a customer** to turn an order back into an ordinary one, before anything is received or billed.
+
+### Vendor returns
+
+A *vendor return* records goods you're sending back to a vendor, numbered VR-1001, VR-1002 and so on. It posts nothing until the goods go.
+
+- **From a bill**: on the bill choose **Return to vendor**, and enter how many of each item line are **Going back** (at what the bill charged).
+- **On its own**: **Purchases → Vendor returns → New vendor return**, choose the vendor and the items; leave **Cost** blank to use the item's purchase cost.
+- Enter the **Vendor's RA no.**, the **Reason**, and **Their restocking fee (%)** when the vendor keeps part of the credit.
+
+When the goods go, open the vendor return and enter how many of each line are **Shipping now**, the date and the **Vendor's credit no.**, then **Ship and make the vendor credit**. The vendor credit takes the stock out at what it cost you (any difference from the credit goes to Purchase Price Variance, as for any vendor credit for stock), and a negative line on **Restocking Fees Paid** (cost of goods sold, made the first time) takes off their fee. Part can go at a time; the return closes once everything has gone, and voiding a vendor credit made from it opens it again. **Close the rest of the return** when nothing more will go.
+
+Drop-shipped goods (ticked **Drop shipped**) go back from your customer, not your stock: their credit comes off cost of goods sold. Lot and serial items can't be sent back this way.
+
 ### Reordering stock
 
 **Purchases → Reorder stock** (also on the Inventory page) lists the inventory products at or below their reorder point once open orders are counted: what's on hand, plus what's on purchase orders and not in stock yet, less what open sales orders still have to deliver. Each line suggests the item's **reorder quantity**, or enough to bring it back above the reorder point, and the item's **preferred vendor** and purchase cost (both set on the item's page).

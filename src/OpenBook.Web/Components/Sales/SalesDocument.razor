@@ -31,9 +31,21 @@
                 <tr>
                     <td>
                         @line.Description
+                        @if (line.UnitLabel() is { } unit)
+                        {
+                            <span class="muted">(@unit)</span>
+                        }
                         @if (line.Lots is { } lots)
                         {
                             <div class="muted">@lots</div>
+                        }
+                        @if (line.DropShip)
+                        {
+                            <div class="muted no-print">@L["Drop shipped by the vendor"]</div>
+                        }
+                        @if (line.WriteOff)
+                        {
+                            <div class="muted no-print">@L["Not back in stock: written off"]</div>
                         }
                         @if (DocumentId is { } documentId)
                         {

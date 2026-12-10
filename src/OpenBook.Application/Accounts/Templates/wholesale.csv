@@ -1,0 +1,6 @@
+Number,Account,Type,Description,Tax line
+1400,Inventory Asset,Other Current Asset,What the stock you hold cost,
+4300,Shipping and Delivery Income,Income,Freight and delivery charged to customers,c.1
+4910,Sales Returns and Allowances,Income,Goods customers sent back and price allowances given,c.2
+5100,Freight In,Cost of Goods Sold,"Shipping, duty and handling on stock you buy",c.4
+6070,Freight and Delivery,Expense,Shipping goods to customers,c.27a

@@ -17,7 +17,16 @@ Everything here starts from **Sales** in the menu.
 - **Tax code** and **exemption certificate** decide the sales tax on their invoices (see [Sales tax](12-sales-tax.md)).
 - **Sales territory** (its own card on the customer's page, once there are territories) puts the customer in a territory; see [Sales territories](#sales-territories).
 
-The customer page shows their invoices, payments and balance, and has a **Statement** you can print or email. Balances on the customer and vendor lists take off unused credit, so they match the aging reports and statements.
+The customer page shows their invoices, payments and balance, and has a **Statement** you can print or email, and a **Price list** of what they pay for each item (see [Pricing](13-pricing.md#reports)).
+
+### Their item numbers
+
+Customers who buy from you on account often have their own number and wording for your products, and want them on your documents. Under **Their item numbers** on the customer's page, choose **Your item** and enter **Their item number**, **Their description** or both, then **Save item numbers** (three blank rows each time; save again for more). Clear both boxes of a row to remove it.
+
+- A new line for the item on their invoices, sales receipts, estimates, sales orders and credit memos starts with their description instead of yours, and shows "Their item no." under it on the form.
+- Printed documents show their number: in a **Your item no.** column when the design has one ([Printed forms](27-printed-forms.md)), otherwise after the description ("Widget · Your item no. AC-7").
+- A sub-customer uses its own numbers, else those of the customer it's billed with.
+- Their purchase orders read into the [document inbox](16-document-inbox.md) match these numbers to your items too. Balances on the customer and vendor lists take off unused credit, so they match the aging reports and statements.
 
 **Customer Center** on the customer list shows the list and one customer side by side, with every transaction they have; see [The simple view](28-simple-view.md#customer-vendor-and-item-centers). The products and services list has an **Item Center** button that does the same for items.
 
