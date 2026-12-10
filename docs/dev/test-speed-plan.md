@@ -1,0 +1,88 @@
+# Faster test suites (planned 2026-12-10)
+
+The plan for cutting how long the suites take, locally and on CI, without losing the tests that catch real bugs.
+
+The slow part isn't the number of tests. It's 323 web tests — 14% of all tests — that take about 70% of the run time, because each one starts the whole app, migrates a new database and sets up a company before testing anything. The tests that have caught real bugs are mostly the cheap ones. So the plan keeps all of those and goes after the web-test setup, and after work that CI runs more than once.
+
+Measurements come from a Linux CI run and a local PostgreSQL full run, both 2026-12-08, about 2,340 test results each. Run times are from those result files; the savings are estimates until each step is measured. Sizes follow `ROADMAP.md`: S 0.5–1 M tokens, M 2–4 M.
+
+## Where the time goes
+
+- The 323 web tests take about 3,100–3,300 test-seconds per suite. The other 2,016 tests take about 1,400–1,600 together.
+- Setup is the cost, not what the test checks. Each `TrustedProxyTests` test makes one request after setup and still takes 50–100 s on CI.
+- `ReleaseSampleTests` grows by one case per release: about 3 min on SQLite, 4.5 min on PostgreSQL.
+- `AccessibilityTests` takes about 8 min on its own, and runs in both Windows suites.
+- On CI, after the memory-leak fix in PR 67, the slowest job is Linux at 38 min (61 min before it). The Windows parts take 19–33 min. Linux re-runs the whole SQLite suite that Windows already runs.
+
+## Where the bugs are
+
+The first audit's 476 findings that name a code location sit mostly in services and money logic: sales 29, data storage and triggers 27, reporting 20, imports 20, banking 18, security 17, and nonprofit, channels and inventory 15 each. Those areas are covered by the fast service-level tests, which take under 0.5 s each.
+
+## What has actually failed
+
+From about 1,900 local result files: 440 failures across 77 classes.
+
+- Real catches from cheap checks: the translation catalog check in `LocalizationTests` (failed on 9 separate days), `MigrationTests`, and the report checks.
+- Real catches from the expensive sweeps too: `PageSmokeTests` (9 days in total) and `AccessibilityTests` (5 days, which look like new pages being caught).
+- Repeats that were timing problems rather than bugs: `FuzzTests` (7 days, fixed by PR 66), `PageSmokeTests.A_page_that_does_not_exist_answers_at_once_every_time` (5 days), `FormFlowTests`, `WindowsServerTests`, `CustomerScopeTests`.
+
+Of the last 200 CI runs, 14 failed. None of the test failures checked was a real bug: the fuzz timing problem, browser flows, a hang, and NuGet build errors.
+
+## Order
+
+| Step | What | Size | Needs |
+|---|---|---|---|
+| T1 | Merge PR 67 (web test apps staying in memory) | — | — |
+| T2 | Web tests copy the once-migrated database instead of migrating their own | M | — |
+| T3 | Read-only web test classes share one app per class | S–M | T2 |
+| T4 | Cut the Linux job to the tests where the operating system matters | S | — |
+| T5 | Skip on PostgreSQL the tests that don't touch the database | S | — |
+| T6 | One or two CI checkpoint batches instead of three | S | T4, T5 |
+| T7 | `ReleaseSampleTests`: oldest and newest two in ordinary runs, all in the release workflow | S | — |
+| T8 | Replace the timing check in `A_page_that_does_not_exist_answers_at_once_every_time` | S | — |
+| T9 | `TrustedProxyTests` as a settings test, with no app | S | — |
+| T10 | `ListPagingTests`' two web tests: fewer rows, or merged into one | S | — |
+| T11 | `CustomerScopeTests`' slow pair on one shared, already-seeded app | S | T3 |
+
+## Stage 0 — faster without dropping any test
+
+The biggest gain, and nothing is lost.
+
+**T1.** Merge PR 67. It alone took the Linux job from 61 to 38 min.
+
+**T2.** Give web tests a copy of the database `LedgerDatabase` already migrates once per run, instead of migrating a new one for every test. On PostgreSQL that's `CREATE DATABASE … TEMPLATE`. Keep real migration at startup only where it is the thing under test: `SetupWebTests`, `MigrationTests` and `WindowsServerTests`. Time one class before and after first. Expected to be the largest single gain.
+
+**T3.** Where a class's tests only read, as most `PageSmokeTests` sweeps do, share one app per class instead of one per test.
+
+## Stage 1 — stop running the same work twice in CI
+
+**T4.** Cut the Linux job to the tests where the operating system matters: Domain, PDF and fonts, backup and file paths, CLI, culture and time zone, migrations, fuzzing, release samples. Windows already runs everything on SQLite. Expect roughly 38 → 10–12 min.
+
+**T5.** Skip on PostgreSQL the tests that don't touch the database or don't depend on it: `AccessibilityTests` (it checks page markup, about 8 min), `FuzzTests`, `FormSnapshotTests`, and the update, installer and CLI tests unless one actually uses PostgreSQL.
+
+**T6.** Use one or two checkpoint batches on CI instead of three. Each batch sets the template databases up again, about a minute each.
+
+## Stage 2 — cuts and merges
+
+**T7.** `ReleaseSampleTests`: in ordinary runs keep the oldest release and the newest two; run all of them in the release workflow. Saves 2–3 min per suite now, and more with each release.
+
+**T8.** Replace or remove the timing check in `PageSmokeTests.A_page_that_does_not_exist_answers_at_once_every_time`. It is the repeat timing failure.
+
+**T9.** Rewrite the two `TrustedProxyTests` web tests as a test of the forwarded-address settings, with no app.
+
+**T10.** `ListPagingTests`' two web tests take 2–3 min to check paging that its fast test already works out: use fewer rows, or merge them into one test.
+
+**T11.** Keep the slow security tests in `CustomerScopeTests` (2 tests, 3+ min), but run them on one shared, already-seeded app.
+
+## Keep as they are
+
+Every service-level test (sales, ledger and triggers, reporting, imports, banking, nonprofit, channels, inventory), `BooksCheckTests`, `AccessRulesTests`, `FuzzFindingsTests`, the `SecondAudit*` and `MediumFindings` regression tests, `PageSmokeTests` (its sweeps found the 2026-11-03 bugs), and `AccessibilityTests` once, on SQLite.
+
+## Expected result
+
+CI from about 38 min to roughly 20–25 min; local full runs about a third faster, mostly from T2.
+
+## Caveats
+
+- The coverage map records whole files only, and is from 2026-11-24. Almost no source file is reached by just one slow class, so it can't decide what to cut.
+- The failure scan can't always tell a real catch from a timing failure. Failures are sorted by which test failed and how often, not by cause.
