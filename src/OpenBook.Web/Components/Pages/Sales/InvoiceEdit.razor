@@ -55,7 +55,7 @@
 
             @if (!_allLocked)
             {
-                <SalesLinesEditor Document="OpenBook.Domain.CustomFields.CustomFieldDocuments.Invoice" Classes="_segments.ClassColumn" Lines="_lines" Also="_lockedLines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnItemChanged="i => _items = SalesLineModel.WithChanged(_items, i)" OnChange="StateHasChanged" CustomerId="_customer.Id" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" TypedTax="true" @bind-TaxAmount="_taxAmount" />
+                <SalesLinesEditor DropShip="true" Document="OpenBook.Domain.CustomFields.CustomFieldDocuments.Invoice" Classes="_segments.ClassColumn" Lines="_lines" Also="_lockedLines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnItemChanged="i => _items = SalesLineModel.WithChanged(_items, i)" OnChange="StateHasChanged" CustomerId="_customer.Id" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" TypedTax="true" @bind-TaxAmount="_taxAmount" />
             }
 
             @if (_locked.Count > 0)

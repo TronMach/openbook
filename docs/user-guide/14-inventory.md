@@ -17,7 +17,8 @@ If you sell goods you keep in stock, make them **inventory** items. OpenBook the
 - **Inventory asset account** and **cost of goods sold account**: leave them on *Default* to use "Inventory Asset" and "Cost of Goods Sold" (created when first needed).
 - **Purchase cost**: the default unit cost for stock added by adjustments.
 - **Reorder point**: at or below this quantity on hand the item shows **Low**. [Reordering stock](15-purchase-orders.md#reordering-stock) also counts what's on order and promised, so it can differ.
-- **Reorder quantity** and **Preferred vendor**: what [reordering stock](15-purchase-orders.md#reordering-stock) suggests, and whom it orders from. Leave the quantity blank to order just enough to bring it back above the reorder point. A product bought in packs is suggested in whole packs.
+- **Reorder quantity** and **Preferred vendor**: what [reordering stock](15-purchase-orders.md#reordering-stock) suggests, and whom it orders from. Leave the quantity blank to order just enough to bring it back above the reorder point. A product that **Comes in packs of** (a carton of 24, say) is suggested in whole packs. The preferred vendor is also who a [drop-ship order](09-more-sales.md#drop-shipping) goes to.
+- **Minimum order** and **Sold only in whole packs** (below).
 - **Costing**: **FIFO (first in, first out)**, or **Weighted average**, which costs every sale at the average of what's on hand.
 - **Lot or serial numbers**: none, lots, or serial numbers (below).
 - **Barcode**: scanning it into any item picker chooses the item.
@@ -32,6 +33,25 @@ A product you sold as **Non-inventory** (or a service) can become an inventory p
 A converted item starts with nothing on hand. When you change many at once, the review step asks for each one's **Starting quantity** and **Unit cost** (it starts at the item's purchase cost) and a **Starting stock date**. Saving records them as one inventory adjustment, "Batch change", against equity (Opening Balance Equity, when you have that account); the list links to it. Leave a quantity blank to bring stock in later with a bill or **Adjust quantities**. Giving starting stock there needs access to inventory adjustments; without it, the page says so and the items are converted with nothing on hand.
 
 Sales made before the change stay as they were: they recorded no cost of goods sold. From the change on, sales take their cost from stock.
+
+## Units: buying by the case, selling by the each
+
+An item's **Unit** (such as "each") is its *base unit*: stock, cost and quantity reports always count in it. Under **Units** on the item's page you can add other units it's bought or sold in, up to 10:
+
+- **Unit**: its name, such as "case" or "box".
+- **How many**: how many base units are in one, such as 12. It can be less than one, such as a "half" of 0.5.
+- **Price** (optional): the price of one. Blank charges the item's price times how many are in it, so a case of 12 at 1.00 each is 12.00. A lower case price gives a case discount.
+- **Barcode** (optional): scanning it into an item picker finds the item. No two items or units can share a barcode.
+
+On invoices, sales receipts, estimates, sales orders and credit memos, and on purchase orders, bills and vendor credits, a line for such an item has a unit choice beside its quantity. The quantity and price (or cost) are then per that unit: "2 case at 11.00" is 22.00 and takes 24 each from stock. Picking a unit puts in its price; automatic prices (price levels, quantity breaks and price rules) move a unit's price by the same share as the item's, and quantity breaks count base units across the document's lines. Documents and printed forms show the unit beside the line, for example "Widget (case of 12 each)", with the unit's barcode in the SKU column.
+
+A unit's size is kept on each line as it was entered, so changing it later only affects new documents. A purchase order in cases is received and billed in cases. Stock held and backordered for sales orders is counted in base units too, and an order in cases ships whole cases. Recurring invoices and the items spreadsheet don't carry units yet: lines made from them are in the base unit.
+
+## Case packs and minimum orders
+
+The pack an item **Comes in packs of** is also its *case pack*. Tick **Sold only in whole packs (the pack is its case pack)** when customers must buy whole cartons, and enter a **Minimum order** (in single units) when there's a least they may order at once.
+
+On the new invoice, sales receipt, estimate and sales order forms, OpenBook adds up each item's lines (in single units, whatever unit each line is in) and warns under the lines, for example "Widget: 30 ordered, below the minimum order of 48, and not whole packs of 24 (next is 48)." It's only a warning: you can still save, for a sample or an exception you've agreed. Credit memos don't warn. The [price list](13-pricing.md#reports) shows each item's case pack and minimum.
 
 ## Selling more than is on hand
 
@@ -48,6 +68,17 @@ If the stock is already in the books with a later date (a sale entered late, dat
 So on hand, the inventory value and the inventory asset account always agree, and cost of goods sold ends up at what the stock really cost.
 
 A sale whose shortfall has since been filled can't be voided directly, because the stock that came in afterwards is tied to it. Void that bill, return or adjustment first, or enter a credit memo for the return instead. Voiding the bill reopens the shortfall.
+
+## Holding stock for sales orders
+
+A distributor taking orders ahead of delivery needs to know what's still free to sell. Tick **Hold stock for open sales orders** under **Stock** on **Settings → Company details** (the wholesale edition turns it on). Then what an open sales order still has to deliver (its lines less what's been invoiced) is *held* for it, in the order's warehouse:
+
+- **Available** is on hand less what's held. The item's page says how much is held and how much is available, the **Inventory stock status** report shows both for every item, and **Purchases → Reorder stock** counts what's held.
+- A new invoice, sales receipt or sales order that wants more than is available lists each such item before you save, for example "Widget: 12 wanted, 10 on hand, 6 held for other sales orders, so 4 free." An invoice made from an order can use that order's own held stock.
+- An open order's page lists what there isn't enough free stock for, to fill the rest of the order.
+- A bundle holds its parts. Services and non-inventory products aren't held.
+
+It's a warning, not a lock: you can still save, and the sale takes the stock. Nothing is stored either: invoicing, cancelling or closing an order frees what it held at once. Turning the setting off changes nothing in the books.
 
 ## Getting stock in
 
@@ -82,7 +113,7 @@ To change many items at once, or keep a list outside OpenBook, use **Inventory �
 
 - **Item ID** and **Item** (the name), then **Type**, **Active**, **Description**, **Category** and **Barcode**.
 - Pricing: **Price**, **Purchase cost**, **Quantity breaks** (written like `10: 5%; 50: 8.00`, meaning 5% off from 10 units and 8.00 each from 50), and a **Price level:** column for each per-item price level.
-- **Taxable**, the accounts (full name or number), **Cost method**, **Tracking**, **Preferred vendor**, the reorder settings, **Weight** and **Volume** per unit, and **Unit**, **Pack** and **Pack size** (a blank cell clears them; a blank **Pack** clears the size too).
+- **Taxable**, the accounts (full name or number), **Cost method**, **Tracking**, **Preferred vendor**, the reorder settings, **Weight** and **Volume** per unit, and **Unit**, **Pack** and **Pack size** (a blank cell clears them; a blank **Pack** clears the size too), **Whole packs only** (Yes or No) and **Minimum order** (blank for none).
 - **On hand** in the warehouse you choose.
 - A column for each item custom field.
 

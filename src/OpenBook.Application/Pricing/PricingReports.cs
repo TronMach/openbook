@@ -8,7 +8,7 @@ using OpenBook.Domain.Sales;
 namespace OpenBook.Application.Pricing;
 
 /// <summary>The price list (what a customer or level pays for each item) and what levels, breaks and rules gave away.</summary>
-public sealed class PricingReports(PricingService pricing, ISalesStore sales, ICompanyStore companies)
+public sealed class PricingReports(PricingService pricing, ISalesStore sales, ICompanyStore companies, CustomerItemService customerItems)
 {
     /// <summary>
     /// Each active item's list price and the price for one unit on <paramref name="asOf"/>: for the customer (their level
@@ -51,38 +51,89 @@ public sealed class PricingReports(PricingService pricing, ISalesStore sales, IC
         var based = chain.Count > 1;
         compareWithBase &= based;
         var basePricing = based ? context with { Level = chain[1], Rules = [] } : null;
-        var rows = (await sales.ListItemsAsync(ct))
-            .Where(i => i.IsActive)
-            .OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(item => (item, quote: context.Quote(item, asOf, 1m)))
-            .Select(x => (x.item, x.quote, from: compareWithBase ? basePricing!.Quote(x.item, asOf, 1m).Price : x.item.Rate))
-            .Where(x => !onlyDiffering || x.quote.Price != x.from || context.ListFields(x.item.Id).Count > 0)
-            .Select(x =>
+        var items = (await sales.ListItemsAsync(ct)).Where(i => i.IsActive).OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+        // L17 W4: what the customer calls each item, and each item's units, pack and minimum, in columns only when some item has them.
+        var theirs = await customerItems.ForCustomerAsync(customer?.Id, ct);
+        var theirNumbers = items.Any(i => theirs.GetValueOrDefault(i.Id)?.Number is not null);
+        var theirDescriptions = items.Any(i => theirs.GetValueOrDefault(i.Id)?.Description is not null);
+        var units = items.Any(i => i.Unit is not null || i.Units.Count > 0);
+        var packs = items.Any(i => i.PackSize is not null);
+        var minimums = items.Any(i => i.MinimumOrder is not null);
+        var c = System.Globalization.CultureInfo.CurrentCulture;
+
+        var rows = new List<ReportTableRow>();
+        foreach (var item in items)
+        {
+            var quote = context.Quote(item, asOf, 1m);
+            var from = compareWithBase ? basePricing!.Quote(item, asOf, 1m).Price : quote.ListPrice;
+            if (onlyDiffering && quote.Price == from && context.ListFields(item.Id).Count == 0)
+                continue;
+            rows.Add(Row(new ReportCell(item.Name, new ReportLink("item", item.Id)), item.Unit, quote, from,
+                item.QuantityBreaks.Count == 0 ? null : string.Join(", ", item.QuantityBreaks.Select(b => b.Describe())), theirs.GetValueOrDefault(item.Id), depth: 0));
+            // Each other unit at its price: one of it counts its base units towards quantity breaks.
+            foreach (var unit in item.Units)
             {
-                var (item, quote, from) = x;
-                return new ReportTableRow(
-                [
-                    new ReportCell(item.Name, new ReportLink("item", item.Id)),
-                    item.Rate,
-                    .. compareWithBase ? new[] { (ReportCell)from } : [],
-                    quote.Price,
-                    new ReportCell(from == 0m || quote.Price == from ? null : decimal.Round((quote.Price - from) / from * 100m, 1)),
-                    item.QuantityBreaks.Count == 0 ? null : string.Join(", ", item.QuantityBreaks.Select(b => b.Describe())),
-                    quote.Source,
-                    .. based ? new[] { (ReportCell)Source(chain, item) } : [],
-                    .. listFields.Select(f => (ReportCell)(context.ListFields(item.Id).GetValueOrDefault(f.Id) is { } v ? f.Display(v) : null)),
-                ]);
-            })
-            .ToList();
+                var unitQuote = context.Quote(item, asOf, unit.Factor).InUnit(item, unit.Name);
+                var unitFrom = compareWithBase ? basePricing!.Quote(item, asOf, unit.Factor).InUnit(item, unit.Name).Price : unitQuote.ListPrice;
+                rows.Add(Row($"{unit.Name} of {unit.Factor.ToString("#,##0.####", c)}", unit.Name, unitQuote, unitFrom, null, null, depth: 1));
+            }
+
+            ReportTableRow Row(ReportCell name, string? unitName, PriceQuote q, decimal from, string? breaks, CustomerItem? customerItem, int depth)
+            {
+                var cells = new List<ReportCell?> { name };
+                if (theirNumbers)
+                    cells.Add(customerItem?.Number);
+                if (theirDescriptions)
+                    cells.Add(customerItem?.Description);
+                if (units)
+                    cells.Add(unitName);
+                cells.Add(q.ListPrice);
+                if (compareWithBase)
+                    cells.Add(from);
+                cells.Add(q.Price);
+                cells.Add(new ReportCell(from == 0m || q.Price == from ? null : decimal.Round((q.Price - from) / from * 100m, 1)));
+                cells.Add(breaks);
+                if (packs)
+                    cells.Add(depth == 0 && item.PackUnit is { } pack && item.PackSize is { } size
+                        ? $"{pack} of {size.ToString("#,##0.####", c)}{(item.SellsInWholePacks ? ", whole only" : "")}" : null);
+                if (minimums)
+                    cells.Add(depth == 0 && item.MinimumOrder is { } minimum ? new ReportCell(minimum) : null);
+                cells.Add(q.Source);
+                if (based)
+                    cells.Add(Source(chain, item));
+                cells.AddRange(listFields.Select(f => depth == 0 && context.ListFields(item.Id).GetValueOrDefault(f.Id) is { } v ? (ReportCell?)f.Display(v) : null));
+                return new ReportTableRow(cells, depth);
+            }
+        }
+
+        var columns = new List<ReportColumn> { new("Product or service") };
+        if (theirNumbers)
+            columns.Add(new("Your item no."));
+        if (theirDescriptions)
+            columns.Add(new("Your description"));
+        if (units)
+            columns.Add(new("Unit"));
+        columns.Add(new("List price", ColumnFormat.Money));
+        if (compareWithBase)
+            columns.Add(new($"{chain[1].Name} price", ColumnFormat.Money));
+        columns.AddRange([new("Price", ColumnFormat.Money), new(compareWithBase ? $"Change from {chain[1].Name}" : "Change", ColumnFormat.Percent), new("Quantity breaks")]);
+        if (packs)
+            columns.Add(new("Case pack"));
+        if (minimums)
+            columns.Add(new("Minimum order", ColumnFormat.Number));
+        columns.Add(new("Priced by"));
+        if (based)
+            columns.Add(new("From"));
+        columns.AddRange(listFields.Select(f => new ReportColumn(f.Name)));
 
         return new ReportTable(
             "Price list",
-            [company.Name, $"{scope}{(based ? $" · based on {chain[1].Name}" : "")} · {asOf:MMM d, yyyy}{(onlyDiffering ? " · only prices that differ" : "")}"],
-            [new("Product or service"), new("List price", ColumnFormat.Money), .. compareWithBase ? new[] { new ReportColumn($"{chain[1].Name} price", ColumnFormat.Money) } : [],
-             new("Price", ColumnFormat.Money), new(compareWithBase ? $"Change from {chain[1].Name}" : "Change", ColumnFormat.Percent),
-             new("Quantity breaks"), new("Priced by"), .. based ? new[] { new ReportColumn("From") } : [], .. listFields.Select(f => new ReportColumn(f.Name))],
+            [company.Name, $"{scope}{(based ? $" \u00b7 based on {chain[1].Name}" : "")} \u00b7 {asOf:MMM d, yyyy}{(onlyDiffering ? " \u00b7 only prices that differ" : "")}"],
+            columns,
             rows,
-            Note: "Prices for one unit. Quantity breaks and quantity-based rules lower them on larger orders; manual prices on documents always win.");
+            Note: "Prices for one of each unit. Quantity breaks and quantity-based rules lower them on larger orders; manual prices on documents always win."
+                + (packs || minimums ? " Case packs and minimum orders are in base units." : ""));
     }
 
     /// <summary>The list in the chain whose line or percentage gives the item its price, or "List price".</summary>

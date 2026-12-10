@@ -33,7 +33,9 @@ public sealed record CreateInvoiceCommand(
     IReadOnlyList<Guid>? TimeEntryIds = null,
     IReadOnlyList<Guid>? MileageTripIds = null,
     decimal? TaxAmount = null,
-    Guid? SalesRepId = null);
+    Guid? SalesRepId = null,
+    string? ShipVia = null,
+    string? TrackingNumber = null);
 
 /// <summary>A correction to a posted invoice (<see cref="InvoiceService.ChangeAsync"/>). The customer can't change.</summary>
 /// <param name="Lines">Every line the invoice should have, tax lines left out (they're recalculated).</param>
@@ -133,6 +135,7 @@ public sealed class InvoiceService(
         var customer = await store.GetCustomerAsync(command.CustomerId, ct) ?? throw new EntityNotFoundException("customer", command.CustomerId);
         if (!customer.IsActive)
             throw new DomainException("customer.inactive", $"{customer.DisplayName} is inactive.");
+        var shipping = Invoice.Shipping(command.ShipVia, command.TrackingNumber);
 
         Estimate? estimate = null;
         if (command.EstimateId is { } estimateId)
@@ -216,6 +219,7 @@ public sealed class InvoiceService(
         invoice.SetLocation(command.LocationId);
         invoice.SetWarehouse(warehouseId);
         invoice.SetSalesRep(salesRepId);
+        invoice.SetShipping(shipping.ShipVia, shipping.TrackingNumber);
         if (lateFeeFor is { } overdue)
             invoice.MarkLateFeeFor(overdue, command.Date);
         if (source is not null)
@@ -412,6 +416,25 @@ public sealed class InvoiceService(
         return payments.Concat(retainers).ToList();
     }
 
+    /// <summary>
+    /// Records how an invoice's goods went and their tracking number, after it's made (a parcel booked later, say).
+    /// Touches nothing in the books, so it works on any posted invoice, paid or in a closed period.
+    /// </summary>
+    public async Task<Invoice> SetShippingAsync(Guid id, string? shipVia, string? trackingNumber, CancellationToken ct = default)
+    {
+        var invoice = await store.GetInvoiceAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        if (invoice.Status == DocumentStatus.Voided)
+            throw new DomainException("invoice.already_voided", $"Invoice {invoice.Number} is voided.");
+        var shipping = Invoice.Shipping(shipVia, trackingNumber);
+        if (shipping == (invoice.ShipVia, invoice.TrackingNumber))
+            return invoice;
+        var before = Snapshot(invoice);
+        invoice.SetShipping(shipping.ShipVia, shipping.TrackingNumber);
+        store.Add(Audit(AuditAction.Updated, invoice, before));
+        await store.SaveChangesAsync(ct);
+        return invoice;
+    }
+
     public async Task<Invoice> VoidAsync(Guid id, string reason, CancellationToken ct = default)
     {
         var invoice = await store.GetInvoiceAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
@@ -486,6 +509,8 @@ public sealed class InvoiceService(
         i.TaxCodeId,
         i.TaxExemption,
         i.SalesRepId,
-        Lines = i.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Taxable, l.TaxRateId }),
+        i.ShipVia,
+        i.TrackingNumber,
+        Lines = i.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.UnitName, l.Rate, l.Amount, l.Taxable, l.TaxRateId }),
     });
 }

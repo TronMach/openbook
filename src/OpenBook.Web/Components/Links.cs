@@ -83,6 +83,8 @@ public static class Links
         "refund" => $"/sales/refunds/{id}",
         "write_off" => $"/sales/write-offs/{id}",
         "sales_order" => $"/sales/orders/{id}",
+        "return_authorization" => $"/sales/returns/{id}",
+        "vendor_return" => $"/purchases/returns/{id}",
         "purchase_order" => $"/purchases/orders/{id}",
         "receipt" => $"/purchases/receipts/{id}",
         "captured_document" => $"/documents/{id}",

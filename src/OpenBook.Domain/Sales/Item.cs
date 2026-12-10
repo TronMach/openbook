@@ -44,12 +44,20 @@ public enum InventoryCostMethod
 /// <summary>One line of a bundle or an assembly's bill of materials: how much of another item goes into one unit.</summary>
 public sealed record ItemComponent(Guid ComponentItemId, decimal Quantity);
 
+/// <summary>
+/// Another unit an item is sold or bought in (L17 W3): a "case" of <paramref name="Factor"/> base units ("each"), with
+/// its own price (null: the item's price × the factor) and barcode. Stock and cost are always kept in base units.
+/// </summary>
+public sealed record ItemUnit(string Name, decimal Factor, decimal? Price = null, string? Barcode = null);
+
 /// <summary>A product or service with a default description, price and the income account its sales post to.</summary>
 public sealed class Item
 {
     public const int MaxComponents = 50;
+    public const int MaxUnits = 10;
     private readonly List<QuantityBreak> _quantityBreaks = [];
     private readonly List<ItemComponent> _components = [];
+    private readonly List<ItemUnit> _units = [];
 
     private Item() => Name = string.Empty;
 
@@ -128,6 +136,15 @@ public sealed class Item
     public decimal? PackSize { get; private set; }
 
     /// <summary>
+    /// Sold only in whole packs (L17 W4): the pack is the case pack, and a sale of some other quantity is warned about
+    /// (<see cref="OrderQuantities"/>). Needs a pack.
+    /// </summary>
+    public bool SellsInWholePacks { get; private set; }
+
+    /// <summary>The least a customer orders at once, in base units (L17 W4); warned about, never refused. Null for none.</summary>
+    public decimal? MinimumOrder { get; private set; }
+
+    /// <summary>
     /// The item progress invoices hold retainage back with (C338): known by this, not its name, so it can be renamed. It
     /// stays a service on its account, where the money held waits.
     /// </summary>
@@ -165,7 +182,7 @@ public sealed class Item
     public decimal UpToPacks(decimal quantity) =>
         PackSize is { } size && quantity > 0m ? Math.Ceiling(quantity / size) * size : quantity;
 
-    private static string Plural(string unit) =>
+    internal static string Plural(string unit) =>
         unit.EndsWith('s') || unit.EndsWith('x') || unit.EndsWith("ch", StringComparison.Ordinal) ? unit + "es"
         : unit.EndsWith('y') && unit.Length > 1 && !"aeiou".Contains(unit[^2], StringComparison.Ordinal) ? unit[..^1] + "ies"
         : unit + "s";
@@ -204,7 +221,7 @@ public sealed class Item
     public ItemDetails Details() => new(
         Name, Type, IncomeAccountId, Rate, Description, Taxable, InventoryAssetAccountId, CostAccountId, ReorderPoint, PurchaseCost,
         CostMethod, Tracking, Barcode, AutoBuild, SellShort, PreferredVendorId, ReorderQuantity, LeadTimeDays, Category, Weight, Volume,
-        Unit ?? "", PackUnit ?? "", PackSize);
+        Unit ?? "", PackUnit ?? "", PackSize, Units, MinimumOrder, SellsInWholePacks);
 
     /// <summary>Replaces the components. The service checks what they are (no bundles in bundles, assemblies take tracked items, no cycles).</summary>
     public void SetComponents(IEnumerable<(Guid ItemId, decimal Quantity)> components)
@@ -234,6 +251,64 @@ public sealed class Item
         _components.Clear();
         _components.AddRange(list.Select(c => new ItemComponent(c.ItemId, c.Quantity)));
     }
+
+    /// <summary>Units besides the base one (<see cref="Unit"/>), smallest first (L17 W3).</summary>
+    public IReadOnlyList<ItemUnit> Units => [.. _units.OrderBy(u => u.Factor).ThenBy(u => u.Name, StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
+    /// Replaces the item's other units: each named (unique, not the base unit's name), with more or fewer base units
+    /// than one (to four decimals, up to a million), an optional price and an optional barcode (not the item's own).
+    /// Units only change how lines are entered and printed: stock and cost stay in base units.
+    /// </summary>
+    public void SetUnits(IEnumerable<ItemUnit> units)
+    {
+        ArgumentNullException.ThrowIfNull(units);
+        var list = new List<ItemUnit>();
+        foreach (var unit in units)
+        {
+            var name = Text.Optional(unit.Name, MaxUnitLength, "item.unit_too_long", "Unit")
+                ?? throw new DomainException("item.unit_name_required", "Give each unit a name, such as \"case\".");
+            if (string.Equals(name, Unit, StringComparison.OrdinalIgnoreCase) || list.Any(u => string.Equals(u.Name, name, StringComparison.OrdinalIgnoreCase)))
+                throw new DomainException("item.unit_duplicate", $"{Name} already has a unit called \"{name}\".");
+            if (unit.Factor <= 0m || unit.Factor == 1m || unit.Factor > 1_000_000m || decimal.Round(unit.Factor, SalesLine.Precision) != unit.Factor)
+                throw new DomainException("item.unit_factor", $"Say how many {Unit ?? "base units"} a {name} holds: more or less than one, to four decimals.");
+            var price = unit.Price is { } p ? (p < 0m ? throw new DomainException("item.unit_price", $"The price of a {name} can't be below zero.") : SalesLine.ValidRate(p)) : (decimal?)null;
+            var barcode = NormalizeBarcode(unit.Barcode);
+            if (barcode is not null && (string.Equals(barcode, Barcode, StringComparison.OrdinalIgnoreCase) || list.Any(u => string.Equals(u.Barcode, barcode, StringComparison.OrdinalIgnoreCase))))
+                throw new DomainException("item.barcode_taken", $"The barcode {barcode} is already used by {Name}.");
+            list.Add(new ItemUnit(name, unit.Factor, price, barcode));
+        }
+
+        if (list.Count > MaxUnits)
+            throw new DomainException("item.too_many_units", $"An item can have at most {MaxUnits} other units.");
+        _units.Clear();
+        _units.AddRange(list);
+    }
+
+    /// <summary>
+    /// The unit a line is in: none (null, or the base unit's name) is the base unit, factor 1; else one of <see cref="Units"/>
+    /// by name, ignoring case. Refused when the item has no such unit.
+    /// </summary>
+    public (string? Name, decimal Factor) UnitFor(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.Equals(name.Trim(), Unit, StringComparison.OrdinalIgnoreCase))
+            return (null, 1m);
+        return _units.FirstOrDefault(u => string.Equals(u.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)) is { } unit
+            ? (unit.Name, unit.Factor)
+            : throw new DomainException("sales.unit_unknown", $"{Name} isn't sold or bought by the {name.Trim()}. Add the unit on the item first.");
+    }
+
+    /// <summary>The list price of one of the unit (its own price, else the item's price × its factor); the item's price for the base unit.</summary>
+    public decimal PriceIn(string? unitName)
+    {
+        var (name, factor) = UnitFor(unitName);
+        return name is null ? Rate
+            : _units.First(u => u.Name == name).Price ?? decimal.Round(Rate * factor, SalesLine.Precision, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>The unit whose barcode this is, or null.</summary>
+    public ItemUnit? UnitByBarcode(string? barcode) =>
+        string.IsNullOrWhiteSpace(barcode) ? null : _units.FirstOrDefault(u => string.Equals(u.Barcode, barcode.Trim(), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Volume pricing on automatically priced lines, by the item's total quantity on the document; lowest first.</summary>
     public IReadOnlyList<QuantityBreak> QuantityBreaks => _quantityBreaks.OrderBy(b => b.FromQuantity).ToList();
@@ -269,6 +344,10 @@ public sealed class Item
             Volume = Measure(volume, "volume");
         if (details.Unit is not null)
             Unit = Text.Optional(details.Unit, MaxUnitLength, "item.unit_too_long", "Unit");
+        if (details.Units is not null)
+            SetUnits(details.Units);
+        else if (_units.Any(u => string.Equals(u.Name, Unit, StringComparison.OrdinalIgnoreCase)))
+            throw new DomainException("item.unit_duplicate", $"{Name} already has a unit called \"{Unit}\".");
         if (details.PackUnit is not null)
         {
             PackUnit = Text.Optional(details.PackUnit, MaxUnitLength, "item.unit_too_long", "Pack");
@@ -276,6 +355,14 @@ public sealed class Item
                 : details.PackSize is { } size && size > 1m && size <= 1_000_000m && decimal.Round(size, SalesLine.Precision) == size ? size
                 : throw new DomainException("item.pack_size", $"Say how many units come in a {PackUnit}: more than one, to four decimals.");
         }
+        if (details.MinimumOrder is { } minimum)
+            MinimumOrder = minimum == 0m ? null
+                : minimum > 0m && minimum <= SalesLine.MaxRateOrQuantity && decimal.Round(minimum, SalesLine.Precision) == minimum ? minimum
+                : throw new DomainException("item.minimum_order", "The minimum order is a quantity above zero, to four decimals (0 for none).");
+        if (details.SellsInWholePacks is { } whole)
+            SellsInWholePacks = whole;
+        if (SellsInWholePacks && PackSize is null)
+            throw new DomainException("item.whole_packs_without_pack", $"Say what {Name} is packed in (the pack and how many to a pack) before selling it only in whole packs.");
         Taxable = details.Taxable;
         PreferredVendorId = details.PreferredVendorId is { } vendor && vendor != Guid.Empty ? vendor : null;
         IncomeAccountId = details.IncomeAccountId == Guid.Empty
@@ -445,4 +532,9 @@ public sealed record ItemDetails(
     decimal? Volume = null,
     string? Unit = null,
     string? PackUnit = null,
-    decimal? PackSize = null);
+    decimal? PackSize = null,
+    // L17 W3: the item's other units; null leaves them as they are, an empty list removes them.
+    IReadOnlyList<ItemUnit>? Units = null,
+    // L17 W4: the least ordered at once, in base units (null leaves it, 0 clears it), and whether it sells only in whole packs (null leaves it).
+    decimal? MinimumOrder = null,
+    bool? SellsInWholePacks = null);

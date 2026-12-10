@@ -38,6 +38,23 @@ public sealed class Invoice
 
     public decimal Total { get; private set; }
 
+    public const int MaxShipViaLength = 50;
+    public const int MaxTrackingNumberLength = 100;
+
+    /// <summary>How the goods went (a carrier and service, "UPS Ground"); null when not recorded.</summary>
+    public string? ShipVia { get; private set; }
+
+    /// <summary>The carrier's tracking number for the shipment; null when not recorded.</summary>
+    public string? TrackingNumber { get; private set; }
+
+    /// <summary>Records how the goods went and their tracking number (either may be blank). Touches nothing in the books.</summary>
+    public void SetShipping(string? shipVia, string? trackingNumber) => (ShipVia, TrackingNumber) = Shipping(shipVia, trackingNumber);
+
+    /// <summary>Shipping details as stored (trimmed, blank as null), refused when too long; for checking before anything is staged.</summary>
+    public static (string? ShipVia, string? TrackingNumber) Shipping(string? shipVia, string? trackingNumber) =>
+        (Text.Optional(shipVia, MaxShipViaLength, "invoice.ship_via_too_long", "Ship via"),
+         Text.Optional(trackingNumber, MaxTrackingNumberLength, "invoice.tracking_too_long", "Tracking number"));
+
     /// <summary>The tax code the document was taxed under; null for no sales tax.</summary>
     public Guid? TaxCodeId { get; private set; }
 

@@ -105,6 +105,7 @@ public sealed partial class CustomerScopeMiddleware(RequestDelegate next)
             "write-offs" => "write_off",
             "recurring-invoices" => "recurring_invoice",
             "recurring" when sales => "recurring_invoice",
+            "returns" when sales => "return_authorization",
             _ => null,
         };
         return type is null ? null : (type, Guid.Parse(m.Groups["id"].Value));

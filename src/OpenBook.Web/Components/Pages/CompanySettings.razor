@@ -132,6 +132,11 @@
                 <span>@L["Allow selling more than is on hand"]</span>
             </label>
             <span class="hint">@L["For businesses that don't keep exact counts. The count goes below zero and the extra units are costed at the item's purchase cost until stock comes in, which then corrects the cost. Each item can follow this or always or never allow it; items with lot or serial numbers never do."]</span>
+            <label class="check">
+                <InputCheckbox @bind-Value="Input.ReservesStockForOrders" />
+                <span>@L["Hold stock for open sales orders"]</span>
+            </label>
+            <span class="hint">@L["What's available is then what's on hand less what open sales orders still have to deliver, and an invoice, sales receipt or order that would use stock held for another order says so before you save. Nothing is refused. The wholesale edition turns this on."]</span>
         </fieldset>
 
         <fieldset>
@@ -240,6 +245,7 @@
             Region = company.Region,
             DefaultViewMode = company.DefaultViewMode,
             AllowSellingShort = company.AllowSellingShort,
+            ReservesStockForOrders = company.ReservesStockForOrders,
             UsesSettlements = company.UsesSettlements,
             PaysOwnerOperators = company.PaysOwnerOperators,
         };
@@ -252,10 +258,12 @@
         try
         {
             await Versions.EnsureOnlyUnchangedAsync<OpenBook.Domain.Companies.Company>(PostedVersion);
-            await SettingsService.UpdateAsync(new UpdateCompanySettingsCommand(
+            var saved = await SettingsService.UpdateAsync(new UpdateCompanySettingsCommand(
                 Input.Name, Input.BusinessType, Input.LegalName, Input.Email, Input.Phone, Input.Address,
-                Input.FiscalYearStartMonth, Input.UseAccountNumbers, Input.DefaultReportBasis, Input.Edition, Input.TimeZoneId ?? string.Empty, Input.DefaultViewMode, Input.AllowSellingShort, Input.Region, TaxId: Input.TaxId ?? string.Empty, UsesSettlements: Input.UsesSettlements, PaysOwnerOperators: Input.PaysOwnerOperators));
+                Input.FiscalYearStartMonth, Input.UseAccountNumbers, Input.DefaultReportBasis, Input.Edition, Input.TimeZoneId ?? string.Empty, Input.DefaultViewMode, Input.AllowSellingShort, Input.Region, TaxId: Input.TaxId ?? string.Empty, UsesSettlements: Input.UsesSettlements, PaysOwnerOperators: Input.PaysOwnerOperators, ReservesStockForOrders: Input.ReservesStockForOrders));
             _saved = true;
+            // Choosing the trucking or wholesale edition turns these on: show what was saved, so saving again keeps it.
+            (Input.UsesSettlements, Input.ReservesStockForOrders) = (saved.UsesSettlements, saved.ReservesStockForOrders);
             _version = await Versions.GetOnlyAsync<OpenBook.Domain.Companies.Company>();
             _regionChosen = !string.IsNullOrEmpty(Input.Region);
         }
@@ -309,6 +317,8 @@
         public ViewMode DefaultViewMode { get; set; }
 
         public bool AllowSellingShort { get; set; }
+
+        public bool ReservesStockForOrders { get; set; }
     }
 
     /// <summary>The server's time zones by IANA id (as the company stores them), in offset order.</summary>

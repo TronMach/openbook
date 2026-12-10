@@ -12,11 +12,29 @@ namespace OpenBook.Api;
 
 public sealed record VendorCreditResponse(
     Guid Id, Guid VendorId, string? Reference, DateOnly Date, string? Memo, decimal Total, decimal AmountApplied, decimal AmountRefunded,
-    decimal Balance, DocumentStatus Status, Guid JournalEntryId, IReadOnlyList<BillLineDraft> Lines)
+    decimal Balance, DocumentStatus Status, Guid JournalEntryId, IReadOnlyList<BillLineDraft> Lines, Guid? VendorReturnId = null)
 {
     public static VendorCreditResponse From(VendorCredit c) => new(
         c.Id, c.VendorId, c.Reference, c.Date, c.Memo, c.Total, c.AmountApplied, c.AmountRefunded, c.Balance, c.Status, c.JournalEntryId,
-        c.Lines.Select(l => l.ToDraft()).ToList());
+        c.Lines.Select(l => l.ToDraft()).ToList(), c.VendorReturnId);
+}
+
+public sealed record VendorReturnLineResponse(int LineNumber, Guid ItemId, string? Description, decimal Quantity, string? Unit, decimal UnitFactor, decimal Cost, decimal Amount, bool DropShip);
+
+/// <summary>Goods going back to a vendor (L17 W5).</summary>
+public sealed record VendorReturnResponse(
+    Guid Id, string Number, Guid VendorId, DateOnly Date, Guid? BillId, string? VendorReference, string Reason, string? Memo,
+    decimal RestockingFeePercent, decimal Total, OpenBook.Domain.Sales.ReturnStatus Status, Guid? WarehouseId, IReadOnlyList<VendorReturnLineResponse> Lines)
+{
+    public static VendorReturnResponse From(VendorReturn r) => new(
+        r.Id, r.Number, r.VendorId, r.Date, r.BillId, r.VendorReference, r.Reason, r.Memo, r.RestockingFeePercent, r.Total, r.Status, r.WarehouseId,
+        r.Lines.Select(l => new VendorReturnLineResponse(l.LineNumber, l.ItemId, l.Description, l.Quantity, l.UnitName, l.UnitFactor, l.Cost, l.Amount, l.DropShip)).ToList());
+}
+
+public sealed record VendorReturnProgressResponse(IReadOnlyList<Guid> VendorCreditIds, IReadOnlyDictionary<int, decimal> Shipped, IReadOnlyDictionary<int, decimal> Remaining)
+{
+    public static VendorReturnProgressResponse From(VendorReturnProgress p) =>
+        new(p.Credits.Where(c => c.Status == DocumentStatus.Posted).Select(c => c.Id).ToList(), p.Shipped, p.Remaining);
 }
 
 public sealed record VendorRefundResponse(

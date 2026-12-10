@@ -13,6 +13,9 @@ using OpenBook.Domain.Purchases;
 namespace OpenBook.Application.Purchases;
 
 /// <param name="Number">Defaults to the next purchase order number.</param>
+/// <param name="DropShipCustomerId">L17 W4: the customer the vendor ships to (a drop-ship order). Null keeps what the order has
+/// (none on a new one); <see cref="Guid.Empty"/> ships it to you again.</param>
+/// <param name="DropShipAddress">Where to ship a drop-ship order; null takes the customer's shipping address (else their address).</param>
 public sealed record SavePurchaseOrderCommand(
     Guid VendorId,
     DateOnly Date,
@@ -21,7 +24,9 @@ public sealed record SavePurchaseOrderCommand(
     string? Number = null,
     string? Memo = null,
     Guid? WarehouseId = null,
-    Guid? LocationId = null);
+    Guid? LocationId = null,
+    Guid? DropShipCustomerId = null,
+    string? DropShipAddress = null);
 
 public sealed record ReceiveLine(int LineNumber, decimal Quantity);
 
@@ -100,7 +105,12 @@ public sealed class PurchaseOrderService(
 
     public Task<IReadOnlyList<PurchaseOrder>> ListAsync(Guid? vendorId = null, CancellationToken ct = default) => store.ListPurchaseOrdersAsync(vendorId, ct);
 
-    public async Task<PurchaseOrder> CreateAsync(SavePurchaseOrderCommand command, CancellationToken ct = default)
+    public Task<PurchaseOrder> CreateAsync(SavePurchaseOrderCommand command, CancellationToken ct = default) => CreateAsync(command, null, ct);
+
+    /// <summary>A drop-ship order made from a sales order's drop-ship lines (<see cref="DropShipService"/>), linked to it.</summary>
+    internal Task<PurchaseOrder> CreateDropShipAsync(SavePurchaseOrderCommand command, Guid salesOrderId, CancellationToken ct) => CreateAsync(command, salesOrderId, ct);
+
+    private async Task<PurchaseOrder> CreateAsync(SavePurchaseOrderCommand command, Guid? salesOrderId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -109,7 +119,7 @@ public sealed class PurchaseOrderService(
         var number = Sales.SalesAccounts.TakeNumber(command.Number, await store.ListPurchaseOrderNumbersAsync(ct), PurchaseOrder.NormalizeNumber,
             n => new DomainException("purchaseorder.number_taken", $"Purchase order number {n} is already used."));
         var order = PurchaseOrder.Create(Guid.CreateVersion7(), number, clock.UtcNow);
-        await FillAsync(order, command, ct);
+        await FillAsync(order, command, ct, salesOrderId);
         store.Add(order);
         store.Add(Audit(AuditAction.Created, order, null));
         await customFields.StampAsync(EntityType, order.Id, order.VendorId, order.Lines.Select(l => (l.LineNumber, l.ItemId)), ct, typed: command.Lines.Select(d => d.Fields).ToList());
@@ -160,7 +170,8 @@ public sealed class PurchaseOrderService(
         var order = await store.GetPurchaseOrderAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
         var before = Snapshot(order);
         var number = order.Receive(command.Date, (command.Lines ?? []).Select(l => (l.LineNumber, l.Quantity)).ToList(), command.Note);
-        if ((await store.GetPurchasingSettingsAsync(ct))?.ReceiveIntoStock == true)
+        // A drop-ship order's delivery is the vendor's shipment to the customer (L17 W4): it never comes into stock.
+        if (!order.IsDropShip && (await store.GetPurchasingSettingsAsync(ct))?.ReceiveIntoStock == true)
             await PutInStockAsync(order, number, command.Date, ct);
         store.Add(Audit(AuditAction.Updated, order, before));
         await store.SaveChangesAsync(ct);
@@ -217,6 +228,9 @@ public sealed class PurchaseOrderService(
     /// <param name="lines">What it bills after the change; null when it's being voided.</param>
     internal static void EnsureDeliveriesCovered(PurchaseOrder order, IEnumerable<Bill> bills, Bill bill, IReadOnlyList<BillSourceLine>? lines)
     {
+        // A drop-ship order's units never come into stock (L17 W4), from deliveries or bills.
+        if (order.IsDropShip)
+            return;
         var others = bills.Where(b => b.PurchaseOrderId == order.Id && b.Status == DocumentStatus.Posted && b.Id != bill.Id).ToList();
         foreach (var line in order.Lines.Where(l => l.IsItem))
         {
@@ -358,10 +372,13 @@ public sealed class PurchaseOrderService(
                     if (accruedBilled != accruedAmount)
                         drafts.Add(new Domain.Purchases.BillLineDraft((await PriceVarianceAsync(ct)).Id, accruedBilled - accruedAmount, $"{line.Description}: price difference"));
                     if (pick.Quantity > accruedQuantity)
-                        drafts.Add(new Domain.Purchases.BillLineDraft(Guid.Empty, amount - accruedBilled, line.Description, line.ItemId, pick.Quantity - accruedQuantity, Lots: pick.Lots));
+                        drafts.Add(new Domain.Purchases.BillLineDraft(Guid.Empty, amount - accruedBilled, line.Description, line.ItemId, pick.Quantity - accruedQuantity, Lots: pick.Lots,
+                            Unit: line.UnitName, UnitFactor: line.UnitFactor));
                 }
                 else
-                    drafts.Add(new Domain.Purchases.BillLineDraft(Guid.Empty, amount, line.Description, line.ItemId, pick.Quantity, Lots: pick.Lots));
+                    // A drop-ship order's goods went to its customer (L17 W4): cost of goods sold, no stock.
+                    drafts.Add(new Domain.Purchases.BillLineDraft(Guid.Empty, amount, line.Description, line.ItemId, pick.Quantity, Lots: order.IsDropShip ? null : pick.Lots,
+                        Unit: line.UnitName, UnitFactor: line.UnitFactor, DropShip: order.IsDropShip));
                 sources.Add(new BillSourceLine(line.LineNumber, pick.Quantity, amount, accruedQuantity, accruedAmount));
 
                 var billed = status.BilledQuantity + pick.Quantity;
@@ -408,7 +425,8 @@ public sealed class PurchaseOrderService(
             return;
         var lines = order.Lines.ToDictionary(l => l.LineNumber);
         var values = rows.ToDictionary(r => r.Id, r => decimal.Round(r.Quantity * lines[r.LineNumber].UnitCost, 2, MidpointRounding.AwayFromZero));
-        var drafts = rows.Select(r => new Domain.Purchases.BillLineDraft(Guid.Empty, values[r.Id], lines[r.LineNumber].Description, lines[r.LineNumber].ItemId, r.Quantity)).ToList();
+        var drafts = rows.Select(r => new Domain.Purchases.BillLineDraft(Guid.Empty, values[r.Id], lines[r.LineNumber].Description, lines[r.LineNumber].ItemId, r.Quantity,
+            Unit: lines[r.LineNumber].UnitName, UnitFactor: lines[r.LineNumber].UnitFactor)).ToList();
         var (posted, plan) = await inventory.PlanPurchaseAsync(drafts, date, order.WarehouseId, ct);
 
         var stockId = Guid.CreateVersion7();
@@ -494,7 +512,7 @@ public sealed class PurchaseOrderService(
             .ToList());
     }
 
-    private async Task FillAsync(PurchaseOrder order, SavePurchaseOrderCommand command, CancellationToken ct)
+    private async Task FillAsync(PurchaseOrder order, SavePurchaseOrderCommand command, CancellationToken ct, Guid? salesOrderId = null)
     {
         var vendor = await store.GetVendorAsync(command.VendorId, ct) ?? throw new EntityNotFoundException("vendor", command.VendorId);
         if (!vendor.IsActive)
@@ -515,11 +533,36 @@ public sealed class PurchaseOrderService(
         foreach (var accountId in lines.Where(l => l.ItemId is null && l.AccountId is { } a && a != Guid.Empty).Select(l => l.AccountId!.Value).Distinct())
             Bill.EnsureCategoryAccount(chart.Get(accountId));
         var warehouseId = await warehouses.CheckAsync(command.WarehouseId, ct);
-        var named = lines.Select(l => l.ItemId is { } i && l.Description is null ? l with { Description = items[i].Name } : l).ToList();
+        var named = lines.Select(l => l.ItemId is { } i && l.Description is null ? l with { Description = items[i].Name } : l)
+            // A line in another unit keeps the unit's size as ordered: receipts and bills from it count in it.
+            .Select(l => l.ItemId is { } i && items[i].UnitFor(l.Unit) is var (unit, factor) ? l with { Unit = unit, UnitFactor = factor } : l).ToList();
         var vendorChanged = order.VendorId != vendor.Id;
         order.Update(vendor.Id, command.Date, command.ExpectedDate, named, command.Memo, warehouseId, command.LocationId);
         if (vendorChanged || order.VendorAddress is null)
             order.KeepVendorAddress(vendor.Address);
+        await ShipToAsync(order, command.DropShipCustomerId, command.DropShipAddress, salesOrderId, ct);
+    }
+
+    /// <summary>
+    /// Where the order ships (L17 W4): to a customer (a drop-ship order, at the address given or the customer's shipping
+    /// address) or, with <see cref="Guid.Empty"/>, to you; null leaves it.
+    /// </summary>
+    internal async Task ShipToAsync(PurchaseOrder order, Guid? customerId, string? address, Guid? salesOrderId, CancellationToken ct)
+    {
+        if (customerId is null)
+            return;
+        if (customerId == Guid.Empty)
+        {
+            order.ShipTo(null, null, null);
+            return;
+        }
+
+        var customer = await sales.GetCustomerAsync(customerId.Value, ct) ?? throw new EntityNotFoundException("customer", customerId.Value);
+        var shipTo = string.IsNullOrWhiteSpace(address) ? customer.ShippingAddress ?? customer.BillingAddress : address;
+        var name = customer.CompanyName is { } company && company != customer.DisplayName ? $"{customer.DisplayName}\n{company}" : customer.DisplayName;
+        // Keeps the sales order it was made from while it ships to the same customer.
+        order.ShipTo(customer.Id, string.IsNullOrWhiteSpace(shipTo) ? name : $"{name}\n{shipTo}",
+            salesOrderId ?? (order.DropShipCustomerId == customer.Id ? order.SalesOrderId : null));
     }
 
     private AuditRecord Audit(AuditAction action, PurchaseOrder o, string? before) =>
@@ -536,7 +579,10 @@ public sealed class PurchaseOrderService(
         o.Memo,
         o.WarehouseId,
         o.LocationId,
-        Lines = o.Lines.Select(l => new { l.LineNumber, l.ItemId, l.AccountId, l.Description, l.Quantity, l.UnitCost, l.Amount }),
+        o.DropShipCustomerId,
+        o.DropShipAddress,
+        o.SalesOrderId,
+        Lines = o.Lines.Select(l => new { l.LineNumber, l.ItemId, l.AccountId, l.Description, l.Quantity, l.UnitName, l.UnitFactor, l.UnitCost, l.Amount }),
         Receipts = o.Receipts.Select(r => new { r.ReceiptNumber, r.Date, r.LineNumber, r.Quantity, r.Note, r.IsVoided, r.InStock, r.Value }),
     });
 }
