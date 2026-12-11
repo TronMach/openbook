@@ -10,7 +10,9 @@
            @bind:get="_text" @bind:set="Typed" @bind:event="oninput" @onfocus="Focused" @onclick="Open" />
     @if (_open)
     {
-        <ul id="@_listId" class="search-list" role="listbox" aria-label="@(AriaLabel ?? Placeholder)">
+        @* tabindex -1: Chrome makes a scrolling list a Tab stop, so Tab from the box moved into the list, which then closed and
+           took the focus with it; the next field never got it (UI pass). *@
+        <ul id="@_listId" class="search-list" role="listbox" tabindex="-1" aria-label="@(AriaLabel ?? Placeholder)">
             @if (EmptyText is not null && _query.Length == 0)
             {
                 <li id="@($"{_listId}-none")" role="option" class="search-option muted" aria-selected="@(Value is null ? "true" : "false")"

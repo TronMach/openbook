@@ -80,40 +80,51 @@
         </table>
     }
 
+    @* Over a hundred reports: a filter box finds one without scrolling the whole page (shortcuts.js, data-filter). *@
+    <div class="field report-filter">
+        <label for="report-filter">@L["Find a report"]</label>
+        <input id="report-filter" type="search" placeholder="@L["For example: aging, sales by customer, 1099"]" data-filter="#report-groups" autocomplete="off" />
+    </div>
+
+    <div id="report-groups" class="report-groups">
     @foreach (var group in Catalog.All.Where(d => HttpContext.User.CanReach(d.Path)).GroupBy(d => d.Group).OrderBy(g => _first.IndexOf(g.Key) is var i and >= 0 ? i : int.MaxValue))
     {
+        <section data-filter-group>
         <h2>@group.Key</h2>
         <div class="report-list">
             @foreach (var report in group)
             {
-                <a class="card" href="@report.Path">
+                <a class="card" href="@report.Path" data-filter-item data-keywords="@group.Key">
                     <h3>@report.Title</h3>
                     <p class="muted">@report.Description</p>
                 </a>
             }
             @if (group.Key == "Accountant")
             {
-                <a class="card" href="/journal">
+                <a class="card" href="/journal" data-filter-item data-keywords="@group.Key">
                     <h3>Transaction list</h3>
                     <p class="muted">All transactions, newest first, filtered by date.</p>
                 </a>
             }
             @if (group.Key == "Taxes")
             {
-                <a class="card" href="/reports/tax-lines">
+                <a class="card" href="/reports/tax-lines" data-filter-item data-keywords="@group.Key">
                     <h3>Tax lines</h3>
                     <p class="muted">Assign income and expense accounts to the lines of your tax return.</p>
                 </a>
             }
             @if (group.Key == "Budgets")
             {
-                <a class="card" href="/reports/budgets">
+                <a class="card" href="/reports/budgets" data-filter-item data-keywords="@group.Key">
                     <h3>Budgets</h3>
                     <p class="muted">Plan income and expenses by month for a fiscal year.</p>
                 </a>
             }
         </div>
+        </section>
     }
+    </div>
+    <p class="muted" data-filter-empty hidden>@L["No report matches that. Try another word, or build a custom report."]</p>
 </div>
 
 @code {

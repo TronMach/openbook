@@ -56,7 +56,7 @@
                     {
                         if (Detail)
                         {
-                            <tr class="section-heading"><td colspan="9"><a href="/vendors/@v.Vendor.Id">@v.Vendor.DisplayName</a></td></tr>
+                            <tr class="section-heading" id="vendor-@v.Vendor.Id"><td colspan="9"><a href="/vendors/@v.Vendor.Id">@v.Vendor.DisplayName</a></td></tr>
                             @foreach (var open in v.Bills)
                             {
                                 <tr>
@@ -80,7 +80,8 @@
                         else
                         {
                             <tr>
-                                <td><a href="/reports/ap-aging?asOf=@AsOfDate.ToString("yyyy-MM-dd")&detail=true">@v.Vendor.DisplayName</a></td>
+                                @* The detail opens at this vendor's invoices, not at the top of everyone's. *@
+                                <td><a href="@($"/reports/ap-aging?asOf={AsOfDate:yyyy-MM-dd}&detail=true#vendor-{v.Vendor.Id}")">@v.Vendor.DisplayName</a></td>
                                 <Cells Buckets="v.Buckets" />
                             </tr>
                         }

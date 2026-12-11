@@ -127,6 +127,8 @@ a { color: var(--accent); }
 
 h1 { font-size: 1.5rem; margin: 0 0 1rem; }
 h2 { font-size: 1.1rem; margin: 0 0 0.75rem; }
+/* A section heading straight after a form, a grid of cards, a pager or a scrolling table had no space above it. */
+:is(form, .report-list, .pager, .table-wrap) + h2 { margin-top: 1.75rem; }
 .muted { color: var(--muted); }
 
 fieldset { border: 0; padding: 0; margin: 0 0 1.5rem; }
@@ -135,6 +137,8 @@ legend { font-weight: 600; margin-bottom: 0.75rem; padding: 0; }
 .field { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.9rem; }
 .field label { font-weight: 500; }
 .field .hint { color: var(--muted); font-size: 0.85rem; }
+/* The hint under Amount received changes as the amount is typed; two lines kept for it so the fields below don't move (UI pass). */
+.amount-field .hint { min-height: 3em; }
 .field .hint.warn { color: var(--danger); }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
 @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
@@ -332,7 +336,7 @@ table.data td.indent-5 { padding-left: 5.6rem; }
 .pager-links { display: flex; gap: 0.25rem; align-items: center; flex-wrap: wrap; }
 .pager-links a, .pager-links .current { padding: 0.2rem 0.5rem; border-radius: 4px; min-width: 2rem; text-align: center; }
 .pager-links .current { font-weight: 600; border: 1px solid var(--border); }
-.list-search input { min-width: 14rem; }
+.list-search input { min-width: 20rem; }
 @media (max-width: 600px) { .list-search input { min-width: 0; width: 100%; } }
 
 /* Journal entry grid */
@@ -364,7 +368,8 @@ pre.sample { background: var(--bg); border: 1px solid var(--border); border-radi
 .summary-bar .value.zero { color: var(--accent); }
 .summary-bar a.value { display: block; }
 .summary-bar .value.off { color: var(--danger); }
-table.data td.check, table.data th.check { width: 2rem; text-align: center; }
+/* display and margin undo the general .check (a flex row for a box and its label), which otherwise pulls the cell out of the table: the tick column lost its borders and background (UI pass). */
+table.data td.check, table.data th.check { display: table-cell; margin: 0; width: 2rem; text-align: center; }
 table.data tr.cleared td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .status-mark { font-weight: 700; color: var(--muted); }
 .split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
@@ -386,11 +391,15 @@ table.statement tr.subtotal td { font-weight: 600; }
 table.statement tr.grand-total td { font-weight: 700; border-top: 2px solid var(--text); border-bottom: 3px double var(--text); }
 table.statement td:last-child { width: 10rem; }
 .report-heading { text-align: center; margin-bottom: 1rem; }
-.report-heading h1 { margin: 0; }
+.report-heading h1, .report-heading h2 { margin: 0; }
+.report-heading h2 { font-size: 1.5rem; }
 .report-heading p { margin: 0.2rem 0 0; color: var(--muted); }
-.report-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+.report-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
 .report-list a.card { display: block; text-decoration: none; color: inherit; margin: 0; }
 .report-list a.card:hover { border-color: var(--accent); }
+.report-filter { max-width: 28rem; }
+.report-list a.card[hidden] { display: none; }
+.report-groups > section + section { margin-top: 1.75rem; }
 .report-list h2 { color: var(--accent); }
 .topbar .search { margin: 0; }
 .topbar .search input { width: 10rem; padding: 0.3rem 0.5rem; }
@@ -809,6 +818,7 @@ a.flow-box:hover, a.flow-box:focus { border-color: var(--accent); }
 .help-menu > summary { color: var(--muted); }
 /* Saved drafts (L20 E6): the top bar's count and the bar on each form. */
 .top-drafts { white-space: nowrap; font-size: 0.9rem; align-self: center; }
+.draft-bar .draft-status button.link { color: var(--accent); text-decoration: underline; min-height: 24px; }
 .draft-bar .draft-status { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin: 0 0 0.75rem; }
 .draft-bar .alert { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
 td.actions-cell { white-space: nowrap; }
@@ -868,7 +878,7 @@ details.setup-steps li.done::marker { content: "✓  "; color: var(--accent); }
 .hub-actions { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; margin: -0.25rem 0 1.25rem; }
 .hub-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 .hub-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-right: 0.15rem; }
-.hub-actions .button { padding: 0.25rem 0.65rem; font-size: 0.9rem; font-weight: 500; }
+.hub-actions .button, .hub-actions button { padding: 0.25rem 0.65rem; font-size: 0.9rem; font-weight: 500; }
 
 /* Home page: what's waiting, and the getting-started checklist. */
 .todo-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; }

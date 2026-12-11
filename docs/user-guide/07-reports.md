@@ -1,6 +1,6 @@
 # Reports
 
-**Reports** in the menu lists every report, in groups (in the simple view it starts with a short list; **All reports** shows the rest, see [The simple view](28-simple-view.md#reports-and-the-dashboard)). This chapter covers the ones most businesses use and how all reports work. Budgets, the custom report builder, the dashboard and scheduled reports are in [chapter 20](20-budgets-and-analysis.md).
+**Reports** in the menu lists every report, in groups (in the simple view it starts with a short list; **All reports** shows the rest, see [The simple view](28-simple-view.md#reports-and-the-dashboard)). To go straight to one, type part of its name in **Find a report** (for example "aging" or "1099"): the page keeps only the reports that match. This chapter covers the ones most businesses use and how all reports work. Budgets, the custom report builder, the dashboard and scheduled reports are in [chapter 20](20-budgets-and-analysis.md).
 
 ## The main reports
 
@@ -55,7 +55,7 @@ The profit and loss has **Compare**: previous period, same period last year, by 
 
 ## Drilling down
 
-Amounts in the statements are links. Select one to see the general ledger lines behind it, for that account and that column's dates, and from there each transaction. Names link to the customer, vendor or product, and document numbers to the invoice or bill.
+Amounts in the statements are links. Select one to see the general ledger lines behind it, for that account and that column's dates, and from there each transaction. Names link to the customer, vendor or product, and document numbers to the invoice or bill. In the A/R and A/P aging summaries, a name opens the detail at that customer's or vendor's invoices or bills.
 
 ## Printing, exporting and saving
 

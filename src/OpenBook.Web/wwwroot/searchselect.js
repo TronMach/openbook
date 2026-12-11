@@ -130,6 +130,8 @@
         list.id = `search-${key}`;
         list.className = 'search-list';
         list.setAttribute('role', 'listbox');
+        // Not a Tab stop, though it scrolls: otherwise Tab from the box lands in the list, which closes and drops the focus.
+        list.tabIndex = -1;
         list.hidden = true;
         box.append(input, list);
         select.before(box);
