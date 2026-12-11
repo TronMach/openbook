@@ -55,7 +55,7 @@ The profit and loss has **Compare**: previous period, same period last year, by 
 
 ## Drilling down
 
-Amounts in the statements are links. Select one to see the general ledger lines behind it, for that account and that column's dates, and from there each transaction. Names link to the customer, vendor or product, and document numbers to the invoice or bill.
+Amounts in the statements are links. Select one to see the general ledger lines behind it, for that account and that column's dates, and from there each transaction. Names link to the customer, vendor or product, and document numbers to the invoice or bill. In the A/R and A/P aging summaries, a name opens the detail at that customer's or vendor's invoices or bills.
 
 ## Printing, exporting and saving
 

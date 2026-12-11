@@ -56,7 +56,7 @@
                     {
                         if (Detail)
                         {
-                            <tr class="section-heading"><td colspan="9"><a href="/customers/@c.Customer.Id/statement">@c.Customer.DisplayName</a></td></tr>
+                            <tr class="section-heading" id="customer-@c.Customer.Id"><td colspan="9"><a href="/customers/@c.Customer.Id/statement">@c.Customer.DisplayName</a></td></tr>
                             @foreach (var open in c.Invoices)
                             {
                                 var row = AgingBuckets.Zero.Add(open.DaysPastDue, open.Balance);
@@ -83,7 +83,8 @@
                         else
                         {
                             <tr>
-                                <td><a href="/reports/ar-aging?asOf=@AsOfDate.ToString("yyyy-MM-dd")&detail=true">@c.Customer.DisplayName</a></td>
+                                @* The detail opens at this customer's invoices, not at the top of everyone's. *@
+                                <td><a href="@($"/reports/ar-aging?asOf={AsOfDate:yyyy-MM-dd}&detail=true#customer-{c.Customer.Id}")">@c.Customer.DisplayName</a></td>
                                 <Cells Buckets="c.Buckets" />
                             </tr>
                         }
