@@ -528,6 +528,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(a => a.Description).HasMaxLength(500);
             b.Property(a => a.Type).HasConversion<string>().HasMaxLength(30);
             b.Property(a => a.TaxLineKey).HasMaxLength(40);
+            b.Property(a => a.ImportCode).HasMaxLength(20);
             b.HasIndex(a => a.Number).IsUnique();
             b.HasOne<Account>().WithMany().HasForeignKey(a => a.ParentId).OnDelete(DeleteBehavior.Restrict);
         });
