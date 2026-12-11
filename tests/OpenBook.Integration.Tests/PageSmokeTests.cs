@@ -165,6 +165,46 @@ public sealed partial class PageSmokeTests(EmptyCompanyApp app) : IClassFixture<
         Assert.Empty(open);
     }
 
+    /// <summary>
+    /// Sign-in is asked for endpoint by endpoint (pages through <c>_Imports.razor</c>, the rest with
+    /// <c>RequireAuthorization</c>), so one mapped without it would be open to the internet. Every endpoint anyone may
+    /// reach without signing in is listed here; a new one is added on purpose, with the token, signature or code that
+    /// protects it (docs/admin/threat-model.md).
+    /// </summary>
+    [Fact]
+    public void Every_endpoint_needs_sign_in_unless_it_is_public_on_purpose()
+    {
+        string[] publicOnPurpose =
+        [
+            // Health probes and the API's own description.
+            "healthz", "api/openapi/{documentName}.json",
+            // Signing in, by password, code, passkey or single sign-on.
+            "login", "login/two-factor", "login/passkey", "login/sso", "login/sso/done",
+            // Setting up a new server (the setup code), accepting an invitation (its token), the connection check.
+            "setup", "invite/{token}", "reach",
+            // Customers' links (their tokens), payment and giving pages, and the providers' signed webhooks.
+            "hooks/stripe", "hooks/paypal", "hooks/square",
+            // A lost capture device asks whether to wipe itself.
+            "capture/device-status/{id:guid}",
+            "not-found", "Error",
+            // The framework's fallback for a missing file (a path with an extension): it only answers 404.
+            "{**path:file}",
+        ];
+        string[] publicPrefixes = ["portal", "pay", "view", "give", "_framework", "_blazor", "_content"];
+        var open = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAllowAnonymous>() is not null
+                        || e.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>() is null)
+            // Files from wwwroot: scripts, styles, icons.
+            .Where(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.StaticAssets.StaticAssetDescriptor>() is null)
+            .Select(e => e.RoutePattern.RawText!.TrimStart('/'))
+            .Where(p => !publicOnPurpose.Contains(p, StringComparer.OrdinalIgnoreCase)
+                        && !publicPrefixes.Any(prefix => p.Equals(prefix, StringComparison.OrdinalIgnoreCase) || p.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase)))
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        Assert.True(open.Count == 0, "Open without signing in: " + string.Join(", ", open));
+    }
+
     [Fact]
     public void Every_api_path_belongs_to_an_area_or_is_closed_to_limited_keys_on_purpose()
     {

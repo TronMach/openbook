@@ -204,7 +204,11 @@ public sealed class ApiAccessTests : IAsyncLifetime
         Assert.Equal("nosniff", login.Headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal("same-origin", login.Headers.GetValues("Referrer-Policy").Single());
         Assert.Equal("SAMEORIGIN", login.Headers.GetValues("X-Frame-Options").Single());
-        Assert.Equal("frame-ancestors 'self'", login.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("frame-ancestors 'self'; base-uri 'self'; object-src 'none'", login.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("same-origin", login.Headers.GetValues("Cross-Origin-Opener-Policy").Single());
+        Assert.StartsWith("camera=(self), microphone=()", login.Headers.GetValues("Permissions-Policy").Single(), StringComparison.Ordinal);
+        // Which web server answers isn't anyone's business (the test server never says; Kestrel would).
+        Assert.False(_app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>>().Value.AddServerHeader);
     }
 
     [Fact]
