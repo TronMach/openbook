@@ -210,6 +210,9 @@ public sealed class SalesFlowAdvancedTests : IAsyncLifetime
         Assert.Equal("retainer.wrong_customer", await Refused(() =>
             In<RetainerService, RetainerApplication>(s => s.ApplyAsync(retainer.Id, new ApplyRetainerCommand(other.Id, Mar1.AddDays(11))))));
 
+        // Not before the invoice's own date: aging would never have shown what it pays.
+        Assert.Equal("retainer.before_invoice", await Refused(() =>
+            In<RetainerService, RetainerApplication>(s => s.ApplyAsync(retainer.Id, new ApplyRetainerCommand(invoice.Id, Mar1.AddDays(9))))));
         var application = await In<RetainerService, RetainerApplication>(s => s.ApplyAsync(retainer.Id, new ApplyRetainerCommand(invoice.Id, Mar1.AddDays(11))));
         Assert.Equal(1000m, application.Amount);
         Assert.Equal(500m, (await Reload(invoice))!.Balance);
