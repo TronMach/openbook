@@ -89,6 +89,16 @@ public sealed class OnlineServicesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_shared_link_to_a_voided_invoice_says_it_was_cancelled_not_paid()
+    {
+        await TurnOnPayments();
+        var invoice = await Invoice(1m);
+        var link = await In<OnlinePaymentService, PaymentLink>(s => s.LinkForInvoiceAsync(invoice.Id));
+        await In<InvoiceService, Invoice>(s => s.VoidAsync(invoice.Id, "Sent by mistake"));
+        Assert.Equal("online.voided", await Refused(() => In<OnlinePaymentService, string>(s => s.OpenAsync(link.Id))));
+    }
+
+    [Fact]
     public async Task Checking_a_link_records_a_payment_the_webhook_missed()
     {
         await TurnOnPayments();
