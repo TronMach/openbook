@@ -74,14 +74,15 @@ internal static class PortabilityApi
         }).Accepts<string>("text/csv");
 
         // Any supported program's export as the raw request body: source is a MigrationSource (QuickBooksIif, GnuCash, Xero...).
-        import.MapPost("/migrate/{source}", async (string source, HttpRequest request, bool? dryRun, Application.Import.Migration.MigrationImportService s, CancellationToken ct) =>
+        // historyInAnotherFile: for a lists file with stock on hand, whether its history (carrying the stock's value) comes in another file.
+        import.MapPost("/migrate/{source}", async (string source, HttpRequest request, bool? dryRun, bool? historyInAnotherFile, Application.Import.Migration.MigrationImportService s, CancellationToken ct) =>
         {
             using var buffer = new MemoryStream();
             await request.Body.CopyToAsync(buffer, ct);
             if (buffer.Length > Application.Import.Migration.MigrationImportService.MaxBytes)
                 return Results.BadRequest(new { code = "import.too_large", message = "The file is larger than 20 MB." });
             var content = buffer.ToArray();
-            return Results.Ok(dryRun == true ? await s.PreviewAsync(source, content, ct) : await s.ImportAsync(source, content, ct));
+            return Results.Ok(dryRun == true ? await s.PreviewAsync(source, content, ct) : await s.ImportAsync(source, content, historyInAnotherFile, ct));
         }).Accepts<byte[]>("application/octet-stream");
 
         // A ZIP of every table as CSV, the attachments, and README.md documenting it all.

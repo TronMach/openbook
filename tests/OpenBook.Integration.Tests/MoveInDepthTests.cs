@@ -143,6 +143,56 @@ public sealed class MoveInDepthTests : IAsyncLifetime
         Assert.Equal((ItemType.Inventory, 8m, 80m), (widget.Item.Type, widget.Quantity, widget.Value));
     }
 
+    private static string History(decimal amount) => Iif(
+        "!TRNS\tTRNSTYPE\tDATE\tACCNT\tAMOUNT\tMEMO", "!SPL\tTRNSTYPE\tDATE\tACCNT\tAMOUNT\tMEMO", "!ENDTRNS",
+        $"TRNS\tGENERAL JOURNAL\t03/01/2026\tInventory Asset\t{amount}\tWidgets bought", $"SPL\tGENERAL JOURNAL\t03/01/2026\tRent\t-{amount}\tWidgets bought", "ENDTRNS");
+
+    private Task<decimal> InventoryAssetBalance() => _db.InScope(async sp =>
+    {
+        var chart = await sp.GetRequiredService<OpenBook.Application.Accounts.AccountService>().GetChartAsync(default);
+        var asset = chart.FindByFullName("Inventory Asset")!.Id;
+        return (await sp.GetRequiredService<ReportLedger>().TotalsAsync(Domain.Ledger.ReportBasis.Accrual, new DateOnly(2000, 1, 1), new DateOnly(2100, 1, 1), default))
+            .Where(l => l.AccountId == asset).Sum(l => l.Amount);
+    });
+
+    [Fact]
+    public async Task Stock_from_a_lists_file_isnt_counted_again_when_its_history_comes_in_another_file()
+    {
+        var lists = Iif("!INVITEM\tNAME\tINVITEMTYPE\tACCNT\tPRICE\tQNTY\tCOST", "INVITEM\tWidget\tPART\tSales\t25\t8\t10");
+        var preview = await In<MigrationImportService, MigrationResult>(s => s.PreviewAsync(MigrationSource.QuickBooksIif, Encoding.UTF8.GetBytes(lists)));
+        Assert.True(preview.StockWithoutHistory);
+        Assert.Contains(preview.Warnings, w => w.Contains("history comes in another file"));
+
+        // Lists first, saying the history follows: the stock is there, its value waits for the history.
+        await In<MigrationImportService, MigrationResult>(s => s.ImportAsync(MigrationSource.QuickBooksIif, Encoding.UTF8.GetBytes(lists), historyInAnotherFile: true));
+        var widget = (await In<InventoryService, IReadOnlyList<StockLevel>>(s => s.StockAsync(null))).Single(s => s.Item.Name == "Widget");
+        Assert.Equal((8m, 80m), (widget.Quantity, widget.Value));
+        Assert.Equal(0m, await InventoryAssetBalance());
+
+        await MoveIn(History(80m));
+        Assert.Equal(80m, await InventoryAssetBalance());
+    }
+
+    [Fact]
+    public async Task Stock_from_a_lists_file_after_its_history_is_taken_as_already_counted()
+    {
+        await In<ItemService, Item>(s => s.CreateAsync(new ItemDetails("Bolt", ItemType.Inventory, _income.Id, 5m)));
+        await MoveIn(History(80m));
+        Assert.Equal(80m, await InventoryAssetBalance());
+
+        // Nobody said: history imported before already posts to Inventory Asset, so it holds the value.
+        await MoveIn(Iif("!INVITEM\tNAME\tINVITEMTYPE\tACCNT\tPRICE\tQNTY\tCOST", "INVITEM\tWidget\tPART\tSales\t25\t8\t10"));
+        Assert.Equal(80m, await InventoryAssetBalance());
+        Assert.Equal(80m, (await In<InventoryService, IReadOnlyList<StockLevel>>(s => s.StockAsync(null))).Single(s => s.Item.Name == "Widget").Value);
+    }
+
+    [Fact]
+    public async Task Stock_from_a_lists_file_with_no_history_anywhere_counts_against_opening_balance_equity()
+    {
+        await MoveIn(Iif("!INVITEM\tNAME\tINVITEMTYPE\tACCNT\tPRICE\tQNTY\tCOST", "INVITEM\tWidget\tPART\tSales\t25\t8\t10"));
+        Assert.Equal(80m, await InventoryAssetBalance());
+    }
+
     private async Task<Item> Part(string name) =>
         await In<ItemService, Item>(s => s.CreateAsync(new ItemDetails(name, ItemType.Inventory, _income.Id, 25m, PurchaseCost: 4m)));
 

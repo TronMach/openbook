@@ -153,7 +153,7 @@ public static class WebAuthn
 }
 
 /// <summary>Passkeys: adding them to one's own user, signing in with one, and removing them.</summary>
-public sealed class PasskeyService(ICompanyStore store, AuthService auth, TrustedDeviceService devices, IClock clock, ICurrentUser user)
+public sealed class PasskeyService(ICompanyStore store, AuthService auth, TrustedDeviceService devices, IClock clock, ICurrentUser user, SecurityNotices? notices = null)
 {
     private const string EntityType = "user";
 
@@ -184,6 +184,8 @@ public sealed class PasskeyService(ICompanyStore store, AuthService auth, Truste
             ? JsonSerializer.Serialize(new { owner.Username, PasskeyAdded = passkey.Name })
             : JsonSerializer.Serialize(new { owner.Username, PasskeyAdded = passkey.Name, WaitsForApproval = true, passkey.Site })));
         await store.SaveChangesAsync(ct);
+        if (notices is not null)
+            await notices.SendAsync(owner, SecurityChange.PasskeyAdded, ct);
         return passkey;
     }
 
@@ -223,6 +225,8 @@ public sealed class PasskeyService(ICompanyStore store, AuthService auth, Truste
         store.Add(AuditRecord.Create(clock.UtcNow, actor, AuditAction.Updated, EntityType, owner.Id, JsonSerializer.Serialize(new { owner.Username, Passkeys = passkeys.Select(p => p.Name) }),
             JsonSerializer.Serialize(new { owner.Username, PasskeysRemoved = passkeys.Count })));
         await store.SaveChangesAsync(ct);
+        if (notices is not null)
+            await notices.SendAsync(owner, SecurityChange.PasskeysRemoved, ct);
     }
 
     /// <summary>

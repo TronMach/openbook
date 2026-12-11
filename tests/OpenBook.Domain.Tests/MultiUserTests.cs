@@ -115,4 +115,26 @@ public class ApiScopeTests
         Assert.False(OpenBook.Domain.Companies.ApiScopes.Allows(scopes, "/api/webhooks", write: false));
         Assert.True(OpenBook.Domain.Companies.ApiScopes.Allows(scopes, "/api/me", write: false));
     }
+
+    [Fact]
+    public void A_session_ends_twelve_hours_after_sign_in_however_much_it_is_used()
+    {
+        var start = new DateTimeOffset(2026, 10, 24, 9, 0, 0, TimeSpan.Zero);
+        var user = User.Create("clerk", "hash", start, UserRole.Standard);
+        var session = UserSession.Start(user.Id, user.SecurityStamp, null, null, start);
+
+        // Used every hour, it never goes idle, but sign-in comes round again at 12 hours.
+        for (var hour = 1; hour < 12; hour++)
+        {
+            Assert.True(session.IsCurrent(user, start.AddHours(hour)));
+            session.Touch(start.AddHours(hour));
+        }
+
+        Assert.True(session.IsCurrent(user, start.AddHours(12).AddMinutes(-1)));
+        Assert.False(session.IsCurrent(user, start.AddHours(12)));
+
+        // A renewed cookie (a new stamp after a password change here) keeps the session's start.
+        session.Renew("new-stamp");
+        Assert.Equal(start, session.CreatedAt);
+    }
 }

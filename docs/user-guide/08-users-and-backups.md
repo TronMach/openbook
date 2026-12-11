@@ -4,7 +4,7 @@
 
 Administrators add people on **Settings → Users and invitations**. Each person signs in with their own username, so the audit log shows who did what.
 
-**Add a user** asks for a username, a starting password (at least 8 characters; ask them to change it after signing in) and a role:
+**Add a user** asks for a username, a starting password (at least 12 characters and not a common one such as `password1234`; ask them to change it after signing in) and a role:
 
 | Role | Can |
 | --- | --- |
@@ -48,6 +48,8 @@ Two-factor sign-in asks for a 6-digit code from an authenticator app (Google Aut
 **Signing in:** after your password, enter the code your app shows for OpenBook, or one of your recovery codes. Tick **Remember this browser for 30 days** on a computer or phone that's yours, to skip the code there. Changing your password or **Sign out all other sessions** forgets every remembered browser. Wrong codes count like wrong passwords: after five in a row the account is locked for five minutes.
 
 **Keeping watch:** when five wrong passwords from one address pause sign-in there, and when someone signs in from a device they haven't used before, the user's history in the **Audit log** says so (with the address and device), and a webhook for user changes hears of it. Each refused sign-in is also written to the log files with the username and address (never the password); an administrator sees them on **Settings → System**.
+
+**Security emails:** when someone's password is changed or reset, two-factor sign-in is turned on or off, new recovery codes are made, or a passkey is added or removed, OpenBook emails that person to say so, whoever made the change. They need an email address on their user page, and email has to be set up (**Settings → Email**). The email names what changed and has no link; if they didn't make the change, they should tell an administrator.
 
 On the same page you can **Make new recovery codes** (the old ones stop working) or **Turn off two-factor sign-in**; both ask for your password and a code. To move to a new phone, turn it off and set it up again.
 

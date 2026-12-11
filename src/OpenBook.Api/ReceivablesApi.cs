@@ -36,7 +36,8 @@ public sealed record PriceApprovalResponse(string Kind, Guid Id, string Number, 
 }
 
 /// <param name="Note">Optional when approving; required when sending back.</param>
-public sealed record PriceDecisionRequest(string? Note = null);
+/// <param name="Version">The record's version (its ETag's number) the decision was made on: refused (<c>approval.changed</c>) if it changed since.</param>
+public sealed record PriceDecisionRequest(string? Note = null, int? Version = null);
 
 public sealed record CreditMemoResponse(
     Guid Id, string Number, Guid CustomerId, DateOnly Date, string? Memo, decimal Total, decimal AmountApplied, decimal AmountRefunded,
@@ -265,13 +266,13 @@ internal static class ReceivablesApi
         // Approving discounts past someone's limit (L22 S6): accountant level in sales (AccessRules).
         sales.MapGet("/approvals", async (PriceApprovalService s, CancellationToken ct) => (await s.ListAsync(ct)).Select(PriceApprovalResponse.From));
         sales.MapPost("/approvals/estimates/{id:guid}/approve", async (Guid id, PriceDecisionRequest r, PriceApprovalService s, CancellationToken ct) =>
-            EstimateResponse.From(await s.ApproveEstimateAsync(id, r.Note, ct)));
+            EstimateResponse.From(await s.ApproveEstimateAsync(id, r.Note, r.Version, ct)));
         sales.MapPost("/approvals/estimates/{id:guid}/send-back", async (Guid id, PriceDecisionRequest r, PriceApprovalService s, CancellationToken ct) =>
-            EstimateResponse.From(await s.SendBackEstimateAsync(id, r.Note, ct)));
+            EstimateResponse.From(await s.SendBackEstimateAsync(id, r.Note, r.Version, ct)));
         sales.MapPost("/approvals/orders/{id:guid}/approve", async (Guid id, PriceDecisionRequest r, PriceApprovalService s, CancellationToken ct) =>
-            SalesOrderResponse.From(await s.ApproveSalesOrderAsync(id, r.Note, ct)));
+            SalesOrderResponse.From(await s.ApproveSalesOrderAsync(id, r.Note, r.Version, ct)));
         sales.MapPost("/approvals/orders/{id:guid}/send-back", async (Guid id, PriceDecisionRequest r, PriceApprovalService s, CancellationToken ct) =>
-            SalesOrderResponse.From(await s.SendBackSalesOrderAsync(id, r.Note, ct)));
+            SalesOrderResponse.From(await s.SendBackSalesOrderAsync(id, r.Note, r.Version, ct)));
 
         sales.MapPost("/estimates/{id:guid}/invoice", async (Guid id, ConvertEstimateRequest r, EstimateService s, CancellationToken ct) =>
         {
