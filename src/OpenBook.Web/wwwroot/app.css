@@ -137,6 +137,8 @@ legend { font-weight: 600; margin-bottom: 0.75rem; padding: 0; }
 .field { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.9rem; }
 .field label { font-weight: 500; }
 .field .hint { color: var(--muted); font-size: 0.85rem; }
+/* The hint under Amount received changes as the amount is typed; two lines kept for it so the fields below don't move (UI pass). */
+.amount-field .hint { min-height: 3em; }
 .field .hint.warn { color: var(--danger); }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
 @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
