@@ -32,7 +32,7 @@ Importing accounts, journal entries and whole companies needs the accountant rol
 | QuickBooks Desktop (qbXML) | The files OpenBook's QuickBooks export helper saves (see [below](#quickbooks-desktop-company-files-qbw-qbm-qbb)), or other SDK responses saved from a query tool | From the helper: the company, accounts, customers, vendors, items and every transaction. Other qbXML files: journal entries only, other transaction types are listed but not imported. Jobs are listed but not imported |
 | QuickBooks Online | API query responses saved as JSON (for example from Intuit's API Explorer) for Account, Customer, Vendor, Item and JournalEntry | The same; include the accounts, because journal lines find them by id |
 | GnuCash | File › Save As, XML format (compressed is fine) | The account tree and every transaction in the book's currency |
-| Xero | Chart of accounts, contacts or manual journals as CSV, one file at a time | Whichever it is, recognized by its columns; journal lines find accounts by code |
+| Xero | Chart of accounts, contacts or manual journals as CSV, one file at a time | Whichever it is, recognized by its columns; journal lines find accounts by code. Import the chart first: where a code is already an account number here, or the account is here already by name, the account keeps Xero's code so later journals find the right one |
 | Wave | Settings › Data export › Export accounting transactions (CSV) | Accounts, customers, vendors and every transaction |
 | FreshBooks | Clients › Export (CSV) | Clients, as customers; bring balances in with opening balances or a journal entry CSV |
 

@@ -207,6 +207,31 @@ public sealed class MigrationFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Xero_journal_codes_find_the_accounts_they_came_in_as_though_the_numbers_were_taken()
+    {
+        // The books already use 090 and 200, and have their own Sales (numbered 4000).
+        var checking = await _db.CreateAccount("Checking", AccountType.Bank, "090");
+        var other = await _db.CreateAccount("Old revenue", AccountType.Income, "200");
+        var sales = await _db.CreateAccount("Sales", AccountType.Income, "4000");
+
+        const string chart = "*Code,*Name,*Type,*Tax Code,Description\n090,Wells Fargo,Bank,No VAT,\n200,Sales,Revenue,20% (VAT on Income),\n";
+        var preview = await Preview(MigrationSource.Xero, chart);
+        Assert.Contains("code still find it", preview.Rows.Single(r => r.Name == "Wells Fargo").Message, StringComparison.Ordinal);
+        Assert.Contains("code 200 is kept", preview.Rows.Single(r => r.Name == "Sales").Message, StringComparison.Ordinal);
+        await Import(MigrationSource.Xero, Encoding.UTF8.GetBytes(chart));
+        var wells = (await Chart()).FindByFullName("Wells Fargo")!;
+        Assert.Equal((null, "090"), (wells.Number, wells.ImportCode));
+
+        // A later file: the journals name both by Xero's code.
+        const string journal = "*Narration,*Date,Description,*AccountCode,*TaxRate,*Amount\nCash sales,2026-03-31,Till,090,No VAT,100.00\nCash sales,2026-03-31,Till,200,No VAT,-100.00\n";
+        await Import(MigrationSource.Xero, Encoding.UTF8.GetBytes(journal));
+        var entry = Assert.Single(await Imported());
+        Assert.Equal(100m, entry.Lines.Single(l => l.AccountId == wells.Id).Amount);
+        Assert.Equal(-100m, entry.Lines.Single(l => l.AccountId == sales.Id).Amount);
+        Assert.DoesNotContain(entry.Lines, l => l.AccountId == checking.Id || l.AccountId == other.Id);
+    }
+
+    [Fact]
     public async Task Wave_transactions_bring_their_accounts_and_contacts()
     {
         const string wave = "Transaction ID,Transaction Date,Account Name,Transaction Description,Transaction Line Description,Amount (One column),Debit Amount (Two Column Approach),Credit Amount (Two Column Approach),Customer,Vendor,Account Group,Account Type\n"
