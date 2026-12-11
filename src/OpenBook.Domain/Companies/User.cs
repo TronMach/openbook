@@ -24,7 +24,7 @@ public enum UserRole
 /// </summary>
 public sealed class User
 {
-    public const int MinPasswordLength = 8;
+    public const int MinPasswordLength = 12;
     public const int MaxPasswordLength = 128;
     public const int MaxFailedLogins = 5;
 
