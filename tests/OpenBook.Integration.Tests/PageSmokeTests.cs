@@ -1,11 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components.Endpoints;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace OpenBook.Integration.Tests;
@@ -14,33 +12,13 @@ namespace OpenBook.Integration.Tests;
 /// Every page without a route parameter opens in a company with nothing in it: the "nothing yet" branches are the ones
 /// a books-full test company never takes (a page that stops early inside an open element fails to render), and every
 /// record page, API call and form post answers an id that doesn't exist without an error.
+/// <para>
+/// All of it reads, or posts what the app refuses, so the whole class shares one app, one empty company and one
+/// signed-in browser (<see cref="EmptyCompanyApp"/>, T3) instead of building that for each of its ten tests.
+/// </para>
 /// </summary>
-public sealed partial class PageSmokeTests : IAsyncLifetime
+public sealed partial class PageSmokeTests(EmptyCompanyApp app) : IClassFixture<EmptyCompanyApp>
 {
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"openbook-pages-{Guid.NewGuid():N}");
-    private WebTestDatabase _database = null!;
-    private WebApplicationFactory<Program> _app = null!;
-
-    public async Task InitializeAsync()
-    {
-        Directory.CreateDirectory(_folder);
-        _database = new WebTestDatabase(_folder, "pages.db");
-        await _database.CreateAsync();
-        _app = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
-        {
-            _database.Apply(b);
-            b.UseSetting("OpenBook:DataProtectionKeys", Path.Combine(_folder, "keys"));
-        });
-    }
-
-    public async Task DisposeAsync()
-    {
-        await _app.DisposeAsync();
-        SqliteConnection.ClearAllPools();
-        await _database.DropAsync();
-        TestFolder.Delete(_folder);
-    }
-
     [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]
     internal static partial Regex Token();
 
@@ -74,7 +52,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task Every_page_opens_in_an_empty_company()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         var pages = Pages()
             .Where(e => e.RoutePattern.Parameters.Count == 0)
             .Select(e => "/" + e.RoutePattern.RawText!.TrimStart('/'))
@@ -87,7 +65,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task Every_record_page_answers_for_a_record_that_does_not_exist()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         var pages = Pages()
             .Where(e => e.RoutePattern.Parameters.Count > 0)
             .Select(Fill)
@@ -99,7 +77,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task A_page_that_does_not_exist_answers_at_once_every_time()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         // SetUpAsync has drawn the first one, which costs about 2.5 s once; a page that never answers still fails here.
         foreach (var path in new[] { "/no/such/page", "/no/such/page", "/api/customers/01a00000-0000-7000-8000-000000000001", "/no/such/page" })
         {
@@ -121,7 +99,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task An_address_with_a_value_that_wont_read_answers_not_found()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         foreach (var path in new[] { "/reports/ar-aging?asOf=banana", "/customers?showInactive=x", "/login?restored=x", "/checks?all=maybe" })
             Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync(path)).StatusCode);
     }
@@ -129,7 +107,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task Dates_and_years_at_the_ends_of_the_calendar_get_a_page_or_a_refusal()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         var pages = new[]
         {
             "/reports/profit-and-loss?preset=Custom&from=0001-01-01&to=9999-12-31",
@@ -148,7 +126,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task A_link_that_cant_be_answered_goes_back_to_a_page()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         Assert.Equal(HttpStatusCode.Redirect, (await browser.GetAsync("/settings/email-templates/reminder")).StatusCode);
         var statement = await browser.GetAsync("/nonprofit/statements/2031");
         Assert.Equal(HttpStatusCode.Redirect, statement.StatusCode);
@@ -158,7 +136,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task A_post_to_a_form_the_page_no_longer_draws_goes_back_to_the_page()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         var token = WebUtility.HtmlDecode(Token().Match(await browser.GetStringAsync("/settings/company")).Groups[1].Value);
         var response = await browser.PostAsync("/settings/company", new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -175,7 +153,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
         // Minimal APIs check the token only when a form is bound: a post that takes nothing from its form takes IFormCollection all the same.
         string[] checkedByHand = ["logout", "account/sessions/{id:guid}/end"];
         string[] anonymous = ["hooks/stripe", "hooks/paypal", "hooks/square", "portal/{token}/invoices/{id:guid}/pay"];
-        var open = _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        var open = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => !e.RoutePattern.RawText!.TrimStart('/').StartsWith("api/", StringComparison.Ordinal)
                         && e.Metadata.GetMetadata<ComponentTypeMetadata>() is null
                         && e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("POST") == true
@@ -191,7 +169,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     public void Every_api_path_belongs_to_an_area_or_is_closed_to_limited_keys_on_purpose()
     {
         string[] closed = ["/api/me", "/api/openapi", "/api/users", "/api/api-keys", "/api/webhooks", "/api/audit"];
-        var outside = _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        var outside = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Select(e => "/" + e.RoutePattern.RawText!.TrimStart('/'))
             .Where(p => p.StartsWith("/api/", StringComparison.Ordinal))
             .Where(p => OpenBook.Domain.Companies.ApiScopes.AreaOf(p) is null && !closed.Any(c => p.StartsWith(c, StringComparison.Ordinal)))
@@ -203,8 +181,8 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task Every_api_read_answers_in_an_empty_company()
     {
-        var browser = await SetUpAsync(_app);
-        var reads = _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        var browser = app.Browser;
+        var reads = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.RoutePattern.RawText!.TrimStart('/').StartsWith("api/", StringComparison.Ordinal)
                         && e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("GET") == true)
             .Select(Fill)
@@ -218,9 +196,9 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task Every_form_post_answers_an_empty_form_about_a_record_that_does_not_exist()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         var token = WebUtility.HtmlDecode(Token().Match(await browser.GetStringAsync("/settings/company")).Groups[1].Value);
-        var posts = _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        var posts = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => !e.RoutePattern.RawText!.TrimStart('/').StartsWith("api/", StringComparison.Ordinal)
                         && e.Metadata.GetMetadata<ComponentTypeMetadata>() is null
                         && e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("POST") == true)
@@ -256,8 +234,8 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task Every_api_write_answers_an_empty_request_about_a_record_that_does_not_exist()
     {
-        var browser = await SetUpAsync(_app);
-        var writes = _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        var browser = app.Browser;
+        var writes = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.RoutePattern.RawText!.TrimStart('/').StartsWith("api/", StringComparison.Ordinal))
             .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? []).Where(m => m is "POST" or "PUT" or "DELETE").Select(m => (Method: m, Path: Fill(e))))
             .Distinct()
@@ -293,7 +271,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
         }))));
 
     private IEnumerable<RouteEndpoint> Pages() =>
-        _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.Metadata.GetMetadata<ComponentTypeMetadata>() is not null);
 
     private static async Task<List<string>> FailingAsync(HttpClient browser, IEnumerable<string> pages)
