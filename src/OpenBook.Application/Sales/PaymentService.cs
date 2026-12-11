@@ -328,6 +328,9 @@ public sealed class PaymentService(
         lines.AddRange(DiscountLines(drafts, invoices, discountsAccount?.Id).Select(l => l with { Debit = l.Credit, Credit = l.Debit }));
         if (fee > 0m)
         {
+            // An expense, as the page offers: posted to A/R or a bank account it would leave them out of step with their documents.
+            if (feeAccountId is { } chosen && chart.FirstOrDefault(a => a.Id == chosen)?.Type is not (Domain.Accounts.AccountType.Expense or Domain.Accounts.AccountType.OtherExpense))
+                throw new DomainException("payment.fee_account", "The bank's fee goes to an expense account.");
             var feeAccount = feeAccountId ?? (await salesAccounts.GetOrCreateBankChargesAsync(ct)).Id;
             lines.Add(JournalLineDraft.Dr(feeAccount, fee));
             lines.Add(JournalLineDraft.Cr(bankId, fee));
