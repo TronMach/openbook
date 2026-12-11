@@ -66,7 +66,7 @@ The repository's `docker-compose.yml` starts OpenBook and PostgreSQL 17 together
 docker compose up -d
 ```
 
-Before you do, change both `change-me` passwords in `docker-compose.yml` to the same new password: OpenBook won't start with the sample one. Then `docker compose logs openbook` shows a **setup code**, which the setup page asks for, so only whoever runs the server can set up the company. Open `http://localhost:8080` on the server. Other computers reach it through an HTTPS reverse proxy, such as Caddy, nginx or Traefik, on the server.
+Before you do, change the three `change-me` passwords in `docker-compose.yml`: one for the database's administrator (`POSTGRES_PASSWORD`), and one for OpenBook's own login, which goes in both `OPENBOOK_DB_PASSWORD` and the connection string. OpenBook won't start with the sample one. Then `docker compose logs openbook` shows a **setup code**, which the setup page asks for, so only whoever runs the server can set up the company. Open `http://localhost:8080` on the server. Other computers reach it through an HTTPS reverse proxy, such as Caddy, nginx or Traefik, on the server.
 
 > In-app backups (see [People, backups and safety](08-users-and-backups.md)) work with the single company file. With PostgreSQL, back up the database with `pg_dump`.
 
@@ -94,7 +94,7 @@ The first time you open OpenBook it shows **Set up your company**. On OpenBook S
 
 **3. Your sign-in**
 
-Choose a username and a password of at least 8 characters. This first person is an administrator and can add everyone else later.
+Choose a username and a password of at least 12 characters that isn't one of the common ones (OpenBook refuses those, such as `password1234`; a few unrelated words make a good one). This first person is an administrator and can add everyone else later.
 
 Select **Create company**. You're signed in and taken to the **Chart of accounts** page, which offers starter charts, or, after an import, shows the accounts that came in. In the simple view (without an import) the starter chart for your legal structure is set up for you, trimmed to what you sell (no product sales or cost of goods sold for a services business, an Inventory Asset account when you keep stock), and you go to the home page, or to **Sales tax** to add your tax agency if you said you charge it. The home page has a **Getting started** list that ticks off each step as you do it. If OpenBook runs on a server in another time zone (a hosted or Docker server usually runs on UTC), set your **Time zone** under **Settings → Company details** first: it decides which day "today" is for new documents, what's overdue, when the scheduled jobs run, and the times shown on pages (history, sign-ins, emails sent). The usual order is:
 
@@ -107,7 +107,7 @@ If you're moving from QuickBooks, GnuCash, Xero, Wave or FreshBooks, see [Moving
 
 ## Signing in and out
 
-Go to OpenBook's address and sign in with your username and password, or with **Sign in with …** when your company uses single sign-on (see [Single sign-on](08-users-and-backups.md#single-sign-on)). You stay signed in on that browser while you keep using it; after 8 hours without activity you're asked to sign in again. **Sign out** is in the menu under your username, at the right of the top bar.
+Go to OpenBook's address and sign in with your username and password, or with **Sign in with …** when your company uses single sign-on (see [Single sign-on](08-users-and-backups.md#single-sign-on)). You stay signed in on that browser while you keep using it; after 8 hours without activity, or 12 hours after you signed in however busy you've been, you're asked to sign in again. **Sign out** is in the menu under your username, at the right of the top bar.
 
 Select your username in the top bar, then **Password and sessions**, to change your password. The same page lists every browser and device signed in as you, with when each was last used. You can sign out any one of them, or **Sign out all other sessions** if you think someone else has your password. Changing your password signs out every other session too.
 

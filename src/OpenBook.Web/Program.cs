@@ -117,6 +117,11 @@ if (!isConsoleCommand && installation.IsWindowsServer)
 if (!isConsoleCommand && !installation.IsDesktop && !installation.IsWindowsServer)
     OpenBook.Web.Security.PublicPort.Listen(builder);
 
+// Responses don't name the web server, and browsers that have seen HTTPS keep to it for a year (sent only over HTTPS,
+// never to localhost; UseHsts below, outside development).
+builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
+builder.Services.AddHsts(o => o.MaxAge = TimeSpan.FromDays(365));
+
 // Add services to the container.
 builder.Services.AddLocalization(o => o.ResourcesPath = "Resources");
 // A static form's list may be long: the batch change of products and services posts every ticked item (1,024 by default).
@@ -231,7 +236,7 @@ catch (OpenBook.Domain.Common.DomainException ex) when (ex.Code == "company.file
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
+    // A year (AddHsts above), without includeSubDomains: other sites under the same domain aren't OpenBook's to decide.
     app.UseHsts();
 }
 app.UseMiddleware<SecurityHeadersMiddleware>();
@@ -422,7 +427,8 @@ app.MapTextEndpoints();
 app.MapPortabilityEndpoints();
 app.MapConnectionEndpoints();
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
+    // Blazor would send its own policy (frame-ancestors only) on pages, before SecurityHeadersMiddleware's fuller one.
+    .AddInteractiveServerRenderMode(o => o.ContentSecurityFrameAncestorsPolicy = null);
 
 if (installation.IsDesktop)
     OpenBook.Web.Hosting.DesktopHost.OnStarted(app, installation);

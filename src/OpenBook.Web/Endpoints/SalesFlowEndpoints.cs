@@ -64,19 +64,21 @@ public static class SalesFlowEndpoints
                 DateOnly.TryParse(form["date"], CultureInfo.InvariantCulture, out var date) ? date : OpenBook.Application.CompanyTime.Today, ct));
         }).RequireAuthorization();
 
-        // Prices past a salesperson's discount limit (L22 S6). Fields: decision (approve/send-back), note, back (the page to return to).
+        // Prices past a salesperson's discount limit (L22 S6). Fields: decision (approve/send-back), note, version (the record's when the page
+        // opened: refused if it changed), back (the page to return to).
         app.MapPost("/sales/approvals/{kind}/{id:guid}", async (string kind, Guid id, IFormCollection form, PriceApprovalService approvals, CancellationToken ct) =>
             await Back(AccessRules.LocalPath(form["back"].ToString()) ?? "/sales/approvals", async () =>
             {
                 var approve = form["decision"] == "approve";
+                int? opened = int.TryParse(form["version"], NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : null;
                 if (!approve && form["decision"] != "send-back")
                     throw new DomainException("approval.decision_required", "Press Approve or Send back.");
                 switch (kind)
                 {
-                    case "estimates" when approve: await approvals.ApproveEstimateAsync(id, form["note"], ct); break;
-                    case "estimates": await approvals.SendBackEstimateAsync(id, form["note"], ct); break;
-                    case "orders" when approve: await approvals.ApproveSalesOrderAsync(id, form["note"], ct); break;
-                    case "orders": await approvals.SendBackSalesOrderAsync(id, form["note"], ct); break;
+                    case "estimates" when approve: await approvals.ApproveEstimateAsync(id, form["note"], opened, ct); break;
+                    case "estimates": await approvals.SendBackEstimateAsync(id, form["note"], opened, ct); break;
+                    case "orders" when approve: await approvals.ApproveSalesOrderAsync(id, form["note"], opened, ct); break;
+                    case "orders": await approvals.SendBackSalesOrderAsync(id, form["note"], opened, ct); break;
                     default: throw new EntityNotFoundException(kind, id);
                 }
 

@@ -7,7 +7,7 @@
 @inject NavigationManager Navigation
 
 @* Saved drafts (L20 E6): what's typed on a new document is kept on the server, every few seconds while it changes and
-   when the page is left, so it outlives the tab, a lost connection and a restart. "Save as draft" keeps it at once.
+   when the page is left, so it outlives the tab, a lost connection and a restart. "Finish later" keeps it at once.
    Each person continues their own drafts (admins anyone's) from Drafts in the top bar, the Unfinished tabs or a new
    form's offer; one page has a draft open at a time. The real save turns the draft into the document. *@
 <div class="draft-bar" role="status">
@@ -38,10 +38,11 @@
     @if (_ended is null && _heldBy is null)
     {
         <p class="draft-status muted">
-            <button type="button" class="secondary small" @onclick="SaveNowAsync" disabled="@_saving">@L["Save as draft"]</button>
+            <button type="button" class="link small" @onclick="SaveNowAsync" disabled="@_saving">@L["Finish later"]</button>
             @if (_keptAt is { } at)
             {
-                <span>@L["Draft kept at {0}.", at.InCompanyTime().ToString("t")]</span>
+                @* "Draft kept" alone made people in the usability pilot unsure whether their document was saved. *@
+                <span>@L["Not saved yet: what you've typed is kept as a draft ({0}) in case you leave.", at.InCompanyTime().ToString("t")]</span>
                 <a href="/drafts">@L["Drafts"]</a>
             }
         </p>

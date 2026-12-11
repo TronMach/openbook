@@ -257,6 +257,13 @@ public static class Fifo
     }
 
     /// <summary>
+    /// What to do about too little stock, in everyday words (the usability pilot's first-timer didn't know what "enter
+    /// the purchase, transfer or adjustment" meant): the menu paths are the pages' own labels.
+    /// </summary>
+    public const string NotEnoughStockNext =
+        "If you have them on the shelf, record how many (Inventory → Adjust quantities); if you bought them, enter the supplier's bill first (Purchases → New bill). Then try again.";
+
+    /// <summary>
     /// Takes <paramref name="quantity"/> from the oldest stock received on or before <paramref name="date"/> that the
     /// filter allows (a warehouse, a bin, a lot). Cost comes from each slice's layer in proportion; the last of a layer
     /// takes exactly what's left of it, so layer costs are always used up in full.
@@ -273,13 +280,13 @@ public static class Fifo
         if (available < quantity)
         {
             var where = filter.Lot is { } lot ? $" in lot {lot}" : "";
-            where += filter.AnyWarehouse ? "" : " at that warehouse" + (filter.AnyBin ? "" : filter.BinId is null ? " (outside bins)" : " and bin");
+            where += filter.AnyWarehouse ? "" : " at the warehouse on this form" + (filter.AnyBin ? "" : filter.BinId is null ? " (outside bins)" : " and bin");
             var note = expired > 0m ? $" ({expired:0.####} more is in expired lots; {(filter.LotsCanBeNamed ? "name a lot to use it anyway" : "adjust it out, or clear the lot's expiry date on the item's page")})" : "";
             var later = Slices(movements).Where(s => s.Quantity > 0m && s.Date > date && filter.Matches(s)).Sum(s => s.Quantity);
             if (later > 0m)
                 note += $" ({later:0.####} came in after that date: what was there then has gone to later sales. Date this on or after that receipt, or void those sales)";
             throw new DomainException("inventory.insufficient",
-                $"There {(available == 1m ? "is" : "are")} only {available:0.####} of {itemName}{where} on hand on {date:yyyy-MM-dd}{note}; {quantity:0.####} needed. Enter the purchase, transfer or adjustment first.");
+                $"There {(available == 1m ? "is" : "are")} only {available:0.####} of {itemName} in stock{where} on {date:yyyy-MM-dd}{note}; this needs {quantity:0.####}. {NotEnoughStockNext}");
         }
 
         var takes = new List<FifoTake>();
@@ -340,7 +347,7 @@ public static class Fifo
         var available = open.Sum(l => l.RemainingQuantity);
         if (available < quantity)
             throw new DomainException("inventory.insufficient",
-                $"There {(available == 1m ? "is" : "are")} only {available:0.####} of {itemName} on hand on {date:yyyy-MM-dd}; {quantity:0.####} needed. Enter the purchase or adjust the quantity first.");
+                $"There {(available == 1m ? "is" : "are")} only {available:0.####} of {itemName} in stock on {date:yyyy-MM-dd}; this needs {quantity:0.####}. {NotEnoughStockNext}");
 
         var takes = new List<FifoTake>();
         var left = quantity;

@@ -76,7 +76,8 @@ public static class RateLimits
     internal static RateLimitPartition<string> Partition(HttpContext http, int signInPerMinute, int linksPerMinute)
     {
         var path = http.Request.Path.Value ?? "/";
-        var address = http.Connection.RemoteIpAddress?.ToString() ?? "local";
+        // An IPv6 address counts by its /64, or a single connection could change address for every try.
+        var address = http.Connection.RemoteIpAddress is { } remote ? OpenBook.Application.Companies.AddressBuckets.Of(remote) : "local";
         var isSignIn = (HttpMethods.IsPost(http.Request.Method) && SignInPaths.Any(p => path.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
             || path.StartsWith("/login/sso", StringComparison.OrdinalIgnoreCase);
         if (isSignIn && signInPerMinute > 0)

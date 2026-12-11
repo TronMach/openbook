@@ -8,6 +8,7 @@ namespace OpenBook.Application.Companies;
 /// address is shut out of that person's account for <see cref="User.LockoutDuration"/>, while they can still sign in from
 /// anywhere else. So nobody can keep someone locked out just by knowing their username. What one address can add to
 /// the count on the user itself is small, which leaves <see cref="User.MaxFailedLoginsEverywhere"/> for guessing from many.
+/// IPv6 addresses count by their /64 network (<see cref="AddressBuckets"/>).
 /// </summary>
 public sealed class SignInThrottle
 {
@@ -16,20 +17,20 @@ public sealed class SignInThrottle
     private readonly ConcurrentDictionary<(Guid User, string Address), (int Failures, DateTimeOffset? Until)> _tries = new();
 
     public DateTimeOffset? BlockedUntil(Guid userId, string? address, DateTimeOffset now) =>
-        _tries.TryGetValue((userId, address ?? ""), out var tries) && tries.Until is { } until && until > now ? until : null;
+        _tries.TryGetValue((userId, AddressBuckets.Of(address)), out var tries) && tries.Until is { } until && until > now ? until : null;
 
     public void RecordFailure(Guid userId, string? address, DateTimeOffset now)
     {
         if (_tries.Count >= MaxTracked)
             Prune(now);
-        _tries.AddOrUpdate((userId, address ?? ""),
+        _tries.AddOrUpdate((userId, AddressBuckets.Of(address)),
             _ => (1, null),
             (_, tries) => tries.Until is not null
                 ? tries.Until > now ? tries : (1, null)
                 : tries.Failures + 1 >= User.MaxFailedLogins ? (0, now + User.LockoutDuration) : (tries.Failures + 1, null));
     }
 
-    public void Clear(Guid userId, string? address) => _tries.TryRemove((userId, address ?? ""), out _);
+    public void Clear(Guid userId, string? address) => _tries.TryRemove((userId, AddressBuckets.Of(address)), out _);
 
     /// <summary>A new password starts clean, from everywhere.</summary>
     public void Clear(Guid userId)

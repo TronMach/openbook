@@ -1,5 +1,6 @@
 @page "/sales/estimates/{Id:guid}"
 @inject EstimateService Estimates
+@inject OpenBook.Application.IRecordVersions Versions
 @inject CustomerService CustomerService
 @inject CompanySettingsService Settings
 @inject NavigationManager Navigation
@@ -57,7 +58,7 @@
     {
         <div class="alert success no-print" role="status">@(Done == "approved" ? L["Prices approved: it can go to the customer now."] : L["Sent back with your note."])</div>
     }
-    <PriceApprovalPanel Item="PriceApprovalItem.Of(_estimate)" Kind="estimates" Back="@($"/sales/estimates/{_estimate.Id}")" />
+    <PriceApprovalPanel Item="PriceApprovalItem.Of(_estimate)" Kind="estimates" Back="@($"/sales/estimates/{_estimate.Id}")" Version="_version" />
     @if (_estimate.InvoiceId is { } invoiceId && !_progress.Started)
     {
         <div class="alert notice no-print" role="status">Invoiced: <a href="/sales/invoices/@invoiceId">see the invoice</a>.</div>
@@ -137,6 +138,7 @@
 @code {
     private decimal _retainageHeld;
     private Estimate? _estimate;
+    private int? _version;
     private Customer? _customer;
     private OpenBook.Domain.Companies.Company? _company;
     private string? _error;
@@ -168,6 +170,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _version = await Versions.GetAsync<Estimate>(Id);
         _estimate = await Estimates.GetAsync(Id);
         if (_estimate is null)
             return;

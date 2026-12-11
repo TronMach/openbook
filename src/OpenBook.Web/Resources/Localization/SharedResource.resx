@@ -29,6 +29,9 @@
   <data name=" Already entered and left out: {0}." xml:space="preserve">
     <value> Already entered and left out: {0}.</value>
   </data>
+  <data name=" and {0} more" xml:space="preserve">
+    <value> and {0} more</value>
+  </data>
   <data name=" · approved devices only" xml:space="preserve">
     <value> · approved devices only</value>
   </data>
@@ -472,6 +475,9 @@
   </data>
   <data name="Add several" xml:space="preserve">
     <value>Add several</value>
+  </data>
+  <data name="Add stock" xml:space="preserve">
+    <value>Add stock</value>
   </data>
   <data name="Add the bank or credit card account you pay with to the chart of accounts first." xml:space="preserve">
     <value>Add the bank or credit card account you pay with to the chart of accounts first.</value>
@@ -1766,6 +1772,9 @@
   <data name="Customers owe" xml:space="preserve">
     <value>Customers owe</value>
   </data>
+  <data name="Customers owe you" xml:space="preserve">
+    <value>Customers owe you</value>
+  </data>
   <data name="Damaged in transit" xml:space="preserve">
     <value>Damaged in transit</value>
   </data>
@@ -1948,9 +1957,6 @@
   </data>
   <data name="Download support file" xml:space="preserve">
     <value>Download support file</value>
-  </data>
-  <data name="Draft kept at {0}." xml:space="preserve">
-    <value>Draft kept at {0}.</value>
   </data>
   <data name="Drafts" xml:space="preserve">
     <value>Drafts</value>
@@ -2383,6 +2389,9 @@
   </data>
   <data name="Find {0}" xml:space="preserve">
     <value>Find {0}</value>
+  </data>
+  <data name="Finish later" xml:space="preserve">
+    <value>Finish later</value>
   </data>
   <data name="Finished" xml:space="preserve">
     <value>Finished</value>
@@ -2917,6 +2926,12 @@
   </data>
   <data name="Invoice {0}" xml:space="preserve">
     <value>Invoice {0}</value>
+  </data>
+  <data name="invoice {0} ({1})" xml:space="preserve">
+    <value>invoice {0} ({1})</value>
+  </data>
+  <data name="invoice {0} in full" xml:space="preserve">
+    <value>invoice {0} in full</value>
   </data>
   <data name="Invoices whose saved card keeps being declined" xml:space="preserve">
     <value>Invoices whose saved card keeps being declined</value>
@@ -3854,6 +3869,9 @@
   <data name="Not saved yet." xml:space="preserve">
     <value>Not saved yet.</value>
   </data>
+  <data name="Not saved yet: what you've typed is kept as a draft ({0}) in case you leave." xml:space="preserve">
+    <value>Not saved yet: what you've typed is kept as a draft ({0}) in case you leave.</value>
+  </data>
   <data name="not set" xml:space="preserve">
     <value>not set</value>
   </data>
@@ -4088,6 +4106,9 @@
   <data name="Only their own customers" xml:space="preserve">
     <value>Only their own customers</value>
   </data>
+  <data name="Only {0} in stock" xml:space="preserve">
+    <value>Only {0} in stock</value>
+  </data>
   <data name="Open" xml:space="preserve">
     <value>Open</value>
   </data>
@@ -4168,6 +4189,9 @@
   </data>
   <data name="Open: {0}. Received: {1}. Not needed: {2}." xml:space="preserve">
     <value>Open: {0}. Received: {1}. Not needed: {2}.</value>
+  </data>
+  <data name="Open: {0}{1}. Type the amount and it's applied to the oldest first." xml:space="preserve">
+    <value>Open: {0}{1}. Type the amount and it's applied to the oldest first.</value>
   </data>
   <data name="OpenBook can't tell where this browser is, so it counts as outside the trusted networks." xml:space="preserve">
     <value>OpenBook can't tell where this browser is, so it counts as outside the trusted networks.</value>
@@ -4492,6 +4516,9 @@
   </data>
   <data name="Pays a load's" xml:space="preserve">
     <value>Pays a load's</value>
+  </data>
+  <data name="Pays {0}." xml:space="preserve">
+    <value>Pays {0}.</value>
   </data>
   <data name="PDF" xml:space="preserve">
     <value>PDF</value>
@@ -5443,9 +5470,6 @@
   </data>
   <data name="Save any changes to the check's fields above first: the form is filled in from what's saved." xml:space="preserve">
     <value>Save any changes to the check's fields above first: the form is filled in from what's saved.</value>
-  </data>
-  <data name="Save as draft" xml:space="preserve">
-    <value>Save as draft</value>
   </data>
   <data name="Save budget lines" xml:space="preserve">
     <value>Save budget lines</value>
@@ -6671,6 +6695,9 @@
   <data name="This claim is approved and billed. Void its bill to change it." xml:space="preserve">
     <value>This claim is approved and billed. Void its bill to change it.</value>
   </data>
+  <data name="This doesn't pay any invoice yet." xml:space="preserve">
+    <value>This doesn't pay any invoice yet.</value>
+  </data>
   <data name="This draft became {0}." xml:space="preserve">
     <value>This draft became {0}.</value>
   </data>
@@ -7673,6 +7700,9 @@
   <data name="{0} is held back on this estimate's invoices." xml:space="preserve">
     <value>{0} is held back on this estimate's invoices.</value>
   </data>
+  <data name="{0} is left over and becomes a credit for the customer." xml:space="preserve">
+    <value>{0} is left over and becomes a credit for the customer.</value>
+  </data>
   <data name="{0} is left over as a credit for the customer." xml:space="preserve">
     <value>{0} is left over as a credit for the customer.</value>
   </data>
@@ -7699,6 +7729,9 @@
   </data>
   <data name="{0} never had the refund: nothing was refunded." xml:space="preserve">
     <value>{0} never had the refund: nothing was refunded.</value>
+  </data>
+  <data name="{0} of invoice {1}" xml:space="preserve">
+    <value>{0} of invoice {1}</value>
   </data>
   <data name="{0} of {1} done" xml:space="preserve">
     <value>{0} of {1} done</value>

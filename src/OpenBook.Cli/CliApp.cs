@@ -11,7 +11,7 @@ namespace OpenBook.Cli;
 /// </summary>
 public sealed class CliApp(TextWriter output, TextWriter error, string settingsPath, Func<CliSettings, HttpClient>? clientFactory = null)
 {
-    private static readonly HashSet<string> Flags = new(StringComparer.OrdinalIgnoreCase) { "json", "dry-run", "help" };
+    private static readonly HashSet<string> Flags = new(StringComparer.OrdinalIgnoreCase) { "json", "dry-run", "history-in-another-file", "help" };
 
     /// <summary>Options that take a value. Anything else is a typing mistake, and a mistyped --dry-run mustn't import for real.</summary>
     private static readonly HashSet<string> ValueOptions = new(StringComparer.OrdinalIgnoreCase)
@@ -48,7 +48,8 @@ public sealed class CliApp(TextWriter output, TextWriter error, string settingsP
         Everyday
           openbook list <what> [--json]        what: accounts, customers, vendors, items, invoices, bills, projects, assets, reports, saved-reports
           openbook report <key> [--query "preset=LastMonth&basis=Cash"] [--format table|json|csv|xlsx|pdf] [--out FILE]
-          openbook import <source> <FILE> [--dry-run]     move in from another program (iif, qbxml, qbo, gnucash, xero, wave, freshbooks)
+          openbook import <source> <FILE> [--dry-run]     move in from another program (iif, qbxml, qbo, gnucash, xero, wave, freshbooks);
+                                                  add --history-in-another-file to a lists file whose history comes separately
           openbook export --out FILE.zip                  everything as CSV files (admin)
           openbook backup --out FILE.openbook.db          a copy of the company file (admin, SQLite servers)
           openbook check [--json]                         check that the books agree with themselves (accountant)
@@ -259,8 +260,8 @@ public sealed class CliApp(TextWriter output, TextWriter error, string settingsP
         using var client = Client(settings, options);
         using var content = new ByteArrayContent(await File.ReadAllBytesAsync(file, ct));
         content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-        var dryRun = options.ContainsKey("dry-run") ? "?dryRun=true" : "";
-        using var response = await client.PostAsync($"/api/import/migrate/{Uri.EscapeDataString(source)}{dryRun}", content, ct);
+        var query = string.Join('&', new[] { options.ContainsKey("dry-run") ? "dryRun=true" : null, options.ContainsKey("history-in-another-file") ? "historyInAnotherFile=true" : null }.OfType<string>());
+        using var response = await client.PostAsync($"/api/import/migrate/{Uri.EscapeDataString(source)}{(query.Length > 0 ? "?" + query : "")}", content, ct);
         await output.WriteLineAsync(Pretty(await Checked(response, ct)));
         return 0;
     }

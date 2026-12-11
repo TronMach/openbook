@@ -124,6 +124,7 @@ public static class DependencyInjection
         services.AddScoped<CustomerItemService>();
         services.AddScoped<OpenBook.Application.Purchases.DropShipService>();
         services.AddScoped<ReturnService>();
+        services.AddScoped<OpenBook.Application.Reporting.WholesaleReports>();
         services.AddScoped<OpenBook.Application.Purchases.VendorReturnService>();
         services.AddScoped<ItemService>();
         services.AddScoped<InventoryAccounts>();
@@ -174,6 +175,7 @@ public static class DependencyInjection
         services.AddScoped<HomeWorkflowService>();
         services.AddScoped<Centers.CenterService>();
         services.AddSingleton<SignInThrottle>();
+        services.AddScoped<SecurityNotices>();
         services.AddScoped<AuthService>();
         services.AddScoped<UserService>();
         services.AddScoped<TwoFactorService>();

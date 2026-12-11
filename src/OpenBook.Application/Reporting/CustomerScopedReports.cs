@@ -12,7 +12,7 @@ public static class CustomerScopedReports
     {
         "sales-by-customer", "sales-by-item", "sales-by-category", "sales-by-style", "sales-commissions",
         "open-invoices", "ar-aging", "customer-balances", "retainer-balances", "customer-contacts",
-        "open-sales-orders", "estimates-by-customer", "product-list",
+        "open-sales-orders", "estimates-by-customer", "product-list", "fill-rate",
     };
 
     public const string RefusedCode = "auth.own_customers";
@@ -31,6 +31,7 @@ public static class CostHiddenReports
     public static readonly IReadOnlySet<string> RefusedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "inventory-valuation", "inventory-aging", "inventory-rollforward", "profit-by-product", "purchases-by-item", "received-not-billed",
+        "margin-by-customer", "margin-by-rep", "stock-turnover",
     };
 
     /// <summary>Column headings that show cost, stock value or margin.</summary>

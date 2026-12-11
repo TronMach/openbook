@@ -20,7 +20,9 @@ public sealed partial class SetupWebTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         Directory.CreateDirectory(_folder);
-        _database = new WebTestDatabase(_folder);
+        // The one web test that opens an empty database and lets the app migrate it, as a first run really does; the
+        // rest copy the template this run migrated once (T2, docs/dev/test-speed-plan.md).
+        _database = new WebTestDatabase(_folder, migrateForReal: true);
         await _database.CreateAsync();
         _app = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
