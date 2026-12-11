@@ -204,7 +204,52 @@ public sealed class ApiAccessTests : IAsyncLifetime
         Assert.Equal("nosniff", login.Headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal("same-origin", login.Headers.GetValues("Referrer-Policy").Single());
         Assert.Equal("SAMEORIGIN", login.Headers.GetValues("X-Frame-Options").Single());
-        Assert.Equal("frame-ancestors 'self'", login.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("frame-ancestors 'self'; base-uri 'self'; object-src 'none'", login.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("same-origin", login.Headers.GetValues("Cross-Origin-Opener-Policy").Single());
+        Assert.StartsWith("camera=(self), microphone=()", login.Headers.GetValues("Permissions-Policy").Single(), StringComparison.Ordinal);
+        // Which web server answers isn't anyone's business (the test server never says; Kestrel would).
+        Assert.False(_app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>>().Value.AddServerHeader);
+    }
+
+    [Fact]
+    public async Task Another_site_cannot_write_through_the_api_with_the_browsers_sign_in()
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var page = await browser.GetStringAsync("/login");
+        var token = System.Text.RegularExpressions.Regex.Match(page, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"").Groups[1].Value;
+        var signIn = await browser.PostAsync("/login", new FormUrlEncodedContent(
+        [
+            new("_handler", "login"), new("__RequestVerificationToken", WebUtility.HtmlDecode(token)),
+            new("Input.Username", "owner"), new("Input.Password", "correct horse battery"),
+        ]));
+        Assert.Equal(HttpStatusCode.Redirect, signIn.StatusCode);
+
+        HttpRequestMessage Write(string? site)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/accounts") { Content = JsonContent.Create(new { name = "Cross " + site, type = "Income" }) };
+            if (site is not null)
+                request.Headers.Add("Sec-Fetch-Site", site);
+            return request;
+        }
+
+        // A form or script on another site, even one under the same domain: refused before anything is read.
+        foreach (var site in new[] { "cross-site", "same-site" })
+        {
+            var refused = await browser.SendAsync(Write(site));
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Contains("auth.cross_site", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        // OpenBook's own pages (capture.js), and a browser that doesn't say.
+        Assert.Equal(HttpStatusCode.Created, (await browser.SendAsync(Write("same-origin"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await browser.SendAsync(Write(null))).StatusCode);
+        // Reading is unaffected, and so is a program with an API key, whatever it sends.
+        var read = new HttpRequestMessage(HttpMethod.Get, "/api/accounts");
+        read.Headers.Add("Sec-Fetch-Site", "cross-site");
+        Assert.Equal(HttpStatusCode.OK, (await browser.SendAsync(read)).StatusCode);
+        var program = Write("cross-site");
+        program.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _tokens[UserRole.Accountant]);
+        Assert.Equal(HttpStatusCode.Created, (await Client(null).SendAsync(program)).StatusCode);
     }
 
     [Fact]

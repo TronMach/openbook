@@ -22,10 +22,9 @@
         </p>
         <p>With the Docker Compose stack, from the folder with <code>docker-compose.yml</code>:</p>
         <pre class="sample">docker compose exec -T db pg_dump -U @_pg.User -d @_pg.Database -Fc &gt; openbook-$(date +%Y%m%d).dump</pre>
-        <p>To restore, stop OpenBook, restore into the emptied database, and start it again:</p>
+        <p>To restore, stop OpenBook, empty the database, restore into it as OpenBook's own login, and start it again:</p>
         <pre class="sample">docker compose stop openbook
-docker compose exec -T db dropdb -U @_pg.User @_pg.Database
-docker compose exec -T db createdb -U @_pg.User @_pg.Database
+docker compose exec -T db psql -U @_pg.User -d @_pg.Database -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public"
 docker compose exec -T db pg_restore -U @_pg.User -d @_pg.Database --no-owner &lt; openbook-20261101.dump
 docker compose start openbook</pre>
         <p class="muted">
