@@ -49,7 +49,7 @@ Shopify and Stripe channels can fetch payouts by themselves, every six hours or 
 
 The key is stored encrypted. If a fetch fails, the channel's page says why. **Disconnect** stops fetching.
 
-If you also take invoice payments through Stripe ([Getting paid online](11-online-payments.md)), those charges are recognized when you post the payout and cleared against the payments recorded by then, so they aren't counted as sales twice. The payments leave **Make deposit** at that point, and can't be voided until the payout is. Don't deposit those invoice payments separately. If a charge shows as a sale because its payment wasn't recorded yet, record the payment before posting. A downloaded Stripe file may not carry the payment reference, so check its sales before posting.
+If you also take invoice payments through Stripe ([Getting paid online](11-online-payments.md)), those charges are recognized when you post the payout and cleared against the payments recorded by then, so they aren't counted as sales twice. The payments leave **Make deposit** at that point, and can't be voided until the payout is. Don't deposit those invoice payments separately. If one of them went into a deposit anyway (for example after you voided the payout), posting is refused and names the payment: take it out of that deposit, then post again. If a charge shows as a sale because its payment wasn't recorded yet, record the payment before posting. A downloaded Stripe file may not carry the payment reference, so check its sales before posting.
 
 ## Posting a payout
 
