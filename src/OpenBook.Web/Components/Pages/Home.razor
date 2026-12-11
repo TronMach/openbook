@@ -3,7 +3,7 @@
 @inject ICompanyStore Companies
 @inject ViewModeService Views
 @inject HomeWorkflowService Workflow
-@inject ISalesStore Sales
+@inject ReceivablesService Receivables
 @inject IPurchasesStore Purchases
 
 <PageTitle>@(_company?.Name ?? "OpenBook")</PageTitle>
@@ -101,7 +101,7 @@ else if (_company is not null)
     // Set in the simple view only, which shows the workflow instead of the shortcuts.
     private WorkflowFigures? _figures;
 
-    // The full view's two totals: on unpaid invoices, and on bills that can be paid (null when not shown).
+    // The full view's two totals: what customers owe (as A/R aging), and on bills that can be paid (null when not shown).
     private decimal? _owedToYou;
     private decimal? _youOwe;
 
@@ -116,8 +116,10 @@ else if (_company is not null)
             _figures = await Workflow.FiguresAsync(CompanyTime.Today, HttpContext.RequestAborted);
         else if (HttpContext.User.CanReach("/dashboard"))
         {
+            // The A/R aging total, which the figure links to: open invoices less unused credits and payments, as the
+            // balance sheet's Accounts receivable. Open invoices alone came out higher than the page it opens.
             if (HttpContext.User.CanReach("/reports/ar-aging"))
-                _owedToYou = (await Sales.ListOpenInvoicesAsync(null, HttpContext.RequestAborted)).Sum(i => i.Balance);
+                _owedToYou = (await Receivables.AgingAsync(CompanyTime.Today, HttpContext.RequestAborted)).Totals.Total;
             if (HttpContext.User.CanReach("/purchases/pay-bills"))
                 _youOwe = (await Purchases.ListOpenBillsAsync(null, HttpContext.RequestAborted)).Where(b => b.CanBePaid).Sum(b => b.Balance);
         }
