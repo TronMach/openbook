@@ -206,6 +206,26 @@ public sealed partial class PageSmokeTests(EmptyCompanyApp app) : IClassFixture<
     }
 
     [Fact]
+    public void Every_form_that_changes_something_checks_the_antiforgery_token()
+    {
+        // The API takes API keys and refuses cross-site writes signed in by cookie (AccessMiddleware); webhooks are signed;
+        // logout and ending a session check the token themselves; the portal's pay button only opens the provider's page.
+        string[] checkedElsewhere = ["logout", "account/sessions/{id:guid}/end", "hooks/stripe", "hooks/paypal", "hooks/square"];
+        string[] otherPrefixes = ["api", "_blazor", "portal", "pay", "give", "view"];
+        var missing = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IHttpMethodMetadata>()?.HttpMethods is { } methods
+                        && methods.Any(m => m is not ("GET" or "HEAD" or "OPTIONS")))
+            .Where(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Antiforgery.IAntiforgeryMetadata>() is not { RequiresValidation: true })
+            .Select(e => e.RoutePattern.RawText!.TrimStart('/'))
+            .Where(p => !checkedElsewhere.Contains(p, StringComparer.OrdinalIgnoreCase)
+                        && !otherPrefixes.Any(prefix => p.Equals(prefix, StringComparison.OrdinalIgnoreCase) || p.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase)))
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        Assert.True(missing.Count == 0, "Changes without an antiforgery check: " + string.Join(", ", missing));
+    }
+
+    [Fact]
     public void Every_api_path_belongs_to_an_area_or_is_closed_to_limited_keys_on_purpose()
     {
         string[] closed = ["/api/me", "/api/openapi", "/api/users", "/api/api-keys", "/api/webhooks", "/api/audit"];
