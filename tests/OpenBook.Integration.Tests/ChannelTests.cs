@@ -443,6 +443,27 @@ public sealed class ChannelTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Dismissed_orders_brought_in_again_cant_be_restored_as_well()
+    {
+        var amazon = await Channel(ChannelKind.Amazon, "Amazon US");
+        await In<ChannelOrderService, OrderImportResult>(s => s.ImportAsync(amazon.Id, Encoding.UTF8.GetBytes(AmazonOrders)));
+        var first = (await In<ChannelOrderService, IReadOnlyList<ChannelOrderBatch>>(s => s.BatchesAsync(amazon.Id))).ToList();
+        foreach (var b in first)
+            await In<ChannelOrderService, ChannelOrderBatch>(s => s.SetDismissedAsync(b.Id, true));
+
+        // The same file again brings the dismissed orders back in new batches.
+        var again = await In<ChannelOrderService, OrderImportResult>(s => s.ImportAsync(amazon.Id, Encoding.UTF8.GetBytes(AmazonOrders)));
+        Assert.NotEmpty(again.Saved);
+        Assert.Equal("channel.orders_imported_again", (await Assert.ThrowsAsync<DomainException>(() =>
+            In<ChannelOrderService, ChannelOrderBatch>(s => s.SetDismissedAsync(first[0].Id, false)))).Code);
+
+        // Once the new ones are dismissed, the old ones can come back.
+        foreach (var b in again.Saved)
+            await In<ChannelOrderService, ChannelOrderBatch>(s => s.SetDismissedAsync(b.Id, true));
+        Assert.Equal(PayoutStatus.Pending, (await In<ChannelOrderService, ChannelOrderBatch>(s => s.SetDismissedAsync(first[0].Id, false))).Status);
+    }
+
+    [Fact]
     public async Task A_returns_report_records_each_row_once_and_leaves_damaged_goods_off_the_shelf()
     {
         var amazon = await Channel(ChannelKind.Amazon, "Amazon US");

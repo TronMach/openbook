@@ -609,7 +609,15 @@ public sealed class ChannelOrderService(
         if (dismissed)
             batch.Dismiss();
         else
+        {
+            // A file imported again brings dismissed orders back in a new batch: restoring this one would count them twice.
+            var orders = batch.Lines.Select(l => l.OrderId).ToHashSet(StringComparer.Ordinal);
+            if ((await store.ListBatchesAsync(channel.Id, ct)).Where(b => b.Id != batch.Id && b.Status != PayoutStatus.Dismissed)
+                .SelectMany(b => b.Lines).FirstOrDefault(l => orders.Contains(l.OrderId)) is { } again)
+                throw new DomainException("channel.orders_imported_again", $"Order {again.OrderId} was brought in again since these were dismissed. Dismiss that batch first.");
             batch.Restore();
+        }
+
         store.Add(Audit(AuditAction.Updated, batch, channel, before));
         await store.SaveChangesAsync(ct);
         return batch;
