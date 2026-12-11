@@ -6,7 +6,7 @@ Everything here starts from **Sales** in the menu.
 
 ## Customers
 
-**Sales → Customers → New customer** (or press `n` then `c`).
+**Sales → Customer** under **Create** (or **Sales → Customers → New customer**, or press `n` then `c`).
 
 - **Display name** is how the customer appears everywhere. It has to be unique.
 - **Company, email, phone, billing and shipping address** print on invoices and statements. The email is where invoices are sent. Each invoice, estimate, credit memo and sales receipt keeps the billing and shipping address it was made with, so reprinting one, or the customer opening its link later, shows where it was sent even after they move; documents made before November 2026 show today's address.
@@ -168,8 +168,8 @@ Afterwards each invoice links to its page; **Print them** opens **Sales → Prin
 
 When a customer pays an invoice, record it with **Receive payment**: on the invoice page, or **Sales → Receive payment** (`n` then `p`).
 
-1. Choose the **customer**. Their open invoices are listed.
-2. Enter the **amount received**. It's applied to the oldest invoices first, taking any early payment discount they qualify for. Change the amounts against each invoice if the customer said otherwise, or use **Pay in full** on a row.
+1. Choose the **customer**. Their open invoices are listed, and named under **Amount received**.
+2. Enter the **amount received**. It's applied to the oldest invoices first, taking any early payment discount they qualify for, and the line under the amount says what it pays ("Pays invoice 1001 in full.") and any credit left over. Change the amounts against each invoice if the customer said otherwise, or use **Pay in full** on a row.
 3. Set the **payment date**, the **reference / check no.** and, if you like, the **payment method** (cash, check, card, bank transfer or other).
 4. Choose where it goes in **Deposit to**:
    - **Undeposited Funds** (the default when your chart has it) if you'll take several payments to the bank together. They wait there until you make a deposit, below.

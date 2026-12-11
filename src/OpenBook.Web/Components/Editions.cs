@@ -87,7 +87,7 @@ public static class Editions
         Edition.ECommerce => ["Sales and customers", "Inventory", "Taxes"],
         Edition.Nonprofit => ["Nonprofit", "Financial statements"],
         Edition.Trucking => ["Trucking", "Financial statements"],
-        Edition.Wholesale => ["Inventory", "Sales and customers", "Expenses and vendors"],
+        Edition.Wholesale => ["Inventory", "Sales and customers", "Sales", "Expenses and vendors"],
         _ => [],
     };
 

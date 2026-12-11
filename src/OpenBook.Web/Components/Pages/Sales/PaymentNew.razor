@@ -101,7 +101,15 @@
                 <div class="field">
                     <label for="amount">Amount received</label>
                     <input id="amount" type="number" step="0.01" min="0" value="@AmountText" @onchange="AutoApply" disabled="@(_customerId is null)" />
-                    <span class="hint">Applied to the oldest invoices first, taking any early payment discount. Anything left over becomes a credit.</span>
+                    @if (WhatItPays() is { } pays)
+                    {
+                        @* Said beside the amount, where people look, rather than only in the table further down (usability pilot). *@
+                        <span class="hint applied-summary" role="status">@pays</span>
+                    }
+                    else
+                    {
+                        <span class="hint">Applied to the oldest invoices first, taking any early payment discount. Anything left over becomes a credit.</span>
+                    }
                 </div>
             </div>
             <div class="row">
@@ -192,7 +200,7 @@
 
             <ClosedPeriodPassword Visible="_needsClosingPassword" @bind-Value="_closingPassword" />
 
-            <div class="actions">
+            <div class="actions sticky-save">
                 <button type="button" @onclick="SaveAsync" disabled="@(!CanSave || _busy)">Save payment</button>
                 <a href="/sales">Cancel</a>
             </div>
@@ -290,6 +298,33 @@
     private decimal Received => _amount ?? TotalApplied;
 
     private decimal Unapplied => Received - TotalApplied;
+
+    /// <summary>
+    /// One line beside the amount: the customer's open invoices until an amount is typed, then what the payment pays
+    /// ("Pays invoice 1001 in full."), and any credit left over. Null before a customer is chosen.
+    /// </summary>
+    private string? WhatItPays()
+    {
+        if (_customerId is null || _rows.Count == 0)
+            return null;
+        string Name(RowModel r) => r.Invoice.Number;
+        if (Received <= 0m && TotalDiscount <= 0m)
+        {
+            var open = _rows.Take(3).Select(r => L["invoice {0} ({1})", Name(r), Labels.Amount(r.Invoice.Balance)].Value).ToList();
+            var more = _rows.Count > 3 ? L[" and {0} more", _rows.Count - 3].Value : "";
+            return L["Open: {0}{1}. Type the amount and it's applied to the oldest first.", string.Join(", ", open), more];
+        }
+
+        var paid = _rows.Where(r => (r.Amount ?? 0m) + (r.Discount ?? 0m) > 0m)
+            .Select(r => (r.Amount ?? 0m) + (r.Discount ?? 0m) >= r.Invoice.Balance
+                ? L["invoice {0} in full", Name(r)].Value
+                : L["{0} of invoice {1}", Labels.Amount((r.Amount ?? 0m) + (r.Discount ?? 0m)), Name(r)].Value)
+            .ToList();
+        var text = paid.Count == 0 ? L["This doesn't pay any invoice yet."].Value : L["Pays {0}.", string.Join(", ", paid)].Value;
+        if (Unapplied > 0m)
+            text += " " + L["{0} is left over and becomes a credit for the customer.", Labels.Amount(Unapplied)].Value;
+        return text;
+    }
     private bool Invalid => _rows.Any(r => (r.Amount ?? 0m) < 0m || (r.Discount ?? 0m) < 0m || (r.Amount ?? 0m) + (r.Discount ?? 0m) > r.Invoice.Balance);
     private bool CanSave => (Received > 0m || TotalDiscount > 0m) && Unapplied >= 0m && !Invalid && _depositAccountId != Guid.Empty;
     private string AmountText => _amount is { } a ? a.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : string.Empty;

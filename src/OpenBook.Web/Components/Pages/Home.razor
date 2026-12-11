@@ -3,6 +3,8 @@
 @inject ICompanyStore Companies
 @inject ViewModeService Views
 @inject HomeWorkflowService Workflow
+@inject ISalesStore Sales
+@inject IPurchasesStore Purchases
 
 <PageTitle>@(_company?.Name ?? "OpenBook")</PageTitle>
 
@@ -16,6 +18,22 @@
 else if (_company is not null)
 {
     <h1>@_company.Name</h1>
+
+    @if (_owedToYou is not null || _youOwe is not null)
+    {
+        @* The two figures people asked for first in the usability pilot ("Customers owe you" on the home page). The simple
+           view's workflow shows them in its steps. Whole-business totals, so only for those who may see the dashboard. *@
+        <div class="summary-bar home-figures">
+            @if (_owedToYou is { } owed)
+            {
+                <div><span class="label">@L["Customers owe you"]</span><a class="value" href="/reports/ar-aging">@Labels.Amount(owed)</a></div>
+            }
+            @if (_youOwe is { } owe)
+            {
+                <div><span class="label">@L["You owe vendors"]</span><a class="value" href="/purchases/pay-bills">@Labels.Amount(owe)</a></div>
+            }
+        </div>
+    }
 
     @if (Editions.Shortcuts(_company.Edition) is { Count: > 0 } shortcuts)
     {
@@ -83,6 +101,10 @@ else if (_company is not null)
     // Set in the simple view only, which shows the workflow instead of the shortcuts.
     private WorkflowFigures? _figures;
 
+    // The full view's two totals: on unpaid invoices, and on bills that can be paid (null when not shown).
+    private decimal? _owedToYou;
+    private decimal? _youOwe;
+
     protected override async Task OnInitializedAsync()
     {
         _company = await Companies.GetCompanyAsync(HttpContext.RequestAborted);
@@ -92,5 +114,12 @@ else if (_company is not null)
         _keyboardCard = view.ShortcutsCard;
         if (view.Mode == OpenBook.Domain.Companies.ViewMode.Simple)
             _figures = await Workflow.FiguresAsync(CompanyTime.Today, HttpContext.RequestAborted);
+        else if (HttpContext.User.CanReach("/dashboard"))
+        {
+            if (HttpContext.User.CanReach("/reports/ar-aging"))
+                _owedToYou = (await Sales.ListOpenInvoicesAsync(null, HttpContext.RequestAborted)).Sum(i => i.Balance);
+            if (HttpContext.User.CanReach("/purchases/pay-bills"))
+                _youOwe = (await Purchases.ListOpenBillsAsync(null, HttpContext.RequestAborted)).Where(b => b.CanBePaid).Sum(b => b.Balance);
+        }
     }
 }

@@ -122,7 +122,7 @@
                 <textarea id="memo" rows="2" @bind="_memo" maxlength="1000"></textarea>
             </div>
 
-            <div class="actions">
+            <div class="actions sticky-save">
                 <button type="button" @onclick="SaveAsync" disabled="@(_vendorId is null || _busy || string.IsNullOrWhiteSpace(_number))">Save purchase order</button>
                 <span class="muted">Orders post nothing. Receive goods and enter the vendor's bill from the order.</span>
             </div>

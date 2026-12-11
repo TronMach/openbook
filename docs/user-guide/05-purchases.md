@@ -17,7 +17,7 @@ Use one or the other for the same purchase, never both, or it will be counted tw
 
 **Vendor Center** on the vendor list shows the list and one vendor side by side, with every bill, payment, expense, credit and purchase order they have; see [The simple view](28-simple-view.md#customer-vendor-and-item-centers).
 
-**Purchases → Vendors → New vendor** (or `n` then `v`):
+**Purchases → Vendor** under **Create** (or **Purchases → Vendors → New vendor**, or `n` then `v`):
 
 - **Display name** (unique), **company**, **email**, **phone** and **address**.
 - **Your account number with them** is used as the memo on bill payments, so it prints on the check.

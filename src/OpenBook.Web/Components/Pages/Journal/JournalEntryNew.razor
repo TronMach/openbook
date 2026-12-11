@@ -73,7 +73,7 @@
                     <span class="hint">Entry #@_changing voids with this reason, and the changed entry posts with the next number. Both stay in the journal.</span>
                 </div>
             }
-            <div class="actions">
+            <div class="actions sticky-save">
                 <button type="button" @onclick="PostAsync" disabled="@(!CanPost || _busy || (Change is not null && string.IsNullOrWhiteSpace(_reason)))">@(Change is null ? "Post entry" : "Save change")</button>
                 @if (Change is null)
                 {
