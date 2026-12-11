@@ -83,7 +83,9 @@ public sealed class DiscountLimits(CustomerAccess access, PricingService pricing
             var combined = Round((1m - (1m - own) * (1m - discount)) * 100m);
             if (combined <= limit)
                 continue;
-            var text = $"Line {line.LineNumber} ({TextCleaning.Cut(line.Description ?? items[line.ItemId.Value].Name, 60)}) at {Money(line.Rate)} is {Percent(Round(own * 100m))} below {(customer is null ? "the" : $"{customer.DisplayName}'s")} price of {Money(price)}";
+            // The quantity is part of the text, so an approval (kept only for the same text) doesn't outlive a change of quantity.
+            var quantity = line.Quantity.ToString("#,##0.####", CultureInfo.CurrentCulture) + (line.UnitName is { } unit ? " " + unit : "");
+            var text = $"Line {line.LineNumber} ({TextCleaning.Cut(line.Description ?? items[line.ItemId.Value].Name, 60)}): {quantity} at {Money(line.Rate)} is {Percent(Round(own * 100m))} below {(customer is null ? "the" : $"{customer.DisplayName}'s")} price of {Money(price)}";
             reasons.Add(discount > 0m ? $"{text}, {Percent(combined)} with the discount lines" : text);
         }
 

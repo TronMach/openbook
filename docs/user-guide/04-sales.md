@@ -232,7 +232,7 @@ To correct a sales receipt, use **Change** at the top of its page: the customer 
 
 ## Approving discounts
 
-A salesperson's permission set can have a **discount limit** ([chapter 8](08-users-and-backups.md#permission-sets)): how far below the customer's own price they may sell without asking. A quote (estimate) or sales order they save past it shows **Waiting for approval** beside its status, on its page and in the lists, with the lines past the limit: "Line 1 (Widgets) at 80.00 is 20% below Acme's price of 100.00". Until it's approved it can't be printed for the customer, emailed, texted, queued for printing, offered in the customer portal or invoiced, and a **View** link sent before shows "This link doesn't work any more".
+A salesperson's permission set can have a **discount limit** ([chapter 8](08-users-and-backups.md#permission-sets)): how far below the customer's own price they may sell without asking. A quote (estimate) or sales order they save past it shows **Waiting for approval** beside its status, on its page and in the lists, with the lines past the limit: "Line 1 (Widgets): 2 at 80.00 is 20% below Acme's price of 100.00". Until it's approved it can't be printed for the customer, emailed, texted, queued for printing, offered in the customer portal or invoiced, and a **View** link sent before shows "This link doesn't work any more".
 
 **Sales → Discount approvals** lists everything waiting, oldest first, and the home page's to-do list counts it. It needs **Accountant** level in sales (or the accountant or admin role) and no discount limit of your own. Open the quote or order, or decide on the approvals page:
 
