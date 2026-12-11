@@ -54,6 +54,7 @@
   "OpenBook.Integration.Tests.CsvTests": 0,
   "OpenBook.Integration.Tests.CustomFieldTests": 2,
   "OpenBook.Integration.Tests.CustomerScopeTests": 60,
+  "OpenBook.Integration.Tests.CustomerTermsTests": 1,
   "OpenBook.Integration.Tests.DatabaseInvariantTests": 0,
   "OpenBook.Integration.Tests.DesktopHostTests": 0,
   "OpenBook.Integration.Tests.DiagnosticsTests": 1,
@@ -204,5 +205,6 @@
   "OpenBook.Integration.Tests.UseTaxAndWithholdingTests": 2,
   "OpenBook.Integration.Tests.VendorCreditChangeTests": 0,
   "OpenBook.Integration.Tests.WeekGridPageTests": 98,
+  "OpenBook.Integration.Tests.WholesaleSetupTests": 0,
   "OpenBook.Integration.Tests.WindowsServerTests": 106
 }
