@@ -113,7 +113,7 @@ On the lines of invoices, sales receipts, estimates, orders, credit memos, bills
 | `Ctrl` + `D` | Copy the line under it |
 | `Ctrl` + `E` | Change the line's product or service in a panel (invoices, receipts, estimates, orders and credit memos) |
 
-A blank line always waits at the end of those lines and isn't saved.
+A blank line always waits at the end of those lines and isn't saved. `Tab` from a line's last box goes on to the next line (the × that removes a line is for the mouse; `Ctrl` + `Delete` does it from the keyboard). Clicking into a quantity, rate or amount selects what's there, so what you type replaces it.
 
 Single-key shortcuts are ignored while you're typing in a field, so they never get in the way of data entry.
 
