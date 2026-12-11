@@ -421,7 +421,10 @@ public sealed class ChannelOrderService(
 
         var mapping = (await SkusAsync(channel.Id, ct)).ToDictionary(s => s.Sku, StringComparer.OrdinalIgnoreCase);
         var returned = await ReturnedAsync(batch.Id, ct);
-        var wanted = lines.Where(l => l.Quantity != 0m).ToList();
+        if (lines.Any(l => l.Quantity < 0m))
+            throw new DomainException("channel.return_too_many", "Enter how many came back: a quantity can't be below zero.");
+        // A line named twice (the API takes a list) is checked once, for the two together.
+        var wanted = lines.Where(l => l.Quantity != 0m).GroupBy(l => l.OrderLine).Select(g => (OrderLine: g.Key, Quantity: g.Sum(l => l.Quantity))).ToList();
         var byItem = new List<(Guid ItemId, decimal Quantity)>();
         foreach (var (orderLine, quantity) in wanted)
         {

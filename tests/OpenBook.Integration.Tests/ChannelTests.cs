@@ -580,6 +580,9 @@ public sealed class ChannelTests : IAsyncLifetime
         // It still counts as back: only one more can be returned.
         Assert.Equal("channel.return_too_many", (await Assert.ThrowsAsync<DomainException>(() =>
             In<ChannelOrderService, ChannelReturn>(s => s.ReturnAsync(batch.Id, new DateOnly(2026, 3, 9), [(line, 2m)])))).Code);
+        // Nor by naming the line twice.
+        Assert.Equal("channel.return_too_many", (await Assert.ThrowsAsync<DomainException>(() =>
+            In<ChannelOrderService, ChannelReturn>(s => s.ReturnAsync(batch.Id, new DateOnly(2026, 3, 9), [(line, 1m), (line, 1m)])))).Code);
     }
 
     [Fact]

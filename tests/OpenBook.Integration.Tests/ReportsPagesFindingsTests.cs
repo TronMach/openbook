@@ -63,6 +63,12 @@ public sealed class ReportsPagesFindingsTests : IAsyncLifetime
         var saved = await In<SavedReportService, SavedReport>(s => s.SaveAsync("Sheet", "balance-sheet", $"asOf={today:yyyy-MM-dd}&basis=Accrual"));
 
         Assert.DoesNotContain("asOf", saved.Query, StringComparison.Ordinal);
+
+        // The API may send the query with its "?" or another case.
+        var api = await In<SavedReportService, SavedReport>(s => s.SaveAsync("Sheet 2", "balance-sheet", $"?asOf={today:yyyy-MM-dd}&basis=Accrual"));
+        Assert.Equal("basis=Accrual", api.Query);
+        var lower = await In<SavedReportService, SavedReport>(s => s.SaveAsync("Sheet 3", "balance-sheet", $"basis=Accrual&asof={today:yyyy-MM-dd}"));
+        Assert.Equal("basis=Accrual", lower.Query);
     }
 
     [Fact]
