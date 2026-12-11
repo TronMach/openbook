@@ -58,7 +58,11 @@ Measured on `TrustedProxyTests` + `ListPagingTests` (6 tests, one batch, nothing
 
 It is **not** the largest single gain, as this plan expected. Migrating was about a quarter of a web test's setup; the rest is building the host and setting the company up over HTTP in `SetUpAsync`, which every web test still does for itself. That makes T3 (one app per read-only class) the bigger prize, and a template that already holds a company worth thinking about — though tests post `/setup` themselves today, so that would change what they assert, not just what they wait for.
 
-**T3.** Where a class's tests only read, as most `PageSmokeTests` sweeps do, share one app per class instead of one per test.
+**T3 (started 2026-12-10, `PageSmokeTests` done).** Where a class's tests only read, share one app per class instead of one per test. `EmptyCompanyApp` is that fixture: one host, one empty company and one signed-in browser, taken by `PageSmokeTests` through `IClassFixture`. Every test in that class either reads, or posts a form or API request the app refuses (an id that doesn't exist, an empty body, a handler that isn't there), so none leaves anything behind for the next; xUnit runs a class's tests one at a time, so the client is never used from two threads.
+
+Measured on the merged master, one batch, nothing else running: **`PageSmokeTests` 143.2 → 15.9 test-seconds**, and the ten tests' wall time with `WholesaleReportsTests` alongside went 2 m 23 s → 49 s. Nine times less, and far more than T2 gave, which fits where the time actually goes: the host and `/setup`, not migrating.
+
+Still to do inside T3: `OpenPageAccessTests` (164 s) and `RecordPageAccessTests` (93 s) are the next candidates, but neither can take `EmptyCompanyApp` as it stands — both seed their own records (users, a vendor, a customer, accounts, a petty cash box) in setup, so each needs its own fixture, and each test has to be read first to be sure it doesn't change what the others rely on. `CustomerScopeTests` is T11 and waits on the same thing.
 
 ## Stage 1 — stop running the same work twice in CI
 
