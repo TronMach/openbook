@@ -746,6 +746,25 @@ public sealed class FormFlowTests(BrowserApp app)
     }
 
     [BrowserFact]
+    public async Task Tab_from_an_open_picker_goes_on_to_the_next_field()
+    {
+        // UI pass 2026-12-11: Chrome made the scrolling list a Tab stop, so Tab went into the list, which closed and
+        // dropped the focus on the page. It only does that once the list is long enough to scroll.
+        var tag = Tag();
+        for (var i = 0; i < 15; i++)
+            await app.InScope(sp => sp.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails($"Tabbing {i:00} {tag}")));
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync("/sales/invoices/new");
+        var customer = p.Locator("#customer");
+        await OpenPickerAsync(p, customer);
+        await p.Keyboard.PressAsync("Tab");
+        await Assertions.Expect(p.Locator("#number")).ToBeFocusedAsync(new() { Timeout = Slow });
+        await Assertions.Expect(customer).ToHaveAttributeAsync("aria-expanded", "false", new() { Timeout = Slow });
+        await page.AssertCleanAsync();
+    }
+
+    [BrowserFact]
     public async Task An_items_fields_show_on_the_line_when_its_picked_and_typed_values_are_saved()
     {
         // L20 E4: item fields marked for invoices show as soon as the item is picked, under the description or in a
