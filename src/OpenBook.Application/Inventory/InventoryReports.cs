@@ -45,10 +45,13 @@ public sealed class InventoryReports(
 
             foreach (var layer in Fifo.Layers(movements.Where(m => m.ItemId == s.Item.Id)).Where(l => l.RemainingQuantity != 0m))
             {
-                var receipt = movements.Single(m => m.Id == layer.LayerId);
+                // A sale entered late can take from stock received after it, so as of a day between the two the receipt isn't here yet.
+                var receipt = movements.SingleOrDefault(m => m.Id == layer.LayerId);
                 rows.Add(new ReportTableRow(
                 [
-                    new ReportCell($"Received {layer.Date:MMM d, yyyy}", new ReportLink(receipt.SourceType, receipt.SourceId)),
+                    receipt is null
+                        ? new ReportCell("Sold before it was received")
+                        : new ReportCell($"Received {layer.Date:MMM d, yyyy}", new ReportLink(receipt.SourceType, receipt.SourceId)),
                     new ReportCell(layer.RemainingQuantity),
                     new ReportCell(decimal.Round(layer.RemainingCost / layer.RemainingQuantity, 4)),
                     layer.RemainingCost,
