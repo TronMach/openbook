@@ -9,7 +9,7 @@ namespace OpenBook.Application.Companies;
 /// Users and their roles, managed by admins. There's always at least one active admin, and nobody can
 /// deactivate or demote themselves (so an admin can't lock everyone out by accident).
 /// </summary>
-public sealed class UserService(ICompanyStore store, IPasswordHasher hasher, IClock clock, ICurrentUser currentUser)
+public sealed class UserService(ICompanyStore store, IPasswordHasher hasher, IClock clock, ICurrentUser currentUser, SecurityNotices? notices = null)
 {
     private const string EntityType = "user";
 
@@ -109,6 +109,7 @@ public sealed class UserService(ICompanyStore store, IPasswordHasher hasher, ICl
         store.Add(AuditRecord.Create(clock.UtcNow, currentUser.Actor, AuditAction.Updated, EntityType, user.Id, null,
             JsonSerializer.Serialize(new { Changed = "password", Via = "admin", PasskeysRemoved = passkeys.Count })));
         await store.SaveChangesAsync(ct);
+        await Notify(user, SecurityChange.PasswordReset, ct);
         return user;
     }
 
@@ -127,6 +128,7 @@ public sealed class UserService(ICompanyStore store, IPasswordHasher hasher, ICl
         store.Add(AuditRecord.Create(clock.UtcNow, currentUser.Actor, AuditAction.Updated, EntityType, user.Id, null,
             JsonSerializer.Serialize(new { Changed = "two-factor sign-in turned off", Via = "admin" })));
         await store.SaveChangesAsync(ct);
+        await Notify(user, SecurityChange.TwoFactorOff, ct);
         return user;
     }
 
@@ -199,4 +201,6 @@ public sealed class UserService(ICompanyStore store, IPasswordHasher hasher, ICl
         AuditRecord.Create(clock.UtcNow, currentUser.Actor, action, EntityType, u.Id, before, Snapshot(u));
 
     internal static string Snapshot(User u) => JsonSerializer.Serialize(new { u.Username, Role = u.Role.ToString(), u.PermissionSetId, u.IsActive, u.Email, u.AccessEndsOn });
+
+    private Task Notify(User user, SecurityChange change, CancellationToken ct) => notices?.SendAsync(user, change, ct) ?? Task.CompletedTask;
 }

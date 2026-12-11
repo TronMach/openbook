@@ -192,4 +192,38 @@ public sealed class TwoFactorTests : IAsyncLifetime
         var self = await Assert.ThrowsAsync<DomainException>(() => Run(sp => sp.GetRequiredService<UserService>().ResetTwoFactorAsync(_db.Owner!.Id)));
         Assert.Equal("user.self", self.Code);
     }
+
+    [Fact]
+    public async Task People_hear_by_email_when_their_password_or_two_factor_changes()
+    {
+        var pat = await AddUser("pat");
+        await Run(sp => sp.GetRequiredService<UserService>().SetDetailsAsync(pat.Id, "pat@studio.test", null));
+
+        // No email set up: the change goes through, and nothing is sent.
+        await Run(sp => sp.GetRequiredService<AuthService>().ChangePasswordAsync(pat.Id, Password, "another long password"));
+        Assert.Empty(_db.Mail.Sent);
+        await Run(sp => sp.GetRequiredService<AuthService>().ChangePasswordAsync(pat.Id, "another long password", Password));
+
+        await Run(sp => sp.GetRequiredService<OpenBook.Application.Forms.EmailService>().SaveSettingsAsync(new OpenBook.Application.Forms.EmailSettingsCommand(
+            EmailDelivery.Smtp, "smtp.test", 587, SmtpSecurity.Auto, "books", "s3cret-pass", false, "books@studio.test", "Studio", null)));
+        await Run(sp => sp.GetRequiredService<AuthService>().ChangePasswordAsync(pat.Id, Password, "another long password"));
+        var sent = Assert.Single(_db.Mail.Sent).Message;
+        Assert.Equal(("pat@studio.test", "Your OpenBook password was changed"), (sent.To, sent.Subject));
+        Assert.DoesNotContain("http", sent.Body);
+
+        _db.Mail.Sent.Clear();
+        await TurnOn((await Run(sp => sp.GetRequiredService<UserService>().GetAsync(pat.Id)))!);
+        Assert.Equal("Two-factor sign-in is on for your OpenBook account", Assert.Single(_db.Mail.Sent).Message.Subject);
+
+        // An administrator turning it off for them, and a reset, are told too.
+        await Run(sp => sp.GetRequiredService<UserService>().ResetTwoFactorAsync(pat.Id));
+        await Run(sp => sp.GetRequiredService<UserService>().ResetPasswordAsync(pat.Id, "a third long password"));
+        Assert.Equal(["Two-factor sign-in is on for your OpenBook account", "Two-factor sign-in is off for your OpenBook account", "Your OpenBook password was reset"],
+            _db.Mail.Sent.Select(m => m.Message.Subject));
+
+        // A mail server that's down doesn't stop the change.
+        _db.Mail.Failure = "unreachable";
+        await Run(sp => sp.GetRequiredService<UserService>().ResetPasswordAsync(pat.Id, "a fourth long password"));
+        Assert.Equal(SignInStatus.Succeeded, (await SignIn("pat", "a fourth long password")).Status);
+    }
 }

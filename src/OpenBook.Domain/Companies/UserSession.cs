@@ -3,12 +3,19 @@ namespace OpenBook.Domain.Companies;
 /// <summary>
 /// One signed-in browser. The sign-in cookie names its session, so a single session can be signed out from another
 /// one. A session counts while it isn't ended, carries the user's current security stamp (changing the password or
-/// "sign out all other sessions" leaves the others behind) and was used within <see cref="IdleLimit"/>.
+/// "sign out all other sessions" leaves the others behind), was used within <see cref="IdleLimit"/> and began less than
+/// <see cref="AbsoluteLimit"/> ago.
 /// </summary>
 public sealed class UserSession
 {
     /// <summary>How long a session lasts unused; the cookie's sliding expiry is the same.</summary>
     public static readonly TimeSpan IdleLimit = TimeSpan.FromHours(8);
+
+    /// <summary>
+    /// How long a session lasts however much it's used (ASVS 3.3.2): a tab kept busy still signs in again after this.
+    /// Renewing the cookie (a new stamp after a password change on this browser) keeps the session's start.
+    /// </summary>
+    public static readonly TimeSpan AbsoluteLimit = TimeSpan.FromHours(12);
 
     /// <summary>Last use is recorded at most this often, so ordinary requests don't write.</summary>
     public static readonly TimeSpan TouchInterval = TimeSpan.FromMinutes(5);
@@ -46,7 +53,7 @@ public sealed class UserSession
     public bool IsCurrent(User user, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return EndedAt is null && UserId == user.Id && SecurityStamp == user.SecurityStamp && now - LastSeenAt < IdleLimit;
+        return EndedAt is null && UserId == user.Id && SecurityStamp == user.SecurityStamp && now - LastSeenAt < IdleLimit && now - CreatedAt < AbsoluteLimit;
     }
 
     /// <returns>True when the last use was recorded (and needs saving).</returns>

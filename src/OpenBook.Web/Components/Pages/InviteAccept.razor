@@ -100,7 +100,7 @@
         public string Username { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Choose a password.")]
-        [StringLength(User.MaxPasswordLength, MinimumLength = User.MinPasswordLength, ErrorMessage = "Passwords need 8 to 128 characters.")]
+        [StringLength(User.MaxPasswordLength, MinimumLength = User.MinPasswordLength, ErrorMessage = "Passwords need 12 to 128 characters.")]
         public string Password { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Repeat the password.")]
