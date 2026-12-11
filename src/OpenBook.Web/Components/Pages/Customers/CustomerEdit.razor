@@ -540,8 +540,9 @@
                 BillingAddress = _customer.BillingAddress,
                 ShippingAddress = _customer.ShippingAddress,
                 PaymentTermsDays = _customer.PaymentTermsDays,
-                EarlyPaymentDiscountPercent = _customer.EarlyPaymentDiscountPercent,
-                EarlyPaymentDiscountDays = _customer.EarlyPaymentDiscountDays,
+                // No discount shows as empty boxes, as on a new customer, not "0 % if paid within 0 days".
+                EarlyPaymentDiscountPercent = _customer.EarlyPaymentDiscountPercent == 0m ? null : _customer.EarlyPaymentDiscountPercent,
+                EarlyPaymentDiscountDays = _customer.EarlyPaymentDiscountPercent == 0m ? null : _customer.EarlyPaymentDiscountDays,
                 Notes = _customer.Notes,
                 TaxCodeId = _customer.TaxCodeId,
                 ExemptionCertificate = _customer.ExemptionCertificate,

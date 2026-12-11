@@ -3,7 +3,14 @@
 @* Any report table: heading, rows with drill-down links, note. Exports render the same table. *@
 
 <div class="report-heading">
-    <h1>@Table.Title</h1>
+    @if (UnderPageTitle)
+    {
+        <h2>@Table.Title</h2>
+    }
+    else
+    {
+        <h1>@Table.Title</h1>
+    }
     @foreach (var subtitle in Table.Subtitles)
     {
         <p>@subtitle</p>
@@ -67,6 +74,10 @@
 @code {
     [Parameter, EditorRequired]
     public ReportTable Table { get; set; } = null!;
+
+    // On a page that has its own h1 (the custom report, the cash-flow forecast) the table's title is a heading under it.
+    [Parameter]
+    public bool UnderPageTitle { get; set; }
 
     private static string? RowClass(ReportRowStyle style) => style switch
     {

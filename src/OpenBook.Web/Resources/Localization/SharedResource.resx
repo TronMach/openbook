@@ -2348,6 +2348,9 @@
   <data name="Find a customer…" xml:space="preserve">
     <value>Find a customer…</value>
   </data>
+  <data name="Find a report" xml:space="preserve">
+    <value>Find a report</value>
+  </data>
   <data name="Find a setting" xml:space="preserve">
     <value>Find a setting</value>
   </data>
@@ -2449,6 +2452,9 @@
   </data>
   <data name="For documents dated from then. Earlier ones keep the rate before it." xml:space="preserve">
     <value>For documents dated from then. Earlier ones keep the rate before it.</value>
+  </data>
+  <data name="For example: aging, sales by customer, 1099" xml:space="preserve">
+    <value>For example: aging, sales by customer, 1099</value>
   </data>
   <data name="For lines without a truck; a truck's own class comes first." xml:space="preserve">
     <value>For lines without a truck; a truck's own class comes first.</value>
@@ -3715,6 +3721,9 @@
   </data>
   <data name="No receipts in this period." xml:space="preserve">
     <value>No receipts in this period.</value>
+  </data>
+  <data name="No report matches that. Try another word, or build a custom report." xml:space="preserve">
+    <value>No report matches that. Try another word, or build a custom report.</value>
   </data>
   <data name="No requests for {0} yet." xml:space="preserve">
     <value>No requests for {0} yet.</value>
