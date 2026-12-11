@@ -25,7 +25,7 @@
         {
             <form method="post" @formname="undo" @onsubmit="UndoAsync" class="inline-form"><FormAccess>
                 <AntiforgeryToken />
-                <button type="submit" class="secondary" onclick="return confirm('Reopen this reconciliation for changes? Its ticks are kept; you finish it again afterwards.')">Undo reconciliation</button>
+                <button type="submit" class="secondary" data-confirm="Reopen this reconciliation for changes? Its ticks are kept; you finish it again afterwards.">Undo reconciliation</button>
             </FormAccess>
             </form>
         }
