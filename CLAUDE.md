@@ -96,4 +96,5 @@ Rules go in the area file; how they came about (milestone narrative, measurement
 - `entry-and-pricing-plan.md`: the L20 plan (2026-11-30), built 2026-11-30 to 12-01: shortcuts page, line grids, custom fields on entry, item pop-up, saved drafts, paged lists, price lists..
 - `check-scanning-plan.md`: the L21 plan (2026-12-03), built by 2026-12-06: reading checks from customers into payments and deposits..
 - `sales-access-plan.md`: the L22 plan (2026-12-03), built by 2026-12-06: salespeople limited to their own customers, their prices, no cost, a discount limit with approval..
+- `test-speed-plan.md`: the plan for faster suites (2026-12-10): where the time goes (323 web tests, ~70% of it), which tests catch real bugs, and the steps T1–T11.
 - `api-stability.md`: what API, webhook, CLI and add-in users can rely on, how breaking changes are announced, and the add-in API version (`PluginApi.Version`/`Oldest`; raise `Version` when the add-in contract grows). Update its change log with any such change.

@@ -1,11 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components.Endpoints;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace OpenBook.Integration.Tests;
@@ -14,33 +12,13 @@ namespace OpenBook.Integration.Tests;
 /// Every page without a route parameter opens in a company with nothing in it: the "nothing yet" branches are the ones
 /// a books-full test company never takes (a page that stops early inside an open element fails to render), and every
 /// record page, API call and form post answers an id that doesn't exist without an error.
+/// <para>
+/// All of it reads, or posts what the app refuses, so the whole class shares one app, one empty company and one
+/// signed-in browser (<see cref="EmptyCompanyApp"/>, T3) instead of building that for each of its ten tests.
+/// </para>
 /// </summary>
-public sealed partial class PageSmokeTests : IAsyncLifetime
+public sealed partial class PageSmokeTests(EmptyCompanyApp app) : IClassFixture<EmptyCompanyApp>
 {
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"openbook-pages-{Guid.NewGuid():N}");
-    private WebTestDatabase _database = null!;
-    private WebApplicationFactory<Program> _app = null!;
-
-    public async Task InitializeAsync()
-    {
-        Directory.CreateDirectory(_folder);
-        _database = new WebTestDatabase(_folder, "pages.db");
-        await _database.CreateAsync();
-        _app = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
-        {
-            _database.Apply(b);
-            b.UseSetting("OpenBook:DataProtectionKeys", Path.Combine(_folder, "keys"));
-        });
-    }
-
-    public async Task DisposeAsync()
-    {
-        await _app.DisposeAsync();
-        SqliteConnection.ClearAllPools();
-        await _database.DropAsync();
-        TestFolder.Delete(_folder);
-    }
-
     [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]
     internal static partial Regex Token();
 
@@ -74,7 +52,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task Every_page_opens_in_an_empty_company()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         var pages = Pages()
             .Where(e => e.RoutePattern.Parameters.Count == 0)
             .Select(e => "/" + e.RoutePattern.RawText!.TrimStart('/'))
@@ -87,7 +65,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task Every_record_page_answers_for_a_record_that_does_not_exist()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         var pages = Pages()
             .Where(e => e.RoutePattern.Parameters.Count > 0)
             .Select(Fill)
@@ -99,7 +77,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task A_page_that_does_not_exist_answers_at_once_every_time()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         // SetUpAsync has drawn the first one, which costs about 2.5 s once; a page that never answers still fails here.
         foreach (var path in new[] { "/no/such/page", "/no/such/page", "/api/customers/01a00000-0000-7000-8000-000000000001", "/no/such/page" })
         {
@@ -121,7 +99,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task An_address_with_a_value_that_wont_read_answers_not_found()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         foreach (var path in new[] { "/reports/ar-aging?asOf=banana", "/customers?showInactive=x", "/login?restored=x", "/checks?all=maybe" })
             Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync(path)).StatusCode);
     }
@@ -129,7 +107,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task Dates_and_years_at_the_ends_of_the_calendar_get_a_page_or_a_refusal()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         var pages = new[]
         {
             "/reports/profit-and-loss?preset=Custom&from=0001-01-01&to=9999-12-31",
@@ -148,7 +126,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task A_link_that_cant_be_answered_goes_back_to_a_page()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         Assert.Equal(HttpStatusCode.Redirect, (await browser.GetAsync("/settings/email-templates/reminder")).StatusCode);
         var statement = await browser.GetAsync("/nonprofit/statements/2031");
         Assert.Equal(HttpStatusCode.Redirect, statement.StatusCode);
@@ -158,7 +136,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task A_post_to_a_form_the_page_no_longer_draws_goes_back_to_the_page()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         var token = WebUtility.HtmlDecode(Token().Match(await browser.GetStringAsync("/settings/company")).Groups[1].Value);
         var response = await browser.PostAsync("/settings/company", new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -175,7 +153,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
         // Minimal APIs check the token only when a form is bound: a post that takes nothing from its form takes IFormCollection all the same.
         string[] checkedByHand = ["logout", "account/sessions/{id:guid}/end"];
         string[] anonymous = ["hooks/stripe", "hooks/paypal", "hooks/square", "portal/{token}/invoices/{id:guid}/pay"];
-        var open = _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        var open = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => !e.RoutePattern.RawText!.TrimStart('/').StartsWith("api/", StringComparison.Ordinal)
                         && e.Metadata.GetMetadata<ComponentTypeMetadata>() is null
                         && e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("POST") == true
@@ -187,11 +165,89 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
         Assert.Empty(open);
     }
 
+    /// <summary>
+    /// Sign-in is asked for endpoint by endpoint (pages through <c>_Imports.razor</c>, the rest with
+    /// <c>RequireAuthorization</c>), so one mapped without it would be open to the internet. Every endpoint anyone may
+    /// reach without signing in is listed here; a new one is added on purpose, with the token, signature or code that
+    /// protects it (docs/admin/threat-model.md).
+    /// </summary>
+    [Fact]
+    public void Every_endpoint_needs_sign_in_unless_it_is_public_on_purpose()
+    {
+        string[] publicOnPurpose =
+        [
+            // Health probes and the API's own description.
+            "healthz", "api/openapi/{documentName}.json",
+            // Signing in, by password, code, passkey or single sign-on.
+            "login", "login/two-factor", "login/passkey", "login/sso", "login/sso/done",
+            // Setting up a new server (the setup code), accepting an invitation (its token), the connection check.
+            "setup", "invite/{token}", "reach",
+            // Customers' links (their tokens), payment and giving pages, and the providers' signed webhooks.
+            "hooks/stripe", "hooks/paypal", "hooks/square",
+            // A lost capture device asks whether to wipe itself.
+            "capture/device-status/{id:guid}",
+            "not-found", "Error",
+            // The framework's fallback for a missing file (a path with an extension): it only answers 404.
+            "{**path:file}",
+        ];
+        string[] publicPrefixes = ["portal", "pay", "view", "give", "_framework", "_blazor", "_content"];
+        var open = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAllowAnonymous>() is not null
+                        || e.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>() is null)
+            // Files from wwwroot: scripts, styles, icons.
+            .Where(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.StaticAssets.StaticAssetDescriptor>() is null)
+            .Select(e => e.RoutePattern.RawText!.TrimStart('/'))
+            .Where(p => !publicOnPurpose.Contains(p, StringComparer.OrdinalIgnoreCase)
+                        && !publicPrefixes.Any(prefix => p.Equals(prefix, StringComparison.OrdinalIgnoreCase) || p.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase)))
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        Assert.True(open.Count == 0, "Open without signing in: " + string.Join(", ", open));
+    }
+
+    [Fact]
+    public void Every_form_that_changes_something_checks_the_antiforgery_token()
+    {
+        // The API takes API keys and refuses cross-site writes signed in by cookie (AccessMiddleware); webhooks are signed;
+        // logout and ending a session check the token themselves; the portal's pay button only opens the provider's page.
+        string[] checkedElsewhere = ["logout", "account/sessions/{id:guid}/end", "hooks/stripe", "hooks/paypal", "hooks/square"];
+        string[] otherPrefixes = ["api", "_blazor", "portal", "pay", "give", "view"];
+        var missing = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IHttpMethodMetadata>()?.HttpMethods is { } methods
+                        && methods.Any(m => m is not ("GET" or "HEAD" or "OPTIONS")))
+            .Where(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Antiforgery.IAntiforgeryMetadata>() is not { RequiresValidation: true })
+            .Select(e => e.RoutePattern.RawText!.TrimStart('/'))
+            .Where(p => !checkedElsewhere.Contains(p, StringComparer.OrdinalIgnoreCase)
+                        && !otherPrefixes.Any(prefix => p.Equals(prefix, StringComparison.OrdinalIgnoreCase) || p.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase)))
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        Assert.True(missing.Count == 0, "Changes without an antiforgery check: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public async Task Webhooks_take_small_bodies_and_refuse_without_saying_why()
+    {
+        // Anyone can call them, and the body is read before the signature is checked.
+        var hooks = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText!.TrimStart('/').StartsWith("hooks/", StringComparison.Ordinal))
+            .ToList();
+        Assert.Equal(3, hooks.Count);
+        Assert.All(hooks, e => Assert.True(
+            e.Metadata.GetMetadata<Microsoft.AspNetCore.Http.Metadata.IRequestSizeLimitMetadata>()?.MaxRequestBodySize is { } most && most <= OpenBook.Web.Endpoints.OnlineEndpoints.MaxWebhookBytes,
+            $"{e.RoutePattern.RawText} has no size limit."));
+
+        using var anonymous = app.App.CreateClient();
+        using var refused = await anonymous.PostAsync("/hooks/stripe", new StringContent("{}"));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal("""{"code":"webhook.refused"}""", await refused.Content.ReadAsStringAsync());
+    }
+
     [Fact]
     public void Every_api_path_belongs_to_an_area_or_is_closed_to_limited_keys_on_purpose()
     {
         string[] closed = ["/api/me", "/api/openapi", "/api/users", "/api/api-keys", "/api/webhooks", "/api/audit"];
-        var outside = _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        var outside = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Select(e => "/" + e.RoutePattern.RawText!.TrimStart('/'))
             .Where(p => p.StartsWith("/api/", StringComparison.Ordinal))
             .Where(p => OpenBook.Domain.Companies.ApiScopes.AreaOf(p) is null && !closed.Any(c => p.StartsWith(c, StringComparison.Ordinal)))
@@ -203,8 +259,8 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task Every_api_read_answers_in_an_empty_company()
     {
-        var browser = await SetUpAsync(_app);
-        var reads = _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        var browser = app.Browser;
+        var reads = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.RoutePattern.RawText!.TrimStart('/').StartsWith("api/", StringComparison.Ordinal)
                         && e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("GET") == true)
             .Select(Fill)
@@ -218,9 +274,9 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task Every_form_post_answers_an_empty_form_about_a_record_that_does_not_exist()
     {
-        var browser = await SetUpAsync(_app);
+        var browser = app.Browser;
         var token = WebUtility.HtmlDecode(Token().Match(await browser.GetStringAsync("/settings/company")).Groups[1].Value);
-        var posts = _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        var posts = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => !e.RoutePattern.RawText!.TrimStart('/').StartsWith("api/", StringComparison.Ordinal)
                         && e.Metadata.GetMetadata<ComponentTypeMetadata>() is null
                         && e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("POST") == true)
@@ -256,8 +312,8 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
     [Fact]
     public async Task Every_api_write_answers_an_empty_request_about_a_record_that_does_not_exist()
     {
-        var browser = await SetUpAsync(_app);
-        var writes = _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        var browser = app.Browser;
+        var writes = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.RoutePattern.RawText!.TrimStart('/').StartsWith("api/", StringComparison.Ordinal))
             .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? []).Where(m => m is "POST" or "PUT" or "DELETE").Select(m => (Method: m, Path: Fill(e))))
             .Distinct()
@@ -293,7 +349,7 @@ public sealed partial class PageSmokeTests : IAsyncLifetime
         }))));
 
     private IEnumerable<RouteEndpoint> Pages() =>
-        _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.Metadata.GetMetadata<ComponentTypeMetadata>() is not null);
 
     private static async Task<List<string>> FailingAsync(HttpClient browser, IEnumerable<string> pages)

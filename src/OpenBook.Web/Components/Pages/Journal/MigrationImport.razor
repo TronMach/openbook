@@ -106,6 +106,14 @@
                 </table>
             </div>
 
+            @if (_preview.StockWithoutHistory)
+            {
+                <label class="check">
+                    <input type="checkbox" @bind="_historyElsewhere" />
+                    <span>Its transaction history comes in another file (before or after this one)</span>
+                </label>
+                <p class="hint">Tick it, or the stock's value counts twice: the history's purchases already put it in Inventory Asset. Left unticked, the stock's value goes to Inventory Asset against Opening Balance Equity, unless history imported before already posts to Inventory Asset.</p>
+            }
             <div class="actions">
                 <button type="button" @onclick="ImportAsync" disabled="@(!_preview.CanImport || _busy)">Import @_preview.NewCount record(s)</button>
                 @if (_preview.ErrorCount > 0)
@@ -176,6 +184,8 @@
     private MigrationResult? _imported;
     private string? _error;
     private bool _busy;
+    // Ticked: the stock comes in already counted. Not ticked: the books decide (history imported before counts).
+    private bool _historyElsewhere;
 
     private static string Plural(MigrationKind kind) => kind switch
     {
@@ -212,6 +222,7 @@
             _content = buffer.ToArray();
             var source = _source;
             var content = _content;
+            _historyElsewhere = false;
             _preview = await Ops.RunAsync<MigrationImportService, MigrationResult>(s => s.PreviewAsync(source, content));
         }
         catch (DomainException ex)
@@ -236,7 +247,8 @@
         {
             var source = _source;
             var content = _content;
-            _imported = await Ops.RunAsync<MigrationImportService, MigrationResult>(s => s.ImportAsync(source, content));
+            bool? historyElsewhere = _historyElsewhere ? true : null;
+            _imported = await Ops.RunAsync<MigrationImportService, MigrationResult>(s => s.ImportAsync(source, content, historyElsewhere));
         }
         catch (DomainException ex)
         {

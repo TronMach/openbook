@@ -90,6 +90,22 @@ public sealed class CreditMemo
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    private readonly List<ReturnSourceLine> _returnLines = [];
+
+    /// <summary>The return authorization it was made from when its goods came back (L17 W5); null otherwise.</summary>
+    public Guid? ReturnAuthorizationId { get; private set; }
+
+    /// <summary>How much of each of the return authorization's lines it took back.</summary>
+    public IReadOnlyList<ReturnSourceLine> ReturnLines => _returnLines;
+
+    public void SetReturn(Guid returnAuthorizationId, IReadOnlyList<ReturnSourceLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        ReturnAuthorizationId = returnAuthorizationId;
+        _returnLines.Clear();
+        _returnLines.AddRange(lines);
+    }
+
     public IReadOnlyList<SalesLine> Lines => _lines;
     public IReadOnlyList<CreditApplication> Applications => _applications;
 

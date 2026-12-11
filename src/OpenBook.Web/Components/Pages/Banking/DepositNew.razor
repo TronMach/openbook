@@ -161,7 +161,7 @@
 
         <ClosedPeriodPassword Visible="_needsClosingPassword" @bind-Value="_closingPassword" />
 
-        <div class="actions">
+        <div class="actions sticky-save">
             <button type="button" @onclick="SaveAsync" disabled="@(Total <= 0m || _bankAccountId == Guid.Empty || _busy || (Change is not null && string.IsNullOrWhiteSpace(_reason)))">@(Change is null ? "Save deposit" : "Save change")</button>
         </div>
     }

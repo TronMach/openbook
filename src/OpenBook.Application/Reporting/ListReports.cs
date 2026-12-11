@@ -28,7 +28,8 @@ public sealed class ListReports(
     ReportLedger ledger,
     DepositService deposits,
     PurchaseOrderService purchaseOrders,
-    SalesOrderService salesOrders)
+    SalesOrderService salesOrders,
+    StockReservations reservations)
 {
     /// <summary>Retainers held for each customer on a date: received, applied to invoices and refunded by then, and what's left.</summary>
     public async Task<ReportTable> RetainerBalancesAsync(DateOnly asOf, CancellationToken ct = default)
@@ -367,6 +368,45 @@ public sealed class ListReports(
              new("Amount", ColumnFormat.Money), new("Still to invoice", ColumnFormat.Money)],
             rows,
             Note: "Amounts are before sales tax; tax is worked out again on each invoice.");
+    }
+
+    /// <summary>
+    /// What open sales orders still need and stock doesn't cover yet (L17 W2): each line with a backorder, oldest order
+    /// first, with what's left to deliver, what the stock covers (oldest orders served first) and how long it's waited.
+    /// </summary>
+    public async Task<ReportTable> BackordersAsync(CancellationToken ct = default)
+    {
+        var company = await companies.GetRequiredCompanyAsync(ct);
+        var names = await customers.FullNamesAsync(ct);
+        var today = CompanyTime.Today;
+        var rows = new List<ReportTableRow>();
+        foreach (var order in await reservations.ShippingAsync(ct))
+        {
+            foreach (var line in order.Lines.Where(l => l.Backordered > 0m))
+            {
+                rows.Add(new ReportTableRow(
+                [
+                    new ReportCell($"Sales order {order.Order.Number}", new ReportLink("sales_order", order.Order.Id)),
+                    new ReportCell(order.Order.Date),
+                    new ReportCell(order.Order.ExpectedDate),
+                    new ReportCell(names.GetValueOrDefault(order.Order.CustomerId) ?? "", new ReportLink("customer", order.Order.CustomerId)),
+                    new ReportCell(line.Line.Description ?? "", new ReportLink("item", line.Line.ItemId!.Value)),
+                    line.Left,
+                    new ReportCell(line.CanShip == 0m ? null : line.CanShip),
+                    line.Backordered,
+                    new ReportCell((decimal)Math.Max(0, today.DayNumber - order.Order.Date.DayNumber)),
+                ]));
+            }
+        }
+
+        rows.Add(new ReportTableRow([rows.Count == 1 ? "1 line backordered" : $"{rows.Count} lines backordered", null, null, null, null, null, null, null, null], 0, ReportRowStyle.Total));
+        return new ReportTable(
+            "Backorders",
+            [company.Name, $"As of {today:MMM d, yyyy}"],
+            [new("Order"), new("Date", ColumnFormat.Date), new("Expected", ColumnFormat.Date), new("Customer"), new("Item"),
+             new("Left to deliver", ColumnFormat.Number), new("In stock for it", ColumnFormat.Number), new("Backordered", ColumnFormat.Number), new("Days waiting", ColumnFormat.Number)],
+            rows,
+            Note: "Stock in each order's warehouse goes to the oldest orders first. What's in stock for an order can ship now from its page (What's in stock for it now); the rest waits for stock.");
     }
 
     /// <summary>

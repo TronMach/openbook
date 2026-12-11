@@ -42,6 +42,12 @@ public sealed record MigrationResult(IReadOnlyList<MigrationRow> Rows, IReadOnly
     public int NewCount => Rows.Count(r => r.Status == MigrationRowStatus.New);
     public int ErrorCount => Rows.Count(r => r.Status == MigrationRowStatus.Error);
     public bool CanImport => ErrorCount == 0 && NewCount > 0;
+
+    /// <summary>
+    /// The file brings stock on hand with a value but no transactions: whoever imports it says whether the history
+    /// comes in another file (<c>historyInAnotherFile</c>), so the stock's value isn't counted twice.
+    /// </summary>
+    public bool StockWithoutHistory { get; init; }
 }
 
 /// <summary>
@@ -64,7 +70,8 @@ public sealed class MigrationImportService(
     IUnitOfWork unitOfWork,
     Inventory.OpeningStockService openingStock,
     Plugins.PluginRegistry plugins,
-    Segments.SegmentService segments)
+    Segments.SegmentService segments,
+    ILedgerStore ledger)
 {
     /// <summary>Largest export accepted (decompressed).</summary>
     public const int MaxBytes = 20 * 1024 * 1024;
@@ -72,8 +79,15 @@ public sealed class MigrationImportService(
     public async Task<MigrationResult> PreviewAsync(MigrationSource source, byte[] content, CancellationToken ct = default) =>
         (await PlanAsync(MigrationReaders.Read(source, content, await HomeCurrencyAsync(ct)), ct)).Result;
 
-    public async Task<MigrationResult> ImportAsync(MigrationSource source, byte[] content, CancellationToken ct = default) =>
-        await ImportAsync(MigrationReaders.Read(source, content, await HomeCurrencyAsync(ct)), ct);
+    /// <param name="historyInAnotherFile">
+    /// For a file with stock on hand and no transactions: true when the history (which already carries the stock's value)
+    /// comes in another file, before or after; false to post the stock against Opening Balance Equity; null to decide
+    /// from the books (history imported earlier that posts to the inventory account).
+    /// </param>
+    public async Task<MigrationResult> ImportAsync(MigrationSource source, byte[] content, bool? historyInAnotherFile, CancellationToken ct = default) =>
+        await ImportAsync(MigrationReaders.Read(source, content, await HomeCurrencyAsync(ct)), historyInAnotherFile, ct);
+
+    public Task<MigrationResult> ImportAsync(MigrationSource source, byte[] content, CancellationToken ct = default) => ImportAsync(source, content, null, ct);
 
     /// <summary>The formats to move in from: the built-in ones (by <see cref="MigrationSource"/> name), then add-ins' (by key).</summary>
     public IReadOnlyList<(string Key, string Label)> Sources() =>
@@ -83,8 +97,10 @@ public sealed class MigrationImportService(
     public async Task<MigrationResult> PreviewAsync(string source, byte[] content, CancellationToken ct = default) =>
         (await PlanAsync(await ReadAsync(source, content, ct), ct)).Result;
 
-    public async Task<MigrationResult> ImportAsync(string source, byte[] content, CancellationToken ct = default) =>
-        await ImportAsync(await ReadAsync(source, content, ct), ct);
+    public async Task<MigrationResult> ImportAsync(string source, byte[] content, bool? historyInAnotherFile, CancellationToken ct = default) =>
+        await ImportAsync(await ReadAsync(source, content, ct), historyInAnotherFile, ct);
+
+    public Task<MigrationResult> ImportAsync(string source, byte[] content, CancellationToken ct = default) => ImportAsync(source, content, null, ct);
 
     private async Task<MigrationData> ReadAsync(string source, byte[] content, CancellationToken ct) => Read(source, content, await HomeCurrencyAsync(ct));
 
@@ -121,7 +137,9 @@ public sealed class MigrationImportService(
 
     public async Task<MigrationResult> PreviewAsync(MigrationData data, CancellationToken ct = default) => (await PlanAsync(data, ct)).Result;
 
-    public async Task<MigrationResult> ImportAsync(MigrationData data, CancellationToken ct = default)
+    public Task<MigrationResult> ImportAsync(MigrationData data, CancellationToken ct = default) => ImportAsync(data, null, ct);
+
+    public async Task<MigrationResult> ImportAsync(MigrationData data, bool? historyInAnotherFile, CancellationToken ct = default)
     {
         var plan = await PlanAsync(data, ct);
         if (plan.Result.ErrorCount > 0)
@@ -142,7 +160,7 @@ public sealed class MigrationImportService(
             var cut = a.FullName.LastIndexOf(Account.PathSeparator);
             var parentId = cut < 0 ? null
                 : madeHere.TryGetValue(Key(a.FullName[..cut]), out var newParent) ? newParent : chart.FindByFullName(a.FullName[..cut])?.Id;
-            var made = await accounts.CreateAsync(new CreateAccountCommand(a.FullName[(cut + 1)..], a.Type, a.Number, parentId, a.Description), ct);
+            var made = await accounts.CreateAsync(new CreateAccountCommand(a.FullName[(cut + 1)..], a.Type, a.Number, parentId, a.Description, ImportCode: a.ImportCode), ct);
             madeHere[Key(a.FullName)] = made.Id;
             if (a.TaxLine is not null)
                 taxLines[made.Id] = a.TaxLine;
@@ -151,6 +169,10 @@ public sealed class MigrationImportService(
         // The tax lines the old program gave them, where one of this company's form fits.
         if (taxLines.Count > 0)
             await accounts.MapTaxLinesAsync(taxLines, ct);
+
+        // Accounts here already by name keep the file's code, for journal files that name them by it.
+        if (plan.KeptCodes.Count > 0)
+            await accounts.KeepImportCodesAsync(plan.KeptCodes.ToDictionary(k => chart.FindByFullName(k.FullName)!.Id, k => k.Code), ct);
 
         // Parents before their jobs. A job's parent is new in this file, or already in the books.
         var madeCustomers = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
@@ -169,10 +191,12 @@ public sealed class MigrationImportService(
         var final = await accounts.GetChartAsync(ct);
         var madeItems = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
         var stock = new List<Inventory.OpeningStockLine>();
+        var inventoryOf = new Dictionary<Guid, Guid>(); // item → its inventory account
         foreach (var (details, incomeAccount, quantity) in plan.Items)
         {
             var item = await items.CreateAsync(details with { IncomeAccountId = final.FindByFullName(incomeAccount)!.Id }, ct);
             madeItems[item.Name] = item.Id;
+            inventoryOf[item.Id] = item.InventoryAssetAccountId ?? Guid.Empty;
             if (quantity > 0m)
                 stock.Add(new Inventory.OpeningStockLine(item.Id, quantity, details.PurchaseCost));
         }
@@ -194,9 +218,15 @@ public sealed class MigrationImportService(
         if (plan.Transactions.Count > 0)
             await engine.SaveAsync(ct);
 
-        // Stock on hand: on the last date of the history, whose inventory account already holds its value.
+        // Stock on hand: on the last date of the history, whose inventory account already holds its value. Without history
+        // in this file, it's held when the history comes in another file (as the QuickBooks export helper and IIF lists
+        // then transactions do), said by whoever imports, or found already in the books; otherwise it's new value.
         if (stock.Any(l => Worth(l.Quantity, l.UnitCost) != 0m))
-            await openingStock.RecordAsync(plan.Transactions.Count > 0 ? plan.Transactions.Max(t => t.Date) : CompanyTime.Today, stock, alreadyInBooks: plan.Transactions.Count > 0, ct);
+        {
+            var held = plan.Transactions.Count > 0
+                || (historyInAnotherFile ?? await HistoryHoldsStockAsync(stock.Select(l => inventoryOf[l.ItemId]).Distinct().ToList(), ct));
+            await openingStock.RecordAsync(plan.Transactions.Count > 0 ? plan.Transactions.Max(t => t.Date) : CompanyTime.Today, stock, alreadyInBooks: held, ct);
+        }
 
         // Inactive ones last, jobs before their customers (a customer with active jobs stays active).
         foreach (var c in plan.Customers.Where(c => plan.Inactive.Contains(("c", c.Details.DisplayName))).OrderByDescending(c => c.FullName.Count(x => x == ':')))
@@ -211,6 +241,17 @@ public sealed class MigrationImportService(
 
         await transaction.CommitAsync(ct);
         return plan.Result;
+    }
+
+    /// <summary>History imported earlier posts to these inventory accounts, so it already carries the stock's value.</summary>
+    private async Task<bool> HistoryHoldsStockAsync(IReadOnlyList<Guid> inventoryAccounts, CancellationToken ct)
+    {
+        if ((await engine.ListAsync(new JournalEntryFilter(Source: JournalEntry.ImportSource, Take: 1), ct)).Total == 0)
+            return false;
+        foreach (var account in inventoryAccounts.Where(a => a != Guid.Empty))
+            if (await ledger.HasPostingsAsync(account, ct))
+                return true;
+        return false;
     }
 
     private async Task<Dictionary<string, Guid>> ClassesAsync(IEnumerable<string?> names, CancellationToken ct)
@@ -244,7 +285,8 @@ public sealed class MigrationImportService(
 
     private async Task<string> HomeCurrencyAsync(CancellationToken ct) => (await companies.GetRequiredCompanyAsync(ct)).HomeCurrency.Code;
 
-    private sealed record PlannedAccount(string FullName, AccountType Type, string? Number, string? Description, string? TaxLine = null);
+    /// <param name="ImportCode">The file's code for it, kept because it couldn't be the number (see <see cref="Account.ImportCode"/>).</param>
+    private sealed record PlannedAccount(string FullName, AccountType Type, string? Number, string? Description, string? TaxLine = null, string? ImportCode = null);
 
     /// <param name="ParentName">What the parent is called here: a repeated job name is told apart from the source's.</param>
     private sealed record PlannedCustomer(CustomerDetails Details, string FullName, string? Parent, string? ParentName);
@@ -262,7 +304,8 @@ public sealed class MigrationImportService(
         List<VendorDetails> Vendors,
         List<(ItemDetails Details, string IncomeAccount, decimal Quantity)> Items,
         List<PlannedTransaction> Transactions,
-        HashSet<(string Kind, string Name)> Inactive);
+        HashSet<(string Kind, string Name)> Inactive,
+        List<(string FullName, string Code)> KeptCodes);
 
     private async Task<Plan> PlanAsync(MigrationData data, CancellationToken ct)
     {
@@ -275,7 +318,11 @@ public sealed class MigrationImportService(
         // Accounts: what the file adds, so later rows can refer to them.
         var plannedAccounts = new List<PlannedAccount>();
         var types = new Dictionary<string, AccountType?>(StringComparer.OrdinalIgnoreCase); // null = not part of the books
-        var renumbered = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // The file's codes that can't be account numbers here, and the account each names: journal lines that name an
+        // account by code ("#090") mean that one, not whichever account here has the number (Xero).
+        var codes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var keptCodes = new List<(string FullName, string Code)>();
+        bool CodeFree(string code) => !codes.ContainsKey(code) && !chart.All.Any(x => string.Equals(x.ImportCode, code, StringComparison.OrdinalIgnoreCase));
         foreach (var a in data.Accounts)
         {
             var name = a.FullName;
@@ -290,12 +337,23 @@ public sealed class MigrationImportService(
             if (existing is not null)
             {
                 types[name] = existing.Type;
-                rows.Add(new MigrationRow(MigrationKind.Account, a.Line, name, existing.Type.Describe(), MigrationRowStatus.Exists));
+                string? kept = null;
+                if (Try(() => Account.NormalizeNumber(a.Number)) is null && Account.NormalizeNumber(a.Number) is { } code
+                    && !string.Equals(existing.Number, code, StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(existing.ImportCode, code, StringComparison.OrdinalIgnoreCase) && CodeFree(code))
+                {
+                    codes[code] = name;
+                    keptCodes.Add((name, code));
+                    kept = $"Its code {code} is kept, so journals from the same program that name it by code find it.";
+                }
+
+                rows.Add(new MigrationRow(MigrationKind.Account, a.Line, name, existing.Type.Describe(), MigrationRowStatus.Exists, kept));
                 continue;
             }
 
             var error = a.Type is null ? $"Unknown account type '{a.TypeLabel}'." : ValidateAccountName(name);
             var number = a.Number;
+            string? importCode = null;
             var note = a.Note;
             if (error is null && number is not null)
                 error = Try(() => Account.NormalizeNumber(number));
@@ -303,8 +361,13 @@ public sealed class MigrationImportService(
                 || plannedAccounts.Any(p => string.Equals(p.Number, number, StringComparison.OrdinalIgnoreCase))))
             {
                 // A file from another program can't be edited, and the starter chart uses the common numbers.
-                note = $"Number {number} is already used here, so it comes in without a number.";
-                renumbered[number] = name;
+                note = $"Number {number} is already used here, so it comes in without a number (journals that name it by code still find it).";
+                if (CodeFree(number))
+                {
+                    codes[number] = name;
+                    importCode = number;
+                }
+
                 number = null;
             }
 
@@ -323,7 +386,7 @@ public sealed class MigrationImportService(
                 error = "This account appears twice.";
             if (error is null)
             {
-                plannedAccounts.Add(new PlannedAccount(name, a.Type!.Value, number, a.Description, a.Type!.Value.IsBalanceSheet() ? null : TaxLines.FromName(a.TaxLine, form)?.Key));
+                plannedAccounts.Add(new PlannedAccount(name, a.Type!.Value, number, a.Description, a.Type!.Value.IsBalanceSheet() ? null : TaxLines.FromName(a.TaxLine, form)?.Key, importCode));
                 types[name] = a.Type;
             }
 
@@ -331,9 +394,11 @@ public sealed class MigrationImportService(
                 error is null ? MigrationRowStatus.New : MigrationRowStatus.Error, error ?? note));
         }
 
-        // Some sources name accounts by number ("#4000"): the chart's account with that number, or one the file adds.
+        // Some sources name accounts by number ("#4000"): the account that kept that code from the same program (in this
+        // file or an earlier one), else the chart's account with that number, or one the file adds.
         string Resolve(string name) => !name.StartsWith('#') ? name
-            : renumbered.TryGetValue(name[1..], out var kept) ? kept
+            : codes.TryGetValue(name[1..], out var kept) ? kept
+            : chart.All.FirstOrDefault(a => string.Equals(a.ImportCode, name[1..], StringComparison.OrdinalIgnoreCase)) is { } coded ? chart.FullName(coded.Id)
             : chart.All.FirstOrDefault(a => string.Equals(a.Number, name[1..], StringComparison.OrdinalIgnoreCase)) is { } numbered ? chart.FullName(numbered.Id)
             : plannedAccounts.FirstOrDefault(p => string.Equals(p.Number, name[1..], StringComparison.OrdinalIgnoreCase))?.FullName ?? name;
         AccountType? TypeOf(string name) => types.TryGetValue(name, out var t) ? t : chart.FindByFullName(name)?.Type;
@@ -535,7 +600,10 @@ public sealed class MigrationImportService(
 
         if (inactive.Count > 0)
             warnings.Add($"{inactive.Count} customer(s), vendor(s) or item(s) were inactive in the old program; they come in inactive.");
-        return new Plan(new MigrationResult(rows, warnings), plannedAccounts, plannedCustomers, plannedVendors, plannedItems, plannedTransactions, inactive);
+        var stockWithoutHistory = plannedTransactions.Count == 0 && plannedItems.Any(p => Worth(p.Item3, p.Item1.PurchaseCost) != 0m);
+        if (stockWithoutHistory)
+            warnings.Add("This file brings stock on hand but no transactions. If its history comes in another file (before or after this one), say so when you import, so the stock's value isn't counted twice: the history carries it already.");
+        return new Plan(new MigrationResult(rows, warnings) { StockWithoutHistory = stockWithoutHistory }, plannedAccounts, plannedCustomers, plannedVendors, plannedItems, plannedTransactions, inactive, keptCodes);
     }
 
     private static string? ValidateAccountName(string fullName)
