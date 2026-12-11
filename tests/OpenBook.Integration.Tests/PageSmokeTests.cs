@@ -226,6 +226,24 @@ public sealed partial class PageSmokeTests(EmptyCompanyApp app) : IClassFixture<
     }
 
     [Fact]
+    public async Task Webhooks_take_small_bodies_and_refuse_without_saying_why()
+    {
+        // Anyone can call them, and the body is read before the signature is checked.
+        var hooks = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText!.TrimStart('/').StartsWith("hooks/", StringComparison.Ordinal))
+            .ToList();
+        Assert.Equal(3, hooks.Count);
+        Assert.All(hooks, e => Assert.True(
+            e.Metadata.GetMetadata<Microsoft.AspNetCore.Http.Metadata.IRequestSizeLimitMetadata>()?.MaxRequestBodySize is { } most && most <= OpenBook.Web.Endpoints.OnlineEndpoints.MaxWebhookBytes,
+            $"{e.RoutePattern.RawText} has no size limit."));
+
+        using var anonymous = app.App.CreateClient();
+        using var refused = await anonymous.PostAsync("/hooks/stripe", new StringContent("{}"));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal("""{"code":"webhook.refused"}""", await refused.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public void Every_api_path_belongs_to_an_area_or_is_closed_to_limited_keys_on_purpose()
     {
         string[] closed = ["/api/me", "/api/openapi", "/api/users", "/api/api-keys", "/api/webhooks", "/api/audit"];
