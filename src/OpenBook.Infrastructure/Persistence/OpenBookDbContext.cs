@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -1227,25 +1228,41 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     /// </summary>
     private void FilterByCustomer(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<Customer>().HasQueryFilter(CustomerFilter, c => !_customersLimited || _reachableCustomers.Contains(c.Id));
-        modelBuilder.Entity<Invoice>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<SalesReceipt>().HasQueryFilter(CustomerFilter, d => !_customersLimited || d.CustomerId == null || _reachableCustomers.Contains(d.CustomerId.Value));
-        modelBuilder.Entity<CustomerPayment>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<Estimate>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<CreditMemo>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<CustomerRefund>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<BadDebtWriteOff>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<SalesOrder>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<ReturnAuthorization>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<CustomerItem>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<Retainer>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<RecurringInvoice>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<BillableExpense>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<PortalAccess>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<DocumentLink>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<SavedCard>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<CardCharge>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
-        modelBuilder.Entity<OpenBook.Domain.Documents.CheckPayerLink>().HasQueryFilter(CustomerFilter, d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId));
+        modelBuilder.Entity<Customer>().HasQueryFilter(CustomerFilter, Detached<Customer>(c => !_customersLimited || _reachableCustomers.Contains(c.Id)));
+        modelBuilder.Entity<Invoice>().HasQueryFilter(CustomerFilter, Detached<Invoice>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<SalesReceipt>().HasQueryFilter(CustomerFilter, Detached<SalesReceipt>(d => !_customersLimited || d.CustomerId == null || _reachableCustomers.Contains(d.CustomerId.Value)));
+        modelBuilder.Entity<CustomerPayment>().HasQueryFilter(CustomerFilter, Detached<CustomerPayment>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<Estimate>().HasQueryFilter(CustomerFilter, Detached<Estimate>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<CreditMemo>().HasQueryFilter(CustomerFilter, Detached<CreditMemo>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<CustomerRefund>().HasQueryFilter(CustomerFilter, Detached<CustomerRefund>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<BadDebtWriteOff>().HasQueryFilter(CustomerFilter, Detached<BadDebtWriteOff>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<SalesOrder>().HasQueryFilter(CustomerFilter, Detached<SalesOrder>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<ReturnAuthorization>().HasQueryFilter(CustomerFilter, Detached<ReturnAuthorization>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<CustomerItem>().HasQueryFilter(CustomerFilter, Detached<CustomerItem>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<Retainer>().HasQueryFilter(CustomerFilter, Detached<Retainer>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<RecurringInvoice>().HasQueryFilter(CustomerFilter, Detached<RecurringInvoice>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<BillableExpense>().HasQueryFilter(CustomerFilter, Detached<BillableExpense>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<PortalAccess>().HasQueryFilter(CustomerFilter, Detached<PortalAccess>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<DocumentLink>().HasQueryFilter(CustomerFilter, Detached<DocumentLink>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<SavedCard>().HasQueryFilter(CustomerFilter, Detached<SavedCard>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<CardCharge>().HasQueryFilter(CustomerFilter, Detached<CardCharge>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+        modelBuilder.Entity<OpenBook.Domain.Documents.CheckPayerLink>().HasQueryFilter(CustomerFilter, Detached<OpenBook.Domain.Documents.CheckPayerLink>(d => !_customersLimited || _reachableCustomers.Contains(d.CustomerId)));
+    }
+
+    /// <summary>
+    /// A customer filter without this context in it. A filter reads this context's fields, so the lambda holds the context
+    /// that built the model, and EF keeps the model for the life of the process: that context, and through its options the
+    /// whole web app it came from, stayed in memory after the app was disposed (<c>HostLeakTests</c>). EF puts the context
+    /// running each query in place of anything of the context's type in a filter (by type, not by value), so a typed null
+    /// works the same and holds nothing.
+    /// </summary>
+    private Expression<Func<T, bool>> Detached<T>(Expression<Func<T, bool>> filter) =>
+        (Expression<Func<T, bool>>)new DetachContext(this).Visit(filter);
+
+    private sealed class DetachContext(DbContext context) : ExpressionVisitor
+    {
+        protected override Expression VisitConstant(ConstantExpression node) =>
+            ReferenceEquals(node.Value, context) ? Expression.Constant(null, node.Type) : node;
     }
 
     private static void ConfigureAssets(ModelBuilder modelBuilder)

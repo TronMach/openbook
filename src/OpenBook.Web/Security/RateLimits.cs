@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
 
 namespace OpenBook.Web.Security;
 
@@ -29,26 +28,44 @@ public static class RateLimits
     {
         var signIn = configuration.GetValue("OpenBook:RateLimits:SignInPerMinute", DefaultSignInPerMinute);
         var links = configuration.GetValue("OpenBook:RateLimits:LinksPerMinute", DefaultLinksPerMinute);
-        return services.AddRateLimiter(o =>
-        {
-            o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http => Partition(http, signIn, links));
-            o.OnRejected = async (context, ct) =>
-            {
-                var response = context.HttpContext.Response;
-                response.Headers.RetryAfter = "60";
-                if (context.HttpContext.Request.Path.StartsWithSegments("/api") || context.HttpContext.Request.Path.StartsWithSegments("/hooks"))
-                {
-                    await response.WriteAsJsonAsync(new { code = "rate.limited", message = "Too many requests from this address. Wait a minute and try again." }, ct);
-                    return;
-                }
+        // A singleton, so the container disposes it when the host stops. The limiter runs a timer every 100 ms until it's
+        // disposed, and the timer keeps what it was started with: made inside AddRateLimiter's options it never is, and
+        // ASP.NET Core's UseRateLimiter makes a second one of its own for endpoint policies that nothing disposes either,
+        // so every stopped host stayed in memory (2026-12-08: every test's web app stayed, the Linux CI job ran short of
+        // memory half an hour in, and web tests stalled for minutes; HostLeakTests). Hence UseOpenBookRateLimits.
+        return services.AddSingleton(_ => PartitionedRateLimiter.Create<HttpContext, string>(http => Partition(http, signIn, links)));
+    }
 
-                response.ContentType = "text/html; charset=utf-8";
-                await response.WriteAsync(
-                    "<!doctype html><meta charset=\"utf-8\"><title>Too many tries</title><body style=\"font-family:sans-serif;padding:1rem\">"
-                    + "<h1>Too many tries</h1><p>There have been too many attempts from this address in the last minute. Wait a minute and try again.</p>"
-                    + "<p><a href=\"/login\">Back to sign in</a></p></body>", ct);
-            };
+    /// <summary>
+    /// Answers a request over its limit with 429 and Retry-After (JSON for <c>/api</c> and <c>/hooks</c>, a short page
+    /// otherwise) and passes the rest on. In place of ASP.NET Core's <c>UseRateLimiter</c> (see <see cref="AddOpenBookRateLimits"/>).
+    /// </summary>
+    public static IApplicationBuilder UseOpenBookRateLimits(this IApplicationBuilder app)
+    {
+        var limiter = app.ApplicationServices.GetRequiredService<PartitionedRateLimiter<HttpContext>>();
+        return app.Use(async (context, next) =>
+        {
+            using var lease = await limiter.AcquireAsync(context, 1, context.RequestAborted);
+            if (lease.IsAcquired)
+            {
+                await next(context);
+                return;
+            }
+
+            var response = context.Response;
+            response.StatusCode = StatusCodes.Status429TooManyRequests;
+            response.Headers.RetryAfter = "60";
+            if (context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/hooks"))
+            {
+                await response.WriteAsJsonAsync(new { code = "rate.limited", message = "Too many requests from this address. Wait a minute and try again." }, context.RequestAborted);
+                return;
+            }
+
+            response.ContentType = "text/html; charset=utf-8";
+            await response.WriteAsync(
+                "<!doctype html><meta charset=\"utf-8\"><title>Too many tries</title><body style=\"font-family:sans-serif;padding:1rem\">"
+                + "<h1>Too many tries</h1><p>There have been too many attempts from this address in the last minute. Wait a minute and try again.</p>"
+                + "<p><a href=\"/login\">Back to sign in</a></p></body>", context.RequestAborted);
         });
     }
 

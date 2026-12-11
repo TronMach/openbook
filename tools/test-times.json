@@ -81,6 +81,7 @@
   "OpenBook.Integration.Tests.Fuzz.FuzzFindingsTests": 0,
   "OpenBook.Integration.Tests.Fuzz.FuzzTests": 23,
   "OpenBook.Integration.Tests.GapReportsTests": 31,
+  "OpenBook.Integration.Tests.HostLeakTests": 40,
   "OpenBook.Integration.Tests.HourlyJobTests": 63,
   "OpenBook.Integration.Tests.ImportBankingStockFindingsTests": 0,
   "OpenBook.Integration.Tests.InstallationTests": 81,

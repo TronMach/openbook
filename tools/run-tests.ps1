@@ -476,6 +476,7 @@ foreach ($batch in $batchesToRun) {
 }
 $thisRun = 0
 $stoppedBatches = @()
+$monitorSince = Get-Date
 foreach ($job in $jobs) {
     Write-Host ''
     Write-Host "$($job.Label)..."
@@ -548,10 +549,25 @@ if ($unfinished.Count -gt 0) {
     Write-Host "Never finished: $(Get-ShortNames $unfinished)"
     Write-Host "Run again with -Resume to run only those and the failed classes."
 }
+# What the test host's monitor (HostMonitor in the integration tests) saw go wrong during this run: the process standing
+# still, long GC pauses, a starved thread pool, swapping, and requests a test's client gave up on. A test that fails with
+# a cancelled request usually failed because of what's here, not because of its page.
+$monitored = @()
+if ($failures.Count -gt 0 -or $unfinished.Count -gt 0) {
+    $monitorFolder = if ($env:OPENBOOK_TEST_MONITOR -and (Test-Path -PathType Container $env:OPENBOOK_TEST_MONITOR)) { $env:OPENBOOK_TEST_MONITOR } else { Join-Path (Join-Path $root 'artifacts') 'test-monitor' }
+    $monitored = @(Get-ChildItem -Path $monitorFolder -Filter '*.log' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $monitorSince } |
+        ForEach-Object { Get-Content $_.FullName } | Where-Object { $_ -match ' (SLOW|GAVE UP)' } | Select-Object -Last 30)
+    if ($monitored.Count -gt 0) {
+        Write-Host ''
+        Write-Host "The test host's monitor ($monitorFolder), last $($monitored.Count) warning(s):"
+        $monitored | ForEach-Object { Write-Host "  $_" }
+    }
+}
 if ($env:GITHUB_STEP_SUMMARY -and ($failures.Count -gt 0 -or $unfinished.Count -gt 0)) {
     $summary = @("### ${tag}: $($failures.Count) problem(s), $($unfinished.Count) class(es) never finished", '')
     $summary += $failures | ForEach-Object { "- ``$($_.name)``: $($_.message -replace '\|', '\|')" }
     if ($unfinished.Count -gt 0) { $summary += @('', "Never finished: $(Get-ShortNames $unfinished). Re-run the failed job: it resumes from the checkpoint.") }
+    if ($monitored.Count -gt 0) { $summary += @('', "What the test host's monitor saw (last $($monitored.Count) warnings):", '', '```') + $monitored + @('```') }
     Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $summary -Encoding utf8
 }
 if ($failures.Count -gt 0 -or $unfinished.Count -gt 0) { exit 1 }
