@@ -63,17 +63,17 @@ Vendors are erased the same way from the vendor's page, tax ID and bank account 
 
 Every line on an invoice that charges something names a *product or service* (an *item*). The item sets the line's description, default price and the income account the sale goes to.
 
-**Sales → Products and services → New** (or `n` then `t`):
+**Sales → Products and services → New item** (or `n` then `t`):
 
 - **Name**, **Description on sales forms** and **Price** (up to 4 decimal places; line totals round to the cent).
 - **Type**:
   - **Service**: work you do (consulting hours, a repair).
-  - **Non-inventory**: something you sell but don't count (a part bought for one job).
-  - **Inventory**: something you stock and count. OpenBook tracks quantity on hand and its cost, and posts the cost of what you sell. See [Inventory](14-inventory.md).
-  - **Bundle** and **Assembly**: items made of other items, also in [Inventory](14-inventory.md#bundles-and-assemblies).
+  - **Non-inventory product**: something you sell but don't count (a part bought for one job).
+  - **Inventory product**: something you stock and count. OpenBook tracks quantity on hand and its cost, and posts the cost of what you sell. See [Inventory](14-inventory.md).
+  - **Bundle (kit)** and **Assembly**: items made of other items, also in [Inventory](14-inventory.md#bundles-and-assemblies).
 - **Income account**: where sales of the item are credited, for example "Consulting Income" or "Product Sales". A service or non-inventory item can use an *other current liability* account instead, for money taken now for something given later.
 
-**Category** (optional) groups products and services into lines such as "Mugs" or "Consulting"; earlier categories are suggested as you type. **Reports → Sales by category** adds up sales by it. **Weight per unit** and **Volume per unit** (optional, in whatever units you use throughout) let a landed cost such as freight be spread by weight or volume. **Unit** (optional: each, kg, hour) says what one of it is. **Bought in packs of** and **Units to a pack** (a carton of 24, say) make reorder suggestions come in whole packs, and printed purchase orders say how many packs a quantity is.
+**Category** (optional) groups products and services into lines such as "Mugs" or "Consulting"; earlier categories are suggested as you type. **Reports → Sales by category** adds up sales by it. **Weight per unit** and **Volume per unit** (optional, in whatever units you use throughout) let a landed cost such as freight be spread by weight or volume. **Unit** (optional: each, kg, hour) says what one of it is. **Comes in packs of** and **Units to a pack** (a carton of 24, say) make reorder suggestions come in whole packs, and printed purchase orders say how many packs a quantity is.
 
 **Variants**: for a product that comes in sizes or colours, open it and fill in **Variants** at the bottom of its page: each option's name (**Size**) and its values separated by commas (**S, M, L**), up to three options. **Make variants** adds a product for each combination you don't have yet, such as "T-shirt - M / Red", with the original's details, price and quantity breaks (not its barcode); each then has its own stock and can be changed on its own. The original's page lists its variants, and a variant's page links back. **Reports → Sales by style** adds each product's variants up under it. Bundles and assemblies don't take variants, and a product that has variants can't be merged into another.
 
@@ -128,7 +128,7 @@ An *invoice* records a sale the customer will pay for later. It increases what t
 6. Optionally write a **message to customer**, which prints on the invoice.
 7. **Save invoice** (or `Ctrl` + `Enter`).
 
-If the connection drops while you're typing (a laptop asleep, the server restarted), the page comes back empty and offers **Bring it back**: what you'd entered is kept in that browser tab until you save, and goes when the tab closes. New invoices, sales receipts, estimates, credit memos, bills and vendor credits do this.
+If the connection drops while you're typing (a laptop asleep, the server restarted), nothing is lost: what you've typed is kept as a draft on the server, and the new form offers it with **Continue it** or **Start fresh** (see [Unfinished documents](02-finding-your-way.md#unfinished-documents-drafts)).
 
 If the customer has billable expenses, time or mileage waiting to be invoiced, they're listed on the form: tick the ones to add.
 
