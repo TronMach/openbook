@@ -368,7 +368,8 @@ pre.sample { background: var(--bg); border: 1px solid var(--border); border-radi
 .summary-bar .value.zero { color: var(--accent); }
 .summary-bar a.value { display: block; }
 .summary-bar .value.off { color: var(--danger); }
-table.data td.check, table.data th.check { width: 2rem; text-align: center; }
+/* display and margin undo the general .check (a flex row for a box and its label), which otherwise pulls the cell out of the table: the tick column lost its borders and background (UI pass). */
+table.data td.check, table.data th.check { display: table-cell; margin: 0; width: 2rem; text-align: center; }
 table.data tr.cleared td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .status-mark { font-weight: 700; color: var(--muted); }
 .split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
