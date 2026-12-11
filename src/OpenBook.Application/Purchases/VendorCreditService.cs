@@ -40,6 +40,9 @@ public sealed record ChangeVendorCreditCommand(
     IReadOnlyCollection<Guid>? TagIds = null,
     UseTaxInput? UseTax = null);
 
+/// <summary>A vendor credit made when a vendor return's goods go back (L17 W5), from its warehouse.</summary>
+internal sealed record VendorCreditFromReturn(Guid VendorReturnId, IReadOnlyList<OpenBook.Domain.Sales.ReturnSourceLine> Lines, bool Completes, Guid? WarehouseId);
+
 public sealed record ApplyVendorCredit(Guid VendorCreditId, Guid BillId, decimal Amount);
 
 public sealed record RecordVendorRefundCommand(
@@ -81,7 +84,9 @@ public sealed class VendorCreditService(
     public async Task<IReadOnlyList<VendorCredit>> AvailableAsync(Guid vendorId, CancellationToken ct = default) =>
         (await store.ListVendorCreditsAsync(vendorId, ct)).Where(c => c.Balance > 0m).OrderBy(c => c.Date).ToList();
 
-    public async Task<VendorCredit> CreateAsync(CreateVendorCreditCommand command, CancellationToken ct = default)
+    public Task<VendorCredit> CreateAsync(CreateVendorCreditCommand command, CancellationToken ct = default) => CreateAsync(command, null, ct);
+
+    internal async Task<VendorCredit> CreateAsync(CreateVendorCreditCommand command, VendorCreditFromReturn? fromReturn, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
         var vendor = await store.GetVendorAsync(command.VendorId, ct) ?? throw new EntityNotFoundException("vendor", command.VendorId);
@@ -92,7 +97,17 @@ public sealed class VendorCreditService(
         var chart = await accounts.GetChartAsync(ct);
         foreach (var accountId in (command.Lines ?? []).Where(l => l.ItemId is null).Select(l => l.AccountId).Distinct())
             Bill.EnsureCategoryAccount(chart.Get(accountId));
-        var (drafts, stock) = await inventory.PlanVendorReturnAsync(command.Lines ?? [], command.Date, null,
+        VendorReturn? vendorReturn = null;
+        if (fromReturn is not null)
+        {
+            vendorReturn = await store.GetVendorReturnAsync(fromReturn.VendorReturnId, ct) ?? throw new EntityNotFoundException(VendorReturn.EntityType, fromReturn.VendorReturnId);
+            if (vendorReturn.Status != OpenBook.Domain.Sales.ReturnStatus.Open)
+                throw new DomainException("return.not_open", $"Return {vendorReturn.Number} is {vendorReturn.Status.ToString().ToLowerInvariant()}.");
+            if (vendorReturn.VendorId != vendor.Id)
+                throw new DomainException("return.wrong_vendor", $"Return {vendorReturn.Number} is for a different vendor.");
+        }
+
+        var (drafts, stock) = await inventory.PlanVendorReturnAsync(command.Lines ?? [], command.Date, fromReturn?.WarehouseId,
             async c => (await purchaseAccounts.GetOrCreatePriceVarianceAsync(c)).Id, ct);
         var lines = Bill.LinesFrom(drafts);
         var useTax = await useTaxes.PlanAsync(command.UseTax, null, UseTaxDocument.VendorCredit, command.Date, TaxLines(lines), ct);
@@ -109,8 +124,16 @@ public sealed class VendorCreditService(
 
         var credit = VendorCredit.Create(id, vendor.Id, payables.Id, command.Date, lines, entry.Id, clock.UtcNow, reference, command.Memo);
         credit.SetLocation(command.LocationId);
+        if (fromReturn is not null)
+            credit.SetReturn(fromReturn.VendorReturnId, fromReturn.Lines);
         store.Add(credit);
         store.Add(Audit(AuditAction.Created, EntityType, credit.Id, null, UseTaxService.Snapshot(Snapshot(credit), owed)));
+        if (vendorReturn is not null && fromReturn!.Completes)
+        {
+            var returnBefore = VendorReturnService.Snapshot(vendorReturn);
+            vendorReturn.Close();
+            store.Add(Audit(AuditAction.Updated, VendorReturn.EntityType, vendorReturn.Id, returnBefore, VendorReturnService.Snapshot(vendorReturn)));
+        }
         await store.SaveChangesAsync(ct);
         return credit;
     }
@@ -196,6 +219,13 @@ public sealed class VendorCreditService(
         await useTaxes.VoidAsync(credit.Id, ct);
         credit.Void();
         store.Add(Audit(AuditAction.Voided, EntityType, credit.Id, before, Snapshot(credit)));
+        // The goods it sent back are waiting on the vendor return again.
+        if (credit.VendorReturnId is { } returnId && await store.GetVendorReturnAsync(returnId, ct) is { Status: OpenBook.Domain.Sales.ReturnStatus.Closed } vendorReturn)
+        {
+            var returnBefore = VendorReturnService.Snapshot(vendorReturn);
+            vendorReturn.Reopen();
+            store.Add(Audit(AuditAction.Updated, VendorReturn.EntityType, vendorReturn.Id, returnBefore, VendorReturnService.Snapshot(vendorReturn)));
+        }
         await store.SaveChangesAsync(ct);
         return credit;
     }
@@ -345,6 +375,7 @@ public sealed class VendorCreditService(
         c.AmountRefunded,
         Status = c.Status.ToString(),
         c.Memo,
+        c.VendorReturnId,
         Lines = c.Lines.Select(l => new { l.AccountId, l.Amount, l.Description }),
         Applications = c.Applications.Select(a => new { a.BillId, a.Amount, a.AppliedOn }),
     });

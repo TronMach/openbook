@@ -9,7 +9,7 @@ namespace OpenBook.Application.Accounts;
 /// <param name="DonorRestricted">Nonprofits: the account holds amounts with donor restrictions (income, other income and equity only).</param>
 /// <param name="Excluded1099">Payments to 1099 vendors for this account aren't reportable (materials, merchandise).</param>
 public sealed record CreateAccountCommand(string Name, AccountType Type, string? Number = null, Guid? ParentId = null, string? Description = null, bool DonorRestricted = false,
-    bool Excluded1099 = false);
+    bool Excluded1099 = false, string? ImportCode = null);
 
 /// <param name="DonorRestricted">Null keeps the current setting.</param>
 /// <param name="Excluded1099">Null keeps the current setting.</param>
@@ -43,6 +43,7 @@ public sealed class AccountService(ILedgerStore store, ICompanyStore companies, 
         var account = Account.Create(command.Name, command.Type, command.Number, command.ParentId, command.Description);
         account.SetDonorRestricted(command.DonorRestricted);
         account.SetExcluded1099(command.Excluded1099);
+        account.KeepImportCode(command.ImportCode);
 
         store.Add(account);
         store.Add(Audit(AuditAction.Created, account, before: null));
@@ -150,6 +151,28 @@ public sealed class AccountService(ILedgerStore store, ICompanyStore companies, 
         return changed;
     }
 
+    /// <summary>Keeps the code another program gave each account (see <see cref="Account.ImportCode"/>), audited.</summary>
+    public async Task<int> KeepImportCodesAsync(IReadOnlyDictionary<Guid, string> codes, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(codes);
+        var chart = await GetChartAsync(ct);
+        var changed = 0;
+        foreach (var (id, code) in codes)
+        {
+            var account = chart.Get(id);
+            var before = Snapshot(account);
+            account.KeepImportCode(code);
+            if (Snapshot(account) == before)
+                continue;
+            store.Add(Audit(AuditAction.Updated, account, before));
+            changed++;
+        }
+
+        if (changed > 0)
+            await store.SaveChangesAsync(ct);
+        return changed;
+    }
+
     internal AuditRecord Audit(AuditAction action, Account account, string? before) =>
         AuditRecord.Create(clock.UtcNow, user.Actor, action, EntityType, account.Id, before, Snapshot(account));
 
@@ -178,6 +201,7 @@ public sealed class AccountService(ILedgerStore store, ICompanyStore companies, 
         a.Description,
         a.IsActive,
         TaxLine = a.TaxLineKey,
+        a.ImportCode,
         a.DonorRestricted,
         a.Excluded1099,
     });

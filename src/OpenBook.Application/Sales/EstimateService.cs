@@ -190,6 +190,6 @@ public sealed class EstimateService(ISalesStore store, SalesLineBuilder lineBuil
         e.ApprovalAskedBy,
         e.ApprovalDecidedBy,
         e.ApprovalNote,
-        Lines = e.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Taxable, l.TaxRateId }),
+        Lines = e.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.UnitName, l.Rate, l.Amount, l.Taxable, l.TaxRateId }),
     });
 }

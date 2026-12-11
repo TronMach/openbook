@@ -91,9 +91,13 @@ public static class PickerOptions
 
     public static IReadOnlyList<PickerOption> Items(IEnumerable<Item> items) => Items(items, null);
 
-    /// <summary>Items with the price each would start at on the line (<paramref name="price"/> null for none shown).</summary>
+    /// <summary>
+    /// Items with the price each would start at on the line (<paramref name="price"/> null for none shown). Scanning a unit's
+    /// barcode (a case) finds the item too; the line's unit is then chosen beside its quantity.
+    /// </summary>
     public static IReadOnlyList<PickerOption> Items(IEnumerable<Item> items, Func<Item, decimal?>? price) =>
-        items.Select(i => new PickerOption(i.Id, i.Name, i.Description is { } d && d != i.Name ? d : null, Keywords: i.Barcode,
+        items.Select(i => new PickerOption(i.Id, i.Name, i.Description is { } d && d != i.Name ? d : null,
+            Keywords: string.Join(' ', new[] { i.Barcode }.Concat(i.Units.Select(u => u.Barcode)).OfType<string>()) is { Length: > 0 } codes ? codes : null,
             Price: price?.Invoke(i) is { } p ? Labels.Price(p) : null)).ToList();
 
     /// <summary>Accounts grouped by class, named as the chart shows them (with numbers when the company uses them).</summary>

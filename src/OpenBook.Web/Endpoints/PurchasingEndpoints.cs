@@ -36,6 +36,34 @@ public static class PurchasingEndpoints
                 return "made=" + string.Join(",", made.Select(o => o.Id));
             })).RequireAuthorization();
 
+        // L17 W4: purchase orders for a sales order's drop-ship lines. Fields: date, vendorId (for items without a preferred vendor).
+        app.MapPost("/purchases/orders/drop-ship/{salesOrderId:guid}", async (Guid salesOrderId, IFormCollection form, DropShipService dropShip, CancellationToken ct) =>
+            await Back($"/sales/orders/{salesOrderId}", async () =>
+            {
+                var made = await dropShip.CreateOrdersAsync(salesOrderId, new DropShipOrderCommand(Date(form["date"]) ?? Today(), Id(form["vendorId"])), ct);
+                return $"dropShipped={made.Count}#drop-ship";
+            })).RequireAuthorization();
+
+        // L17 W4: a customer's item numbers. Fields: rows, then item{n}, number{n}, description{n} (blank number and description remove one).
+        app.MapPost("/customers/{id:guid}/items", async (Guid id, IFormCollection form, Application.Sales.CustomerItemService customerItems, CancellationToken ct) =>
+        {
+            try
+            {
+                var rows = int.TryParse(form["rows"], out var n) ? Math.Clamp(n, 0, Domain.Sales.CustomerItem.MaxPerCustomer + 10) : 0;
+                var drafts = Enumerable.Range(0, rows)
+                    .Select(i => (Item: Id(form[$"item{i}"]), Number: form[$"number{i}"].ToString(), Description: form[$"description{i}"].ToString()))
+                    .Where(r => r.Item is not null)
+                    .Select(r => new Domain.Sales.CustomerItemDraft(r.Item!.Value, r.Number, r.Description))
+                    .ToList();
+                await customerItems.SetAsync(id, drafts, ct: ct);
+                return Results.Redirect($"/customers/{id}?itemsSaved=true#item-numbers");
+            }
+            catch (DomainException ex)
+            {
+                return Results.Redirect($"/customers/{id}?itemsError={Uri.EscapeDataString(ex.Message)}#item-numbers");
+            }
+        }).RequireAuthorization();
+
         // Fields: qty:{lineNumber}, date, note.
         app.MapPost("/purchases/orders/{id:guid}/receive", async (Guid id, IFormCollection form, PurchaseOrderService orders, ClosedPeriodOverride closing, CancellationToken ct) =>
         {

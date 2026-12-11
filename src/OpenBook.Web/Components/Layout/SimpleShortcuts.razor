@@ -18,6 +18,10 @@
     {
         @Link("/nonprofit/gifts", L["Gifts"], AreaIcons.Gift)
     }
+    @if (Edition == Edition.Wholesale)
+    {
+        @Link("/sales/orders", L["Sales orders"], AreaIcons.Clipboard)
+    }
     @Link("/vendors/center", L["Vendors"], AreaIcons.Store)
     @Link("/items/center", L["Items"], AreaIcons.Box)
     @if (Settlements)

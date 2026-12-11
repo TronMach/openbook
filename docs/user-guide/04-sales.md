@@ -6,7 +6,7 @@ Everything here starts from **Sales** in the menu.
 
 ## Customers
 
-**Sales → Customers → New customer** (or press `n` then `c`).
+**Sales → Customer** under **Create** (or **Sales → Customers → New customer**, or press `n` then `c`).
 
 - **Display name** is how the customer appears everywhere. It has to be unique.
 - **Company, email, phone, billing and shipping address** print on invoices and statements. The email is where invoices are sent. Each invoice, estimate, credit memo and sales receipt keeps the billing and shipping address it was made with, so reprinting one, or the customer opening its link later, shows where it was sent even after they move; documents made before November 2026 show today's address.
@@ -17,7 +17,16 @@ Everything here starts from **Sales** in the menu.
 - **Tax code** and **exemption certificate** decide the sales tax on their invoices (see [Sales tax](12-sales-tax.md)).
 - **Sales territory** (its own card on the customer's page, once there are territories) puts the customer in a territory; see [Sales territories](#sales-territories).
 
-The customer page shows their invoices, payments and balance, and has a **Statement** you can print or email. Balances on the customer and vendor lists take off unused credit, so they match the aging reports and statements.
+The customer page shows their invoices, payments and balance, and has a **Statement** you can print or email, and a **Price list** of what they pay for each item (see [Pricing](13-pricing.md#reports)).
+
+### Their item numbers
+
+Customers who buy from you on account often have their own number and wording for your products, and want them on your documents. Under **Their item numbers** on the customer's page, choose **Your item** and enter **Their item number**, **Their description** or both, then **Save item numbers** (three blank rows each time; save again for more). Clear both boxes of a row to remove it.
+
+- A new line for the item on their invoices, sales receipts, estimates, sales orders and credit memos starts with their description instead of yours, and shows "Their item no." under it on the form.
+- Printed documents show their number: in a **Your item no.** column when the design has one ([Printed forms](27-printed-forms.md)), otherwise after the description ("Widget · Your item no. AC-7").
+- A sub-customer uses its own numbers, else those of the customer it's billed with.
+- Their purchase orders read into the [document inbox](16-document-inbox.md) match these numbers to your items too. Balances on the customer and vendor lists take off unused credit, so they match the aging reports and statements.
 
 **Customer Center** on the customer list shows the list and one customer side by side, with every transaction they have; see [The simple view](28-simple-view.md#customer-vendor-and-item-centers). The products and services list has an **Item Center** button that does the same for items.
 
@@ -159,8 +168,8 @@ Afterwards each invoice links to its page; **Print them** opens **Sales → Prin
 
 When a customer pays an invoice, record it with **Receive payment**: on the invoice page, or **Sales → Receive payment** (`n` then `p`).
 
-1. Choose the **customer**. Their open invoices are listed.
-2. Enter the **amount received**. It's applied to the oldest invoices first, taking any early payment discount they qualify for. Change the amounts against each invoice if the customer said otherwise, or use **Pay in full** on a row.
+1. Choose the **customer**. Their open invoices are listed, and named under **Amount received**.
+2. Enter the **amount received**. It's applied to the oldest invoices first, taking any early payment discount they qualify for, and the line under the amount says what it pays ("Pays invoice 1001 in full.") and any credit left over. Change the amounts against each invoice if the customer said otherwise, or use **Pay in full** on a row.
 3. Set the **payment date**, the **reference / check no.** and, if you like, the **payment method** (cash, check, card, bank transfer or other).
 4. Choose where it goes in **Deposit to**:
    - **Undeposited Funds** (the default when your chart has it) if you'll take several payments to the bank together. They wait there until you make a deposit, below.
@@ -230,7 +239,7 @@ A salesperson's permission set can have a **discount limit** ([chapter 8](08-use
 - **Approve** (a note is optional): it can go to the customer and be invoiced at those prices.
 - **Send back** with a note saying what to change. The salesperson sees it on their home page (**Quotes and orders sent back to you**) and on the document, changes the prices and saves it again: within their limit it needs no approval; still past it, it waits again.
 
-To set up a salesperson with a discount limit, their own customers and costs hidden, see [Setting up a salesperson](08-users-and-backups.md#setting-up-a-salesperson). Whoever saved the prices can't approve them. An approved quote saved again with the same prices stays approved; with a deeper cut it waits again. Saved by someone without a limit, a document needs no approval. The audit log (**History** on the document) shows who saved the prices, who approved or sent them back, the note, and every line's price.
+To set up a salesperson with a discount limit, their own customers and costs hidden, see [Setting up a salesperson](08-users-and-backups.md#setting-up-a-salesperson). Whoever saved the prices can't approve them. An approved quote saved again with the same prices stays approved; with a deeper cut it waits again. If the salesperson saves the quote or order again while you have it open, **Approve** and **Send back** do nothing and say it was changed after you opened it: open it again and look at the new prices. Saved by someone without a limit, a document needs no approval. The audit log (**History** on the document) shows who saved the prices, who approved or sent them back, the note, and every line's price.
 
 An invoice or sales receipt a salesperson makes directly past their limit is refused instead (it would post at once), and so is a change to an invoice or receipt that cuts a price further.
 

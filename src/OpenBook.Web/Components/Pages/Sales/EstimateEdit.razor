@@ -56,6 +56,7 @@
                 <div class="alert notice" role="status">@_creditWarning</div>
             }
             <SalesLinesEditor Document="OpenBook.Domain.CustomFields.CustomFieldDocuments.Estimate" Classes="_segments.ClassColumn" Lines="_lines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnItemChanged="i => _items = SalesLineModel.WithChanged(_items, i)" OnChange="StateHasChanged" CustomerId="_customerId" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" />
+            <OrderQuantityWarning Items="_items" Ordered="SalesLineModel.Ordered(_lines, _items)" />
 
             <MoreOptions HasContent="@(_segments.Locations.Count > 0)" Open="@(_locationId is not null)">
                 <LocationField Options="_segments" @bind-Value="_locationId" />
@@ -65,7 +66,7 @@
                 <textarea id="memo" rows="2" @bind="_memo" maxlength="1000"></textarea>
             </div>
 
-            <div class="actions">
+            <div class="actions sticky-save">
                 <button type="button" @onclick="SaveAsync" disabled="@(!CanSave || _busy)">Save estimate</button>
                 <span class="muted">Estimates don't affect the books until you turn them into invoices.</span>
             </div>

@@ -40,4 +40,33 @@ public class ReportSubscriptionTests
             "owner", DateTimeOffset.UnixEpoch);
         Assert.False(s.IsDue(DateTimeOffset.UnixEpoch.AddDays(30)));
     }
+
+    [Fact]
+    public void A_new_day_or_a_resume_waits_for_the_next_scheduled_time()
+    {
+        var utc = TimeZoneInfo.Utc;
+        var details = new ReportSubscriptionDetails(Guid.NewGuid(), "a@b.test", ReportFrequency.Weekly, (int)DayOfWeek.Friday, 7, ReportFileFormat.Pdf);
+        var s = ReportSubscription.Create(details, "owner", new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero));
+        s.RecordRun(new DateTimeOffset(2026, 3, 6, 7, 0, 0, TimeSpan.Zero), null, zone: utc); // Friday's send
+
+        // Moved to Mondays on Tuesday the 10th: Monday the 9th has passed, but nobody chose it, so the 16th is next.
+        var tuesday = new DateTimeOffset(2026, 3, 10, 9, 0, 0, TimeSpan.Zero);
+        s.Update(details with { Day = (int)DayOfWeek.Monday }, tuesday);
+        Assert.Equal(tuesday, s.CountedFrom);
+        Assert.False(s.IsDue(tuesday, utc));
+        Assert.False(s.IsDue(tuesday.AddDays(5), utc));
+        Assert.True(s.IsDue(new DateTimeOffset(2026, 3, 16, 7, 0, 0, TimeSpan.Zero), utc));
+
+        // Paused, then resumed weeks later: the Mondays missed while paused don't send.
+        s.Update(details with { Day = (int)DayOfWeek.Monday, IsActive = false }, tuesday.AddDays(1));
+        var resumed = new DateTimeOffset(2026, 4, 1, 12, 0, 0, TimeSpan.Zero);
+        s.Update(details with { Day = (int)DayOfWeek.Monday }, resumed);
+        Assert.False(s.IsDue(resumed, utc));
+        Assert.True(s.IsDue(new DateTimeOffset(2026, 4, 6, 7, 0, 0, TimeSpan.Zero), utc));
+
+        // A new address alone changes nothing about when it sends.
+        var before = s.CountedFrom;
+        s.Update(details with { Day = (int)DayOfWeek.Monday, Recipients = "a@b.test, c@d.test" }, resumed.AddDays(1));
+        Assert.Equal(before, s.CountedFrom);
+    }
 }
