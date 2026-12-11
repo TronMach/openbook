@@ -6,7 +6,7 @@ For whoever looks after the server. This page is about the Docker image with Pos
 
 From the folder with `docker-compose.yml`:
 
-1. Change both `change-me` passwords in `docker-compose.yml` (the database's and the one in the app's connection string) to the same long random password. OpenBook refuses to start with `change-me`, since anyone who has read the file knows it. PostgreSQL keeps the password a database was first created with, so for a database already started with the sample one, change it there too: `docker compose exec db psql -U openbook -c "ALTER USER openbook PASSWORD 'your new password'"`.
+1. Change the three `change-me` passwords in `docker-compose.yml` to long random passwords of your own: `POSTGRES_PASSWORD` is the database administrator's (`postgres`), and `OPENBOOK_DB_PASSWORD` and the one in the app's connection string are OpenBook's own login (`openbook`), so those two are the same. OpenBook refuses to start with `change-me`, since anyone who has read the file knows it. PostgreSQL keeps the password a database was first created with, so for a database already started with the sample one, change it there too: `docker compose exec db psql -U openbook -c "ALTER USER openbook PASSWORD 'your new password'"`.
 2. `docker compose up -d` builds the image and starts PostgreSQL and OpenBook. The first start creates the database tables.
 3. Get the setup code: `docker compose logs openbook` shows a line saying OpenBook has no company yet, with a code like `K7QM-3XRT`. Until a company exists, anyone who can reach the server could open the setup page, so it asks for this code. A new code is made each time OpenBook starts without a company; set `OpenBook:SetupCode` to choose one yourself (for automated installs).
 4. On the server itself, open `http://localhost:8080`, enter the code and set up the company (or move a desktop company in first: the move needs an empty database). Do it straight away. Other computers can't open that port, on purpose; they come in through the HTTPS proxy below.
@@ -75,7 +75,11 @@ HTTPS keeps what's sent private, but on its own it lets anyone who learns a pass
 
 ## A database login that isn't a superuser
 
-The PostgreSQL image makes the compose file's `openbook` login a superuser, which OpenBook doesn't need: it only has to own its own database. A superuser login can also run programs on the database server (`COPY … TO PROGRAM`) and read its files, so if anyone ever got their own SQL through OpenBook, a separate owner login keeps them inside the books. To give OpenBook one:
+OpenBook only has to own its own database. A superuser login can also run programs on the database server (`COPY … TO PROGRAM`) and read its files, so if anyone ever got their own SQL through OpenBook, a login that isn't one keeps them inside the books.
+
+The compose file does this for a new database: the first start runs `compose/postgres/init-openbook.sh`, which makes the `openbook` login (not a superuser, can't create databases or logins) and the `openbook` database it owns. The administrator is `postgres`, whose password only you need. To check: `docker compose exec db psql -U postgres -tAc "select rolsuper from pg_roles where rolname = 'openbook'"` answers `f`.
+
+A database made before December 2026 keeps its logins when you take the new compose file: there `openbook` is the superuser, and the script doesn't run again. Put its password in both `OPENBOOK_DB_PASSWORD` and the connection string, and OpenBook starts as before. To give it a login of its own:
 
 1. Take a backup ([Backups with pg_dump](#backups-with-pg_dump)) and stop OpenBook: `docker compose stop openbook`.
 2. Make the login and a database it owns (use a long random password of your own):
@@ -84,16 +88,15 @@ The PostgreSQL image makes the compose file's `openbook` login a superuser, whic
    docker compose exec db psql -U openbook -d postgres -c "CREATE ROLE openbook_app LOGIN PASSWORD 'your app password'" -c "CREATE DATABASE books OWNER openbook_app"
    ```
 
-3. For a server that already has a company, copy it across as the new login:
+3. Copy the company across as the new login:
 
    ```
    docker compose exec -T db sh -c "pg_dump -U openbook -d openbook -Fc | PGPASSWORD='your app password' pg_restore -h localhost -U openbook_app -d books --no-owner --no-privileges --exit-on-error"
    ```
 
-   (On a new server, skip this: OpenBook creates its tables at the first start.)
 4. In `docker-compose.yml`, change the app's connection string to `Host=db;Database=books;Username=openbook_app;Password=your app password`, then `docker compose up -d`. Sign in and check that the books are as before; `verify-audit` (below) should say the chain is unbroken.
 
-The old `openbook` database stays as it was until you drop it. Keep the `openbook` login for administration (`pg_dump`, restores); in the backup commands below, `-d openbook` becomes `-d books`.
+The old `openbook` database stays as it was until you drop it. Keep the `openbook` login for administration; in the backup commands below, use `-U openbook_app -d books`.
 
 ## Data Protection keys
 
@@ -127,12 +130,11 @@ Schedule it, for example every night at 01:30 from the host's crontab, keeping 3
 
 and copy the `backups` folder somewhere else (another machine, object storage). `pg_dump` takes a consistent snapshot while OpenBook runs.
 
-To restore, stop OpenBook, replace the database and start it again:
+To restore, stop OpenBook, empty the database and restore into it as OpenBook's own login, so the tables stay its own:
 
 ```
 docker compose stop openbook
-docker compose exec -T db dropdb -U openbook openbook
-docker compose exec -T db createdb -U openbook openbook
+docker compose exec -T db psql -U openbook -d openbook -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public"
 docker compose exec -T db pg_restore -U openbook -d openbook --no-owner < openbook-20261101.dump
 docker compose start openbook
 ```
@@ -164,7 +166,7 @@ A company kept by OpenBook Desktop moves into the server's empty database with t
 1. On the desktop computer, quit OpenBook (**Quit OpenBook** on its tray icon, or **Settings → System → Quit OpenBook**) and copy two things to the server, say into `/srv/openbook/move`:
    - the company file `Documents\OpenBook\openbook.db`;
    - the keys folder `%LOCALAPPDATA%\OpenBook\keys`.
-2. Make sure the server's database is empty: nobody has set up a company there. (If someone did, recreate it with `dropdb` / `createdb` as above.)
+2. Make sure the server's database is empty: nobody has set up a company there. (If someone did, empty it as in the restore steps above.)
 3. Run the move in a one-off app container, which uses the server's own keys folder as the target:
 
    ```

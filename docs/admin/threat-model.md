@@ -111,7 +111,7 @@ Left to you: the Data Protection keys folder is **not encrypted** (Desktop `%LOC
 
 What OpenBook does: makes changes visible afterwards. Each audit record is chained to the one before by a SHA-256 hash (`AuditChain`, append-only by trigger). The books check (daily, and on `/accountant/check`) works the chain out again, along with whether entries balance and documents agree with the ledger. The chain's position and hash are written to the log once a day and into the accountant's package; `verify-audit --fingerprint <position>:<hash>` checks that a fingerprint noted then is still the same, and `--against <backup file>` compares with a SQLite backup.
 
-Left to you: keep a fingerprint somewhere the server can't reach (the accountant's package, a note, an emailed log line), and run `verify-audit` now and then. Protect shell, Docker and database access like the books themselves. In the compose file, OpenBook connects as `openbook`, the database's owner (the PostgreSQL image makes it a superuser); keep its password long and the database port unpublished, as the compose file does, or give OpenBook a login of its own that isn't a superuser ([server guide](server.md#a-database-login-that-isnt-a-superuser)). The containers run with `no-new-privileges` and the fewest capabilities that work.
+Left to you: keep a fingerprint somewhere the server can't reach (the accountant's package, a note, an emailed log line), and run `verify-audit` now and then. Protect shell, Docker and database access like the books themselves. In the compose file, OpenBook connects as `openbook`, which owns its database and isn't a superuser (a database made before December 2026 has `openbook` as the superuser until you follow the [server guide](server.md#a-database-login-that-isnt-a-superuser)); the administrator is `postgres`. Keep both passwords long and the database port unpublished, as the compose file does. The containers run with `no-new-privileges` and the fewest capabilities that work.
 
 ### A malicious add-in
 
@@ -155,8 +155,8 @@ Customer links, invitations, capture devices and Stripe webhooks need others to 
 
 Server ([server.md](server.md)):
 
-1. Change both `change-me` passwords in `docker-compose.yml` before the first start (OpenBook won't start with them), set `AllowedHosts` to the server's name, and set up the company straight away with the setup code from `docker compose logs openbook`.
-2. Put an HTTPS reverse proxy in front, with TLS 1.2 and 1.3 only, and let nothing else reach port 8080 ([HTTPS behind a reverse proxy](server.md#https-behind-a-reverse-proxy)). Give OpenBook a database login that isn't a superuser ([server guide](server.md#a-database-login-that-isnt-a-superuser)).
+1. Change the three `change-me` passwords in `docker-compose.yml` before the first start (OpenBook won't start with them), set `AllowedHosts` to the server's name, and set up the company straight away with the setup code from `docker compose logs openbook`.
+2. Put an HTTPS reverse proxy in front, with TLS 1.2 and 1.3 only, and let nothing else reach port 8080 ([HTTPS behind a reverse proxy](server.md#https-behind-a-reverse-proxy)). On a database made before December 2026, give OpenBook a login that isn't a superuser ([server guide](server.md#a-database-login-that-isnt-a-superuser)).
 3. Back up the database **and** `/data/keys`, keep copies off the server, and try a restore now and then ([Backups with pg_dump](server.md#backups-with-pg_dump), [Data Protection keys](server.md#data-protection-keys)).
 4. Require two-factor sign-in for admins and accountants (Settings → Sign-in); give everyone the lowest role that works.
 5. Scope API keys and give them an expiry and an address list; revoke unused ones.
