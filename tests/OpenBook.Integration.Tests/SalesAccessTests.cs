@@ -470,6 +470,23 @@ public sealed class SalesAccessTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_limit_counts_a_line_in_another_unit_from_that_units_price()
+    {
+        var (_, _, acme, item, today) = await LimitedSalesperson();
+        await Run(sp => sp.GetRequiredService<ItemService>().SetUnitsAsync(item.Id, [new ItemUnit("case", 12m)]));
+
+        // A case is 1,200.00 at 100.00 each: 1,150.00 a case is within 10%, 15.00 a case isn't.
+        Assert.Equal(PriceApproval.NotRequired, (await As("pat", sp => sp.GetRequiredService<EstimateService>().CreateAsync(
+            new SaveEstimateCommand(acme.Id, today, [new SalesLineDraft(item.Id, "Widgets", 1m, 1150m, Unit: "case")])))).Approval);
+        var cheap = await As("pat", sp => sp.GetRequiredService<EstimateService>().CreateAsync(
+            new SaveEstimateCommand(acme.Id, today, [new SalesLineDraft(item.Id, "Widgets", 1m, 15m, Unit: "case")])));
+        Assert.Equal(PriceApproval.Pending, cheap.Approval);
+        Assert.Contains("price of 1,200.00", cheap.ApprovalReason, StringComparison.Ordinal);
+        Assert.Equal("sales.discount_over_limit", (await Assert.ThrowsAsync<DomainException>(() => As("pat", sp => sp.GetRequiredService<InvoiceService>().CreateAsync(
+            new CreateInvoiceCommand(acme.Id, today, [new SalesLineDraft(item.Id, "Widgets", 1m, 15m, Unit: "case")]))))).Code);
+    }
+
+    [Fact]
     public async Task Orders_wait_too_and_invoices_and_receipts_past_the_limit_are_refused()
     {
         var (_, _, acme, item, today) = await LimitedSalesperson();

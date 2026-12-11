@@ -69,12 +69,14 @@ public sealed class DiscountLimits(CustomerAccess access, PricingService pricing
 
         var kept = before?.Where(Counts).Select(l => (l.ItemId, l.Rate)).ToHashSet();
         var context = await pricing.ContextAsync(customer, ct);
-        var quantities = PricingContext.Quantities(lines.Where(l => l.Kind == SalesLineKind.Item).Select(l => (l.ItemId, l.Quantity)));
+        // In the item's own unit, as SalesLineBuilder prices them: a line's rate is per its unit (a case of 12, say).
+        var quantities = PricingContext.Quantities(lines.Where(l => l.Kind == SalesLineKind.Item).Select(l => (l.ItemId, l.BaseQuantity)));
         foreach (var line in lines.Where(l => Counts(l) && l.Quantity > 0m && l.Rate >= 0m).OrderBy(l => l.LineNumber))
         {
             if (kept?.Contains((line.ItemId, line.Rate)) == true)
                 continue;
-            var price = context.Quote(items[line.ItemId!.Value], date, quantities[line.ItemId.Value]).Price;
+            var item = items[line.ItemId!.Value];
+            var price = context.Quote(item, date, quantities[item.Id]).InUnit(item, line.UnitName).Price;
             if (price <= 0m || line.Rate >= price)
                 continue;
             var own = 1m - line.Rate / price;
