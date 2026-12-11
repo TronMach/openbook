@@ -202,12 +202,20 @@ public sealed class FormFlowTests(BrowserApp app)
         var amount = p.Locator("input[aria-label='Amount']").First;
         await amount.FillAsync("120");
         await amount.PressAsync("Tab");
+        // Tab from a line's last box goes on to the next line, past the remove button (Ctrl + Delete removes a line).
+        await Assertions.Expect(p.Locator("table.entry > tbody > tr:nth-child(2) input:visible").First).ToBeFocusedAsync();
+
+        // A click into a number box selects what's in it, so typing replaces the amount rather than adding to it.
+        await amount.ClickAsync();
+        await p.Keyboard.TypeAsync("130");
+        await Assertions.Expect(amount).ToHaveValueAsync("130");
+        await amount.PressAsync("Tab");
 
         await p.GetByRole(AriaRole.Button, new() { Name = "Save bill" }).ClickAsync();
         await p.WaitForURLAsync(new Regex("/purchases/bills/[0-9a-f-]{36}$"), new() { Timeout = Slow });
 
         var bill = await Db(db => db.Bills.AsNoTracking().SingleAsync(b => b.Reference == $"M-{tag}"));
-        Assert.Equal((120m, DocumentStatus.Posted), (bill.Total, bill.Status));
+        Assert.Equal((130m, DocumentStatus.Posted), (bill.Total, bill.Status));
         await page.AssertCleanAsync();
     }
 

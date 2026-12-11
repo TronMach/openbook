@@ -1,9 +1,11 @@
 @* The last cell of a line grid's row: the remove button (not on the blank line waiting at the end) and the buttons
-   linegrid.js presses for Alt + Up / Down (move) and Ctrl + D (copy). Those are hidden: the keys are the way to them. *@
+   linegrid.js presses for Alt + Up / Down (move) and Ctrl + D (copy). Those are hidden: the keys are the way to them.
+   The remove button is out of the Tab order (Ctrl + Delete removes a line from the keyboard), so Tab from a line's
+   last box goes on to the next line, as in QuickBooks; a first-timer once tabbed from Amount onto it. *@
 
 @if (!Waiting)
 {
-    <button type="button" class="remove" title="@L["Remove line (Ctrl + Delete)"]" aria-label="@L["Remove line"]" data-line-action="remove" @onclick="OnRemove">×</button>
+    <button type="button" class="remove" tabindex="-1" title="@L["Remove line (Ctrl + Delete)"]" aria-label="@L["Remove line"]" data-line-action="remove" @onclick="OnRemove">×</button>
     <button type="button" hidden aria-label="@L["Move line up"]" data-line-action="up" @onclick="OnUp"></button>
     <button type="button" hidden aria-label="@L["Move line down"]" data-line-action="down" @onclick="OnDown"></button>
     <button type="button" hidden aria-label="@L["Copy line"]" data-line-action="copy" @onclick="OnCopy"></button>

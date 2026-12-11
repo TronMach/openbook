@@ -131,6 +131,19 @@
         }
     });
 
+    // A click into a number box (quantity, rate, amount) selects what's in it, as Tab and the arrows do, so typing
+    // replaces it: a click into a Qty of 1 followed by 2 once gave 21. A click in a box that has the focus already
+    // places the caret as usual.
+    let clicked = null;
+    document.addEventListener('pointerdown', e => {
+        const box = e.target;
+        clicked = box instanceof HTMLInputElement && box.inputMode === 'decimal' && rowOf(box) && document.activeElement !== box ? box : null;
+    }, true);
+    document.addEventListener('click', e => {
+        if (clicked && e.target === clicked && document.activeElement === clicked) clicked.select();
+        clicked = null;
+    }, true);
+
     // Enter in a picker chose something (searchselect.js): on to the line's quantity or amount once the row is redrawn.
     document.addEventListener('ob-picked', e => {
         const picker = e.target;
