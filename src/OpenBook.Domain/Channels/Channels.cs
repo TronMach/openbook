@@ -289,6 +289,8 @@ public sealed class ChannelPayoutLine
 
     internal void Clear() => Type = ChannelLineType.Cleared;
 
+    internal void Unclear() => Type = ChannelLineType.Sale;
+
     public int LineNumber { get; private set; }
     public DateOnly Date { get; private set; }
     public ChannelLineType Type { get; private set; }
@@ -425,6 +427,17 @@ public sealed class ChannelPayout
         ArgumentNullException.ThrowIfNull(references);
         foreach (var line in _lines.Where(l => l.Type == ChannelLineType.Sale && l.Reference is { } r && references.Contains(r)))
             line.Clear();
+    }
+
+    /// <summary>
+    /// Charges marked as already in the books whose payment or gift isn't there any more (voided since): the money still
+    /// arrived, so they're sales again.
+    /// </summary>
+    public void UnclearCharges(IReadOnlySet<string> references)
+    {
+        ArgumentNullException.ThrowIfNull(references);
+        foreach (var line in _lines.Where(l => l.Type == ChannelLineType.Cleared && l.Reference is { } r && references.Contains(r)))
+            line.Unclear();
     }
 
     public void Posted(Guid entryId)

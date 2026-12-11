@@ -107,8 +107,29 @@ public class UserTests
     }
 
     [Theory]
-    [InlineData(7, "user.password_too_short")]
+    [InlineData(11, "user.password_too_short")]
     [InlineData(129, "user.password_too_long")]
-    public void Password_length_is_enforced(int length, string code) =>
-        Assert.Equal(code, Assert.Throws<DomainException>(() => User.ValidatePassword(new string('x', length))).Code);
+    [InlineData(12, null)]
+    public void Password_length_is_enforced(int length, string? code)
+    {
+        if (code is null)
+            User.ValidatePassword(new string('x', length)); // 12 is enough for everyone (ASVS 2.1.1), with or without 2FA
+        else
+            Assert.Equal(code, Assert.Throws<DomainException>(() => User.ValidatePassword(new string('x', length))).Code);
+    }
+
+    [Theory]
+    [InlineData("password1234")]
+    [InlineData("Password123!")]
+    [InlineData("qwertyuiop!!")]
+    [InlineData("iloveyou2026")]
+    [InlineData("OpenBook2026")]
+    public void Common_passwords_are_refused(string password) =>
+        Assert.Equal("user.password_common", Assert.Throws<DomainException>(() => User.ValidatePassword(password)).Code);
+
+    [Theory]
+    [InlineData("correct horse battery")]
+    [InlineData("a long password")]
+    [InlineData("tulip ledger window")]
+    public void Uncommon_passwords_are_accepted(string password) => User.ValidatePassword(password);
 }

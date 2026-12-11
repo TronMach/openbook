@@ -294,6 +294,46 @@ public sealed class ChannelTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_payout_waits_while_a_charge_it_clears_went_into_a_deposit_by_hand()
+    {
+        var undeposited = await _db.CreateAccount("Undeposited Funds", AccountType.OtherCurrentAsset);
+        var income = await _db.CreateAccount("Services", AccountType.Income);
+        var item = await In<ItemService, Domain.Sales.Item>(s => s.CreateAsync(new Domain.Sales.ItemDetails("Work", Domain.Sales.ItemType.Service, income.Id, 50m)));
+        var customer = await In<CustomerService, Domain.Sales.Customer>(s => s.CreateAsync(new Domain.Sales.CustomerDetails("Client")));
+        var invoice = await In<InvoiceService, Domain.Sales.Invoice>(s => s.CreateAsync(new CreateInvoiceCommand(customer.Id, new DateOnly(2026, 3, 1), [new(item.Id, null, 1m, 50m)])));
+        var other = await In<InvoiceService, Domain.Sales.Invoice>(s => s.CreateAsync(new CreateInvoiceCommand(customer.Id, new DateOnly(2026, 3, 1), [new(item.Id, null, 1m, 50m)])));
+        var stripe = await In<ChannelService, SalesChannel>(s => s.CreateAsync(new ChannelDetails("Stripe", ChannelKind.Stripe, _checking.Id, ClearingAccountId: undeposited.Id)));
+        var payment = await In<PaymentService, Domain.Sales.CustomerPayment>(s => s.ReceiveAsync(new ReceivePaymentCommand(customer.Id, new DateOnly(2026, 3, 2), undeposited.Id,
+            [new ApplyToInvoice(invoice.Id, 50m)], Reference: "pi_invoice")));
+        var voided = await In<PaymentService, Domain.Sales.CustomerPayment>(s => s.ReceiveAsync(new ReceivePaymentCommand(customer.Id, new DateOnly(2026, 3, 2), undeposited.Id,
+            [new ApplyToInvoice(other.Id, 50m)], Reference: "pi_voided")));
+
+        var report = string.Join(Environment.NewLine, "Date,Type,Amount,Fee,Net,Payout ID,Reference",
+            "2026-03-10,charge,50.00,-1.45,48.55,po_9,pi_invoice", "2026-03-10,charge,50.00,-1.45,48.55,po_9,pi_voided");
+        var payout = Assert.Single((await Import(stripe, report)).Saved);
+        await In<ChannelService, ChannelPayout>(s => s.PostAsync(payout.Id));
+        await In<ChannelService, ChannelPayout>(s => s.VoidAsync(payout.Id, "Wrong date"));
+
+        // Voided, the payout gave both payments back to Undeposited Funds: one goes to the bank by hand, the other is voided.
+        var deposit = await In<DepositService, Domain.Sales.BankDeposit>(s => s.DepositAsync(new MakeDepositCommand(_checking.Id, new DateOnly(2026, 3, 11),
+            [(Domain.Sales.DepositedKind.Payment, payment.Id)])));
+        await In<PaymentService, Domain.Sales.CustomerPayment>(s => s.VoidAsync(voided.Id, "Recorded twice"));
+
+        var refused = await Assert.ThrowsAsync<DomainException>(() => In<ChannelService, ChannelPayout>(s => s.PostAsync(payout.Id)));
+        Assert.Equal("channel.charge_deposited", refused.Code);
+        Assert.Contains("pi_invoice", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(PayoutStatus.Pending, (await In<ChannelService, IReadOnlyList<ChannelPayout>>(s => s.PayoutsAsync(stripe.Id))).Single().Status);
+
+        // Out of the deposit, it posts: the payment is cleared once, and the voided one's charge is a sale again.
+        await In<DepositService, Domain.Sales.BankDeposit>(s => s.VoidAsync(deposit.Id, "Came through Stripe"));
+        var posted = await In<ChannelService, ChannelPayout>(s => s.PostAsync(payout.Id));
+        Assert.Equal((50m, 50m), (posted.Total(ChannelLineType.Cleared), posted.Total(ChannelLineType.Sale)));
+        var entry = (await In<PostingEngine, JournalEntry?>(e => e.GetAsync(posted.JournalEntryId!.Value)))!;
+        Assert.Equal(-50m, entry.Lines.Where(l => l.AccountId == undeposited.Id).Sum(l => l.Amount));
+        Assert.Empty(await In<DepositService, IReadOnlyList<UndepositedItem>>(s => s.UndepositedAsync()));
+    }
+
+    [Fact]
     public async Task Orders_waiting_to_be_posted_follow_a_later_report()
     {
         var shop = await Channel(ChannelKind.Shopify, "Waiting");

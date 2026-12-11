@@ -126,9 +126,9 @@ public sealed class GapReportsTests : IAsyncLifetime
     {
         var (_, budget) = await ProgramBudget("Food bank", 100m);
         var csv = await In<BudgetService, string>(s => s.ToCsvAsync(budget.Id));
-        Assert.Contains("\"Rent\",100.00", csv, StringComparison.Ordinal);
+        Assert.Contains("\r\nRent,100.00", csv, StringComparison.Ordinal);
 
-        var changed = csv.Replace("\"Rent\",100.00,100.00", "\"Rent\",7.00,8.00", StringComparison.Ordinal);
+        var changed = csv.Replace("Rent,100.00,100.00", "Rent,7.00,8.00", StringComparison.Ordinal);
         var saved = await In<BudgetService, Budget>(s => s.ImportCsvAsync(budget.Id, changed));
 
         Assert.Equal(7m, saved.Lines.Single(l => l.AccountId == _rent.Id && l.Period == 1).Amount);
@@ -137,6 +137,20 @@ public sealed class GapReportsTests : IAsyncLifetime
 
         var refused = await Assert.ThrowsAsync<DomainException>(() => In<BudgetService, Budget>(s => s.ImportCsvAsync(budget.Id, "Account,Jan\nNo such account,5\n")));
         Assert.Equal("budget.csv_account", refused.Code);
+    }
+
+    [Fact]
+    public async Task An_account_name_that_looks_like_a_formula_stays_text_in_the_budget_csv()
+    {
+        var odd = await _db.CreateAccount("=HYPERLINK(\"example.com\")", AccountType.Expense, "6900");
+        var budget = await In<BudgetService, Budget>(s => s.CreateAsync(new CreateBudgetCommand("Odd", 2026)));
+        await In<BudgetService, Budget>(s => s.UpdateAsync(budget.Id, "Odd", [new BudgetAmount(odd.Id, 1, 5m)]));
+
+        var csv = await In<BudgetService, string>(s => s.ToCsvAsync(budget.Id));
+        Assert.Contains("\r\n\"'=HYPERLINK(\"\"example.com\"\")\",5.00", csv, StringComparison.Ordinal);
+
+        var saved = await In<BudgetService, Budget>(s => s.ImportCsvAsync(budget.Id, csv.Replace(",5.00,", ",6.00,", StringComparison.Ordinal)));
+        Assert.Equal(6m, saved.Lines.Single(l => l.AccountId == odd.Id && l.Period == 1).Amount);
     }
 
     private async Task<Grant> GrantWithSpending()
