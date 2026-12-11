@@ -345,6 +345,19 @@ public sealed partial class SecondAuditProjectsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_payment_dated_before_a_draw_pays_no_interest_on_it()
+    {
+        var owed = await _db.CreateAccount("Line of Credit", AccountType.OtherCurrentLiability, "2200");
+        var line = await NewLoan(new LoanDetails("Bank line", owed.Id, Guid.Empty, 1_000m, 12m, 12, Mar31, CreditLimit: 10_000m));
+        await In<LoanService, LoanDraw>(s => s.DrawAsync(line.Id, Mar1.AddDays(14), 9_000m, _checking.Id));
+
+        // Entered after the draw, dated before it: one month on the 1,000 owed then, not on 10,000.
+        var paid = await In<LoanService, LoanPayment>(s => s.PayAsync(line.Id, new LoanPaymentCommand(Mar1, _checking.Id, 500m)));
+        Assert.Equal((10m, 490m), (paid.Interest, paid.Principal));
+        Assert.Equal("loan.overpaid", await Refused(() => In<LoanService, LoanPayment>(s => s.PayAsync(line.Id, new LoanPaymentCommand(Mar1, _checking.Id, 600m)))));
+    }
+
+    [Fact]
     public async Task The_loans_report_counts_draws_and_the_rate_then()
     {
         var owed = await _db.CreateAccount("Line of Credit", AccountType.OtherCurrentLiability, "2200");

@@ -32,8 +32,12 @@ public sealed class ProjectBilling(IProjectStore store, ISalesStore sales, ItemS
             time = await store.GetTimeEntriesAsync(ids, ct);
             if (time.Count != ids.Count)
                 throw new EntityNotFoundException(TimeService.EntityType, ids.First(id => time.All(t => t.Id != id)));
+            // A fixed fee is invoiced as the fee (or its milestones): its time measures the effort, as in TimeService.OpenAsync.
+            var fixedFee = (await store.ListProjectsAsync(ct)).Where(p => p.Arrangement == BillingArrangement.FixedFee).Select(p => p.CustomerId).ToHashSet();
             foreach (var t in time)
             {
+                if (t.CustomerId is { } project && fixedFee.Contains(project))
+                    throw new DomainException("time.fixed_fee", "Some of that time is on a fixed-fee project, which is billed by its fee, not by the hour.");
                 if (t.CustomerId is not { } c || !billed.Contains(c))
                     throw new DomainException("time.wrong_customer", "Some of that time is for a different customer.");
                 if (!t.Billable || t.IsRunning)
