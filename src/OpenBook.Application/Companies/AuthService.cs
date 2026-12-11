@@ -27,7 +27,9 @@ public enum SignInStatus
 
 /// <summary>What a sign-in cookie needs to carry.</summary>
 /// <param name="Areas">With a permission set: each area's level (areas left out have none); null for a built-in role.</param>
-public sealed record AuthenticatedUser(Guid Id, string Username, string SecurityStamp, UserRole Role, IReadOnlyDictionary<string, UserRole>? Areas = null);
+/// <param name="CustomerScope">The set's customer scope (L22); <see cref="CustomerScope.All"/> for a built-in role.</param>
+public sealed record AuthenticatedUser(Guid Id, string Username, string SecurityStamp, UserRole Role, IReadOnlyDictionary<string, UserRole>? Areas = null,
+    CustomerScope CustomerScope = CustomerScope.All, bool HideCost = false, bool HideListPrice = false);
 
 /// <param name="User">Signed in; for <see cref="SignInStatus.TwoFactorRequired"/> only who the second step is for.</param>
 /// <param name="MustSetUpTwoFactor">Signed in, but two-factor sign-in is required for the role and not set up yet: the session may only set it up.</param>
@@ -44,7 +46,7 @@ public sealed record SignInResult(
     Guid? PasskeyId = null);
 
 /// <summary>Local username/password sign-in with lockout after repeated failures.</summary>
-public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, SignInThrottle throttle, IClock clock)
+public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, SignInThrottle throttle, IClock clock, SecurityNotices? notices = null)
 {
     // Verified against when the username doesn't exist, so response time doesn't reveal valid usernames.
     // Static: made once, so an unknown name then costs one hash check, like a known one.
@@ -218,6 +220,7 @@ public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, Sig
         store.Add(AuditRecord.Create(clock.UtcNow, user.Username, AuditAction.Updated, "user", user.Id, null,
             JsonSerializer.Serialize(new { Changed = "password" })));
         await store.SaveChangesAsync(ct);
+        await Notify(user, SecurityChange.PasswordChanged, ct);
         return await store.AuthenticatedAsync(user, ct);
     }
 
@@ -290,8 +293,11 @@ public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, Sig
 
         await store.SaveChangesAsync(ct);
         throttle.Clear(user.Id);
+        await Notify(user, SecurityChange.PasswordReset, ct);
         return user.Username;
     }
+
+    private Task Notify(User user, SecurityChange change, CancellationToken ct) => notices?.SendAsync(user, change, ct) ?? Task.CompletedTask;
 
     private async Task<bool> CheckPasswordAsync(User user, string? password, string? address, CancellationToken ct)
     {

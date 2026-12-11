@@ -41,43 +41,78 @@ public sealed record CustomerResponse(
     DateOnly? ExemptionStartsOn = null,
     string? ExemptionRegions = null,
     decimal? CreditLimit = null,
-    bool CreditHold = false)
+    bool CreditHold = false,
+    Guid? TerritoryId = null)
 {
+    /// <param name="c">Its <c>TerritoryId</c> is its own sales territory (L22 S7), changed through <c>/api/sales/territories/customers/{id}</c>.</param>
     public static CustomerResponse From(Customer c, decimal? balance = null) =>
         new(c.Id, c.DisplayName, c.CompanyName, c.Email, c.Phone, c.BillingAddress, c.ShippingAddress, c.PaymentTermsDays, c.Notes, c.IsActive, balance,
             c.EarlyPaymentDiscountPercent, c.EarlyPaymentDiscountDays, c.Terms.Label, c.TaxCodeId, c.ExemptionCertificate, c.ExemptionReason, c.ExemptionExpiresOn, c.PriceLevelId,
-            c.ParentId, c.BillWithParent, c.NoReminders, c.NoLateFees, c.ExemptionStartsOn, c.ExemptionRegions, c.CreditLimit, c.CreditHold);
+            c.ParentId, c.BillWithParent, c.NoReminders, c.NoLateFees, c.ExemptionStartsOn, c.ExemptionRegions, c.CreditLimit, c.CreditHold, c.TerritoryId);
 }
 
 public sealed record ItemResponse(
-    Guid Id, string Name, ItemType Type, string? Description, decimal Rate, Guid IncomeAccountId, bool IsActive, bool Taxable = true,
-    Guid? InventoryAssetAccountId = null, Guid? CostAccountId = null, decimal? ReorderPoint = null, decimal PurchaseCost = 0m,
+    Guid Id, string Name, ItemType Type, string? Description, decimal? Rate, Guid IncomeAccountId, bool IsActive, bool Taxable = true,
+    Guid? InventoryAssetAccountId = null, Guid? CostAccountId = null, decimal? ReorderPoint = null, decimal? PurchaseCost = 0m,
     IReadOnlyList<QuantityBreakDto>? QuantityBreaks = null, InventoryCostMethod CostMethod = InventoryCostMethod.Fifo, IReadOnlyList<ItemComponent>? Components = null,
     OpenBook.Domain.Inventory.ItemTracking Tracking = OpenBook.Domain.Inventory.ItemTracking.None, string? Barcode = null, bool AutoBuild = false,
     ShortStock SellShort = ShortStock.Company, Guid? PreferredVendorId = null, decimal? ReorderQuantity = null, int? LeadTimeDays = null)
 {
+    /// <summary>
+    /// The item as the API shows it: without its purchase cost for someone whose permission set hides cost (L22 S5), and
+    /// without its own price for one that hides list prices (L22 S4).
+    /// </summary>
+    public static ItemResponse From(Item i, System.Security.Claims.ClaimsPrincipal user)
+    {
+        var response = From(i);
+        if (OpenBook.Application.Companies.AuthClaims.HidesCost(user))
+            response = response with { PurchaseCost = null };
+        if (OpenBook.Application.Companies.AuthClaims.HidesListPrice(user))
+            response = response with { Rate = null, QuantityBreaks = null };
+        return response;
+    }
+
     public static ItemResponse From(Item i) => new(
         i.Id, i.Name, i.Type, i.Description, i.Rate, i.IncomeAccountId, i.IsActive, i.Taxable, i.InventoryAssetAccountId, i.CostAccountId, i.ReorderPoint, i.PurchaseCost,
         i.QuantityBreaks.Select(b => new QuantityBreakDto(b.FromQuantity, b.Kind, b.Value)).ToList(), i.CostMethod, i.Components.ToList(), i.Tracking, i.Barcode, i.AutoBuild, i.SellShort)
     {
         PreferredVendorId = i.PreferredVendorId, ReorderQuantity = i.ReorderQuantity, LeadTimeDays = i.LeadTimeDays,
-        Unit = i.Unit, PackUnit = i.PackUnit, PackSize = i.PackSize, VariantOfId = i.VariantOfId, VariantOptions = i.VariantOptions,
+        Unit = i.Unit, PackUnit = i.PackUnit, PackSize = i.PackSize, VariantOfId = i.VariantOfId, VariantOptions = i.VariantOptions, Units = i.Units,
+        MinimumOrder = i.MinimumOrder, SellsInWholePacks = i.SellsInWholePacks,
     };
+
+    /// <summary>L17 W4: the least ordered at once, in base units; null for none.</summary>
+    public decimal? MinimumOrder { get; init; }
+
+    /// <summary>L17 W4: sold only in whole packs (the pack is the case pack).</summary>
+    public bool SellsInWholePacks { get; init; }
 
     public string? Unit { get; init; }
     public string? PackUnit { get; init; }
     public decimal? PackSize { get; init; }
+
+    /// <summary>Other units it's sold or bought in (L17 W3): name, base units in one, own price (null: base price × that), barcode.</summary>
+    public IReadOnlyList<ItemUnit> Units { get; init; } = [];
     public Guid? VariantOfId { get; init; }
     public string? VariantOptions { get; init; }
 }
 
+/// <summary>One of a customer's item numbers (L17 W4).</summary>
+public sealed record CustomerItemResponse(Guid ItemId, string ItemName, string? Number, string? Description)
+{
+    public static CustomerItemResponse From(CustomerItemRow r) => new(r.Item.Id, r.Item.Name, r.Number, r.Description);
+}
+
+/// <param name="ReplaceAll">Removes the customer's numbers for items not in <paramref name="Items"/>.</param>
+public sealed record CustomerItemsRequest(IReadOnlyList<CustomerItemDraft>? Items, bool ReplaceAll = false);
+
 /// <param name="Rate">For a tax line, the percentage charged.</param>
 public sealed record SalesLineResponse(
     int LineNumber, Guid? ItemId, string? Description, decimal Quantity, decimal Rate, decimal Amount, SalesLineKind Kind, bool Taxable = false, Guid? TaxRateId = null,
-    decimal? ListRate = null, string? PriceSource = null, Guid? ClassId = null)
+    decimal? ListRate = null, string? PriceSource = null, Guid? ClassId = null, string? Unit = null, decimal UnitFactor = 1m, bool DropShip = false, bool WriteOff = false)
 {
     public static SalesLineResponse From(SalesLine l) =>
-        new(l.LineNumber, l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Kind, l.Taxable, l.TaxRateId, l.ListRate, l.PriceSource, l.ClassId);
+        new(l.LineNumber, l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Kind, l.Taxable, l.TaxRateId, l.ListRate, l.PriceSource, l.ClassId, l.UnitName, l.UnitFactor, l.DropShip, l.WriteOff);
 }
 
 public sealed record InvoiceResponse(
@@ -103,12 +138,28 @@ public sealed record InvoiceResponse(
     decimal Subtotal = 0m,
     decimal TaxTotal = 0m,
     Guid? LocationId = null,
-    Guid? SalesRepId = null)
+    Guid? SalesRepId = null,
+    string? ShipVia = null,
+    string? TrackingNumber = null)
 {
     public static InvoiceResponse From(Invoice i) => new(
         i.Id, i.Number, i.CustomerId, i.Date, i.DueDate, i.Memo, i.Total, i.AmountPaid, i.Balance, i.Status, i.JournalEntryId,
         i.Lines.Select(SalesLineResponse.From).ToList(), i.EarlyPaymentDiscountDate, i.EarlyPaymentDiscountPercent, i.EstimateId,
-        i.RecurringInvoiceId, i.LastEmailedAt, i.TaxCodeId, i.TaxExemption, i.Subtotal, i.TaxTotal, i.LocationId, i.SalesRepId);
+        i.RecurringInvoiceId, i.LastEmailedAt, i.TaxCodeId, i.TaxExemption, i.Subtotal, i.TaxTotal, i.LocationId, i.SalesRepId, i.ShipVia, i.TrackingNumber);
+}
+
+/// <summary>How an invoice's goods went; either may be blank.</summary>
+public sealed record InvoiceShippingRequest(string? ShipVia, string? TrackingNumber);
+
+/// <summary>An open sales order line: what's left to deliver, what stock covers now and what's backordered.</summary>
+public sealed record ShipLineResponse(int LineNumber, Guid ItemId, string? Description, decimal Left, decimal CanShip, decimal Backordered);
+
+/// <summary>An open sales order and how far stock lets it ship now (Ready, Part or Waiting), oldest order first.</summary>
+public sealed record OrderShippingResponse(Guid SalesOrderId, string Number, Guid CustomerId, DateOnly Date, string Status, IReadOnlyList<ShipLineResponse> Lines)
+{
+    public static OrderShippingResponse From(OpenBook.Application.Inventory.OrderShipping o) => new(
+        o.Order.Id, o.Order.Number, o.Order.CustomerId, o.Order.Date, o.Status.ToString(),
+        [.. o.Lines.Select(l => new ShipLineResponse(l.Line.LineNumber, l.Line.ItemId!.Value, l.Line.Description, l.Left, l.CanShip, l.Backordered))]);
 }
 
 public sealed record PaymentResponse(
@@ -216,25 +267,31 @@ internal static class SalesApi
         }).Accepts<CustomerDetails>("application/json");
         api.MapPut("/customers/{id:guid}/active", async (Guid id, SetActiveRequest r, CustomerService s, CancellationToken ct) =>
             CustomerResponse.From(await s.SetActiveAsync(id, r.Active, ct)));
+        // L17 W4: what the customer calls your items. PUT changes the items given (blank number and description remove one);
+        // replaceAll removes the ones left out.
+        api.MapGet("/customers/{id:guid}/items", async (Guid id, CustomerItemService s, CancellationToken ct) =>
+            (await s.ListAsync(id, ct)).Select(CustomerItemResponse.From));
+        api.MapPut("/customers/{id:guid}/items", async (Guid id, CustomerItemsRequest r, CustomerItemService s, CancellationToken ct) =>
+            (await s.SetAsync(id, r.Items ?? [], r.ReplaceAll, ct)).Select(CustomerItemResponse.From));
         api.MapPost("/customers/import", async (HttpRequest request, bool? dryRun, CustomerImportService s, CancellationToken ct) =>
         {
             var csv = await Body(request, ct);
             return dryRun == true ? await s.PreviewAsync(csv, ct) : await s.ImportAsync(csv, ct);
         }).Accepts<string>("text/csv");
 
-        api.MapGet("/items", async (bool? includeInactive, ItemService s, CancellationToken ct) =>
-            (await s.ListAsync(includeInactive ?? false, ct)).Select(ItemResponse.From));
-        api.MapGet("/items/{id:guid}", async (Guid id, ItemService s, CancellationToken ct) =>
-            await s.GetAsync(id, ct) is { } i ? Results.Ok(ItemResponse.From(i)) : Results.NotFound());
-        api.MapPost("/items", async (ItemDetails r, ItemService s, CancellationToken ct) =>
+        api.MapGet("/items", async (bool? includeInactive, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            (await s.ListAsync(includeInactive ?? false, ct)).Select(i => ItemResponse.From(i, user)));
+        api.MapGet("/items/{id:guid}", async (Guid id, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            await s.GetAsync(id, ct) is { } i ? Results.Ok(ItemResponse.From(i, user)) : Results.NotFound());
+        api.MapPost("/items", async (ItemDetails r, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
         {
             var i = await s.CreateAsync(r, ct);
-            return Results.Created($"/api/items/{i.Id}", ItemResponse.From(i));
+            return Results.Created($"/api/items/{i.Id}", ItemResponse.From(i, user));
         });
-        api.MapPut("/items/{id:guid}", async (Guid id, ItemDetails r, ItemService s, CancellationToken ct) =>
-            ItemResponse.From(await s.UpdateAsync(id, r, ct)));
-        api.MapPut("/items/{id:guid}/active", async (Guid id, SetActiveRequest r, ItemService s, CancellationToken ct) =>
-            ItemResponse.From(await s.SetActiveAsync(id, r.Active, ct)));
+        api.MapPut("/items/{id:guid}", async (Guid id, ItemDetails r, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            ItemResponse.From(await s.UpdateAsync(id, r, ct), user));
+        api.MapPut("/items/{id:guid}/active", async (Guid id, SetActiveRequest r, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            ItemResponse.From(await s.SetActiveAsync(id, r.Active, ct), user));
         // dryRun: what would change, item by item, saving nothing. Items that can't take the change are skipped with the reason.
         api.MapPost("/items/batch", async (ItemBatchRequest r, bool? dryRun, OpenBook.Application.Inventory.ItemBatchService s, CancellationToken ct) =>
         {
@@ -266,6 +323,8 @@ internal static class SalesApi
             return Results.Created($"/api/sales/invoices/{i.Id}", InvoiceResponse.From(i));
         });
         // Correct a posted invoice in place: its entry reversed and a new one posted, same id and number.
+        sales.MapPut("/invoices/{id:guid}/shipping", async (Guid id, InvoiceShippingRequest r, InvoiceService s, CancellationToken ct) =>
+            InvoiceResponse.From(await s.SetShippingAsync(id, r.ShipVia, r.TrackingNumber, ct)));
         sales.MapPut("/invoices/{id:guid}", async (Guid id, ChangeInvoiceCommand r, InvoiceService s, CancellationToken ct) =>
             InvoiceResponse.From(await s.ChangeAsync(id, Kept(r, await s.GetAsync(id, ct)), ct)));
         sales.MapPost("/invoices/{id:guid}/void", async (Guid id, VoidRequest r, InvoiceService s, CancellationToken ct) =>

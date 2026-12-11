@@ -23,9 +23,10 @@ public enum ErasureKind
 /// <param name="Emails">Sent emails whose recipients and wording were blanked; that they were sent stays.</param>
 /// <param name="ScheduledEmails">Scheduled emails blanked the same way; those not sent yet are cancelled.</param>
 /// <param name="OnlineGifts">Checkouts of the giving page whose name, email and note were blanked.</param>
+/// <param name="PayerAccounts">Bank accounts confirmed as theirs on scanned checks (L21 K2), forgotten.</param>
 public sealed record ErasureCounts(
     int Notes, int Files, int FieldValues, int Emails, int Texts, int ScheduledEmails = 0, int PortalLinks = 0, int DocumentLinks = 0,
-    int OnlineGifts = 0, int Households = 0, int BankAccounts = 0, int Drafts = 0);
+    int OnlineGifts = 0, int Households = 0, int BankAccounts = 0, int Drafts = 0, int PayerAccounts = 0);
 
 /// <summary>Takes away what's kept around a customer or vendor, in the database, inside the caller's transaction (which saves).</summary>
 public interface IRecordEraser

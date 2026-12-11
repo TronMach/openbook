@@ -59,6 +59,22 @@ public sealed class VendorCredit
     public void SetLocation(Guid? locationId) => LocationId = locationId == Guid.Empty ? null : locationId;
     public DateTimeOffset CreatedAt { get; private set; }
 
+    private readonly List<Sales.ReturnSourceLine> _returnLines = [];
+
+    /// <summary>The vendor return it was made from when the goods went back (L17 W5); null otherwise.</summary>
+    public Guid? VendorReturnId { get; private set; }
+
+    /// <summary>How much of each of the vendor return's lines it sent back.</summary>
+    public IReadOnlyList<Sales.ReturnSourceLine> ReturnLines => _returnLines;
+
+    public void SetReturn(Guid vendorReturnId, IReadOnlyList<Sales.ReturnSourceLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        VendorReturnId = vendorReturnId;
+        _returnLines.Clear();
+        _returnLines.AddRange(lines);
+    }
+
     public IReadOnlyList<BillLine> Lines => _lines;
     public IReadOnlyList<VendorCreditApplication> Applications => _applications;
 

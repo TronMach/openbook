@@ -1,0 +1,53 @@
+@* What a quote or sales order's prices wait for (L22 S6): the lines past the limit, who saved them, and for those who
+   can approve (accountant in sales), Approve and Send back. Draws nothing for a document that needs no approval. *@
+
+@if (Item.Approval == PriceApproval.Pending)
+{
+    <div class="alert notice no-print" role="status" id="approval">
+        <p><strong>@L["Waiting for approval of its prices."]</strong> @L["It can't be sent, printed for the customer, offered in the portal or invoiced until someone who can approve discounts approves it."]</p>
+        <p style="white-space: pre-line">@Item.Reason</p>
+        <p class="muted">@L["Saved by {0}.", Item.AskedBy ?? ""]</p>
+    </div>
+    <div class="card no-print">
+        <h2>@L["Approve the prices"]</h2>
+        <PostForm Action="@($"/sales/approvals/{Kind}/{Item.Id}")" data-enhance="false">
+            <AntiforgeryToken />
+            <input type="hidden" name="back" value="@Back" />
+            <input type="hidden" name="version" value="@Version" />
+            <div class="field">
+                <label for="approval-note">@L["Note"] <span class="muted">@L["(needed to send it back)"]</span></label>
+                <input id="approval-note" name="note" maxlength="500" />
+            </div>
+            <div class="actions">
+                <button type="submit" disabled hidden aria-hidden="true"></button>
+                <button type="submit" name="decision" value="approve">@L["Approve"]</button>
+                <button type="submit" name="decision" value="send-back" class="secondary">@L["Send back"]</button>
+            </div>
+        </PostForm>
+    </div>
+}
+else if (Item.Approval == PriceApproval.SentBack)
+{
+    <div class="alert error no-print" role="alert" id="approval">
+        <p><strong>@L["Sent back by {0}: {1}", Item.DecidedBy ?? "", Item.Note ?? ""]</strong></p>
+        <p>@L["Change the prices and save it again: within the limit it needs no approval, past it it's asked again."]</p>
+        <p style="white-space: pre-line">@Item.Reason</p>
+    </div>
+}
+else if (Item.Approval == PriceApproval.Approved)
+{
+    <p class="muted no-print" id="approval">@L["Prices approved by {0}.", Item.DecidedBy ?? ""] @Item.Note</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public PriceApprovalItem Item { get; set; } = default!;
+
+    /// <summary>"estimates" or "orders", as in the form's address.</summary>
+    [Parameter, EditorRequired] public string Kind { get; set; } = "estimates";
+
+    /// <summary>The page to come back to after a decision.</summary>
+    [Parameter, EditorRequired] public string Back { get; set; } = "/sales/approvals";
+
+    /// <summary>The record's version when the page opened, read before the record: a decision on a changed one is refused.</summary>
+    [Parameter] public int? Version { get; set; }
+}

@@ -7,6 +7,7 @@ using OpenBook.Application.Projects;
 using OpenBook.Application.Purchases;
 using OpenBook.Application.Sales;
 using OpenBook.Application.Companies;
+using OpenBook.Application.Documents;
 using OpenBook.Domain.Accounts;
 using OpenBook.Domain.Auditing;
 using OpenBook.Domain.Banking;
@@ -359,6 +360,7 @@ public sealed class CaptureService(ICaptureStore store, AuthService auth, IServi
         if (System.Text.Json.Nodes.JsonNode.Parse(payload) is System.Text.Json.Nodes.JsonObject json)
         {
             json.Remove("photo");
+            json.Remove("back");
             var kept = json.ToJsonString();
             if (kept.Length <= CaptureDraft.MaxPayload)
                 return kept;
@@ -377,6 +379,7 @@ public sealed class CaptureService(ICaptureStore store, AuthService auth, IServi
         CaptureKind.Time or CaptureKind.Mileage => "projects",
         CaptureKind.Expense => "banking",
         CaptureKind.Receipt => "purchases",
+        // A check is scanned from Sales → Receive payment → Scan checks, so it takes what that does.
         _ => "sales",
     };
 
@@ -450,6 +453,22 @@ public sealed class CaptureService(ICaptureStore store, AuthService auth, IServi
                 break;
             }
 
+            case CaptureKind.Check:
+            {
+                // As Scan checks is closed to them: a check comes from anyone who pays, so its payer may be anyone's customer.
+                if (!(await sp.GetRequiredService<CustomerAccess>().CurrentAsync(ct)).All)
+                    throw new DomainException("capture.check_own_customers", "Someone limited to their own customers can't scan checks: they come from anyone who pays. Dismiss it, and hand the check to the office.");
+                var c = Read<CheckPayload>(draft);
+                var front = Photo(c.Photo, "check.jpg") ?? throw new DomainException("capture.photo_required", "A check needs a photo of its front.");
+                var back = Photo(c.Back, "check-back.jpg");
+                var upload = await sp.GetRequiredService<DocumentCaptureService>().UploadCheckPhotosAsync(front.Name, front.Bytes, back?.Name, back?.Bytes, ct);
+                var check = upload.Checks.Concat(upload.SetAside).Concat(upload.Copies.Select(x => x.SetAside).OfType<Domain.Documents.CapturedDocument>()).First();
+                // Set aside on arrival (a copy, or a back alone): entered, with the reason for whoever sent it.
+                var aside = upload.Checks.Count == 0 ? check.ReadNote : null;
+                draft.Entered(DocumentCaptureService.EntityType, check.Id, aside is null ? null : $"Set aside on arrival: {aside}");
+                break;
+            }
+
             default:
             {
                 var r = Read<ReceiptPayload>(draft);
@@ -461,9 +480,10 @@ public sealed class CaptureService(ICaptureStore store, AuthService auth, IServi
             }
         }
 
-        // A photo the record couldn't take stays here until someone has seen why: the device deletes its copy now.
-        if (draft.Status == CaptureStatus.Entered && draft.Error is null && System.Text.Json.Nodes.JsonNode.Parse(draft.Payload) is System.Text.Json.Nodes.JsonObject json
-            && json.Remove("photo"))
+        // A photo the record couldn't take stays here until someone has seen why: the device deletes its copy now. A
+        // check's note never says that (its photos are on the check), so its photos go whatever the note.
+        if (draft.Status == CaptureStatus.Entered && (draft.Error is null || draft.Kind == CaptureKind.Check)
+            && System.Text.Json.Nodes.JsonNode.Parse(draft.Payload) is System.Text.Json.Nodes.JsonObject json && (json.Remove("photo") | json.Remove("back")))
             draft.Compact(json.ToJsonString());
     }
 
@@ -479,13 +499,13 @@ public sealed class CaptureService(ICaptureStore store, AuthService auth, IServi
         }
     }
 
-    private static (string Name, byte[] Bytes)? Photo(PhotoPayload? photo)
+    private static (string Name, byte[] Bytes)? Photo(PhotoPayload? photo, string unnamed = "receipt.jpg")
     {
         if (photo is null || string.IsNullOrEmpty(photo.Base64))
             return null;
         try
         {
-            return (string.IsNullOrWhiteSpace(photo.FileName) ? "receipt.jpg" : photo.FileName, Convert.FromBase64String(photo.Base64));
+            return (string.IsNullOrWhiteSpace(photo.FileName) ? unnamed : photo.FileName, Convert.FromBase64String(photo.Base64));
         }
         catch (FormatException)
         {
@@ -516,6 +536,9 @@ public sealed class CaptureService(ICaptureStore store, AuthService auth, IServi
         DateOnly Date, decimal Amount, Guid AccountId, Guid CategoryId, Guid? VendorId, string? Payee, string? Memo, PhotoPayload? Photo);
 
     private sealed record ReceiptPayload(PhotoPayload? Photo);
+
+    /// <summary>A check's front, and its back when it was photographed too.</summary>
+    private sealed record CheckPayload(PhotoPayload? Photo, PhotoPayload? Back);
 
     /// <summary>An invoice or estimate; a line without a rate is priced for the customer as the online form would.</summary>
     private sealed record SalePayload(Guid CustomerId, DateOnly Date, IReadOnlyList<SaleLinePayload>? Lines, string? Memo)

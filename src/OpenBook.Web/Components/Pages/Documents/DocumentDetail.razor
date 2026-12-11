@@ -9,6 +9,8 @@
 @inject ItemService ItemService
 @inject PurchaseOrderService Orders
 @inject AccountService AccountService
+@inject CheckMatchService CheckMatches
+@inject ICheckPages CheckPages
 
 <PageTitle>Document · OpenBook</PageTitle>
 
@@ -26,8 +28,16 @@
         {
             <ActionLink Class="button secondary" Href="@($"/documents/{_next.Id}")">Next to check</ActionLink>
         }
+        @if (_document.StackId is { } stack)
+        {
+            <ActionLink Class="button secondary" Href="@($"/sales/payments/scan/{stack}")">@L["The upload"]</ActionLink>
+        }
         <ActionLink Class="button secondary" Href="@($"/audit?entityId={_document.Id}")">History</ActionLink>
     </div>
+    @if (_check && StackPlace() is { } place)
+    {
+        <p class="muted">@place</p>
+    }
     @if (_document.ReceivedFrom is { } emailed)
     {
         <p class="muted">Emailed by @emailed. Who an email says it's from can be made up: check it as you would any bill.</p>
@@ -40,6 +50,10 @@
     @if (Done is "saved")
     {
         <div class="alert notice" role="status">Saved.</div>
+    }
+    else if (Done is "payer")
+    {
+        <div class="alert notice" role="status">@L["The customer is chosen."]</div>
     }
     else if (Done is "read")
     {
@@ -67,6 +81,24 @@
                 {
                     <li>The vendor has a bill for the same amount close to this date: <a href="/purchases/bills/@b.Id">@(b.Reference is { } r ? $"bill {r}" : "a bill without a number") of @Labels.Date(b.Date)</a>.</li>
                 }
+                @foreach (var c in dup.SameCheck)
+                {
+                    <li>
+                        @L["The same check (number {0}, the same account, {1}) was scanned on {2}:", c.Number ?? "", Labels.Amount(c.RecordedAmount ?? c.Total ?? 0m), c.CreatedAt.InCompanyTime().ToString("g")]
+                        @if (c.Status == CapturedDocumentStatus.Done && c.ResultId is { } recordedId)
+                        {
+                            <text>&#32;</text><ActionLink Href="@Links.ForAuditEntity(c.ResultType!, recordedId)">@L["already recorded"]</ActionLink>
+                        }
+                        else
+                        {
+                            <text>&#32;</text><ActionLink Href="@($"/documents/{c.Id}")">@L["waiting to be recorded"]</ActionLink>
+                        }
+                        @if (_document.Status == CapturedDocumentStatus.New)
+                        {
+                            <text>&#32;</text><span>@L["Recording this one would be refused."]</span>
+                        }
+                    </li>
+                }
             </ul>
             <span>Dismiss this one if it's a copy.</span>
         </div>
@@ -93,12 +125,25 @@
             DocumentReadMethods.Claude => "Read by Claude.",
             DocumentReadMethods.Ocr => "Read on this server with OCR; scans can be misread, so check every figure.",
             DocumentReadMethods.Text => "Read from the file's text on this server.",
+            _ when _check => L["Nothing was read from this check."],
             _ => "Nothing was read from this file.",
         })
         @_document.ReadNote
     </p>
 
-    @if (_file is not null)
+    @if (_file is not null && _check)
+    {
+        <details class="card" open>
+            <summary>@L["The check"]</summary>
+            <OpenBook.Web.Components.Documents.CheckPicture File="_file" Crop="_document.Crop" PdfPicture="_pdfPicture" Alt="@L["The check"]" Embed="true" />
+            @if (_back is not null)
+            {
+                <h3>@L["The back"]</h3>
+                <OpenBook.Web.Components.Documents.CheckPicture File="_back" Alt="@L["The back of the check"]" MaxHeight="18rem" />
+            }
+        </details>
+    }
+    else if (_file is not null)
     {
         <details class="card" open>
             <summary>The document</summary>
@@ -117,7 +162,161 @@
         </details>
     }
 
-    @if (_document.Status == CapturedDocumentStatus.New)
+    @if (_document.Status == CapturedDocumentStatus.New && _check)
+    {
+        <div class="card">
+            <h2>@L["Check what was read"]</h2>
+            <p class="muted">@L["The picture of the check stays attached as the record of it. OpenBook keeps the routing number and only the last four digits of the payer's account number."]</p>
+            @if (CapturedDocument.AmountTypedAfter(_document.ReadBy) && _document.Total is null)
+            {
+                <div class="alert error" role="alert" id="type-amount">
+                    @L["This check was read on this computer, which often misreads handwriting, so the amount isn't taken from the scan. Type it from the check."]
+                    @if (_document.AmountInFigures is { } readHere)
+                    {
+                        <text>&#32;</text><span>@L["It looked like {0}.", Labels.Amount(readHere)]</span>
+                    }
+                </div>
+            }
+            else if (_document.CheckAmountsDisagree())
+            {
+                <div class="alert error" role="alert">@L["The amount in figures ({0}) and the amount in words ({1}) don't agree. Type the amount from the check.", Labels.Amount(_document.AmountInFigures!.Value), _document.AmountInWords!]</div>
+            }
+            @if (_document.RoutingNumber is { } routing && !PayerAccounts.RoutingChecksumOk(routing))
+            {
+                <div class="alert notice" role="status" id="routing-checksum">@L["The routing number {0} fails its check digit, so it was probably misread. Check it against the numbers along the bottom of the check.", routing]</div>
+            }
+            <PostForm Action="@($"/documents/{_document.Id}/check")" data-enhance="false" data-unsaved-watch="true">
+                <AntiforgeryToken />
+                <div class="row">
+                    <div class="field">
+                        <label for="partyId">@L["Customer"]</label>
+                        <select id="partyId" name="partyId" data-search>
+                            <option value="">@L["Not chosen"]</option>
+                            @foreach (var (id, name) in _parties)
+                            {
+                                <option value="@id" selected="@(id == _document.CustomerId)">@name</option>
+                            }
+                        </select>
+                        @if (_document.Party is { } printed && _document.CustomerId is null)
+                        {
+                            <span class="hint">@L["The check is from {0}; choose them above if they're on the list.", printed]</span>
+                        }
+                    </div>
+                    <div class="field">
+                        <label for="party">@L["Payer as printed"]</label>
+                        <input id="party" name="party" maxlength="200" value="@_document.Party" />
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="payerAddress">@L["Payer's address"]</label>
+                    <input id="payerAddress" name="payerAddress" maxlength="@CapturedDocument.MaxPayerAddress" value="@_document.PayerAddress" />
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="number">@L["Check number"]</label>
+                        <input id="number" name="number" maxlength="50" value="@_document.Number" />
+                    </div>
+                    <div class="field">
+                        <label for="date">@L["Date on the check"]</label>
+                        <input id="date" type="date" name="date" value="@_document.Date?.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="field">
+                        <label for="total">@L["Amount"]</label>
+                        <input id="total" name="total" class="amount" inputmode="decimal" value="@Money(_document.Total)" />
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="amountInWords">@L["Amount in words"]</label>
+                    <input id="amountInWords" name="amountInWords" maxlength="@CapturedDocument.MaxAmountInWords" value="@_document.AmountInWords" />
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="memo">@L["Memo"]</label>
+                        <input id="memo" name="memo" maxlength="@CapturedDocument.MaxMemo" value="@_document.Memo" />
+                    </div>
+                    <div class="field">
+                        <label for="bankName">@L["Bank"]</label>
+                        <input id="bankName" name="bankName" maxlength="@CapturedDocument.MaxBankName" value="@_document.BankName" />
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="routingNumber">@L["Routing number"]</label>
+                        <input id="routingNumber" name="routingNumber" maxlength="11" inputmode="numeric" autocomplete="off" value="@_document.RoutingNumber" />
+                    </div>
+                    <div class="field">
+                        <label for="accountNumber">@L["Payer's account number"]</label>
+                        <input id="accountNumber" name="accountNumber" maxlength="20" inputmode="numeric" autocomplete="off"
+                               placeholder="@(_document.PayerAccountLast4 is { } last4 ? $"••••{last4}" : null)" />
+                        <span class="hint">@(_document.PayerAccountLast4 is { } shown
+                            ? L["Read as ending in {0}. Type the whole number only to correct it; it isn't kept, only its last four digits.", shown]
+                            : L["Not read. Type it from the bottom of the check if you like; it isn't kept, only its last four digits."])</span>
+                    </div>
+                </div>
+                <div class="actions"><button type="submit">@L["Save"]</button></div>
+            </PostForm>
+
+            <div class="actions">
+                @if (_settings.IsReady)
+                {
+                    <PostForm Action="@($"/documents/{_document.Id}/read")" data-enhance="false" style="display:inline">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="with" value="claude" />
+                        <button type="submit" class="secondary">@L["Read again with Claude"]</button>
+                    </PostForm>
+                }
+                @if (_document.Crop is null)
+                {
+                    @* L21 K6: a page holding several checks is told apart only by Claude. *@
+                    <PostForm Action="@($"/documents/{_document.Id}/read")" data-enhance="false" style="display:inline">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="with" value="server" />
+                        <button type="submit" class="secondary">@L["Read again on this computer"]</button>
+                    </PostForm>
+                }
+                <PostForm Action="@($"/documents/{_document.Id}/dismiss")" data-enhance="false" style="display:inline">
+                    <AntiforgeryToken />
+                    <button type="submit" class="secondary">@L["Dismiss"]</button>
+                </PostForm>
+            </div>
+            @if (_settings.IsReady || _document.Crop is null)
+            {
+                <p class="hint">@L["Reading again replaces the fields above, including anything you corrected."]</p>
+            }
+        </div>
+
+        @if (_suggestion is { } suggestion)
+        {
+            <div class="card" id="suggested">
+                <h2>@L["Suggested"]</h2>
+                <OpenBook.Web.Components.Documents.CheckSuggestionView Suggestion="suggestion" Document="_document" />
+            </div>
+        }
+
+        <div class="card" id="make">
+            @* L21 K3: the receive payment form (or the gift form) opens filled in from the check and its suggestion; saving
+               it attaches the picture and marks the check done. Nothing is recorded until then. *@
+            @if (_suggestion is { Gift: true })
+            {
+                <h2>@L["Record the gift"]</h2>
+                <p class="muted">@L["Opens the gift form filled in from the check: the donor and pledge suggested above, received today by check into Undeposited Funds. Check it and record it; the picture is attached to the gift."]</p>
+                <div class="actions">
+                    <ActionLink Class="button" Href="@($"/nonprofit/gifts/new?check={_document.Id}")">@L["Record gift"]</ActionLink>
+                    <ActionLink Class="button secondary" Href="@($"/sales/payments/new?check={_document.Id}")">@L["Record a payment instead"]</ActionLink>
+                </div>
+            }
+            else
+            {
+                <h2>@L["Record the payment"]</h2>
+                <p class="muted">@L["Opens the receive payment form filled in from the check: the customer and invoices suggested above, received today by check into Undeposited Funds. Check it and save; the picture is attached to the payment."]</p>
+                <div class="actions">
+                    <ActionLink Class="button" Href="@($"/sales/payments/new?check={_document.Id}")">@L["Record payment"]</ActionLink>
+                </div>
+            }
+            <p class="hint">@L["Save any changes to the check's fields above first: the form is filled in from what's saved."]</p>
+        </div>
+    }
+    else if (_document.Status == CapturedDocumentStatus.New)
     {
         <div class="card">
             <h2>Check what was read</h2>
@@ -376,10 +575,15 @@
 @code {
     private CapturedDocument? _document;
     private DocumentDuplicates? _duplicates;
+    private CheckSuggestion? _suggestion;
     private CapturedDocument? _next;
     private OpenBook.Domain.Attachments.Attachment? _file;
+    private OpenBook.Domain.Attachments.Attachment? _back;
+    private int _onPage;
+    private bool _pdfPicture;
     private DocumentReadingSettings _settings = default!;
     private bool _fromVendor;
+    private bool _check;
     private bool _prices;
     private int _rows;
     private decimal? _linesTotal;
@@ -411,7 +615,15 @@
         _next = await DocumentService.NextWaitingAsync(_document.Id);
         var files = await AttachmentService.ListAsync(DocumentCaptureService.EntityType, _document.Id);
         _file = files.Count > 0 ? files[0] : null;
+        // A check's back (L21 K4) is attached after its front.
+        _back = _document.HasBack && files.Count > 1 ? files[1] : null;
+        _pdfPicture = _file is not null && await OpenBook.Web.Components.Documents.CheckPicture.PdfHasPictureAsync(AttachmentService, CheckPages, _file, _document.Crop);
+        if (_document.StackId is { } stackId && _document.Position is not null)
+            _onPage = (await DocumentService.ListStackAsync(stackId)).Count(d => d.FileHash == _document.FileHash && d.Page == _document.Page && d.Position is not null);
         _fromVendor = DocumentKinds.IsFromVendor(_document.Kind);
+        _check = _document.Kind == DocumentKind.CustomerCheck;
+        if (_check && _document.Status == CapturedDocumentStatus.New)
+            _suggestion = await CheckMatches.SuggestAsync(_document.Id);
         _prices = DocumentKinds.HasPrices(_document.Kind);
         _rows = _document.Lines.Count + 5;
         _linesTotal = _document.Lines.Any(l => l.Amount is not null) ? _document.Lines.Sum(l => l.Amount ?? 0m) : null;
@@ -432,6 +644,15 @@
                 .OrderByDescending(o => o.Date).ToList();
         }
     }
+
+    /// <summary>Where a check of a stack came from (L21 K4): its place on the page and in the file.</summary>
+    private string? StackPlace() => (_document!.Position, _document.Page) switch
+    {
+        ({ } position, { } page) => L["Check {0} of {1} on page {2} of the file uploaded.", position, _onPage, page].Value,
+        ({ } position, null) => L["Check {0} of {1} on the page uploaded.", position, _onPage].Value,
+        (null, { } page) => L["Page {0} of the file uploaded.", page].Value,
+        _ => null,
+    };
 
     private static string? Plain(decimal? value) => value?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
 

@@ -28,4 +28,19 @@ public sealed class FakeClaude : IClaudeDocumentReader, OpenBook.Application.Set
         Calls.Add((apiKey, model, kind, fileName));
         return Failure is { } message ? throw new DocumentReadException(message) : Task.FromResult(Answer);
     }
+
+    /// <summary>What a check reads as: the JSON answer Claude would give for one check, put through the real parse as a page holding it alone.</summary>
+    public string CheckAnswer { get; set; } = "{}";
+
+    /// <summary>The JSON answer for a page, by the file name it's sent as (a stack's pages are "file-page-2.pdf"), in place of <see cref="CheckAnswer"/>.</summary>
+    public Dictionary<string, string> CheckPages { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public Task<CheckPageReading> ReadCheckPageAsync(string apiKey, string model, string fileName, byte[] content, CancellationToken ct)
+    {
+        lock (Calls)
+            Calls.Add((apiKey, model, DocumentKind.CustomerCheck, fileName));
+        if (Failure is { } message)
+            throw new DocumentReadException(message);
+        return Task.FromResult(CheckPageReading.Parse(CheckPages.TryGetValue(fileName, out var page) ? page : $$"""{"side":"front","checks":[{{CheckAnswer}}]}"""));
+    }
 }

@@ -51,11 +51,24 @@ public sealed record CreateUserRequest(string Username, string Password, UserRol
 public sealed record ChangeRoleRequest(UserRole Role, Guid? PermissionSetId = null);
 
 /// <param name="Levels">Area key (as in API key scopes) → ViewOnly, Standard or Accountant; areas left out have none.</param>
-public sealed record PermissionSetRequest(string Name, IReadOnlyDictionary<string, UserRole> Levels, string? Description = null);
-
-public sealed record PermissionSetResponse(Guid Id, string Name, string? Description, IReadOnlyDictionary<string, UserRole> Levels, bool IsActive)
+/// <param name="CustomerScope">All customers, or only the person's own (customers whose responsible person is the worker linked to them); null keeps a set's, and a new set reaches all.</param>
+/// <param name="HideCost">Leaves out what items cost; null keeps a set's, and a new set shows it.</param>
+/// <param name="MaxDiscountPercent">How far below the customer's price the person may go without approval (0–100); null keeps a set's, and a new set has no limit.</param>
+/// <param name="NoDiscountLimit">True takes the set's discount limit away (<paramref name="MaxDiscountPercent"/> is then ignored).</param>
+/// <param name="HideListPrice">Leaves out items' own (list) prices; null keeps a set's, and a new set shows them.</param>
+public sealed record PermissionSetRequest(string Name, IReadOnlyDictionary<string, UserRole> Levels, string? Description = null, CustomerScope? CustomerScope = null,
+    bool? HideCost = null, decimal? MaxDiscountPercent = null, bool? NoDiscountLimit = null, bool? HideListPrice = null)
 {
-    public static PermissionSetResponse From(PermissionSet s) => new(s.Id, s.Name, s.Description, s.LevelMap, s.IsActive);
+    /// <summary>The change of limit asked for; null keeps it.</summary>
+    public DiscountLimit? LimitChange() => NoDiscountLimit == true ? new(null) : MaxDiscountPercent is { } percent ? new(percent) : null;
+}
+
+/// <param name="MaxDiscountPercent">Null for no discount limit.</param>
+public sealed record PermissionSetResponse(Guid Id, string Name, string? Description, IReadOnlyDictionary<string, UserRole> Levels, bool IsActive, CustomerScope CustomerScope = CustomerScope.All,
+    bool HideCost = false, decimal? MaxDiscountPercent = null, bool HideListPrice = false)
+{
+    public static PermissionSetResponse From(PermissionSet s) =>
+        new(s.Id, s.Name, s.Description, s.LevelMap, s.IsActive, s.CustomerScope, s.HideCost, s.MaxDiscountPercent, s.HideListPrice);
 }
 
 public sealed record ResetPasswordRequest(string NewPassword);
@@ -130,11 +143,13 @@ internal static class AccessApi
         sets.MapGet("/", async (PermissionSetService s, CancellationToken ct) => (await s.ListAsync(ct)).Select(PermissionSetResponse.From));
         sets.MapPost("/", async (PermissionSetRequest r, PermissionSetService s, CancellationToken ct) =>
         {
-            var set = await s.CreateAsync(r.Name, r.Description, r.Levels ?? new Dictionary<string, UserRole>(), ct);
+            var set = await s.CreateAsync(r.Name, r.Description, r.Levels ?? new Dictionary<string, UserRole>(), r.CustomerScope ?? CustomerScope.All, r.HideCost ?? false,
+                r.LimitChange()?.Percent, r.HideListPrice ?? false, ct);
             return Results.Created($"/api/users/permission-sets/{set.Id}", PermissionSetResponse.From(set));
         });
         sets.MapPut("/{id:guid}", async (Guid id, PermissionSetRequest r, PermissionSetService s, CancellationToken ct) =>
-            PermissionSetResponse.From(await s.UpdateAsync(id, r.Name, r.Description, r.Levels ?? new Dictionary<string, UserRole>(), ct)));
+            PermissionSetResponse.From(await s.UpdateAsync(id, r.Name, r.Description, r.Levels ?? new Dictionary<string, UserRole>(), r.CustomerScope, r.HideCost, r.LimitChange(),
+                r.HideListPrice, ct)));
         sets.MapPut("/{id:guid}/active", async (Guid id, SetActiveRequest r, PermissionSetService s, CancellationToken ct) =>
             PermissionSetResponse.From(await s.SetActiveAsync(id, r.Active, ct)));
         users.MapPut("/{id:guid}/active", async (Guid id, SetActiveRequest r, UserService s, CancellationToken ct) => UserResponse.From(await s.SetActiveAsync(id, r.Active, ct)));

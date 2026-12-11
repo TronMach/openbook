@@ -15,10 +15,38 @@ public static class SalesFlowEndpoints
     public static IEndpointRouteBuilder MapSalesFlowEndpoints(this IEndpointRouteBuilder app)
     {
         // Fields: mode (rest/percent/lines), percent, qty:{lineNumber}, date.
-        app.MapPost("/sales/orders/{id:guid}/invoice", async (Guid id, IFormCollection form, SalesOrderService orders, ClosedPeriodOverride closing, CancellationToken ct) =>
+        // A shipment from the order: the usual choices, or (mode "ready") what's in stock for it now, the rest left as a
+        // backorder; with how it went, its tracking number and the shipping charged (shipVia, tracking, shipping).
+        app.MapPost("/sales/orders/{id:guid}/invoice", async (Guid id, IFormCollection form, SalesOrderService orders, OpenBook.Application.Inventory.StockReservations stock,
+            ClosedPeriodOverride closing, CancellationToken ct) =>
         {
             closing.Password = Password(form);
-            return await ToInvoice($"/sales/orders/{id}", () => orders.InvoiceAsync(id, InvoiceCommand(form), ct));
+            return await ToInvoice($"/sales/orders/{id}", async () =>
+            {
+                var command = form["mode"] == "ready" && !Typed(form)
+                    ? new InvoiceFromSourceCommand(Date(form["date"]) ?? Today(),
+                        (await stock.ShippingAsync(ct)).FirstOrDefault(o => o.Order.Id == id)?.ReadyLines is { Count: > 0 } ready ? ready
+                            : throw new DomainException("salesorder.nothing_in_stock", "Nothing this order still needs is in stock for it yet."))
+                    : InvoiceCommand(form);
+                return await orders.InvoiceAsync(id, command with
+                {
+                    ShipVia = form["shipVia"], TrackingNumber = form["tracking"], ShippingCharge = FormNumbers.Amount(form["shipping"]),
+                }, ct);
+            });
+        }).RequireAuthorization();
+
+        // Shipping details recorded on an invoice after it's made. Fields: shipVia, tracking.
+        app.MapPost("/sales/invoices/{id:guid}/shipping", async (Guid id, IFormCollection form, InvoiceService invoices, CancellationToken ct) =>
+        {
+            try
+            {
+                await invoices.SetShippingAsync(id, form["shipVia"], form["tracking"], ct);
+                return Results.Redirect($"/sales/invoices/{id}#shipping");
+            }
+            catch (DomainException ex)
+            {
+                return Results.Redirect($"/sales/invoices/{id}?shippingError={Uri.EscapeDataString(ex.Message)}#shipping");
+            }
         }).RequireAuthorization();
 
         app.MapPost("/sales/estimates/{id:guid}/invoice", async (Guid id, IFormCollection form, EstimateService estimates, ClosedPeriodOverride closing, CancellationToken ct) =>
@@ -35,6 +63,27 @@ public static class SalesFlowEndpoints
             return await ToInvoice($"/sales/estimates/{id}", () => estimates.BillRetainageAsync(id,
                 DateOnly.TryParse(form["date"], CultureInfo.InvariantCulture, out var date) ? date : OpenBook.Application.CompanyTime.Today, ct));
         }).RequireAuthorization();
+
+        // Prices past a salesperson's discount limit (L22 S6). Fields: decision (approve/send-back), note, version (the record's when the page
+        // opened: refused if it changed), back (the page to return to).
+        app.MapPost("/sales/approvals/{kind}/{id:guid}", async (string kind, Guid id, IFormCollection form, PriceApprovalService approvals, CancellationToken ct) =>
+            await Back(AccessRules.LocalPath(form["back"].ToString()) ?? "/sales/approvals", async () =>
+            {
+                var approve = form["decision"] == "approve";
+                int? opened = int.TryParse(form["version"], NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : null;
+                if (!approve && form["decision"] != "send-back")
+                    throw new DomainException("approval.decision_required", "Press Approve or Send back.");
+                switch (kind)
+                {
+                    case "estimates" when approve: await approvals.ApproveEstimateAsync(id, form["note"], opened, ct); break;
+                    case "estimates": await approvals.SendBackEstimateAsync(id, form["note"], opened, ct); break;
+                    case "orders" when approve: await approvals.ApproveSalesOrderAsync(id, form["note"], opened, ct); break;
+                    case "orders": await approvals.SendBackSalesOrderAsync(id, form["note"], opened, ct); break;
+                    default: throw new EntityNotFoundException(kind, id);
+                }
+
+                return approve ? "done=approved" : "done=sent-back";
+            })).RequireAuthorization();
 
         app.MapPost("/sales/orders/{id:guid}/cancel", async (IFormCollection _, Guid id, SalesOrderService orders, CancellationToken ct) =>
             await Back($"/sales/orders/{id}", async () =>
@@ -175,13 +224,17 @@ public static class SalesFlowEndpoints
     }
 
     /// <summary>The invoice command from the partial invoice form: everything left, a percentage, or the quantities entered.</summary>
+    // Whether any quantity to invoice was typed (qty:{line}).
+    private static bool Typed(IFormCollection form) =>
+        form.Any(f => f.Key.StartsWith("qty:", StringComparison.Ordinal) && f.Value.ToString().Trim().Length > 0);
+
     private static InvoiceFromSourceCommand InvoiceCommand(IFormCollection form)
     {
         var date = Date(form["date"]) ?? Today();
         // What was typed is the choice, whichever button is left on: "everything" is only the starting point.
         var mode = form["mode"].ToString();
-        if (mode is "rest" or "")
-            mode = form.Any(f => f.Key.StartsWith("qty:", StringComparison.Ordinal) && f.Value.ToString().Trim().Length > 0) ? "lines"
+        if (mode is "rest" or "" or "ready")
+            mode = Typed(form) ? "lines"
                 : form["percent"].ToString().Trim().Length > 0 ? "percent" : mode;
         switch (mode)
         {

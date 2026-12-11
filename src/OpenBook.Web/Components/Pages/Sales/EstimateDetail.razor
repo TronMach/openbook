@@ -1,5 +1,6 @@
 @page "/sales/estimates/{Id:guid}"
 @inject EstimateService Estimates
+@inject OpenBook.Application.IRecordVersions Versions
 @inject CustomerService CustomerService
 @inject CompanySettingsService Settings
 @inject NavigationManager Navigation
@@ -22,11 +23,18 @@
         <span class="badge @(_estimate.Status == EstimateStatus.Accepted ? "ok" : _estimate.IsExpired(today) || _estimate.Status == EstimateStatus.Declined ? "warn" : null)">
             @(_estimate.IsExpired(today) ? "Expired" : Labels.For(_estimate.Status))
         </span>
+        @if (!_estimate.CanGoOut)
+        {
+            <span class="badge warn">@(_estimate.Approval == PriceApproval.SentBack ? L["Sent back"] : L["Waiting for approval"])</span>
+        }
         <ActionLink Class="button secondary" Href="/sales?show=estimates">Back to estimates</ActionLink>
-        <a class="button secondary" href="/api/sales/estimates/@_estimate.Id/pdf" target="_blank">PDF</a>
-        <PrintButtons Document="OpenBook.Domain.Companies.FormDocuments.Estimate" Id="_estimate.Id" PdfUrl="@($"/api/sales/estimates/{_estimate.Id}/pdf")" />
-        <ActionLink Class="button secondary" Href="@($"/sales/email/estimates/{_estimate.Id}")">Email</ActionLink>
-        <ActionLink Class="button secondary" Href="@($"/sales/text/estimates/{_estimate.Id}")">@L["Text"]</ActionLink>
+        @if (_estimate.CanGoOut)
+        {
+            <a class="button secondary" href="/api/sales/estimates/@_estimate.Id/pdf" target="_blank">PDF</a>
+            <PrintButtons Document="OpenBook.Domain.Companies.FormDocuments.Estimate" Id="_estimate.Id" PdfUrl="@($"/api/sales/estimates/{_estimate.Id}/pdf")" />
+            <ActionLink Class="button secondary" Href="@($"/sales/email/estimates/{_estimate.Id}")">Email</ActionLink>
+            <ActionLink Class="button secondary" Href="@($"/sales/text/estimates/{_estimate.Id}")">@L["Text"]</ActionLink>
+        }
         <ActionLink Class="button secondary" Href="@($"/sales/estimates/new?copy={_estimate.Id}")">Copy</ActionLink>
         <ActionLink Class="button secondary" Href="@($"/audit?entityId={_estimate.Id}")">History</ActionLink>
         @if (_estimate.Status != EstimateStatus.Closed && !_progress.Started)
@@ -46,6 +54,11 @@
     {
         <div class="alert error no-print" role="alert">@error</div>
     }
+    @if (Done is "approved" or "sent-back")
+    {
+        <div class="alert success no-print" role="status">@(Done == "approved" ? L["Prices approved: it can go to the customer now."] : L["Sent back with your note."])</div>
+    }
+    <PriceApprovalPanel Item="PriceApprovalItem.Of(_estimate)" Kind="estimates" Back="@($"/sales/estimates/{_estimate.Id}")" Version="_version" />
     @if (_estimate.InvoiceId is { } invoiceId && !_progress.Started)
     {
         <div class="alert notice no-print" role="status">Invoiced: <a href="/sales/invoices/@invoiceId">see the invoice</a>.</div>
@@ -80,7 +93,7 @@
         </table>
     }
 
-    @if (open)
+    @if (open && _estimate.CanGoOut)
     {
         <PartialInvoiceForm Lines="_estimate.Lines" Progress="_progress" Action="@($"/sales/estimates/{_estimate.Id}/invoice")" AllowPercent="true" AllowRetainage="true"
                             Title="Turn into an invoice" Password="Password"
@@ -125,6 +138,7 @@
 @code {
     private decimal _retainageHeld;
     private Estimate? _estimate;
+    private int? _version;
     private Customer? _customer;
     private OpenBook.Domain.Companies.Company? _company;
     private string? _error;
@@ -134,6 +148,7 @@
     public Guid Id { get; set; }
 
     [SupplyParameterFromQuery] private string? Error { get; set; }
+    [SupplyParameterFromQuery] private string? Done { get; set; }
     [SupplyParameterFromQuery] private bool Password { get; set; }
 
     [SupplyParameterFromForm(FormName = "status")]
@@ -155,6 +170,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _version = await Versions.GetAsync<Estimate>(Id);
         _estimate = await Estimates.GetAsync(Id);
         if (_estimate is null)
             return;

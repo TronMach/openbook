@@ -106,7 +106,8 @@ public sealed class BudgetService(IReportingStore store, AccountService accounts
         var amounts = budget.Lines.ToLookup(l => l.AccountId);
         foreach (var (account, _) in chart.Ordered(includeInactive: false).Where(x => !x.Account.Type.IsBalanceSheet()))
         {
-            text.Append('"').Append(chart.FullName(account.Id).Replace("\"", "\"\"", StringComparison.Ordinal)).Append('"');
+            // Account names are typed by people: one starting with = would be a formula in a spreadsheet (ReportCsv.Quote).
+            text.Append(ReportCsv.Quote(chart.FullName(account.Id)));
             for (var month = 1; month <= Budget.Periods; month++)
                 text.Append(',').Append((amounts[account.Id].FirstOrDefault(l => l.Period == month)?.Amount ?? 0m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
             text.Append("\r\n");
@@ -135,7 +136,7 @@ public sealed class BudgetService(IReportingStore store, AccountService accounts
             var name = Import.CsvColumns.Field(record, accountColumn)?.Trim();
             if (string.IsNullOrEmpty(name))
                 continue;
-            var account = byName.GetValueOrDefault(name) ?? chart.Ordered(includeInactive: true).Select(x => x.Account).FirstOrDefault(a => a.Number == name)
+            var account = byName.GetValueOrDefault(name) ?? byName.GetValueOrDefault(name.TrimStart('\'')) ?? chart.Ordered(includeInactive: true).Select(x => x.Account).FirstOrDefault(a => a.Number == name)
                 ?? throw new DomainException("budget.csv_account", $"Line {record.Line}: there's no account \"{name}\".");
             if (account.Type.IsBalanceSheet())
                 throw new DomainException("budget.account_invalid", "Budgets are for income and expense accounts.");

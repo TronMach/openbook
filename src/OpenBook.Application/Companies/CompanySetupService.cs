@@ -45,6 +45,7 @@ public sealed class CompanySetupService(ICompanyStore store, Forms.IFormDesignSt
             command.Address);
         company.SetEdition(command.Edition);
         company.SetUsesSettlements(command.Edition == Edition.Trucking);
+        company.SetReservesStockForOrders(command.Edition == Edition.Wholesale);
         company.SetDefaultViewMode(command.DefaultViewMode);
         company.SetDefaultReportBasis(command.DefaultReportBasis);
         if (command.Region is { Length: > 0 } region)

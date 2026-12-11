@@ -76,6 +76,65 @@ public sealed class Estimate
     /// <summary>What the customer wrote with their answer (a reason for declining, say).</summary>
     public string? ResponseNote { get; private set; }
 
+
+    /// <summary>Whether its prices need approval before it can go to the customer (L22 S6).</summary>
+    public PriceApproval Approval { get; private set; }
+
+    /// <summary>Why it waits: each line past the limit, with its price and the customer's, one per line.</summary>
+    public string? ApprovalReason { get; private set; }
+
+    /// <summary>Who saved it past their limit; they can't approve it themselves.</summary>
+    public string? ApprovalAskedBy { get; private set; }
+
+    public string? ApprovalDecidedBy { get; private set; }
+    public DateTimeOffset? ApprovalDecidedAt { get; private set; }
+
+    /// <summary>The approver's note, or why it was sent back.</summary>
+    public string? ApprovalNote { get; private set; }
+
+    /// <summary>Whether it may be sent, printed, offered in the portal or invoiced.</summary>
+    public bool CanGoOut => PriceApprovals.CanGoOut(Approval);
+
+    /// <summary>
+    /// After each save: past the limit of <paramref name="savedBy"/> (<paramref name="reasons"/> not empty) it waits for
+    /// approval, unless it was approved for exactly these reasons; within it, no approval is needed.
+    /// </summary>
+    public void CheckPrices(IReadOnlyList<string> reasons, string savedBy)
+    {
+        ArgumentNullException.ThrowIfNull(reasons);
+        if (reasons.Count == 0)
+        {
+            (Approval, ApprovalReason, ApprovalAskedBy, ApprovalDecidedBy, ApprovalDecidedAt, ApprovalNote) = (PriceApproval.NotRequired, null, null, null, null, null);
+            return;
+        }
+
+        var reason = PriceApprovals.ReasonText(reasons);
+        if (Approval == PriceApproval.Approved && reason == ApprovalReason)
+            return;
+        (Approval, ApprovalReason, ApprovalAskedBy, ApprovalDecidedBy, ApprovalDecidedAt, ApprovalNote) =
+            (PriceApproval.Pending, reason, OpenBook.Domain.Common.TextCleaning.Cut(savedBy, 200), null, null, null);
+    }
+
+    public void ApprovePrices(string by, DateTimeOffset at, string? note) => DecidePrices(PriceApproval.Approved, by, at, PriceApprovals.Note(note, required: false));
+
+    public void SendBackPrices(string by, DateTimeOffset at, string? note) => DecidePrices(PriceApproval.SentBack, by, at, PriceApprovals.Note(note, required: true));
+
+    private void DecidePrices(PriceApproval decision, string by, DateTimeOffset at, string? note)
+    {
+        if (Approval != PriceApproval.Pending)
+            throw new DomainException("approval.not_pending", $"Estimate {Number} isn't waiting for approval.");
+        if (string.Equals(ApprovalAskedBy, by, StringComparison.OrdinalIgnoreCase))
+            throw new DomainException("approval.own_document", "You saved these prices, so someone else has to approve them or send them back.");
+        (Approval, ApprovalDecidedBy, ApprovalDecidedAt, ApprovalNote) = (decision, OpenBook.Domain.Common.TextCleaning.Cut(by, 200), at.ToUniversalTime(), note);
+    }
+
+    /// <summary>Refuses while it waits for approval or was sent back.</summary>
+    public void EnsureCanGoOut()
+    {
+        if (!CanGoOut)
+            throw PriceApprovals.NotApproved("Estimate", Number, Approval);
+    }
+
     public IReadOnlyList<SalesLine> Lines => _lines;
 
     public bool IsExpired(DateOnly today) => Status == EstimateStatus.Pending && ExpirationDate is { } e && e < today;
@@ -145,6 +204,7 @@ public sealed class Estimate
     public void Respond(bool accept, string? name, string? note, DateOnly today, DateTimeOffset at)
     {
         EnsureOpen();
+        EnsureCanGoOut();
         if (Status != EstimateStatus.Pending)
             throw new DomainException("estimate.answered", $"Estimate {Number} has already been {(Status == EstimateStatus.Accepted ? "accepted" : "declined")}.");
         if (IsExpired(today))

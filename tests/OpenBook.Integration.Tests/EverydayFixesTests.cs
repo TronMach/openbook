@@ -133,6 +133,25 @@ public sealed class EverydayFixesTests : IAsyncLifetime
         Assert.Equal(500m, tb.Lines.Single(l => l.AccountId == equity.Id).Credit.Amount);
     }
 
+    [Fact]
+    public async Task Starting_stock_goes_to_opening_balance_equity_even_when_another_equity_account_exists()
+    {
+        // Decided 2026-12-08: the usability pilot chose "Opening Balance Equity, for starting stock" and the adjustment
+        // posted to Owner's Equity, the company's only equity account then.
+        var owners = await _db.CreateAccount("Owner's Equity", AccountType.Equity, "3000");
+        var income = await _db.CreateAccount("Sales", AccountType.Income, "4100");
+        var widget = await In<ItemService, Item>(s => s.CreateAsync(new ItemDetails("Widget", ItemType.Inventory, income.Id, 10m)));
+
+        var adjustment = await In<InventoryAdjustmentService, InventoryAdjustment>(s => s.CreateAsync(
+            new CreateInventoryAdjustmentCommand(Mar1, [new(widget.Id, 3m, 8m)], Guid.Empty, Reference: "Starting stock")));
+
+        var chart = await In<AccountService, ChartOfAccounts>(s => s.GetChartAsync());
+        var equity = chart.FindByFullName(OpeningBalanceService.EquityAccountName);
+        Assert.NotNull(equity);
+        Assert.NotEqual(owners.Id, equity.Id);
+        Assert.Equal(equity.Id, adjustment.AdjustmentAccountId);
+    }
+
     private sealed class TimingOut : IBackupService
     {
         public Task<BackupFile> CreateAsync(CancellationToken ct) => throw new TaskCanceledException("The storage server didn't answer in time.");

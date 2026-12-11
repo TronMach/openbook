@@ -127,6 +127,36 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
         return Pdf(document);
     }
 
+    public byte[] Render(DepositSlipForm form)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        var look = Look.For(form.Style);
+        var (document, section) = NewDocument(look, form.Style.Footer);
+        Header(section, look, form.Company, "DEPOSIT SLIP", [("Date", D(form.Date)), ("Deposit to", form.BankAccount), ("Total", Money(form.Total, form.Currency))]);
+        section.AddParagraph().Format.SpaceAfter = 10;
+
+        ColumnAlign[] aligns = [ColumnAlign.Left, ColumnAlign.Left, ColumnAlign.Left, ColumnAlign.Right];
+        var items = Table(section, look, [1.4, 3.4, 1.2, 1.2]);
+        Heading(items, look, [("Check no.", aligns[0]), ("Received from", aligns[1]), ("Method", aligns[2]), ("Amount", aligns[3])]);
+        var stripe = 0;
+        foreach (var line in form.Lines)
+            Body(items, look, aligns, stripe++, line.Number ?? "", line.From, line.Method, Amount(line.Amount));
+
+        section.AddParagraph().Format.SpaceAfter = 6;
+        ColumnAlign[] two = [ColumnAlign.Left, ColumnAlign.Right];
+        var totals = Table(section, look, [5.0, 2.2]);
+        var row = 0;
+        foreach (var (label, amount) in form.Totals)
+            Body(totals, look, two, row++, label, Amount(amount));
+        Body(totals, look, two, 0, "Total deposit", Money(form.Total, form.Currency)).Format.Font.Bold = true;
+        // The totals stay together on one page.
+        totals.Rows[0].KeepWith = totals.Rows.Count - 1;
+
+        if (!string.IsNullOrWhiteSpace(form.Message))
+            section.AddParagraph(form.Message).Format.SpaceBefore = 14;
+        return Pdf(document);
+    }
+
     public byte[] Render(IReadOnlyList<DonorLetter> letters)
     {
         ArgumentNullException.ThrowIfNull(letters);
@@ -690,6 +720,7 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
         if (columns.Count == 0)
             columns = [FormTableColumn.For(FormColumns.Description)];
         var lots = columns.Any(c => c.Key == FormColumns.Lots);
+        var theirs = columns.Any(c => c.Key == FormColumns.CustomerItem);
         var work = columns.Any(c => c.Key is FormColumns.Date or FormColumns.Person);
         // Without a description or item column, the first column of words takes the text. Where there's only figures,
         // lines keep them and the first column shows notes and headings.
@@ -703,7 +734,7 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
         var rows = form.Lines.Select(line =>
         {
             int? n = line.Style == FormLineStyle.Normal && line.Quantity is not null ? ++number : null;
-            return columns.Select(c => c.Key == text && (words is not null || line.Quantity is null && line.Amount is null) ? TextOf(line, text, lots, work) : Value(line, c.Key, n)).ToArray();
+            return columns.Select(c => c.Key == text && (words is not null || line.Quantity is null && line.Amount is null) ? TextOf(line, text, lots, work, theirs) : Value(line, c.Key, n)).ToArray();
         }).ToList();
 
         var table = columns.Any(c => c.AutoWidth)
@@ -762,12 +793,15 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
         })];
     }
 
-    private static string TextOf(FormLine line, string key, bool lotsColumn, bool workColumns)
+    private static string TextOf(FormLine line, string key, bool lotsColumn, bool workColumns, bool theirColumn)
     {
         var description = workColumns ? line.Cell(FormColumns.ShortDescription) ?? line.Description : line.Description;
         var text = key == FormColumns.Item ? line.Cell(FormColumns.Item) ?? description ?? ""
             : key == FormColumns.Description ? description ?? ""
             : line.Cell(key) ?? line.Description ?? "";
+        // The customer's item number (L17 W4) and lots follow the text when the design has no column for them.
+        if (!theirColumn && line.Cell(FormColumns.CustomerItem) is { } theirs)
+            text = $"{text} · Your item no. {theirs}";
         return !lotsColumn && line.Cell(FormColumns.Lots) is { } lots ? $"{text} · {lots}" : text;
     }
 

@@ -1,6 +1,6 @@
 # The document inbox and receipt capture
 
-Paper and PDFs arrive all day: vendors' invoices, customers' purchase orders, packing slips, quotes, till receipts. Instead of typing them in, upload the file. OpenBook reads it, fills in what it can, and lets you check it before anything is posted.
+Paper and PDFs arrive all day: vendors' invoices, customers' purchase orders, packing slips, quotes, checks from customers, till receipts. Instead of typing them in, upload the file. OpenBook reads it, fills in what it can, and lets you check it before anything is posted.
 
 ## Two places to upload
 
@@ -8,6 +8,7 @@ Paper and PDFs arrive all day: vendors' invoices, customers' purchase orders, pa
 | --- | --- | --- |
 | **Purchases → Receipts** | Till receipts and card slips for things already paid | An expense |
 | **Document inbox** (from Sales or Purchases) | Vendor invoices, customer purchase orders, packing slips, vendor quotes | A bill, a sales order, a received delivery, a purchase order |
+| **Sales → Scan checks**, or the document inbox | Checks from customers and donors | A customer payment (or a gift, for nonprofits) |
 
 ## How files are read
 
@@ -52,6 +53,101 @@ Before you enter it, the page warns when the document may already be in the book
 Documents waiting to be checked and receipts waiting to be recorded are listed on the home page's to-do list.
 
 **Read again** (with Claude or on the server) replaces the fields, including your corrections. **Dismiss** removes a document from the inbox; **Put it back in the inbox** restores it.
+
+## Checks from customers
+
+Upload a scan or photo of each check a customer or donor sent you under **Sales → Scan checks** (also on the **Receive payment** page), or in the document inbox as **Check from a customer**. Away from your desk, photograph it on a phone instead: see [From a phone](#from-a-phone). Checks are read best with Claude, which an administrator switches on first. Without it, or when you untick **Read them with Claude**, or when Claude can't read one, the check is read on this computer instead: see [Reading checks on this computer](#reading-checks-on-this-computer). A pile of checks can go in one upload: see [A stack of checks](#a-stack-of-checks).
+
+OpenBook reads the **payer** as printed in the corner and their **address**, the **check number**, the **date**, the **amount** in figures and in words, the **memo** line, the **bank** and the numbers along the bottom (the routing number and the payer's account number). OpenBook then works out who sent it and what it pays (see [Who sent it and what it pays](#who-sent-it-and-what-it-pays)).
+
+- The **amount in words** is checked against the **amount in figures**. If they don't agree, the page says so and the amount is left blank: type it from the check. If only one of them could be read, it's kept with a note to check it.
+- Only the **routing number** and the **last four digits of the payer's account number** are kept. The whole account number is never stored, shown, or sent anywhere: OpenBook keeps a scrambled fingerprint of it, which it can only use to recognise the same account on a later check. If the account was misread, type the whole number under **Payer's account number** and **Save**; again only the last four digits are kept.
+- The **picture of the check stays attached as the record of it**, as it was uploaded, account number and all. Anyone who can open the document inbox can see it, so keep that in mind when deciding who can.
+- The **routing number** is checked against its last digit, which every real routing number's other digits decide. When it doesn't fit, the page says it was probably misread: compare it with the bottom of the check. It's only a warning; you can still save and record the check.
+
+### Reading checks on this computer
+
+When Claude doesn't read a check, OpenBook reads it on this computer, sending nothing anywhere. It reads less, and less surely:
+
+- **Only the printed parts** are read: the payer and address, the check number, the date, the memo line, the bank and, when the check is printed rather than handwritten, the amount. A scan or photo needs an OCR program (Tesseract) set up by whoever runs OpenBook; without one nothing is read and you type the check's details.
+- **The amount is never taken from it.** Handwriting is often misread, so the page asks you to **type the amount** from the check (it says what it seemed to be, to help). The **Receive payment** form asks for it too.
+- **The numbers along the bottom** are printed in a special magnetic-ink font that needs its own trained data, which OpenBook doesn't come with. Unless whoever runs OpenBook has added it, the routing and account numbers are left blank: type them from the check if you want OpenBook to recognise the payer's account next time (only the last four digits are kept, as above).
+- **One check a page.** Only Claude tells apart several checks on one flatbed page; such a page read on this computer is taken as one check, so scan them one to a page or read them with Claude.
+
+**Read again on this computer** on the check's page reads it this way again (it replaces the details, including anything you corrected).
+
+### Copies of a check
+
+OpenBook refuses to take the same check twice:
+
+- **The same file** uploaded again is refused, with a link to the check it made the first time (unless every check from it was dismissed). The same file twice in one upload is left out the second time.
+- **The same check** scanned again (a second scan, a photo from a phone, another page of the same pile): when its check number, the account it's drawn on and its amount are the same as a check already waiting or recorded, the new one is kept but **set aside** (dismissed), with a link to the first. A check read on this computer has no amount until you type it, so it's caught then: the check's page lists the first, and recording it is refused.
+- A copy put back in the inbox still can't be recorded while the first is waiting or recorded: record the first, or dismiss it. If the first one's payment (or gift) was voided, the check can be recorded again.
+
+### Who sent it and what it pays
+
+The **Suggested** card on the check's page, and the **Suggested** column of **Sales → Scan checks**, say who OpenBook thinks sent the check and what it pays. Nothing is recorded until you save the payment.
+
+**Who sent it.** OpenBook tries, in this order:
+
+1. **The account it came from.** Once you've confirmed who sent a check from an account, the next check from the same account is theirs, whatever name is printed on it.
+2. **The name** printed on the check, against each customer's name and company name. Capitals, punctuation, middle initials, titles such as "Mrs." and endings such as "Inc." don't matter, and either name on a joint check ("John and Mary Smith", "John Smith or Mary Smith") counts.
+3. **The address** printed on the check, against each customer's billing and shipping address ("St" and "Street" are the same; the ZIP code must agree when both have one).
+
+When exactly one active customer fits, they're chosen for the check. When several do (two customers with the same company name, say), OpenBook lists them all and chooses none: the address is used to tell them apart if it can, and otherwise you **Choose** the right one. Choosing a customer, or saving the check's details with a customer, remembers the account as theirs (the card says which one, by its last four digits), so their next check is recognised by it. One account can be remembered for several customers, such as a parent paying for two children; then their checks list both.
+
+**What it pays.** Once the customer and the amount are known, OpenBook matches the amount to their open invoices, in this order:
+
+1. **One invoice for exactly that amount.** If an early payment discount still open today makes it exact, the discount is taken. If several invoices are for that amount, the one the memo names is suggested, otherwise the oldest, and the card says how many there were.
+2. **The invoice number in the memo** ("Inv #1043"): the invoices named there are paid first, then the rest, oldest first.
+3. **Invoices that add up to exactly the amount**, looking at the oldest invoices first, with early payment discounts where that makes it exact.
+4. **Otherwise the oldest invoices first**, as **Receive payment** spreads an amount, with anything left over as a credit for the customer.
+
+Someone who sees only their own customers is only ever offered their own customers and invoices.
+
+For nonprofits, see [Checks from donors](23-nonprofits.md#checks-from-donors).
+
+### A stack of checks
+
+Choose up to 10 files at once. Each can be a photo, a scan of one check, a PDF from a scanner's feeder or a flatbed scan holding several checks:
+
+- **A PDF of several pages** (up to 30) is read a page at a time, and each page is its own check. A longer PDF is refused: split it and upload the parts.
+- **A page holding several checks** (laid side by side or one under another on a flatbed scanner) gives a check for each, top to bottom and then left to right. Each check's page shows the whole page with that check outlined and the rest dimmed; the file is kept as it was scanned.
+- **The back of a check** (the endorsement, with no payer or amount) is attached to the check before it, so scan each check's front and then its back if you keep backs. Its page then shows **The back** under the check. A back with no front before it isn't treated as a check: it's set aside (dismissed) and the upload says so. If it was really a check's front, open it, **Put it back in the inbox** and fill it in.
+- **Blank pages**, such as the empty backs a two-sided scanner makes, are left out, and the upload says which.
+
+Uploading from **Sales → Scan checks** then opens the upload's own list: every check in the order it came, who it's from, the amount read and whether it's recorded. Totals at the top show how many checks were read and for how much, how many are recorded and for how much, and what's still to record; when a check was recorded for another amount than it was read as, the list says so. **Next to check** opens the next check's **Receive payment** form (or gift form) filled in; once it's saved you're back on the list for the next one. On a check's own page, **Next to check** goes to the next check of the same upload, and **The upload** opens the list. **Recent uploads** on **Sales → Scan checks** lists the latest uploads of several checks.
+
+Uploading the same file again is refused (see [Copies of a check](#copies-of-a-check)); once every check from it is dismissed it can come again, and its checks then show as possible copies of the same check before (the same page and place on it), not of the others in the file. When reading with Claude isn't switched on, each page of a PDF is read on this computer as one check.
+
+### From a phone
+
+On the capture page (**Time → Capture on a phone**, see [chapter 26](26-offline-cli-api.md#capturing-work-on-a-phone-even-offline)), choose **Check**, then take a photo of the **Front of the check** and, once it's endorsed, of the **Back of the check** if you keep backs, and **Save**. It works without a connection too: the photos wait on the phone and are sent when it's back online.
+
+- The two photos arrive as **one check**, read like a scan: the front is read, and the back is kept beside it as **The back**, since the phone says which side is which. It then waits under **Sales → Scan checks** to be recorded like any scanned check.
+- Fill the picture with the check, flat on a dark surface and sharp, so the numbers along the bottom can be read. Photos larger than a check needs are made smaller on the phone so the two go together; one check per pair of photos.
+- The same rules apply as for a scan: the same photo sent twice is refused, and a check already scanned (at the desk, say) is set aside as a copy. Either way OpenBook's **Capture** page says why: a refused one waits under **Needs attention**, and a set-aside one is listed under **Entered, with a note**, with a link to the check. Only the last four digits of the payer's account number are kept, as for a scan; the photos stay on the check as its record, and leave the phone once they've arrived.
+- Photographing checks needs what scanning them needs (receiving payments, and not seeing only your own customers); otherwise the photo waits on OpenBook's **Capture** page with the reason.
+
+### Recording it
+
+**Record payment** on the check's page (or beside the check on **Sales → Scan checks**) opens **Receive payment** already filled in from the check, with the picture of the check above the form:
+
+- the **customer** suggested (or the one you chose for the check);
+- **Payment date**: today, the day the check reached you. The date written on the check goes in the **Memo**, with the check's own memo line;
+- **Amount received**: the check's amount, applied to the invoices suggested, with any early payment discount;
+- **Reference / check no.**: the check number, and **Check** as the method;
+- **Deposit to**: **Undeposited Funds**, where it waits for the deposit.
+
+Check it against the picture and change anything you need to: choose another customer and the amount is spread over their oldest invoices instead. Nothing is recorded until you **Save payment**. Saving attaches the picture of the check to the payment, marks the check done (its page then links to the payment), and remembers the account the check came from as the customer's. Save any changes to the check's own details on its page first: the form is filled in from what's saved there. If the connection drops, the saved draft of the payment remembers which check it records.
+
+Anyone who can receive payments can record checks from **Sales → Scan checks** and see their pictures there, even without the document inbox; someone who sees only their own customers can't record scanned checks, as checks come from anyone who pays.
+
+The payment's page shows **The scanned check**: what was read and the picture. If the bank returns the check (**The payment came back**), it's shown open at the top, ready to compare with the bank's notice.
+
+Take the checks to the bank as usual: OpenBook doesn't send pictures of checks to a bank. When you do, **Banking → Make deposit** has **Checks scanned today** to tick just them, and the deposit's page and slip list each check with its number and payer; see [Making deposits](04-sales.md#making-deposits).
+
+**Read again with Claude** replaces the fields with a new reading, including your corrections.
 
 ## Bills by email
 

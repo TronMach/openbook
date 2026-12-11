@@ -45,7 +45,7 @@ dotnet build
 powershell -File tools/run-tests.ps1
 ```
 
-`tools/run-tests.ps1 -Postgres` runs the integration tests on PostgreSQL too, on a test-only server it sets up from an installed PostgreSQL (`tools/pgtest.ps1`; see CLAUDE.md). `tools/package-desktop.ps1 -Version x.y.z` builds the Windows installer (needs Inno Setup 6).
+`tools/run-tests.ps1 -Postgres` runs the integration tests on PostgreSQL too, on a test-only server it sets up from an installed PostgreSQL (`tools/pgtest.ps1`; see [docs/dev/testing.md](docs/dev/testing.md)). `tools/package-desktop.ps1 -Version x.y.z` builds the Windows installer (needs Inno Setup 6).
 
 ## Code signing policy
 

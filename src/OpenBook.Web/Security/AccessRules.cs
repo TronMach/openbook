@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using OpenBook.Application.Companies;
+using OpenBook.Application.Reporting;
 using OpenBook.Domain.Companies;
 
 namespace OpenBook.Web.Security;
@@ -108,6 +109,12 @@ public static class AccessRules
         ("/api/sales/commissions", UserRole.Accountant, UserRole.Accountant),
         ("/purchases/approvals", UserRole.Accountant, UserRole.Accountant),
         ("/api/purchases/approvals", UserRole.Accountant, UserRole.Accountant),
+        // Discounts past a salesperson's limit (L22 S6).
+        ("/sales/approvals", UserRole.Accountant, UserRole.Accountant),
+        ("/api/sales/approvals", UserRole.Accountant, UserRole.Accountant),
+        // Sales territories (L22 S7), and putting a customer in one (/sales/territories/customer), decide who reaches which customers.
+        ("/sales/territories", UserRole.ViewOnly, UserRole.Accountant),
+        ("/api/sales/territories", UserRole.ViewOnly, UserRole.Accountant),
         ("/purchases/ach", UserRole.Accountant, UserRole.Accountant),
         ("/api/purchases/ach", UserRole.Accountant, UserRole.Accountant),
         ("/purchases/backup-withholding", UserRole.Accountant, UserRole.Accountant),
@@ -329,9 +336,89 @@ public static class AccessRules
         // Reading a file follows the record it's on, which the endpoint checks.
         if (HttpMethods.IsGet(method) && path.StartsWithSegments("/attachments"))
             return true;
+        if (user.HasClaim(c => c.Type == AuthClaims.OwnCustomers) && !OpenToOwnCustomers(path))
+            return false;
+        if (AuthClaims.HidesCost(user) && !OpenWithCostHidden(path))
+            return false;
+        if (AuthClaims.HidesListPrice(user) && !OpenWithListPriceHidden(path))
+            return false;
         return AreaOf(path) is { } area
             ? LevelIn(user, area) is { } level && level >= needed
             : needed == UserRole.ViewOnly;
+    }
+
+    /// <summary>
+    /// Whether someone limited to their own customers (L22) may open the path: everything except what covers the whole
+    /// business. Of the reports area they get the hub, saved reports and the reports in <see cref="CustomerScopedReports.Keys"/>
+    /// (pages <c>/reports/{key}</c>, API <c>/api/reports/{key}/table|export</c>); of sales tax, which is owed and filed for
+    /// everyone's sales, only the codes, rates and agencies the API offers for entering sales; of pricing (S4), whose price
+    /// lists are other customers' prices, only a quote and the last prices charged, for a customer of theirs.
+    /// </summary>
+    /// <summary>
+    /// Whether someone whose permission set hides what items cost (L22 S5) may open the path: everything except what is
+    /// about cost (landed costs, opening stock, the item batch change and import, which set costs, the inventory API's
+    /// adjustments, builds, cost layers, movements and items spreadsheet, and the reports in <see cref="CostHiddenReports.RefusedKeys"/>).
+    /// Other pages leave their cost out themselves.
+    /// </summary>
+    public static bool OpenWithCostHidden(PathString path)
+    {
+        var segments = (path.Value ?? "/").Trim('/').ToLowerInvariant().Split('/');
+        return segments switch
+        {
+            ["inventory", "landed-costs" or "opening-stock" or "items.csv", ..] or ["inventory", "items", "import"] or ["items", "batch" or "import", ..] => false,
+            ["api", "inventory", "landed-costs" or "adjustments" or "builds", ..] or ["api", "inventory", "items", "file"] => false,
+            ["api", "inventory", "items", _, "layers" or "movements"] or ["api", "items", "batch", ..] => false,
+            ["reports", var key] => !CostHiddenReports.RefusedKeys.Contains(key),
+            ["api", "reports", var key, ..] => !CostHiddenReports.RefusedKeys.Contains(key),
+            _ => true,
+        };
+    }
+
+    /// <summary>
+    /// Whether someone whose permission set hides items' list prices (L22 S4) may open the path: everything except the items
+    /// spreadsheet, its import and the item batch change (which show or set prices), price levels, rules and quantity breaks
+    /// (all but a quote and the last prices in the API), and the reports in
+    /// <see cref="ListPriceHiddenReports.RefusedKeys"/>. Other pages leave the price out themselves.
+    /// </summary>
+    public static bool OpenWithListPriceHidden(PathString path)
+    {
+        var segments = (path.Value ?? "/").Trim('/').ToLowerInvariant().Split('/');
+        return segments switch
+        {
+            ["inventory", "items.csv", ..] or ["inventory", "items", "import"] or ["items", "batch" or "import", ..] => false,
+            ["api", "inventory", "items", "file"] or ["api", "items", "batch", ..] => false,
+            // Price levels and rules are set against list prices; a quote and the last prices charged stay open.
+            ["pricing", ..] => false,
+            ["api", "pricing", ..] => segments is ["api", "pricing", "quote" or "last-prices", ..],
+            ["reports", var key] => !ListPriceHiddenReports.RefusedKeys.Contains(key),
+            ["api", "reports", var key, ..] => !ListPriceHiddenReports.RefusedKeys.Contains(key),
+            _ => true,
+        };
+    }
+
+    public static bool OpenToOwnCustomers(PathString path)
+    {
+        var segments = (path.Value ?? "/").Trim('/').ToLowerInvariant().Split('/');
+        if (segments is ["sales-tax", ..])
+            return false;
+        if (segments is ["api", "sales-tax", ..])
+            return segments is ["api", "sales-tax", "codes" or "rates" or "agencies", ..];
+        if (segments is ["pricing", ..])
+            return false;
+        // Scanned checks (L21) come from anyone who pays, so their payers are other people's customers too.
+        if (segments is ["sales", "payments", "scan", ..])
+            return false;
+        if (segments is ["api", "pricing", ..])
+            return segments is ["api", "pricing", "quote" or "last-prices", ..];
+        if (AreaOf(path) != "reports")
+            return true;
+        return segments switch
+        {
+            ["reports"] or ["reports", "saved", ..] or ["api", "saved-reports", ..] or ["api", "reports", "catalog"] => true,
+            ["reports", var key] => CustomerScopedReports.Keys.Contains(key),
+            ["api", "reports", var key, "table" or "export"] => CustomerScopedReports.Keys.Contains(key),
+            _ => false,
+        };
     }
 
     /// <summary>A permission set's level in an area (null: none); for users with a built-in role, their role.</summary>
@@ -364,6 +451,12 @@ public static class AccessRules
         var url = $"/access-denied?needed={needed}";
         if (area is not null)
             url += $"&area={Uri.EscapeDataString(area)}";
+        if (user.HasClaim(c => c.Type == AuthClaims.OwnCustomers) && !OpenToOwnCustomers(path))
+            url += "&reason=own-customers";
+        else if (AuthClaims.HidesCost(user) && !OpenWithCostHidden(path))
+            url += "&reason=hide-cost";
+        else if (AuthClaims.HidesListPrice(user) && !OpenWithListPriceHidden(path))
+            url += "&reason=hide-list-price";
         if (LocalPath(back) is { } local)
             url += $"&back={Uri.EscapeDataString(local)}";
         return url;
@@ -401,6 +494,13 @@ public sealed class AccessMiddleware(RequestDelegate next)
     {
         if (http.User.Identity?.IsAuthenticated == true)
         {
+            if (IsCrossSiteApiWrite(http))
+            {
+                http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await http.Response.WriteAsJsonAsync(new { code = "auth.cross_site", message = "Another site can't change the books through your sign-in. Programs use an API key." });
+                return;
+            }
+
             if (http.User.MustSetUpTwoFactor() && !AccessRules.AllowedBeforeTwoFactorSetup(http.Request.Path, http.GetEndpoint()))
             {
                 if (http.Request.Path.StartsWithSegments("/api"))
@@ -447,7 +547,23 @@ public sealed class AccessMiddleware(RequestDelegate next)
 
             if (!AccessRules.Allows(http.User, http.Request.Path, http.Request.Method, out var needed))
             {
-                if (http.Request.Path.StartsWithSegments("/api"))
+                if (http.Request.Path.StartsWithSegments("/api") && http.User.HasClaim(c => c.Type == AuthClaims.OwnCustomers)
+                    && !AccessRules.OpenToOwnCustomers(http.Request.Path))
+                {
+                    http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await http.Response.WriteAsJsonAsync(new { code = CustomerScopedReports.RefusedCode, message = CustomerScopedReports.RefusedMessage });
+                }
+                else if (http.Request.Path.StartsWithSegments("/api") && AuthClaims.HidesCost(http.User) && !AccessRules.OpenWithCostHidden(http.Request.Path))
+                {
+                    http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await http.Response.WriteAsJsonAsync(new { code = CostHiddenReports.RefusedCode, message = CostHiddenReports.RefusedMessage });
+                }
+                else if (http.Request.Path.StartsWithSegments("/api") && AuthClaims.HidesListPrice(http.User) && !AccessRules.OpenWithListPriceHidden(http.Request.Path))
+                {
+                    http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await http.Response.WriteAsJsonAsync(new { code = ListPriceHiddenReports.RefusedCode, message = ListPriceHiddenReports.RefusedMessage });
+                }
+                else if (http.Request.Path.StartsWithSegments("/api"))
                 {
                     http.Response.StatusCode = StatusCodes.Status403Forbidden;
                     var area = AccessRules.AreaOf(http.Request.Path);
@@ -473,6 +589,22 @@ public sealed class AccessMiddleware(RequestDelegate next)
         }
 
         await next(http);
+    }
+
+    /// <summary>
+    /// An API write signed in with the browser's cookie, sent from a page that isn't OpenBook's own (the browser's
+    /// <c>Sec-Fetch-Site</c> says so). The API has no antiforgery token, and SameSite=Lax still sends the cookie from
+    /// another site under the same domain, so a form there could otherwise void an invoice. API keys are unaffected;
+    /// a browser too old to send the header is let through, as before.
+    /// </summary>
+    public static bool IsCrossSiteApiWrite(HttpContext http)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        if (!http.Request.Path.StartsWithSegments("/api") || HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method)
+            || HttpMethods.IsOptions(http.Request.Method) || http.User.Identity?.AuthenticationType == ApiKeyAuthenticationHandler.SchemeName)
+            return false;
+        var site = http.Request.Headers["Sec-Fetch-Site"].ToString();
+        return site.Length > 0 && !string.Equals(site, "same-origin", StringComparison.OrdinalIgnoreCase) && !string.Equals(site, "none", StringComparison.OrdinalIgnoreCase);
     }
 
     public static string Describe(UserRole role) => role switch

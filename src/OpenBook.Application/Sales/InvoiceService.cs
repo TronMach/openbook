@@ -33,7 +33,9 @@ public sealed record CreateInvoiceCommand(
     IReadOnlyList<Guid>? TimeEntryIds = null,
     IReadOnlyList<Guid>? MileageTripIds = null,
     decimal? TaxAmount = null,
-    Guid? SalesRepId = null);
+    Guid? SalesRepId = null,
+    string? ShipVia = null,
+    string? TrackingNumber = null);
 
 /// <summary>A correction to a posted invoice (<see cref="InvoiceService.ChangeAsync"/>). The customer can't change.</summary>
 /// <param name="Lines">Every line the invoice should have, tax lines left out (they're recalculated).</param>
@@ -81,7 +83,8 @@ public sealed class InvoiceService(
     SalesReps salesReps,
     IUnitOfWork unitOfWork,
     IClock clock,
-    ICurrentUser user)
+    ICurrentUser user,
+    DiscountLimits discounts)
 {
     private const string EntityType = "invoice";
 
@@ -132,6 +135,7 @@ public sealed class InvoiceService(
         var customer = await store.GetCustomerAsync(command.CustomerId, ct) ?? throw new EntityNotFoundException("customer", command.CustomerId);
         if (!customer.IsActive)
             throw new DomainException("customer.inactive", $"{customer.DisplayName} is inactive.");
+        var shipping = Invoice.Shipping(command.ShipVia, command.TrackingNumber);
 
         Estimate? estimate = null;
         if (command.EstimateId is { } estimateId)
@@ -143,6 +147,7 @@ public sealed class InvoiceService(
                 throw new DomainException("estimate.declined", $"Estimate {estimate.Number} was declined.");
             if (estimate.CustomerId != customer.Id)
                 throw new DomainException("estimate.wrong_customer", $"Estimate {estimate.Number} is for a different customer.");
+            estimate.EnsureCanGoOut();
         }
 
         SalesOrder? order = null;
@@ -153,6 +158,7 @@ public sealed class InvoiceService(
                 throw new DomainException("salesorder.not_open", $"Sales order {order.Number} is {order.Status.ToString().ToLowerInvariant()}.");
             if (order.CustomerId != customer.Id)
                 throw new DomainException("salesorder.wrong_customer", $"Sales order {order.Number} is for a different customer.");
+            order.EnsureCanGoOut();
         }
 
         var drafts = command.Lines.ToList();
@@ -191,6 +197,9 @@ public sealed class InvoiceService(
 
         var built = await lineBuilder.BuildAsync(drafts, customer, command.TaxCodeId, command.Date, command.TaxAmount, ct);
         var (lines, taxCodeId, exemption) = built;
+        // Priced on an approved quote or order, or charged by the business's own rules (a late fee), it was settled there (L22 S6).
+        if (source is null && lateFeeFor is null)
+            await discounts.EnsureWithinAsync("invoice", customer, command.Date, lines, ct: ct);
         var receivables = await salesAccounts.GetOrCreateReceivablesAsync(ct);
         var warehouseId = await warehouses.CheckAsync(command.WarehouseId, ct);
         var salesRepId = await salesReps.ForNewAsync(command.SalesRepId, customer.Id, ct);
@@ -210,6 +219,7 @@ public sealed class InvoiceService(
         invoice.SetLocation(command.LocationId);
         invoice.SetWarehouse(warehouseId);
         invoice.SetSalesRep(salesRepId);
+        invoice.SetShipping(shipping.ShipVia, shipping.TrackingNumber);
         if (lateFeeFor is { } overdue)
             invoice.MarkLateFeeFor(overdue, command.Date);
         if (source is not null)
@@ -284,6 +294,7 @@ public sealed class InvoiceService(
         var built = await lineBuilder.BuildCorrectionAsync(drafts, customer, command.TaxCodeId, command.Date,
             new TaxAsCharged(invoice.TaxCodeId, invoice.TaxExemption, invoice.CustomerId, invoice.Lines, command.FromLines), command.TaxAmount, command.WorkOutTax, ct);
         var (lines, taxCodeId, exemption) = built;
+        await discounts.EnsureWithinAsync("invoice", customer, command.Date, lines, invoice.Lines, ct);
         var dueDate = command.DueDate ?? command.Date.AddDays(invoice.DueDate.DayNumber - invoice.Date.DayNumber);
         if (lines.Sum(l => l.Amount) < invoice.AmountPaid)
             throw new DomainException("invoice.total_below_paid",
@@ -405,6 +416,25 @@ public sealed class InvoiceService(
         return payments.Concat(retainers).ToList();
     }
 
+    /// <summary>
+    /// Records how an invoice's goods went and their tracking number, after it's made (a parcel booked later, say).
+    /// Touches nothing in the books, so it works on any posted invoice, paid or in a closed period.
+    /// </summary>
+    public async Task<Invoice> SetShippingAsync(Guid id, string? shipVia, string? trackingNumber, CancellationToken ct = default)
+    {
+        var invoice = await store.GetInvoiceAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        if (invoice.Status == DocumentStatus.Voided)
+            throw new DomainException("invoice.already_voided", $"Invoice {invoice.Number} is voided.");
+        var shipping = Invoice.Shipping(shipVia, trackingNumber);
+        if (shipping == (invoice.ShipVia, invoice.TrackingNumber))
+            return invoice;
+        var before = Snapshot(invoice);
+        invoice.SetShipping(shipping.ShipVia, shipping.TrackingNumber);
+        store.Add(Audit(AuditAction.Updated, invoice, before));
+        await store.SaveChangesAsync(ct);
+        return invoice;
+    }
+
     public async Task<Invoice> VoidAsync(Guid id, string reason, CancellationToken ct = default)
     {
         var invoice = await store.GetInvoiceAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
@@ -479,6 +509,8 @@ public sealed class InvoiceService(
         i.TaxCodeId,
         i.TaxExemption,
         i.SalesRepId,
-        Lines = i.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.Rate, l.Amount, l.Taxable, l.TaxRateId }),
+        i.ShipVia,
+        i.TrackingNumber,
+        Lines = i.Lines.Select(l => new { Kind = l.Kind.ToString(), l.ItemId, l.Description, l.Quantity, l.UnitName, l.Rate, l.Amount, l.Taxable, l.TaxRateId }),
     });
 }

@@ -1,0 +1,197 @@
+@page "/sales/returns/{Id:guid}"
+@using OpenBook.Domain.Inventory
+@inject ReturnService Returns
+@inject CustomerService CustomerService
+@inject CompanySettingsService Settings
+@inject ItemService ItemService
+@inject InvoiceService Invoices
+
+@* A return authorization (L17 W5): printed for the customer's box; receiving its goods makes the credit memo. *@
+
+<PageTitle>@L["Return {0}", _return?.Number ?? ""] · OpenBook</PageTitle>
+
+@if (_return is null || _customer is null || _company is null || _progress is null)
+{
+    <div class="card"><p>@L["That return doesn't exist."] <a href="/sales/returns">@L["Back to returns"]</a>.</p></div>
+}
+else
+{
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Return {0}", _return.Number]</h1>
+        <span class="badge @(_return.Status == ReturnStatus.Closed ? "ok" : null)">@StatusLabel(_return.Status)</span>
+        <ActionLink Class="button secondary no-print" Href="/sales/returns">@L["Back to returns"]</ActionLink>
+        <ActionLink Class="button secondary no-print" Href="@($"/audit?entityId={_return.Id}")">@L["History"]</ActionLink>
+        <button type="button" class="secondary no-print" onclick="window.print()">@L["Print"]</button>
+        @if (_return.Status == ReturnStatus.Open && !_progress.Started)
+        {
+            <ActionLink Class="button secondary no-print" Href="@($"/sales/returns/{_return.Id}/edit")">@L["Edit"]</ActionLink>
+        }
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error no-print" role="alert">@Error</div>
+    }
+    @if (Done == "closed")
+    {
+        <div class="alert success no-print" role="status">@L["Nothing more will come back on this return."]</div>
+    }
+
+    <SalesDocument Company="_company" Customer="_customer" CustomerLabel="@L["Returned by"].Value" Facts="Facts" Lines="_return.Lines" Totals="Totals" Memo="@_return.Memo" />
+    <p class="muted">@L["Please put return number {0} on the outside of each box.", _return.Number]</p>
+
+    @if (_progress.CreditMemos.Count > 0)
+    {
+        <h2 class="no-print">@L["Credit memos"]</h2>
+        <div class="table-wrap no-print">
+            <table class="data">
+                <thead><tr><th>@L["Credit memo"]</th><th>@L["Date"]</th><th>@L["Status"]</th><th class="num">@L["Total"]</th></tr></thead>
+                <tbody>
+                    @foreach (var c in _progress.CreditMemos)
+                    {
+                        <tr class="@(c.Status == DocumentStatus.Voided ? "inactive" : null)">
+                            <td><a href="/sales/credit-memos/@c.Id">@c.Number</a></td>
+                            <td>@Labels.Date(c.Date)</td>
+                            <td>@(c.Status == DocumentStatus.Voided ? L["Voided"] : L["Posted"])</td>
+                            <td class="num">@Labels.Amount(c.Total)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (_return.Status == ReturnStatus.Open)
+    {
+        <section class="card no-print" id="receive">
+            <h2>@L["Receive the goods"]</h2>
+            <p class="muted">@L["Enter what came back: what goes back on the shelf, and what's damaged and written off (its cost moves to Inventory Shrinkage). This makes the credit memo at the return's prices, less the restocking fee, and the return closes once everything has come back."]</p>
+            <div class="table-wrap">
+                <table class="data">
+                    <thead><tr><th>@L["Line"]</th><th class="num">@L["Authorized"]</th><th class="num">@L["Came back"]</th><th class="num">@L["Still to come"]</th><th class="num">@L["Back in stock"]</th><th class="num">@L["Written off"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var line in _return.Lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null).OrderBy(l => l.LineNumber))
+                        {
+                            var left = _progress.Remaining.GetValueOrDefault(line.LineNumber);
+                            var item = _items.GetValueOrDefault(line.ItemId!.Value);
+                            var stock = item?.Type == ItemType.Inventory && !line.DropShip;
+                            <tr class="@(left == 0m ? "inactive" : null)">
+                                <td>
+                                    @line.Description@if (line.UnitLabel() is { } unit) { <span class="muted"> (@unit)</span> }
+                                    @if (line.DropShip)
+                                    {
+                                        <div class="muted">@L["Drop shipped: it goes back to the vendor, not into stock"]</div>
+                                    }
+                                    @if (left > 0m && stock && item!.Tracking != ItemTracking.None)
+                                    {
+                                        <div><input form="receive-form" name="lots:@line.LineNumber" aria-label="@L["Lot or serial numbers for line {0}", line.LineNumber]" placeholder="@L["Lot or serial numbers"]" /></div>
+                                    }
+                                </td>
+                                <td class="num">@Labels.Quantity(line.Quantity)</td>
+                                <td class="num">@Labels.Quantity(_progress.Returned.GetValueOrDefault(line.LineNumber))</td>
+                                <td class="num">@Labels.Quantity(left)</td>
+                                <td class="num">
+                                    @if (left > 0m)
+                                    {
+                                        <input form="receive-form" name="back:@line.LineNumber" class="amount" inputmode="decimal"
+                                               aria-label="@(stock ? L["How many of line {0} go back into stock", line.LineNumber] : L["How many of line {0} are credited", line.LineNumber])"
+                                               value="@left.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" />
+                                    }
+                                </td>
+                                <td class="num">
+                                    @if (left > 0m && stock)
+                                    {
+                                        <input form="receive-form" name="off:@line.LineNumber" class="amount" inputmode="decimal" aria-label="@L["How many of line {0} are written off", line.LineNumber]" />
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <PostForm id="receive-form" Action="@($"/sales/returns/{_return.Id}/receive")" data-enhance="false">
+                <AntiforgeryToken />
+                <div class="row">
+                    <div class="field">
+                        <label for="receive-date">@L["Date received"]</label>
+                        <input id="receive-date" type="date" name="date" value="@CompanyTime.Today.ToString("yyyy-MM-dd")" required />
+                    </div>
+                    <div class="field">
+                        <label for="receive-number">@L["Credit memo no."]</label>
+                        <input id="receive-number" name="number" maxlength="20" placeholder="@L["Next number"]" />
+                    </div>
+                </div>
+                <ClosedPeriodPassword Visible="Password" Interactive="false" />
+                <div class="actions">
+                    <button type="submit">@L["Receive and make the credit memo"]</button>
+                </div>
+            </PostForm>
+        </section>
+
+        <PostForm Action="@($"/sales/returns/{_return.Id}/close")" data-enhance="false" class="no-print actions">
+            <AntiforgeryToken />
+            <button type="submit" class="secondary" data-confirm="@L["Close this return? Nothing more can be received on it."]">@(_progress.Started ? L["Close the rest of the return"] : L["Cancel the return"])</button>
+            <span class="muted">@L["What came back stays credited."]</span>
+        </PostForm>
+    }
+</div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+    [SupplyParameterFromQuery] private string? Done { get; set; }
+    [SupplyParameterFromQuery] private bool Password { get; set; }
+
+    private ReturnAuthorization? _return;
+    private Customer? _customer;
+    private OpenBook.Domain.Companies.Company? _company;
+    private ReturnProgress? _progress;
+    private Invoice? _invoice;
+    private IReadOnlyDictionary<Guid, Item> _items = new Dictionary<Guid, Item>();
+
+    private string StatusLabel(ReturnStatus status) => status switch
+    {
+        ReturnStatus.Open => L["Open"],
+        ReturnStatus.Closed => L["Closed"],
+        _ => L["Cancelled"],
+    };
+
+    private List<(string, decimal)> Totals
+    {
+        get
+        {
+            var totals = new List<(string, decimal)> { (L["Total before tax"], _return!.Total) };
+            if (_return.RestockingFeePercent > 0m)
+                totals.Add((L["Restocking fee {0}%", _return.RestockingFeePercent.ToString("0.##")], -ReturnAuthorization.Fee(_return.Total, _return.RestockingFeePercent)));
+            return totals;
+        }
+    }
+
+    private List<(string, string)> Facts
+    {
+        get
+        {
+            var facts = new List<(string, string)> { (L["Return no."], _return!.Number), (L["Date"], Labels.Date(_return.Date)), (L["Reason"], _return.Reason) };
+            if (_invoice is not null)
+                facts.Add((L["Invoice"], _invoice.Number));
+            if (_return.CustomerReference is { } theirs)
+                facts.Add((L["Your reference"], theirs));
+            return facts;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _return = await Returns.GetAsync(Id);
+        if (_return is null)
+            return;
+        _customer = await CustomerService.GetAsync(_return.CustomerId);
+        _company = await Settings.GetAsync();
+        _progress = await Returns.ProgressAsync(Id);
+        if (_return.InvoiceId is { } invoiceId)
+            _invoice = await Invoices.GetAsync(invoiceId);
+        _items = (await ItemService.ListAsync(includeInactive: true)).ToDictionary(i => i.Id);
+    }
+}

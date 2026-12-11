@@ -80,6 +80,9 @@ public sealed class LedgerDatabase(bool setUpCompany = true) : IAsyncLifetime
     /// <summary>Stands in for the OCR program behind the real reader of statements' pages.</summary>
     public FakeStatementPages Statement { get; } = new();
 
+    /// <summary>What Tesseract would read off a check (L21 K6); nothing until a test says.</summary>
+    public FakeCheckText CheckText { get; } = new();
+
     /// <summary>Stands in for Google Fonts behind the real client.</summary>
     public FakeGoogleFonts GoogleFonts { get; } = new();
     public string ConnectionString => _connectionString;
@@ -105,7 +108,7 @@ public sealed class LedgerDatabase(bool setUpCompany = true) : IAsyncLifetime
             provider = DatabaseProvider.Sqlite;
         }
 
-        Services = BuildServices(connectionString, provider, Clock, Mail, Webhooks, Bridge, BackupDirectory, Stripe, ChannelApis, Claude, GoogleFonts, Plaid, PayPal, Square, Twilio, Mailbox, Statement);
+        Services = BuildServices(connectionString, provider, Clock, Mail, Webhooks, Bridge, BackupDirectory, Stripe, ChannelApis, Claude, GoogleFonts, Plaid, PayPal, Square, Twilio, Mailbox, Statement, CheckText);
         if (setUpCompany)
             Owner = await InDb(db => db.Users.SingleAsync(u => u.Username == OwnerUsername));
     }
@@ -178,7 +181,7 @@ public sealed class LedgerDatabase(bool setUpCompany = true) : IAsyncLifetime
         string connectionString, DatabaseProvider provider, FixedClock clock, RecordingEmailSender mail, RecordingWebhookSender webhooks,
         FakeSimpleFinBridge bridge, string backupDirectory, FakeStripe? stripe = null, FakeChannelApis? channels = null, FakeClaude? claude = null,
         FakeGoogleFonts? googleFonts = null, FakePlaid? plaid = null, FakePayPal? payPal = null, FakeSquare? square = null, FakeTwilio? twilio = null,
-        FakeMailbox? mailbox = null, FakeStatementPages? statement = null) =>
+        FakeMailbox? mailbox = null, FakeStatementPages? statement = null, FakeCheckText? checkText = null) =>
         new ServiceCollection()
             .AddOpenBookApplication()
             .AddOpenBookInfrastructure(connectionString, backupDirectory, provider: provider)
@@ -193,6 +196,7 @@ public sealed class LedgerDatabase(bool setUpCompany = true) : IAsyncLifetime
             .Replace(ServiceDescriptor.Singleton<OpenBook.Application.Documents.IClaudeDocumentReader>(claude ?? new FakeClaude()))
             .Replace(ServiceDescriptor.Singleton<OpenBook.Application.Settlements.IClaudeSettlementReader>(claude ?? new FakeClaude()))
             .Replace(ServiceDescriptor.Singleton<OpenBook.Application.Settlements.IStatementPages>(statement ?? new FakeStatementPages()))
+            .Replace(ServiceDescriptor.Singleton<OpenBook.Application.Documents.ICheckTextReader>(checkText ?? new FakeCheckText()))
             .Replace(ServiceDescriptor.Singleton<OpenBook.Application.Forms.IGoogleFonts>(new OpenBook.Infrastructure.Forms.GoogleFontsClient(googleFonts ?? new FakeGoogleFonts())))
             .Replace(ServiceDescriptor.Singleton(new OpenBook.Infrastructure.Banking.PlaidTransport(plaid ?? new FakePlaid())))
             .Replace(ServiceDescriptor.Singleton(new OpenBook.Infrastructure.Payments.PayPalGateway(payPal ?? new FakePayPal())))
@@ -222,6 +226,30 @@ public sealed class LedgerDatabase(bool setUpCompany = true) : IAsyncLifetime
             Directory.Delete(directory, recursive: true);
     }
 
+    /// <summary>
+    /// Copies this run's migrated template, with no company set up, into a file for a web test's own database (T2,
+    /// <c>docs/dev/test-speed-plan.md</c>): the app then finds nothing to migrate when it starts, which is most of what
+    /// a web test used to spend its time on. The file is written and closed before the app opens it.
+    /// <para>
+    /// The copy is then put into WAL, the one thing it can't inherit: a file the app migrates itself ends up in WAL,
+    /// while an in-memory database can't be, so the backup leaves the file in rollback-journal mode, where a writer
+    /// locks the whole file instead of working beside the readers. Measured on the real schema with 8 connections
+    /// writing at once: WAL 1.2 s, rollback journal 3.2 s. In a running app that difference comes out as SQLITE_BUSY
+    /// and the save refusing with "OpenBook is busy with a long job": without this,
+    /// <c>DocumentNumberTests.Many_invoices_posted_at_once…</c> and <c>BankFeedFlowTests</c> failed every time
+    /// (2026-12-10).
+    /// </para>
+    /// </summary>
+    internal static async Task CopyTemplateToFileAsync(string path)
+    {
+        await using var target = new SqliteConnection($"Data Source={path}");
+        await target.OpenAsync();
+        await CopySqliteTemplateAsync(withCompany: false, target);
+        await using var wal = target.CreateCommand();
+        wal.CommandText = "PRAGMA journal_mode = WAL;";
+        await wal.ExecuteNonQueryAsync();
+    }
+
     /// <summary>Copies the migrated in-memory template into the test's database (held open by <paramref name="target"/>).</summary>
     private static async Task CopySqliteTemplateAsync(bool withCompany, SqliteConnection target)
     {
@@ -247,7 +275,7 @@ public sealed class LedgerDatabase(bool setUpCompany = true) : IAsyncLifetime
     }
 
     /// <summary>This run's template database, migrated on first use and dropped when the test process exits.</summary>
-    private static async Task<string> PostgresTemplateAsync(bool withCompany)
+    internal static async Task<string> PostgresTemplateAsync(bool withCompany)
     {
         await TemplateLock.WaitAsync();
         try
@@ -314,7 +342,7 @@ public sealed class LedgerDatabase(bool setUpCompany = true) : IAsyncLifetime
     };
 
     /// <summary>Creates an empty database, or a copy of <paramref name="template"/>; retried while something still holds the template.</summary>
-    private static async Task CreatePostgresDatabaseAsync(string database, string? template)
+    internal static async Task CreatePostgresDatabaseAsync(string database, string? template)
     {
         await using var admin = new Npgsql.NpgsqlConnection(AdminConnection());
         await admin.OpenAsync();
@@ -357,7 +385,10 @@ public sealed class FixedClock : IClock
 
 public sealed class TestUser : ICurrentUser
 {
-    public string Actor => LedgerDatabase.OwnerUsername;
+    /// <summary>Someone else acting, for the work started while it's set (it flows into that work only); null for the owner.</summary>
+    public static readonly AsyncLocal<string?> Acting = new();
+
+    public string Actor => Acting.Value ?? LedgerDatabase.OwnerUsername;
 }
 
 /// <summary>Marks secrets instead of encrypting them, so tests can see they were never stored in plain text.</summary>

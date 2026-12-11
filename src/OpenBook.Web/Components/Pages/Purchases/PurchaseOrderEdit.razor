@@ -47,7 +47,15 @@
                     <label for="expected">Expected <span class="muted">(optional)</span></label>
                     <input id="expected" type="date" @bind="_expectedDate" />
                 </div>
+                <div class="field">
+                    <label for="drop-ship-to">@L["Drop ship to a customer"] <span class="muted">@L["(optional)"]</span></label>
+                    <SearchSelect Id="drop-ship-to" Options="_customerOptions" @bind-Value="_dropShipCustomerId" EmptyText="@L["(ship to us)"]" Placeholder="@L["Find a customer…"]" />
+                </div>
             </div>
+            @if (_dropShipCustomerId is not null)
+            {
+                <p class="hint">@L["The vendor ships to the customer's shipping address. Nothing comes into stock: the bill posts each item to its cost of goods sold."]</p>
+            }
 
             <div class="table-wrap">
                 <table class="data entry">
@@ -75,6 +83,16 @@
                                     @if (line.ItemId is not null)
                                     {
                                         <DecimalBox Class="quantity" AriaLabel="Quantity" @bind-Value="line.Quantity" After="Edited" data-after-pick />
+                                        @if (_items.FirstOrDefault(i => i.Id == line.ItemId) is { Units.Count: > 0 } withUnits)
+                                        {
+                                            <select class="unit" aria-label="Unit" value="@(line.Unit ?? "")" @onchange="e => SetUnit(line, withUnits, e)">
+                                                <option value="">@(withUnits.Unit ?? L["each"])</option>
+                                                @foreach (var u in withUnits.Units)
+                                                {
+                                                    <option value="@u.Name">@u.Name (@Labels.Quantity(u.Factor))</option>
+                                                }
+                                            </select>
+                                        }
                                     }
                                 </td>
                                 <td><DecimalBox AriaLabel="Unit cost or amount" @bind-Value="line.UnitCost" After="Edited" data-after-pick /></td>
@@ -104,7 +122,7 @@
                 <textarea id="memo" rows="2" @bind="_memo" maxlength="1000"></textarea>
             </div>
 
-            <div class="actions">
+            <div class="actions sticky-save">
                 <button type="button" @onclick="SaveAsync" disabled="@(_vendorId is null || _busy || string.IsNullOrWhiteSpace(_number))">Save purchase order</button>
                 <span class="muted">Orders post nothing. Receive goods and enter the vendor's bill from the order.</span>
             </div>
@@ -130,6 +148,11 @@
     private IReadOnlyList<Warehouse> _warehouses = [];
     private SegmentOptions _segments = SegmentOptions.None;
     private Guid? _vendorId;
+
+    // L17 W4: the customer a drop-ship order goes to; null ships it to you.
+    private Guid? _dropShipCustomerId;
+    private IReadOnlyList<PickerOption> _customerOptions = [];
+    private IReadOnlyList<Customer> _customers = [];
     private string? _number;
     private string? _suggestedNumber;
     private DateOnly _date = CompanyTime.Today;
@@ -142,18 +165,20 @@
     private IReadOnlyList<OpenBook.Domain.CustomFields.CustomField> _fieldColumns = [];
 
     /// <summary>A new order as it's typed, kept in the tab in case the connection drops (C302).</summary>
-    internal sealed record Draft(Guid? VendorId, string? Number, DateOnly Date, DateOnly? ExpectedDate, string? Memo, Guid? WarehouseId, Guid? LocationId, List<LineModel> Lines, string? SuggestedNumber = null);
+    internal sealed record Draft(Guid? VendorId, string? Number, DateOnly Date, DateOnly? ExpectedDate, string? Memo, Guid? WarehouseId, Guid? LocationId, List<LineModel> Lines, string? SuggestedNumber = null,
+        Guid? DropShipCustomerId = null);
 
     private FormDraft<Draft>? _draft;
 
     private Draft? TakeDraft() => Id is not null || (_vendorId is null && _lines.All(l => l.ItemId is null && l.AccountId is null && (l.UnitCost ?? 0m) == 0m && string.IsNullOrWhiteSpace(l.Description)))
         ? null
-        : new Draft(_vendorId, _number, _date, _expectedDate, _memo, _warehouseId, _locationId, _lines, _suggestedNumber);
+        : new Draft(_vendorId, _number, _date, _expectedDate, _memo, _warehouseId, _locationId, _lines, _suggestedNumber, _dropShipCustomerId);
 
     private void Restore(Draft draft)
     {
         _vendorId = _vendors.Any(v => v.Id == draft.VendorId) ? draft.VendorId : null;
         (_number, _suggestedNumber, _date, _expectedDate, _memo, _warehouseId, _locationId) = (draft.Number, draft.SuggestedNumber, draft.Date, draft.ExpectedDate, draft.Memo, draft.WarehouseId, draft.LocationId);
+        _dropShipCustomerId = _customers.Any(c => c.Id == draft.DropShipCustomerId) ? draft.DropShipCustomerId : null;
         _lines = draft.Lines.Count > 0 ? draft.Lines : [new()];
         Edited();
     }
@@ -195,6 +220,9 @@
         _vendorOptions = PickerOptions.Vendors(_vendors);
         _itemOptions = PickerOptions.Items(_items);
         _categoryOptions = PickerOptions.Accounts(BillLineModel.Categories(chart), chart, useNumbers);
+        _customers = await Ops.RunAsync(async sp => (IReadOnlyList<Customer>)[.. (await sp.GetRequiredService<OpenBook.Application.Sales.ISalesStore>().ListCustomersAsync(default))
+            .Where(c => c.IsActive || c.Id == order?.DropShipCustomerId)]);
+        _customerOptions = PickerOptions.Customers(_customers);
         _suggestedNumber = _number;
         _vendorId = PresetVendor;
 
@@ -205,6 +233,7 @@
             _memo = order.Memo;
             _warehouseId = order.WarehouseId;
             _locationId = order.LocationId;
+            _dropShipCustomerId = order.DropShipCustomerId;
             _lines = Lines(order);
         }
         else if (Id is null && _items.FirstOrDefault(i => i.Id == PresetItem) is { } presetItem)
@@ -227,6 +256,7 @@
             _memo = order.Memo;
             _warehouseId = order.WarehouseId;
             _locationId = order.LocationId;
+            _dropShipCustomerId = order.DropShipCustomerId;
             _lines = Lines(order);
             var savedFields = await LineFieldValues.LoadAsync(Ops, order.Id);
             for (var i = 0; i < _lines.Count; i++)
@@ -247,7 +277,18 @@
         Description = l.Description,
         Quantity = l.IsItem ? l.Quantity : null,
         UnitCost = l.UnitCost,
+        Unit = l.UnitName,
     }).ToList();
+
+    // Another unit: the cost becomes the item's purchase cost for that many (as typed costs are per the line's unit).
+    private void SetUnit(LineModel line, Item item, ChangeEventArgs e)
+    {
+        var before = item.UnitFor(line.Unit).Factor;
+        line.Unit = e.Value as string is { Length: > 0 } unit ? unit : null;
+        var after = item.UnitFor(line.Unit).Factor;
+        if (line.UnitCost is { } cost)
+            line.UnitCost = decimal.Round(cost / before * after, 4, MidpointRounding.AwayFromZero);
+    }
 
     private void ItemChanged(LineModel line)
     {
@@ -255,6 +296,7 @@
         {
             line.Description ??= item.Name;
             line.Quantity ??= 1m;
+            line.Unit = null;
             if (line.UnitCost is null or 0m && item.PurchaseCost > 0m)
                 line.UnitCost = item.PurchaseCost;
         }
@@ -277,9 +319,11 @@
         {
             var drafts = _lines.Where(l => l.ItemId is not null || l.AccountId is not null || (l.UnitCost ?? 0m) != 0m)
                 .Select(l => new PurchaseOrderLineDraft(l.ItemId, l.ItemId is null ? l.AccountId : null, l.Description, l.Quantity ?? 1m, l.UnitCost ?? 0m,
-                    l.ItemId is null ? null : l.Fields))
+                    l.ItemId is null ? null : l.Unit, Fields: l.ItemId is null ? null : l.Fields))
                 .ToList();
-            var command = new SavePurchaseOrderCommand(_vendorId!.Value, _date, drafts, _expectedDate, _number, _memo, _warehouseId, _locationId);
+            // A change with no customer ships the order to you again; the address is the customer's as it is now.
+            var command = new SavePurchaseOrderCommand(_vendorId!.Value, _date, drafts, _expectedDate, _number, _memo, _warehouseId, _locationId,
+                _dropShipCustomerId ?? (Id is null ? null : Guid.Empty));
             var order = Id is { } id
                 ? await Ops.ChangeAsync<PurchaseOrder, PurchaseOrderService, PurchaseOrder>(id, _version, s => s.UpdateAsync(id, command))
                 : await SuggestedNumber.SaveAsync(_number, _suggestedNumber, number => Ops.RunAsync<PurchaseOrderService, PurchaseOrder>(s => s.CreateAsync(command with { Number = number })));
@@ -312,10 +356,13 @@
         public decimal? Quantity { get; set; }
         public decimal? UnitCost { get; set; }
 
+        /// <summary>The item's unit the quantity and cost are in; null for its base unit.</summary>
+        public string? Unit { get; set; }
+
         public static bool IsBlank(LineModel line) =>
             line is { ItemId: null, AccountId: null, Quantity: null } && (line.UnitCost ?? 0m) == 0m && string.IsNullOrWhiteSpace(line.Description);
 
-        public LineModel Copy() => new() { ItemId = ItemId, AccountId = AccountId, Description = Description, Quantity = Quantity, UnitCost = UnitCost, Fields = LineFieldValues.Copy(Fields) };
+        public LineModel Copy() => new() { ItemId = ItemId, AccountId = AccountId, Description = Description, Quantity = Quantity, UnitCost = UnitCost, Unit = Unit, Fields = LineFieldValues.Copy(Fields) };
 
         public decimal Total => ItemId is null
             ? UnitCost ?? 0m

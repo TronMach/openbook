@@ -15,7 +15,7 @@ The menu starts as a bar of areas: select one to go to its main page. If you'd r
 
 ### Area pages
 
-Each area's main page is a hub: **Sales** lists recent invoices, payments and receipts, with the most common jobs (**New invoice**, **Receive payment**) beside the title and everything else in labelled groups under it: **Create** (estimate, sales receipt, credit memo), **Lists** (customers, products and services, sales orders, retainers, recurring invoices…), **Tools** (collections, sales channels, the document inbox, printing) and **Set up** (pricing, sales tax). **Purchases**, **Banking**, **Inventory**, **Accounts**, **Projects** and **Nonprofit** work the same way.
+Each area's main page is a hub: **Sales** lists recent invoices, payments and receipts, with the most common jobs (**New invoice**, **Receive payment**) beside the title and everything else in labelled groups under it: **Create** (customer, estimate, sales receipt, credit memo), **Lists** (customers, products and services, sales orders, retainers, recurring invoices…), **Tools** (collections, sales channels, the document inbox, printing) and **Set up** (pricing, sales tax). **Purchases**, **Banking**, **Inventory**, **Accounts**, **Projects** and **Nonprofit** work the same way.
 
 ### Buttons you can't use
 
@@ -23,7 +23,7 @@ When your role or permission set doesn't allow something, its button or link sti
 
 ## The home page
 
-In the full view the home page lists what's waiting under **To do**, each line linking to where it's done: overdue invoices, payments to deposit, bills due within a week, bills waiting for approval, bank lines to review, accounts to reconcile (not reconciled through the end of last month), estimates waiting for an answer, purchase orders still to receive, items to reorder, documents to check, receipts to record, figures in the books that don't agree and, for nonprofits, gifts not yet thanked. Only what you can act on is listed.
+In the full view the home page starts with two totals: **Customers owe you** (everything on unpaid invoices; it opens the A/R aging report) and **You owe vendors** (bills that can be paid; it opens **Pay bills**). They show only to people who can see the dashboard. Below them it lists what's waiting under **To do**, each line linking to where it's done: overdue invoices, payments to deposit, bills due within a week, bills waiting for approval, bank lines to review, accounts to reconcile (not reconciled through the end of last month), estimates waiting for an answer, purchase orders still to receive, items to reorder, documents to check, receipts to record, figures in the books that don't agree and, for nonprofits, gifts not yet thanked. Only what you can act on is listed.
 
 Under it, **Getting started** checks off the first steps as you do them: setting up the chart of accounts, adding bank accounts, a customer and your products and services, the first invoice, email, reconciling and scheduled backups. It goes away once every step is done. **Company** at the bottom shows the company's legal structure, currency and fiscal year.
 
@@ -49,8 +49,12 @@ The edition you chose at setup decides what comes first:
 | Professional services | Projects, Time, Clients | Clients |
 | E-commerce | Sales, Inventory, Purchases | Customers |
 | Nonprofit | Nonprofit, Donors | Donors |
+| Trucking | Settlements, Banking, Purchases | Customers |
+| Wholesale | Sales, Inventory, Purchases | Customers |
 
-The professional services, e-commerce and nonprofit editions also put shortcuts to their most-used pages on the home page, and list their report groups first on the Reports page.
+The professional services, e-commerce, nonprofit, trucking and wholesale editions also put shortcuts to their most-used pages on the home page, and list their report groups first on the Reports page.
+
+The wholesale edition also adds its freight, shipping and returns accounts to the starter chart and turns on **Hold stock for open sales orders** (see [Inventory](14-inventory.md#holding-stock-for-sales-orders)); both can be changed afterwards.
 
 An edition never hides anything: a page left out of your edition's menu still works, and Settings links to every area. Change it in **Settings → Company details** under **Which menu suits your work?** at any time.
 
@@ -60,7 +64,7 @@ Type in the search box and press Enter. Search looks through names, document num
 
 ## Unfinished documents (drafts)
 
-A new invoice, bill, payment or other document you start is kept as a **draft** while you type, every few seconds and when you leave the page, so nothing is lost if you're called away, the connection drops or the tab closes. **Save as draft** at the top of the form keeps it at once. A draft isn't in the books or reports and takes no number until you save the document; once you do, the draft is gone.
+A new invoice, bill, payment or other document you start is kept as a **draft** while you type, every few seconds and when you leave the page, so nothing is lost if you're called away, the connection drops or the tab closes. The note at the top of the form says so ("Not saved yet: what you've typed is kept as a draft …"), and **Finish later** keeps it at once. A draft isn't in the books or reports and takes no number until you save the document; once you do, the draft is gone.
 
 - **Drafts** in the top bar (it shows only when you have some) lists yours: **Continue** opens the form as you left it, **Discard** throws it away after asking. Discarded drafts can be brought back for 7 days under **Recently discarded**. Drafts untouched for 30 days are marked **Old**; they stay until someone discards them.
 - A new form offers your latest draft of that kind: **Continue it**, or **Start fresh** to leave it for later.

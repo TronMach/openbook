@@ -1,0 +1,180 @@
+@page "/purchases/returns/{Id:guid}"
+@inject VendorReturnService Returns
+@inject VendorService VendorService
+@inject BillService Bills
+
+@* A vendor return (L17 W5): printed to go in the box; shipping its goods makes the vendor credit. *@
+
+<PageTitle>@L["Vendor return {0}", _return?.Number ?? ""] · OpenBook</PageTitle>
+
+@if (_return is null || _vendor is null || _progress is null)
+{
+    <div class="card"><p>@L["That vendor return doesn't exist."] <a href="/purchases/returns">@L["Back to vendor returns"]</a>.</p></div>
+}
+else
+{
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Vendor return {0}", _return.Number]</h1>
+        <span class="badge @(_return.Status == ReturnStatus.Closed ? "ok" : null)">@StatusLabel(_return.Status)</span>
+        <ActionLink Class="button secondary no-print" Href="/purchases/returns">@L["Back to vendor returns"]</ActionLink>
+        <ActionLink Class="button secondary no-print" Href="@($"/audit?entityId={_return.Id}")">@L["History"]</ActionLink>
+        <button type="button" class="secondary no-print" onclick="window.print()">@L["Print"]</button>
+        @if (_return.Status == ReturnStatus.Open && !_progress.Started)
+        {
+            <ActionLink Class="button secondary no-print" Href="@($"/purchases/returns/{_return.Id}/edit")">@L["Edit"]</ActionLink>
+        }
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error no-print" role="alert">@Error</div>
+    }
+    @if (Done == "closed")
+    {
+        <div class="alert success no-print" role="status">@L["Nothing more will go back on this return."]</div>
+    }
+
+    <section class="card">
+        <dl class="facts">
+            <dt>@L["Vendor"]</dt><dd><a href="/vendors/@_vendor.Id">@_vendor.DisplayName</a></dd>
+            <dt>@L["Date"]</dt><dd>@Labels.Date(_return.Date)</dd>
+            @if (_return.VendorReference is { } theirs)
+            {
+                <dt>@L["Vendor's RA no."]</dt><dd>@theirs</dd>
+            }
+            @if (_bill is not null)
+            {
+                <dt>@L["Bill"]</dt><dd><a href="/purchases/bills/@_bill.Id">@(_bill.Reference ?? Labels.Date(_bill.Date))</a></dd>
+            }
+            <dt>@L["Reason"]</dt><dd>@_return.Reason</dd>
+            @if (_return.RestockingFeePercent > 0m)
+            {
+                <dt>@L["Their restocking fee"]</dt><dd>@(_return.RestockingFeePercent.ToString("0.##"))%</dd>
+            }
+        </dl>
+        @if (_return.Memo is { } memo)
+        {
+            <p style="white-space: pre-line">@memo</p>
+        }
+    </section>
+
+    <div class="table-wrap">
+        <table class="data">
+            <thead><tr><th>@L["Item"]</th><th class="num">@L["Quantity"]</th><th class="num">@L["Cost"]</th><th class="num">@L["Amount"]</th><th class="num no-print">@L["Gone back"]</th><th class="num no-print">@L["Still to go"]</th><th class="num no-print">@L["Shipping now"]</th></tr></thead>
+            <tbody>
+                @foreach (var line in _return.Lines)
+                {
+                    var left = _progress.Remaining.GetValueOrDefault(line.LineNumber);
+                    <tr class="@(left == 0m ? "inactive" : null)">
+                        <td>
+                            @line.Description@if (line.UnitName is { } unit) { <span class="muted"> (@unit of @line.UnitFactor.ToString("0.####"))</span> }
+                            @if (line.DropShip)
+                            {
+                                <div class="muted">@L["Drop shipped: it goes back from the customer, not from stock"]</div>
+                            }
+                        </td>
+                        <td class="num">@Labels.Quantity(line.Quantity)</td>
+                        <td class="num">@line.Cost.ToString("#,##0.00##")</td>
+                        <td class="num">@Labels.Amount(line.Amount)</td>
+                        <td class="num no-print">@Labels.Quantity(_progress.Shipped.GetValueOrDefault(line.LineNumber))</td>
+                        <td class="num no-print">@Labels.Quantity(left)</td>
+                        <td class="num no-print">
+                            @if (_return.Status == ReturnStatus.Open && left > 0m)
+                            {
+                                <input form="ship-form" name="qty:@line.LineNumber" class="amount" inputmode="decimal" aria-label="@L["How many of line {0} go back now", line.LineNumber]"
+                                       value="@left.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" />
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr><td colspan="3">@L["Total"]</td><td class="num">@Labels.Amount(_return.Total)</td><td colspan="3" class="no-print"></td></tr>
+            </tfoot>
+        </table>
+    </div>
+
+    @if (_progress.Credits.Count > 0)
+    {
+        <h2 class="no-print">@L["Vendor credits"]</h2>
+        <div class="table-wrap no-print">
+            <table class="data">
+                <thead><tr><th>@L["Vendor credit"]</th><th>@L["Date"]</th><th>@L["Status"]</th><th class="num">@L["Total"]</th></tr></thead>
+                <tbody>
+                    @foreach (var c in _progress.Credits)
+                    {
+                        <tr class="@(c.Status == DocumentStatus.Voided ? "inactive" : null)">
+                            <td><a href="/purchases/vendor-credits/@c.Id">@(c.Reference ?? Labels.Date(c.Date))</a></td>
+                            <td>@Labels.Date(c.Date)</td>
+                            <td>@(c.Status == DocumentStatus.Voided ? L["Voided"] : L["Posted"])</td>
+                            <td class="num">@Labels.Amount(c.Total)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (_return.Status == ReturnStatus.Open)
+    {
+        <section class="card no-print" id="ship">
+            <h2>@L["Ship the goods back"]</h2>
+            <p class="muted">@L["Enter how many of each line went back, above. This makes the vendor credit at the return's costs, less their restocking fee: the stock leaves at its own cost, and the return closes once everything has gone."]</p>
+            <PostForm id="ship-form" Action="@($"/purchases/returns/{_return.Id}/ship")" data-enhance="false">
+                <AntiforgeryToken />
+                <div class="row">
+                    <div class="field">
+                        <label for="ship-date">@L["Date shipped"]</label>
+                        <input id="ship-date" type="date" name="date" value="@CompanyTime.Today.ToString("yyyy-MM-dd")" required />
+                    </div>
+                    <div class="field">
+                        <label for="ship-reference">@L["Vendor's credit no."]</label>
+                        <input id="ship-reference" name="reference" maxlength="30" />
+                    </div>
+                </div>
+                <ClosedPeriodPassword Visible="Password" Interactive="false" />
+                <div class="actions">
+                    <button type="submit">@L["Ship and make the vendor credit"]</button>
+                </div>
+            </PostForm>
+        </section>
+
+        <PostForm Action="@($"/purchases/returns/{_return.Id}/close")" data-enhance="false" class="no-print actions">
+            <AntiforgeryToken />
+            <button type="submit" class="secondary" data-confirm="@L["Close this vendor return? Nothing more can be shipped on it."]">@(_progress.Started ? L["Close the rest of the return"] : L["Cancel the return"])</button>
+            <span class="muted">@L["What went back stays credited."]</span>
+        </PostForm>
+    }
+</div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+    [SupplyParameterFromQuery] private string? Done { get; set; }
+    [SupplyParameterFromQuery] private bool Password { get; set; }
+
+    private VendorReturn? _return;
+    private Vendor? _vendor;
+    private Bill? _bill;
+    private VendorReturnProgress? _progress;
+
+    private string StatusLabel(ReturnStatus status) => status switch
+    {
+        ReturnStatus.Open => L["Open"],
+        ReturnStatus.Closed => L["Closed"],
+        _ => L["Cancelled"],
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _return = await Returns.GetAsync(Id);
+        if (_return is null)
+            return;
+        _vendor = await VendorService.GetAsync(_return.VendorId);
+        _progress = await Returns.ProgressAsync(Id);
+        if (_return.BillId is { } billId)
+            _bill = await Bills.GetAsync(billId);
+    }
+}

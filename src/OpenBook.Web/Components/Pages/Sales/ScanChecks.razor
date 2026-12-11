@@ -1,0 +1,155 @@
+@page "/sales/payments/scan"
+@using OpenBook.Application.Documents
+@using OpenBook.Domain.Documents
+@inject DocumentCaptureService DocumentService
+@inject CustomerService CustomerService
+@inject CheckMatchService CheckMatches
+@inject CheckStackService Stacks
+
+<PageTitle>@L["Scan checks"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Scan checks"]</h1>
+        <ActionLink Class="button secondary" Href="/sales/payments/new">@L["Receive a payment"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/documents?kind=CustomerCheck">@L["Document inbox"]</ActionLink>
+    </div>
+    <p class="muted">
+        @L["Upload a scan or photo of each check a customer or donor sent you. OpenBook reads the payer, the check number, the date, the amount in figures and in words, the memo, the bank and the numbers along the bottom, and you check them before receiving the payment."]
+        @L["The picture of the check stays attached as the record of it; OpenBook keeps the routing number and only the last four digits of the payer's account number."]
+    </p>
+    @if (!_settings.IsReady)
+    {
+        <div class="alert notice" role="status" id="read-here">
+            @L["Checks are read best with Claude, which an admin switches on under Settings → Document reading."]
+            @ReadHere
+        </div>
+    }
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    @if (Uploaded is > 0 and var uploaded)
+    {
+        <div class="alert notice" role="status">@(uploaded == 1 ? L["1 check was uploaded and read. Check it below."] : L["{0} checks were uploaded and read. Check each one below.", uploaded])</div>
+    }
+    @if (Notice is not null)
+    {
+        <div class="alert notice" role="status">@Notice</div>
+    }
+    <OpenBook.Web.Components.Documents.CheckCopyLinks Ids="Copies" InSales="true" />
+
+    <div class="card">
+        <PostForm Action="/sales/payments/scan" enctype="multipart/form-data" data-enhance="false">
+            <AntiforgeryToken />
+            <div class="field">
+                <label for="file">@L["Checks"]</label>
+                <input id="file" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp" multiple required />
+                <span class="hint">@L["Choose up to {0} files at once. A PDF from a scanner's feeder is read a page at a time, a page holding several checks gives a check for each, and a page with a check's back is attached to the check before it.", OpenBook.Web.Endpoints.DocumentEndpoints.MaxFiles]</span>
+            </div>
+            @if (_settings.IsReady)
+            {
+                <label class="check">
+                    <input type="checkbox" name="claude" value="true" checked />
+                    <span>@L["Read them with Claude (sent to Anthropic)"]</span>
+                </label>
+                <p class="hint">@L["Unticked, or when Claude can't read one, they're read on this computer instead."] @ReadHere</p>
+            }
+            <div class="actions"><button type="submit">@L["Upload and read"]</button></div>
+        </PostForm>
+    </div>
+
+    @if (_stacks.Count > 0)
+    {
+        <h2>@L["Recent uploads"]</h2>
+        <div class="table-wrap">
+            <table class="data">
+                <thead><tr><th>@L["Uploaded"]</th><th>@L["By"]</th><th class="num">@L["Checks"]</th><th class="num">@L["Still to record"]</th></tr></thead>
+                <tbody>
+                    @foreach (var stack in _stacks)
+                    {
+                        <tr>
+                            <td><ActionLink Href="@($"/sales/payments/scan/{stack.Id}")">@stack.UploadedAt.InCompanyTime().ToString("g")</ActionLink></td>
+                            <td>@stack.UploadedBy</td>
+                            <td class="num">@stack.Checks</td>
+                            <td class="num">@stack.Waiting</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <h2>@L["Checks to record"]</h2>
+    @if (_checks.Count == 0)
+    {
+        <div class="card"><p>@L["No checks waiting."]</p></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data">
+                <thead><tr><th>@L["Uploaded"]</th><th>@L["From"]</th><th>@L["Check number"]</th><th>@L["Date"]</th><th class="num">@L["Amount"]</th><th>@L["Suggested"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+                <tbody>
+                    @foreach (var c in _checks)
+                    {
+                        <tr>
+                            <td><ActionLink Href="@($"/documents/{c.Id}")">@c.CreatedAt.InCompanyTime().ToString("g")</ActionLink></td>
+                            <td>@From(c)</td>
+                            <td>@c.Number</td>
+                            <td>@(c.Date is { } date ? Labels.Date(date) : "")</td>
+                            <td class="num">@(c.Total is { } t ? Labels.Amount(t) : c.CheckAmountsDisagree() ? L["To type"] : "")</td>
+                            <td>@if (_suggestions.TryGetValue(c.Id, out var s)) { <OpenBook.Web.Components.Documents.CheckSuggestionSummary Check="c" Suggestion="s" /> }</td>
+                            <td>
+                                @if (_suggestions.TryGetValue(c.Id, out var g) && g.Gift)
+                                {
+                                    <ActionLink Href="@($"/nonprofit/gifts/new?check={c.Id}")" aria-label="@(c.Number is { } gn ? L["Record gift: check {0}", gn] : L["Record gift: check uploaded {0}", c.CreatedAt.InCompanyTime().ToString("g")])">@L["Record gift"]</ActionLink>
+                                }
+                                else
+                                {
+                                    <ActionLink Href="@($"/sales/payments/new?check={c.Id}")" aria-label="@(c.Number is { } pn ? L["Record payment: check {0}", pn] : L["Record payment: check uploaded {0}", c.CreatedAt.InCompanyTime().ToString("g")])">@L["Record payment"]</ActionLink>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private List<CapturedDocument> _checks = [];
+    private Dictionary<Guid, string> _names = [];
+    private DocumentReadingSettings _settings = default!;
+    private IReadOnlyDictionary<Guid, CheckSuggestion> _suggestions = new Dictionary<Guid, CheckSuggestion>();
+
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+    [SupplyParameterFromQuery] private int? Uploaded { get; set; }
+    [SupplyParameterFromQuery] private string? Notice { get; set; }
+    [SupplyParameterFromQuery(Name = "copy")] private Guid[]? Copies { get; set; }
+    private IReadOnlyList<CheckStackSummary> _stacks = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _settings = await DocumentService.GetSettingsAsync();
+        _checks = (await DocumentService.ListAsync())
+            .Where(d => d.Kind == DocumentKind.CustomerCheck && d.Status == CapturedDocumentStatus.New)
+            .OrderBy(d => d.CreatedAt).ToList();
+        foreach (var c in await CustomerService.ListRecordsAsync())
+            _names[c.Customer.Id] = c.Customer.DisplayName;
+        _suggestions = await CheckMatches.SuggestAsync(_checks);
+        // Uploads of several checks (L21 K4) have their own review list.
+        _stacks = await Stacks.RecentAsync();
+    }
+
+    /// <summary>What reading on this computer does here (L21 K6).</summary>
+    private string ReadHere => !DocumentService.CanReadChecksHere
+        ? L["On this computer no OCR program is set up, so the checks are kept and you type their fields."]
+        : DocumentService.ReadsMicrHere
+            ? L["On this computer the printed parts and the numbers along the bottom are read, not the handwriting: you type each amount."]
+            : L["On this computer only the printed parts are read, not the handwriting or the numbers along the bottom: you type each amount, and the routing and account numbers if you want them."];
+
+    private string? From(CapturedDocument d) => d.CustomerId is { } id && _names.TryGetValue(id, out var name) ? name : d.Party;
+}

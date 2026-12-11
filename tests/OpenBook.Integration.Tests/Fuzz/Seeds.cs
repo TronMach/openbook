@@ -349,6 +349,39 @@ internal static class Seeds
                    {"sku": "TN-12", "description": "Toner", "quantity": 2, "unit_price": 61.00, "amount": 122.00}]}
         """;
 
+    public const string CheckAnswer = """
+        {"payer": "Ana Lopez", "payer_address": "1 Elm St, Springfield IL 62704", "check_number": "1042", "date": "2026-12-01",
+         "amount_figures": 1234.56, "amount_words": "One thousand two hundred thirty-four and 56/100 dollars", "memo": "Invoice 1007",
+         "bank_name": "First Bank", "routing_number": "⑆021000021⑆", "account_number": "987654321012⑈"}
+        """;
+
+    public const string CheckPage = """
+        {"side": "front", "checks": [
+         {"payer": "Ana Lopez", "payer_address": "1 Elm St, Springfield IL 62704", "check_number": "1042", "date": "2026-12-01",
+          "amount_figures": 1234.56, "amount_words": "One thousand two hundred thirty-four and 56/100", "memo": "Invoice 1007",
+          "bank_name": "First Bank", "routing_number": "⑆021000021⑆", "account_number": "987654321012⑈", "box": {"left": 30, "top": 40, "width": 940, "height": 430}},
+         {"payer": "Ben Ortiz", "payer_address": "", "check_number": "2001", "date": "2026-12-02", "amount_figures": 250, "amount_words": "Two hundred fifty and 00/100",
+          "memo": "", "bank_name": "", "routing_number": "", "account_number": "", "box": {"left": 30, "top": 520, "width": 940, "height": 430}}]}
+        """;
+
+    public const string MicrLine = "⑈001042⑈ ⑆021000021⑆ 987654321012⑈\nC1001C A011000015A 12-345-6789C 0042 B0000012550B";
+
+    // Printed text then (from the middle on) a MICR reading, as the check-text target splits it.
+    public const string CheckText = """
+        JOHN Q PUBLIC 1001
+        123 Main Street
+        Springfield, IL 62704
+        Date 12/01/2026
+        PAY TO THE ORDER OF Acme Supplies $ 150.00
+        One hundred fifty and 00/100 DOLLARS
+        First National Bank
+        MEMO Invoice No. 1043
+        For deposit only Endorse here
+        A021000021A 987654321012C 1001
+        """;
+
+    public const string CheckWords = "Twelve hundred thirty-four dollars and fifty-six cents; One million and 05/100; Seventy-five and xx/100 ****";
+
     public const string Passkey = "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiYyIsIm9yaWdpbiI6Imh0dHBzOi8vYi50ZXN0In0|u6Ya3F6kq0mF3yFQkM0Z8tF9hC4bq2yq9m3o1cV0aQdFAAAAAQAAAAAAAAAAAAAAAAAAAAAABAECAwQ|MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE";
 
     public const string MicrosoftToken = """

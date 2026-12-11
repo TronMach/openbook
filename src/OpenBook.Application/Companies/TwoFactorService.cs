@@ -15,7 +15,7 @@ public sealed record TwoFactorEnabled(IReadOnlyList<string> RecoveryCodes, Authe
 /// Two-factor sign-in with an authenticator app (<see cref="Totp"/>) and one-time recovery codes: setting it up,
 /// the second step of signing in, turning it off, and who must use it (<see cref="SignInSettings"/>).
 /// </summary>
-public sealed class TwoFactorService(ICompanyStore store, IClock clock, ICurrentUser currentUser, ISecretProtector protector, AuthService auth)
+public sealed class TwoFactorService(ICompanyStore store, IClock clock, ICurrentUser currentUser, ISecretProtector protector, AuthService auth, SecurityNotices? notices = null)
 {
     private const string UserEntity = "user";
     private const string SettingsEntity = "sign_in_settings";
@@ -48,6 +48,7 @@ public sealed class TwoFactorService(ICompanyStore store, IClock clock, ICurrent
         user.EnableTwoFactor(protector.Protect(Base32.Encode(bytes)), step, codes.Select(TwoFactor.HashRecoveryCode), clock.UtcNow);
         store.Add(Audit(user, "two-factor sign-in turned on"));
         await store.SaveChangesAsync(ct);
+        await Notify(user, SecurityChange.TwoFactorOn, ct);
         return new TwoFactorEnabled(codes, await store.AuthenticatedAsync(user, ct));
     }
 
@@ -61,6 +62,7 @@ public sealed class TwoFactorService(ICompanyStore store, IClock clock, ICurrent
         user.DisableTwoFactor();
         store.Add(Audit(user, "two-factor sign-in turned off"));
         await store.SaveChangesAsync(ct);
+        await Notify(user, SecurityChange.TwoFactorOff, ct);
     }
 
     /// <summary>Asks for the password, and the code when two-factor is on, before something a borrowed browser mustn't do.</summary>
@@ -88,6 +90,7 @@ public sealed class TwoFactorService(ICompanyStore store, IClock clock, ICurrent
         user.ReplaceRecoveryCodes(codes.Select(TwoFactor.HashRecoveryCode));
         store.Add(Audit(user, "recovery codes replaced"));
         await store.SaveChangesAsync(ct);
+        await Notify(user, SecurityChange.RecoveryCodesReplaced, ct);
         return codes;
     }
 
@@ -202,4 +205,6 @@ public sealed class TwoFactorService(ICompanyStore store, IClock clock, ICurrent
         AuditRecord.Create(clock.UtcNow, currentUser.Actor, AuditAction.Updated, UserEntity, user.Id, null, JsonSerializer.Serialize(new { Changed = changed }));
 
     private static string Snapshot(SignInSettings s) => SingleSignOnService.Snapshot(s);
+
+    private Task Notify(User user, SecurityChange change, CancellationToken ct) => notices?.SendAsync(user, change, ct) ?? Task.CompletedTask;
 }

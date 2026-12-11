@@ -116,6 +116,12 @@ internal static class EveryRecordKind
         var east = await In<WarehouseService, Warehouse>(s => s.CreateAsync("East"));
         await Do<StockTransferService>(s => s.CreateAsync(new CreateStockTransferCommand(d.AddDays(1), [new StockTransferLineDraft(part.Id, 4m, StockPlace.Default, new StockPlace(east.Id, null))])));
 
+        // Returns (L17 W5): one coming back from a customer, one going back to the vendor, both still open.
+        var sold = await In<InvoiceService, Invoice>(s => s.CreateAsync(new CreateInvoiceCommand(customer.Id, d.AddDays(2), [new SalesLineDraft(part.Id, null, 3m, 20m)])));
+        await Do<ReturnService>(s => s.CreateAsync(new SaveReturnCommand(customer.Id, d.AddDays(3),
+            [sold.Lines.Single(l => l.ItemId == part.Id).ToDraft() with { Quantity = 1m }], "Damaged in transit", sold.Id, RestockingFeePercent: 10m)));
+        await Do<VendorReturnService>(s => s.CreateAsync(new SaveVendorReturnCommand(vendor.Id, d.AddDays(3), [new VendorReturnLineDraft(part.Id, 2m, 5m)], "Wrong colour", stockBill.Id)));
+
         // Banking.
         await Do<BankingService>(s => s.TransferAsync(new TransferCommand(checking, savings.Id, d, 100m)));
         var expense = await In<BankingService, BankTransaction>(s => s.RecordAsync(new RecordBankTransactionCommand(
@@ -247,6 +253,10 @@ internal static class EveryRecordKind
         // Settings and lists.
         await Do<BudgetService>(s => s.CreateAsync(new CreateBudgetCommand("Next year", today.Year + 1)));
         await Do<SegmentService>(s => s.CreateAsync(SegmentKind.Location, "Main street"));
+        // A sales territory with a customer and a person covering it (L22 S7), for its page, the customer's card and the people page.
+        var territory = await In<TerritoryService, Territory>(s => s.CreateAsync("North"));
+        await Do<TerritoryService>(s => s.SetCustomerTerritoryAsync(customer.Id, territory.Id));
+        await Do<TerritoryService>(s => s.SetCoveredAsync(worker.Id, [territory.Id]));
         await Do<CustomFieldService>(s => s.CreateAsync(CustomFieldTarget.Customer, new CustomFieldDetails("Pack size", CustomFieldType.Text)));
         await Do<PermissionSetService>(s => s.CreateAsync("Sales clerk", null, new Dictionary<string, UserRole> { ["sales"] = UserRole.Standard }));
         await Do<WebhookService>(s => s.CreateAsync("https://example.com/hook", null, null));

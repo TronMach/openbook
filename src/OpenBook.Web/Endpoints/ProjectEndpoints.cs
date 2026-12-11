@@ -169,15 +169,23 @@ public static class ProjectEndpoints
         app.MapPost("/time/{id:guid}/delete", async (IFormCollection _, Guid id, TimeService time, CancellationToken ct) =>
             await Back("/time", () => time.DeleteAsync(id, ct))).RequireAuthorization();
 
-        app.MapPost("/time/people", async (IFormCollection form, WorkerService workers, CancellationToken ct) =>
-            await Back("/time/people", async () => await workers.CreateAsync(WorkerDetails(form), ct))).RequireAuthorization();
+        // Territories (L22 S7): territoryId per ticked box, only when the form showed them (territoriesShown).
+        app.MapPost("/time/people", async (IFormCollection form, WorkerService workers, OpenBook.Application.Sales.TerritoryService territories, CancellationToken ct) =>
+            await Back("/time/people", async () =>
+            {
+                var worker = await workers.CreateAsync(WorkerDetails(form), ct);
+                if (form.ContainsKey("territoriesShown"))
+                    await territories.SetCoveredAsync(worker.Id, TerritoryEndpoints.Ids(form["territoryId"]), ct);
+            })).RequireAuthorization();
 
-        app.MapPost("/time/people/{id:guid}", async (Guid id, IFormCollection form, WorkerService workers, CancellationToken ct) =>
+        app.MapPost("/time/people/{id:guid}", async (Guid id, IFormCollection form, WorkerService workers, OpenBook.Application.Sales.TerritoryService territories, CancellationToken ct) =>
         {
             try
             {
                 await workers.UpdateAsync(id, WorkerDetails(form), ct);
                 await workers.SetActiveAsync(id, form["active"] == "true", ct);
+                if (form.ContainsKey("territoriesShown"))
+                    await territories.SetCoveredAsync(id, TerritoryEndpoints.Ids(form["territoryId"]), ct);
                 return Results.Redirect("/time/people");
             }
             catch (DomainException ex)

@@ -1,0 +1,15 @@
+# Migrations and persistence (loaded when working in this project)
+
+The root `CLAUDE.md` holds the ledger rules; these are the migration rules. They hold for `src/OpenBook.Infrastructure.Postgres` too: every SQLite migration gets a PostgreSQL one with the same name.
+
+- New migration (SQLite): `dotnet ef migrations add <Name> -p src/OpenBook.Infrastructure -s src/OpenBook.Infrastructure -o Persistence/Migrations`
+- New migration (PostgreSQL), every time a SQLite one is added: `dotnet ef migrations add <Name> -p src/OpenBook.Infrastructure.Postgres -s src/OpenBook.Infrastructure.Postgres -o Migrations`
+- Trigger SQL lives frozen inside the migration that creates it (`*_InitialLedger.Triggers.cs`, `*_ChartAndSettings.cs`). Never edit an applied migration; to change a trigger, add a migration that drops and recreates it. Add new trigger names to `SqliteLedgerTriggers.Names`.
+- Migrations aren't squashed (decided 2026-11-19): older company files and backups upgrade by running each one in order, restore checks triggers by the migration that added them (`AddedBy`), and the release samples prove the path, so a squash risks upgrades for no gain at run time.
+- A new column on `JournalEntries` must be added to the `TR_JournalEntries_Immutable` condition (via a new migration). The latest copies are in `*_LedgerGaps` (2026-11-06): entries start unsealed, only 1 seals on SQLite, a line needs an unsealed entry, void details change only with the void; PostgreSQL also refuses TRUNCATE on the journal tables.
+- A trigger added after the first goes in `SqliteLedgerTriggers.Names` and `AddedBy` (its migration), or older backups are refused before they can be migrated. Restore checks trigger names, not their text.
+- `IX_Accounts_SiblingName` (raw SQL in both projects, on the parent and lower-case name, not in the EF model) stops two first uses making one account twice: an EF rebuild of `Accounts` would lose it.
+- Never let EF rebuild `JournalEntries`, `JournalLines` or `AuditRecords` (its SQLite `DropColumn`/`AlterColumn`): the rebuild loses triggers and its table swap runs after all `Sql()` steps. Drop the triggers, use native `ALTER TABLE … DROP COLUMN` via `Sql()`, recreate the triggers. Check generated migrations for `ef_temp_`.
+- Backfill non-null columns explicitly in the migration (`defaultValue`), not with model `HasDefaultValue` (EF's sentinel rule would turn `false`/`0` into the DB default).
+- `MigrationTests` cover a fresh database, upgrading an M0-era file, downgrading, and upgrading files from three later milestones holding a row in every table (parents first, the ledger sealed and balanced; every row must survive, foreign keys and integrity hold, triggers present); `PostgresMigrationTests` do the last on PostgreSQL. A new starting point is one more `InlineData`. EF's own `__EF…` tables are never filled (a row in `__EFMigrationsLock` makes the next migration wait forever).
+- Keep SQL provider-neutral (quoted identifiers, no SQLite-only functions) for the V1.8 PostgreSQL provider.

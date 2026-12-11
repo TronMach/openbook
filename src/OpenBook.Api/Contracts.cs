@@ -113,7 +113,8 @@ public sealed record CompanySettingsRequest(
     bool? AllowSellingShort = null,
     string? Region = null,
     bool? UsesSettlements = null,
-    bool? PaysOwnerOperators = null);
+    bool? PaysOwnerOperators = null,
+    bool? ReservesStockForOrders = null);
 
 public sealed record CompanyResponse(
     Guid Id,
@@ -133,9 +134,10 @@ public sealed record CompanyResponse(
     bool AllowSellingShort,
     string? Region,
     bool UsesSettlements,
-    bool PaysOwnerOperators = false)
+    bool PaysOwnerOperators = false,
+    bool ReservesStockForOrders = false)
 {
     public static CompanyResponse From(Company c) => new(
         c.Id, c.Name, c.BusinessType, c.LegalName, c.Email, c.Phone, c.Address, c.HomeCurrency.Code,
-        c.FiscalYearStartMonth, c.UseAccountNumbers, c.DefaultReportBasis, c.Edition, c.TimeZoneId, c.DefaultViewMode, c.AllowSellingShort, c.Region, c.UsesSettlements, c.PaysOwnerOperators);
+        c.FiscalYearStartMonth, c.UseAccountNumbers, c.DefaultReportBasis, c.Edition, c.TimeZoneId, c.DefaultViewMode, c.AllowSellingShort, c.Region, c.UsesSettlements, c.PaysOwnerOperators, c.ReservesStockForOrders);
 }

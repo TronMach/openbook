@@ -83,6 +83,9 @@
         }
     </div>
 
+    @* The check it was recorded from (L21 K3), open once the bank has sent it back. *@
+    <OpenBook.Web.Components.Documents.RecordedCheck EntityType="payment" EntityId="_payment.Id" Open="@(_payment.ReturnedOn is not null)" />
+
     <h2>Applied to</h2>
     <table class="data">
         <thead><tr><th>Invoice</th><th>Date</th><th>Applied on</th><th class="num">Invoice total</th><th class="num">Discount</th><th class="num">Applied</th></tr></thead>

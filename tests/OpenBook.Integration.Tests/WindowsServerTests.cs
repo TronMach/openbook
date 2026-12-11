@@ -75,6 +75,22 @@ public sealed partial class WindowsServerTests : IAsyncLifetime
         return await work(scope.ServiceProvider);
     }
 
+    /// <summary>
+    /// Moves everything saved in a SQLite file's write-ahead log into the file itself, so its bytes stand for what it holds.
+    /// Closing the last connection normally does this, but on Linux the log was once still full after the desktop stopped
+    /// (its audit records not yet in the file), and the move happened during the comparison, which then saw the file change.
+    /// </summary>
+    private static async Task SettleAsync(string file)
+    {
+        await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString());
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal(0L, reader.GetInt64(0)); // Not blocked by anyone still reading or writing.
+    }
+
     [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]
     private static partial Regex Token();
 
@@ -268,6 +284,7 @@ public sealed partial class WindowsServerTests : IAsyncLifetime
 
         SqliteConnection.ClearAllPools();
         var company = Path.Combine(DesktopFolder, "openbook.db");
+        await SettleAsync(company);
         var before = await File.ReadAllBytesAsync(company);
         var result = Path.Combine(_folder, "result.txt");
         string[] command = [BringDesktopCommand.Name, "--from", company, "--keys", Path.Combine(DesktopApp, "keys"), "--result", result];

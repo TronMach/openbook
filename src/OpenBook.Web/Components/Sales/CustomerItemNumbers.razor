@@ -1,0 +1,86 @@
+@using OpenBook.Application.Sales
+@inject CustomerItemService CustomerItems
+@inject ItemService ItemService
+
+@* L17 W4: what the customer calls your items. Their description starts the item's lines on their documents and their
+   number prints beside it. One static form: every row they have, then a few blank ones to add more. *@
+<details class="card no-print" id="item-numbers" open="@(_rows.Count > 0 || Error is not null || Saved)">
+    <summary>@L["Their item numbers ({0})", _rows.Count]</summary>
+    <p class="muted">
+        @L["Their item number prints on their invoices, estimates, sales receipts and credit memos, and their description starts the item's lines. Their purchase orders read into the document inbox match these numbers too."]
+    </p>
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (Saved)
+    {
+        <div class="alert success" role="status">@L["Saved."]</div>
+    }
+    <PostForm Action="@($"/customers/{CustomerId}/items")" data-enhance="false">
+        <AntiforgeryToken />
+        <input type="hidden" name="rows" value="@(_rows.Count + NewRows)" />
+        <div class="table-wrap">
+            <table class="data entry">
+                <thead>
+                    <tr><th>@L["Your item"]</th><th>@L["Their item number"]</th><th>@L["Their description"]</th></tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < _rows.Count; i++)
+                    {
+                        var row = _rows[i];
+                        <tr>
+                            <td>
+                                <input type="hidden" name="item@(i)" value="@row.Item.Id" />
+                                <a href="/items/@row.Item.Id">@row.Item.Name</a>
+                            </td>
+                            <td><input name="number@(i)" value="@row.Number" maxlength="@OpenBook.Domain.Sales.CustomerItem.MaxNumberLength" class="short" aria-label="@L["Their item number for {0}", row.Item.Name]" /></td>
+                            <td><input name="description@(i)" value="@row.Description" maxlength="@OpenBook.Domain.Sales.CustomerItem.MaxDescriptionLength" aria-label="@L["Their description of {0}", row.Item.Name]" /></td>
+                        </tr>
+                    }
+                    @for (var j = 0; j < NewRows; j++)
+                    {
+                        var i = _rows.Count + j;
+                        <tr>
+                            <td>
+                                <select name="item@(i)" data-search aria-label="@L["Item for new row {0}", j + 1]">
+                                    <option value="">@L["Choose an item…"]</option>
+                                    @foreach (var item in _items)
+                                    {
+                                        <option value="@item.Id">@item.Name</option>
+                                    }
+                                </select>
+                            </td>
+                            <td><input name="number@(i)" maxlength="@OpenBook.Domain.Sales.CustomerItem.MaxNumberLength" class="short" aria-label="@L["Their item number, new row {0}", j + 1]" /></td>
+                            <td><input name="description@(i)" maxlength="@OpenBook.Domain.Sales.CustomerItem.MaxDescriptionLength" aria-label="@L["Their description, new row {0}", j + 1]" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="hint">@L["Clear both boxes of a row to remove it."] <ActionLink Href="@($"/reports/price-list?customerId={CustomerId}")">@L["Their price list"]</ActionLink></p>
+        <div class="actions">
+            <button type="submit" class="secondary">@L["Save item numbers"]</button>
+        </div>
+    </PostForm>
+</details>
+
+@code {
+    private const int NewRows = 3;
+
+    private IReadOnlyList<CustomerItemRow> _rows = [];
+    private IReadOnlyList<OpenBook.Domain.Sales.Item> _items = [];
+
+    [Parameter, EditorRequired] public Guid CustomerId { get; set; }
+
+    [Parameter] public string? Error { get; set; }
+
+    [Parameter] public bool Saved { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _rows = await CustomerItems.ListAsync(CustomerId);
+        var taken = _rows.Select(r => r.Item.Id).ToHashSet();
+        _items = [.. (await ItemService.ListAsync(false)).Where(i => !taken.Contains(i.Id))];
+    }
+}

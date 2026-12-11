@@ -1,0 +1,63 @@
+@using OpenBook.Application.Attachments
+@using OpenBook.Application.Documents
+@using OpenBook.Domain.Attachments
+@using OpenBook.Domain.Documents
+
+@* A scanned check's picture (L21 K3, K4). The page is kept whole: when it holds several checks, this one's crop is drawn on
+   it and the rest dimmed. A one-page PDF shows the picture it's made of when it has one (PdfPicture, from PdfHasPictureAsync,
+   to draw the crop on), else the PDF itself (Embed) or a link to it. It reads nothing itself, so interactive forms can use it. *@
+@if (_picture is { } src)
+{
+    @* With a crop the frame takes a set width and the picture fills it, so the outline's percentages fall on the picture;
+       a height limit would shrink the picture inside a wider frame. *@
+    <a href="/attachments/@File.Id" target="_blank" class="check-picture" style="@(Crop is null ? null : $"display: block; width: min(100%, {MaxWidth})")">
+        <img src="@src" alt="@Alt" style="@(Crop is not null ? "width: 100%" : MaxHeight is null ? null : $"max-height: {MaxHeight}")" />
+        @if (Crop is { } crop)
+        {
+            <span class="check-crop" style="@Box(crop)"></span>
+        }
+    </a>
+    @if (Crop is not null)
+    {
+        <p class="hint">@L["The page holds several checks; this one is outlined."]</p>
+    }
+}
+else if (Embed && File.ContentType == "application/pdf")
+{
+    <iframe src="/attachments/@File.Id" title="@Alt" style="width: 100%; height: 36rem; border: 0"></iframe>
+}
+else
+{
+    <a href="/attachments/@File.Id" target="_blank">@L["Open the check"]</a>
+}
+
+@code {
+    [Parameter, EditorRequired] public Attachment File { get; set; } = default!;
+    [Parameter] public CheckCrop? Crop { get; set; }
+    [Parameter] public string Alt { get; set; } = "The check";
+    /// <summary>How tall an uncropped picture may be.</summary>
+    [Parameter] public string? MaxHeight { get; set; }
+
+    /// <summary>How wide a picture with a crop drawn on it may be.</summary>
+    [Parameter] public string MaxWidth { get; set; } = "40rem";
+
+    /// <summary>Shows a PDF without a crop in place (the document's page) rather than as a link.</summary>
+    [Parameter] public bool Embed { get; set; }
+
+    /// <summary>A PDF's page has a picture to draw the crop on (<see cref="PdfHasPictureAsync"/>).</summary>
+    [Parameter] public bool PdfPicture { get; set; }
+
+    private string? _picture;
+
+    protected override void OnParametersSet() =>
+        _picture = File.ContentType.StartsWith("image/", StringComparison.Ordinal) ? $"/attachments/{File.Id}"
+            : PdfPicture && File.ContentType == "application/pdf" ? $"/attachments/{File.Id}/picture"
+            : null;
+
+    /// <summary>Whether a cropped check's PDF page has a picture the browser can show, to draw the crop on.</summary>
+    public static async Task<bool> PdfHasPictureAsync(AttachmentService attachments, ICheckPages pages, Attachment file, CheckCrop? crop) =>
+        crop is not null && file.ContentType == "application/pdf" && await attachments.GetContentAsync(file.Id) is { } pdf && pages.Picture(pdf) is not null;
+
+    private static string Box(CheckCrop crop) => FormattableString.Invariant(
+        $"left: {crop.Left / 10m}%; top: {crop.Top / 10m}%; width: {crop.Width / 10m}%; height: {crop.Height / 10m}%");
+}

@@ -1,0 +1,40 @@
+@* L17 W4: items a sales form's lines ask for less of than their minimum order, or not in whole packs when they sell only
+   in whole packs (each item's lines counted together, in base units). Only a warning; the save decides. *@
+@if (Problems is { Count: > 0 } problems)
+{
+    <div class="alert notice" role="status">
+        <p>@L["Check these quantities:"]</p>
+        <ul>
+            @foreach (var p in problems)
+            {
+                <li>
+                    @(p.Minimum is { } minimum && p.UpToPacks is { } packs
+                        ? L["{0}: {1} ordered, below the minimum order of {2}, and not whole packs of {3} (next is {4}).", p.Item.Name, Labels.Quantity(p.Wanted), Labels.Quantity(minimum), Labels.Quantity(p.Item.PackSize ?? 0m), Labels.Quantity(packs)]
+                        : p.Minimum is { } min
+                            ? L["{0}: {1} ordered, below the minimum order of {2}.", p.Item.Name, Labels.Quantity(p.Wanted), Labels.Quantity(min)]
+                            : L["{0}: {1} ordered, not whole packs of {2} (next is {3}).", p.Item.Name, Labels.Quantity(p.Wanted), Labels.Quantity(p.Item.PackSize ?? 0m), Labels.Quantity(p.UpToPacks ?? 0m)])
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Item> Items { get; set; } = [];
+
+    /// <summary>What the document orders: each item line's item and base quantity (SalesLineModel.Ordered for a form's lines).</summary>
+    [Parameter, EditorRequired]
+    public IEnumerable<(Guid ItemId, decimal Quantity)> Ordered { get; set; } = [];
+
+    private IReadOnlyList<Item>? _itemsSeen;
+    private IReadOnlyDictionary<Guid, Item> _byId = new Dictionary<Guid, Item>();
+
+    private IReadOnlyList<OrderQuantityProblem> Problems => OrderQuantities.Problems(Ordered, _byId);
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(Items, _itemsSeen))
+            (_itemsSeen, _byId) = (Items, Items.ToDictionary(i => i.Id));
+    }
+}

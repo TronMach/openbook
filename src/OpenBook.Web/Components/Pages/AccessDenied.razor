@@ -6,7 +6,19 @@
 
 <div class="card">
     <h1>@L["You don't have access to that"]</h1>
-    @if (_user.HasClaim(c => c.Type == WebSecurity.PermissionSetClaim) && Area is not null && ApiScopes.Areas.TryGetValue(Area, out var area) && Needed != nameof(UserRole.Admin))
+    @if (Reason == "own-customers")
+    {
+        <p>@L["Your permission set reaches only your own customers, and that covers the whole business, so it isn't open to you. The reports about your customers are on the Reports page."]</p>
+    }
+    else if (Reason == "hide-cost")
+    {
+        <p>@L["Your permission set hides what items cost, and that is about cost, so it isn't open to you."]</p>
+    }
+    else if (Reason == "hide-list-price")
+    {
+        <p>@L["Your permission set hides items' list prices, and that shows or sets them, so it isn't open to you. Your customers' prices show on their documents."]</p>
+    }
+    else if (_user.HasClaim(c => c.Type == WebSecurity.PermissionSetClaim) && Area is not null && ApiScopes.Areas.TryGetValue(Area, out var area) && Needed != nameof(UserRole.Admin))
     {
         <p>
             That needs <strong>@(Enum.TryParse<UserRole>(Needed, out var level) ? PermissionSet.Describe(level) : "admin")</strong> access to
@@ -46,6 +58,8 @@
     [SupplyParameterFromQuery] private string? Area { get; set; }
 
     [SupplyParameterFromQuery] private string? Back { get; set; }
+
+    [SupplyParameterFromQuery] private string? Reason { get; set; }
 
     protected override async Task OnInitializedAsync()
     {

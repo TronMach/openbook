@@ -43,7 +43,8 @@ public sealed record PriceRuleResponse(
         r.StartsOn, r.EndsOn, r.MinQuantity, r.MaxQuantity, r.Priority, r.IsExclusive, r.Rounding, r.IsActive);
 }
 
-public sealed record PriceQuoteResponse(decimal ListPrice, decimal Price, string? Source, IReadOnlyList<string> Steps);
+/// <param name="ListPrice">Null, with no steps, for someone whose permission set hides list prices (L22 S4).</param>
+public sealed record PriceQuoteResponse(decimal? ListPrice, decimal Price, string? Source, IReadOnlyList<string> Steps);
 
 public sealed record SetRoundingRequest(PriceRounding Rounding);
 
@@ -94,8 +95,8 @@ internal static class PricingApi
         pricing.MapPut("/rules/{id:guid}/active", async (Guid id, SetActiveRequest r, PricingService s, CancellationToken ct) =>
             PriceRuleResponse.From(await s.SetRuleActiveAsync(id, r.Active, ct)));
 
-        pricing.MapPut("/items/{id:guid}/quantity-breaks", async (Guid id, IReadOnlyList<QuantityBreakDto> r, PricingService s, CancellationToken ct) =>
-            ItemResponse.From(await s.SetQuantityBreaksAsync(id, r.Select(b => (b.FromQuantity, b.Kind, b.Value)).ToList(), ct)));
+        pricing.MapPut("/items/{id:guid}/quantity-breaks", async (Guid id, IReadOnlyList<QuantityBreakDto> r, PricingService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            ItemResponse.From(await s.SetQuantityBreaksAsync(id, r.Select(b => (b.FromQuantity, b.Kind, b.Value)).ToList(), ct), user));
 
         pricing.MapGet("/rounding", async (PricingService s, CancellationToken ct) => new SetRoundingRequest(await s.GetRoundingAsync(ct)));
         pricing.MapPut("/rounding", async (SetRoundingRequest r, PricingService s, CancellationToken ct) =>
@@ -104,10 +105,13 @@ internal static class PricingApi
             return Results.NoContent();
         });
 
-        pricing.MapGet("/quote", async (Guid itemId, Guid? customerId, decimal? quantity, DateOnly? date, PricingService s, CancellationToken ct) =>
+        pricing.MapGet("/quote", async (Guid itemId, Guid? customerId, decimal? quantity, DateOnly? date, PricingService s, System.Security.Claims.ClaimsPrincipal user,
+            CancellationToken ct) =>
         {
             var q = await s.QuoteAsync(customerId, itemId, quantity ?? 1m, date ?? CompanyTime.Today, ct);
-            return new PriceQuoteResponse(q.ListPrice, q.Price, q.Source, q.Steps);
+            return OpenBook.Application.Companies.AuthClaims.HidesListPrice(user)
+                ? new PriceQuoteResponse(null, q.Price, q.Source, [])
+                : new PriceQuoteResponse(q.ListPrice, q.Price, q.Source, q.Steps);
         });
         pricing.MapGet("/last-prices/{customerId:guid}", async (Guid customerId, PricingService s, CancellationToken ct) =>
             (await s.LastPricesAsync(customerId, ct)).Select(p => new { ItemId = p.Key, p.Value.Date, p.Value.Rate, p.Value.DocumentNumber }));

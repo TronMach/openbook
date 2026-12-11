@@ -1,0 +1,70 @@
+@inject TerritoryService Territories
+@inject CustomerAccess Access
+
+@* The customer's sales territory (L22 S7); a sub-customer without one goes with its parent's. Shown once there are territories. *@
+@if (_shown)
+{
+    <section class="card no-print" id="territory" aria-labelledby="territory-title">
+        <h2 id="territory-title">@L["Sales territory"]</h2>
+        @if (Error is not null)
+        {
+            <div class="alert error" role="alert">@Error</div>
+        }
+        @if (_locked)
+        {
+            @* Someone limited to their own customers sees it but doesn't hand customers out. *@
+            <p>
+                <strong>@(Name(_own ?? _inherited) ?? L["None"])</strong>@(_own is null && _inherited is not null ? " " + L["(as above)"] : "")
+                <span class="hint">@L["Chosen by someone who can reach every customer."]</span>
+            </p>
+        }
+        else
+        {
+            <PostForm Action="/sales/territories/customer" data-enhance="false" class="inline-actions">
+                <AntiforgeryToken />
+                <input type="hidden" name="customerId" value="@CustomerId" />
+                @if (Back is not null)
+                {
+                    <input type="hidden" name="back" value="@Back" />
+                }
+                <label for="territory-choice">@L["Territory"]</label>
+                <select id="territory-choice" name="territoryId">
+                    <option value="">@(_inherited is { } i ? L["As above: {0}", Name(i) ?? ""] : L["None"])</option>
+                    @foreach (var t in _territories.Where(t => t.IsActive || t.Id == _own))
+                    {
+                        <option value="@t.Id" selected="@(t.Id == _own)">@t.Name@(t.IsActive ? "" : " " + L["(inactive)"])</option>
+                    }
+                </select>
+                <button type="submit" class="secondary">@L["Save"]</button>
+            </PostForm>
+            <p class="hint">@L["Salespeople limited to their own customers also reach the customers of the territories they cover. Sub-customers without a territory of their own go with this one."] <ActionLink Href="/sales/territories">@L["Sales territories"]</ActionLink></p>
+        }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<OpenBook.Domain.Sales.Territory> _territories = [];
+    private Guid? _own;
+    private Guid? _inherited;
+    private bool _locked;
+    private bool _shown;
+
+    [Parameter, EditorRequired] public Guid CustomerId { get; set; }
+
+    /// <summary>Where to come back to after saving (the customer page when null).</summary>
+    [Parameter] public string? Back { get; set; }
+
+    [Parameter] public string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _territories = await Territories.ListAsync(includeInactive: true);
+        var (own, effective) = await Territories.TerritoryOfAsync(CustomerId);
+        _own = own;
+        _inherited = own is null ? effective : null;
+        _locked = !(await Access.CurrentAsync()).All;
+        _shown = _territories.Any(t => t.IsActive) || effective is not null;
+    }
+
+    private string? Name(Guid? id) => id is { } t ? _territories.FirstOrDefault(x => x.Id == t)?.Name ?? L["a territory no longer listed"] : null;
+}

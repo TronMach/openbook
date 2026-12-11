@@ -83,6 +83,8 @@ public static class Links
         "refund" => $"/sales/refunds/{id}",
         "write_off" => $"/sales/write-offs/{id}",
         "sales_order" => $"/sales/orders/{id}",
+        "return_authorization" => $"/sales/returns/{id}",
+        "vendor_return" => $"/purchases/returns/{id}",
         "purchase_order" => $"/purchases/orders/{id}",
         "receipt" => $"/purchases/receipts/{id}",
         "captured_document" => $"/documents/{id}",
@@ -162,6 +164,7 @@ public static class Links
         "report_subscription" => "/reports/schedules",
         "forecast_scenario" => $"/reports/cash-forecast?scenarioId={id}",
         "price_level" => $"/pricing/levels/{id}",
+        "territory" => $"/sales/territories/{id}",
         "price_rule" => $"/pricing/rules/{id}",
         "segment" => $"/segments/{id}",
         "backup_schedule" => "/backup",
@@ -182,6 +185,7 @@ public static class Links
         "commission_run" => $"/sales/commissions?run={id}#run",
         "commission_rate" or "commission_settings" => "/sales/commissions/settings",
         "form_font" => "/settings/forms",
+        "check_payer_link" => "/sales/payments/scan",
         _ => null,
     };
 

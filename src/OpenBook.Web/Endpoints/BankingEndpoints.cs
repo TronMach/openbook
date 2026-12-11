@@ -15,12 +15,12 @@ public static class BankingEndpoints
 {
     public static IEndpointRouteBuilder MapBankingEndpoints(this IEndpointRouteBuilder app)
     {
-        // A deposit slip to take to the bank, as a PDF.
-        app.MapGet("/banking/deposits/{id:guid}/slip", async (Guid id, HttpContext http, Application.Reporting.ListReports reports, Application.Reporting.IReportExporter exporter, CancellationToken ct) =>
+        // A deposit slip to take to the bank, as a PDF from the form renderer (L21 K5).
+        app.MapGet("/banking/deposits/{id:guid}/slip", async (Guid id, HttpContext http, Application.Sales.DepositSlips slips, CancellationToken ct) =>
         {
-            var slip = await reports.DepositSlipAsync(id, ct);
-            http.Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("inline") { FileNameStar = "Deposit slip.pdf" }.ToString();
-            return Results.File(exporter.ToPdf(slip), "application/pdf");
+            var slip = await slips.RenderAsync(id, ct);
+            http.Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("inline") { FileNameStar = slip.FileName }.ToString();
+            return Results.File(slip.Pdf, "application/pdf");
         }).RequireAuthorization();
 
         // The audit log's links to a feed line or an import: its account's feed, on the line's tab.

@@ -44,7 +44,7 @@ internal sealed class SalesEmailSource(
                 return Document(company, EstimateService.EntityType, e.Id, "Estimate", e.Number, await CustomerAsync(e.CustomerId, ct), FormDocuments.Estimate, new()
                 {
                     ["number"] = e.Number, ["date"] = D(e.Date), ["total"] = M(e.Total), ["valid_until"] = e.ExpirationDate is { } x ? D(x) : "",
-                });
+                }) with { Refusal = e.CanGoOut ? null : ("sales.not_approved", PriceApprovals.NotApproved("Estimate", e.Number, e.Approval).Message) };
             }
 
             case EmailKind.CreditMemo:

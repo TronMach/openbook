@@ -155,6 +155,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 :is(a, button, .button, summary, [tabindex]:not([tabindex="-1"]), input[type=checkbox], input[type=radio]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .check { display: flex; gap: 0.5rem; align-items: flex-start; margin-bottom: 0.9rem; }
+/* A tick under a line (Drop ship, Not back in stock): a full-size target, since lines sit close together. */
+.check.small { align-items: center; margin: 0.25rem 0 0; font-size: 0.85rem; }
+.check.small input[type=checkbox] { width: 24px; height: 24px; margin: 0; flex: none; }
 
 button, .button {
     display: inline-block;
@@ -182,6 +185,8 @@ fieldset.unavailable-form :is(button, .button):not(.link) { background: transpar
 form.inline .unavailable-note { display: inline; margin-left: 0.4rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .price-note { font-size: 0.75rem; margin-top: 0.15rem; max-width: 16rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stock-note { font-size: 0.75rem; margin-top: 0.15rem; color: var(--danger); white-space: nowrap; }
+.stock-note a { margin-left: 0.35rem; }
 .price-note button.link { font-size: 0.75rem; text-decoration: underline; min-height: 24px; }
 
 .alert { padding: 0.6rem 0.8rem; border-radius: 6px; margin-bottom: 1rem; }
@@ -337,6 +342,11 @@ table.entry input.amount { text-align: right; min-width: 7rem; }
 table.entry .remove { background: none; border: 0; color: var(--muted); font-size: 1.1rem; padding: 0 0.3rem; }
 .out-of-balance { color: var(--danger); }
 .actions { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-top: 1rem; }
+/* The Save row of a long document form stays at the bottom of the screen, so Save never needs a scroll and never moves
+   under the pointer (usability pilot, 2026-12-08). Opaque, so the form scrolls underneath it. */
+.actions.sticky-save { position: sticky; bottom: 0; z-index: 3; background: var(--bg); border-top: 1px solid var(--border); padding: 0.6rem 0 calc(0.6rem + env(safe-area-inset-bottom)); }
+.card .actions.sticky-save { background: var(--surface); }
+@media print { .actions.sticky-save { position: static; border: 0; } }
 /* Tick boxes for changing many rows at once (Products and services). */
 .selection-bar { margin: 0 0 0.5rem; }
 .selection-bar button.link { color: var(--accent); text-decoration: underline; min-height: 24px; }
@@ -352,6 +362,7 @@ pre.sample { background: var(--bg); border: 1px solid var(--border); border-radi
 .summary-bar .label { display: block; font-size: 0.8rem; color: var(--muted); }
 .summary-bar .value { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .summary-bar .value.zero { color: var(--accent); }
+.summary-bar a.value { display: block; }
 .summary-bar .value.off { color: var(--danger); }
 table.data td.check, table.data th.check { width: 2rem; text-align: center; }
 table.data tr.cleared td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
@@ -475,6 +486,8 @@ table.entry select[aria-label="Class"] { min-width: 8rem; }
 .search-option { padding: 0.35rem 0.6rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .search-option:hover, .search-option.active { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .search-option[aria-selected="true"] { font-weight: 600; }
+/* An item's price for the document's customer (L22 S4), at the right; floated first so the name's ellipsis stops short of it. */
+.search-price { float: right; margin-left: 0.75rem; font-weight: normal; }
 .search-group { padding: 0.4rem 0.6rem 0.15rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .search-empty { padding: 0.35rem 0.6rem; }
 .search-add { color: var(--accent); border-top: 1px solid var(--border); }
@@ -933,3 +946,16 @@ table.entry .tax-note { font-size: 0.75rem; white-space: nowrap; margin-top: 0.1
 /* Line grids (L20 E3): the buttons linegrid.js presses for Alt + Up / Down and Ctrl + D stay out of sight. */
 table.entry [data-line-action][hidden] { display: none; }
 button.small, .button.small { padding: 0.2rem 0.6rem; font-size: 0.85rem; min-height: 24px; }
+
+/* A scanned check (L21 K4): the page kept whole, the check's crop drawn on it when the page holds several. */
+.check-picture { position: relative; display: inline-block; max-width: 100%; overflow: hidden; line-height: 0; vertical-align: top; }
+.check-picture img { display: block; max-width: 100%; height: auto; }
+.check-picture .check-crop { position: absolute; outline: 3px solid var(--accent); box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45); border-radius: 2px; pointer-events: none; }
+.check-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem; margin: 0; }
+.check-totals div { border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 0.75rem; }
+.check-totals dt { font-size: 0.85rem; color: var(--muted); }
+.check-totals dd { margin: 0.15rem 0 0; font-size: 1.15rem; font-weight: 600; }
+/* The scanned checks in a deposit (L21 K5): a picture and its facts each, side by side where there is room. */
+.deposited-checks { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
+.deposited-checks li { border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.deposited-checks .facts { margin: 0; }

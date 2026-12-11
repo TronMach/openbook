@@ -148,7 +148,7 @@ public static class ApiScopes
     }
 
     /// <summary>
-    /// The area of what an inbox document is turned into (a bill, an order, a delivery), for those paths, on pages
+    /// The area of what an inbox document is turned into (a bill, an order, a delivery, a check's payment or gift), for those paths, on pages
     /// (/documents/{id}/bill) and the API alike: the inbox is no way round the areas of the books. Null for any other path.
     /// </summary>
     public static string? DocumentConversionArea(string path)
@@ -161,7 +161,8 @@ public static class ApiScopes
         return parts[at + 2].ToUpperInvariant() switch
         {
             "BILL" or "RECEIVE" or "PURCHASE-ORDER" => "purchases",
-            "SALES-ORDER" => "sales",
+            "SALES-ORDER" or "PAYMENT" => "sales",
+            "GIFT" => "nonprofit",
             _ => null,
         };
     }

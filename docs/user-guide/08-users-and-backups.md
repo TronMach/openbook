@@ -4,7 +4,7 @@
 
 Administrators add people on **Settings → Users and invitations**. Each person signs in with their own username, so the audit log shows who did what.
 
-**Add a user** asks for a username, a starting password (at least 8 characters; ask them to change it after signing in) and a role:
+**Add a user** asks for a username, a starting password (at least 12 characters and not a common one such as `password1234`; ask them to change it after signing in) and a role:
 
 | Role | Can |
 | --- | --- |
@@ -49,6 +49,8 @@ Two-factor sign-in asks for a 6-digit code from an authenticator app (Google Aut
 
 **Keeping watch:** when five wrong passwords from one address pause sign-in there, and when someone signs in from a device they haven't used before, the user's history in the **Audit log** says so (with the address and device), and a webhook for user changes hears of it. Each refused sign-in is also written to the log files with the username and address (never the password); an administrator sees them on **Settings → System**.
 
+**Security emails:** when someone's password is changed or reset, two-factor sign-in is turned on or off, new recovery codes are made, or a passkey is added or removed, OpenBook emails that person to say so, whoever made the change. They need an email address on their user page, and email has to be set up (**Settings → Email**). The email names what changed and has no link; if they didn't make the change, they should tell an administrator.
+
 On the same page you can **Make new recovery codes** (the old ones stop working) or **Turn off two-factor sign-in**; both ask for your password and a code. To move to a new phone, turn it off and set it up again.
 
 **Lost your phone and your recovery codes?** An administrator can select **Turn off** in the **Two-factor** column on **Settings → Users and invitations**; that also signs you out everywhere. If no administrator can sign in, the `reset-password` command with `--clear-two-factor` does it (see [Forgotten password](01-getting-started.md#forgotten-password)).
@@ -80,11 +82,51 @@ When the four roles are too coarse (a front-desk clerk who should enter sales bu
 
 The areas are accounts and journal (including company settings and the audit log), customers, items and sales, vendors and purchases, the document inbox, banking, inventory, projects, time and mileage, sales channels, fixed assets and loans, nonprofit, reports (including the dashboard), offline capture, and imports, exports, notes and custom field values. Pages outside every area (home, search, your own password, two-factor and API keys) are open to everyone; search only lists what a person can open. The notes, custom field and "print later" boxes on record pages belong to the imports, exports, notes and custom field values area: give it standard for someone who should add notes or fill in custom fields.
 
+**Salespeople who see only their own customers.** Under **Customers**, choose **Only their own customers** instead of **Every customer**. Someone with the set then reaches only the customers they look after: those whose **Responsible** person (on the customer's page, in the **Projects and time** card) is the person linked to their username on **Projects → People** (**OpenBook user**), and, for a team sharing customers, those in the **sales territories** that person covers (see [Sales territories](04-sales.md#sales-territories)). A sub-customer without its own responsible person or territory goes with its parent's, and one billed with its parent always goes with the parent. Everyone else's customers, and their invoices, quotes, orders, receipts, payments, credits and refunds, are left out of every list, search and picker, and opening one by its address says it wasn't found. Sales with no customer chosen stay visible. With reports in their set, they get the reports about customers (sales by customer and by product, open invoices, A/R aging, customer balances and contacts, open sales orders, estimates, retainers, commissions and the product list), showing only their customers; sales by customer then totals their customers' sales rather than matching the profit and loss. Reports about the whole business (profit and loss, balance sheet, ledgers, the dashboard, budgets, custom reports and scheduled reports) the sales tax pages, and price levels and rules aren't open to them, and the page they reach says why. On their documents each line is priced for the customer as usual, from the customer's price level. They can't choose a customer's price level: customers they add start at list prices, and the customer's page shows the level an administrator or someone else who can reach every customer chose. To set someone up:
+
+1. On **Projects → People**, add the salesperson (or edit them) and choose their username under **OpenBook user**.
+2. On each of their customers, choose them as **Responsible**, or put the customers in a territory and tick it under **Sales territories they cover** on the person.
+3. Give them a permission set with **Customers, items, sales and printing** at **Standard** and **Only their own customers**.
+
+Customers they add are theirs automatically. Someone with no linked person sees no customers, and OpenBook won't let them add one. Handing a customer to someone else (changing its **Responsible** person or its territory, or the territories a person covers) moves it at once; nobody needs to sign in again. They see their customers' territory but can't change it, nor what territories anyone covers. Changing a set's **Customers** choice signs out everyone who has it, as changing its levels does.
+
+**Hiding what items cost.** Under **Costs**, tick **Hide what items cost** on any permission set, for a salesperson or a warehouse clerk who needs quantities but not costs. Someone with the set doesn't see purchase costs, average costs, stock value, margins or landed costs on item and inventory pages, in reports (cost columns are left out, and the inventory valuation, aging and roll-forward, profit by product, purchases by product and received-not-billed reports aren't open to them) or through the API. Landed costs, opening stock, the items spreadsheet and the item batch change aren't open to them either. When they save an item, its purchase cost stays as it was. Bills and purchase orders show what was paid, so leave vendors and purchases out of such a set. Changing the box signs out everyone who has the set.
+
+**Hiding list prices.** Under **Prices**, tick **Hide items' list prices** on any permission set, for a salesperson who should quote each customer's own price rather than the standard one. Someone with the set doesn't see an item's own price on the item pages, in the products and services list, the **Item Center**, the line's product panel or through the API, and the product list report leaves out its price column. Price levels, price rules, quantity breaks, the price list report, the items spreadsheet and the item batch change aren't open to them. On a document the line picker shows each product's price only once a customer is chosen, and a line's price note gives where the price came from without the list price. When they save an item, its price stays as it was. Documents still start from the customer's price (their price level or rules, then the item's price), so for a customer without a price level the item's own price shows on that customer's documents. Changing the box signs out everyone who has the set.
+
+**Limiting discounts.** Under **Discounts**, enter a **Discount limit (%)** for people who may give only so much off without asking: how far below the customer's own price (their price level, then the item's price, with any price rules) they may sell. It's checked line by line, together with the document's discount lines: 5% off a line and 6% off the whole quote is 10.7% off that line. A negative line on an income account counts as a discount too. Lines that pass on a cost, time or mileage, and items with no price, don't count. Leave the box blank for no limit. What happens past the limit:
+
+- A **quote (estimate) or sales order** saves as **Waiting for approval**. Until it's approved it can't be printed for the customer, emailed, texted, added to the print queue, offered in the customer portal or turned into an invoice; its page says which lines are past the limit and by how much. Someone with **Accountant** level in sales (or the accountant or admin role) and no discount limit of their own approves it or sends it back with a note, never the person who saved it. See [Approving discounts](04-sales.md#approving-discounts).
+- An **invoice or sales receipt** they make directly is refused, saying which lines are past the limit: make a quote or sales order instead, which can be approved, or ask someone without a limit to enter it. An invoice made from an approved quote or order goes through at its prices. A recurring invoice they set up is checked the same way when they save it.
+
+Changing the limit signs out everyone who has the set.
+
 A set gives a record's files with the record, so someone with sales sees the files on invoices. Batch printing belongs with sales, and purchase orders in a batch need vendors and purchases too. What offline capture enters needs that area as well: an invoice from a phone needs sales. Item and customer Centers leave out documents from areas the set doesn't cover.
 
 To give someone a set, choose it in their **Role** list on the Users page (under **Permission sets**) and select **Change**; choose a role there to take it away. Admin things (users, backups, data export, webhooks, add-ins, system settings) always need the admin role, so no set reaches them. A set counts as its highest level where OpenBook asks for a role, for example when two-factor sign-in is required "for accountants and admins".
 
 Changing a set signs out everyone who has it, so their next sign-in uses the new levels. A set can be switched off once nobody active uses it. API keys of someone with a set reach only the set's areas (and a limited key narrows that further).
+
+### Setting up a salesperson
+
+A worked example with every option for salespeople, in order. Robin sells to shops in the north and looks after a few customers of their own; Sam, the office manager, has the admin role.
+
+1. **Give Robin a sign-in.** Sam invites Robin (**Settings → Users and invitations** → **Invite someone**) with the **View only** role for now; the permission set comes in step 6 (once it exists, the next salesperson can be invited with it straight away).
+2. **Link Robin to a person.** On **Projects → People**, Sam adds Robin (name, and username **robin** under **OpenBook user**). This is how OpenBook knows which customers are Robin's.
+3. **Give customers a responsible person or a territory.** For the customers Robin alone looks after, Sam opens each one and chooses Robin as **Responsible** in the **Projects and time** card. For the northern shops Robin shares with Kim, Sam adds a territory on **Sales → Sales territories** (**North**), chooses the shops under **Add customers** on its page (or on each customer's page, in the **Sales territory** card), and back on **Projects → People** ticks **North** under **Sales territories they cover** on both Robin and Kim. Either way works, and both together: Robin reaches a customer that is theirs by either.
+4. **Make the permission set.** On **Settings → Users and invitations** → **Permission sets** → **New permission set**, Sam names it **Salespeople**, gives **Customers, items, sales and printing** the **Standard** level and **Reports** **View only**, leaves the other areas at **None**, and under **Customers** chooses **Only their own customers**.
+5. **Hide cost and limit discounts.** On the same set, Sam ticks **Hide what items cost** under **Costs** and enters **10** as the **Discount limit (%)** under **Discounts**, then saves.
+6. **Give Robin the set.** On the Users page, Sam chooses **Salespeople** in Robin's **Role** list and selects **Change**.
+
+What Robin then sees:
+
+- **Customers** lists only Robin's customers and the northern shops (with their sub-customers), and so do every picker, search, list of invoices, quotes, orders and payments, and the customer reports. Anyone else's customer, opened by its address, says it wasn't found. A customer Robin adds is Robin's.
+- On a customer's page Robin sees its price level and territory but can't change them. Each line of a quote or order starts at the customer's own price, and **Pricing** isn't open to Robin.
+- No purchase costs, average costs, stock value or margins anywhere, nor the reports about them.
+- A quote with a line 15% below the customer's price saves as **Waiting for approval**: Sam approves it or sends it back on **Sales → Discount approvals** ([Approving discounts](04-sales.md#approving-discounts)), and only then can Robin send it or turn it into an invoice. An invoice Robin makes directly past 10% is refused.
+- The profit and loss, balance sheet, dashboard and other reports about the whole business aren't open to Robin, and the page says why.
+
+Later changes take effect at once: when Sam hands a customer to Kim (its **Responsible** person or territory) or takes **North** off Robin, Robin's next page shows the change, with nobody signed out. Changing the set itself (its levels, **Customers**, **Prices**, **Costs** or **Discounts**) signs out everyone who has it.
 
 ## Single sign-on
 

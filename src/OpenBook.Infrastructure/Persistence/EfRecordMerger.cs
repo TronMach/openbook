@@ -32,12 +32,16 @@ internal sealed class EfRecordMerger(OpenBookDbContext db) : IRecordMerger
         ("CustomFieldValues", "EntityId", ["FieldId", "LineNumber"]),
         ("PriceRuleTargets", "TargetId", ["PriceRuleId", "Kind"]),
         ("DocumentItemCodes", "PartyId", ["Code"]),
+        ("CustomerItems", "CustomerId", ["ItemId"]),
+        ("CustomerItems", "ItemId", ["CustomerId"]),
         ("ItemComponents", "ComponentItemId", ["ItemId"]),
         ("PriceLevelItems", "ItemId", ["PriceLevelId"]),
         ("VendorBankAccounts", "VendorId", []),
         // A donor is in one household: the merged one's membership goes when the kept one has one (C622).
         ("HouseholdMembers", "DonorId", []),
         ("SoftCredits", "DonorId", ["DonationId"]),
+        // A payer account confirmed for both (L21 K2): one link is enough.
+        ("CheckPayerLinks", "CustomerId", ["AccountHash"]),
     ];
 
     public async Task<int> MoveReferencesAsync(MergeKind kind, Guid mergeId, Guid keepId, CancellationToken ct)
@@ -46,7 +50,7 @@ internal sealed class EfRecordMerger(OpenBookDbContext db) : IRecordMerger
             ?? throw new InvalidOperationException("Merging needs an open transaction.");
         var (principal, names) = kind switch
         {
-            MergeKind.Customer => (typeof(Customer), new[] { "CustomerId", "OwnerCustomerId", "DonorId", "FunderId", "PartyId", "TargetId" }),
+            MergeKind.Customer => (typeof(Customer), new[] { "CustomerId", "OwnerCustomerId", "DropShipCustomerId", "DonorId", "FunderId", "PartyId", "TargetId" }),
             MergeKind.Vendor => (typeof(Vendor), ["VendorId", "PreferredVendorId", "PartyId", "TargetId"]),
             _ => (typeof(Item), ["ItemId", "TargetId"]),
         };

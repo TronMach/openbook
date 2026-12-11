@@ -1,0 +1,91 @@
+@page "/sales/approvals"
+@inject PriceApprovalService Approvals
+@inject OpenBook.Application.IRecordVersions Versions
+@inject CustomerService CustomerService
+
+<PageTitle>@L["Discount approvals"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Discount approvals"]</h1>
+        <ActionLink Class="button secondary" Href="/sales">@L["Back to sales"]</ActionLink>
+    </div>
+    <p class="muted">
+        @L["Quotes and sales orders priced further below the customer's own price than the discount limit of the person who saved them (Settings → Permission sets). They can't be sent, printed for the customer, offered in the portal or invoiced until they're approved. Someone other than the person who saved them, with no discount limit of their own, approves them or sends them back with a note."]
+    </p>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    @if (Done is "approved" or "sent-back")
+    {
+        <div class="alert success" role="status">@(Done == "approved" ? L["Prices approved: it can go to the customer now."] : L["Sent back with your note."])</div>
+    }
+
+    @if (_items.Count == 0)
+    {
+        <div class="card"><p>@L["Nothing waiting for approval."]</p></div>
+    }
+    else
+    {
+        @foreach (var i in _items)
+        {
+            var estimate = i.Kind == PriceApprovalItem.EstimateKind;
+            var kind = estimate ? "estimates" : "orders";
+            <div class="card" style="margin-bottom: 1rem">
+                <div class="toolbar">
+                    <h2>
+                        <a href="/sales/@kind/@i.Id">@(estimate ? L["Estimate {0}", i.Number] : L["Sales order {0}", i.Number])</a>
+                        · @_customers.GetValueOrDefault(i.CustomerId)
+                    </h2>
+                    <span class="badge @(i.Approval == PriceApproval.SentBack ? "warn" : null)">@(i.Approval == PriceApproval.SentBack ? L["Sent back"] : L["Waiting"])</span>
+                </div>
+                <dl class="facts">
+                    <dt>@L["Total"]</dt><dd>@Labels.Amount(i.Total)</dd>
+                    <dt>@L["Date"]</dt><dd>@Labels.Date(i.Date)</dd>
+                    <dt>@L["Saved by"]</dt><dd>@i.AskedBy</dd>
+                    <dt>@L["Past the limit"]</dt><dd style="white-space: pre-line">@i.Reason</dd>
+                    @if (i.Approval == PriceApproval.SentBack)
+                    {
+                        <dt>@L["Sent back by"]</dt><dd>@i.DecidedBy: @i.Note</dd>
+                    }
+                </dl>
+                @if (i.Approval == PriceApproval.Pending)
+                {
+                    <PostForm Action="@($"/sales/approvals/{kind}/{i.Id}")" data-enhance="false">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="version" value="@_versions.GetValueOrDefault(i.Id)" />
+                        <div class="field">
+                            <label for="note-@i.Id">@L["Note"] <span class="muted">@L["(needed to send it back)"]</span></label>
+                            <input id="note-@i.Id" name="note" maxlength="500" />
+                        </div>
+                        <div class="actions">
+                            <button type="submit" disabled hidden aria-hidden="true"></button>
+                            <button type="submit" name="decision" value="approve">@L["Approve"]</button>
+                            <button type="submit" name="decision" value="send-back" class="secondary">@L["Send back"]</button>
+                        </div>
+                    </PostForm>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private IReadOnlyList<PriceApprovalItem> _items = [];
+    private Dictionary<Guid, string> _customers = [];
+    private Dictionary<Guid, int?> _versions = [];
+
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+    [SupplyParameterFromQuery] private string? Done { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Versions before the records, as stale-form checks read them: a change in between then shows as one.
+        foreach (var e in await Approvals.ListAsync())
+            _versions[e.Id] = e.Kind == PriceApprovalItem.EstimateKind ? await Versions.GetAsync<Estimate>(e.Id) : await Versions.GetAsync<SalesOrder>(e.Id);
+        _items = await Approvals.ListAsync();
+        _customers = (await CustomerService.ListRecordsAsync(includeInactive: true)).ToDictionary(c => c.Customer.Id, c => c.FullName);
+    }
+}

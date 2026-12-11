@@ -16,7 +16,8 @@ public sealed record CustomerEntry(Customer Customer, int Level, string FullName
 
 public sealed record CustomerSummary(Customer Customer, decimal Balance, int OpenInvoices, decimal Overdue, int Level = 0, string? FullName = null, decimal Credit = 0m);
 
-public sealed class CustomerService(ISalesStore store, ISalesTaxStore taxes, IPricingStore pricing, ReceivablesService receivables, IClock clock, ICurrentUser user)
+public sealed class CustomerService(ISalesStore store, ISalesTaxStore taxes, IPricingStore pricing, ReceivablesService receivables, IClock clock, ICurrentUser user,
+    CustomerAccess access)
 {
     private const string EntityType = "customer";
 
@@ -101,14 +102,25 @@ public sealed class CustomerService(ISalesStore store, ISalesTaxStore taxes, IPr
     public async Task<Customer> CreateAsync(CustomerDetails details, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(details);
+        var reach = await access.CurrentAsync(ct);
+        // Someone limited to their own customers doesn't choose price lists (L22 S4): theirs start at list prices.
+        if (!reach.All)
+            details = details with { PriceLevelId = null };
         await EnsureUniqueAsync(details.DisplayName, except: null, ct);
         await CheckTaxCodeAsync(details.TaxCodeId, current: null, ct);
         await CheckPriceLevelAsync(details.PriceLevelId, current: null, ct);
         await CheckParentAsync(null, details.ParentId, current: null, ct);
+        if (!reach.All && reach.WorkerId is null)
+            throw new DomainException("customer.no_sales_rep",
+                "Your permission set reaches only your own customers, and no one on Projects → People is linked to your username, so a new customer would be out of your reach. Ask an administrator to link you.");
         var customer = Customer.Create(details);
+        // Someone limited to their own customers looks after what they add, or they couldn't open it.
+        if (!reach.All)
+            customer.SetResponsible(reach.WorkerId);
         store.Add(customer);
         store.Add(Audit(AuditAction.Created, customer, before: null));
         await store.SaveChangesAsync(ct);
+        access.Admit(customer.Id);
         return customer;
     }
 
@@ -116,6 +128,9 @@ public sealed class CustomerService(ISalesStore store, ISalesTaxStore taxes, IPr
     {
         ArgumentNullException.ThrowIfNull(details);
         var customer = await store.GetCustomerAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        // Someone limited to their own customers keeps the customer's price list as the office set it (L22 S4).
+        if (!(await access.CurrentAsync(ct)).All)
+            details = details with { PriceLevelId = customer.PriceLevelId };
         await EnsureUniqueAsync(details.DisplayName, except: id, ct);
         await CheckTaxCodeAsync(details.TaxCodeId, customer.TaxCodeId, ct);
         await CheckPriceLevelAsync(details.PriceLevelId, customer.PriceLevelId, ct);
@@ -177,6 +192,8 @@ public sealed class CustomerService(ISalesStore store, ISalesTaxStore taxes, IPr
     {
         ArgumentNullException.ThrowIfNull(add);
         ArgumentNullException.ThrowIfNull(remove);
+        if (!(await access.CurrentAsync(ct)).All)
+            throw new DomainException("customer.price_level_locked", "Price lists are chosen by someone who can reach every customer.");
         var level = await pricing.GetLevelAsync(levelId, ct) ?? throw new EntityNotFoundException("price_level", levelId);
         if (add.Count > 0 && !level.IsActive)
             throw new DomainException("pricing.level_inactive", $"Price level '{level.Name}' is inactive.");
@@ -203,7 +220,7 @@ public sealed class CustomerService(ISalesStore store, ISalesTaxStore taxes, IPr
     private async Task EnsureUniqueAsync(string name, Guid? except, CancellationToken ct)
     {
         var normalized = Customer.NormalizeName(name);
-        if ((await store.ListCustomersAsync(ct)).Any(c => c.Id != except && string.Equals(c.DisplayName, normalized, StringComparison.OrdinalIgnoreCase)))
+        if ((await store.ListAllCustomersAsync(ct)).Any(c => c.Id != except && string.Equals(c.DisplayName, normalized, StringComparison.OrdinalIgnoreCase)))
             throw new DomainException("customer.name_taken", $"There's already a customer named '{normalized}'.");
     }
 
@@ -272,6 +289,7 @@ public sealed class CustomerService(ISalesStore store, ISalesTaxStore taxes, IPr
         c.ExemptionStartsOn,
         c.ExemptionRegions,
         c.PriceLevelId,
+        c.TerritoryId,
         c.ParentId,
         c.BillWithParent,
         c.NoReminders,

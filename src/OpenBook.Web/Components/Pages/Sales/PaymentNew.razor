@@ -1,5 +1,8 @@
 @page "/sales/payments/new"
 @rendermode InteractiveServer
+@using OpenBook.Application.Attachments
+@using OpenBook.Application.Documents
+@using OpenBook.Domain.Documents
 @inject Operations Ops
 @inject NavigationManager Navigation
 
@@ -8,6 +11,7 @@
 <div class="wide">
     <div class="toolbar">
         <h1>Receive payment</h1>
+        <ActionLink Class="button secondary" Href="/sales/payments/scan">@L["Scan checks"]</ActionLink>
         <ActionLink Class="button secondary" Href="/sales">Back to sales</ActionLink>
     </div>
 
@@ -16,9 +20,71 @@
         <div class="alert error" role="alert">@_error</div>
     }
 
+    @if (_checkNotice is not null)
+    {
+        <div class="alert notice" role="status">@_checkNotice
+            @if (_checkDone is { } done)
+            {
+                <a href="@done">@L["See the record it became."]</a>
+            }
+        </div>
+    }
+
     @if (_loaded)
     {
-        <FormDraft @ref="_draft" T="Draft" Key="payment-new" Snapshot="TakeDraft" OnRestore="RestoreAsync" />
+        @* A draft of another payment isn't offered over a check being recorded: the check's fields would be lost. *@
+        <FormDraft @ref="_draft" T="Draft" Key="payment-new" Snapshot="TakeDraft" OnRestore="RestoreAsync" Offer="@(_check is null)" />
+        @if (_check is { } check)
+        {
+            <div class="card" id="check">
+                <h2>@L["From a scanned check"]</h2>
+                <div class="row">
+                    @if (check.File is { } file)
+                    {
+                        <div class="field">
+                            <OpenBook.Web.Components.Documents.CheckPicture File="file" Crop="check.Crop" PdfPicture="check.PdfPicture" Alt="@L["The check"]" MaxHeight="14rem" MaxWidth="22rem" />
+                        </div>
+                    }
+                    <dl class="facts">
+                        @if (check.Payer is { } payer) { <dt>@L["Payer as printed"]</dt><dd>@payer</dd> }
+                        @if (check.Number is { } number) { <dt>@L["Check number"]</dt><dd>@number</dd> }
+                        @if (check.Date is { } date) { <dt>@L["Date on the check"]</dt><dd>@Labels.Date(date)</dd> }
+                        <dt>@L["Amount"]</dt><dd>@(check.Amount is { } amount ? Labels.Amount(amount) : check.TypeAmount ? L["Read on this computer: type it below from the check"].Value : L["Not read: type it below"].Value)</dd>
+                        @if (check.Memo is { } memo) { <dt>@L["Memo"]</dt><dd>@memo</dd> }
+                    </dl>
+                </div>
+                <p class="hint">
+                    @L["Filled in from the check: received today, by check, into Undeposited Funds until you make the deposit, with the check's date in the memo. Check it against the picture, then save: the picture is attached to the payment and the check leaves the list."]
+                    @if (check.CanOpen)
+                    {
+                        <a href="/documents/@check.Id" target="_blank">@L["Open the check's page"]</a>
+                    }
+                </p>
+                @if (check.CopyOf is { } copy)
+                {
+                    <div class="alert error" role="alert" id="check-copy">
+                        @L["The same check (number {0}, the same account and amount) was scanned on {1}:", copy.Number ?? "", copy.CreatedAt.InCompanyTime().ToString("g")]
+                        @if (copy.Status == CapturedDocumentStatus.Done && copy.ResultId is { } copyRecord)
+                        {
+                            <text>&#32;</text><ActionLink Href="@Links.ForAuditEntity(copy.ResultType!, copyRecord)">@L["already recorded"]</ActionLink>
+                        }
+                        else
+                        {
+                            <text>&#32;</text><ActionLink Href="@(copy.StackId is { } copyStack ? $"/sales/payments/scan/{copyStack}" : $"/documents/{copy.Id}")">@L["waiting to be recorded"]</ActionLink>
+                        }
+                        <text>&#32;</text><span>@L["Saving this one would be refused."]</span>
+                    </div>
+                }
+                @if (check.BadRouting is { } badRouting)
+                {
+                    <div class="alert notice" role="status" id="routing-checksum">@L["The routing number {0} fails its check digit, so it was probably misread. Check it against the numbers along the bottom of the check.", badRouting]</div>
+                }
+                @if (check.SuggestsGift)
+                {
+                    <p class="hint">@L["This looks like a gift rather than a payment for invoices."] <ActionLink Href="@($"/nonprofit/gifts/new?check={check.Id}")">@L["Record it as a gift instead"]</ActionLink></p>
+                }
+            </div>
+        }
         <div class="card">
             <div class="row">
                 <div class="field">
@@ -35,13 +101,25 @@
                 <div class="field">
                     <label for="amount">Amount received</label>
                     <input id="amount" type="number" step="0.01" min="0" value="@AmountText" @onchange="AutoApply" disabled="@(_customerId is null)" />
-                    <span class="hint">Applied to the oldest invoices first, taking any early payment discount. Anything left over becomes a credit.</span>
+                    @if (WhatItPays() is { } pays)
+                    {
+                        @* Said beside the amount, where people look, rather than only in the table further down (usability pilot). *@
+                        <span class="hint applied-summary" role="status">@pays</span>
+                    }
+                    else
+                    {
+                        <span class="hint">Applied to the oldest invoices first, taking any early payment discount. Anything left over becomes a credit.</span>
+                    }
                 </div>
             </div>
             <div class="row">
                 <div class="field">
                     <label for="date">Payment date</label>
                     <input id="date" type="date" value="@_date.ToString("yyyy-MM-dd")" @onchange="ChangeDate" />
+                    @if (_check is not null)
+                    {
+                        <span class="hint">@L["The day it reached you; the check's own date is in the memo."]</span>
+                    }
                 </div>
                 <div class="field">
                     <label for="reference">Reference / check no. <span class="muted">(optional)</span></label>
@@ -122,7 +200,7 @@
 
             <ClosedPeriodPassword Visible="_needsClosingPassword" @bind-Value="_closingPassword" />
 
-            <div class="actions">
+            <div class="actions sticky-save">
                 <button type="button" @onclick="SaveAsync" disabled="@(!CanSave || _busy)">Save payment</button>
                 <a href="/sales">Cancel</a>
             </div>
@@ -147,15 +225,41 @@
     private List<RowModel> _rows = [];
 
     /// <summary>A payment as it's typed, kept in the tab in case the connection drops (C302): what's applied, by invoice.</summary>
+    /// <param name="CheckId">The scanned check it records (L21 K3), so a draft continued later still records it.</param>
     internal sealed record Draft(Guid? CustomerId, Guid DepositAccountId, DateOnly Date, decimal? Amount, string? Reference, PaymentMethod? Method, string? Memo,
-        Dictionary<Guid, decimal?> Applied, Dictionary<Guid, decimal?> Discounts);
+        Dictionary<Guid, decimal?> Applied, Dictionary<Guid, decimal?> Discounts, Guid? CheckId = null);
+
+    /// <summary>The scanned check being recorded (L21 K3), as shown beside the form.</summary>
+    /// <param name="Stack">The upload it came with, when that holds other checks (L21 K4): the form goes back to its list once saved.</param>
+    private sealed record CheckOnForm(Guid Id, string? Payer, string? Number, DateOnly? Date, decimal? Amount, string? Memo, OpenBook.Domain.Attachments.Attachment? File,
+        CheckCrop? Crop, bool PdfPicture, bool CanOpen, bool SuggestsGift, Guid? Stack)
+    {
+        /// <summary>Read on this computer, whose amount a person types (L21 K6).</summary>
+        public bool TypeAmount { get; init; }
+
+        /// <summary>A routing number that fails its check digit (L21 K6): a warning only.</summary>
+        public string? BadRouting { get; init; }
+
+        /// <summary>The same check scanned before, already recorded or waiting before this one (L21 K6): saving is refused.</summary>
+        public CapturedDocument? CopyOf { get; init; }
+    }
+
+    private CheckOnForm? _check;
+    private string? _checkNotice;
+    private string? _checkDone;
+
+    [SupplyParameterFromQuery(Name = "check")]
+    private Guid? PresetCheck { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
 
     private FormDraft<Draft>? _draft;
 
     private Draft? TakeDraft() => _customerId is null ? null
         : new Draft(_customerId, _depositAccountId, _date, _amount, _reference, _method, _memo,
             _rows.Where(r => r.Amount is not null).ToDictionary(r => r.Invoice.Id, r => r.Amount),
-            _rows.Where(r => r.Discount is not null).ToDictionary(r => r.Invoice.Id, r => r.Discount));
+            _rows.Where(r => r.Discount is not null).ToDictionary(r => r.Invoice.Id, r => r.Discount), _check?.Id);
 
     private async Task RestoreAsync(Draft draft)
     {
@@ -172,6 +276,10 @@
         if (_depositAccounts.Any(a => a.Id == draft.DepositAccountId))
             _depositAccountId = draft.DepositAccountId;
         (_date, _amount, _reference, _method, _memo) = (draft.Date, draft.Amount, draft.Reference, draft.Method, draft.Memo);
+        // The check it records, unless it has been recorded or dismissed meanwhile; what was typed stays as it was.
+        _check = null;
+        if (draft.CheckId is { } check)
+            await LoadCheckAsync(check, prefill: false);
     }
 
     private bool _loaded;
@@ -190,6 +298,33 @@
     private decimal Received => _amount ?? TotalApplied;
 
     private decimal Unapplied => Received - TotalApplied;
+
+    /// <summary>
+    /// One line beside the amount: the customer's open invoices until an amount is typed, then what the payment pays
+    /// ("Pays invoice 1001 in full."), and any credit left over. Null before a customer is chosen.
+    /// </summary>
+    private string? WhatItPays()
+    {
+        if (_customerId is null || _rows.Count == 0)
+            return null;
+        string Name(RowModel r) => r.Invoice.Number;
+        if (Received <= 0m && TotalDiscount <= 0m)
+        {
+            var open = _rows.Take(3).Select(r => L["invoice {0} ({1})", Name(r), Labels.Amount(r.Invoice.Balance)].Value).ToList();
+            var more = _rows.Count > 3 ? L[" and {0} more", _rows.Count - 3].Value : "";
+            return L["Open: {0}{1}. Type the amount and it's applied to the oldest first.", string.Join(", ", open), more];
+        }
+
+        var paid = _rows.Where(r => (r.Amount ?? 0m) + (r.Discount ?? 0m) > 0m)
+            .Select(r => (r.Amount ?? 0m) + (r.Discount ?? 0m) >= r.Invoice.Balance
+                ? L["invoice {0} in full", Name(r)].Value
+                : L["{0} of invoice {1}", Labels.Amount((r.Amount ?? 0m) + (r.Discount ?? 0m)), Name(r)].Value)
+            .ToList();
+        var text = paid.Count == 0 ? L["This doesn't pay any invoice yet."].Value : L["Pays {0}.", string.Join(", ", paid)].Value;
+        if (Unapplied > 0m)
+            text += " " + L["{0} is left over and becomes a credit for the customer.", Labels.Amount(Unapplied)].Value;
+        return text;
+    }
     private bool Invalid => _rows.Any(r => (r.Amount ?? 0m) < 0m || (r.Discount ?? 0m) < 0m || (r.Amount ?? 0m) + (r.Discount ?? 0m) > r.Invoice.Balance);
     private bool CanSave => (Received > 0m || TotalDiscount > 0m) && Unapplied >= 0m && !Invalid && _depositAccountId != Guid.Empty;
     private string AmountText => _amount is { } a ? a.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
@@ -208,12 +343,104 @@
         _depositAccountId = (_depositAccounts.FirstOrDefault(a => string.Equals(a.Name, SalesAccounts.UndepositedFundsName, StringComparison.OrdinalIgnoreCase))
             ?? _depositAccounts.FirstOrDefault())?.Id ?? Guid.Empty;
         _defaultDepositId = _depositAccountId;
-        if (PresetCustomer is { } preset)
+        if (PresetCheck is { } check)
+            await LoadCheckAsync(check, prefill: true);
+        else if (PresetCustomer is { } preset)
             await LoadInvoicesAsync(preset);
         _loaded = true;
     }
 
-    private Task PickCustomerAsync(ChangeEventArgs e) => LoadInvoicesAsync(Guid.TryParse(e.Value as string, out var id) ? id : null);
+    /// <summary>
+    /// A scanned check to record (L21 K3), read through <see cref="Operations"/> like everything else here. With
+    /// <paramref name="prefill"/> (opened from the check) the form is filled in from it and its suggested match; from a
+    /// draft only the check is shown, beside what was typed. A check recorded or dismissed meanwhile isn't taken.
+    /// </summary>
+    private async Task LoadCheckAsync(Guid id, bool prefill)
+    {
+        var user = AuthState is null ? null : (await AuthState).User;
+        if (user is null || !user.CanReach("/sales/payments/scan"))
+        {
+            _checkNotice = L["Scanned checks are recorded by people who reach Scan checks, so this form is blank."];
+            return;
+        }
+
+        var (document, suggestion, file, picture, stack, copyOf) = await Ops.RunAsync(async sp =>
+        {
+            var documents = sp.GetRequiredService<DocumentCaptureService>();
+            var found = await documents.GetAsync(id);
+            if (found is not { Kind: DocumentKind.CustomerCheck, Status: CapturedDocumentStatus.New })
+                return (found, (CheckSuggestion?)null, (OpenBook.Domain.Attachments.Attachment?)null, false, (Guid?)null, (CapturedDocument?)null);
+            var attachments = sp.GetRequiredService<AttachmentService>();
+            var first = (await attachments.ListAsync(DocumentCaptureService.EntityType, id)).FirstOrDefault();
+            var hasPicture = first is not null && await OpenBook.Web.Components.Documents.CheckPicture.PdfHasPictureAsync(attachments, sp.GetRequiredService<ICheckPages>(), first, found.Crop);
+            Guid? inStack = found.StackId is { } s && (await documents.ListStackAsync(s)).Count > 1 ? s : null;
+            return (found, await sp.GetRequiredService<CheckMatchService>().SuggestAsync(id), first, hasPicture, inStack, await sp.GetRequiredService<CheckCopies>().BeforeAsync(found));
+        });
+        if (document is not { Kind: DocumentKind.CustomerCheck })
+        {
+            _checkNotice = L["That check isn't in the document inbox."];
+            return;
+        }
+
+        if (document.Status != CapturedDocumentStatus.New)
+        {
+            _checkNotice = document.Status == CapturedDocumentStatus.Done ? L["That check has already been recorded."] : L["That check was dismissed."];
+            _checkDone = document.ResultId is { } resultId && document.ResultType is { } type ? Links.ForAuditEntity(type, resultId) : null;
+            return;
+        }
+
+        _check = new CheckOnForm(document.Id, document.Party, document.Number, document.Date, document.Total, document.Memo, file, document.Crop, picture,
+            user.CanReach($"/documents/{document.Id}"), suggestion?.Gift == true, stack)
+        {
+            TypeAmount = CapturedDocument.AmountTypedAfter(document.ReadBy) && document.Total is null,
+            BadRouting = document.RoutingNumber is { } routing && !PayerAccounts.RoutingChecksumOk(routing) ? routing : null,
+            CopyOf = copyOf,
+        };
+        if (!prefill)
+            return;
+
+        // Received today, by check, into the default (Undeposited Funds when the chart has it), with the check's date in the memo.
+        _date = suggestion?.ReceivedOn ?? CompanyTime.Today;
+        _method = PaymentMethod.Check;
+        _reference = document.Number is { Length: > 30 } longer ? longer[..30] : document.Number;
+        _memo = CheckMemo(document);
+        var customer = suggestion?.CustomerId ?? document.CustomerId;
+        if (customer is not { } customerId || _customers.All(c => c.Customer.Id != customerId))
+            return;
+        await LoadInvoicesAsync(customerId);
+        _amount = document.Total;
+        if (suggestion?.Invoices is { } match)
+        {
+            foreach (var application in match.Applications)
+                if (_rows.FirstOrDefault(r => r.Invoice.Id == application.InvoiceId) is { } row)
+                    (row.Amount, row.Discount) = (application.Amount, application.Discount > 0m ? application.Discount : null);
+        }
+        else if (_amount is { } received)
+            Allocate(received);
+    }
+
+    /// <summary>The check's own date and memo line, for the payment's memo.</summary>
+    private string? CheckMemo(CapturedDocument check)
+    {
+        var parts = new List<string>();
+        if (check.Date is { } date)
+            parts.Add(L["Check dated {0}", Labels.Date(date)]);
+        if (check.Memo is { } memo)
+            parts.Add(memo);
+        var text = string.Join(" · ", parts);
+        return text.Length == 0 ? null : text.Length > 1000 ? text[..1000] : text;
+    }
+
+    private async Task PickCustomerAsync(ChangeEventArgs e)
+    {
+        await LoadInvoicesAsync(Guid.TryParse(e.Value as string, out var id) ? id : null);
+        // Another payer for a check: its amount still, spread over their oldest invoices.
+        if (_check?.Amount is { } amount && _customerId is not null)
+        {
+            _amount = amount;
+            Allocate(amount);
+        }
+    }
 
     private async Task LoadInvoicesAsync(Guid? customerId)
     {
@@ -297,10 +524,14 @@
                 _rows.Where(r => (r.Amount ?? 0m) > 0m || (r.Discount ?? 0m) > 0m)
                     .Select(r => new ApplyToInvoice(r.Invoice.Id, r.Amount ?? 0m, r.Discount ?? 0m)).ToList(),
                 _reference, _memo, Received, _method);
-            var payment = await Ops.RunAsync<PaymentService, CustomerPayment>(s => s.ReceiveAsync(command), _closingPassword);
+            // From a check, the scan is attached to the payment and the check marked done in the same save.
+            var payment = _check is { } check
+                ? await Ops.RunAsync<DocumentConversionService, CustomerPayment>(s => s.RecordPaymentAsync(check.Id, command), _closingPassword)
+                : await Ops.RunAsync<PaymentService, CustomerPayment>(s => s.ReceiveAsync(command), _closingPassword);
             if (_draft is not null)
                 await _draft.ClearAsync();
-            Navigation.NavigateTo($"/sales/payments/{payment.Id}");
+            // A check of a stack (L21 K4) goes back to its upload's list, for the next one.
+            Navigation.NavigateTo(_check?.Stack is { } stack ? $"/sales/payments/scan/{stack}?done=payment&record={payment.Id}" : $"/sales/payments/{payment.Id}");
         }
         catch (DomainException ex)
         {

@@ -61,7 +61,7 @@
             <button type="submit" class="secondary">@L["Search"]</button>
         </form>
         <table class="data">
-            <thead><tr><th>Item</th><th class="num">On hand</th><th class="num">Reorder point</th><th class="num">Average cost</th><th class="num">Asset value</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+            <thead><tr><th>Item</th><th class="num">On hand</th><th class="num">Reorder point</th>@if (!_hideCost) { <th class="num">Average cost</th><th class="num">Asset value</th> }<th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
             <tbody>
                 @foreach (var s in _stockPage.Rows)
                 {
@@ -69,8 +69,11 @@
                         <td><a href="/items/@s.Item.Id">@s.Item.Name</a></td>
                         <td class="num">@Labels.Quantity(s.Quantity)</td>
                         <td class="num">@(s.Item.ReorderPoint is { } point ? Labels.Quantity(point) : "")</td>
-                        <td class="num">@(s.AverageCost is { } average ? Labels.Amount(average) : "")</td>
-                        <td class="num">@Labels.Amount(s.Value)</td>
+                        @if (!_hideCost)
+                        {
+                            <td class="num">@(s.AverageCost is { } average ? Labels.Amount(average) : "")</td>
+                            <td class="num">@Labels.Amount(s.Value)</td>
+                        }
                         <td>
                             @if (s.NeedsReorder)
                             {
@@ -95,7 +98,7 @@
     else
     {
         <table class="data">
-            <thead><tr><th>Date</th><th>Reference</th><th>Memo</th><th class="num">Items</th><th class="num">Value change</th><th>Status</th></tr></thead>
+            <thead><tr><th>Date</th><th>Reference</th><th>Memo</th><th class="num">Items</th>@if (!_hideCost) { <th class="num">Value change</th> }<th>Status</th></tr></thead>
             <tbody>
                 @foreach (var a in _adjustments.Take(50))
                 {
@@ -104,7 +107,10 @@
                         <td>@a.Reference</td>
                         <td class="muted">@a.Memo</td>
                         <td class="num">@a.Lines.Count</td>
-                        <td class="num">@Labels.Amount(a.ValueChange)</td>
+                        @if (!_hideCost)
+                        {
+                            <td class="num">@Labels.Amount(a.ValueChange)</td>
+                        }
                         <td>@(a.Status == DocumentStatus.Voided ? "Voided" : "")</td>
                     </tr>
                 }
@@ -257,7 +263,7 @@
     else
     {
         <table class="data">
-            <thead><tr><th>Date</th><th>Assembly</th><th class="num">Quantity</th><th class="num">Cost</th><th>Status</th></tr></thead>
+            <thead><tr><th>Date</th><th>Assembly</th><th class="num">Quantity</th>@if (!_hideCost) { <th class="num">Cost</th> }<th>Status</th></tr></thead>
             <tbody>
                 @foreach (var b in _builds.Take(50))
                 {
@@ -265,7 +271,10 @@
                         <td><a href="/inventory/builds/@b.Id">@Labels.Date(b.Date)</a></td>
                         <td>@(_names.GetValueOrDefault(b.ItemId) ?? "Item")</td>
                         <td class="num">@Labels.Quantity(b.Quantity)</td>
-                        <td class="num">@Labels.Amount(b.Cost)</td>
+                        @if (!_hideCost)
+                        {
+                            <td class="num">@Labels.Amount(b.Cost)</td>
+                        }
                         <td>@(b.Status == DocumentStatus.Voided ? "Voided" : "")</td>
                     </tr>
                 }
@@ -273,28 +282,31 @@
         </table>
     }
 
-    <h2>Landed costs</h2>
-    @if (_landed.Count == 0)
+    @if (!_hideCost)
     {
-        <p class="muted">None yet.</p>
-    }
-    else
-    {
-        <table class="data">
-            <thead><tr><th>Date</th><th>Memo</th><th class="num">Bills</th><th class="num">Amount</th><th>Status</th></tr></thead>
-            <tbody>
-                @foreach (var l in _landed.Take(50))
-                {
-                    <tr class="@(l.Status == DocumentStatus.Voided ? "inactive" : null)">
-                        <td><a href="/inventory/landed-costs/@l.Id">@Labels.Date(l.Date)</a></td>
-                        <td class="muted">@l.Memo</td>
-                        <td class="num">@l.BillIds.Count</td>
-                        <td class="num">@Labels.Amount(l.Amount)</td>
-                        <td>@(l.Status == DocumentStatus.Voided ? "Voided" : "")</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+        <h2>Landed costs</h2>
+        @if (_landed.Count == 0)
+        {
+            <p class="muted">None yet.</p>
+        }
+        else
+        {
+            <table class="data">
+                <thead><tr><th>Date</th><th>Memo</th><th class="num">Bills</th><th class="num">Amount</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var l in _landed.Take(50))
+                    {
+                        <tr class="@(l.Status == DocumentStatus.Voided ? "inactive" : null)">
+                            <td><a href="/inventory/landed-costs/@l.Id">@Labels.Date(l.Date)</a></td>
+                            <td class="muted">@l.Memo</td>
+                            <td class="num">@l.BillIds.Count</td>
+                            <td class="num">@Labels.Amount(l.Amount)</td>
+                            <td>@(l.Status == DocumentStatus.Voided ? "Voided" : "")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
     }
 </div>
 
@@ -339,8 +351,13 @@
         _ => "Document",
     };
 
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool _hideCost;
+
     protected override async Task OnInitializedAsync()
     {
+        _hideCost = await AuthState.HidesCostAsync();
         _stock = (await Inventory.StockAsync()).Where(s => s.Item.IsActive || s.Quantity != 0m).ToList();
         _q = ListPaging.Query(Query);
         _shownStock = _stock.Where(s => ListPaging.Matches(_q, s.Item.Name, s.Item.Barcode, s.Item.Category)).ToList();

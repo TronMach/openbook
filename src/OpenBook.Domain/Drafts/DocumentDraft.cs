@@ -52,7 +52,7 @@ public sealed class DocumentDraft
 
     public int LineCount { get; private set; }
 
-    /// <summary>Saved with "Save as draft", rather than kept automatically.</summary>
+    /// <summary>Saved with "Finish later" (once "Save as draft"), rather than kept automatically.</summary>
     public bool IsSaved { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }

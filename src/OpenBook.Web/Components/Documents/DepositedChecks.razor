@@ -1,0 +1,71 @@
+@using OpenBook.Application.Attachments
+@using OpenBook.Application.Documents
+@using OpenBook.Application.Sales
+@using OpenBook.Domain.Attachments
+@using OpenBook.Domain.Documents
+@inject DocumentCaptureService Documents
+@inject AttachmentService Attachments
+@inject ICheckPages Pages
+
+@* The scanned checks in a deposit (L21 K5): each check's picture, kept on the payment or gift it was recorded as, with its
+   number, payer and amount. The picture is the record's own copy, so it shows to someone who can open that record; anyone
+   else sees what was read and the record's link greyed out. *@
+@if (_checks.Count > 0)
+{
+    <section class="card" id="scanned-checks" aria-labelledby="scanned-checks-heading" style="margin-top: 1.5rem">
+        <h2 id="scanned-checks-heading">@L["Scanned checks ({0})", _checks.Count]</h2>
+        <p class="muted">@L["The checks in this deposit that were scanned into OpenBook. Take the paper checks to the bank as usual: OpenBook doesn't send them."]</p>
+        <ul class="deposited-checks">
+            @foreach (var check in _checks)
+            {
+                <li>
+                    @if (check.File is { } file)
+                    {
+                        <CheckPicture File="file" Crop="check.Check.Crop" PdfPicture="check.PdfPicture" Alt="@L["Check {0}", check.Check.Number ?? ""]" MaxHeight="12rem" MaxWidth="22rem" />
+                    }
+                    <dl class="facts">
+                        @if (check.Check.Number is { } number) { <dt>@L["Check number"]</dt><dd>@number</dd> }
+                        @if (check.Check.Party is { } payer) { <dt>@L["Payer as printed"]</dt><dd>@payer</dd> }
+                        <dt>@L["Amount"]</dt><dd>@Labels.Amount(check.Amount)</dd>
+                    </dl>
+                    <ActionLink Href="@Links.ForDeposited(check.Kind, check.RecordId)">@(check.Kind == OpenBook.Domain.Sales.DepositedKind.Payment ? L["Open the payment"] : L["Open the gift"])</ActionLink>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    /// <summary>The deposit's items, as <see cref="DepositService.ContentsAsync"/> describes them.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<UndepositedItem> Items { get; set; } = [];
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private sealed record Shown(CapturedDocument Check, OpenBook.Domain.Sales.DepositedKind Kind, Guid RecordId, decimal Amount, Attachment? File, bool PdfPicture);
+
+    private List<Shown> _checks = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var found = await Documents.ChecksInAsync(Items);
+        if (found.Count == 0)
+            return;
+        var user = AuthState is null ? null : (await AuthState).User;
+        // A split gift's parts share one check: shown once, from its first part, for the parts' total.
+        foreach (var group in Items.Where(i => found.ContainsKey((i.Kind, i.Id))).GroupBy(i => found[(i.Kind, i.Id)].Id))
+        {
+            var first = group.First();
+            var check = found[(first.Kind, first.Id)];
+            Attachment? file = null;
+            var pdfPicture = false;
+            if (user is not null && user.CanReach(Links.ForDeposited(first.Kind, first.Id)) && DocumentCaptureService.ResultTypeOf(first.Kind) is { } entityType)
+            {
+                var files = await Attachments.ListAsync(entityType, first.Id);
+                file = files.FirstOrDefault(f => f.FileName == check.FileName) ?? files.FirstOrDefault(f => f.ShowsInline);
+                pdfPicture = file is not null && await CheckPicture.PdfHasPictureAsync(Attachments, Pages, file, check.Crop);
+            }
+
+            _checks.Add(new Shown(check, first.Kind, first.Id, group.Sum(i => i.Amount), file, pdfPicture));
+        }
+    }
+}

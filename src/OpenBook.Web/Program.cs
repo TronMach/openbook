@@ -117,6 +117,11 @@ if (!isConsoleCommand && installation.IsWindowsServer)
 if (!isConsoleCommand && !installation.IsDesktop && !installation.IsWindowsServer)
     OpenBook.Web.Security.PublicPort.Listen(builder);
 
+// Responses don't name the web server, and browsers that have seen HTTPS keep to it for a year (sent only over HTTPS,
+// never to localhost; UseHsts below, outside development).
+builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
+builder.Services.AddHsts(o => o.MaxAge = TimeSpan.FromDays(365));
+
 // Add services to the container.
 builder.Services.AddLocalization(o => o.ResourcesPath = "Resources");
 // A static form's list may be long: the batch change of products and services posts every ticked item (1,024 by default).
@@ -170,6 +175,9 @@ builder.Services.AddSingleton(OpenBook.Web.Help.HelpGuide.ForApp());
 builder.Services.AddSingleton<OpenBook.Application.Purchases.IReceiptTextExtractor>(
     new OpenBook.Infrastructure.Payments.ReceiptTextExtractor(builder.Configuration["OpenBook:Ocr:TesseractPath"]));
 builder.Services.AddSingleton<OpenBook.Application.Settlements.IStatementPages>(new OpenBook.Infrastructure.Documents.StatementPages(builder.Configuration["OpenBook:Ocr:TesseractPath"]));
+// Checks read on this server (L21 K6): the printed parts with Tesseract, the MICR line only with E-13B trained data, which OpenBook doesn't ship.
+builder.Services.AddSingleton<OpenBook.Application.Documents.ICheckTextReader>(new OpenBook.Infrastructure.Documents.CheckTextReader(
+    builder.Configuration["OpenBook:Ocr:TesseractPath"], builder.Configuration["OpenBook:Ocr:MicrTrainedData"]));
 // Webhooks and bank connections go to addresses people type in: private networks only when allowed.
 builder.Services.AddSingleton(new OpenBook.Infrastructure.Net.OutboundPolicy(builder.Configuration.GetValue<bool>("OpenBook:Outbound:AllowPrivateNetworks")));
 // Add-ins load before the services that use them (the report catalog, the importer).
@@ -228,7 +236,7 @@ catch (OpenBook.Domain.Common.DomainException ex) when (ex.Code == "company.file
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
+    // A year (AddHsts above), without includeSubDomains: other sites under the same domain aren't OpenBook's to decide.
     app.UseHsts();
 }
 app.UseMiddleware<SecurityHeadersMiddleware>();
@@ -248,6 +256,7 @@ app.UseMiddleware<SetupGateMiddleware>();
 app.UseWhen(http => !http.CameInOnPublicPort(), branch => branch.UseAuthentication());
 app.UseAuthorization();
 app.UseMiddleware<AccessMiddleware>();
+app.UseMiddleware<CustomerScopeMiddleware>();
 // API writes with an Idempotency-Key answer a repeat with the first response (after access is decided).
 app.UseMiddleware<IdempotencyMiddleware>();
 app.UseMiddleware<ClosingPasswordMiddleware>();
@@ -270,9 +279,11 @@ app.MapBankingEndpoints();
 app.MapInventoryEndpoints();
 app.MapReportEndpoints();
 app.MapPricingEndpoints();
+app.MapTerritoryEndpoints();
 app.MapSegmentEndpoints();
 app.MapCollectionEndpoints();
 app.MapSalesFlowEndpoints();
+app.MapReturnEndpoints();
 app.MapProjectEndpoints();
 app.MapAssetEndpoints();
 app.MapNonprofitEndpoints();
@@ -416,7 +427,8 @@ app.MapTextEndpoints();
 app.MapPortabilityEndpoints();
 app.MapConnectionEndpoints();
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
+    // Blazor would send its own policy (frame-ancestors only) on pages, before SecurityHeadersMiddleware's fuller one.
+    .AddInteractiveServerRenderMode(o => o.ContentSecurityFrameAncestorsPolicy = null);
 
 if (installation.IsDesktop)
     OpenBook.Web.Hosting.DesktopHost.OnStarted(app, installation);

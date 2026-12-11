@@ -23,7 +23,7 @@ Under the top bar is a row of menus. Select one to open it, select it again (or 
 | **Banking** | Write Checks, Make Deposits, Transfer Funds, Registers and Reconciling, Print Checks |
 | **Reports** | Dashboard, Profit & Loss, Balance Sheet, Who Owes You, What You Owe, Sales by Customer, Sales by Item, Stock Status, All Reports |
 
-Your edition adds its own: **Enter Time** (professional services) and **Record a Gift** (nonprofit) in the Customers menu, and **Sales Channels and Payouts** (e-commerce). In the professional services and nonprofit editions the Customers menu is called **Clients** or **Donors**.
+Your edition adds its own: **Enter Time** (professional services) and **Record a Gift** (nonprofit) in the Customers menu, **Create Sales Orders** (wholesale) in the Customers menu, and **Sales Channels and Payouts** (e-commerce). In the professional services and nonprofit editions the Customers menu is called **Clients** or **Donors**.
 
 **Write Checks** goes straight to the spend form when you have one bank account. With several, it asks which one the check is from.
 
@@ -31,7 +31,7 @@ Links you aren't allowed to use are left out of the menus. A menu with nothing y
 
 ## The shortcut column
 
-The column down the left side holds the places you'll go every day: **Home**, **Customers**, **Vendors**, **Items** (the three centers, below), **Banking** and **Reports**, plus **Time**, **Gifts** or **Sales channels** in those editions. Each has a picture above its name, the same one the full view's menu uses for that area; your username, then **Hide the menu pictures**, leaves only the names. On a phone it becomes a row you can scroll sideways, above the page.
+The column down the left side holds the places you'll go every day: **Home**, **Customers**, **Vendors**, **Items** (the three centers, below), **Banking** and **Reports**, plus **Time**, **Gifts**, **Sales orders** or **Sales channels** in those editions. Each has a picture above its name, the same one the full view's menu uses for that area; your username, then **Hide the menu pictures**, leaves only the names. On a phone it becomes a row you can scroll sideways, above the page.
 
 ## Customer, Vendor and Item Centers
 

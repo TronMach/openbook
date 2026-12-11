@@ -141,6 +141,9 @@ public interface IPurchasesStore
     /// <summary>Untracked, newest first.</summary>
     Task<IReadOnlyList<PurchaseOrder>> ListPurchaseOrdersAsync(Guid? vendorId, CancellationToken ct);
 
+    /// <summary>The drop-ship purchase orders made from a sales order (L17 W4), cancelled ones too; untracked.</summary>
+    Task<IReadOnlyList<PurchaseOrder>> ListPurchaseOrdersForSalesOrderAsync(Guid salesOrderId, CancellationToken ct);
+
     /// <summary>Purchase orders dated in the range, whatever their status, untracked, newest first.</summary>
     Task<IReadOnlyList<PurchaseOrder>> ListPurchaseOrdersDatedAsync(DateOnly fromDate, DateOnly toDate, CancellationToken ct);
 
@@ -164,6 +167,20 @@ public interface IPurchasesStore
     Task<IReadOnlyList<ItemDocumentRow<PurchaseOrderStatus>>> ListPurchaseOrdersWithItemAsync(Guid itemId, DateOnly? since, CancellationToken ct);
 
     Task<IReadOnlyList<string>> ListPurchaseOrderNumbersAsync(CancellationToken ct);
+
+    /// <summary>Tracked, with lines (L17 W5).</summary>
+    Task<VendorReturn?> GetVendorReturnAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Untracked, with lines, newest first.</summary>
+    Task<IReadOnlyList<VendorReturn>> ListVendorReturnsAsync(Guid? vendorId, CancellationToken ct);
+
+    /// <summary>Untracked: those made from the bill.</summary>
+    Task<IReadOnlyList<VendorReturn>> ListVendorReturnsForBillAsync(Guid billId, CancellationToken ct);
+
+    Task<IReadOnlyList<string>> ListVendorReturnNumbersAsync(CancellationToken ct);
+
+    /// <summary>Untracked: the vendor credits made from the vendor return, voided ones too.</summary>
+    Task<IReadOnlyList<VendorCredit>> ListVendorCreditsForReturnAsync(Guid vendorReturnId, CancellationToken ct);
 
     /// <summary>Tracked; null until first saved.</summary>
     Task<PurchasingSettings?> GetPurchasingSettingsAsync(CancellationToken ct);
@@ -207,6 +224,7 @@ public interface IPurchasesStore
     void Add(Bill bill);
     void Add(BillPayment payment);
     void Add(VendorCredit credit);
+    void Add(VendorReturn vendorReturn);
 
     void Add(VendorDeposit deposit);
     void Add(VendorRefund refund);
@@ -232,6 +250,15 @@ public sealed class PurchaseAccounts(AccountService accounts)
             .FirstOrDefault(a => a.Type == AccountType.CostOfGoodsSold && string.Equals(a.Name, PurchaseOrderService.PriceVarianceName, StringComparison.OrdinalIgnoreCase))
         ?? await accounts.CreateUsualAsync(new CreateAccountCommand(PurchaseOrderService.PriceVarianceName, AccountType.CostOfGoodsSold,
             Description: "What bills cost more (or less) than goods were received at."), ct);
+
+    public const string RestockingFeesPaidName = "Restocking Fees Paid";
+
+    /// <summary>"Restocking Fees Paid" (cost of goods sold), created on first use: what vendors keep back from returns (L17 W5).</summary>
+    public async Task<Account> GetOrCreateRestockingFeesPaidAsync(CancellationToken ct) =>
+        (await accounts.GetChartAsync(ct)).Ordered(includeInactive: false).Select(x => x.Account)
+            .FirstOrDefault(a => a.Type == AccountType.CostOfGoodsSold && string.Equals(a.Name, RestockingFeesPaidName, StringComparison.OrdinalIgnoreCase))
+        ?? await accounts.CreateUsualAsync(new CreateAccountCommand(RestockingFeesPaidName, AccountType.CostOfGoodsSold,
+            Description: "Restocking fees vendors keep back from goods sent back."), ct);
 
     /// <summary>
     /// The first active A/P account in chart order. If there is none, "Accounts Payable" is created and saved

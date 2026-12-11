@@ -40,7 +40,7 @@
                         {
                             <span class="@(it.ReorderPoint is { } reorder && level.Quantity <= reorder ? "num out-of-balance" : "num")" title="@L["On hand"]">@level.Quantity.ToString("0.####")</span>
                         }
-                        else
+                        else if (!AuthClaims.HidesListPrice(HttpContext.User))
                         {
                             <span class="num muted">@Labels.AmountOrBlank(it.Rate)</span>
                         }
@@ -77,7 +77,10 @@
             {
                 <div class="summary-bar">
                     <div><span class="label">@L["On hand"]</span><span class="value @(item.ReorderPoint is { } atLevel && stock.Quantity <= atLevel ? "off" : null)">@stock.Quantity.ToString("0.####")</span></div>
-                    <div><span class="label">@L["Value"]</span><span class="value">@Labels.Amount(stock.Value)</span></div>
+                    @if (!AuthClaims.HidesCost(HttpContext.User))
+                    {
+                        <div><span class="label">@L["Value"]</span><span class="value">@Labels.Amount(stock.Value)</span></div>
+                    }
                     @if (item.ReorderPoint is { } point)
                     {
                         <div><span class="label">@L["Reorder at"]</span><span class="value">@point.ToString("0.####")</span></div>
@@ -93,9 +96,12 @@
                         <dt>@L["Description"]</dt>
                         <dd>@item.Description</dd>
                     }
-                    <dt>@L["Price"]</dt>
-                    <dd>@Labels.Amount(item.Rate)</dd>
-                    @if (item.PurchaseCost > 0m)
+                    @if (!AuthClaims.HidesListPrice(HttpContext.User))
+                    {
+                        <dt>@L["Price"]</dt>
+                        <dd>@Labels.Amount(item.Rate)</dd>
+                    }
+                    @if (item.PurchaseCost > 0m && !AuthClaims.HidesCost(HttpContext.User))
                     {
                         <dt>@L["Cost"]</dt>
                         <dd>@Labels.Amount(item.PurchaseCost)</dd>

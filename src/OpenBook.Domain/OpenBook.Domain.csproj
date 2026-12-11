@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Companies\CommonPasswords.txt" LogicalName="OpenBook.Domain.Companies.CommonPasswords.txt" />
+  </ItemGroup>
+
 </Project>

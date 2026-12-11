@@ -22,10 +22,12 @@ public sealed record LabelRequestItem(Guid ItemId, int Copies);
 
 public sealed record LabelsRequest(IReadOnlyList<LabelRequestItem> Items, bool ShowPrice = true);
 
-public sealed record StockLevelResponse(Guid ItemId, string Name, decimal Quantity, decimal Value, decimal? AverageCost, decimal? ReorderPoint, bool NeedsReorder)
+/// <param name="Value">Null, as is <paramref name="AverageCost"/>, for someone whose permission set hides cost (L22 S5).</param>
+public sealed record StockLevelResponse(Guid ItemId, string Name, decimal Quantity, decimal? Value, decimal? AverageCost, decimal? ReorderPoint, bool NeedsReorder)
 {
-    public static StockLevelResponse From(StockLevel s) =>
-        new(s.Item.Id, s.Item.Name, s.Quantity, s.Value, s.AverageCost, s.Item.ReorderPoint, s.NeedsReorder);
+    public static StockLevelResponse From(StockLevel s, System.Security.Claims.ClaimsPrincipal user) => OpenBook.Application.Companies.AuthClaims.HidesCost(user)
+        ? new(s.Item.Id, s.Item.Name, s.Quantity, null, null, s.Item.ReorderPoint, s.NeedsReorder)
+        : new(s.Item.Id, s.Item.Name, s.Quantity, s.Value, s.AverageCost, s.Item.ReorderPoint, s.NeedsReorder);
 }
 
 public sealed record InventoryAdjustmentResponse(
@@ -44,8 +46,8 @@ internal static class InventoryApi
     {
         var inventory = api.MapGroup("/inventory");
 
-        inventory.MapGet("/stock", async (DateOnly? asOf, InventoryService s, CancellationToken ct) =>
-            (await s.StockAsync(asOf, ct)).Select(StockLevelResponse.From));
+        inventory.MapGet("/stock", async (DateOnly? asOf, InventoryService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            (await s.StockAsync(asOf, ct)).Select(l => StockLevelResponse.From(l, user)));
 
         inventory.MapGet("/items/{id:guid}/movements", async (Guid id, InventoryService s, CancellationToken ct) => await s.MovementsAsync(id, ct));
 
@@ -84,11 +86,11 @@ internal static class InventoryApi
         inventory.MapPost("/adjustments/{id:guid}/void", async (Guid id, VoidInventoryAdjustmentRequest r, InventoryAdjustmentService s, CancellationToken ct) =>
             InventoryAdjustmentResponse.From(await s.VoidAsync(id, r.Reason, ct)));
 
-        inventory.MapPost("/items/{id:guid}/variants", async (Guid id, IReadOnlyList<VariantOption> options, ItemService s, CancellationToken ct) =>
-            (await s.CreateVariantsAsync(id, options ?? [], ct)).Select(i => ItemResponse.From(i)).ToList());
+        inventory.MapPost("/items/{id:guid}/variants", async (Guid id, IReadOnlyList<VariantOption> options, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            (await s.CreateVariantsAsync(id, options ?? [], ct)).Select(i => ItemResponse.From(i, user)).ToList());
 
-        inventory.MapPut("/items/{id:guid}/components", async (Guid id, IReadOnlyList<ItemComponent> components, ItemService s, CancellationToken ct) =>
-            ItemResponse.From(await s.SetComponentsAsync(id, (components ?? []).Select(c => (c.ComponentItemId, c.Quantity)).ToList(), ct)));
+        inventory.MapPut("/items/{id:guid}/components", async (Guid id, IReadOnlyList<ItemComponent> components, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            ItemResponse.From(await s.SetComponentsAsync(id, (components ?? []).Select(c => (c.ComponentItemId, c.Quantity)).ToList(), ct), user));
 
         inventory.MapGet("/builds", async (AssemblyBuildService s, CancellationToken ct) => await s.ListAsync(ct));
         inventory.MapGet("/builds/preview", async (Guid itemId, decimal quantity, DateOnly date, Guid? warehouseId, AssemblyBuildService s, CancellationToken ct) =>
@@ -137,8 +139,8 @@ internal static class InventoryApi
         inventory.MapGet("/stock/places", async (Guid? itemId, DateOnly? asOf, InventoryService s, CancellationToken ct) =>
             (await s.StockByPlaceAsync(itemId, asOf, ct)).Select(x => new { ItemId = x.Item.Id, x.Item.Name, x.Place.WarehouseId, x.Place.BinId, x.Lot, x.Quantity, x.Value, x.Received }));
         inventory.MapGet("/lots/{lot}", async (string lot, InventoryService s, CancellationToken ct) => await s.LotHistoryAsync(lot, ct));
-        inventory.MapGet("/items/barcode/{code}", async (string code, ItemService s, CancellationToken ct) =>
-            await s.FindByBarcodeAsync(code, ct) is { } item ? Results.Ok(ItemResponse.From(item)) : Results.NotFound());
+        inventory.MapGet("/items/barcode/{code}", async (string code, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            await s.FindByBarcodeAsync(code, ct) is { } item ? Results.Ok(ItemResponse.From(item, user)) : Results.NotFound());
 
         inventory.MapPut("/items/{id:guid}/lots/{lot}/expiry", async (Guid id, string lot, LotExpiryRequest r, InventoryService s, CancellationToken ct) =>
             await s.SetLotExpiryAsync(id, lot, r.ExpiresOn, ct));

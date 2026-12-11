@@ -31,10 +31,13 @@
                 <textarea id="@Id("description")" rows="2" @bind="_description" @bind:event="oninput" maxlength="1000" disabled="@(!_canChange)"></textarea>
             </div>
             <div class="row">
-                <div class="field">
-                    <label for="@Id("rate")">@L["Sales price"]</label>
-                    <DecimalBox id="@Id("rate")" @bind-Value="_rate" Disabled="@(!_canChange)" />
-                </div>
+                @if (!_hideListPrice)
+                {
+                    <div class="field">
+                        <label for="@Id("rate")">@L["Sales price"]</label>
+                        <DecimalBox id="@Id("rate")" @bind-Value="_rate" Disabled="@(!_canChange)" />
+                    </div>
+                }
                 <div class="field">
                     <label for="@Id("category")">@L["Category"] <span class="muted">@L["(optional)"]</span></label>
                     <input id="@Id("category")" list="@Id("categories")" @bind="_category" @bind:event="oninput" @onkeydown="EnterAsync" maxlength="50" autocomplete="off" disabled="@(!_canChange)" />
@@ -116,6 +119,9 @@
     private string _name = string.Empty;
     private string? _description;
     private decimal? _rate;
+
+    // L22 S4: the set hides list prices, so the field isn't shown and saving keeps the item's price (ItemService).
+    private bool _hideListPrice;
     private string? _category;
     private Guid _incomeAccountId;
     private bool _taxable;
@@ -147,6 +153,7 @@
     {
         var user = AuthState is null ? null : (await AuthState).User;
         _canChange = user?.CanPost($"/items/{ItemId}") ?? false;
+        _hideListPrice = user is not null && AuthClaims.HidesListPrice(user);
         _canFields = _canChange && (user?.CanPost("/custom-fields") ?? false);
         // The version is noted before the item is read, so a change in between is caught on saving.
         (_version, _item, _incomeAccounts, _fields) = await Ops.RunAsync(async sp =>

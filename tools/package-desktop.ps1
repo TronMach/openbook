@@ -27,11 +27,27 @@ $out = if ([IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path $root $Out }
 $publish = Join-Path $out 'win-x64'
 if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
 
-foreach ($project in 'src/OpenBook.Web', 'src/OpenBook.Desktop') {
-    Write-Host "Publishing $project..."
-    dotnet publish (Join-Path $root $project) -c Release -r win-x64 --self-contained -o $publish -p:Version=$Version -nologo -v q
-    if ($LASTEXITCODE -ne 0) { throw "dotnet publish $project failed." }
+Write-Host 'Publishing src/OpenBook.Web...'
+dotnet publish (Join-Path $root 'src/OpenBook.Web') -c Release -r win-x64 --self-contained -o $publish -p:Version=$Version -nologo -v q
+if ($LASTEXITCODE -ne 0) { throw 'dotnet publish src/OpenBook.Web failed.' }
+
+# The launcher is published apart, and only its files the server doesn't have are added. Published into the same folder,
+# it put the runtime's own copy of a library over a newer one the server takes from a package (publish keeps whichever
+# file is newer on disk), so the server failed to start: System.Diagnostics.DiagnosticSource 11.0 from OpenTelemetry was
+# replaced by runtime 10.0.16's 10.0 once that runtime came out (2026-12-08). The server's copy always does for both.
+$launcher = Join-Path $out 'launcher'
+if (Test-Path $launcher) { Remove-Item $launcher -Recurse -Force }
+Write-Host 'Publishing src/OpenBook.Desktop...'
+dotnet publish (Join-Path $root 'src/OpenBook.Desktop') -c Release -r win-x64 --self-contained -o $launcher -p:Version=$Version -nologo -v q
+if ($LASTEXITCODE -ne 0) { throw 'dotnet publish src/OpenBook.Desktop failed.' }
+$launcherRoot = (Resolve-Path $launcher).Path.TrimEnd('\', '/')
+foreach ($file in Get-ChildItem $launcherRoot -Recurse -File) {
+    $target = Join-Path $publish $file.FullName.Substring($launcherRoot.Length + 1)
+    if (Test-Path $target) { continue }
+    New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+    Copy-Item $file.FullName $target
 }
+Remove-Item $launcher -Recurse -Force
 
 # The QuickBooks Desktop export helper, offered on the import page and in the Start menu (QuickBooksHelper).
 & (Join-Path $PSScriptRoot 'package-qb-export.ps1') -Version $Version -Out (Join-Path $publish 'QuickBooks')

@@ -80,7 +80,7 @@
         </table>
     }
 
-    @foreach (var group in Catalog.All.GroupBy(d => d.Group).OrderBy(g => _first.IndexOf(g.Key) is var i and >= 0 ? i : int.MaxValue))
+    @foreach (var group in Catalog.All.Where(d => HttpContext.User.CanReach(d.Path)).GroupBy(d => d.Group).OrderBy(g => _first.IndexOf(g.Key) is var i and >= 0 ? i : int.MaxValue))
     {
         <h2>@group.Key</h2>
         <div class="report-list">

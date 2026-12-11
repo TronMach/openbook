@@ -1,5 +1,6 @@
 @page "/banking/deposits/new"
 @rendermode InteractiveServer
+@using OpenBook.Application.Documents
 @inject Operations Ops
 @inject NavigationManager Navigation
 
@@ -52,13 +53,24 @@
             </div>
         </div>
 
-        @if (_items.Select(i => i.Item.Method).Distinct().Count() > 1)
+        @if (_items.Select(i => i.Item.Method).Distinct().Count() > 1 || ScannedRows.Any())
         {
-            <div class="toolbar" role="group" aria-label="Tick by payment method">
+            <div class="toolbar" role="group" aria-label="Tick a group">
                 <span class="muted">Tick only:</span>
-                @foreach (var method in _items.Select(i => i.Item.Method).Distinct().OrderBy(m => m is null ? 99 : (int)m))
+                @if (ScannedToday.Any())
                 {
-                    <button type="button" class="secondary" @onclick="() => TickOnly(method)">@(method is null ? "No method given" : PaymentMethods.Label(method))</button>
+                    <button type="button" class="secondary" id="tick-scanned-today" @onclick="() => TickScanned(today: true)">@L["Checks scanned today ({0})", ScannedToday.Count()]</button>
+                }
+                @if (ScannedRows.Count() > ScannedToday.Count())
+                {
+                    <button type="button" class="secondary" id="tick-scanned" @onclick="() => TickScanned(today: false)">@L["Every scanned check ({0})", ScannedRows.Count()]</button>
+                }
+                @if (_items.Select(i => i.Item.Method).Distinct().Count() > 1)
+                {
+                    @foreach (var method in _items.Select(i => i.Item.Method).Distinct().OrderBy(m => m is null ? 99 : (int)m))
+                    {
+                        <button type="button" class="secondary" @onclick="() => TickOnly(method)">@(method is null ? "No method given" : PaymentMethods.Label(method))</button>
+                    }
                 }
             </div>
         }
@@ -78,6 +90,10 @@
                             <td>@Labels.Date(row.Item.Date)</td>
                             <td>
                                 <a href="@Links.ForDeposited(row.Item.Kind, row.Item.Id)" target="_blank">@row.Item.Label</a>
+                                @if (row.Check is not null)
+                                {
+                                    <span class="badge" title="@L["Recorded from a scanned check"]">@L["Scanned"]</span>
+                                }
                             </td>
                             <td>@PaymentMethods.Label(row.Item.Method)</td>
                             <td>@row.Item.Reference</td>
@@ -145,7 +161,7 @@
 
         <ClosedPeriodPassword Visible="_needsClosingPassword" @bind-Value="_closingPassword" />
 
-        <div class="actions">
+        <div class="actions sticky-save">
             <button type="button" @onclick="SaveAsync" disabled="@(Total <= 0m || _bankAccountId == Guid.Empty || _busy || (Change is not null && string.IsNullOrWhiteSpace(_reason)))">@(Change is null ? "Save deposit" : "Save change")</button>
         </div>
     }
@@ -214,6 +230,10 @@
         });
         _chart = chart;
         _items = [.. contents.Select(i => new Row(i) { Selected = true }), .. items.Select(i => new Row(i))];
+        // Which of them came from scanned checks (L21 K5), for "Checks scanned today".
+        var scanned = await Ops.RunAsync(sp => sp.GetRequiredService<DocumentCaptureService>().ChecksInAsync([.. _items.Select(r => r.Item)]));
+        foreach (var row in _items)
+            row.Check = scanned.GetValueOrDefault((row.Item.Kind, row.Item.Id));
         _banks = chart.Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type == AccountType.Bank).ToList();
         _bankAccountId = _banks.FirstOrDefault()?.Id ?? Guid.Empty;
         var kept = deposit?.Extras.Select(e => e.AccountId).ToHashSet() ?? [];
@@ -246,6 +266,19 @@
         var fee = _extraAccounts.FirstOrDefault(a => a.IsActive && a.Type == AccountType.Expense
             && (a.Name.Contains("fee", StringComparison.OrdinalIgnoreCase) || a.Name.Contains("charge", StringComparison.OrdinalIgnoreCase)));
         _extras.Add(new ExtraRow { TakeOff = true, AccountId = fee?.Id ?? Guid.Empty });
+    }
+
+    private IEnumerable<Row> ScannedRows => _items.Where(r => r.Check is not null);
+
+    /// <summary>Payments and gifts from checks uploaded today, in the company's time zone.</summary>
+    private IEnumerable<Row> ScannedToday => ScannedRows.Where(r => CompanyTime.TodayAt(r.Check!.CreatedAt, CompanyTime.Zone) == CompanyTime.Today);
+
+    /// <summary>The checks scanned today (or every scanned check still waiting) and nothing else: the stack going to the bank.</summary>
+    private void TickScanned(bool today)
+    {
+        var pick = (today ? ScannedToday : ScannedRows).ToHashSet();
+        foreach (var row in _items)
+            row.Selected = pick.Contains(row);
     }
 
     /// <summary>Cash and checks usually go to the bank together, card payments arrive on their own.</summary>
@@ -310,5 +343,8 @@
     {
         public UndepositedItem Item { get; } = item;
         public bool Selected { get; set; }
+
+        /// <summary>The scanned check it was recorded from, if it was.</summary>
+        public OpenBook.Domain.Documents.CapturedDocument? Check { get; set; }
     }
 }

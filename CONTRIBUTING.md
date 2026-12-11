@@ -34,7 +34,7 @@ dotnet run --project src/OpenBook.Web -- make-demo --ConnectionStrings:OpenBook=
 
 ## How the code is organized
 
-[CLAUDE.md](CLAUDE.md) is the map: the projects, the commands, the rules every change keeps, and an index of the area notes in [docs/dev](docs/dev). Read the note for the area you're changing; it says what the code relies on and why.
+[CLAUDE.md](CLAUDE.md) is the map: the projects, the commands, the rules every change keeps, and an index of the area notes in [docs/dev](docs/dev). Some folders have a `CLAUDE.md` of their own with the rules for that part: [src/OpenBook.Web](src/OpenBook.Web/CLAUDE.md) (pages and forms), [src/OpenBook.Infrastructure](src/OpenBook.Infrastructure/CLAUDE.md) (migrations), [tests](tests/CLAUDE.md) and [website](website/CLAUDE.md). How to run the tests is in [docs/dev/testing.md](docs/dev/testing.md). Read the note for the area you're changing; it says what the code relies on and why.
 
 The rules that are never bent:
 

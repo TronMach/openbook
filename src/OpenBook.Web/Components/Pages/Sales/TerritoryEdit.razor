@@ -1,0 +1,140 @@
+@page "/sales/territories/{Id:guid}"
+@inject TerritoryService TerritoryService
+@inject CustomerService Customers
+
+<PageTitle>@(_territory?.Name ?? L["Sales territory"]) · OpenBook</PageTitle>
+
+<div class="card">
+    <div class="toolbar">
+        <h1>@(_territory?.Name ?? L["Sales territory"])</h1>
+        <ActionLink Class="button secondary" Href="/sales/territories">@L["All territories"]</ActionLink>
+        @if (_territory is not null)
+        {
+            <ActionLink Class="button secondary" Href="@($"/audit?entityId={_territory.Id}")">@L["History"]</ActionLink>
+        }
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (CustomersChanged is { } changed)
+    {
+        <div class="alert success" role="status">@L["Saved: {0} customers changed.", changed]</div>
+    }
+    else if (Saved is not null)
+    {
+        <div class="alert success" role="status">@L["Saved."]</div>
+    }
+
+    @if (_territory is null)
+    {
+        <p>@L["That territory doesn't exist."] <a href="/sales/territories">@L["All territories"]</a></p>
+    }
+    else
+    {
+        <PostForm Action="@($"/sales/territories/{_territory.Id}")">
+            <AntiforgeryToken />
+            <div class="row">
+                <div class="field">
+                    <label for="territory-name">@L["Name"]</label>
+                    <input id="territory-name" name="name" maxlength="@OpenBook.Domain.Sales.Territory.MaxNameLength" required value="@_territory.Name" />
+                </div>
+                <div class="field checkbox">
+                    <label><input type="checkbox" name="active" value="true" checked="@_territory.IsActive" /> @L["Active"]</label>
+                </div>
+            </div>
+            <p class="hint">@L["A territory with customers in it stays active: move them first."]</p>
+            <div class="actions"><button type="submit">@L["Save"]</button></div>
+        </PostForm>
+
+        <section class="card" aria-labelledby="people-title">
+            <h2 id="people-title">@L["Covered by"]</h2>
+            @if (_people.Count == 0)
+            {
+                <p>@L["Nobody covers this territory yet."]</p>
+            }
+            else
+            {
+                <ul>
+                    @foreach (var person in _people)
+                    {
+                        <li><ActionLink Href="@($"/time/people?edit={person.Id}#edit")">@person.Name</ActionLink>@(person.IsActive ? "" : " " + L["(inactive)"])@(person.Username is { } u ? $" · {u}" : "")</li>
+                    }
+                </ul>
+            }
+            <p class="hint">@L["Choose the territories each person covers on Projects → People. A salesperson limited to their own customers reaches every customer here once their OpenBook user is linked to a person covering it."]</p>
+        </section>
+
+        <section class="card" id="customers" aria-labelledby="customers-title">
+            <h2 id="customers-title">@L["Customers in this territory"]</h2>
+            <p class="muted">@L["Each customer can be in one territory; it's also chosen on the customer's page. Sub-customers without a territory of their own go with their parent's."]</p>
+            <PostForm Action="@($"/sales/territories/{_territory.Id}/customers")">
+                <AntiforgeryToken />
+                @if (_inIt.Count == 0)
+                {
+                    <p>@L["No customers are in this territory yet."]</p>
+                }
+                else
+                {
+                    <fieldset>
+                        <legend>@L["Tick customers to take out of the territory"]</legend>
+                        <ul class="check-list">
+                            @foreach (var entry in _inIt)
+                            {
+                                <li><label class="check"><input type="checkbox" name="remove" value="@entry.Customer.Id" /> @entry.FullName@(entry.Customer.IsActive ? "" : " " + L["(inactive)"])</label></li>
+                            }
+                        </ul>
+                    </fieldset>
+                }
+                @if (_territory.IsActive && _others.Count > 0)
+                {
+                    <div class="field">
+                        <label for="add-customers">@L["Add customers"]</label>
+                        <select id="add-customers" name="add" multiple size="@Math.Min(8, Math.Max(3, _others.Count))">
+                            @foreach (var entry in _others)
+                            {
+                                <option value="@entry.Customer.Id">@entry.FullName@(entry.Customer.TerritoryId is { } other && _names.GetValueOrDefault(other) is { } name ? $" ({name})" : "")</option>
+                            }
+                        </select>
+                        <span class="hint">@L["Hold Ctrl (⌘ on a Mac) to choose several. A customer in another territory moves to this one."]</span>
+                    </div>
+                }
+                <div class="actions"><button type="submit" class="secondary">@L["Save customers"]</button></div>
+            </PostForm>
+        </section>
+    }
+</div>
+
+@code {
+    private OpenBook.Domain.Sales.Territory? _territory;
+    private IReadOnlyList<OpenBook.Domain.Projects.Worker> _people = [];
+    private IReadOnlyList<CustomerEntry> _inIt = [];
+    private IReadOnlyList<CustomerEntry> _others = [];
+    private IReadOnlyDictionary<Guid, string> _names = new Dictionary<Guid, string>();
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
+    [SupplyParameterFromQuery(Name = "customers")]
+    public int? CustomersChanged { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var overview = (await TerritoryService.OverviewAsync()).FirstOrDefault(t => t.Territory.Id == Id);
+        _territory = overview?.Territory;
+        if (overview is null)
+            return;
+        _people = overview.People;
+        _names = (await TerritoryService.ListAsync(includeInactive: true)).ToDictionary(t => t.Id, t => t.Name);
+        var customers = await Customers.ListRecordsAsync(includeInactive: true);
+        _inIt = customers.Where(c => c.Customer.TerritoryId == Id).ToList();
+        _others = customers.Where(c => c.Customer.TerritoryId != Id && c.Customer.IsActive).ToList();
+    }
+}

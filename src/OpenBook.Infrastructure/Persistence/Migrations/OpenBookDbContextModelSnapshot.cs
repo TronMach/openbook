@@ -15,7 +15,7 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("OpenBook.Domain.Accounts.Account", b =>
                 {
@@ -32,6 +32,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("Excluded1099")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("ImportCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
@@ -1389,6 +1393,25 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.ToTable("SalesChannels", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Common.HashKey", b =>
+                {
+                    b.Property<string>("Purpose")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProtectedKey")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Purpose");
+
+                    b.ToTable("HashKeys", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Companies.ApiKey", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1611,6 +1634,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<string>("Region")
                         .HasMaxLength(10)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("ReservesStockForOrders")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("TaxId")
                         .HasColumnType("TEXT");
@@ -1966,9 +1992,18 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("CustomerScope")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Description")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("HideCost")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("HideListPrice")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
@@ -1977,6 +2012,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
+
+                    b.Property<long?>("MaxDiscountPercent")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("MaxDiscountPercentTenThousandths");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -2564,12 +2603,39 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("AmountInFigures")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("AmountInFiguresMinor");
+
+                    b.Property<string>("AmountInWords")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("BackOnly")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("CreatedBy")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("CropHeight")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CropLeft")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CropTop")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CropWidth")
+                        .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("CustomerId")
                         .HasColumnType("TEXT");
@@ -2592,9 +2658,16 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("HasBack")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Memo")
+                        .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Number")
@@ -2605,9 +2678,27 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("Page")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Party")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("PayerAccountHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayerAccountLast4")
+                        .HasMaxLength(4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayerAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Position")
+                        .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("PurchaseOrderId")
                         .HasColumnType("TEXT");
@@ -2624,6 +2715,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(400)
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("RecordedAmount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("RecordedAmountMinor");
+
                     b.Property<Guid?>("ResultId")
                         .HasColumnType("TEXT");
 
@@ -2631,9 +2726,19 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("RoutingNumber")
+                        .HasMaxLength(9)
+                        .HasColumnType("TEXT");
+
                     b.Property<long?>("Shipping")
                         .HasColumnType("INTEGER")
                         .HasColumnName("ShippingMinor");
+
+                    b.Property<Guid?>("StackId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("StackIndex")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2665,13 +2770,54 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("FileHash");
 
+                    b.HasIndex("PayerAccountHash");
+
                     b.HasIndex("PurchaseOrderId");
+
+                    b.HasIndex("StackId");
 
                     b.HasIndex("Status");
 
                     b.HasIndex("VendorId");
 
                     b.ToTable("CapturedDocuments", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Documents.CheckPayerLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AccountHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AccountLast4")
+                        .HasMaxLength(4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ConfirmedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ConfirmedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("AccountHash", "CustomerId")
+                        .IsUnique();
+
+                    b.ToTable("CheckPayerLinks", (string)null);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Documents.DocumentItemCode", b =>
@@ -5318,6 +5464,13 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DropShipAddress")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("DropShipCustomerId")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateOnly?>("ExpectedDate")
                         .HasColumnType("TEXT");
 
@@ -5331,6 +5484,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<string>("Number")
                         .IsRequired()
                         .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("SalesOrderId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Status")
@@ -5360,6 +5516,8 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("SalesOrderId");
 
                     b.HasIndex("VendorId", "Date");
 
@@ -5707,6 +5865,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("VendorId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("VendorReturnId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
@@ -5719,6 +5880,8 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasIndex("LocationId");
 
                     b.HasIndex("PayableAccountId");
+
+                    b.HasIndex("VendorReturnId");
 
                     b.HasIndex("VendorId", "Date");
 
@@ -5856,6 +6019,72 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasIndex("VendorId", "Date");
 
                     b.ToTable("VendorRefunds", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Purchases.VendorReturn", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("BillId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Memo")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("RestockingFeePercent")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("RestockingFeePercentTenThousandths");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Total")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("TotalMinor");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("VendorReference")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("WarehouseId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BillId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("WarehouseId");
+
+                    b.HasIndex("VendorId", "Date");
+
+                    b.ToTable("VendorReturns", (string)null);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Reporting.AdjustingEntry", b =>
@@ -6000,6 +6229,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("CountedFrom")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -6521,6 +6753,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ReceivableAccountId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("ReturnAuthorizationId")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("SalesRepId")
                         .HasColumnType("TEXT");
 
@@ -6561,6 +6796,8 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("ReceivableAccountId");
+
+                    b.HasIndex("ReturnAuthorizationId");
 
                     b.HasIndex("SalesRepId");
 
@@ -6686,6 +6923,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("TaxCodeId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("TerritoryId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("TextNumber")
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
@@ -6715,7 +6955,39 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TaxCodeId");
 
+                    b.HasIndex("TerritoryId");
+
                     b.ToTable("Customers", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Sales.CustomerItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("CustomerId", "ItemId")
+                        .IsUnique();
+
+                    b.ToTable("CustomerItems", (string)null);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Sales.CustomerPayment", b =>
@@ -6896,6 +7168,30 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Approval")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApprovalAskedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("ApprovalDecidedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApprovalDecidedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApprovalNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApprovalReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("BillToAddress")
                         .HasColumnType("TEXT");
 
@@ -7054,6 +7350,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<string>("ShipToAddress")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ShipVia")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -7069,6 +7368,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<long>("Total")
                         .HasColumnType("INTEGER")
                         .HasColumnName("TotalMinor");
+
+                    b.Property<string>("TrackingNumber")
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
@@ -7185,6 +7487,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<int?>("LeadTimeDays")
                         .HasColumnType("INTEGER");
 
+                    b.Property<long?>("MinimumOrder")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("MinimumOrderTenThousandths");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -7221,6 +7527,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("SellsInWholePacks")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("Taxable")
                         .HasColumnType("INTEGER");
@@ -7731,10 +8040,108 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.ToTable("Retainers", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Sales.ReturnAuthorization", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CustomerReference")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("InvoiceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("LocationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Memo")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("RestockingFeePercent")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("RestockingFeePercentTenThousandths");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("TaxCodeId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Total")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("TotalMinor");
+
+                    b.Property<Guid?>("WarehouseId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("TaxCodeId");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.HasIndex("CustomerId", "Date");
+
+                    b.ToTable("ReturnAuthorizations", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Sales.SalesOrder", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Approval")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApprovalAskedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("ApprovalDecidedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApprovalDecidedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApprovalNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApprovalReason")
+                        .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -8060,6 +8467,43 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("ScheduledEmails", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Sales.Territory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Territories", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Sales.TerritoryCover", b =>
+                {
+                    b.Property<Guid>("WorkerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TerritoryId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("WorkerId", "TerritoryId");
+
+                    b.HasIndex("TerritoryId");
+
+                    b.ToTable("TerritoryCovers", (string)null);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.SalesTax.NexusThreshold", b =>
@@ -10146,6 +10590,15 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Navigation("Lines");
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Documents.CheckPayerLink", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Sales.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Documents.DocumentItemCode", b =>
                 {
                     b.HasOne("OpenBook.Domain.Sales.Item", null)
@@ -11688,6 +12141,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasMaxLength(1000)
                                 .HasColumnType("TEXT");
 
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
+
                             b1.Property<Guid?>("ItemId")
                                 .HasColumnType("TEXT");
 
@@ -11698,6 +12154,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<long?>("Quantity")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("QuantityTenThousandths");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
 
                             b1.HasKey("BillId", "LineNumber");
 
@@ -11885,6 +12349,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<long>("UnitCost")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("UnitCostTenThousandths");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
 
                             b1.HasKey("PurchaseOrderId", "LineNumber");
 
@@ -12116,6 +12588,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasMaxLength(1000)
                                 .HasColumnType("TEXT");
 
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
+
                             b1.Property<Guid?>("ItemId")
                                 .HasColumnType("TEXT");
 
@@ -12126,6 +12601,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<long?>("Quantity")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("QuantityTenThousandths");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
 
                             b1.HasKey("VendorCreditId", "LineNumber");
 
@@ -12152,6 +12635,27 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .WithMany()
                                 .HasForeignKey("ItemId")
                                 .OnDelete(DeleteBehavior.Restrict);
+
+                            b1.WithOwner()
+                                .HasForeignKey("VendorCreditId");
+                        });
+
+                    b.OwnsMany("OpenBook.Domain.Sales.ReturnSourceLine", "ReturnLines", b1 =>
+                        {
+                            b1.Property<Guid>("VendorCreditId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<int>("LineNumber")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<long>("Quantity")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("QuantityTenThousandths");
+
+                            b1.HasKey("VendorCreditId", "LineNumber");
+
+                            b1.ToTable("VendorCreditReturnLines", (string)null);
 
                             b1.WithOwner()
                                 .HasForeignKey("VendorCreditId");
@@ -12191,6 +12695,8 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Navigation("Applications");
 
                     b.Navigation("Lines");
+
+                    b.Navigation("ReturnLines");
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Purchases.VendorDeposit", b =>
@@ -12313,6 +12819,82 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasForeignKey("VendorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Purchases.VendorReturn", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Purchases.Bill", null)
+                        .WithMany()
+                        .HasForeignKey("BillId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Purchases.Vendor", null)
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OpenBook.Domain.Inventory.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.OwnsMany("OpenBook.Domain.Purchases.VendorReturnLine", "Lines", b1 =>
+                        {
+                            b1.Property<Guid>("VendorReturnId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<int>("LineNumber")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<long>("Amount")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("AmountMinor");
+
+                            b1.Property<long>("Cost")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("CostTenThousandths");
+
+                            b1.Property<string>("Description")
+                                .HasMaxLength(1000)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<Guid>("ItemId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<long>("Quantity")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("QuantityTenThousandths");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
+
+                            b1.HasKey("VendorReturnId", "LineNumber");
+
+                            b1.HasIndex("ItemId");
+
+                            b1.ToTable("VendorReturnLines", (string)null);
+
+                            b1.HasOne("OpenBook.Domain.Sales.Item", null)
+                                .WithMany()
+                                .HasForeignKey("ItemId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+
+                            b1.WithOwner()
+                                .HasForeignKey("VendorReturnId");
+                        });
+
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Reporting.AdjustingEntry", b =>
@@ -12777,6 +13359,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasMaxLength(1000)
                                 .HasColumnType("TEXT");
 
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
+
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)
                                 .HasColumnType("TEXT");
@@ -12828,6 +13413,17 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("INTEGER");
 
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<bool>("WriteOff")
+                                .HasColumnType("INTEGER");
+
                             b1.HasKey("CreditMemoId", "LineNumber");
 
                             b1.HasIndex("ClassId");
@@ -12864,9 +13460,32 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .OnDelete(DeleteBehavior.Restrict);
                         });
 
+                    b.OwnsMany("OpenBook.Domain.Sales.ReturnSourceLine", "ReturnLines", b1 =>
+                        {
+                            b1.Property<Guid>("CreditMemoId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<int>("LineNumber")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<long>("Quantity")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("QuantityTenThousandths");
+
+                            b1.HasKey("CreditMemoId", "LineNumber");
+
+                            b1.ToTable("CreditMemoReturnLines", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("CreditMemoId");
+                        });
+
                     b.Navigation("Applications");
 
                     b.Navigation("Lines");
+
+                    b.Navigation("ReturnLines");
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Sales.Customer", b =>
@@ -12890,6 +13509,26 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TaxCodeId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Sales.Territory", null)
+                        .WithMany()
+                        .HasForeignKey("TerritoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Sales.CustomerItem", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Sales.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OpenBook.Domain.Sales.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Sales.CustomerPayment", b =>
@@ -13046,6 +13685,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasMaxLength(1000)
                                 .HasColumnType("TEXT");
 
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
+
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)
                                 .HasColumnType("TEXT");
@@ -13096,6 +13738,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("INTEGER");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
 
                             b1.HasKey("EstimateId", "LineNumber");
 
@@ -13216,6 +13866,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasMaxLength(1000)
                                 .HasColumnType("TEXT");
 
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
+
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)
                                 .HasColumnType("TEXT");
@@ -13266,6 +13919,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("INTEGER");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
 
                             b1.HasKey("InvoiceId", "LineNumber");
 
@@ -13410,9 +14071,43 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasForeignKey("ItemId");
                         });
 
+                    b.OwnsMany("OpenBook.Domain.Sales.ItemUnit", "Units", b1 =>
+                        {
+                            b1.Property<Guid>("ItemId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Name")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Barcode")
+                                .HasMaxLength(50)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<long>("Factor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("FactorTenThousandths");
+
+                            b1.Property<long?>("Price")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("PriceTenThousandths");
+
+                            b1.HasKey("ItemId", "Name");
+
+                            b1.HasIndex("Barcode")
+                                .IsUnique();
+
+                            b1.ToTable("ItemUnits", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ItemId");
+                        });
+
                     b.Navigation("Components");
 
                     b.Navigation("QuantityBreaks");
+
+                    b.Navigation("Units");
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Sales.OnlinePaymentNotice", b =>
@@ -13701,7 +14396,7 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Navigation("Refunds");
                 });
 
-            modelBuilder.Entity("OpenBook.Domain.Sales.SalesOrder", b =>
+            modelBuilder.Entity("OpenBook.Domain.Sales.ReturnAuthorization", b =>
                 {
                     b.HasOne("OpenBook.Domain.Sales.Customer", null)
                         .WithMany()
@@ -13709,14 +14404,24 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("OpenBook.Domain.Sales.Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("OpenBook.Domain.SalesTax.TaxCode", null)
                         .WithMany()
                         .HasForeignKey("TaxCodeId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("OpenBook.Domain.Inventory.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.OwnsMany("OpenBook.Domain.Sales.SalesLine", "Lines", b1 =>
                         {
-                            b1.Property<Guid>("SalesOrderId")
+                            b1.Property<Guid>("ReturnAuthorizationId")
                                 .HasColumnType("TEXT");
 
                             b1.Property<int>("LineNumber")
@@ -13733,6 +14438,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<string>("Description")
                                 .HasMaxLength(1000)
                                 .HasColumnType("TEXT");
+
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
 
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)
@@ -13784,6 +14492,148 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("INTEGER");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
+
+                            b1.HasKey("ReturnAuthorizationId", "LineNumber");
+
+                            b1.HasIndex("ClassId");
+
+                            b1.HasIndex("IncomeAccountId");
+
+                            b1.HasIndex("ItemId");
+
+                            b1.HasIndex("TaxRateId");
+
+                            b1.ToTable("ReturnAuthorizationLines", (string)null);
+
+                            b1.HasOne("OpenBook.Domain.Segments.Segment", null)
+                                .WithMany()
+                                .HasForeignKey("ClassId")
+                                .OnDelete(DeleteBehavior.Restrict);
+
+                            b1.HasOne("OpenBook.Domain.Accounts.Account", null)
+                                .WithMany()
+                                .HasForeignKey("IncomeAccountId")
+                                .OnDelete(DeleteBehavior.Restrict);
+
+                            b1.HasOne("OpenBook.Domain.Sales.Item", null)
+                                .WithMany()
+                                .HasForeignKey("ItemId")
+                                .OnDelete(DeleteBehavior.Restrict);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ReturnAuthorizationId");
+
+                            b1.HasOne("OpenBook.Domain.SalesTax.TaxRate", null)
+                                .WithMany()
+                                .HasForeignKey("TaxRateId")
+                                .OnDelete(DeleteBehavior.Restrict);
+                        });
+
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Sales.SalesOrder", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Sales.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OpenBook.Domain.SalesTax.TaxCode", null)
+                        .WithMany()
+                        .HasForeignKey("TaxCodeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.OwnsMany("OpenBook.Domain.Sales.SalesLine", "Lines", b1 =>
+                        {
+                            b1.Property<Guid>("SalesOrderId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<int>("LineNumber")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<long>("Amount")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("AmountMinor");
+
+                            b1.Property<Guid?>("ClassId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Description")
+                                .HasMaxLength(1000)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<string>("Group")
+                                .HasMaxLength(100)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<Guid?>("IncomeAccountId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<Guid?>("ItemId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Kind")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<long?>("ListRate")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("ListRateTenThousandths");
+
+                            b1.Property<string>("Lots")
+                                .HasMaxLength(1000)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<Guid?>("OwnerCustomerId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Person")
+                                .HasMaxLength(100)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("PriceSource")
+                                .HasMaxLength(200)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<long>("Quantity")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("QuantityTenThousandths");
+
+                            b1.Property<long>("Rate")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("RateTenThousandths");
+
+                            b1.Property<DateOnly?>("ServiceDate")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<Guid?>("TaxRateId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<bool>("Taxable")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
 
                             b1.HasKey("SalesOrderId", "LineNumber");
 
@@ -13888,6 +14738,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasMaxLength(1000)
                                 .HasColumnType("TEXT");
 
+                            b1.Property<bool>("DropShip")
+                                .HasColumnType("INTEGER");
+
                             b1.Property<string>("Group")
                                 .HasMaxLength(100)
                                 .HasColumnType("TEXT");
@@ -13938,6 +14791,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                             b1.Property<bool>("Taxable")
                                 .HasColumnType("INTEGER");
+
+                            b1.Property<long>("UnitFactor")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("UnitFactorTenThousandths");
+
+                            b1.Property<string>("UnitName")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
 
                             b1.HasKey("SalesReceiptId", "LineNumber");
 
@@ -13992,6 +14853,21 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasOne("OpenBook.Domain.Sales.Invoice", null)
                         .WithMany()
                         .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Sales.TerritoryCover", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Sales.Territory", null)
+                        .WithMany()
+                        .HasForeignKey("TerritoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OpenBook.Domain.Projects.Worker", null)
+                        .WithMany()
+                        .HasForeignKey("WorkerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

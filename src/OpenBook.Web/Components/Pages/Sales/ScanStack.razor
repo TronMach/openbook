@@ -1,0 +1,199 @@
+@page "/sales/payments/scan/{StackId:guid}"
+@using OpenBook.Application.Documents
+@using OpenBook.Domain.Documents
+@inject CheckStackService Stacks
+@inject CustomerService CustomerService
+@inject CheckMatchService CheckMatches
+@inject CheckCopies CheckCopies
+
+<PageTitle>@L["Checks uploaded"] · OpenBook</PageTitle>
+
+@if (_stack is null)
+{
+    <div class="card"><p>@L["That upload of checks doesn't exist."] <a href="/sales/payments/scan">@L["Back to Scan checks"]</a>.</p></div>
+    return;
+}
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Checks uploaded {0}", _stack.UploadedAt.InCompanyTime().ToString("g")]</h1>
+        @if (_stack.Next is { } next)
+        {
+            <ActionLink Class="button" Href="@RecordLink(next)">@L["Next to check"]</ActionLink>
+        }
+        <ActionLink Class="button secondary" Href="/sales/payments/scan">@L["Scan checks"]</ActionLink>
+    </div>
+    @if (_stack.UploadedBy is { } by)
+    {
+        <p class="muted">@L["Uploaded by {0}. Each check is its own: record them one after another with Next to check, which opens the next one's form filled in.", by]</p>
+    }
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    @if (Uploaded is { } uploaded)
+    {
+        <div class="alert notice" role="status">@(uploaded == 1 ? L["1 check was found and read."] : L["{0} checks were found and read.", uploaded])</div>
+    }
+    @if (Notice is not null)
+    {
+        <div class="alert notice" role="status">@Notice</div>
+    }
+    @* Checks of this upload set aside as copies show their first in the list; whole files refused show it here. *@
+    <OpenBook.Web.Components.Documents.CheckCopyLinks Ids="@(Copies?.Where(id => !_copyOf.Values.Any(f => f.Id == id)).ToArray())" InSales="true" />
+    @if (Done is "payment" or "gift" && Record is { } record)
+    {
+        <div class="alert notice" role="status">
+            @(Done == "payment" ? L["The payment is recorded."] : L["The gift is recorded."])
+            <ActionLink Href="@Links.ForAuditEntity(Done == "payment" ? "payment" : "donation", record)">@(Done == "payment" ? L["See the payment"] : L["See the gift"])</ActionLink>
+            @if (_stack.Next is null)
+            {
+                <span>@L["Every check of this upload is dealt with."]</span>
+            }
+        </div>
+    }
+
+    <dl class="check-totals">
+        <div><dt>@L["Read"]</dt><dd>@Count(_stack.Checks.Count(c => c.Status != CapturedDocumentStatus.Dismissed)) · @Labels.Amount(_stack.ReadTotal)</dd></div>
+        <div><dt>@L["Recorded"]</dt><dd>@Count(_stack.Recorded.Count()) · @Labels.Amount(_stack.RecordedTotal)</dd></div>
+        <div><dt>@L["Still to record"]</dt><dd>@Count(_stack.Waiting.Count()) · @Labels.Amount(_stack.WaitingTotal)</dd></div>
+        @if (_stack.Dismissed.Any())
+        {
+            <div><dt>@L["Dismissed"]</dt><dd>@Count(_stack.Dismissed.Count())</dd></div>
+        }
+    </dl>
+    @if (_stack.RecordedTotal != _stack.RecordedReadTotal)
+    {
+        <p class="alert notice" role="status">@L["The checks recorded were read as {0} but recorded for {1}: check the ones whose amounts differ below.", Labels.Amount(_stack.RecordedReadTotal), Labels.Amount(_stack.RecordedTotal)]</p>
+    }
+    @if (_stack.WithoutAmount > 0)
+    {
+        <p class="hint">@(_stack.WithoutAmount == 1 ? L["1 check has no amount yet: it's typed on its form."] : L["{0} checks have no amount yet: they're typed on their forms.", _stack.WithoutAmount])</p>
+    }
+
+    <div class="table-wrap">
+        <table class="data">
+            <thead>
+                <tr>
+                    <th class="num">#</th><th>@L["Where"]</th><th>@L["From"]</th><th>@L["Check number"]</th><th class="num">@L["Amount read"]</th><th>@L["Status"]</th>
+                    <th><span class="visually-hidden">@L["Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in _stack.Parts)
+                {
+                    <tr class="@(c.Status == CapturedDocumentStatus.Dismissed ? "inactive" : null)">
+                        <td class="num">@c.StackIndex</td>
+                        <td>
+                            <ActionLink Href="@($"/documents/{c.Id}")">@Where(c)</ActionLink>
+                            @if (c.HasBack)
+                            {
+                                <div class="muted">@L["With its back"]</div>
+                            }
+                        </td>
+                        <td>@From(c)</td>
+                        <td>@c.Number</td>
+                        <td class="num">@(c.Total is { } t ? Labels.Amount(t) : c.BackOnly ? "" : L["To type"])</td>
+                        <td>
+                            @switch (c.Status)
+                            {
+                                case CapturedDocumentStatus.Done:
+                                    <span>@L["Recorded"]</span>
+                                    @if (c.RecordedAmount is { } recorded && recorded != c.Total)
+                                    {
+                                        <span> @L["for {0}", Labels.Amount(recorded)]</span>
+                                    }
+                                    @if (c.ResultId is { } id && c.ResultType is { } type)
+                                    {
+                                        <div><ActionLink Href="@Links.ForAuditEntity(type, id)">@(type == "payment" ? L["Open the payment"] : L["Open the gift"])</ActionLink></div>
+                                    }
+                                    break;
+                                case CapturedDocumentStatus.Dismissed:
+                                    @if (_copyOf.TryGetValue(c.Id, out var first))
+                                    {
+                                        <span>@L["Set aside: the same check was scanned on {0}", first.CreatedAt.InCompanyTime().ToString("g")]</span>
+                                        <text>&#32;</text><ActionLink Href="@(first.Status == CapturedDocumentStatus.Done && first.ResultId is { } firstRecord ? Links.ForAuditEntity(first.ResultType!, firstRecord) : first.StackId is { } firstStack ? $"/sales/payments/scan/{firstStack}" : $"/documents/{first.Id}")">@(first.Status == CapturedDocumentStatus.Done ? L["already recorded"] : L["waiting to be recorded"])</ActionLink>
+                                    }
+                                    else
+                                    {
+                                        <span>@(c.BackOnly ? L["Set aside: read as a check's back, with no front before it"] : L["Dismissed"])</span>
+                                    }
+                                    break;
+                                default:
+                                    <span>@L["To record"]</span>
+                                    @if (_suggestions.TryGetValue(c.Id, out var s))
+                                    {
+                                        <div class="muted"><OpenBook.Web.Components.Documents.CheckSuggestionSummary Check="c" Suggestion="s" /></div>
+                                    }
+                                    break;
+                            }
+                        </td>
+                        <td>
+                            @if (c.Status == CapturedDocumentStatus.New)
+                            {
+                                <ActionLink Href="@RecordLink(c)" aria-label="@L["{0}: check {1}", Gift(c) ? L["Record gift"] : L["Record payment"], c.StackIndex ?? 0]">@(Gift(c) ? L["Record gift"] : L["Record payment"])</ActionLink>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private CheckStackReview? _stack;
+    private Dictionary<Guid, string> _names = [];
+    private IReadOnlyDictionary<Guid, CheckSuggestion> _suggestions = new Dictionary<Guid, CheckSuggestion>();
+
+    [Parameter] public Guid StackId { get; set; }
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+    [SupplyParameterFromQuery] private string? Notice { get; set; }
+    [SupplyParameterFromQuery] private int? Uploaded { get; set; }
+    [SupplyParameterFromQuery] private string? Done { get; set; }
+    [SupplyParameterFromQuery] private Guid? Record { get; set; }
+    [SupplyParameterFromQuery(Name = "copy")] private Guid[]? Copies { get; set; }
+
+    /// <summary>Dismissed checks that are copies of one scanned before (L21 K6), with the first.</summary>
+    private readonly Dictionary<Guid, CapturedDocument> _copyOf = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _stack = await Stacks.GetAsync(StackId);
+        if (_stack is null)
+            return;
+        foreach (var c in await CustomerService.ListRecordsAsync())
+            _names[c.Customer.Id] = c.Customer.DisplayName;
+        _suggestions = await CheckMatches.SuggestAsync([.. _stack.Waiting]);
+        foreach (var c in _stack.Checks.Where(c => c.Status == CapturedDocumentStatus.Dismissed && !c.BackOnly))
+        {
+            if (await CheckCopies.OfAsync(c) is [var first, ..])
+                _copyOf[c.Id] = first;
+        }
+    }
+
+    private bool Gift(CapturedDocument check) => _suggestions.TryGetValue(check.Id, out var s) && s.Gift;
+
+    /// <summary>The filled-in form that records the check (L21 K3), which comes back here once saved.</summary>
+    private string RecordLink(CapturedDocument check) => Gift(check) ? $"/nonprofit/gifts/new?check={check.Id}" : $"/sales/payments/new?check={check.Id}";
+
+    private string Count(int checks) => checks == 1 ? L["1 check"] : L["{0} checks", checks];
+
+    /// <summary>Where in the upload a check came from: its file, page and place on the page.</summary>
+    private string Where(CapturedDocument c)
+    {
+        var name = c.Page is not null && c.FileName.LastIndexOf("-page-", StringComparison.Ordinal) is > 0 and var at
+            ? c.FileName[..at] + Path.GetExtension(c.FileName)
+            : c.FileName;
+        return (c.Page, c.Position) switch
+        {
+            ({ } page, { } position) => L["{0}, page {1}, check {2}", name, page, position],
+            ({ } page, null) => L["{0}, page {1}", name, page],
+            (null, { } position) => L["{0}, check {1}", name, position],
+            _ => name,
+        };
+    }
+
+    private string? From(CapturedDocument d) => d.CustomerId is { } id && _names.TryGetValue(id, out var name) ? name : d.Party;
+}

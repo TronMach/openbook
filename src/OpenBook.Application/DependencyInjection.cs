@@ -75,6 +75,8 @@ public static class DependencyInjection
         services.AddScoped<CreditService>();
         services.AddScoped<WriteOffService>();
         services.AddScoped<SalesOrderService>();
+        services.AddScoped<DiscountLimits>();
+        services.AddScoped<PriceApprovalService>();
         services.AddScoped<PurchaseOrderService>();
         services.AddScoped<BillApprovalService>();
         services.AddScoped<AchService>();
@@ -84,6 +86,9 @@ public static class DependencyInjection
         services.AddScoped<CustomerPortalService>();
         services.AddScoped<ReceiptService>();
         services.AddScoped<OpenBook.Application.Documents.DocumentCaptureService>();
+        services.AddScoped<OpenBook.Application.Documents.CheckMatchService>();
+        services.AddScoped<OpenBook.Application.Documents.CheckStackService>();
+        services.AddScoped<OpenBook.Application.Documents.CheckCopies>();
         services.AddScoped<OpenBook.Application.Documents.DocumentConversionService>();
         services.AddScoped<RetainerService>();
         services.AddScoped<BillableExpenseService>();
@@ -94,6 +99,7 @@ public static class DependencyInjection
         services.AddScoped<ReminderService>();
         services.AddScoped<ScheduledEmailService>();
         services.AddScoped<DepositService>();
+        services.AddScoped<DepositSlips>();
         services.AddScoped<BatchInvoiceService>();
         services.AddScoped<RecurringInvoiceService>();
         services.AddScoped<ReceivablesService>();
@@ -113,6 +119,13 @@ public static class DependencyInjection
         services.AddScoped<IEmailSource, GiftEmailSource>();
         services.AddScoped<IEmailSource, OpenBook.Application.Settlements.OwnerSettlementEmailSource>();
         services.AddScoped<CustomerService>();
+        services.AddScoped<CustomerAccess>();
+        services.AddScoped<TerritoryService>();
+        services.AddScoped<CustomerItemService>();
+        services.AddScoped<OpenBook.Application.Purchases.DropShipService>();
+        services.AddScoped<ReturnService>();
+        services.AddScoped<OpenBook.Application.Reporting.WholesaleReports>();
+        services.AddScoped<OpenBook.Application.Purchases.VendorReturnService>();
         services.AddScoped<ItemService>();
         services.AddScoped<InventoryAccounts>();
         services.AddScoped<InventoryService>();
@@ -124,6 +137,7 @@ public static class DependencyInjection
         services.AddScoped<LandedCostService>();
         services.AddScoped<InventoryReports>();
         services.AddScoped<ReorderService>();
+        services.AddScoped<StockReservations>();
         services.AddScoped<InvoiceService>();
         services.AddScoped<PaymentService>();
         services.AddScoped<SalesReceiptService>();
@@ -161,6 +175,7 @@ public static class DependencyInjection
         services.AddScoped<HomeWorkflowService>();
         services.AddScoped<Centers.CenterService>();
         services.AddSingleton<SignInThrottle>();
+        services.AddScoped<SecurityNotices>();
         services.AddScoped<AuthService>();
         services.AddScoped<UserService>();
         services.AddScoped<TwoFactorService>();

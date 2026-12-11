@@ -47,8 +47,18 @@ public sealed class MergeService(ISalesStore sales, IPurchasesStore purchases, I
         if (await merger.HasProjectAsync(merged.Id, ct) && !await merger.HasProjectAsync(kept.Id, ct))
             throw new DomainException("merge.has_project", $"{merged.DisplayName} is a project, and {kept.DisplayName} isn't. Close the project instead, or merge it into another project.");
 
+        // The duplicate's history moves to the kept customer; so does its sales territory (L22 S7) when the kept one has none of
+        // its own or up the tree, so whoever covered it doesn't lose that history.
+        var takesTerritory = merged.TerritoryId is not null && OpenBook.Domain.Sales.CustomerTree.Territory(kept.Id, customers.ToDictionary(c => c.Id)) is null;
         return await MergeAsync(MergeKind.Customer, "customer", merged.Id, kept.Id, merged.DisplayName, kept.DisplayName, () =>
         {
+            if (takesTerritory)
+            {
+                kept.SetTerritory(merged.TerritoryId);
+                sales.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, "customer", kept.Id,
+                    JsonSerializer.Serialize(new { TerritoryId = (Guid?)null }), JsonSerializer.Serialize(new { kept.TerritoryId })));
+            }
+
             merged.Deactivate();
             merged.Rename(Merged(merged.DisplayName, customers.Select(c => c.DisplayName)));
         }, ct);

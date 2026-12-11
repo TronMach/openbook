@@ -28,7 +28,8 @@ public sealed class ListReports(
     ReportLedger ledger,
     DepositService deposits,
     PurchaseOrderService purchaseOrders,
-    SalesOrderService salesOrders)
+    SalesOrderService salesOrders,
+    StockReservations reservations)
 {
     /// <summary>Retainers held for each customer on a date: received, applied to invoices and refunded by then, and what's left.</summary>
     public async Task<ReportTable> RetainerBalancesAsync(DateOnly asOf, CancellationToken ct = default)
@@ -370,6 +371,45 @@ public sealed class ListReports(
     }
 
     /// <summary>
+    /// What open sales orders still need and stock doesn't cover yet (L17 W2): each line with a backorder, oldest order
+    /// first, with what's left to deliver, what the stock covers (oldest orders served first) and how long it's waited.
+    /// </summary>
+    public async Task<ReportTable> BackordersAsync(CancellationToken ct = default)
+    {
+        var company = await companies.GetRequiredCompanyAsync(ct);
+        var names = await customers.FullNamesAsync(ct);
+        var today = CompanyTime.Today;
+        var rows = new List<ReportTableRow>();
+        foreach (var order in await reservations.ShippingAsync(ct))
+        {
+            foreach (var line in order.Lines.Where(l => l.Backordered > 0m))
+            {
+                rows.Add(new ReportTableRow(
+                [
+                    new ReportCell($"Sales order {order.Order.Number}", new ReportLink("sales_order", order.Order.Id)),
+                    new ReportCell(order.Order.Date),
+                    new ReportCell(order.Order.ExpectedDate),
+                    new ReportCell(names.GetValueOrDefault(order.Order.CustomerId) ?? "", new ReportLink("customer", order.Order.CustomerId)),
+                    new ReportCell(line.Line.Description ?? "", new ReportLink("item", line.Line.ItemId!.Value)),
+                    line.Left,
+                    new ReportCell(line.CanShip == 0m ? null : line.CanShip),
+                    line.Backordered,
+                    new ReportCell((decimal)Math.Max(0, today.DayNumber - order.Order.Date.DayNumber)),
+                ]));
+            }
+        }
+
+        rows.Add(new ReportTableRow([rows.Count == 1 ? "1 line backordered" : $"{rows.Count} lines backordered", null, null, null, null, null, null, null, null], 0, ReportRowStyle.Total));
+        return new ReportTable(
+            "Backorders",
+            [company.Name, $"As of {today:MMM d, yyyy}"],
+            [new("Order"), new("Date", ColumnFormat.Date), new("Expected", ColumnFormat.Date), new("Customer"), new("Item"),
+             new("Left to deliver", ColumnFormat.Number), new("In stock for it", ColumnFormat.Number), new("Backordered", ColumnFormat.Number), new("Days waiting", ColumnFormat.Number)],
+            rows,
+            Note: "Stock in each order's warehouse goes to the oldest orders first. What's in stock for an order can ship now from its page (What's in stock for it now); the rest waits for stock.");
+    }
+
+    /// <summary>
     /// Inventory bought in a period: item lines of posted bills, plus deliveries received into stock before their bill
     /// (at their received value). Bills from those deliveries clear them on category lines, so nothing counts twice.
     /// </summary>
@@ -461,45 +501,6 @@ public sealed class ListReports(
             [new("Deposit and item"), new("Date", ColumnFormat.Date), new("Received from"), new("Method"), new("Reference"), new("Amount", ColumnFormat.Money)],
             rows,
             Note: "Deposits made with Make deposit, each with the payments, receipts and other items in it, the way the bank statement shows one total.");
-    }
-
-    /// <summary>
-    /// A deposit slip to take to the bank: each item with how it was paid and its check number, then the cash, check
-    /// and other totals the bank's own slip asks for.
-    /// </summary>
-    public async Task<ReportTable> DepositSlipAsync(Guid depositId, CancellationToken ct = default)
-    {
-        var company = await companies.GetRequiredCompanyAsync(ct);
-        var deposit = await sales.GetDepositAsync(depositId, ct) ?? throw new EntityNotFoundException("deposit", depositId);
-        var chart = await accounts.GetChartAsync(ct);
-        var names = await customers.FullNamesAsync(ct);
-        var items = await deposits.ContentsAsync(deposit, ct);
-        var bank = chart.Find(deposit.BankAccountId);
-        var rows = items.Select(item => new ReportTableRow(
-        [
-            item.CustomerId is { } c ? names.GetValueOrDefault(c) ?? item.Label : item.Label,
-            PaymentMethods.Label(item.Method) is { Length: > 0 } m ? m : null,
-            item.Reference,
-            item.Amount,
-        ])).ToList();
-        var checks = items.Where(i => i.Method == PaymentMethod.Check).ToList();
-        decimal Sum(Func<UndepositedItem, bool> which) => items.Where(which).Sum(i => i.Amount);
-        rows.Add(new ReportTableRow(["Cash", null, null, Sum(i => i.Method == PaymentMethod.Cash)], 0, ReportRowStyle.Subtotal));
-        rows.Add(new ReportTableRow([$"Checks ({checks.Count})", null, null, checks.Sum(i => i.Amount)], 0, ReportRowStyle.Subtotal));
-        if (Sum(i => i.Method is not (PaymentMethod.Cash or PaymentMethod.Check)) is not 0m and var other)
-            rows.Add(new ReportTableRow(["Other (card, transfer, not given)", null, null, other], 0, ReportRowStyle.Subtotal));
-        foreach (var extra in deposit.Extras)
-            rows.Add(new ReportTableRow([$"{(extra.Amount < 0m ? "Less" : "Plus")} {extra.Memo ?? chart.FullName(extra.AccountId)}", null, null, extra.Amount], 0, ReportRowStyle.Subtotal));
-        rows.Add(new ReportTableRow(["Total deposit", null, null, deposit.Total], 0, ReportRowStyle.Total));
-        return new ReportTable(
-            "Deposit slip",
-            [
-                company.LegalName ?? company.Name,
-                $"{(bank is null ? "" : chart.FullName(bank.Id))}{(bank?.Number is { } n ? $" ({n})" : "")} · {deposit.Date:MMMM d, yyyy}",
-            ],
-            [new("Received from"), new("Method"), new("Check no. / reference"), new("Amount", ColumnFormat.Money)],
-            rows,
-            Note: deposit.Status == DocumentStatus.Voided ? "This deposit is voided." : deposit.Memo);
     }
 
     /// <summary>Estimates dated in a period, by customer, with their status.</summary>

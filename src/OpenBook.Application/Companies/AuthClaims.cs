@@ -13,6 +13,32 @@ public static class AuthClaims
     public const string PermissionSet = "openbook:permission-set";
     public const string Area = "openbook:area";
 
+    /// <summary>
+    /// On the principal of a user whose permission set reaches only their own customers (L22): menus and links leave out
+    /// what covers the whole business. What they reach is worked out from the database each request, not from this.
+    /// </summary>
+    public const string OwnCustomers = "openbook:own-customers";
+
+    /// <summary>On the principal of a user whose permission set hides what items cost (L22 S5), for pages and menus.</summary>
+    public const string HideCost = "openbook:hide-cost";
+
+    /// <summary>Whether what items cost is left out for this principal (L22 S5).</summary>
+    public static bool HidesCost(ClaimsPrincipal user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return user.HasClaim(c => c.Type == HideCost);
+    }
+
+    /// <summary>On the principal of a user whose permission set hides items' own (list) prices (L22 S4), for pages.</summary>
+    public const string HideListPrice = "openbook:hide-list-price";
+
+    /// <summary>Whether items' own (list) prices are left out for this principal (L22 S4).</summary>
+    public static bool HidesListPrice(ClaimsPrincipal user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return user.HasClaim(c => c.Type == HideListPrice);
+    }
+
     /// <summary>On a principal signed in with a key limited to some areas; the areas are <see cref="Scope"/>s.</summary>
     public const string Scoped = "obk:scoped";
     public const string Scope = "obk:scope";

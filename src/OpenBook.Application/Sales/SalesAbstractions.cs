@@ -65,7 +65,22 @@ public interface ISalesStore
     Task<IReadOnlyList<SalesReceipt>> ListReceiptsForCustomerAsync(Guid customerId, CancellationToken ct);
 
     Task<IReadOnlyList<Customer>> ListCustomersAsync(CancellationToken ct);
+
+    /// <summary>Every customer, past the customer filter (<see cref="ICustomerFilter"/>): for names that must be unique and for working out who reaches what.</summary>
+    Task<IReadOnlyList<Customer>> ListAllCustomersAsync(CancellationToken ct);
+
     Task<Customer?> GetCustomerAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Sales territories (L22 S7), active or not.</summary>
+    Task<IReadOnlyList<Territory>> ListTerritoriesAsync(CancellationToken ct);
+
+    /// <summary>Tracked.</summary>
+    Task<Territory?> GetTerritoryAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Who covers which territory; one person's when <paramref name="workerId"/> is given. Tracked, for taking rows away.</summary>
+    Task<IReadOnlyList<TerritoryCover>> ListTerritoryCoversAsync(Guid? workerId, CancellationToken ct);
+    /// <summary>A customer's item numbers and descriptions (L17 W4); every customer's when <paramref name="customerId"/> is null.</summary>
+    Task<IReadOnlyList<CustomerItem>> ListCustomerItemsAsync(Guid? customerId, CancellationToken ct);
 
     Task<IReadOnlyList<Item>> ListItemsAsync(CancellationToken ct);
     Task<IReadOnlyDictionary<Guid, Item>> GetItemsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
@@ -183,6 +198,12 @@ public interface ISalesStore
     /// <summary>Untracked, newest first.</summary>
     Task<IReadOnlyList<Estimate>> ListEstimatesAsync(Guid? customerId, CancellationToken ct);
 
+    /// <summary>Untracked: estimates waiting for approval of their prices or sent back (L22 S6).</summary>
+    Task<IReadOnlyList<Estimate>> ListEstimatesAwaitingApprovalAsync(CancellationToken ct);
+
+    /// <summary>Untracked: sales orders waiting for approval of their prices or sent back (L22 S6).</summary>
+    Task<IReadOnlyList<SalesOrder>> ListSalesOrdersAwaitingApprovalAsync(CancellationToken ct);
+
     Task<IReadOnlyList<string>> ListEstimateNumbersAsync(CancellationToken ct);
 
     /// <summary>Tracked, with lines and applications.</summary>
@@ -252,6 +273,20 @@ public interface ISalesStore
 
     Task<IReadOnlyList<string>> ListSalesOrderNumbersAsync(CancellationToken ct);
 
+    /// <summary>Tracked, with lines (L17 W5).</summary>
+    Task<ReturnAuthorization?> GetReturnAuthorizationAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Untracked, with lines, newest first.</summary>
+    Task<IReadOnlyList<ReturnAuthorization>> ListReturnAuthorizationsAsync(Guid? customerId, CancellationToken ct);
+
+    /// <summary>Untracked: those made from the invoice.</summary>
+    Task<IReadOnlyList<ReturnAuthorization>> ListReturnAuthorizationsForInvoiceAsync(Guid invoiceId, CancellationToken ct);
+
+    Task<IReadOnlyList<string>> ListReturnAuthorizationNumbersAsync(CancellationToken ct);
+
+    /// <summary>Untracked: the credit memos made from the return authorization, voided ones too.</summary>
+    Task<IReadOnlyList<CreditMemo>> ListCreditMemosForReturnAsync(Guid returnAuthorizationId, CancellationToken ct);
+
     /// <summary>Tracked, with applications and refunds.</summary>
     Task<Retainer?> GetRetainerAsync(Guid id, CancellationToken ct);
 
@@ -316,6 +351,11 @@ public interface ISalesStore
     Task<PortalAccess?> FindPortalAccessAsync(string tokenHash, CancellationToken ct);
 
     void Add(Customer customer);
+    void Add(Territory territory);
+    void Add(TerritoryCover cover);
+    void Remove(TerritoryCover cover);
+    void Add(CustomerItem customerItem);
+    void Remove(CustomerItem customerItem);
     void Add(Item item);
     void Add(Invoice invoice);
     void Add(CustomerPayment payment);
@@ -327,6 +367,7 @@ public interface ISalesStore
     void Add(BankDeposit deposit);
     void Add(BadDebtWriteOff writeOff);
     void Add(SalesOrder order);
+    void Add(ReturnAuthorization returnAuthorization);
     void Add(OnlinePaymentSettings settings);
     void Add(PaymentLink link);
     void Add(PortalAccess access);

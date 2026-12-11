@@ -16,6 +16,9 @@ public enum DocumentKind
 
     /// <summary>A vendor's quote or order confirmation: becomes a purchase order.</summary>
     VendorQuote,
+
+    /// <summary>A check from a customer or donor (L21): becomes a customer payment. Read into the check fields, with no lines.</summary>
+    CustomerCheck,
 }
 
 public enum CapturedDocumentStatus
@@ -44,13 +47,17 @@ public static class DocumentReadMethods
 
 public static class DocumentKinds
 {
-    public static bool IsFromVendor(DocumentKind kind) => kind != DocumentKind.CustomerOrder;
+    public static bool IsFromVendor(DocumentKind kind) => kind is not (DocumentKind.CustomerOrder or DocumentKind.CustomerCheck);
+
+    /// <summary>Whether the document is read into lines (a check has none: its fields are the check's own).</summary>
+    public static bool HasLines(DocumentKind kind) => kind != DocumentKind.CustomerCheck;
 
     public static string Label(DocumentKind kind) => kind switch
     {
         DocumentKind.VendorInvoice => "Vendor invoice",
         DocumentKind.CustomerOrder => "Customer purchase order",
         DocumentKind.PackingSlip => "Packing slip",
+        DocumentKind.CustomerCheck => "Check from a customer",
         _ => "Vendor quote",
     };
 
@@ -60,6 +67,7 @@ public static class DocumentKinds
         DocumentKind.VendorInvoice => "Invoice number",
         DocumentKind.CustomerOrder => "Their PO number",
         DocumentKind.PackingSlip => "Slip number",
+        DocumentKind.CustomerCheck => "Check number",
         _ => "Quote number",
     };
 
@@ -184,6 +192,138 @@ public sealed class CapturedDocument
 
     public void SetReceivedFrom(string? from) => ReceivedFrom = Common.Text.Optional(from, MaxReceivedFrom, "document.received_from_too_long", "Sender");
 
+    // A check from a customer (L21 K1). The payer's name is Party, the check number Number, its date Date and the amount to
+    // record Total (blank while the amount in words and in figures disagree). The payer's full account number is never kept.
+
+    public const int MaxPayerAddress = 500;
+    public const int MaxAmountInWords = 300;
+    public const int MaxMemo = 200;
+    public const int MaxBankName = 200;
+
+    /// <summary>The payer's address as printed on the check.</summary>
+    public string? PayerAddress { get; private set; }
+
+    /// <summary>The amount in figures as read, kept to show beside the words when they disagree.</summary>
+    public decimal? AmountInFigures { get; private set; }
+
+    /// <summary>The amount in words as read ("One hundred twenty-five and 50/100").</summary>
+    public string? AmountInWords { get; private set; }
+
+    /// <summary>The check's memo line.</summary>
+    public string? Memo { get; private set; }
+
+    /// <summary>The bank the check is drawn on, as printed.</summary>
+    public string? BankName { get; private set; }
+
+    /// <summary>The ABA routing number from the MICR line (9 digits).</summary>
+    public string? RoutingNumber { get; private set; }
+
+    /// <summary>The last four digits of the payer's account number; the rest is never stored.</summary>
+    public string? PayerAccountLast4 { get; private set; }
+
+    /// <summary>
+    /// A keyed hash (HMAC-SHA256, lower-case hex) of the routing number and the full account number, to recognise the same
+    /// account on a later check without keeping the number (<see cref="PayerAccounts.Hash"/>). Left out of the API's answers
+    /// and the data export: it's for matching on the server only.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? PayerAccountHash { get; private set; }
+
+    // A stack of checks (L21 K4): one upload of several files, pages and checks, each check its own document.
+
+    /// <summary>The upload a check came in with, shared by every check of it; null for other documents.</summary>
+    public Guid? StackId { get; private set; }
+
+    /// <summary>The check's place in its upload, 1 first: files in the order chosen, pages in order, checks on a page top to bottom.</summary>
+    public int? StackIndex { get; private set; }
+
+    /// <summary>The page of the uploaded file the check is on (1 first) when the file has several; <see cref="FileName"/> is then that page alone.</summary>
+    public int? Page { get; private set; }
+
+    /// <summary>Which of the checks on its page this is (1 first) when the page holds several, with its <see cref="Crop"/>.</summary>
+    public int? Position { get; private set; }
+
+    public int? CropLeft { get; private set; }
+    public int? CropTop { get; private set; }
+    public int? CropWidth { get; private set; }
+    public int? CropHeight { get; private set; }
+
+    /// <summary>Whether the back of the check (its endorsement) was scanned and attached after its front.</summary>
+    public bool HasBack { get; private set; }
+
+    /// <summary>
+    /// The page was read as the back of a check with no front before it in its upload: kept, but set aside (dismissed) so
+    /// it's never recorded unless a person puts it back.
+    /// </summary>
+    public bool BackOnly { get; private set; }
+
+    /// <summary>What the check was recorded for (the payment, or the gifts it was split into), set when it's done; it may differ from the amount read.</summary>
+    public decimal? RecordedAmount { get; private set; }
+
+    /// <summary>Where on its page the check is, when the page holds several; null when it's the whole page.</summary>
+    public CheckCrop? Crop => CropLeft is { } l && CropTop is { } t && CropWidth is { } w && CropHeight is { } h ? new CheckCrop(l, t, w, h) : null;
+
+    /// <summary>Places a check in the upload it came with (L21 K4).</summary>
+    public void PlaceInStack(Guid stackId, int index, int? page, int? position, CheckCrop? crop)
+    {
+        EnsureCheck();
+        if (index < 1 || page is < 1 || position is < 1)
+            throw new DomainException("check.stack_place", "A check's place in its upload counts from 1.");
+        StackId = stackId;
+        StackIndex = index;
+        Page = page;
+        Position = position;
+        (CropLeft, CropTop, CropWidth, CropHeight) = crop is null
+            ? ((int?)null, (int?)null, (int?)null, (int?)null)
+            : CheckCrop.Bounded(crop.Left, crop.Top, crop.Width, crop.Height) is { } c ? (c.Left, c.Top, c.Width, c.Height) : (null, null, null, null);
+    }
+
+    /// <summary>Notes that the check's back was scanned and attached to it.</summary>
+    public void AddBack()
+    {
+        EnsureCheck();
+        HasBack = true;
+    }
+
+    /// <summary>Sets aside a page read as the back of a check with no front before it (L21 K4): dismissed, so it isn't recorded.</summary>
+    public void SetAsideAsBack(DateTimeOffset now)
+    {
+        EnsureCheck();
+        EnsureNew();
+        BackOnly = true;
+        Status = CapturedDocumentStatus.Dismissed;
+        DoneAt = now.ToUniversalTime();
+    }
+
+    /// <summary>Sets aside a check that is a copy of one scanned before (L21 K6): dismissed, with the reason first in its note.</summary>
+    public void SetAsideAsCopy(DateTimeOffset now, string note)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(note);
+        EnsureCheck();
+        EnsureNew();
+        var combined = ReadNote is null ? note : $"{note} {ReadNote}";
+        ReadNote = combined.Length > 1000 ? combined[..1000] : combined;
+        Status = CapturedDocumentStatus.Dismissed;
+        DoneAt = now.ToUniversalTime();
+    }
+
+    /// <summary>Whether the document is the same part of the same file as another: the same page and the same check on it.</summary>
+    public bool SamePartAs(CapturedDocument other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return FileHash is not null && FileHash == other.FileHash && (Page ?? 1) == (other.Page ?? 1) && (Position ?? 1) == (other.Position ?? 1);
+    }
+
+    /// <summary>
+    /// Whether a check read this way leaves its amount to be typed (L21 K6): a reading on this server (OCR, or the text of
+    /// a file) never fills in the amount to record, since handwritten amounts are often misread.
+    /// </summary>
+    public static bool AmountTypedAfter(string? readBy) => readBy is DocumentReadMethods.Ocr or DocumentReadMethods.Text;
+
+    /// <summary>Whether the amount in words was read and works out to another amount than the figures.</summary>
+    public bool CheckAmountsDisagree() =>
+        Kind == DocumentKind.CustomerCheck && AmountInFigures is { } figures && CheckAmountWords.Parse(AmountInWords) is { } words && words != figures;
+
     public static CapturedDocument Create(DocumentKind kind, string fileName, DateTimeOffset now, string? createdBy)
     {
         if (!Enum.IsDefined(kind))
@@ -212,16 +352,97 @@ public sealed class CapturedDocument
             fields.Lines.Select(l => new DocumentReviewLine(l.Description, l.Sku, l.Quantity, l.UnitPrice, l.Amount, null)).ToList()), lenient: true);
     }
 
+    /// <summary>
+    /// Records a reading of a check, replacing what was read before (and any corrections). The amount to record is the
+    /// figures when the words agree with them (<see cref="CheckAmounts.Agree"/>); when they don't it stays blank, and the
+    /// note says so.
+    /// </summary>
+    public void ReadCheck(string? readBy, string? note, CheckFields fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        EnsureNew();
+        EnsureCheck();
+        var figures = fields.AmountInFigures is { } f && f >= 0m && f < 100_000_000m ? decimal.Round(f, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
+        var words = Field(fields.AmountInWords, MaxAmountInWords, "check.words_too_long", "Amount in words", lenient: true);
+        var (amount, amountNote) = CheckAmounts.Agree(figures, words);
+        if (AmountTypedAfter(readBy))
+        {
+            // Read on this server (L21 K6): handwriting is often misread, so the amount is typed by a person, never taken from the scan.
+            amount = null;
+            amountNote = figures is { } read
+                ? $"The amount looked like {read:0.00}, but handwriting is often misread, so it isn't taken: type the amount from the check."
+                : "The amount isn't read on this computer: type the amount from the check.";
+        }
+
+        Text = null;
+        ReadBy = readBy;
+        var combined = string.Join(" ", new[] { amountNote, note }.Where(n => n is not null));
+        ReadNote = combined.Length == 0 ? null : combined.Length > 1000 ? combined[..1000] : combined;
+        AmountInFigures = figures;
+        AmountInWords = words;
+        PayerAccountLast4 = fields.AccountLast4 is { Length: 4 } last4 && last4.All(char.IsAsciiDigit) ? last4 : null;
+        PayerAccountHash = PayerAccounts.IsHash(fields.AccountHash) ? fields.AccountHash : null;
+        ApplyCheck(new CheckReview(fields.Payer, null, fields.Number, fields.Date, amount, fields.PayerAddress, words, fields.Memo, fields.BankName,
+            PayerAccounts.Routing(fields.RoutingNumber)), lenient: true);
+    }
+
+    /// <summary>Sets a check's fields as checked by a person (or matched by the service after reading).</summary>
+    /// <param name="account">A payer account typed in place of the one read: its last four digits and hash; null keeps the one read.</param>
+    public void ReviewCheck(CheckReview review, (string Last4, string Hash)? account = null)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        EnsureNew();
+        EnsureCheck();
+        if (review.Amount is < 0m)
+            throw new DomainException("check.amount_negative", "A check's amount can't be negative.");
+        if (review.RoutingNumber is { } routing && PayerAccounts.Routing(routing) is null)
+            throw new DomainException("check.routing_invalid", "A routing number has 9 digits.");
+        ApplyCheck(review, lenient: false);
+        if (account is { } a)
+        {
+            PayerAccountLast4 = a.Last4;
+            PayerAccountHash = a.Hash;
+        }
+    }
+
+    private void ApplyCheck(CheckReview review, bool lenient)
+    {
+        Apply(new DocumentReview(review.Payer, null, review.CustomerId, review.Number, review.Date, null, null, null, null, null, null, review.Amount, []), lenient);
+        PayerAddress = Field(review.PayerAddress, MaxPayerAddress, "check.address_too_long", "Payer's address", lenient);
+        AmountInWords = Field(review.AmountInWords, MaxAmountInWords, "check.words_too_long", "Amount in words", lenient);
+        Memo = Field(review.Memo, MaxMemo, "check.memo_too_long", "Memo", lenient);
+        BankName = Field(review.BankName, MaxBankName, "check.bank_too_long", "Bank", lenient);
+        RoutingNumber = PayerAccounts.Routing(review.RoutingNumber);
+    }
+
+    private void EnsureCheck()
+    {
+        if (Kind != DocumentKind.CustomerCheck)
+            throw new DomainException("document.wrong_kind", "This document isn't a check.");
+    }
+
     /// <summary>Sets the fields as checked by a person (or matched by the service after reading).</summary>
     public void Review(DocumentReview review)
     {
         EnsureNew();
+        if (Kind == DocumentKind.CustomerCheck)
+        {
+            // A check's own fields go through ReviewCheck; what a document review carries is kept to what a check has.
+            if (review.VendorId is not null || review.PurchaseOrderId is not null)
+                throw new DomainException("document.party_kind", "This document comes from a customer.");
+            ReviewCheck(new CheckReview(review.Party, review.CustomerId, review.Number, review.Date, review.Total, PayerAddress, AmountInWords, Memo, BankName, RoutingNumber));
+            return;
+        }
+
         Apply(review, lenient: false);
     }
 
-    public void Complete(string resultType, Guid resultId, DateTimeOffset now)
+    /// <param name="recordedAmount">For a check: what it was recorded for.</param>
+    public void Complete(string resultType, Guid resultId, DateTimeOffset now, decimal? recordedAmount = null)
     {
         EnsureNew();
+        if (Kind == DocumentKind.CustomerCheck)
+            RecordedAmount = recordedAmount;
         Status = CapturedDocumentStatus.Done;
         ResultType = resultType;
         ResultId = resultId;
@@ -242,6 +463,8 @@ public sealed class CapturedDocument
             throw new DomainException("document.not_dismissed", "Only a dismissed document can be put back.");
         Status = CapturedDocumentStatus.New;
         DoneAt = null;
+        // Put back by a person, a page read as a check's back is a check to fill in after all.
+        BackOnly = false;
     }
 
     /// <param name="lenient">For readings: text too long is cut and odd numbers dropped instead of refused, since nobody typed them.</param>
@@ -254,7 +477,7 @@ public sealed class CapturedDocument
             throw new DomainException("document.party_kind", "This document comes from a customer.");
         // Blank rows don't count (the form sends spares), and what a reading finds past the limit is left out rather than losing the file.
         static bool Blank(DocumentReviewLine l) => string.IsNullOrWhiteSpace(l.Description) && string.IsNullOrWhiteSpace(l.Sku) && l.Quantity is null && l.UnitPrice is null && l.Amount is null && l.ItemId is null;
-        var filled = review.Lines.Where(l => !Blank(l)).ToList();
+        var filled = DocumentKinds.HasLines(Kind) ? review.Lines.Where(l => !Blank(l)).ToList() : [];
         if (filled.Count > MaxLines && !lenient)
             throw new DomainException("document.too_many_lines", $"A document can have at most {MaxLines} lines.");
 

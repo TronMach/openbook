@@ -24,7 +24,8 @@ public sealed class ActivityReports(
     ReceivablesService receivables,
     PayablesService payables,
     Channels.ChannelOrderService channelOrders,
-    IInventoryStore inventory)
+    IInventoryStore inventory,
+    ICustomerFilter customerFilter)
 {
     /// <summary>
     /// Income from the ledger (so it ties to the profit and loss, on either basis) credited to each customer
@@ -67,6 +68,10 @@ public sealed class ActivityReports(
                 noCustomer -= line.Amount;
         }
 
+        // Someone limited to their own customers: income from everyone else's documents, and income not from sales
+        // forms, isn't theirs to see, so the total is of their customers' (L22).
+        if (customerFilter.CustomersLimited)
+            other = 0m;
         var total = byCustomer.Values.Sum() + noCustomer + other;
         var rows = byCustomer
             .Where(kv => kv.Value != 0m)
@@ -111,7 +116,7 @@ public sealed class ActivityReports(
                 else if (line.Kind == SalesLineKind.Item && line.ItemId is { } itemId)
                 {
                     var (q, a) = byItem.GetValueOrDefault(itemId);
-                    byItem[itemId] = (q + sign * line.Quantity, a + sign * line.Amount);
+                    byItem[itemId] = (q + sign * line.BaseQuantity, a + sign * line.Amount);
                 }
             }
         }
@@ -139,6 +144,20 @@ public sealed class ActivityReports(
             .Where(m => m.Date >= from && m.Date <= to && sold_.Contains(m.SourceType))
             .GroupBy(m => m.ItemId).ToDictionary(g => g.Key, g => -g.Sum(m => m.Cost));
         var items = (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Id);
+
+        // Drop-shipped lines (L17 W4) never pass through stock: their cost comes from the vendor's bill (W6).
+        var dropShip = await DropShipCosts.LoadAsync(purchases, to, ct);
+        void AddDropShip(IEnumerable<SalesLine> lines, Guid? salesOrderId, decimal sign)
+        {
+            foreach (var line in lines.Where(l => l.DropShip && l.ItemId is not null))
+                costs[line.ItemId!.Value] = costs.GetValueOrDefault(line.ItemId.Value) + sign * dropShip.Cost(line, salesOrderId, items);
+        }
+        foreach (var invoice in (await sales.ListInvoicesDatedAsync(from, to, ct)).Where(i => i.Status == DocumentStatus.Posted))
+            AddDropShip(invoice.Lines, invoice.SalesOrderId, 1m);
+        foreach (var receipt in (await sales.ListReceiptsDatedAsync(from, to, ct)).Where(r => r.Status == DocumentStatus.Posted))
+            AddDropShip(receipt.Lines, null, 1m);
+        foreach (var credit in (await sales.ListCreditMemosDatedAsync(from, to, ct)).Where(c => c.Status == DocumentStatus.Posted))
+            AddDropShip(credit.Lines, null, -1m);
         var rows = byItem.Keys.Union(costs.Keys)
             .Select(id => (Item: items[id], Sold: byItem.GetValueOrDefault(id), Cost: costs.GetValueOrDefault(id)))
             .Where(x => x.Sold.Amount != 0m || x.Sold.Quantity != 0m || x.Cost != 0m)
@@ -162,7 +181,7 @@ public sealed class ActivityReports(
             [new("Product or service"), new("Quantity", ColumnFormat.Number), new("Sales", ColumnFormat.Money), new("Cost", ColumnFormat.Money), new("Profit", ColumnFormat.Money), new("Margin", ColumnFormat.Percent)],
             rows,
             ReportBasis.Accrual,
-            "Sales from invoices, sales receipts and channel orders, less credit memos and returns, before discounts given on the whole document. Cost is what stock left for them. A bundle's cost shows on its components; a service has none.");
+            "Sales from invoices, sales receipts and channel orders, less credit memos and returns, before discounts given on the whole document. Cost is what stock left for them; a drop-shipped line costs what the vendor billed for it on the order's purchase orders, so the sale and its cost are paired even when the bill falls in another period. A bundle's cost shows on its components; a service has none.");
     }
 
     /// <summary>Sales by item category (the items' own figures, as on sales by product or service, added up per category).</summary>

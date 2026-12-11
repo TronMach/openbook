@@ -13,24 +13,56 @@ using OpenBook.Domain.Sales;
 
 namespace OpenBook.Api;
 
+/// <param name="Approval">Whether its prices wait for approval (L22 S6): only NotRequired and Approved can be sent, printed or invoiced.</param>
+/// <param name="ApprovalReason">The lines past the limit, one per line.</param>
 public sealed record EstimateResponse(
     Guid Id, string Number, Guid CustomerId, DateOnly Date, DateOnly? ExpirationDate, string? Memo, decimal Total,
     EstimateStatus Status, Guid? InvoiceId, DateTimeOffset? LastEmailedAt, IReadOnlyList<SalesLineResponse> Lines,
-    Guid? TaxCodeId = null, string? TaxExemption = null, decimal Subtotal = 0m, decimal TaxTotal = 0m)
+    Guid? TaxCodeId = null, string? TaxExemption = null, decimal Subtotal = 0m, decimal TaxTotal = 0m,
+    PriceApproval Approval = PriceApproval.NotRequired, string? ApprovalReason = null, string? ApprovalAskedBy = null, string? ApprovalDecidedBy = null, string? ApprovalNote = null)
 {
     public static EstimateResponse From(Estimate e) => new(
         e.Id, e.Number, e.CustomerId, e.Date, e.ExpirationDate, e.Memo, e.Total, e.Status, e.InvoiceId, e.LastEmailedAt,
-        e.Lines.Select(SalesLineResponse.From).ToList(), e.TaxCodeId, e.TaxExemption, e.Subtotal, e.TaxTotal);
+        e.Lines.Select(SalesLineResponse.From).ToList(), e.TaxCodeId, e.TaxExemption, e.Subtotal, e.TaxTotal,
+        e.Approval, e.ApprovalReason, e.ApprovalAskedBy, e.ApprovalDecidedBy, e.ApprovalNote);
 }
+
+/// <summary>A quote or sales order waiting for approval of its prices, or sent back (L22 S6).</summary>
+/// <param name="Kind">"estimate" or "sales_order".</param>
+public sealed record PriceApprovalResponse(string Kind, Guid Id, string Number, Guid CustomerId, DateOnly Date, decimal Total, PriceApproval Approval,
+    string? Reason, string? AskedBy, string? DecidedBy, string? Note)
+{
+    public static PriceApprovalResponse From(PriceApprovalItem i) => new(i.Kind, i.Id, i.Number, i.CustomerId, i.Date, i.Total, i.Approval, i.Reason, i.AskedBy, i.DecidedBy, i.Note);
+}
+
+/// <param name="Note">Optional when approving; required when sending back.</param>
+/// <param name="Version">The record's version (its ETag's number) the decision was made on: refused (<c>approval.changed</c>) if it changed since.</param>
+public sealed record PriceDecisionRequest(string? Note = null, int? Version = null);
 
 public sealed record CreditMemoResponse(
     Guid Id, string Number, Guid CustomerId, DateOnly Date, string? Memo, decimal Total, decimal AmountApplied, decimal AmountRefunded,
     decimal Balance, DocumentStatus Status, Guid JournalEntryId, IReadOnlyList<SalesLineResponse> Lines,
-    Guid? TaxCodeId = null, string? TaxExemption = null, decimal Subtotal = 0m, decimal TaxTotal = 0m, Guid? SalesRepId = null)
+    Guid? TaxCodeId = null, string? TaxExemption = null, decimal Subtotal = 0m, decimal TaxTotal = 0m, Guid? SalesRepId = null, Guid? ReturnAuthorizationId = null)
 {
     public static CreditMemoResponse From(CreditMemo c) => new(
         c.Id, c.Number, c.CustomerId, c.Date, c.Memo, c.Total, c.AmountApplied, c.AmountRefunded, c.Balance, c.Status, c.JournalEntryId,
-        c.Lines.Select(SalesLineResponse.From).ToList(), c.TaxCodeId, c.TaxExemption, c.Subtotal, c.TaxTotal, c.SalesRepId);
+        c.Lines.Select(SalesLineResponse.From).ToList(), c.TaxCodeId, c.TaxExemption, c.Subtotal, c.TaxTotal, c.SalesRepId, c.ReturnAuthorizationId);
+}
+
+/// <summary>A customer's return authorization (L17 W5).</summary>
+public sealed record ReturnAuthorizationResponse(
+    Guid Id, string Number, Guid CustomerId, DateOnly Date, Guid? InvoiceId, string? CustomerReference, string Reason, string? Memo,
+    decimal RestockingFeePercent, decimal Total, ReturnStatus Status, Guid? TaxCodeId, Guid? WarehouseId, IReadOnlyList<SalesLineResponse> Lines)
+{
+    public static ReturnAuthorizationResponse From(ReturnAuthorization r) => new(
+        r.Id, r.Number, r.CustomerId, r.Date, r.InvoiceId, r.CustomerReference, r.Reason, r.Memo, r.RestockingFeePercent, r.Total, r.Status,
+        r.TaxCodeId, r.WarehouseId, r.Lines.Select(SalesLineResponse.From).ToList());
+}
+
+public sealed record ReturnProgressResponse(IReadOnlyList<Guid> CreditMemoIds, IReadOnlyDictionary<int, decimal> Returned, IReadOnlyDictionary<int, decimal> Remaining)
+{
+    public static ReturnProgressResponse From(ReturnProgress p) =>
+        new(p.CreditMemos.Where(c => c.Status == DocumentStatus.Posted).Select(c => c.Id).ToList(), p.Returned, p.Remaining);
 }
 
 public sealed record CommissionRunLineResponse(CommissionSource Source, Guid DocumentId, CommissionEvent Kind, Guid SettlementId, DateOnly Date, string Document,
@@ -82,13 +114,15 @@ public sealed record ChargeLateFeesRequest(DateOnly? Date, IReadOnlyList<Guid>? 
 /// <param name="InvoiceIds">Null for every one due today.</param>
 public sealed record SendRemindersRequest(IReadOnlyList<Guid>? InvoiceIds);
 
+/// <param name="Approval">Whether its prices wait for approval (L22 S6): only NotRequired and Approved can be invoiced.</param>
 public sealed record SalesOrderResponse(
     Guid Id, string Number, Guid CustomerId, DateOnly Date, DateOnly? ExpectedDate, string? CustomerReference, string? Memo, decimal Total,
-    SalesOrderStatus Status, Guid? TaxCodeId, IReadOnlyList<SalesLineResponse> Lines)
+    SalesOrderStatus Status, Guid? TaxCodeId, IReadOnlyList<SalesLineResponse> Lines,
+    PriceApproval Approval = PriceApproval.NotRequired, string? ApprovalReason = null, string? ApprovalAskedBy = null, string? ApprovalDecidedBy = null, string? ApprovalNote = null)
 {
     public static SalesOrderResponse From(SalesOrder o) => new(
         o.Id, o.Number, o.CustomerId, o.Date, o.ExpectedDate, o.CustomerReference, o.Memo, o.Total, o.Status, o.TaxCodeId,
-        o.Lines.Select(SalesLineResponse.From).ToList());
+        o.Lines.Select(SalesLineResponse.From).ToList(), o.Approval, o.ApprovalReason, o.ApprovalAskedBy, o.ApprovalDecidedBy, o.ApprovalNote);
 }
 
 public sealed record InvoicingProgressResponse(IReadOnlyList<Guid> InvoiceIds, decimal InvoicedSubtotal, IReadOnlyDictionary<int, decimal> Invoiced, IReadOnlyDictionary<int, decimal> Remaining)
@@ -229,6 +263,17 @@ internal static class ReceivablesApi
             EstimateResponse.From(await s.UpdateAsync(id, r, ct)));
         sales.MapPut("/estimates/{id:guid}/status", async (Guid id, SetEstimateStatusRequest r, EstimateService s, CancellationToken ct) =>
             EstimateResponse.From(await s.SetStatusAsync(id, r.Status, ct)));
+        // Approving discounts past someone's limit (L22 S6): accountant level in sales (AccessRules).
+        sales.MapGet("/approvals", async (PriceApprovalService s, CancellationToken ct) => (await s.ListAsync(ct)).Select(PriceApprovalResponse.From));
+        sales.MapPost("/approvals/estimates/{id:guid}/approve", async (Guid id, PriceDecisionRequest r, PriceApprovalService s, CancellationToken ct) =>
+            EstimateResponse.From(await s.ApproveEstimateAsync(id, r.Note, r.Version, ct)));
+        sales.MapPost("/approvals/estimates/{id:guid}/send-back", async (Guid id, PriceDecisionRequest r, PriceApprovalService s, CancellationToken ct) =>
+            EstimateResponse.From(await s.SendBackEstimateAsync(id, r.Note, r.Version, ct)));
+        sales.MapPost("/approvals/orders/{id:guid}/approve", async (Guid id, PriceDecisionRequest r, PriceApprovalService s, CancellationToken ct) =>
+            SalesOrderResponse.From(await s.ApproveSalesOrderAsync(id, r.Note, r.Version, ct)));
+        sales.MapPost("/approvals/orders/{id:guid}/send-back", async (Guid id, PriceDecisionRequest r, PriceApprovalService s, CancellationToken ct) =>
+            SalesOrderResponse.From(await s.SendBackSalesOrderAsync(id, r.Note, r.Version, ct)));
+
         sales.MapPost("/estimates/{id:guid}/invoice", async (Guid id, ConvertEstimateRequest r, EstimateService s, CancellationToken ct) =>
         {
             var invoice = await s.ConvertToInvoiceAsync(id, r.Date ?? Today(), ct);
@@ -287,6 +332,8 @@ internal static class ReceivablesApi
         sales.MapPut("/orders/{id:guid}", async (Guid id, SaveSalesOrderCommand r, SalesOrderService s, CancellationToken ct) =>
             SalesOrderResponse.From(await s.UpdateAsync(id, r, ct)));
         sales.MapPost("/orders/{id:guid}/cancel", async (Guid id, SalesOrderService s, CancellationToken ct) => SalesOrderResponse.From(await s.CancelAsync(id, ct)));
+        sales.MapGet("/orders/shipping", async (OpenBook.Application.Inventory.StockReservations s, CancellationToken ct) =>
+            (await s.ShippingAsync(ct)).Select(OrderShippingResponse.From));
         sales.MapGet("/orders/{id:guid}/progress", async (Guid id, SalesOrderService s, CancellationToken ct) =>
             InvoicingProgressResponse.From(await s.ProgressAsync(id, ct)));
         sales.MapPost("/orders/{id:guid}/invoice", async (Guid id, InvoiceFromSourceCommand r, SalesOrderService s, CancellationToken ct) =>
@@ -300,6 +347,26 @@ internal static class ReceivablesApi
         {
             var invoice = await s.ProgressInvoiceAsync(id, r, ct);
             return Results.Created($"/api/sales/invoices/{invoice.Id}", InvoiceResponse.From(invoice));
+        });
+
+        sales.MapGet("/returns", async (Guid? customerId, ReturnService s, CancellationToken ct) =>
+            (await s.ListAsync(customerId, ct)).Select(ReturnAuthorizationResponse.From));
+        sales.MapGet("/returns/{id:guid}", async (Guid id, ReturnService s, CancellationToken ct) =>
+            await s.GetAsync(id, ct) is { } r ? Results.Ok(ReturnAuthorizationResponse.From(r)) : Results.NotFound());
+        sales.MapPost("/returns", async (SaveReturnCommand r, ReturnService s, CancellationToken ct) =>
+        {
+            var made = await s.CreateAsync(r, ct);
+            return Results.Created($"/api/sales/returns/{made.Id}", ReturnAuthorizationResponse.From(made));
+        });
+        sales.MapPut("/returns/{id:guid}", async (Guid id, SaveReturnCommand r, ReturnService s, CancellationToken ct) =>
+            ReturnAuthorizationResponse.From(await s.UpdateAsync(id, r, ct)));
+        sales.MapPost("/returns/{id:guid}/close", async (Guid id, ReturnService s, CancellationToken ct) => ReturnAuthorizationResponse.From(await s.CloseAsync(id, ct)));
+        sales.MapGet("/returns/{id:guid}/progress", async (Guid id, ReturnService s, CancellationToken ct) =>
+            ReturnProgressResponse.From(await s.ProgressAsync(id, ct)));
+        sales.MapPost("/returns/{id:guid}/receive", async (Guid id, ReceiveReturnCommand r, ReturnService s, CancellationToken ct) =>
+        {
+            var credit = await s.ReceiveAsync(id, r, ct);
+            return Results.Created($"/api/sales/credit-memos/{credit.Id}", CreditMemoResponse.From(credit));
         });
 
         sales.MapGet("/retainers", async (Guid? customerId, RetainerService s, CancellationToken ct) =>
@@ -432,8 +499,8 @@ internal static class ReceivablesApi
 
         sales.MapGet("/deposits/undeposited", async (DepositService s, CancellationToken ct) => await s.UndepositedAsync(ct));
         sales.MapGet("/deposits", async (DepositService s, CancellationToken ct) => (await s.ListAsync(ct)).Select(DepositResponse.From));
-        sales.MapGet("/deposits/{id:guid}/slip", async (Guid id, OpenBook.Application.Reporting.ListReports r, OpenBook.Application.Reporting.IReportExporter exporter, CancellationToken ct) =>
-            Results.File(exporter.ToPdf(await r.DepositSlipAsync(id, ct)), "application/pdf", "Deposit slip.pdf"));
+        sales.MapGet("/deposits/{id:guid}/slip", async (Guid id, DepositSlips slips, CancellationToken ct) =>
+            Results.File((await slips.RenderAsync(id, ct)).Pdf, "application/pdf", "Deposit slip.pdf"));
         sales.MapGet("/deposits/{id:guid}", async (Guid id, DepositService s, CancellationToken ct) =>
             await s.GetAsync(id, ct) is { } d ? Results.Ok(DepositResponse.From(d)) : Results.NotFound());
         sales.MapPost("/deposits", async (MakeDepositRequest r, DepositService s, CancellationToken ct) =>

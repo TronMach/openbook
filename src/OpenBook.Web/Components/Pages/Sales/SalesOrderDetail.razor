@@ -1,7 +1,12 @@
 @page "/sales/orders/{Id:guid}"
 @inject SalesOrderService Orders
+@inject OpenBook.Application.IRecordVersions Versions
 @inject CustomerService CustomerService
 @inject CompanySettingsService Settings
+@inject OpenBook.Application.Inventory.StockReservations Reservations
+@inject ItemService ItemService
+@inject OpenBook.Application.Purchases.DropShipService DropShip
+@inject VendorService VendorService
 
 <PageTitle>Sales order @(_order?.Number) · OpenBook</PageTitle>
 
@@ -15,9 +20,17 @@
     <div class="toolbar">
         <h1>Sales order @_order.Number</h1>
         <span class="badge @(_order.Status == SalesOrderStatus.Closed ? "ok" : null)">@_order.Status</span>
+        @if (!_order.CanGoOut)
+        {
+            <span class="badge warn">@(_order.Approval == PriceApproval.SentBack ? L["Sent back"] : L["Waiting for approval"])</span>
+        }
         <ActionLink Class="button secondary" Href="/sales/orders">Back to sales orders</ActionLink>
         <ActionLink Class="button secondary" Href="@($"/sales/orders/new?copy={_order.Id}")">Copy</ActionLink>
         <ActionLink Class="button secondary" Href="@($"/audit?entityId={_order.Id}")">History</ActionLink>
+        @if (_order.Status == SalesOrderStatus.Open)
+        {
+            <a class="button secondary" href="@($"/sales/orders/pick?order={_order.Id}")">@L["Pick list"]</a>
+        }
         @if (_order.Status == SalesOrderStatus.Open && !_progress.Started)
         {
             <ActionLink Class="button secondary" Href="@($"/sales/orders/{_order.Id}/edit")">Edit</ActionLink>
@@ -28,6 +41,11 @@
     {
         <div class="alert error no-print" role="alert">@Error</div>
     }
+    @if (Done is "approved" or "sent-back")
+    {
+        <div class="alert success no-print" role="status">@(Done == "approved" ? L["Prices approved: it can be invoiced now."] : L["Sent back with your note."])</div>
+    }
+    <PriceApprovalPanel Item="PriceApprovalItem.Of(_order)" Kind="orders" Back="@($"/sales/orders/{_order.Id}")" Version="_version" />
 
     <SalesDocument DocumentId="_order.Id" Company="_company" Customer="_customer" CustomerLabel="Ordered by" Facts="Facts" Lines="_order.Lines" Totals="Totals" Memo="@_order.Memo" />
 
@@ -52,13 +70,93 @@
 
     @if (_order.Status == SalesOrderStatus.Open)
     {
-        <PartialInvoiceForm Lines="_order.Lines" Progress="_progress" Action="@($"/sales/orders/{_order.Id}/invoice")" AllowPercent="true" Title="Invoice this order" Password="Password" />
+        <StockWarning Hold="_hold" Items="_items" Wanted="StillToDeliver" Title="@L["Not enough free stock for the rest of this order:"].Value" />
+
+        @if (_order.CanGoOut)
+        {
+            <PartialInvoiceForm Lines="_order.Lines" Progress="_progress" Action="@($"/sales/orders/{_order.Id}/invoice")" AllowPercent="true" Title="@L["Ship and invoice"].Value" Password="Password"
+                                Shipping="_shipping" Hint="@L["Each shipment is an invoice: its stock leaves with it, and what's left stays on the order. Priced as on the order; an amount discount goes on the first invoice, percent discounts and notes on each one, and tax is worked out on each invoice. Print the invoice with a packing slip design to go in the box."].Value" />
+        }
+
+        @if (_dropShip is { ToOrder.Count: > 0 } needs)
+        {
+            <section class="card no-print" id="drop-ship">
+                <h2>@L["Drop ship"]</h2>
+                <p class="muted">@L["These lines are shipped by the vendor straight to the customer. Order them on purchase orders that ship to the customer's shipping address; their bills post to cost of goods sold, and no stock passes through your warehouse."]</p>
+                <div class="table-wrap">
+                    <table class="data">
+                        <thead><tr><th>@L["Item"]</th><th class="num">@L["To order"]</th><th>@L["Preferred vendor"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var need in needs.ToOrder)
+                            {
+                                <tr>
+                                    <td><a href="/items/@need.Item.Id">@need.Item.Name</a></td>
+                                    <td class="num">@Labels.Quantity(need.Quantity)</td>
+                                    <td>@(need.VendorId is { } v && _vendorNames.TryGetValue(v, out var vendorName) ? vendorName : L["None"])</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <PostForm Action="@($"/purchases/orders/drop-ship/{_order.Id}")" data-enhance="false">
+                    <AntiforgeryToken />
+                    <div class="row">
+                        <div class="field">
+                            <label for="drop-ship-date">@L["Order date"]</label>
+                            <input id="drop-ship-date" type="date" name="date" value="@CompanyTime.Today.ToString("yyyy-MM-dd")" required />
+                        </div>
+                        @if (needs.ToOrder.Any(n => n.VendorId is null))
+                        {
+                            <div class="field">
+                                <label for="drop-ship-vendor">@L["Vendor for items without a preferred vendor"]</label>
+                                <select id="drop-ship-vendor" name="vendorId" data-search required>
+                                    <option value="">@L["Choose a vendor…"]</option>
+                                    @foreach (var (id, name) in _vendorNames.OrderBy(v => v.Value, StringComparer.CurrentCultureIgnoreCase))
+                                    {
+                                        <option value="@id">@name</option>
+                                    }
+                                </select>
+                            </div>
+                        }
+                    </div>
+                    <div class="actions">
+                        <button type="submit">@L["Make purchase orders"]</button>
+                    </div>
+                </PostForm>
+            </section>
+        }
 
         <PostForm Action="@($"/sales/orders/{_order.Id}/cancel")" data-enhance="false" class="no-print actions">
             <AntiforgeryToken />
             <button type="submit" class="secondary">Cancel the rest of the order</button>
             <span class="muted">What's invoiced stays; nothing more can be invoiced from it.</span>
         </PostForm>
+    }
+
+    @if (_dropShip is { Orders.Count: > 0 } made)
+    {
+        <h2 id="@(made.ToOrder.Count == 0 ? "drop-ship" : null)">@L["Drop-ship purchase orders"]</h2>
+        @if (DropShipped > 0)
+        {
+            <div class="alert success no-print" role="status">@L["Purchase orders made: {0}.", DropShipped]</div>
+        }
+        <div class="table-wrap">
+            <table class="data">
+                <thead><tr><th>@L["Purchase order"]</th><th>@L["Vendor"]</th><th>@L["Date"]</th><th>@L["Status"]</th><th class="num">@L["Total"]</th></tr></thead>
+                <tbody>
+                    @foreach (var po in made.Orders)
+                    {
+                        <tr class="@(po.Status == OpenBook.Domain.Purchases.PurchaseOrderStatus.Cancelled ? "inactive" : null)">
+                            <td><a href="/purchases/orders/@po.Id">@po.Number</a></td>
+                            <td>@(_vendorNames.GetValueOrDefault(po.VendorId) ?? "")</td>
+                            <td>@Labels.Date(po.Date)</td>
+                            <td>@po.Status</td>
+                            <td class="num">@Labels.Amount(po.Total)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     }
 
     <Attachments EntityType="sales_order" EntityId="_order.Id" />
@@ -70,13 +168,30 @@
 
 @code {
     private SalesOrder? _order;
+    private int? _version;
     private Customer? _customer;
     private OpenBook.Domain.Companies.Company? _company;
     private InvoicingProgress? _progress;
+    private OpenBook.Application.Inventory.StockHold? _hold;
+    private IReadOnlyList<Item> _items = [];
+
+    // What stock lets it ship now, oldest orders served first; null once nothing is left to deliver.
+    private OpenBook.Application.Inventory.OrderShipping? _shipping;
+
+    // What each item line still has to deliver; the order's own held stock is its to take.
+    private IEnumerable<(Guid ItemId, decimal Quantity)> StillToDeliver =>
+        _order!.Lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && !l.DropShip && _progress!.Remaining.GetValueOrDefault(l.LineNumber) > 0m)
+            .Select(l => (l.ItemId!.Value, _progress!.Remaining[l.LineNumber] * l.UnitFactor));
 
     [Parameter] public Guid Id { get; set; }
     [SupplyParameterFromQuery] private string? Error { get; set; }
+    [SupplyParameterFromQuery] private string? Done { get; set; }
     [SupplyParameterFromQuery] private bool Password { get; set; }
+    [SupplyParameterFromQuery] private int DropShipped { get; set; }
+
+    // L17 W4: the order's drop-ship lines still to buy and the purchase orders made for them; null without drop-ship lines.
+    private OpenBook.Application.Purchases.DropShipStatus? _dropShip;
+    private Dictionary<Guid, string> _vendorNames = [];
 
     private List<(string, decimal)> Totals =>
         [.. FormService.TaxTotals(_order!.Lines, _order.TaxCodeId, _order.TaxExemption).Select(t => (t.Label, t.Amount)), ("Total", _order.Total)];
@@ -96,11 +211,22 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _version = await Versions.GetAsync<SalesOrder>(Id);
         _order = await Orders.GetAsync(Id);
         if (_order is null)
             return;
         _customer = await CustomerService.GetAsync(_order.CustomerId);
         _company = await Settings.GetAsync();
         _progress = await Orders.ProgressAsync(Id);
+        if (_order.Status == SalesOrderStatus.Open)
+            _shipping = (await Reservations.ShippingAsync()).FirstOrDefault(o => o.Order.Id == _order.Id);
+        if (_order.Lines.Any(l => l.DropShip))
+        {
+            _dropShip = await DropShip.StatusAsync(_order.Id);
+            _vendorNames = (await VendorService.ListRecordsAsync(includeInactive: true))
+                .Where(v => v.IsActive || _dropShip.Orders.Any(o => o.VendorId == v.Id)).ToDictionary(v => v.Id, v => v.DisplayName);
+        }
+        if (_order.Status == SalesOrderStatus.Open && (_hold = await Reservations.HoldAsync(_order.WarehouseId, _order.Id)) is not null)
+            _items = await ItemService.ListAsync(includeInactive: true);
     }
 }

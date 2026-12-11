@@ -110,11 +110,30 @@ public sealed class ChartTemplates(ChartImportService import, ICompanyStore comp
     };
 
     /// <summary>Adds the trucking accounts the chart doesn't have by name; a number already used is left off.</summary>
-    public async Task<ChartImportResult> AddTruckingAsync(CancellationToken ct = default)
+    public Task<ChartImportResult> AddTruckingAsync(CancellationToken ct = default) => AddAsync(TruckingKey, TruckingTaxLines, ct);
+
+    /// <summary>The accounts a wholesale distributor uses (stock, freight both ways, shipping charged, returns), added to whichever chart it has.</summary>
+    public const string WholesaleKey = "wholesale";
+
+    // Schedule C's lines on the other returns, for the wholesale accounts.
+    private static readonly Dictionary<string, (string P, string S, string K)> WholesaleTaxLines = new(StringComparer.Ordinal)
+    {
+        ["c.1"] = ("p.1a", "s.1a", "k.1a"),
+        ["c.2"] = ("p.1b", "s.1b", "k.1b"),
+        ["c.4"] = ("p.2", "s.2", "k.2"),
+        ["c.27a"] = ("p.21", "s.20", "k.26"),
+    };
+
+    /// <summary>Adds the wholesale accounts the chart doesn't have by name; a number already used is left off.</summary>
+    public Task<ChartImportResult> AddWholesaleAsync(CancellationToken ct = default) => AddAsync(WholesaleKey, WholesaleTaxLines, ct);
+
+    // An edition's accounts (written with Schedule C lines) added to the chart: lines moved to the company's own form
+    // (none where there's no equivalent), numbers already used left off, accounts already there by name skipped.
+    private async Task<ChartImportResult> AddAsync(string key, Dictionary<string, (string P, string S, string K)> taxLines, CancellationToken ct)
     {
         var form = TaxLines.FormFor((await companies.GetRequiredCompanyAsync(ct)).BusinessType);
         var used = (await accounts.GetChartAsync(ct)).All.Select(a => a.Number).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var lines = Read(TruckingKey).ReplaceLineEndings("\n").TrimEnd('\n').Split('\n').Select((line, i) =>
+        var lines = Read(key).ReplaceLineEndings("\n").TrimEnd('\n').Split('\n').Select((line, i) =>
         {
             if (i == 0)
                 return line;
@@ -123,7 +142,7 @@ public sealed class ChartTemplates(ChartImportService import, ICompanyStore comp
             var tax = line[(last + 1)..];
             if (form != TaxForm.ScheduleC && tax.Length > 0)
             {
-                tax = !TruckingTaxLines.TryGetValue(tax, out var other) ? "" : form switch
+                tax = !taxLines.TryGetValue(tax, out var other) ? "" : form switch
                 {
                     TaxForm.Form1065 => other.P,
                     TaxForm.Form1120S => other.S,

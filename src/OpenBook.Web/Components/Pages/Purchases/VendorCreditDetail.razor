@@ -1,6 +1,7 @@
 @page "/purchases/vendor-credits/{Id:guid}"
 @using System.ComponentModel.DataAnnotations
 @inject VendorCreditService Credits
+@inject VendorReturnService VendorReturns
 @inject BillService Bills
 @inject VendorService VendorService
 @inject AccountService AccountService
@@ -56,6 +57,7 @@
             @if (_credit.AmountApplied > 0m) { <dt>Applied to bills</dt><dd>@Labels.Amount(_credit.AmountApplied)</dd> }
             @if (_credit.AmountRefunded > 0m) { <dt>Refunded to you</dt><dd>@Labels.Amount(_credit.AmountRefunded)</dd> }
             @if (_credit.Memo is not null) { <dt>Memo</dt><dd>@_credit.Memo</dd> }
+            @if (_credit.VendorReturnId is { } returnId) { <dt>@L["Vendor return"]</dt><dd><a href="/purchases/returns/@returnId">@_returnNumber</a></dd> }
             <dt>Journal entry</dt><dd><a href="/journal/@_credit.JournalEntryId">View</a></dd>
         </dl>
     </div>
@@ -223,6 +225,8 @@
     [SupplyParameterFromForm(FormName = "refund")]
     private RefundModel RefundInput { get; set; } = default!;
 
+    private string? _returnNumber;
+
     protected override async Task OnInitializedAsync()
     {
         VoidInput ??= new();
@@ -231,6 +235,7 @@
         if (_credit is null)
             return;
         _vendor = await VendorService.GetAsync(_credit.VendorId);
+        _returnNumber = _credit.VendorReturnId is { } returnId ? (await VendorReturns.GetAsync(returnId))?.Number : null;
         _chart = await AccountService.GetChartAsync();
         _depositAccounts = _chart.Ordered(includeInactive: false).Select(x => x.Account)
             .Where(a => a.Type is AccountType.Bank or AccountType.CreditCard or AccountType.OtherCurrentAsset).ToList();
