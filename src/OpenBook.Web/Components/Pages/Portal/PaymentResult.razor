@@ -15,6 +15,11 @@
         <h1>Payment cancelled</h1>
         <p>Nothing was charged. You can pay from the link again whenever you're ready.</p>
     }
+    else if (Navigation.Uri.Contains("/pay/unavailable", StringComparison.Ordinal) && Voided == true)
+    {
+        <h1>Nothing to pay</h1>
+        <p>This invoice was cancelled, so there's nothing to pay. If you have a question about it, please get in touch with us.</p>
+    }
     else if (Navigation.Uri.Contains("/pay/unavailable", StringComparison.Ordinal))
     {
         <h1>@(Paid == true ? "Already paid" : "Can't pay online just now")</h1>
@@ -37,6 +42,7 @@
     private bool _outdated;
 
     [SupplyParameterFromQuery] private bool? Paid { get; set; }
+    [SupplyParameterFromQuery] private bool? Voided { get; set; }
 
     [SupplyParameterFromQuery] private Guid? Invoice { get; set; }
 

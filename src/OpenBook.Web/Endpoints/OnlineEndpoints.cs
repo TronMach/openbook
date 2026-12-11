@@ -70,7 +70,9 @@ public static class OnlineEndpoints
             }
             catch (DomainException ex)
             {
-                return Results.Redirect($"/pay/unavailable?paid={(ex.Code == "online.nothing_to_pay" ? "true" : "false")}");
+                return Results.Redirect(ex.Code == "online.voided"
+                    ? "/pay/unavailable?voided=true"
+                    : $"/pay/unavailable?paid={(ex.Code == "online.nothing_to_pay" ? "true" : "false")}");
             }
         }).AllowAnonymous();
 

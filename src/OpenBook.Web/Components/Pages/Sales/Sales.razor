@@ -74,7 +74,14 @@
         case "estimates":
             @if (_estimates.Count == 0)
             {
-                <div class="card"><p>No estimates yet. <ActionLink Href="/sales/estimates/new">Create one</ActionLink>.</p></div>
+                @if (_q is not null)
+                {
+                    <div class="card"><p>@L["Nothing matches \"{0}\".", _q] <a href="@ClearSearch()">@L["Clear the search"]</a></p></div>
+                }
+                else
+                {
+                    <div class="card"><p>No estimates yet. <ActionLink Href="/sales/estimates/new">Create one</ActionLink>.</p></div>
+                }
             }
             else
             {
@@ -189,7 +196,14 @@
             var shown = Show == "all-invoices" ? _invoices : _openPage.Rows;
             @if (shown.Count == 0)
             {
-                <div class="card"><p>@(Show == "all-invoices" ? "No invoices yet." : "Nothing unpaid.") <ActionLink Href="/sales/invoices/new">Create an invoice</ActionLink>.</p></div>
+                @if (_q is not null)
+                {
+                    <div class="card"><p>@L["Nothing matches \"{0}\".", _q] <a href="@ClearSearch()">@L["Clear the search"]</a></p></div>
+                }
+                else
+                {
+                    <div class="card"><p>@(Show == "all-invoices" ? "No invoices yet." : "Nothing unpaid.") <ActionLink Href="/sales/invoices/new">Create an invoice</ActionLink>.</p></div>
+                }
             }
             else
             {
@@ -258,6 +272,9 @@
     private string? Query { get; set; }
 
     private string? _q;
+
+    /// <summary>The same tab without the search: an empty search result isn't an empty list.</summary>
+    private string ClearSearch() => string.IsNullOrEmpty(Show) ? "/sales" : $"/sales?show={Uri.EscapeDataString(Show)}";
     private IReadOnlyList<OpenBook.Domain.Drafts.DocumentDraft> _unfinished = [];
     private bool _seesAllDrafts;
     private int _pageNumber = 1;

@@ -329,6 +329,9 @@ public sealed partial class OnlinePaymentService(
         var link = await store.GetPaymentLinkAsync(linkId, ct) ?? throw new EntityNotFoundException("payment_link", linkId);
         if (link.Status == PaymentLinkStatus.Paid)
             throw new DomainException("online.nothing_to_pay", "This has been paid. Thank you.");
+        // A voided invoice isn't "paid": the customer is told it was cancelled, not thanked.
+        if (await store.GetInvoiceAsync(link.InvoiceId, ct) is { Status: DocumentStatus.Voided } invoice)
+            throw new DomainException("online.voided", $"Invoice {invoice.Number} was cancelled, so there's nothing to pay.");
         return (await LinkForInvoiceAsync(link.InvoiceId, ct)).Url;
     }
 

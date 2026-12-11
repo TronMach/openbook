@@ -132,6 +132,21 @@ public sealed partial class ListPagingTests : IAsyncLifetime
         Assert.Contains("101–150 of 150", center, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_search_that_finds_nothing_on_sales_or_purchases_says_so()
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SetUp(browser);
+
+        // Not "No estimates yet": the list may be full, only the search found nothing.
+        var estimates = await Read(browser, "/sales?show=estimates&q=zzz");
+        Assert.Contains("Nothing matches \"zzz\".", estimates, StringComparison.Ordinal);
+        Assert.Contains("href=\"/sales?show=estimates\"", estimates, StringComparison.Ordinal);
+        Assert.DoesNotContain("No estimates yet", estimates, StringComparison.Ordinal);
+        Assert.Contains("No estimates yet", await Read(browser, "/sales?show=estimates"), StringComparison.Ordinal);
+        Assert.Contains("Nothing matches \"zzz\".", await Read(browser, "/purchases?show=all-bills&q=zzz"), StringComparison.Ordinal);
+    }
+
     // Blazor writes "–" as an entity: pages are read decoded.
     private static async Task<string> Read(HttpClient browser, string path) => WebUtility.HtmlDecode(await browser.GetStringAsync(path));
 

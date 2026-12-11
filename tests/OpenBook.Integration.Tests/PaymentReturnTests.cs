@@ -67,6 +67,9 @@ public sealed class PaymentReturnTests : IAsyncLifetime
         var invoice = await Invoice(Mar1, 2m);
         var payment = await Pay(invoice, Mar5, _checking.Id);
 
+        // The fee goes to an expense, never to the bank or income (or A/R, behind no document).
+        Assert.Equal("payment.fee_account", await Refused(() => In<PaymentService, CustomerPayment>(s => s.ReturnAsync(payment.Id, Mar10, 15m, _income.Id, "Insufficient funds"))));
+        Assert.Equal("payment.fee_account", await Refused(() => In<PaymentService, CustomerPayment>(s => s.ReturnAsync(payment.Id, Mar10, 15m, _checking.Id, "Insufficient funds"))));
         var returned = await In<PaymentService, CustomerPayment>(s => s.ReturnAsync(payment.Id, Mar10, 15m, null, "Insufficient funds"));
 
         Assert.Equal(Mar10, returned.ReturnedOn);

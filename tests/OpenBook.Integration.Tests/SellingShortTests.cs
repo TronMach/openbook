@@ -106,6 +106,8 @@ public sealed class SellingShortTests : IAsyncLifetime
         var past = await Run(async sp => (await sp.GetRequiredService<InventoryService>().StockAsync(asOf)).Single(s => s.Item.Id == _widget.Id));
         var places = await Run(async sp => (await sp.GetRequiredService<InventoryService>().StockByPlaceAsync(_widget.Id, asOf)).Sum(s => s.Quantity));
         Assert.Equal((-3m, -9m, -3m), (past.Quantity, past.Value, places));
+        var detail = await Run(sp => sp.GetRequiredService<InventoryReports>().ValuationAsync(asOf, detail: true));
+        Assert.Contains(detail.Rows, r => r.Cells[0]?.Value as string == "Sold before it was received" && r.Cells[1]?.Value is -3m);
 
         // Taken back, the units are free again.
         await Run(sp => sp.GetRequiredService<InvoiceService>().VoidAsync(late.Id, "Entered twice"));

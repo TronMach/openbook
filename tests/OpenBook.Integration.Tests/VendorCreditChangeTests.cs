@@ -100,6 +100,9 @@ public sealed class VendorCreditChangeTests : IAsyncLifetime
         Assert.Equal("period.password_required", await Refused(() => Change(credit.Id, Jan5, [Rent(50m), Supplies(50m)])));
         await Change(credit.Id, Jan5, [Rent(50m), Supplies(50m)], closingPassword: "secret1");
 
+        // Its date can't move past the refund that draws on it.
+        Assert.Equal("refund.before_source", await Refused(() => Change(credit.Id, Jan10.AddDays(1), [Rent(100m)], closingPassword: "secret1")));
+
         // Cash basis: the refund now reduces both expenses.
         Assert.Equal((-50m, -50m), (await Balance(_rent.Id, ReportBasis.Cash), await Balance(_supplies.Id, ReportBasis.Cash)));
     }

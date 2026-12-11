@@ -121,6 +121,8 @@ public sealed class CheckService(
                 var t = await bank.GetTransactionAsync(id, ct) ?? throw new EntityNotFoundException("bank_transaction", id);
                 if (t.Kind != BankTransactionKind.Spend || t.Status != BankTransactionStatus.Posted || chart.Get(t.AccountId).Type != AccountType.Bank)
                     throw new DomainException("check.not_printable", "Only posted payments from a bank account can be printed as checks.");
+                if (t.ImportBatchId is not null)
+                    throw new DomainException("check.from_bank_line", "This payment was recorded from the bank's own line, so its money has left already and a check would pay it twice.");
                 var vendor = t.VendorId is { } v ? vendors.GetValueOrDefault(v) : null;
                 var lines = await ExpenseLinesAsync(t, chart, ct);
                 if (Next(t.Reference) is { } assigned)

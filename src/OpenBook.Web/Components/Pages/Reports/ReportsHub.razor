@@ -71,7 +71,7 @@
                         <td class="num">
                             <PostForm Action="@($"/reports/saved/{report.Id}/delete")" class="inline-form" data-enhance="false">
                                 <AntiforgeryToken />
-                                <button type="submit" class="link">Delete</button>
+                                <button type="submit" class="link" data-confirm="Delete the saved report @(report.Name)? Everyone who uses it loses it.">Delete</button>
                             </PostForm>
                         </td>
                     </tr>

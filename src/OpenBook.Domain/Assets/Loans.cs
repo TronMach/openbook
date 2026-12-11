@@ -259,21 +259,23 @@ public sealed class Loan
         ProceedsEntryId = entryId;
     }
 
-    /// <summary>A payment's split: interest is one month on the balance now owed at the rate on <paramref name="date"/>; the rest is principal.</summary>
+    /// <summary>A payment's split: interest is one month on the balance owed (less draws dated after <paramref name="date"/>) at the rate on that date; the rest is principal.</summary>
     public (decimal Interest, decimal Principal) Split(decimal amount, DateOnly date)
     {
         Money.EnsureCents(amount);
         if (IsPaidOff)
             throw new DomainException("loan.paid_off", $"{Name} is paid off.");
+        // Money drawn after the payment's date wasn't owed yet: it earns no interest and can't be repaid by it.
+        var owed = Balance - _draws.Where(d => !d.IsVoided && d.Date > date).Sum(d => d.Amount);
         var interest = FactorFee is { } fee
             ? FeeShare(amount, fee)
-            : decimal.Round(Balance * RateOn(date) / 1200m, 2, MidpointRounding.AwayFromZero);
+            : decimal.Round(owed * RateOn(date) / 1200m, 2, MidpointRounding.AwayFromZero);
         if (FactorFee is not null && amount > Owed)
             throw new DomainException("loan.overpaid", $"Only {Owed:N2} is left to repay with the fee.");
         if (amount <= 0m)
             throw new DomainException("loan.payment_not_positive", "Enter the amount paid.");
-        if (amount > Balance + interest)
-            throw new DomainException("loan.overpaid", $"Only {Balance + interest:N2} is owed with this month's interest.");
+        if (amount > owed + interest)
+            throw new DomainException("loan.overpaid", $"Only {owed + interest:N2} is owed with this month's interest.");
         return amount < interest ? (amount, 0m) : (interest, amount - interest);
     }
 

@@ -66,7 +66,8 @@ public sealed class SavedReportService(IReportingStore store, ReportCatalog cata
     /// the one from the day it was saved.
     /// </summary>
     private static string? WithoutToday(string? query) =>
-        query is null ? null : string.Join('&', query.Split('&').Where(p => p != $"asOf={CompanyTime.Today:yyyy-MM-dd}"));
+        query is null ? null : string.Join('&', query.Trim().TrimStart('?').Split('&')
+            .Where(p => !string.Equals(p, $"asOf={CompanyTime.Today:yyyy-MM-dd}", StringComparison.OrdinalIgnoreCase)));
 
     private static string Snapshot(SavedReport r) => JsonSerializer.Serialize(new { r.Name, Report = r.ReportKey, r.Query });
 }

@@ -421,7 +421,10 @@ public sealed class ChannelOrderService(
 
         var mapping = (await SkusAsync(channel.Id, ct)).ToDictionary(s => s.Sku, StringComparer.OrdinalIgnoreCase);
         var returned = await ReturnedAsync(batch.Id, ct);
-        var wanted = lines.Where(l => l.Quantity != 0m).ToList();
+        if (lines.Any(l => l.Quantity < 0m))
+            throw new DomainException("channel.return_too_many", "Enter how many came back: a quantity can't be below zero.");
+        // A line named twice (the API takes a list) is checked once, for the two together.
+        var wanted = lines.Where(l => l.Quantity != 0m).GroupBy(l => l.OrderLine).Select(g => (OrderLine: g.Key, Quantity: g.Sum(l => l.Quantity))).ToList();
         var byItem = new List<(Guid ItemId, decimal Quantity)>();
         foreach (var (orderLine, quantity) in wanted)
         {
@@ -606,7 +609,15 @@ public sealed class ChannelOrderService(
         if (dismissed)
             batch.Dismiss();
         else
+        {
+            // A file imported again brings dismissed orders back in a new batch: restoring this one would count them twice.
+            var orders = batch.Lines.Select(l => l.OrderId).ToHashSet(StringComparer.Ordinal);
+            if ((await store.ListBatchesAsync(channel.Id, ct)).Where(b => b.Id != batch.Id && b.Status != PayoutStatus.Dismissed)
+                .SelectMany(b => b.Lines).FirstOrDefault(l => orders.Contains(l.OrderId)) is { } again)
+                throw new DomainException("channel.orders_imported_again", $"Order {again.OrderId} was brought in again since these were dismissed. Dismiss that batch first.");
             batch.Restore();
+        }
+
         store.Add(Audit(AuditAction.Updated, batch, channel, before));
         await store.SaveChangesAsync(ct);
         return batch;

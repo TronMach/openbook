@@ -159,6 +159,13 @@ public sealed class FirmBillingTests : IAsyncLifetime
         var gone = trips.Single(t => t.Id == off.Id);
         Assert.Equal((false, 0m, (Guid?)null), (gone.Billable, gone.BilledAmount!.Value, gone.InvoiceId));
         Assert.Empty(await Worksheet());
+
+        // Its invoice voided, a new purpose keeps the agreed charge; new miles bill it as driven again.
+        await In<InvoiceService, Invoice>(s => s.VoidAsync(invoice.Id, "Wrong client contact"));
+        var renamed = await In<MileageService, MileageTrip>(s => s.UpdateAsync(down.Id, new MileageDetails(Mar1, 100m, "Site visit, phase 1", CustomerId: _acme.Id, Billable: true, BillRate: 0.7m)));
+        Assert.Equal((50m, "Agreed flat charge"), (renamed.Amount, renamed.WriteDownReason!));
+        var longer = await In<MileageService, MileageTrip>(s => s.UpdateAsync(down.Id, new MileageDetails(Mar1, 120m, "Site visit, phase 1", CustomerId: _acme.Id, Billable: true, BillRate: 0.7m)));
+        Assert.Equal((84m, (string?)null), (longer.Amount, longer.WriteDownReason));
     }
 
     [Fact]
@@ -196,12 +203,16 @@ public sealed class FirmBillingTests : IAsyncLifetime
     {
         var project = await In<ProjectService, Project>(s => s.CreateAsync(new CreateProjectCommand(new ProjectDetails(Arrangement: BillingArrangement.FixedFee, Fee: 5000m), "Audit", _acme.Id)));
         var job = (await _db.InScope(sp => sp.GetRequiredService<ISalesStore>().ListCustomersAsync(default))).Single(c => c.Id == project.CustomerId);
-        await Work(3m, job);
+        var time = await Work(3m, job);
 
         Assert.Empty(await Worksheet());
         Assert.Empty(await In<TimeService, IReadOnlyList<TimeEntry>>(s => s.OpenAsync(job.Id)));
         var unbilled = await In<ReportCatalog, ReportTable>(s => s.RunAsync("unbilled-work", ReportParameters.Parse("asOf=2026-03-31")));
         Assert.DoesNotContain(unbilled.Rows, r => (r.Cells[0].Value as string)?.Contains("Audit", StringComparison.Ordinal) == true);
+
+        // Nor can it be put on an invoice by the hour, which would bill the work on top of the fee.
+        var refused = await Assert.ThrowsAsync<DomainException>(() => In<InvoiceService, Invoice>(s => s.CreateAsync(new CreateInvoiceCommand(_acme.Id, Mar31, [], TimeEntryIds: [time.Id]))));
+        Assert.Equal("time.fixed_fee", refused.Code);
     }
 
     [Fact]

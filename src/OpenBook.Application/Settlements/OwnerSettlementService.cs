@@ -232,11 +232,15 @@ public sealed class OwnerSettlementService(
             lines.AddRange(await LoadPayAsync(owner, through, trucks, ClassOf, ct));
 
         var balances = (await owners.ReserveBalancesAsync(owner, ct)).ToDictionary(b => b.Reserve.Number);
+        // A reserve named twice (the API takes a list) is released from what's left of it.
+        var released = new Dictionary<int, decimal>();
         foreach (var release in (entry.Releases ?? []).Where(r => r.Amount != 0m))
         {
             var balance = balances.GetValueOrDefault(release.ReserveNumber) ?? throw new DomainException("owner.reserve_unknown", "That reserve doesn't exist.");
-            if (release.Amount < 0m || release.Amount > balance.Balance)
-                throw new DomainException("owner_settlement.release_too_much", $"{balance.Reserve.Name} holds {balance.Balance:N2}: release up to that.");
+            var left = balance.Balance - released.GetValueOrDefault(release.ReserveNumber);
+            if (release.Amount < 0m || release.Amount > left)
+                throw new DomainException("owner_settlement.release_too_much", $"{balance.Reserve.Name} holds {left:N2}: release up to that.");
+            released[release.ReserveNumber] = released.GetValueOrDefault(release.ReserveNumber) + release.Amount;
             lines.Add(new OwnerLineDraft(OwnerLineKind.ReserveReleased, $"{balance.Reserve.Name} paid out", release.Amount, owner.ReserveAccountId, owner.ClassId,
                 ReserveNumber: release.ReserveNumber));
         }

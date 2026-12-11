@@ -20,10 +20,10 @@ Under the top bar is a row of menus. Select one to open it, select it again (or 
 | **Customers** | Customer Center, Create Estimates, Create Invoices, Enter Sales Receipts, Receive Payments, Create Credit Memos, All Sales |
 | **Vendors** | Vendor Center, Create Purchase Orders, Enter Bills, Pay Bills, Enter Vendor Credits, All Purchases |
 | **Inventory** | Item Center, New Item, Receive Inventory, Adjust Quantity on Hand, Build Assemblies, Stock on Hand |
-| **Banking** | Write Checks, Make Deposits, Transfer Funds, Registers and Reconciling, Print Checks |
+| **Banking** | Write Checks, Make Deposits, Transfer Funds, Record Mileage, Registers and Reconciling, Print Checks |
 | **Reports** | Dashboard, Profit & Loss, Balance Sheet, Who Owes You, What You Owe, Sales by Customer, Sales by Item, Stock Status, All Reports |
 
-Your edition adds its own: **Enter Time** (professional services) and **Record a Gift** (nonprofit) in the Customers menu, **Create Sales Orders** (wholesale) in the Customers menu, and **Sales Channels and Payouts** (e-commerce). In the professional services and nonprofit editions the Customers menu is called **Clients** or **Donors**.
+Your edition adds its own: **Enter Time** (professional services) and **Record a Gift** (nonprofit) in the Customers menu, **Create Sales Orders** (wholesale) in the Customers menu, **Sales Channels and Payouts** (e-commerce), and **Carrier Settlements** and **Dispatch** in the Customers menu for trucking companies that use them. In the professional services and nonprofit editions the Customers menu is called **Clients** or **Donors**.
 
 **Write Checks** goes straight to the spend form when you have one bank account. With several, it asks which one the check is from.
 
@@ -67,7 +67,7 @@ The home page draws your work as steps, in the order they usually happen:
 - **Company**: Items, Chart of Accounts, Back Up Company.
 - **Banking**: Write Checks, Registers, Reconcile.
 
-Select a step to start it: **Create Invoices** opens a new invoice, **Pay Bills** opens the list of bills to pay, and so on. Under each step's name is what's waiting there, for example "2 overdue · 1,250.00 owed to you" or "3 to deposit · 480.00". Where there's a list to look at, **See them** opens it. Overdue invoices are shown in red.
+Select a step to start it: **Create Invoices** opens a new invoice, **Pay Bills** opens the list of bills to pay, and so on. Under each step's name is what's waiting there, for example "2 overdue · 1,250.00 on open invoices" or "3 to deposit · 480.00". Where there's a list to look at, **See them** opens it. Overdue invoices are shown in red.
 
 A step you haven't used yet stays on the page and says what it's for (Purchase Orders says "Order stock from vendors"), so you can find it when you need it. Bills waiting for approval don't count as bills to pay. **Pay Bills** counts bills due within a week, including overdue ones.
 

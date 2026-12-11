@@ -77,6 +77,9 @@ public sealed class RetainerService(ISalesStore store, SalesAccounts salesAccoun
         var amount = command.Amount ?? Math.Min(retainer.Balance, invoice.Balance);
         if (amount > invoice.Balance)
             throw new DomainException("payment.exceeds_balance", $"Invoice {invoice.Number} has only {invoice.Balance:N2} left to pay.");
+        // Aging leaves out an invoice dated later, so an application before it would take money off A/R that aging never showed.
+        if (command.Date < invoice.Date)
+            throw new DomainException("retainer.before_invoice", $"The retainer can't be applied before invoice {invoice.Number}'s date.");
         retainer.CheckUse(amount, command.Date);
         var customer = await store.GetCustomerAsync(retainer.CustomerId, ct);
 

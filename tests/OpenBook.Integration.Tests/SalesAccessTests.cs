@@ -373,7 +373,7 @@ public sealed class SalesAccessTests : IAsyncLifetime
         Assert.Equal(PriceApproval.NotRequired, within.Approval);
         var quote = await As("pat", sp => sp.GetRequiredService<EstimateService>().CreateAsync(Quote(acme, item, today, 85m)));
         Assert.Equal((PriceApproval.Pending, "pat"), (quote.Approval, quote.ApprovalAskedBy));
-        Assert.Contains("Line 1 (Widgets) at 85.00 is 15% below Acme's price of 100.00", quote.ApprovalReason, StringComparison.Ordinal);
+        Assert.Contains("Line 1 (Widgets): 2 at 85.00 is 15% below Acme's price of 100.00", quote.ApprovalReason, StringComparison.Ordinal);
 
         // Until it's approved it can't be printed, sent, queued, offered in the portal or invoiced.
         Assert.Equal("sales.not_approved", (await Assert.ThrowsAsync<DomainException>(() =>
@@ -410,6 +410,13 @@ public sealed class SalesAccessTests : IAsyncLifetime
         // Saved again as it was, it stays approved; with a deeper cut it waits again.
         Assert.Equal(PriceApproval.Approved, (await As("pat", sp => sp.GetRequiredService<EstimateService>().UpdateAsync(quote.Id, Quote(acme, item, today, 85m) with { Memo = "Thanks" }))).Approval);
         Assert.Equal(PriceApproval.Pending, (await As("pat", sp => sp.GetRequiredService<EstimateService>().UpdateAsync(quote.Id, Quote(acme, item, today, 80m)))).Approval);
+        await Run(sp => sp.GetRequiredService<PriceApprovalService>().ApproveEstimateAsync(quote.Id, null));
+
+        // So does more of it at the approved price.
+        var more = await As("pat", sp => sp.GetRequiredService<EstimateService>().UpdateAsync(quote.Id,
+            new SaveEstimateCommand(acme.Id, today, [new SalesLineDraft(item.Id, "Widgets", 200m, 80m)])));
+        Assert.Equal(PriceApproval.Pending, more.Approval);
+        await As("pat", sp => sp.GetRequiredService<EstimateService>().UpdateAsync(quote.Id, Quote(acme, item, today, 80m)));
         await Run(sp => sp.GetRequiredService<PriceApprovalService>().ApproveEstimateAsync(quote.Id, null));
 
         var invoice = await As("pat", sp => sp.GetRequiredService<EstimateService>().ConvertToInvoiceAsync(quote.Id, today));
@@ -495,6 +502,23 @@ public sealed class SalesAccessTests : IAsyncLifetime
 
         // The office has no limit.
         Assert.Equal(PriceApproval.NotRequired, (await Run(sp => sp.GetRequiredService<EstimateService>().CreateAsync(Quote(acme, item, today, 10m)))).Approval);
+    }
+
+    [Fact]
+    public async Task The_limit_counts_a_line_in_another_unit_from_that_units_price()
+    {
+        var (_, _, acme, item, today) = await LimitedSalesperson();
+        await Run(sp => sp.GetRequiredService<ItemService>().SetUnitsAsync(item.Id, [new ItemUnit("case", 12m)]));
+
+        // A case is 1,200.00 at 100.00 each: 1,150.00 a case is within 10%, 15.00 a case isn't.
+        Assert.Equal(PriceApproval.NotRequired, (await As("pat", sp => sp.GetRequiredService<EstimateService>().CreateAsync(
+            new SaveEstimateCommand(acme.Id, today, [new SalesLineDraft(item.Id, "Widgets", 1m, 1150m, Unit: "case")])))).Approval);
+        var cheap = await As("pat", sp => sp.GetRequiredService<EstimateService>().CreateAsync(
+            new SaveEstimateCommand(acme.Id, today, [new SalesLineDraft(item.Id, "Widgets", 1m, 15m, Unit: "case")])));
+        Assert.Equal(PriceApproval.Pending, cheap.Approval);
+        Assert.Contains("price of 1,200.00", cheap.ApprovalReason, StringComparison.Ordinal);
+        Assert.Equal("sales.discount_over_limit", (await Assert.ThrowsAsync<DomainException>(() => As("pat", sp => sp.GetRequiredService<InvoiceService>().CreateAsync(
+            new CreateInvoiceCommand(acme.Id, today, [new SalesLineDraft(item.Id, "Widgets", 1m, 15m, Unit: "case")]))))).Code);
     }
 
     [Fact]

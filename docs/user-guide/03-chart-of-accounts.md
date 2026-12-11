@@ -89,7 +89,7 @@ Whatever doesn't balance goes to an equity account named "Opening Balance Equity
 
 **Leave accounts receivable and payable out.** Enter each unpaid customer invoice and vendor bill individually instead, dated when it was issued. That way you can receive payments and pay bills against them as usual.
 
-Opening balances for many accounts can also be imported from a CSV file on **Settings → Import transactions**.
+Opening balances for many accounts can also be imported from a CSV file on **Settings → Import transactions**. Importing the same balances again on the same date is refused, so a file brought in twice doesn't double them; void the first entry to import them again.
 
 ## Journal entries
 

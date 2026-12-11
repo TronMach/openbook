@@ -69,19 +69,23 @@ public sealed class DiscountLimits(CustomerAccess access, PricingService pricing
 
         var kept = before?.Where(Counts).Select(l => (l.ItemId, l.Rate)).ToHashSet();
         var context = await pricing.ContextAsync(customer, ct);
-        var quantities = PricingContext.Quantities(lines.Where(l => l.Kind == SalesLineKind.Item).Select(l => (l.ItemId, l.Quantity)));
+        // In the item's own unit, as SalesLineBuilder prices them: a line's rate is per its unit (a case of 12, say).
+        var quantities = PricingContext.Quantities(lines.Where(l => l.Kind == SalesLineKind.Item).Select(l => (l.ItemId, l.BaseQuantity)));
         foreach (var line in lines.Where(l => Counts(l) && l.Quantity > 0m && l.Rate >= 0m).OrderBy(l => l.LineNumber))
         {
             if (kept?.Contains((line.ItemId, line.Rate)) == true)
                 continue;
-            var price = context.Quote(items[line.ItemId!.Value], date, quantities[line.ItemId.Value]).Price;
+            var item = items[line.ItemId!.Value];
+            var price = context.Quote(item, date, quantities[item.Id]).InUnit(item, line.UnitName).Price;
             if (price <= 0m || line.Rate >= price)
                 continue;
             var own = 1m - line.Rate / price;
             var combined = Round((1m - (1m - own) * (1m - discount)) * 100m);
             if (combined <= limit)
                 continue;
-            var text = $"Line {line.LineNumber} ({TextCleaning.Cut(line.Description ?? items[line.ItemId.Value].Name, 60)}) at {Money(line.Rate)} is {Percent(Round(own * 100m))} below {(customer is null ? "the" : $"{customer.DisplayName}'s")} price of {Money(price)}";
+            // The quantity is part of the text, so an approval (kept only for the same text) doesn't outlive a change of quantity.
+            var quantity = line.Quantity.ToString("#,##0.####", CultureInfo.CurrentCulture) + (line.UnitName is { } unit ? " " + unit : "");
+            var text = $"Line {line.LineNumber} ({TextCleaning.Cut(line.Description ?? items[line.ItemId.Value].Name, 60)}): {quantity} at {Money(line.Rate)} is {Percent(Round(own * 100m))} below {(customer is null ? "the" : $"{customer.DisplayName}'s")} price of {Money(price)}";
             reasons.Add(discount > 0m ? $"{text}, {Percent(combined)} with the discount lines" : text);
         }
 

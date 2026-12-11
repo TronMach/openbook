@@ -117,10 +117,10 @@ public sealed partial class DiscountApprovalWebTests : IAsyncLifetime
 
         var owner = await SignInAsync("owner");
         Assert.Contains("Quotes and orders waiting for approval", await owner.GetStringAsync("/"), StringComparison.Ordinal);
-        Assert.Contains("Line 1 (Widgets) at 80.00 is 20% below Acme", await owner.GetStringAsync("/sales/approvals"), StringComparison.Ordinal);
+        Assert.Contains("Line 1 (Widgets): 2 at 80.00 is 20% below Acme", await owner.GetStringAsync("/sales/approvals"), StringComparison.Ordinal);
         var page = await owner.GetStringAsync($"/sales/estimates/{id}");
         Assert.Contains("Waiting for approval of its prices.", page, StringComparison.Ordinal);
-        Assert.Contains("Line 1 (Widgets) at 80.00 is 20% below Acme", page, StringComparison.Ordinal);
+        Assert.Contains("Line 1 (Widgets): 2 at 80.00 is 20% below Acme", page, StringComparison.Ordinal);
         Assert.DoesNotContain($"/api/sales/estimates/{id}/pdf", page, StringComparison.Ordinal);
         Assert.DoesNotContain("Turn into an invoice", page, StringComparison.Ordinal);
 

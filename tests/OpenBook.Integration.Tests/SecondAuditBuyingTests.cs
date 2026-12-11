@@ -164,6 +164,11 @@ public sealed class SecondAuditBuyingTests : BankingFixture
         Assert.Empty(await In<PositivePayService, IReadOnlyList<PositivePayCheck>>(s => s.ListAsync(Checking.Id, Jan1, Jan15)));
         Assert.Null(await Banking(s => s.SuggestCheckNumberAsync(Checking.Id)));
         Assert.Equal("check.from_bank_line", await Refused(() => In<CheckService, PrintedChecks>(s => s.PrintAsync([(CheckKind.BillPayment, payment.Id)]))));
+
+        // Nor is a spend brought in from a statement, asked for by id.
+        await In<BankImportService, int>(s => s.ImportAsync(Checking.Id, [new ImportBankRowCommand(Jan15, -40m, Supplies.Id, "Paper Co", null, null)]));
+        var spend = await Db.InDb(db => db.BankTransactions.SingleAsync(t => t.ImportBatchId != null));
+        Assert.Equal("check.from_bank_line", await Refused(() => In<CheckService, PrintedChecks>(s => s.PrintAsync([(CheckKind.Expense, spend.Id)]))));
     }
 
     // ---- Vendor deposits ----

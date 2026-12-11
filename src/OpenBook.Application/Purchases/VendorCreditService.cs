@@ -162,6 +162,9 @@ public sealed class VendorCreditService(
         var chart = await accounts.GetChartAsync(ct);
         foreach (var accountId in lines.Select(l => l.AccountId).Distinct())
             Bill.EnsureCategoryAccount(chart.Get(accountId), credit.Lines.Any(l => l.AccountId == accountId));
+        // As on the sales side: aging counts a refund only from its credit's date, so the credit can't move past one.
+        if (credit.AmountRefunded > 0m && (await store.ListVendorRefundsAsync(credit.VendorId, ct)).Any(r => r.VendorCreditId == credit.Id && r.Status == DocumentStatus.Posted && r.Date < command.Date))
+            throw new DomainException("refund.before_source", "This vendor credit has a refund dated before that, and a refund can't come before its credit.");
         var used = credit.AmountApplied + credit.AmountRefunded;
         if (lines.Sum(l => l.Amount) < used)
             throw new DomainException("vendorcredit.total_below_used",

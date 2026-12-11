@@ -620,7 +620,7 @@ public sealed class MileageTrip
         ArgumentNullException.ThrowIfNull(details);
         if (InvoiceId is not null)
             throw new DomainException("mileage.invoiced", "This trip is on an invoice. Void the invoice first.");
-        (BilledAmount, WriteDownReason, WrittenDownOn, WrittenDownBy) = (null, null, null, null);
+        var before = (Miles, BillRate, Billable, CustomerId);
         if (details.Miles <= 0m || details.Miles > 10_000m || decimal.Round(details.Miles, 1) != details.Miles)
             throw new DomainException("mileage.miles_invalid", "Miles are above 0, with at most one decimal.");
         if (details.Billable && details.CustomerId is null)
@@ -637,6 +637,10 @@ public sealed class MileageTrip
         CustomerId = details.CustomerId;
         Billable = details.Billable;
         BillRate = details.Billable ? details.BillRate : 0m;
+
+        // A write-down is of that trip at that value, as for time: a new purpose or route keeps it.
+        if (before != (Miles, BillRate, Billable, CustomerId))
+            (BilledAmount, WriteDownReason, WrittenDownOn, WrittenDownBy) = (null, null, null, null);
     }
 
     /// <summary>The bill that paid the person back for the trip (to their vendor record); null until then.</summary>

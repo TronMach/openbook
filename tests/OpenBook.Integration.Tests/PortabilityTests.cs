@@ -156,6 +156,13 @@ public sealed class PortabilityTests : IAsyncLifetime
         Assert.Equal(1000m, await Balance(_checking.Id));
         Assert.Equal(-250m, await Balance(card.Id)); // a credit: owed on the card
 
+        // The same file again would double them; other balances that day still come in.
+        var again = await Assert.ThrowsAsync<DomainException>(() => Run(sp => sp.GetRequiredService<JournalImportService>().ImportBalancesAsync(csv, new DateOnly(2025, 12, 31))));
+        Assert.Equal("import.balances_already_posted", again.Code);
+        Assert.Equal(1000m, await Balance(_checking.Id));
+        await Run(sp => sp.GetRequiredService<JournalImportService>().ImportBalancesAsync("Account,Balance\nChecking,1000\n", new DateOnly(2025, 12, 31)));
+        Assert.Equal(2000m, await Balance(_checking.Id));
+
         var refused = await Run(sp => sp.GetRequiredService<JournalImportService>().PreviewBalancesAsync("Account,Debit,Credit\nAccounts Receivable,10,\nRent,5,\n"));
         Assert.Contains("open invoices", refused.Rows[0].Error, StringComparison.Ordinal);
         Assert.Contains("balance sheet", refused.Rows[1].Error, StringComparison.Ordinal);

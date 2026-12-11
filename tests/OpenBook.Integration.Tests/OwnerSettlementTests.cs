@@ -311,6 +311,9 @@ public sealed class OwnerSettlementTests : IAsyncLifetime
         await In<OwnerService, OwnerOperator>(s => s.SetReserveAsync(_owner.Id, 0, new OwnerReserveDraft("Escrow", ReserveMethod.Percent, 5m, Opening: 750m)));
         Assert.Equal("owner_settlement.release_too_much", (await Refused<OwnerSettlementService, IReadOnlyList<OwnerSettlement>>(s =>
             s.RunAsync(new OwnerRunCommand(Friday, [new OwnerRunEntry(_owner.Id, [Load("R1", 100m)], [new OwnerRelease(1, 751m)])])))).Code);
+        // Named twice, it's released from what's left of it, not paid out twice.
+        Assert.Equal("owner_settlement.release_too_much", (await Refused<OwnerSettlementService, IReadOnlyList<OwnerSettlement>>(s =>
+            s.RunAsync(new OwnerRunCommand(Friday, [new OwnerRunEntry(_owner.Id, [Load("R1", 100m)], [new OwnerRelease(1, 750m), new OwnerRelease(1, 750m)])])))).Code);
 
         var settlement = Assert.Single(await In<OwnerSettlementService, IReadOnlyList<OwnerSettlement>>(s =>
             s.RunAsync(new OwnerRunCommand(Friday, [new OwnerRunEntry(_owner.Id, [Load("R1", 1000m)], [new OwnerRelease(1, 200m)])], Friday))));

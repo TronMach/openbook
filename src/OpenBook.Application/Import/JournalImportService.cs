@@ -125,6 +125,21 @@ public sealed class JournalImportService(
         var result = await PlanBalancesAsync(csv, ct);
         if (!result.CanImport)
             throw new DomainException("import.has_errors", $"{result.ErrorCount} row(s) have errors. Fix them and import again; nothing was imported.");
+
+        // The same file imported again would double every balance: refused when an opening balance entry on that date
+        // already holds exactly these balances.
+        var chart = await accounts.GetChartAsync(ct);
+        var wanted = result.Rows.Where(r => r.Balance != 0m).GroupBy(r => r.AccountId!.Value)
+            .ToDictionary(g => g.Key, g => chart.Get(g.Key).Type.IsDebitNormal() ? g.Sum(r => r.Balance) : -g.Sum(r => r.Balance));
+        foreach (var entry in (await openingBalances.ExistingAsync(ct)).Where(e => e.Date == asOf))
+        {
+            var held = entry.Lines.Where(l => wanted.ContainsKey(l.AccountId)).GroupBy(l => l.AccountId).ToDictionary(g => g.Key, g => g.Sum(l => l.Amount));
+            if (wanted.Count > 0 && held.Count == wanted.Count && wanted.All(w => held.GetValueOrDefault(w.Key) == w.Value)
+                && entry.Lines.Select(l => l.AccountId).Distinct().Count(id => !wanted.ContainsKey(id)) <= 1)
+                throw new DomainException("import.balances_already_posted",
+                    $"These opening balances are already in the books as of {asOf:MMM d, yyyy} (entry {entry.Number}). Void that entry first to import them again.");
+        }
+
         return await openingBalances.PostAsync(asOf, result.Rows.Select(r => new OpeningBalance(r.AccountId!.Value, r.Balance)).ToList(), ct);
     }
 
