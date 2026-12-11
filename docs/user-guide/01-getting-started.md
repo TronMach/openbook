@@ -66,7 +66,7 @@ The repository's `docker-compose.yml` starts OpenBook and PostgreSQL 17 together
 docker compose up -d
 ```
 
-Before you do, change both `change-me` passwords in `docker-compose.yml` to the same new password: OpenBook won't start with the sample one. Then `docker compose logs openbook` shows a **setup code**, which the setup page asks for, so only whoever runs the server can set up the company. Open `http://localhost:8080` on the server. Other computers reach it through an HTTPS reverse proxy, such as Caddy, nginx or Traefik, on the server.
+Before you do, change the three `change-me` passwords in `docker-compose.yml`: one for the database's administrator (`POSTGRES_PASSWORD`), and one for OpenBook's own login, which goes in both `OPENBOOK_DB_PASSWORD` and the connection string. OpenBook won't start with the sample one. Then `docker compose logs openbook` shows a **setup code**, which the setup page asks for, so only whoever runs the server can set up the company. Open `http://localhost:8080` on the server. Other computers reach it through an HTTPS reverse proxy, such as Caddy, nginx or Traefik, on the server.
 
 > In-app backups (see [People, backups and safety](08-users-and-backups.md)) work with the single company file. With PostgreSQL, back up the database with `pg_dump`.
 

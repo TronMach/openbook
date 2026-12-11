@@ -1,5 +1,8 @@
 # OpenBook with PostgreSQL, for several users on a server:  docker compose up -d   then open http://localhost:8080
-# Change both change-me passwords below to one of your own first: OpenBook won't start with the sample one.
+# Change the three change-me passwords below first: OpenBook won't start with the sample one. POSTGRES_PASSWORD is the
+# database administrator's (postgres); OPENBOOK_DB_PASSWORD and the connection string's are OpenBook's own login, so
+# those two are the same. A new database gives OpenBook a login that owns its database and nothing more
+# (compose/postgres/init-openbook.sh); a database made before that keeps its logins (docs/admin/server.md).
 # The first start logs a setup code (docker compose logs openbook) that /setup asks for. Put a TLS reverse proxy (Caddy, nginx, Traefik) in front for anything beyond a LAN;
 # ASPNETCORE_FORWARDEDHEADERS_ENABLED makes the app trust its X-Forwarded-* headers. To reach it from outside the office
 # without opening a port, see the tailscale and cloudflare services at the end and docs/admin/remote-access.md.
@@ -8,17 +11,19 @@ services:
     image: postgres:17
     restart: unless-stopped
     environment:
-      POSTGRES_DB: openbook
-      POSTGRES_USER: openbook
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: change-me
+      OPENBOOK_DB_PASSWORD: change-me
     # No privileges beyond what PostgreSQL's start-up needs (it hands the data folder to the postgres user).
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     volumes:
       - db-data:/var/lib/postgresql/data
+      - ./compose/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U openbook -d openbook"]
+      # Over TCP, so it isn't ready while a new database is still being set up (that listens on a local socket only).
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U openbook -d openbook"]
       interval: 5s
       retries: 10
 
