@@ -46,7 +46,7 @@ public sealed record SignInResult(
     Guid? PasskeyId = null);
 
 /// <summary>Local username/password sign-in with lockout after repeated failures.</summary>
-public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, SignInThrottle throttle, IClock clock)
+public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, SignInThrottle throttle, IClock clock, SecurityNotices? notices = null)
 {
     // Verified against when the username doesn't exist, so response time doesn't reveal valid usernames.
     // Static: made once, so an unknown name then costs one hash check, like a known one.
@@ -220,6 +220,7 @@ public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, Sig
         store.Add(AuditRecord.Create(clock.UtcNow, user.Username, AuditAction.Updated, "user", user.Id, null,
             JsonSerializer.Serialize(new { Changed = "password" })));
         await store.SaveChangesAsync(ct);
+        await Notify(user, SecurityChange.PasswordChanged, ct);
         return await store.AuthenticatedAsync(user, ct);
     }
 
@@ -292,8 +293,11 @@ public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, Sig
 
         await store.SaveChangesAsync(ct);
         throttle.Clear(user.Id);
+        await Notify(user, SecurityChange.PasswordReset, ct);
         return user.Username;
     }
+
+    private Task Notify(User user, SecurityChange change, CancellationToken ct) => notices?.SendAsync(user, change, ct) ?? Task.CompletedTask;
 
     private async Task<bool> CheckPasswordAsync(User user, string? password, string? address, CancellationToken ct)
     {

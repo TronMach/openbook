@@ -494,6 +494,13 @@ public sealed class AccessMiddleware(RequestDelegate next)
     {
         if (http.User.Identity?.IsAuthenticated == true)
         {
+            if (IsCrossSiteApiWrite(http))
+            {
+                http.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await http.Response.WriteAsJsonAsync(new { code = "auth.cross_site", message = "Another site can't change the books through your sign-in. Programs use an API key." });
+                return;
+            }
+
             if (http.User.MustSetUpTwoFactor() && !AccessRules.AllowedBeforeTwoFactorSetup(http.Request.Path, http.GetEndpoint()))
             {
                 if (http.Request.Path.StartsWithSegments("/api"))
@@ -582,6 +589,22 @@ public sealed class AccessMiddleware(RequestDelegate next)
         }
 
         await next(http);
+    }
+
+    /// <summary>
+    /// An API write signed in with the browser's cookie, sent from a page that isn't OpenBook's own (the browser's
+    /// <c>Sec-Fetch-Site</c> says so). The API has no antiforgery token, and SameSite=Lax still sends the cookie from
+    /// another site under the same domain, so a form there could otherwise void an invoice. API keys are unaffected;
+    /// a browser too old to send the header is let through, as before.
+    /// </summary>
+    public static bool IsCrossSiteApiWrite(HttpContext http)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        if (!http.Request.Path.StartsWithSegments("/api") || HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method)
+            || HttpMethods.IsOptions(http.Request.Method) || http.User.Identity?.AuthenticationType == ApiKeyAuthenticationHandler.SchemeName)
+            return false;
+        var site = http.Request.Headers["Sec-Fetch-Site"].ToString();
+        return site.Length > 0 && !string.Equals(site, "same-origin", StringComparison.OrdinalIgnoreCase) && !string.Equals(site, "none", StringComparison.OrdinalIgnoreCase);
     }
 
     public static string Describe(UserRole role) => role switch

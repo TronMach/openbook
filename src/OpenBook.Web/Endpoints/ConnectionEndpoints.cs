@@ -20,7 +20,7 @@ public static class ConnectionEndpoints
         {
             await check.RunAsync(await email.LinkBaseAsync(ct), ct);
             return Results.Redirect("/settings/system#connection");
-        });
+        }).RequireAuthorization();
         return app;
     }
 }

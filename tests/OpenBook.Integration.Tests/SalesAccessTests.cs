@@ -424,6 +424,34 @@ public sealed class SalesAccessTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_approval_is_refused_when_the_prices_changed_after_the_approver_opened_them()
+    {
+        var (_, _, acme, item, today) = await LimitedSalesperson();
+        var quote = await As("pat", sp => sp.GetRequiredService<EstimateService>().CreateAsync(Quote(acme, item, today, 85m)));
+        var opened = await Run(sp => sp.GetRequiredService<OpenBook.Application.IRecordVersions>().GetAsync<Estimate>(quote.Id));
+
+        // While the manager reads 15% off, the salesperson saves 30% off: it's still waiting, but not what they read.
+        Assert.Equal(PriceApproval.Pending, (await As("pat", sp => sp.GetRequiredService<EstimateService>().UpdateAsync(quote.Id, Quote(acme, item, today, 70m)))).Approval);
+        Assert.Equal("approval.changed", (await Assert.ThrowsAsync<DomainException>(() =>
+            Run(sp => sp.GetRequiredService<PriceApprovalService>().ApproveEstimateAsync(quote.Id, null, opened)))).Code);
+        Assert.Equal("approval.changed", (await Assert.ThrowsAsync<DomainException>(() =>
+            Run(sp => sp.GetRequiredService<PriceApprovalService>().SendBackEstimateAsync(quote.Id, "Too deep", opened)))).Code);
+        Assert.Equal(PriceApproval.Pending, (await Run(sp => sp.GetRequiredService<EstimateService>().GetAsync(quote.Id)))!.Approval);
+
+        // Opened again, it can be decided.
+        var now = await Run(sp => sp.GetRequiredService<OpenBook.Application.IRecordVersions>().GetAsync<Estimate>(quote.Id));
+        Assert.Equal(PriceApproval.Approved, (await Run(sp => sp.GetRequiredService<PriceApprovalService>().ApproveEstimateAsync(quote.Id, null, now))).Approval);
+
+        // The same for a sales order.
+        var order = await As("pat", sp => sp.GetRequiredService<SalesOrderService>().CreateAsync(new SaveSalesOrderCommand(acme.Id, today, [new SalesLineDraft(item.Id, "Widgets", 2m, 85m)])));
+        Assert.Equal(PriceApproval.Pending, order.Approval);
+        var orderOpened = await Run(sp => sp.GetRequiredService<OpenBook.Application.IRecordVersions>().GetAsync<SalesOrder>(order.Id));
+        await As("pat", sp => sp.GetRequiredService<SalesOrderService>().UpdateAsync(order.Id, new SaveSalesOrderCommand(acme.Id, today, [new SalesLineDraft(item.Id, "Widgets", 2m, 70m)])));
+        Assert.Equal("approval.changed", (await Assert.ThrowsAsync<DomainException>(() =>
+            Run(sp => sp.GetRequiredService<PriceApprovalService>().ApproveSalesOrderAsync(order.Id, null, orderOpened)))).Code);
+    }
+
+    [Fact]
     public async Task A_quote_sent_back_needs_a_note_and_goes_back_to_the_salesperson()
     {
         var (set, _, acme, item, today) = await LimitedSalesperson();

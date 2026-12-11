@@ -17,6 +17,9 @@ namespace OpenBook.Web.Endpoints;
 /// </summary>
 public static class OnlineEndpoints
 {
+    /// <summary>The most a provider's webhook call may send: their events are a few kilobytes, and the body is read before its signature is checked.</summary>
+    public const long MaxWebhookBytes = 1024 * 1024;
+
     private static readonly Action<ILogger, string, string, string, Exception?> HookRefused =
         LoggerMessage.Define<string, string, string>(LogLevel.Warning, new EventId(1, "PaymentWebhookRefused"), "A {Provider} webhook was refused ({Code}): {Reason}");
 
@@ -40,18 +43,18 @@ public static class OnlineEndpoints
 
         app.MapPost("/hooks/stripe", (HttpRequest request, OnlinePaymentService online, OnlinePaymentActor actor, ILoggerFactory logs, CancellationToken ct) =>
             Hook("Stripe", request, actor, logs, payload => online.HandleWebhookAsync(payload, request.Headers["Stripe-Signature"], ct), ct))
-            .AllowAnonymous().DisableAntiforgery();
+            .AllowAnonymous().DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxWebhookBytes));
 
         // PayPal's signature is checked by PayPal itself, from the headers it sent.
         app.MapPost("/hooks/paypal", (HttpRequest request, OnlinePaymentService online, OnlinePaymentActor actor, ILoggerFactory logs, CancellationToken ct) =>
             Hook("PayPal", request, actor, logs, payload => online.HandlePayPalWebhookAsync(payload,
                 request.Headers.Where(h => h.Key.StartsWith("paypal-", StringComparison.OrdinalIgnoreCase))
                     .ToDictionary(h => h.Key.ToLowerInvariant(), h => h.Value.ToString(), StringComparer.Ordinal), ct), ct))
-            .AllowAnonymous().DisableAntiforgery();
+            .AllowAnonymous().DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxWebhookBytes));
 
         app.MapPost("/hooks/square", (HttpRequest request, OnlinePaymentService online, OnlinePaymentActor actor, ILoggerFactory logs, CancellationToken ct) =>
             Hook("Square", request, actor, logs, payload => online.HandleSquareWebhookAsync(payload, request.Headers["x-square-hmacsha256-signature"], ct), ct))
-            .AllowAnonymous().DisableAntiforgery();
+            .AllowAnonymous().DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxWebhookBytes));
 
         // A payment link as sent to the customer, for providers whose own pages don't last (PayPal): the current page, or a new one.
         app.MapGet("/pay/{linkId:guid}", async (Guid linkId, OnlinePaymentService online, OnlinePaymentActor actor, CancellationToken ct) =>
@@ -361,7 +364,8 @@ public static class OnlineEndpoints
         {
             // Money may have moved: the System page should show it wasn't recorded.
             HookRefused(logs.CreateLogger("OpenBook.OnlinePayments"), provider, ex.Code, ex.Message, null);
-            return Results.BadRequest(new { code = ex.Code, message = ex.Message });
+            // Anyone can call a webhook address, so the answer doesn't say how payments are set up; the log does.
+            return Results.BadRequest(new { code = "webhook.refused" });
         }
     }
 

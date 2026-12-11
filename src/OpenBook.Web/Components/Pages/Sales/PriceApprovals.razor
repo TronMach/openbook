@@ -1,5 +1,6 @@
 @page "/sales/approvals"
 @inject PriceApprovalService Approvals
+@inject OpenBook.Application.IRecordVersions Versions
 @inject CustomerService CustomerService
 
 <PageTitle>@L["Discount approvals"] · OpenBook</PageTitle>
@@ -54,6 +55,7 @@
                 {
                     <PostForm Action="@($"/sales/approvals/{kind}/{i.Id}")" data-enhance="false">
                         <AntiforgeryToken />
+                        <input type="hidden" name="version" value="@_versions.GetValueOrDefault(i.Id)" />
                         <div class="field">
                             <label for="note-@i.Id">@L["Note"] <span class="muted">@L["(needed to send it back)"]</span></label>
                             <input id="note-@i.Id" name="note" maxlength="500" />
@@ -73,12 +75,16 @@
 @code {
     private IReadOnlyList<PriceApprovalItem> _items = [];
     private Dictionary<Guid, string> _customers = [];
+    private Dictionary<Guid, int?> _versions = [];
 
     [SupplyParameterFromQuery] private string? Error { get; set; }
     [SupplyParameterFromQuery] private string? Done { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
+        // Versions before the records, as stale-form checks read them: a change in between then shows as one.
+        foreach (var e in await Approvals.ListAsync())
+            _versions[e.Id] = e.Kind == PriceApprovalItem.EstimateKind ? await Versions.GetAsync<Estimate>(e.Id) : await Versions.GetAsync<SalesOrder>(e.Id);
         _items = await Approvals.ListAsync();
         _customers = (await CustomerService.ListRecordsAsync(includeInactive: true)).ToDictionary(c => c.Customer.Id, c => c.FullName);
     }

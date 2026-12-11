@@ -102,6 +102,15 @@ public sealed partial class Account
 
     public void SetExcluded1099(bool excluded) => Excluded1099 = excluded;
 
+    /// <summary>
+    /// The code another program gave this account, kept when it couldn't be the account's number here (the number was
+    /// taken, or the account was here already by name), so journal files from that program that name accounts by code
+    /// find it (Xero). Null when the number is the code, or nothing came in.
+    /// </summary>
+    public string? ImportCode { get; private set; }
+
+    public void KeepImportCode(string? code) => ImportCode = NormalizeNumber(code);
+
     public static bool CanBeRestricted(AccountType type) => type is AccountType.Income or AccountType.OtherIncome or AccountType.Equity;
 
     public static Account Create(string name, AccountType type, string? number = null, Guid? parentId = null, string? description = null) =>

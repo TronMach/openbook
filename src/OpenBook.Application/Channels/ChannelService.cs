@@ -260,6 +260,7 @@ public sealed partial class ChannelService(IChannelStore store, IChannelOrderSto
         var before = PayoutSnapshot(payout, channel);
         var recorded = await RecordedChargesAsync(channel, payout, ct);
         var recordedGifts = await RecordedGiftsAsync(channel, payout, ct);
+        await CheckClearedChargesAsync(payout, recorded, recordedGifts, ct);
         var taxAccounts = await TaxAccountsAsync(ct);
         var postings = payout.Postings(channel, taxAccounts, await OrderRegionsAsync(channel, payout, ct));
         if (postings.Count < 2)
@@ -282,6 +283,34 @@ public sealed partial class ChannelService(IChannelStore store, IChannelOrderSto
         store.Add(Audit(AuditAction.Updated, PayoutEntity, payout.Id, before, PayoutSnapshot(payout, channel)));
         await store.SaveChangesAsync(ct);
         return payout;
+    }
+
+    /// <summary>
+    /// Every charge marked as already in the books must be a payment or gift this posting takes out of the holding account.
+    /// One that went into a bank deposit by hand (after the payout was voided, or before a live sync marked it) would
+    /// take the holding account below zero, so posting waits until it's out of that deposit. One whose payment or gift
+    /// was voided since is a sale again: the money still arrived.
+    /// </summary>
+    private async Task CheckClearedChargesAsync(ChannelPayout payout, IReadOnlyList<Domain.Sales.CustomerPayment> recorded,
+        IReadOnlyList<Domain.Nonprofit.Donation> recordedGifts, CancellationToken ct)
+    {
+        var settled = recorded.Select(p => p.Reference).Concat(recordedGifts.Select(g => g.Reference)).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var stray = payout.Lines.Where(l => l.Type == ChannelLineType.Cleared && l.Reference is { } r && !settled.Contains(r))
+            .Select(l => l.Reference!).Distinct(StringComparer.Ordinal).ToList();
+        if (stray.Count == 0)
+            return;
+        bool Elsewhere(Guid? depositId, Guid? payoutId) => depositId is not null || (payoutId is { } other && other != payout.Id);
+        var payments = (await sales.ListPaymentsByReferenceAsync(stray, ct))
+            .Where(p => p.Status == DocumentStatus.Posted && Elsewhere(p.DepositId, p.PayoutId)).ToList();
+        var donations = (await gifts.FindDonationsAsync(d => d.Status == DocumentStatus.Posted && d.Reference != null && stray.Contains(d.Reference), ct))
+            .Where(d => Elsewhere(d.DepositId, d.PayoutId)).ToList();
+        var taken = payments.Select(p => $"the payment of {p.Amount:N2} on {p.Date:d} ({p.Reference})")
+            .Concat(donations.Select(d => $"gift {d.Number} of {d.Amount:N2} on {d.Date:d} ({d.Reference})")).ToList();
+        if (taken.Count > 0)
+            throw new DomainException("channel.charge_deposited",
+                $"This payout's charges were recorded already as {string.Join(", ", taken.Take(5))}{(taken.Count > 5 ? "…" : "")}, " +
+                "which went into a bank deposit or another payout since. Posting would count that money twice. Take it out of that deposit, then post again.");
+        payout.UnclearCharges(stray.ToHashSet(StringComparer.Ordinal));
     }
 
     /// <summary>

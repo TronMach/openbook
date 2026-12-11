@@ -51,6 +51,12 @@ public sealed class ReportSubscription
     public string CreatedBy { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>
+    /// When the schedule last started over: resumed after a pause, or its frequency, day or hour changed. Times before it
+    /// don't count, so a change never sends at once at a time nobody chose.
+    /// </summary>
+    public DateTimeOffset? CountedFrom { get; private set; }
+
     public IReadOnlyList<string> RecipientList => Split(Recipients);
 
     public static ReportSubscription Create(ReportSubscriptionDetails details, string createdBy, DateTimeOffset createdAt)
@@ -60,7 +66,8 @@ public sealed class ReportSubscription
         return s;
     }
 
-    public void Update(ReportSubscriptionDetails details)
+    /// <param name="at">When it's saved: a resume or a new frequency, day or hour counts the schedule from then.</param>
+    public void Update(ReportSubscriptionDetails details, DateTimeOffset? at = null)
     {
         ArgumentNullException.ThrowIfNull(details);
         var recipients = Split(details.Recipients).Select(r => EmailSettings.Address(r, "Recipient")!).ToList();
@@ -76,6 +83,11 @@ public sealed class ReportSubscription
             throw new DomainException("subscription.day_invalid", "Choose the day of the week.");
         if (details.Frequency == ReportFrequency.Monthly && details.Day is < 1 or > 28)
             throw new DomainException("subscription.day_invalid", "The day of the month is from 1 to 28.");
+        var startsOver = at is not null
+            && ((details.IsActive && !IsActive) || details.Frequency != Frequency || details.Hour != Hour
+                || (details.Frequency != ReportFrequency.Daily && details.Day != Day));
+        if (startsOver)
+            CountedFrom = at!.Value.ToUniversalTime();
         SavedReportId = details.SavedReportId;
         Recipients = string.Join(", ", recipients.Distinct(StringComparer.OrdinalIgnoreCase));
         Frequency = details.Frequency;
@@ -107,14 +119,17 @@ public sealed class ReportSubscription
         }
     }
 
-    /// <summary>Due when active and a scheduled time has passed since it was made or last ran.</summary>
+    /// <summary>Due when active and a scheduled time has passed since it was made, last ran or started over (<see cref="CountedFrom"/>).</summary>
     /// <param name="zone">The company's time zone, which the schedule's days and hour are in; null for the server's.</param>
     public bool IsDue(DateTimeOffset now, TimeZoneInfo? zone = null) => IsActive && (IsRetry(now, zone) || SlotPassed(now, zone));
 
     private bool SlotPassed(DateTimeOffset now, TimeZoneInfo? zone)
     {
         zone ??= TimeZoneInfo.Local;
-        var since = TimeZoneInfo.ConvertTime(LastRunAt ?? CreatedAt, zone).DateTime;
+        var from = LastRunAt ?? CreatedAt;
+        if (CountedFrom is { } counted && counted > from)
+            from = counted;
+        var since = TimeZoneInfo.ConvertTime(from, zone).DateTime;
         return LatestSlot(TimeZoneInfo.ConvertTime(now, zone).DateTime) > since;
     }
 

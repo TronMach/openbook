@@ -175,6 +175,7 @@ public static class DependencyInjection
         services.AddScoped<HomeWorkflowService>();
         services.AddScoped<Centers.CenterService>();
         services.AddSingleton<SignInThrottle>();
+        services.AddScoped<SecurityNotices>();
         services.AddScoped<AuthService>();
         services.AddScoped<UserService>();
         services.AddScoped<TwoFactorService>();

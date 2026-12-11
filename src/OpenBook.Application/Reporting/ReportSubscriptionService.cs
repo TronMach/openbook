@@ -41,7 +41,7 @@ public sealed class ReportSubscriptionService(
         var subscription = await store.GetSubscriptionAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
         await SavedReportAsync(details.SavedReportId, ct);
         var before = Snapshot(subscription);
-        subscription.Update(details);
+        subscription.Update(details, clock.UtcNow);
         store.Add(Audit(AuditAction.Updated, subscription, before));
         await store.SaveChangesAsync(ct);
         return subscription;
