@@ -4,7 +4,7 @@
 
 Administrators add people on **Settings → Users and invitations**. Each person signs in with their own username, so the audit log shows who did what.
 
-**Add a user** asks for a username, a starting password (at least 8 characters; ask them to change it after signing in) and a role:
+**Add a user** asks for a username, a starting password (at least 8 characters and not a common one such as `password123`; ask them to change it after signing in) and a role:
 
 | Role | Can |
 | --- | --- |
