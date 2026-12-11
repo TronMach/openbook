@@ -13,6 +13,7 @@
         <PostForm Action="@($"/sales/approvals/{Kind}/{Item.Id}")" data-enhance="false">
             <AntiforgeryToken />
             <input type="hidden" name="back" value="@Back" />
+            <input type="hidden" name="version" value="@Version" />
             <div class="field">
                 <label for="approval-note">@L["Note"] <span class="muted">@L["(needed to send it back)"]</span></label>
                 <input id="approval-note" name="note" maxlength="500" />
@@ -46,4 +47,7 @@ else if (Item.Approval == PriceApproval.Approved)
 
     /// <summary>The page to come back to after a decision.</summary>
     [Parameter, EditorRequired] public string Back { get; set; } = "/sales/approvals";
+
+    /// <summary>The record's version when the page opened, read before the record: a decision on a changed one is refused.</summary>
+    [Parameter] public int? Version { get; set; }
 }

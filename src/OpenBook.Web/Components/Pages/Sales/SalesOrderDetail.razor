@@ -1,5 +1,6 @@
 @page "/sales/orders/{Id:guid}"
 @inject SalesOrderService Orders
+@inject OpenBook.Application.IRecordVersions Versions
 @inject CustomerService CustomerService
 @inject CompanySettingsService Settings
 @inject OpenBook.Application.Inventory.StockReservations Reservations
@@ -44,7 +45,7 @@
     {
         <div class="alert success no-print" role="status">@(Done == "approved" ? L["Prices approved: it can be invoiced now."] : L["Sent back with your note."])</div>
     }
-    <PriceApprovalPanel Item="PriceApprovalItem.Of(_order)" Kind="orders" Back="@($"/sales/orders/{_order.Id}")" />
+    <PriceApprovalPanel Item="PriceApprovalItem.Of(_order)" Kind="orders" Back="@($"/sales/orders/{_order.Id}")" Version="_version" />
 
     <SalesDocument DocumentId="_order.Id" Company="_company" Customer="_customer" CustomerLabel="Ordered by" Facts="Facts" Lines="_order.Lines" Totals="Totals" Memo="@_order.Memo" />
 
@@ -167,6 +168,7 @@
 
 @code {
     private SalesOrder? _order;
+    private int? _version;
     private Customer? _customer;
     private OpenBook.Domain.Companies.Company? _company;
     private InvoicingProgress? _progress;
@@ -209,6 +211,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _version = await Versions.GetAsync<SalesOrder>(Id);
         _order = await Orders.GetAsync(Id);
         if (_order is null)
             return;
