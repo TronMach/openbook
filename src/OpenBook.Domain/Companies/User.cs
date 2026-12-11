@@ -165,13 +165,15 @@ public sealed class User
         return normalized;
     }
 
-    /// <summary>Length-only policy, per NIST SP 800-63B; no composition rules.</summary>
+    /// <summary>Length and a list of common passwords, per NIST SP 800-63B; no composition rules.</summary>
     public static void ValidatePassword(string password)
     {
         if (password is null || password.Length < MinPasswordLength)
             throw new DomainException("user.password_too_short", $"Passwords need at least {MinPasswordLength} characters.");
         if (password.Length > MaxPasswordLength)
             throw new DomainException("user.password_too_long", $"Passwords can be at most {MaxPasswordLength} characters.");
+        if (CommonPasswords.Contains(password))
+            throw new DomainException("user.password_common", "That password is one of the most common ones, which are tried first. Choose another: a few unrelated words make a good one.");
     }
 
     public bool IsLockedOut(DateTimeOffset now) => LockedUntil is { } until && until > now;

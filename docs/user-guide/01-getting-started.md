@@ -94,7 +94,7 @@ The first time you open OpenBook it shows **Set up your company**. On OpenBook S
 
 **3. Your sign-in**
 
-Choose a username and a password of at least 8 characters. This first person is an administrator and can add everyone else later.
+Choose a username and a password of at least 8 characters that isn't one of the common ones (OpenBook refuses those, such as `password123`; a few unrelated words make a good one). This first person is an administrator and can add everyone else later.
 
 Select **Create company**. You're signed in and taken to the **Chart of accounts** page, which offers starter charts, or, after an import, shows the accounts that came in. In the simple view (without an import) the starter chart for your legal structure is set up for you, trimmed to what you sell (no product sales or cost of goods sold for a services business, an Inventory Asset account when you keep stock), and you go to the home page, or to **Sales tax** to add your tax agency if you said you charge it. The home page has a **Getting started** list that ticks off each step as you do it. If OpenBook runs on a server in another time zone (a hosted or Docker server usually runs on UTC), set your **Time zone** under **Settings → Company details** first: it decides which day "today" is for new documents, what's overdue, when the scheduled jobs run, and the times shown on pages (history, sign-ins, emails sent). The usual order is:
 

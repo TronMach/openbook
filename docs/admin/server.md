@@ -13,6 +13,8 @@ From the folder with `docker-compose.yml`:
 
 `GET /healthz` answers `ok` while OpenBook runs and its database answers, for load balancers and monitoring. The image has a Docker `HEALTHCHECK` that asks it every 30 seconds (with `dotnet OpenBook.Web.dll healthcheck`, since the image has no curl), so `docker ps` and compose show the container as healthy or unhealthy; `healthcheck --url …` asks another address.
 
+The compose file runs both containers without extra privileges (`no-new-privileges`), OpenBook with none of the kernel's capabilities and PostgreSQL with only the few its start-up needs, so a flaw in either gives an attacker as little as possible inside the container. Keep those lines if you adapt the file.
+
 Data lives in two Docker volumes: `db-data` (PostgreSQL) and `app-data` (`/data` in the app: Data Protection keys, logs, the email folder). Both matter for a restore.
 
 ## HTTPS behind a reverse proxy
@@ -47,6 +49,8 @@ location / {
 
 with `map $http_upgrade $connection_upgrade { default upgrade; '' close; }` in the `http` block. `client_max_body_size` covers attachment and import uploads.
 
+**TLS settings.** Caddy's defaults are good as they are. With nginx, allow TLS 1.2 and 1.3 only (`ssl_protocols TLSv1.2 TLSv1.3;`) and leave its default ciphers; Mozilla's SSL Configuration Generator gives a full "intermediate" block, and an online test such as SSL Labs should then grade the site A. OpenBook itself sends `Strict-Transport-Security` (a year) on HTTPS requests, so browsers that have been to the site once refuse plain HTTP to it afterwards; don't add a second one at the proxy.
+
 **Compression.** OpenBook sends its stylesheets and scripts already compressed (Brotli or gzip) and cached for a year under names that change with each version, but pages and API answers go out as they are: a long list is 50–60 KB of HTML. Over a slow connection the proxy can compress them too: Caddy with `encode zstd gzip` inside the site block, nginx with `gzip on; gzip_types text/html application/json;` (text shrinks to about a tenth). OpenBook leaves this to the proxy on purpose. Compressing pages over HTTPS that hold a secret (the anti-forgery token in every form) next to text someone else can put in them (a search typed into the address) is the setting the BREACH attack needs. On a network you trust that doesn't matter; facing the internet, weigh it against the time saved, or leave pages uncompressed.
 
 Once it's on HTTPS, use the public address wherever OpenBook asks for one: **Settings → Online payments → Public address of OpenBook** (customer portal links and Stripe's return pages) and the redirect address shown on **Settings → Sign-in** for single sign-on.
@@ -68,6 +72,28 @@ HTTPS keeps what's sent private, but on its own it lets anyone who learns a pass
 **4. Hold API keys to where they're used.** Keys aren't held to the device rule, since programs have no passkeys. Give each key an expiry, the fewest areas that work, and an address list (**Only from these addresses**) naming where the program using it connects from; anywhere else it's refused, even if it's copied. The trusted devices section lists keys without a list that were used from outside the office lately.
 
 **5. The rest of the basics:** set `AllowedHosts` to the server's name, require two-factor sign-in at least for administrators and accountants (a passkey counts as two factors), keep the rate limits on, and never forward port 8080 from the router.
+
+## A database login that isn't a superuser
+
+The PostgreSQL image makes the compose file's `openbook` login a superuser, which OpenBook doesn't need: it only has to own its own database. A superuser login can also run programs on the database server (`COPY … TO PROGRAM`) and read its files, so if anyone ever got their own SQL through OpenBook, a separate owner login keeps them inside the books. To give OpenBook one:
+
+1. Take a backup ([Backups with pg_dump](#backups-with-pg_dump)) and stop OpenBook: `docker compose stop openbook`.
+2. Make the login and a database it owns (use a long random password of your own):
+
+   ```
+   docker compose exec db psql -U openbook -d postgres -c "CREATE ROLE openbook_app LOGIN PASSWORD 'your app password'" -c "CREATE DATABASE books OWNER openbook_app"
+   ```
+
+3. For a server that already has a company, copy it across as the new login:
+
+   ```
+   docker compose exec -T db sh -c "pg_dump -U openbook -d openbook -Fc | PGPASSWORD='your app password' pg_restore -h localhost -U openbook_app -d books --no-owner --no-privileges --exit-on-error"
+   ```
+
+   (On a new server, skip this: OpenBook creates its tables at the first start.)
+4. In `docker-compose.yml`, change the app's connection string to `Host=db;Database=books;Username=openbook_app;Password=your app password`, then `docker compose up -d`. Sign in and check that the books are as before; `verify-audit` (below) should say the chain is unbroken.
+
+The old `openbook` database stays as it was until you drop it. Keep the `openbook` login for administration (`pg_dump`, restores); in the backup commands below, `-d openbook` becomes `-d books`.
 
 ## Data Protection keys
 
