@@ -291,6 +291,10 @@
     [SupplyParameterFromQuery(Name = "customer")]
     private Guid? PresetCustomer { get; set; }
 
+    // Opened from an invoice's Receive payment: that invoice is filled in, paid in full, as most payments are.
+    [SupplyParameterFromQuery(Name = "invoice")]
+    private Guid? PresetInvoice { get; set; }
+
     private decimal TotalApplied => _rows.Sum(r => r.Amount ?? 0m);
     private decimal TotalDiscount => _rows.Sum(r => r.Discount ?? 0m);
 
@@ -346,7 +350,14 @@
         if (PresetCheck is { } check)
             await LoadCheckAsync(check, prefill: true);
         else if (PresetCustomer is { } preset)
+        {
             await LoadInvoicesAsync(preset);
+            if (_rows.FirstOrDefault(r => r.Invoice.Id == PresetInvoice) is { } row)
+            {
+                PayInFull(row);
+                _amount = row.Amount;
+            }
+        }
         _loaded = true;
     }
 

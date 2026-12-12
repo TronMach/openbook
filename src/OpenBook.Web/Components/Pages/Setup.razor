@@ -48,10 +48,13 @@
     }
     else
     {
+        @* Folded away: someone starting fresh saw this first, with a second Setup code box, and took it for a required step. *@
+        <details class="more-options setup-import" open="@(Source is not null)">
+        <summary>Moving from QuickBooks or another program?</summary>
         <form method="post" enctype="multipart/form-data" @formname="read" @onsubmit="ReadAsync">
             <AntiforgeryToken />
             <fieldset>
-                <legend>Moving from QuickBooks?</legend>
+                <legend>Read your export</legend>
                 @if (Code.Required)
                 {
                     <div class="field">
@@ -84,6 +87,7 @@
                 <button type="submit" class="secondary">Read the file</button>
             </fieldset>
         </form>
+        </details>
     }
 
     <EditForm Model="Input" FormName="setup" OnValidSubmit="SetUpAsync" method="post">
