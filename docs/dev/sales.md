@@ -12,6 +12,7 @@ Developer notes moved out of `CLAUDE.md` (index there). Read this file before ch
 - Price levels and rules, `Prices.Quote` the one place prices are worked out, `AutoPrice`, price lists with only what differs, lists based on another (`PriceLevels.Chain`), `FormNumbers`. "Advanced pricing (L12)"
 - Item quick change, `?copy=` and `?item=`, `PostingEngine.ChangeAsync`, deposit changes, batch invoices, emailing statements. "Everyday depth (2026-11-02)"
 - `SalesRepId` (`SalesReps`), commission rates and basis, `EarnedAsync`, `PendingAsync`, commission runs. "Sales reps and commissions (2026-11-24)"
+- First-day defaults (2026-12-12): with exactly one active tax code, a new customer (customer page and quick add) gets it; quick add's income account follows the item type (name containing "Service" or "Product") until chosen; an invoice's Receive payment opens `/sales/payments/new?customer=…&invoice=…`, that invoice paid in full; a payment still in Undeposited Funds says so on its page with a Make a deposit link. Below.
 
 ## Sales (M3)
 
@@ -113,3 +114,6 @@ Developer notes moved out of `CLAUDE.md` (index there). Read this file before ch
 - Not done: margin-based commission, splitting a sale between reps, commission on channel payouts.
 - Shipping details (L17 W2, 2026-11-29): `Invoice.ShipVia` (≤ 50) and `TrackingNumber` (≤ 100), checked before staging (`Invoice.Shipping`), set by `CreateInvoiceCommand` or later by `InvoiceService.SetShippingAsync` (posted only; touches no entry, so paid and closed-period invoices too; audited, both in the invoice snapshot), migration `WholesaleEdition`. Shown on the invoice page (Shipping details card, `POST /sales/invoices/{id}/shipping`, errors as `shippingError`) and printed as facts. A sales order shipment's `InvoiceFromSourceCommand.ShippingCharge` adds a line on `ItemService.ShippingItemAsync` (the company's Service or NonInventory item named "Shipping", reactivated if need be, else a new untaxed service on income "Shipping and Delivery Income"; any other type named "Shipping" is refused, `item.shipping_not_service`), described "Shipping · {ship via}"; it's not a source line, so changing the invoice treats it like any typed line.
 
+## First-day defaults (2026-12-12)
+
+From a walkthrough as a new owner on 0.23.0: a customer added with "No sales tax" made the first invoice go out without the tax just set up, a product added from the invoice landed in Service Revenue, and Receive payment opened with nothing filled in. Each default above is only a starting value the person can change; none applies once there are two or more active tax codes or the income account was picked.
