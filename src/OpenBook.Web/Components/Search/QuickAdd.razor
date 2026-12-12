@@ -21,7 +21,7 @@
         {
             <div class="field">
                 <label for="@($"{_titleId}-type")">@L["What is it?"]</label>
-                <select id="@($"{_titleId}-type")" @bind="_type">
+                <select id="@($"{_titleId}-type")" @bind="_type" @bind:after="TypeChanged">
                     <option value="@ItemType.Service">@L["A service"]</option>
                     <option value="@ItemType.NonInventory">@L["A product, not counted in stock"]</option>
                 </select>
@@ -34,7 +34,7 @@
             {
                 <div class="field">
                     <label for="@($"{_titleId}-income")">@L["Income account"]</label>
-                    <select id="@($"{_titleId}-income")" @bind="_incomeAccountId">
+                    <select id="@($"{_titleId}-income")" @bind="_incomeAccountId" @bind:after="() => _incomeChosen = true">
                         @foreach (var account in _incomeAccounts)
                         {
                             <option value="@account.Id">@account.Name</option>
@@ -76,6 +76,8 @@
     private decimal? _rate;
     private bool _taxable = true;
     private Guid? _incomeAccountId;
+    private bool _incomeChosen;
+    private Guid? _taxCodeId;
     private IReadOnlyList<Account> _incomeAccounts = [];
 
     [Parameter, EditorRequired]
@@ -101,10 +103,27 @@
     protected override async Task OnInitializedAsync()
     {
         _name = Name ?? string.Empty;
+        if (Kind == QuickAddKind.Customer)
+        {
+            // A company with one sales tax code charges it to a new customer, as the customer page does.
+            var codes = (await Ops.RunAsync<SalesTaxService, IReadOnlyList<TaxCode>>(s => s.ListCodesAsync())).Where(c => c.IsActive).ToList();
+            _taxCodeId = codes.Count == 1 ? codes[0].Id : null;
+        }
+
         if (Kind != QuickAddKind.Item)
             return;
         _incomeAccounts = await Ops.RunAsync<ItemService, IReadOnlyList<Account>>(s => s.IncomeAccountsAsync());
-        _incomeAccountId = _incomeAccounts.FirstOrDefault()?.Id;
+        TypeChanged();
+    }
+
+    // The income account follows what it is ("Service Revenue" for a service, "Product Sales" for a product), as the
+    // starter chart names them, until someone picks one; a chart without such names keeps its first income account.
+    private void TypeChanged()
+    {
+        if (_incomeChosen)
+            return;
+        var word = _type == ItemType.Service ? "Service" : "Product";
+        _incomeAccountId = (_incomeAccounts.FirstOrDefault(a => a.Name.Contains(word, StringComparison.OrdinalIgnoreCase)) ?? _incomeAccounts.FirstOrDefault())?.Id;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -144,7 +163,7 @@
             var address = string.IsNullOrWhiteSpace(_address) ? null : _address.Trim();
             await OnSaved.InvokeAsync(Kind switch
             {
-                QuickAddKind.Customer => new QuickAdded(await Ops.RunAsync<CustomerService, Customer>(s => s.CreateAsync(new CustomerDetails(name, Email: email, BillingAddress: address)))),
+                QuickAddKind.Customer => new QuickAdded(await Ops.RunAsync<CustomerService, Customer>(s => s.CreateAsync(new CustomerDetails(name, Email: email, BillingAddress: address, TaxCodeId: _taxCodeId)))),
                 QuickAddKind.Vendor => new QuickAdded(await Ops.RunAsync<VendorService, Vendor>(s => s.CreateAsync(new VendorDetails(name, Email: email, Address: address)))),
                 _ => new QuickAdded(await Ops.RunAsync<ItemService, Item>(s => s.CreateQuickAsync(name, _type, _rate ?? 0m, _taxable, _incomeAccountId))),
             });

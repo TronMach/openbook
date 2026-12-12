@@ -14,7 +14,7 @@ Everything here starts from **Sales** in the menu.
 - **Payment terms** set the due date of their invoices: due on receipt, net 15, net 30 and so on. An **early payment discount** turns them into terms like "2% 10, Net 30": a customer who pays within 10 days may take 2% off.
 - **Price level** gives this customer a pricing baseline (see [Pricing](13-pricing.md)).
 - **Sub-customer of** puts a job, project or location under another customer, up to five levels. Tick **bill with parent** to have the parent billed and sent statements for it.
-- **Tax code** and **exemption certificate** decide the sales tax on their invoices (see [Sales tax](12-sales-tax.md)).
+- **Tax code** and **exemption certificate** decide the sales tax on their invoices (see [Sales tax](12-sales-tax.md)). When the company has just one tax code, a new customer starts with it; choose **No sales tax** for one who doesn't pay it.
 - **Sales territory** (its own card on the customer's page, once there are territories) puts the customer in a territory; see [Sales territories](#sales-territories).
 
 The customer page shows their invoices, payments and balance, and has a **Statement** you can print or email, and a **Price list** of what they pay for each item (see [Pricing](13-pricing.md#reports)).
@@ -166,7 +166,7 @@ Afterwards each invoice links to its page; **Print them** opens **Sales → Prin
 
 ## Receiving payments
 
-When a customer pays an invoice, record it with **Receive payment**: on the invoice page, or **Sales → Receive payment** (`n` then `p`).
+When a customer pays an invoice, record it with **Receive payment**: on the invoice page, or **Sales → Receive payment** (`n` then `p`). From the invoice page the form opens with that invoice paid in full; change the amount if they paid part of it.
 
 1. Choose the **customer**. Their open invoices are listed, and named under **Amount received**.
 2. Enter the **amount received**. It's applied to the oldest invoices first, taking any early payment discount they qualify for, and the line under the amount says what it pays ("Pays invoice 1001 in full.") and any credit left over. Change the amounts against each invoice if the customer said otherwise, or use **Pay in full** on a row.
