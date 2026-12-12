@@ -83,6 +83,7 @@ The first time you open OpenBook it shows **Set up your company**. On OpenBook S
 - **When do you count income and expenses?**: when you send the invoice or get the bill (accrual), or when the money comes in or goes out (cash). Reports start on this basis, and each can show the other; it can be changed under **Settings → Company details**. Many small businesses file on cash; ask your tax adviser if you aren't sure.
 - **What do you sell?** (services, products or both), **I keep products in stock and want them counted** and **I charge sales tax**: in the simple view these set up your chart of accounts for you (see below). In the full view you choose a starter chart on the next page instead.
 - **Region** sets how dates look on invoices, statements and emails. It starts at your browser's region.
+- **Time zone** is where the business is. It starts at your browser's time zone (a server, especially one in Docker, usually runs on UTC, which would make "today" turn over in the evening). It decides which day "today" is for new documents, what's overdue, when the scheduled jobs run, and the times shown on pages. You can change it later under **Settings → Company details**.
 - **Email, phone and address** are optional; the address is printed on invoices.
 
 **2. Books**
@@ -94,7 +95,7 @@ The first time you open OpenBook it shows **Set up your company**. On OpenBook S
 
 Choose a username and a password of at least 12 characters that isn't one of the common ones (OpenBook refuses those, such as `password1234`; a few unrelated words make a good one). This first person is an administrator and can add everyone else later.
 
-Select **Create company**. You're signed in and taken to the **Chart of accounts** page, which offers starter charts, or, after an import, shows the accounts that came in. In the simple view (without an import) the starter chart for your legal structure is set up for you, trimmed to what you sell (no product sales or cost of goods sold for a services business, an Inventory Asset account when you keep stock), and you go to the home page, or to **Sales tax** to add your tax agency if you said you charge it. The home page has a **Getting started** list that ticks off each step as you do it. If OpenBook runs on a server in another time zone (a hosted or Docker server usually runs on UTC), set your **Time zone** under **Settings → Company details** first: it decides which day "today" is for new documents, what's overdue, when the scheduled jobs run, and the times shown on pages (history, sign-ins, emails sent). The usual order is:
+Select **Create company**. You're signed in and taken to the **Chart of accounts** page, which offers starter charts, or, after an import, shows the accounts that came in. In the simple view (without an import) the starter chart for your legal structure is set up for you, trimmed to what you sell (no product sales or cost of goods sold for a services business, an Inventory Asset account when you keep stock), and you go to the home page, or to **Sales tax** to add your tax agency if you said you charge it. The home page has a **Getting started** list that ticks off each step as you do it. The usual order is:
 
 1. Pick a chart of accounts ([chapter 3](03-chart-of-accounts.md)).
 2. Enter opening balances, if you're moving from other books.

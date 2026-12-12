@@ -321,6 +321,31 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
         Assert.Equal(("owner", ViewMode.Simple), (own.Username, own.Mode));
     }
 
+    // Asked since a first-day walkthrough (2026-12-12): a company in Docker ran on the server's UTC.
+    [Fact]
+    public async Task Setup_asks_for_the_time_zone_and_offers_to_start_at_the_browsers()
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var setup = await browser.GetStringAsync("/setup");
+        Assert.Contains("id=\"time-zone\"", setup, StringComparison.Ordinal);
+        Assert.Contains("data-browser-zone", setup, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"America/New_York\"", setup, StringComparison.Ordinal);
+        try
+        {
+            await SetUp(browser, ("Input.TimeZoneId", "America/New_York"));
+            Assert.Equal("America/New_York", OpenBook.Application.CompanyTime.Zone.Id);
+            await using var scope = _app.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<OpenBookDbContext>();
+            Assert.Equal("America/New_York", (await db.Companies.SingleAsync()).TimeZoneId);
+            var created = await db.AuditRecords.SingleAsync(a => a.EntityType == "company" && a.Action == Domain.Auditing.AuditAction.Created);
+            Assert.Contains("\"TimeZoneId\":\"America/New_York\"", created.After, StringComparison.Ordinal);
+        }
+        finally
+        {
+            OpenBook.Application.CompanyTime.Use(null);
+        }
+    }
+
     [Fact]
     public async Task Menu_pictures_show_in_both_views_until_the_person_hides_them()
     {
