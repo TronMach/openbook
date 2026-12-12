@@ -1,0 +1,53 @@
+# Does what docs/admin/server.md tells someone running OpenBook with Docker to do, on a runner that's thrown away
+# afterwards (tools/test-docker-install.sh): update from the newest release with a year of books in it, a fresh install
+# with the passwords in .env, a pg_dump and keys backup restored onto a new server, and keys put back the wrong way.
+# Nothing is published. Runs when what it checks changes.
+name: Docker install
+
+on:
+  push:
+    branches: [master]
+    paths: &paths
+      - '.github/workflows/docker-install.yml'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'docker-compose.yml'
+      - 'Directory.Build.props'
+      - 'tools/test-docker-install.sh'
+      - 'tools/docker-install-check.py'
+      - 'src/OpenBook.Web/Program.cs'
+      - 'src/OpenBook.Web/OpenBook.Web.csproj'
+      - 'src/OpenBook.Web/Hosting/**'
+      - 'src/OpenBook.Web/Cli/**'
+      - 'src/OpenBook.Infrastructure.Postgres/**'
+      - 'docs/admin/server.md'
+      - 'src/OpenBook.Web/Components/Pages/SystemPage.razor'
+      - 'src/OpenBook.Infrastructure/Persistence/DatabaseLogin.cs'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'Release tag to update from (blank: the newest)'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-install-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  docker:
+    name: Install, update and restore with Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # The release tags, for the update.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install, update, back up and restore
+        run: bash tools/test-docker-install.sh ${{ inputs.from }}

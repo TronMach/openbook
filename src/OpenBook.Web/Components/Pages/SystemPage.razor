@@ -69,7 +69,15 @@
             <dt>Runtime</dt><dd>@RuntimeInformation.FrameworkDescription on @RuntimeInformation.OSDescription</dd>
             <dt>Running since</dt><dd>@Started.InCompanyTime().ToString("g") (@Uptime)</dd>
             <dt>Company time zone</dt><dd>@CompanyTime.Zone.Id</dd>
-            <dt>Database</dt><dd>@Database</dd>
+            <dt>Database</dt>
+            <dd>
+                @Database
+                @if (_superuser == true)
+                {
+                    <br /><span class="out-of-balance">@L["The database login has full admin rights (it's a superuser). OpenBook doesn't need them, and a login without them keeps anyone who got in through OpenBook inside the books. How to change it:"]
+                    <a href="@(OpenBook.Web.Help.HelpGuide.RepositoryDocs)admin/server.md#a-database-login-that-isnt-a-superuser" target="_blank" rel="noopener">@L["A database login that isn't a superuser"]</a>.</span>
+                }
+            </dd>
             @if (DatabaseSize is { } size)
             {
                 <dt>Company file size</dt><dd>@Size(size)</dd>
@@ -418,12 +426,14 @@ docker compose up -d</pre>
     private ForwardedTrust _trust;
     private DeviceRule? _rule;
     private string? _linkAddress;
+    private bool? _superuser;
 
     protected override async Task OnInitializedAsync()
     {
         _log = Services.GetService<FileLoggerProvider>();
         if (Install.IsDesktop)
             return;
+        _superuser = await DatabaseLogin.IsSuperuserAsync(Storage);
         _publicPort = PublicPort.Read(Configuration);
         _bound = PublicPort.BoundPorts(Services);
         _trust = TrustedProxies.Trust(Configuration);

@@ -48,12 +48,10 @@ The first start creates `openbook.db` in `src/OpenBook.Web`, the folder the proj
 
 ### With Docker, single file
 
-```bash
-docker build -t openbook .
-```
+Each release has a ready-made image. Use the newest version from the [releases page](https://github.com/TronMach/openbook/releases) in place of `1.2.0`:
 
 ```bash
-docker run -p 8080:8080 -v openbook-data:/data openbook
+docker run -p 8080:8080 -v openbook-data:/data ghcr.io/tronmach/openbook:1.2.0
 ```
 
 Then open `http://localhost:8080`. The company file is kept in the `openbook-data` volume, so it survives restarts and upgrades.
@@ -66,7 +64,7 @@ The repository's `docker-compose.yml` starts OpenBook and PostgreSQL 17 together
 docker compose up -d
 ```
 
-Before you do, change the three `change-me` passwords in `docker-compose.yml`: one for the database's administrator (`POSTGRES_PASSWORD`), and one for OpenBook's own login, which goes in both `OPENBOOK_DB_PASSWORD` and the connection string. OpenBook won't start with the sample one. Then `docker compose logs openbook` shows a **setup code**, which the setup page asks for, so only whoever runs the server can set up the company. Open `http://localhost:8080` on the server. Other computers reach it through an HTTPS reverse proxy, such as Caddy, nginx or Traefik, on the server.
+Before you do, put two long random passwords in a file named `.env` beside `docker-compose.yml`: one for the database's administrator (`POSTGRES_PASSWORD`) and one for OpenBook's own login (`OPENBOOK_DB_PASSWORD`). Leave `docker-compose.yml` itself as it is, so updates go smoothly. The [server guide](../admin/server.md) has the commands. Then `docker compose logs openbook` shows a **setup code**, which the setup page asks for, so only whoever runs the server can set up the company. Open `http://localhost:8080` on the server. Other computers reach it through an HTTPS reverse proxy, such as Caddy, nginx or Traefik, on the server.
 
 > In-app backups (see [People, backups and safety](08-users-and-backups.md)) work with the single company file. With PostgreSQL, back up the database with `pg_dump`.
 
@@ -132,5 +130,7 @@ With two-factor sign-in, signing in takes your password and a 6-digit code from 
 OpenBook Desktop looks for new versions by itself and offers to install them from its tray icon and **Settings → System**, backing up first.
 
 OpenBook Server for Windows looks too, and links to the new installer on **Settings → System**: run it on the server computer and choose **Several people on our network** again.
+
+OpenBook with Docker and PostgreSQL updates by checking out the new release and running `docker compose up -d`, which downloads the new version ([server guide](../admin/server.md#updates)).
 
 Otherwise, stop OpenBook, get the new version, and start it again. It updates the company file or database on start-up. Take a backup first; it's one click on the **Backup & restore** page.

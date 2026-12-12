@@ -2,14 +2,48 @@
 
 For whoever looks after the server. This page is about the Docker image with PostgreSQL, for several people working on the books from their own computers. (In an office with a Windows computer that stays on, [OpenBook Server for Windows](windows-server.md) is easier: an installer, no Docker, no database to look after. One person on one Windows computer can use [OpenBook Desktop](desktop.md) instead; a company can move from Desktop to Server later, see [Moving a desktop company in](#moving-a-desktop-company-in).)
 
+## What you need
+
+- A computer with Docker Engine and its Compose plugin (`docker compose version` answers v2 or later), and git. Each release comes with a ready-made image for 64-bit Intel and AMD processors (`ghcr.io/tronmach/openbook`, about 160 MB to download and 580 MB on disk). On other processors (ARM), or where the server can't reach GitHub's registry, Compose builds the image from the source instead, which wants about 2 GB of memory and 5 GB of disk.
+- Docker set to start with the computer (`sudo systemctl enable docker` on most Linux systems). The compose file starts OpenBook and its database again whenever Docker starts, so after a power cut the server comes back by itself.
+
 ## Starting it
 
-From the folder with `docker-compose.yml`:
+1. Get OpenBook at its newest release. The [Releases](https://github.com/TronMach/openbook/releases) page names it; use that version in place of `v1.2.0`:
 
-1. Change the three `change-me` passwords in `docker-compose.yml` to long random passwords of your own: `POSTGRES_PASSWORD` is the database administrator's (`postgres`), and `OPENBOOK_DB_PASSWORD` and the one in the app's connection string are OpenBook's own login (`openbook`), so those two are the same. OpenBook refuses to start with `change-me`, since anyone who has read the file knows it. PostgreSQL keeps the password a database was first created with, so for a database already started with the sample one, change it there too: `docker compose exec db psql -U openbook -c "ALTER USER openbook PASSWORD 'your new password'"`.
-2. `docker compose up -d` builds the image and starts PostgreSQL and OpenBook. The first start creates the database tables.
-3. Get the setup code: `docker compose logs openbook` shows a line saying OpenBook has no company yet, with a code like `K7QM-3XRT`. Until a company exists, anyone who can reach the server could open the setup page, so it asks for this code. A new code is made each time OpenBook starts without a company; set `OpenBook:SetupCode` to choose one yourself (for automated installs).
-4. On the server itself, open `http://localhost:8080`, enter the code and set up the company (or move a desktop company in first: the move needs an empty database). Do it straight away. Other computers can't open that port, on purpose; they come in through the HTTPS proxy below.
+   ```
+   git clone https://github.com/TronMach/openbook.git
+   cd openbook
+   git checkout v1.2.0
+   ```
+
+2. Choose the two database passwords, in a file named `.env` beside `docker-compose.yml`. `POSTGRES_PASSWORD` is the database administrator's (`postgres`) and `OPENBOOK_DB_PASSWORD` OpenBook's own login (`openbook`). This makes both, long and random, readable by you alone:
+
+   ```
+   printf 'POSTGRES_PASSWORD=%s\nOPENBOOK_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" > .env
+   chmod 600 .env
+   ```
+
+   Leave `docker-compose.yml` itself as it is, so an update never clashes with your changes: settings of your own go in `docker-compose.override.yml` ([Your own settings](#your-own-settings)). Without a `.env`, `docker compose` says which password is missing. PostgreSQL keeps the passwords a database was first created with, so changing them in `.env` later changes nothing: change them in the database too, `docker compose exec db psql -U openbook -c "ALTER USER openbook PASSWORD 'the new password'"`.
+3. `docker compose up -d` downloads OpenBook's image for this release (or builds it, several minutes, where there isn't one for this computer) and starts PostgreSQL and OpenBook. The first start creates the database tables, which takes a minute or two: wait until `docker compose ps` shows `openbook` as `healthy`.
+4. Get the setup code: `docker compose logs openbook | grep "setup code"` shows a line saying OpenBook has no company yet, with a code like `K7QM-3XRT`. Until a company exists, anyone who can reach the server could open the setup page, so it asks for this code. A new code is made each time OpenBook starts without a company; set `OpenBook:SetupCode` to choose one yourself (for automated installs).
+5. On the server itself, open `http://localhost:8080`, enter the code and set up the company (or move a desktop company in first: the move needs an empty database). Do it straight away. Other computers can't open that port, on purpose; they come in through the HTTPS proxy below.
+
+The first start's log has a few lines that look worse than they are: `fail: … Failed executing DbCommand` about `__EFMigrationsHistory` (the database is new, so its tables aren't there yet), `No XML encryptor configured` (the keys are protected by the volume's permissions instead, below) and `Failed to determine the https port for redirect` (HTTPS is the proxy's job). Anything else marked `fail` or `crit` is worth reading.
+
+### Your own settings
+
+Settings from this guide (`AllowedHosts`, `OpenBook__TrustedProxies`, `OpenBook__Updates__Check` and the rest under [Settings worth knowing](#settings-worth-knowing)) go in a file named `docker-compose.override.yml` beside `docker-compose.yml`, which `docker compose` reads with it and git leaves alone:
+
+```yaml
+services:
+  openbook:
+    environment:
+      AllowedHosts: "books.example.com"
+      OpenBook__TrustedProxies: "172.18.0.0/16"
+```
+
+Then `docker compose up -d` again.
 
 `GET /healthz` answers `ok` while OpenBook runs and its database answers, for load balancers and monitoring. The image has a Docker `HEALTHCHECK` that asks it every 30 seconds (with `dotnet OpenBook.Web.dll healthcheck`, since the image has no curl), so `docker ps` and compose show the container as healthy or unhealthy; `healthcheck --url …` asks another address.
 
@@ -79,7 +113,7 @@ OpenBook only has to own its own database. A superuser login can also run progra
 
 The compose file does this for a new database: the first start runs `compose/postgres/init-openbook.sh`, which makes the `openbook` login (not a superuser, can't create databases or logins) and the `openbook` database it owns. The administrator is `postgres`, whose password only you need. To check: `docker compose exec db psql -U postgres -tAc "select rolsuper from pg_roles where rolname = 'openbook'"` answers `f`.
 
-A database made before December 2026 keeps its logins when you take the new compose file: there `openbook` is the superuser, and the script doesn't run again. Put its password in both `OPENBOOK_DB_PASSWORD` and the connection string, and OpenBook starts as before. To give it a login of its own:
+**Settings → System** warns when OpenBook's login is a superuser. A database made before December 2026 keeps its logins when you take the new compose file: there `openbook` is the superuser, there's no `postgres` login, and the script doesn't run again. Put its password in `OPENBOOK_DB_PASSWORD` in `.env` ([Updates](#updates) has the one-time move), and OpenBook starts as before. To give it a login of its own:
 
 1. Take a backup ([Backups with pg_dump](#backups-with-pg_dump)) and stop OpenBook: `docker compose stop openbook`.
 2. Make the login and a database it owns (use a long random password of your own):
@@ -94,7 +128,16 @@ A database made before December 2026 keeps its logins when you take the new comp
    docker compose exec -T db sh -c "pg_dump -U openbook -d openbook -Fc | PGPASSWORD='your app password' pg_restore -h localhost -U openbook_app -d books --no-owner --no-privileges --exit-on-error"
    ```
 
-4. In `docker-compose.yml`, change the app's connection string to `Host=db;Database=books;Username=openbook_app;Password=your app password`, then `docker compose up -d`. Sign in and check that the books are as before; `verify-audit` (below) should say the chain is unbroken.
+4. Give OpenBook the new connection string in `docker-compose.override.yml` ([Your own settings](#your-own-settings)), then `docker compose up -d`:
+
+   ```yaml
+   services:
+     openbook:
+       environment:
+         ConnectionStrings__OpenBook: "Host=db;Database=books;Username=openbook_app;Password=your app password"
+   ```
+
+   Sign in and check that the books are as before; `verify-audit` (below) should say the chain is unbroken.
 
 The old `openbook` database stays as it was until you drop it. Keep the `openbook` login for administration; in the backup commands below, use `-U openbook_app -d books`.
 
@@ -115,20 +158,22 @@ If a secret can't be read, nothing is changed and the message names it: enter th
 
 ## Backups with pg_dump
 
-The in-app backup buttons are for the single SQLite company file; with PostgreSQL the Backup page shows these commands instead. A backup is a `pg_dump` custom-format file plus a copy of the keys:
+The in-app backup buttons are for the single SQLite company file; with PostgreSQL the Backup page shows these commands instead. A backup is a `pg_dump` custom-format file plus a copy of the keys, taken through the app so their owner and permissions come along:
 
 ```
 docker compose exec -T db pg_dump -U openbook -d openbook -Fc > openbook-$(date +%Y%m%d-%H%M).dump
-docker compose cp openbook:/data/keys ./keys-backup
+docker compose exec -T openbook tar -C /data -cf - keys > keys-$(date +%Y%m%d-%H%M).tar
 ```
+
+Back up the keys with every dump, not once: OpenBook makes a new key every three months, and secrets saved after that need it. Keep a copy of `.env` too.
 
 Schedule it, for example every night at 01:30 from the host's crontab, keeping 30 days:
 
 ```
-30 1 * * * cd /srv/openbook && docker compose exec -T db pg_dump -U openbook -d openbook -Fc > backups/openbook-$(date +\%Y\%m\%d).dump && find backups -name 'openbook-*.dump' -mtime +30 -delete
+30 1 * * * cd /srv/openbook && docker compose exec -T db pg_dump -U openbook -d openbook -Fc > backups/openbook-$(date +\%Y\%m\%d).dump && docker compose exec -T openbook tar -C /data -cf - keys > backups/keys-$(date +\%Y\%m\%d).tar && find backups \( -name 'openbook-*.dump' -o -name 'keys-*.tar' \) -mtime +30 -delete
 ```
 
-and copy the `backups` folder somewhere else (another machine, object storage). `pg_dump` takes a consistent snapshot while OpenBook runs.
+and copy the `backups` folder somewhere else (another machine, object storage). `pg_dump` takes a consistent snapshot while OpenBook runs. Keep the folder as private as the keys (`chmod 700 backups`).
 
 To restore, stop OpenBook, empty the database and restore into it as OpenBook's own login, so the tables stay its own:
 
@@ -139,25 +184,29 @@ docker compose exec -T db pg_restore -U openbook -d openbook --no-owner < openbo
 docker compose start openbook
 ```
 
-If the keys were lost too, put the saved keys back into the `app-data` volume (`docker compose cp ./keys-backup/. openbook:/data/keys`) before starting OpenBook. Try a restore on a spare machine now and then: a backup is only proven by restoring it.
+If the keys were lost too, or you're restoring onto another server, put the saved keys back into the `app-data` volume before starting OpenBook, through the app so they belong to it:
+
+```
+docker compose run --rm --no-deps -T --entrypoint tar openbook -C /data -xf - < keys-20261101.tar
+```
+
+(`docker compose cp` would leave them belonging to root, where OpenBook can't read them: it then refuses to start and says so. Keys already put back that way are given to it with `docker compose run --rm --no-deps --user root --cap-add CHOWN --entrypoint chown openbook -R app:app /data/keys`.) Try a restore on a spare machine now and then: a backup is only proven by restoring it.
 
 The ledger's safeguards (balanced, immutable entries; the append-only audit log) are database triggers, and `pg_dump` / `pg_restore` carry them along. OpenBook's restore checks don't run on a `pg_restore`, so restore only your own dumps.
 
 ## Updates
 
-A server doesn't check for new versions unless `OpenBook:Updates:Check` is `true` (for example `OpenBook__Updates__Check: "true"` in the compose file). It then shows what's available on **Settings → System → Updates**, and never installs anything itself. Back up the database (above), then update it yourself:
-
-Get the new source (`git pull`, or unpack the release's source), then:
+A server doesn't check for new versions unless `OpenBook:Updates:Check` is `true` (for example `OpenBook__Updates__Check: "true"` in `docker-compose.override.yml`). It then shows what's available on **Settings → System → Updates**, and never installs anything itself. Take a backup (above), then update it yourself from the folder with `docker-compose.yml`, with the new version from the [Releases](https://github.com/TronMach/openbook/releases) page:
 
 ```bash
-docker compose build --pull
-```
-
-```bash
+git fetch --tags
+git checkout v1.3.0
 docker compose up -d
 ```
 
-The database is migrated when the new version starts.
+`docker compose up -d` downloads the new version's image (or builds it where there isn't one for this computer, as when it was set up). To build it from the source anyway, run `docker compose build --pull` before `docker compose up -d`. The database is migrated when the new version starts (a minute or two; `docker compose ps` shows `healthy` when it's done). Sessions and passwords carry over, so people sign in as before. **Settings → System** shows the version now running.
+
+**Once, on a server set up before December 2026**, whose passwords are in `docker-compose.yml` itself: git won't update a file you've changed, so move them out first. Make a `.env` beside it with `OPENBOOK_DB_PASSWORD` set to the password in the old connection string (`Password=…`), and `POSTGRES_PASSWORD` set to the same one (an existing database ignores it). Copy anything else you changed in the file into `docker-compose.override.yml` ([Your own settings](#your-own-settings)). Then put the shipped file back with `git checkout docker-compose.yml` and update as above. The image those servers built for themselves, `openbook:latest`, isn't used any more: `docker image rm openbook:latest` frees its space. Such a database keeps `openbook` as a superuser; [A database login that isn't a superuser](#a-database-login-that-isnt-a-superuser) changes that.
 
 ## Moving a desktop company in
 
@@ -166,6 +215,8 @@ A company kept by OpenBook Desktop moves into the server's empty database with t
 1. On the desktop computer, quit OpenBook (**Quit OpenBook** on its tray icon, or **Settings → System → Quit OpenBook**) and copy two things to the server, say into `/srv/openbook/move`:
    - the company file `Documents\OpenBook\openbook.db`;
    - the keys folder `%LOCALAPPDATA%\OpenBook\keys`.
+
+   OpenBook runs in its container as user 1654, so give it the copies: `sudo chown -R 1654:1654 /srv/openbook/move`.
 2. Make sure the server's database is empty: nobody has set up a company there. (If someone did, empty it as in the restore steps above.)
 3. Run the move in a one-off app container, which uses the server's own keys folder as the target:
 
@@ -186,13 +237,13 @@ Nothing is changed when a check fails; the message says what differed. `move.tar
 ## Other tasks
 
 - **A forgotten password**: `docker compose exec openbook dotnet OpenBook.Web.dll reset-password <username>` (add `--restore-admin` when nobody can administer the company any more, `--clear-two-factor` for a lost phone, `--allow-any-device` when only approved devices may sign in and nobody has one left).
-- **Updating OpenBook**: take a backup, get the new source, then `docker compose build --pull` and `docker compose up -d`. New database changes are applied when OpenBook starts.
+- **Updating OpenBook**: see [Updates](#updates).
 - **Logs**: one file per day in `/data/logs`; **Settings → System** shows background jobs and recent problems, and **Download support file** there zips the last seven days of logs with addresses, usernames, passwords, keys and tokens taken out, for a bug report.
 - **Checking the audit trail**: `docker compose exec openbook dotnet OpenBook.Web.dll verify-audit` works out every audit record's fingerprint again (it reads only, so OpenBook keeps running). Each day the log records where the chain has reached (`Audit chain at position …`), and the accountant's package records it too; `verify-audit --fingerprint 1234:<first 16 or more characters>` checks that a fingerprint noted then is still the same, which shows a rewrite of the audit trail by someone with access to the database. For a SQLite company, `--against <backup file>` compares with a backup instead. Exit code 3 means the chain is broken or differs.
 - **Offering the QuickBooks export helper**: copy `OpenBook.QuickBooksExport.exe` (built by `tools/package-qb-export.ps1`, see [the desktop guide](desktop.md#the-quickbooks-export-helper)) into a `QuickBooks` folder beside `OpenBook.Web.dll` (in a container, `/app/QuickBooks`) and the import page links to it for accountants.
 - **Rate limits**: sign-in attempts (passwords, two-factor codes, single sign-on, accepting an invitation, the setup code) are limited to 20 a minute per address, and the links people open without signing in (customer portal, payment pages, emailed document links, invitations, capture devices, Stripe's webhook) to 120. Too many answers 429 "Too many tries". Change them with `OpenBook__RateLimits__SignInPerMinute` and `OpenBook__RateLimits__LinksPerMinute` (0 turns one off). Behind a proxy the limits apply to the client's address only with forwarded headers on (`ASPNETCORE_FORWARDEDHEADERS_ENABLED`, as the compose file sets); otherwise every request comes from the proxy and shares one limit. **Settings → System** shows the limits in force.
 - **More than one OpenBook container** on the same PostgreSQL database (behind a load balancer): every container serves pages, and each background job (the hourly work, scheduled emails, webhooks, bank and channel syncs, backups) runs in one container at a time, which holds a lease on it and renews it each run. If that container stops, another takes the job over once the lease lapses (within 90 minutes for the hourly work, minutes for the rest). Share the Data Protection keys folder between them, or sign-ins and stored secrets won't work across containers.
-- **SQLite on a server**: the image also runs without PostgreSQL (`docker run -p 8080:8080 -v openbook-data:/data openbook`): one company file in `/data`, with the in-app backups. PostgreSQL is better for several people.
+- **SQLite on a server**: the image also runs without PostgreSQL (`docker run -p 8080:8080 -v openbook-data:/data ghcr.io/tronmach/openbook:1.2.0`, with the release's version): one company file in `/data`, with the in-app backups. PostgreSQL is better for several people.
 
 ## Alerts and monitoring
 

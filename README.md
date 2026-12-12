@@ -12,7 +12,7 @@ Moving in from QuickBooks Desktop or Online, GnuCash, Xero, Wave or FreshBooks i
 ## Getting it
 
 - **Windows:** download `OpenBook-Setup-<version>.exe` from [Releases](https://github.com/TronMach/openbook/releases) and run it. Choose **Just me** (it installs for your Windows user, without administrator rights) or **Several people on our network** ([OpenBook Server for Windows](docs/admin/windows-server.md)). The installer isn't code-signed yet, so Windows may warn before it runs: [check the download](#checking-the-download), then **More info → Run anyway**.
-- **Docker:** `docker compose up -d` with the included `docker-compose.yml` (change its passwords first). See [docs/admin/server.md](docs/admin/server.md).
+- **Docker:** `docker compose up -d` with the included `docker-compose.yml`, after putting two passwords in a `.env` file beside it. See [docs/admin/server.md](docs/admin/server.md).
 - **From source:** install the [.NET 10 SDK](https://dotnet.microsoft.com/download), then `dotnet run --project src/OpenBook.Web` and open the address it prints.
 
 ## Checking the download

@@ -1,8 +1,11 @@
-# OpenBook with PostgreSQL, for several users on a server:  docker compose up -d   then open http://localhost:8080
-# Change the three change-me passwords below first: OpenBook won't start with the sample one. POSTGRES_PASSWORD is the
-# database administrator's (postgres); OPENBOOK_DB_PASSWORD and the connection string's are OpenBook's own login, so
-# those two are the same. A new database gives OpenBook a login that owns its database and nothing more
-# (compose/postgres/init-openbook.sh); a database made before that keeps its logins (docs/admin/server.md).
+# OpenBook with PostgreSQL, for several users on a server (docs/admin/server.md). Leave this file as it is, so updates
+# never clash with it: the passwords go in a file named .env beside it, which git ignores:
+#   POSTGRES_PASSWORD=...      the database administrator's (postgres)
+#   OPENBOOK_DB_PASSWORD=...   OpenBook's own login (openbook)
+# Use long random ones (openssl rand -hex 24). Then docker compose up -d (it downloads OpenBook's image for this release),
+# and open http://localhost:8080 on this computer.
+# A new database gives OpenBook a login that owns its database and nothing more (compose/postgres/init-openbook.sh); a
+# database made before December 2026 keeps its logins (docs/admin/server.md).
 # The first start logs a setup code (docker compose logs openbook) that /setup asks for. Put a TLS reverse proxy (Caddy, nginx, Traefik) in front for anything beyond a LAN;
 # ASPNETCORE_FORWARDEDHEADERS_ENABLED makes the app trust its X-Forwarded-* headers. To reach it from outside the office
 # without opening a port, see the tailscale and cloudflare services at the end and docs/admin/remote-access.md.
@@ -12,8 +15,8 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: change-me
-      OPENBOOK_DB_PASSWORD: change-me
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Put POSTGRES_PASSWORD and OPENBOOK_DB_PASSWORD in a .env file beside docker-compose.yml (docs/admin/server.md)}
+      OPENBOOK_DB_PASSWORD: ${OPENBOOK_DB_PASSWORD:?Put POSTGRES_PASSWORD and OPENBOOK_DB_PASSWORD in a .env file beside docker-compose.yml (docs/admin/server.md)}
     # No privileges beyond what PostgreSQL's start-up needs (it hands the data folder to the postgres user).
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
@@ -28,8 +31,11 @@ services:
       retries: 10
 
   openbook:
+    # The ready-made image of this release, which docker compose up -d downloads. Where there isn't one for this computer
+    # (ARM) or it can't be reached, Compose builds the same version from this folder instead. The tag always matches
+    # <Version> in Directory.Build.props; the release workflow checks.
+    image: ghcr.io/tronmach/openbook:0.23.0
     build: .
-    image: openbook:latest
     restart: unless-stopped
     depends_on:
       db:
@@ -39,14 +45,14 @@ services:
       # Open it to the network only without that setting, or anyone could choose the address they appear to come from.
       - "127.0.0.1:8080:8080"
     environment:
-      ConnectionStrings__OpenBook: "Host=db;Database=openbook;Username=openbook;Password=change-me"
+      ConnectionStrings__OpenBook: "Host=db;Database=openbook;Username=openbook;Password=${OPENBOOK_DB_PASSWORD:?Put POSTGRES_PASSWORD and OPENBOOK_DB_PASSWORD in a .env file beside docker-compose.yml (docs/admin/server.md)}"
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       # The public port answers customers' links and payment webhooks only, for the cloudflare service below. It isn't
       # published on this computer: only containers in this file reach it.
       OpenBook__PublicPort: "8081"
       # With either service below, believe forwarded addresses from this file's network only: its subnet is under
-      # IPAM > Config in "docker network inspect openbook_default" (docs/admin/remote-access.md).
-      # OpenBook__TrustedProxies: "172.18.0.0/16"
+      # IPAM > Config in "docker network inspect openbook_default". Set OpenBook__TrustedProxies to it in
+      # docker-compose.override.yml, not here (docs/admin/remote-access.md).
     # OpenBook runs as a user without privileges and needs none of the kernel's capabilities.
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]

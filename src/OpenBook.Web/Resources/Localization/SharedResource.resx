@@ -227,6 +227,9 @@
   <data name="A CSV with Donor, Date and Amount columns, and Description, Reference, In kind (Yes or No), Goods value and Goods description if it has them. Each donor must already be a customer with that name. Nothing is imported unless every row can be. Gifts already there with the same donor, date, amount and reference are left out, so a file can be imported again." xml:space="preserve">
     <value>A CSV with Donor, Date and Amount columns, and Description, Reference, In kind (Yes or No), Goods value and Goods description if it has them. Each donor must already be a customer with that name. Nothing is imported unless every row can be. Gifts already there with the same donor, date, amount and reference are left out, so a file can be imported again.</value>
   </data>
+  <data name="A database login that isn't a superuser" xml:space="preserve">
+    <value>A database login that isn't a superuser</value>
+  </data>
   <data name="A device whose access is removed clears everything it holds the next time it connects. If the device is lost, tick &quot;also sign out my other sessions&quot; so it can't start capturing again (this browser stays signed in)." xml:space="preserve">
     <value>A device whose access is removed clears everything it holds the next time it connects. If the device is lost, tick "also sign out my other sessions" so it can't start capturing again (this browser stays signed in).</value>
   </data>
@@ -6379,6 +6382,9 @@
   </data>
   <data name="The customer is chosen." xml:space="preserve">
     <value>The customer is chosen.</value>
+  </data>
+  <data name="The database login has full admin rights (it's a superuser). OpenBook doesn't need them, and a login without them keeps anyone who got in through OpenBook inside the books. How to change it:" xml:space="preserve">
+    <value>The database login has full admin rights (it's a superuser). OpenBook doesn't need them, and a login without them keeps anyone who got in through OpenBook inside the books. How to change it:</value>
   </data>
   <data name="The day it reached you; the check's own date is in the memo." xml:space="preserve">
     <value>The day it reached you; the check's own date is in the memo.</value>

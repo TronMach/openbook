@@ -1,8 +1,9 @@
 <Project>
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <!-- The latest release, for anything built without one given (Docker, running from source). Packaging passes its own. -->
-    <Version>0.16.0</Version>
+    <!-- The latest release, for anything built without one given (Docker, running from source). Packaging passes its own.
+         Set it to the new version before tagging a release (docs/admin/releasing.md); the Release workflow checks. -->
+    <Version>0.23.0</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

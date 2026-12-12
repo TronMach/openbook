@@ -81,6 +81,14 @@ if (!isConsoleCommand && !installation.IsDesktop
     return 1;
 }
 
+// Keys it can't read (put back from a backup as another user) would fail every sign-in while the server looks healthy.
+if (!isConsoleCommand
+    && OpenBook.Web.Hosting.KeyFolderCheck.Refusal(installation.KeysFolder ?? builder.Configuration["OpenBook:DataProtectionKeys"]) is { } unreadableKeys)
+{
+    await Console.Error.WriteLineAsync(unreadableKeys);
+    return 1;
+}
+
 // A desktop copy already running for this company: open its page instead of starting another.
 if (!isConsoleCommand && installation.IsDesktop)
 {
