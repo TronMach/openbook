@@ -5,6 +5,7 @@
 @page "/nonprofit/pledges/{Id:guid}/email"
 @page "/nonprofit/statements/{Year:int}/{Id:guid}/email"
 @using System.ComponentModel.DataAnnotations
+@using OpenBook.Domain.Companies
 @inject EmailService Email
 @inject FormDesignService Designs
 @inject OpenBook.Application.Sales.ScheduledEmailService Scheduled
@@ -22,13 +23,13 @@
     @if (Sent is not null)
     {
         <div class="alert notice" role="status">
-            @(Sent == "scheduled" ? "The email is scheduled." : "The email has gone.") <a href="@_backLink">Back</a>
+            @(Sent == "scheduled" ? "The email is scheduled." : _folder ? "Email is set to save to a folder for testing, so the email was saved there and nobody received it." : "The email has gone.") <a href="@_backLink">Back</a>
         </div>
     }
 
     @if (!_configured)
     {
-        <p>Email isn't set up yet. <ActionLink Href="/settings/email">Set it up in Settings</ActionLink>, then come back to send.</p>
+        <p>Email isn't set up yet. <ActionLink Href="/settings/email">Set it up in Settings</ActionLink>, then come back to send, or <a href="@_backLink">go back</a>.</p>
         @if (_pdfLink is not null)
         {
             <p><a href="@_pdfLink" target="_blank">Download the PDF</a> to send it yourself instead.</p>
@@ -98,7 +99,7 @@
                             <label class="check"><InputRadio Value="@("later")" /> Send later, on</label>
                         </InputRadioGroup>
                         <InputDate Type="InputDateType.DateTimeLocal" id="send-at" @bind-Value="Input.SendAt" aria-label="Send on" />
-                        <span class="hint">In the company's time zone (@CompanyTime.Zone.DisplayName). The PDF is made when the email goes, so it shows the invoice as it is then.</span>
+                        <span class="hint">In the company's time zone: @CompanyTime.Zone.DisplayName. The PDF is made when the email goes, so it shows the invoice as it is then.</span>
                     </fieldset>
                 }
 
@@ -135,6 +136,7 @@
     private string _path = "";
     private string _query = "";
     private bool _configured;
+    private bool _folder;
     private bool _known;
     private bool _canLink;
     private bool _showCopies;
@@ -161,7 +163,10 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _configured = (await Email.GetSettingsAsync()).IsConfigured;
+        var emailSettings = await Email.GetSettingsAsync();
+        _configured = emailSettings.IsConfigured;
+        // Folder mode keeps messages on the server for testing; saying "The email has gone" there misled owners.
+        _folder = emailSettings.Delivery == EmailDelivery.Folder;
         var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
         _path = path;
         if (!Describe(path))

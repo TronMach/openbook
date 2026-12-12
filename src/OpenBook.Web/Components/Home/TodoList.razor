@@ -187,9 +187,11 @@
             new((await Get<AccountService>().ListAsync()).Count > 0, L["Set up your chart of accounts"], "/accounts", L["the accounts every amount is filed under"]),
             new(banking.Count > 0, L["Add your bank and card accounts"], "/accounts/new", L["as accounts of type Bank or Credit card"]),
             new((await sales.ListCustomersAsync(default)).Count > 0, L["Add a customer"], "/customers/new", L["or import a list"]),
-            new((await sales.ListItemsAsync(default)).Count > 0, L["Add the products and services you sell"], "/items/new", L["each with its price"]),
+            // The "Services" item setup makes has no price: the step is done once something has one.
+            new((await sales.ListItemsAsync(default)).Any(i => i.Rate > 0m), L["Add the products and services you sell"], "/items/new", L["each with its price"]),
             new(figures.InvoicesUsed || figures.SalesReceiptsUsed, L["Make your first invoice or sales receipt"], "/sales/invoices/new", L["a receipt is for sales paid on the spot"]),
-            new(email.IsConfigured, L["Set up email"], "/settings/email", L["so invoices and statements can be sent from OpenBook"]),
+            // Saving to a folder is for trying things out: nothing reaches customers until a way to send is chosen.
+            new(email.IsConfigured && email.Delivery != EmailDelivery.Folder, L["Set up email"], "/settings/email", L["so invoices and statements can be sent from OpenBook"]),
             new(banking.Any(a => a.LastReconciledDate is not null), L["Reconcile a bank account"], "/banking", L["check the books against a bank statement"]),
         ];
         if (Storage.Provider != DatabaseProvider.Postgres)

@@ -124,7 +124,12 @@
                     <ActionLink Class="button secondary" Href="/sales-tax/rates/new">New rate</ActionLink>
                 }
             </div>
-            @if (_rates.Count == 0)
+            @if (_rates.Count == 0 && _agencies.Any(a => a.IsActive))
+            {
+                @* After saving the first agency nothing said what came next, and invoices can't charge tax without a rate. *@
+                <p class="alert notice" role="status">Next, add the rate you charge with <strong>New rate</strong>, so customers and invoices can charge it.</p>
+            }
+            else if (_rates.Count == 0)
             {
                 <p class="muted">No rates yet.</p>
             }

@@ -64,6 +64,11 @@
             @if (_payment.AmountRefunded > 0m) { <dt>Refunded</dt><dd>@Labels.Amount(_payment.AmountRefunded)</dd> }
             <dt>Received into</dt><dd>@_chart.FullName(_payment.DepositAccountId)</dd>
             @if (_payment.DepositId is { } depositId) { <dt>Bank deposit</dt><dd><a href="/banking/deposits/@depositId">View deposit</a></dd> }
+            else if (_payment.Status == DocumentStatus.Posted && !_inBank)
+            {
+                @* Said here too: owners recording a first payment didn't know the money wasn't in the bank yet. *@
+                <dt>Bank deposit</dt><dd>Not yet. <ActionLink Href="/banking/deposits/new">Make a deposit</ActionLink> when it goes to the bank.</dd>
+            }
             @if (_payment.PayoutId is { } payoutId) { <dt>Payout</dt><dd><a href="/sales/channels/payouts/@payoutId">View payout</a></dd> }
             @if (_payment.Reference is not null) { <dt>Reference</dt><dd>@_payment.Reference</dd> }
             @if (_payment.Method is { } method) { <dt>Payment method</dt><dd>@PaymentMethods.Label(method)</dd> }

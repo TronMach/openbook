@@ -530,7 +530,9 @@
         }
 
         Input ??= _customer is null
-            ? new CustomerModel { ParentId = ParentQuery }
+            // A company with one sales tax code charges it to a new customer unless they say otherwise; with "No sales tax" by
+            // default, a first invoice went out without the tax the company set up.
+            ? new CustomerModel { ParentId = ParentQuery, TaxCodeId = _taxCodes.Count(c => c.IsActive) == 1 ? _taxCodes.First(c => c.IsActive).Id : null }
             : new CustomerModel
             {
                 DisplayName = _customer.DisplayName,
