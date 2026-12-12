@@ -34,7 +34,7 @@ services:
     # The ready-made image of this release, which docker compose up -d downloads. Where there isn't one for this computer
     # (ARM) or it can't be reached, Compose builds the same version from this folder instead. The tag always matches
     # <Version> in Directory.Build.props; the release workflow checks.
-    image: ghcr.io/tronmach/openbook:0.23.0
+    image: ghcr.io/tronmach/openbook:0.23.1
     build: .
     restart: unless-stopped
     depends_on:

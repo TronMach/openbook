@@ -232,6 +232,7 @@ jobs:
         run: |
           docker run -d --name check -p 8081:8080 "$IMAGE:$VERSION"
           sh tools/wait-for-health.sh check http://localhost:8081
+          sh tools/check-page-scripts.sh http://localhost:8081
 
       - name: Push
         env:

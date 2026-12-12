@@ -4,9 +4,9 @@
 #
 #   tools/test-docker-install.sh [<release tag to update from>]
 #
-# 1. Update: installs the release (the newest v* tag by default) as owners did before December 2026, passwords written
-#    into docker-compose.yml, fills it with a year of demo books, then makes the one-time move to .env and updates to the
-#    commit checked out here. The books must be the same afterwards, the audit trail unbroken and the password still
+# 1. Update: installs the release (the newest v* tag by default) as its guide said (from 0.23.0, passwords in .env;
+#    before, written into docker-compose.yml), fills it with a year of demo books, then (from an older release) makes the
+#    one-time move to .env and updates to the commit checked out here. The books must be the same afterwards, the audit trail unbroken and the password still
 #    good.
 # 2. Fresh install: with a .env only, sets up a company with the setup code from the log.
 # 3. Backup and restore: pg_dump and the keys' tar file, both volumes deleted, a new server with new passwords, then the
@@ -65,8 +65,16 @@ step "1. Update from $old to $(git -C "$repo" log -1 --format='%h %s' "$commit")
 git clone -q "$repo" "$work/obtest-update"
 cd "$work/obtest-update"
 git checkout -q "$old"
-# As the old guide said: change the sample passwords in docker-compose.yml itself.
-sed -i 's/change-me/Old-db-passw0rd/g' docker-compose.yml
+# Releases from 0.23.0 take their passwords from .env (and make OpenBook a login of its own); older ones had sample
+# passwords in docker-compose.yml, which their guide said to change in the file itself.
+if grep -q 'OPENBOOK_DB_PASSWORD' docker-compose.yml; then
+    env_compose=yes
+    printf 'POSTGRES_PASSWORD=Old-admin-passw0rd\nOPENBOOK_DB_PASSWORD=Old-db-passw0rd\n' > .env
+    chmod 600 .env
+else
+    env_compose=no
+    sed -i 's/change-me/Old-db-passw0rd/g' docker-compose.yml
+fi
 # Releases up to v0.22.0 restored with the package advisory audit on, so they no longer build once a package they use
 # has an advisory (warnings are errors). Owners met that on the update itself; here it only stands in the way.
 grep -q 'NuGetAudit=false' Dockerfile || sed -i 's|^RUN dotnet restore \(.*\)$|RUN dotnet restore \1 -p:NuGetAudit=false|' Dockerfile
@@ -78,9 +86,12 @@ healthy
 counts > "$work/before.txt"
 cat "$work/before.txt"
 
-# The one-time move from server.md's Updates: passwords to .env, the shipped compose file back, then the usual update.
-printf 'POSTGRES_PASSWORD=Old-db-passw0rd\nOPENBOOK_DB_PASSWORD=Old-db-passw0rd\n' > .env
-chmod 600 .env
+# From an older release, the one-time move from server.md's Updates: passwords to .env, the shipped compose file back,
+# then the usual update.
+if [ "$env_compose" = no ]; then
+    printf 'POSTGRES_PASSWORD=Old-db-passw0rd\nOPENBOOK_DB_PASSWORD=Old-db-passw0rd\n' > .env
+    chmod 600 .env
+fi
 git checkout -q -- docker-compose.yml Dockerfile
 git fetch -q "$repo" HEAD
 git checkout -q "$commit"
@@ -93,8 +104,10 @@ diff "$work/before.txt" "$work/after.txt" || die "The books changed in the updat
 echo "The books are the same."
 docker compose run --rm --no-deps openbook verify-audit | tee "$work/verify.txt"
 grep -q Unbroken "$work/verify.txt" || die "verify-audit didn't report an unbroken trail."
-# The old compose file signed OpenBook in as the database's superuser; Settings → System says so.
-$check login "$address" owner "$password" /accountant/check "The books agree" /settings/system "full admin rights"
+# The compose file before 0.23.0 signed OpenBook in as the database's superuser; Settings → System says so.
+if [ "$env_compose" = no ]; then admin="full admin rights"; else admin="!full admin rights"; fi
+$check login "$address" owner "$password" /accountant/check "The books agree" /settings/system "$admin"
+sh "$repo/tools/check-page-scripts.sh" "$address" || die "The updated image doesn't serve its pages' scripts."
 docker compose down -v >/dev/null
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -114,6 +127,7 @@ healthy
     || die "OpenBook's database login is a superuser."
 code=$(docker compose logs openbook | grep -o 'setup code [A-Z0-9-]*' | tail -n 1 | cut -d' ' -f3)
 [ -n "$code" ] || die "The log has no setup code."
+sh "$repo/tools/check-page-scripts.sh" "$address" || die "The image doesn't serve its pages' scripts."
 $check setup "$address" "$code" owner "$password"
 $check login "$address" owner "$password" /settings/system "$(grep -o '<Version>[^<]*' "$repo/Directory.Build.props" | cut -d'>' -f2)" \
     /settings/system "!full admin rights"

@@ -21,7 +21,10 @@ RUN dotnet restore src/OpenBook.Web/OpenBook.Web.csproj -p:NuGetAudit=false
 COPY src/ src/
 # The user guide, which the app shows at /help.
 COPY docs/user-guide/ docs/user-guide/
-RUN dotnet publish src/OpenBook.Web/OpenBook.Web.csproj -c Release -o /app --no-restore
+# Restores again now the pages are here: the SDK adds the package that serves Blazor's own script
+# (_framework/blazor.web.js) only for a project with Razor components, which the restore above can't see yet. With
+# --no-restore the image had no such script, and every page that updates as you work stood still.
+RUN dotnet publish src/OpenBook.Web/OpenBook.Web.csproj -c Release -o /app -p:NuGetAudit=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 # Links the image published with each release (ghcr.io/tronmach/openbook) to this repository and its licence.
