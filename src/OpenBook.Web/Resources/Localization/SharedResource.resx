@@ -1778,6 +1778,9 @@
   <data name="Customers owe you" xml:space="preserve">
     <value>Customers owe you</value>
   </data>
+  <data name="daily copies go to the Backups folder beside your books; choose another drive or a folder your cloud storage syncs" xml:space="preserve">
+    <value>daily copies go to the Backups folder beside your books; choose another drive or a folder your cloud storage syncs</value>
+  </data>
   <data name="Damaged in transit" xml:space="preserve">
     <value>Damaged in transit</value>
   </data>
@@ -2513,6 +2516,9 @@
   <data name="Forgot your password? On the computer running OpenBook, run it with reset-password to set a new one." xml:space="preserve">
     <value>Forgot your password? On the computer running OpenBook, run it with reset-password to set a new one.</value>
   </data>
+  <data name="Forgot your password? Quit OpenBook from its icon by the clock (right-click it), then open Command Prompt and run this, with your username in place of yourname:" xml:space="preserve">
+    <value>Forgot your password? Quit OpenBook from its icon by the clock (right-click it), then open Command Prompt and run this, with your username in place of yourname:</value>
+  </data>
   <data name="Forwarded client addresses" xml:space="preserve">
     <value>Forwarded client addresses</value>
   </data>
@@ -2825,6 +2831,9 @@
   <data name="If the difference is really spending that wasn't recorded yet, void the difference, record the spending and count again." xml:space="preserve">
     <value>If the difference is really spending that wasn't recorded yet, void the difference, record the spending and count again.</value>
   </data>
+  <data name="If you forget it, quit OpenBook from its icon by the clock (right-click it), then open Command Prompt and run this, with your username in place of yourname:" xml:space="preserve">
+    <value>If you forget it, quit OpenBook from its icon by the clock (right-click it), then open Command Prompt and run this, with your username in place of yourname:</value>
+  </data>
   <data name="Import" xml:space="preserve">
     <value>Import</value>
   </data>
@@ -2951,6 +2960,9 @@
   <data name="Invoices, estimates, credit memos and sales receipts can go to customers as a text with a link to view them (and, for invoices, to pay online). OpenBook sends them through your company's own Twilio account: its details go here." xml:space="preserve">
     <value>Invoices, estimates, credit memos and sales receipts can go to customers as a text with a link to view them (and, for invoices, to pay online). OpenBook sends them through your company's own Twilio account: its details go here.</value>
   </data>
+  <data name="It asks for a new password twice. Then start OpenBook again from the Start menu." xml:space="preserve">
+    <value>It asks for a new password twice. Then start OpenBook again from the Start menu.</value>
+  </data>
   <data name="It can't be sent yet:" xml:space="preserve">
     <value>It can't be sent yet:</value>
   </data>
@@ -3061,6 +3073,9 @@
   </data>
   <data name="Keep a copy somewhere safe" xml:space="preserve">
     <value>Keep a copy somewhere safe</value>
+  </data>
+  <data name="Keep backups off this computer" xml:space="preserve">
+    <value>Keep backups off this computer</value>
   </data>
   <data name="Keep price" xml:space="preserve">
     <value>Keep price</value>
@@ -4210,6 +4225,9 @@
   </data>
   <data name="OpenBook couldn't finish that. Go back and try again; if it was a save, check whether it went through first." xml:space="preserve">
     <value>OpenBook couldn't finish that. Go back and try again; if it was a save, check whether it went through first.</value>
+  </data>
+  <data name="OpenBook Desktop backs up every day to the Backups folder beside your company file until you change it here. That folder is on the same disk as your books, so a broken or lost computer takes both: choose another drive, or a folder your cloud storage syncs (such as OneDrive or Dropbox), in Folder (full path) below. Backups run while OpenBook is running: when the computer was off at the time, the next start makes one." xml:space="preserve">
+    <value>OpenBook Desktop backs up every day to the Backups folder beside your company file until you change it here. That folder is on the same disk as your books, so a broken or lost computer takes both: choose another drive, or a folder your cloud storage syncs (such as OneDrive or Dropbox), in Folder (full path) below. Backups run while OpenBook is running: when the computer was off at the time, the next start makes one.</value>
   </data>
   <data name="OpenBook Desktop can only be reached from this computer, so a phone can't send what it captured. Move the company to OpenBook Server to capture on the go." xml:space="preserve">
     <value>OpenBook Desktop can only be reached from this computer, so a phone can't send what it captured. Move the company to OpenBook Server to capture on the go.</value>
@@ -6521,8 +6539,8 @@
   <data name="The scanned check" xml:space="preserve">
     <value>The scanned check</value>
   </data>
-  <data name="The server's ({0})" xml:space="preserve">
-    <value>The server's ({0})</value>
+  <data name="The server's: {0}" xml:space="preserve">
+    <value>The server's: {0}</value>
   </data>
   <data name="The simple view has a short menu by task and a home page that walks through each step; the full view has every area. Each person can switch with the link at the top of the page, and their choice is kept." xml:space="preserve">
     <value>The simple view has a short menu by task and a home page that walks through each step; the full view has every area. Each person can switch with the link at the top of the page, and their choice is kept.</value>
@@ -6709,6 +6727,9 @@
   </data>
   <data name="This claim is approved and billed. Void its bill to change it." xml:space="preserve">
     <value>This claim is approved and billed. Void its bill to change it.</value>
+  </data>
+  <data name="This computer's: {0}" xml:space="preserve">
+    <value>This computer's: {0}</value>
   </data>
   <data name="This doesn't pay any invoice yet." xml:space="preserve">
     <value>This doesn't pay any invoice yet.</value>

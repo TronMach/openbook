@@ -192,7 +192,7 @@ Each backup is checked the way a restore would check it before it's saved and be
 
 On **OpenBook Server for Windows** this is already on too, to the `Backups` folder in `C:\ProgramData\OpenBook`. That's on the same computer as the books, so choose S3-compatible storage, or have the folder copied somewhere else.
 
-On **OpenBook Desktop** this is already on: every day from noon to the `Backups` folder beside your company file (`Documents\OpenBook\Backups`), keeping 14. Backups only run while OpenBook is running; if the computer was off at noon, the next start makes one. Change it like any schedule, and consider a folder on another drive or one your cloud storage syncs.
+On **OpenBook Desktop** this is already on: every day from noon to the `Backups` folder beside your company file (`Documents\OpenBook\Backups`), keeping 14. Backups only run while OpenBook is running; if the computer was off at noon, the next start makes one. That folder is on the same disk as your books, so a broken or stolen computer would take both: change the schedule's **Folder (full path)** to another drive or a folder your cloud storage syncs (OneDrive, Dropbox and the like). Until you do, the home page's **Getting started** list shows **Keep backups off this computer** as not done.
 
 ### Restoring on a new computer
 

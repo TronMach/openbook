@@ -183,6 +183,50 @@ public sealed partial class InstallationTests : IAsyncLifetime
         Assert.Contains("can only be reached from this computer", users, StringComparison.Ordinal);
     }
 
+    // First-day walkthrough of Desktop (2026-12-12): the pages a new owner reads speak about this computer, not a server.
+    [Fact]
+    public async Task Desktop_first_day_pages_speak_about_this_computer()
+    {
+        await DesktopAsync();
+        var browser = _app!.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        // A forgotten password: the whole command to run, not just its name.
+        var login = await browser.GetStringAsync("/login");
+        Assert.Contains("Quit OpenBook from its icon by the clock", login, StringComparison.Ordinal);
+        Assert.Contains("reset-password yourname</code>", login, StringComparison.Ordinal);
+        Assert.Contains(WebUtility.HtmlEncode(Installation.CommandProgram), login, StringComparison.Ordinal);
+        Assert.DoesNotContain("On the computer running OpenBook", login, StringComparison.Ordinal);
+        await SignInAsync(browser);
+
+        // The default backups beside the company file share its disk, so Getting started asks for somewhere else.
+        var backupFolder = _app.Services.GetRequiredService<Installation>().BackupFolder!;
+        await InScope(sp => sp.GetRequiredService<ScheduledBackupService>().SetUpDefaultAsync(backupFolder));
+        Assert.False(StepDone(await browser.GetStringAsync("/"), "Keep backups off this computer"));
+        await InScope(sp => sp.GetRequiredService<ScheduledBackupService>().UpdateAsync(new BackupScheduleDetails(true, BackupFrequency.Daily,
+            DayOfWeek.Sunday, ScheduledBackupService.DefaultHour, BackupDestination.Folder, Path.Combine(_folder, "USB drive", "OpenBook")), null));
+        var home = await browser.GetStringAsync("/");
+        Assert.DoesNotContain("Schedule backups", home, StringComparison.Ordinal);
+        Assert.True(StepDone(home, "Keep backups off this computer"));
+
+        var company = await browser.GetStringAsync("/settings/company");
+        Assert.Contains("This computer&#x27;s: ", company, StringComparison.Ordinal);
+        Assert.DoesNotContain("((", company, StringComparison.Ordinal);
+
+        // Email: no link address customers could never reach, and where the test folder is.
+        var email = await browser.GetStringAsync("/settings/email");
+        Assert.Contains("leave this empty: customers get the PDF attached instead", email, StringComparison.Ordinal);
+        Assert.Contains(WebUtility.HtmlEncode(Path.Combine(DataFolder, "mail")), email, StringComparison.Ordinal);
+    }
+
+    /// <summary>Whether the Getting started line holding <paramref name="text"/> is ticked.</summary>
+    private static bool StepDone(string page, string text)
+    {
+        var at = page.IndexOf(text, StringComparison.Ordinal);
+        Assert.True(at >= 0, $"No step \"{text}\".");
+        var item = page.LastIndexOf("<li", at, StringComparison.Ordinal);
+        return page[item..at].StartsWith("<li class=\"done\"", StringComparison.Ordinal);
+    }
+
     // Elsewhere a named pipe is a socket, and a client can reach one that's closing after the command before.
     [WindowsFact]
     public async Task The_tray_icon_backs_up_and_quits_through_a_pipe_named_in_the_running_file()
@@ -235,5 +279,13 @@ public sealed partial class InstallationTests : IAsyncLifetime
         Assert.Contains("Data protection keys", system, StringComparison.Ordinal);
         Assert.DoesNotContain("/settings/system/quit", system, StringComparison.Ordinal);
         Assert.DoesNotContain("can only be reached from this computer", await browser.GetStringAsync("/settings/users"), StringComparison.Ordinal);
+
+        // A server keeps its wording: whoever runs it resets passwords, and backups are scheduled like anything else.
+        Assert.Contains("On the computer running OpenBook, run it with reset-password", await browser.GetStringAsync("/login"), StringComparison.Ordinal);
+        var home = await browser.GetStringAsync("/");
+        Assert.Contains("Schedule backups", home, StringComparison.Ordinal);
+        Assert.DoesNotContain("Keep backups off this computer", home, StringComparison.Ordinal);
+        Assert.Contains("The server&#x27;s: ", await browser.GetStringAsync("/settings/company"), StringComparison.Ordinal);
+        Assert.DoesNotContain("leave this empty: customers get the PDF attached instead", await browser.GetStringAsync("/settings/email"), StringComparison.Ordinal);
     }
 }

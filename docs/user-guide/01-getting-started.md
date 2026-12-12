@@ -95,7 +95,7 @@ The first time you open OpenBook it shows **Set up your company**. On OpenBook S
 
 Choose a username and a password of at least 12 characters that isn't one of the common ones (OpenBook refuses those, such as `password1234`; a few unrelated words make a good one). This first person is an administrator and can add everyone else later.
 
-Select **Create company**. You're signed in and taken to the **Chart of accounts** page, which offers starter charts, or, after an import, shows the accounts that came in. In the simple view (without an import) the starter chart for your legal structure is set up for you, trimmed to what you sell (no product sales or cost of goods sold for a services business, an Inventory Asset account when you keep stock), and you go to the home page, or to **Sales tax** to add your tax agency if you said you charge it. The home page has a **Getting started** list that ticks off each step as you do it. The usual order is:
+Select **Create company**. You're signed in and taken to the **Chart of accounts** page, which offers starter charts, or, after an import, shows the accounts that came in. In the simple view (without an import) the starter chart for your legal structure is set up for you, trimmed to what you sell (no product sales or cost of goods sold for a services business, an Inventory Asset account when you keep stock), and you go to the home page, or to **Sales tax** to add your tax agency if you said you charge it. The home page has a **Getting started** list that ticks off each step as you do it. On OpenBook Desktop, backups are already on, to a folder beside your books; its last step, **Keep backups off this computer**, is ticked once they go to another drive or a cloud-synced folder. The usual order is:
 
 1. Pick a chart of accounts ([chapter 3](03-chart-of-accounts.md)).
 2. Enter opening balances, if you're moving from other books.
@@ -106,7 +106,7 @@ If you're moving from QuickBooks, GnuCash, Xero, Wave or FreshBooks, see [Moving
 
 ## Signing in and out
 
-Go to OpenBook's address and sign in with your username and password, or with **Sign in with …** when your company uses single sign-on (see [Single sign-on](08-users-and-backups.md#single-sign-on)). You stay signed in on that browser while you keep using it; after 8 hours without activity, or 12 hours after you signed in however busy you've been, you're asked to sign in again. **Sign out** is in the menu under your username, at the right of the top bar.
+Go to OpenBook's address and sign in with your username and password, or with **Sign in with …** when your company uses single sign-on (see [Single sign-on](08-users-and-backups.md#single-sign-on)). You stay signed in on that browser while you keep using it; after 8 hours without activity, or 12 hours after you signed in however busy you've been, you're asked to sign in again. **Sign out** is in the menu under your username, at the right of the top bar. Closing the browser signs you out too: on OpenBook Desktop, OpenBook itself keeps running (its icon stays by the clock), and opening it again from the Start menu usually asks you to sign in. [Desktop or Server](08-users-and-backups.md#desktop-or-server) says more about the icon, quitting and updates.
 
 Select your username in the top bar, then **Password and sessions**, to change your password. The same page lists every browser and device signed in as you, with when each was last used. You can sign out any one of them, or **Sign out all other sessions** if you think someone else has your password. Changing your password signs out every other session too.
 
@@ -118,7 +118,13 @@ If another administrator can sign in, they can reset your password on the **User
 dotnet run --project src/OpenBook.Web -- reset-password yourname
 ```
 
-On OpenBook Desktop, quit OpenBook, open a command prompt in `%LOCALAPPDATA%\Programs\OpenBook` and run `OpenBook.Web.exe reset-password yourname`.
+On OpenBook Desktop, quit OpenBook (right-click its icon by the clock, then **Quit OpenBook**), open **Command Prompt** and run this, with your username in place of `yourname`. The sign-in page shows the same line, with the folder OpenBook is installed in:
+
+```bat
+"%LOCALAPPDATA%\Programs\OpenBook\OpenBook.Web.exe" reset-password yourname
+```
+
+Then start OpenBook again from the Start menu.
 
 It asks for the new password twice. Add `--clear-two-factor` to turn off their two-factor sign-in as well, for someone who has also lost their phone and recovery codes. Add `--restore-admin` to make them an active administrator, when nobody else can.
 
