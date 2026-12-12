@@ -108,6 +108,26 @@ public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, Sig
         return new SignInResult(SignInStatus.Succeeded, await store.AuthenticatedAsync(user, ct), MustSetUpTwoFactor: settings?.RequiresTwoFactor(user.Role) == true);
     }
 
+    /// <summary>
+    /// OpenBook Desktop's "Keep me signed in on this computer": a browser that ticked it signs in again without the
+    /// password while the user is active, on the same security stamp (a password change or "sign out all other
+    /// sessions" forgets it) and with two-factor exactly as it was then. Single sign-on only and a role that still has to
+    /// set up two-factor go through the sign-in page as usual.
+    /// </summary>
+    public async Task<SignInResult> SignInKeptAsync(Guid userId, string securityStamp, DateTimeOffset? twoFactorSince, CancellationToken ct = default)
+    {
+        var user = await store.GetUserAsync(userId, ct);
+        if (user is not { IsActive: true } || user.SecurityStamp != securityStamp || user.TwoFactorEnabledAt != twoFactorSince
+            || user.AccessEnded(Today))
+            return new SignInResult(SignInStatus.InvalidCredentials);
+        var settings = await store.GetSignInSettingsAsync(ct);
+        if ((settings is { SsoOnly: true, IsSsoReady: true } && user.Role != UserRole.Admin) || settings?.RequiresTwoFactor(user.Role) == true && !user.HasTwoFactor)
+            return new SignInResult(SignInStatus.InvalidCredentials);
+        user.RecordSuccessfulLogin(clock.UtcNow);
+        await store.SaveChangesAsync(ct);
+        return new SignInResult(SignInStatus.Succeeded, await store.AuthenticatedAsync(user, ct));
+    }
+
     /// <summary>Whether the user's role has to use two-factor sign-in and they haven't set it up.</summary>
     public async Task<bool> MustSetUpTwoFactorAsync(Guid userId, CancellationToken ct = default) =>
         await store.GetUserAsync(userId, ct) is { HasTwoFactor: false } user

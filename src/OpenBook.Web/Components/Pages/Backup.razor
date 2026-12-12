@@ -4,6 +4,7 @@
 @using OpenBook.Infrastructure
 @using OpenBook.Infrastructure.Persistence
 @inject ScheduledBackupService Schedules
+@inject OpenBook.Web.Hosting.CloudFolders Clouds
 @inject OpenBookStorage Storage
 @inject OpenBook.Web.Hosting.Installation Install
 
@@ -55,6 +56,27 @@ else
     @if (Install.IsDesktop)
     {
         <p class="muted">@L["OpenBook Desktop backs up every day to the Backups folder beside your company file until you change it here. That folder is on the same disk as your books, so a broken or lost computer takes both: choose another drive, or a folder your cloud storage syncs (such as OneDrive or Dropbox), in Folder (full path) below. Backups run while OpenBook is running: when the computer was off at the time, the next start makes one."]</p>
+        @if (_inCloud is { } holding)
+        {
+            <p data-cloud-backups>@L["Backups go to {0}, which copies them off this computer: {1}", holding.Name, _schedule.FolderPath ?? ""]</p>
+        }
+        else if (_clouds.Count > 0)
+        {
+            <div class="cloud-backups" data-cloud-backups>
+                <p>@L["This computer has {0}. One click backs up there instead, to a folder called {1}, so the backups leave the computer too:", string.Join(", ", _clouds.Select(c => c.Name)), OpenBook.Web.Hosting.CloudFolders.Subfolder]</p>
+                <div class="actions">
+                    @foreach (var cloud in _clouds)
+                    {
+                        <PostForm Action="/backup/schedule/cloud">
+                            <AntiforgeryToken />
+                            <SettingsVersion TRecord="OpenBook.Domain.Companies.BackupSchedule" />
+                            <input type="hidden" name="cloud" value="@cloud.Name" />
+                            <button type="submit" title="@cloud.BackupFolder">@L["Back up to {0}", cloud.Name]</button>
+                        </PostForm>
+                    }
+                </div>
+            </div>
+        }
     }
     else if (Install.IsWindowsServer)
     {
@@ -70,7 +92,7 @@ else
     }
     else if (Scheduled is not null)
     {
-        <div class="alert success" role="status">@(Scheduled == "ran" ? "Backup made." : "Saved.")</div>
+        <div class="alert success" role="status">@(Scheduled == "ran" ? "Backup made." : Scheduled == "cloud" ? L["Saved. Backups now go to {0}; choose Back up now below to make the first one.", _schedule.FolderPath ?? ""] : "Saved.")</div>
     }
     @if (_schedule.LastAttemptAt is { } last)
     {
@@ -256,8 +278,18 @@ else
             _pg = (Part("Host", "localhost"), Part("Database", user), user);
         }
         else
+        {
             _schedule = await Schedules.GetAsync();
+            if (Install.IsDesktop)
+            {
+                _clouds = Clouds.Find();
+                _inCloud = _schedule.Enabled && _schedule.Destination == BackupDestination.Folder ? Clouds.Holding(_schedule.FolderPath) : null;
+            }
+        }
     }
+
+    private IReadOnlyList<OpenBook.Web.Hosting.CloudFolder> _clouds = [];
+    private OpenBook.Web.Hosting.CloudFolder? _inCloud;
 
     private static string Message(string code) => code switch
     {

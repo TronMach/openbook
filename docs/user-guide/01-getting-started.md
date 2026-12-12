@@ -106,7 +106,7 @@ If you're moving from QuickBooks, GnuCash, Xero, Wave or FreshBooks, see [Moving
 
 ## Signing in and out
 
-Go to OpenBook's address and sign in with your username and password, or with **Sign in with …** when your company uses single sign-on (see [Single sign-on](08-users-and-backups.md#single-sign-on)). You stay signed in on that browser while you keep using it; after 8 hours without activity, or 12 hours after you signed in however busy you've been, you're asked to sign in again. **Sign out** is in the menu under your username, at the right of the top bar. Closing the browser signs you out too: on OpenBook Desktop, OpenBook itself keeps running (its icon stays by the clock), and opening it again from the Start menu usually asks you to sign in. [Desktop or Server](08-users-and-backups.md#desktop-or-server) says more about the icon, quitting and updates.
+Go to OpenBook's address and sign in with your username and password, or with **Sign in with …** when your company uses single sign-on (see [Single sign-on](08-users-and-backups.md#single-sign-on)). You stay signed in on that browser while you keep using it; after 8 hours without activity, or 12 hours after you signed in however busy you've been, you're asked to sign in again. **Sign out** is in the menu under your username, at the right of the top bar. Closing the browser signs you out too: on OpenBook Desktop, OpenBook itself keeps running (its icon stays by the clock), and opening it again from the Start menu asks you to sign in, unless you ticked **Keep me signed in on this computer** when you last signed in. That box is on OpenBook Desktop's sign-in page only. Ticked, you stay signed in for 30 days from the last time you used OpenBook, until you select **Sign out** or your password changes; leave it off when other people use the computer with your Windows account. [Desktop or Server](08-users-and-backups.md#desktop-or-server) says more about the icon, quitting and updates.
 
 Select your username in the top bar, then **Password and sessions**, to change your password. The same page lists every browser and device signed in as you, with when each was last used. You can sign out any one of them, or **Sign out all other sessions** if you think someone else has your password. Changing your password signs out every other session too.
 
@@ -118,7 +118,7 @@ If another administrator can sign in, they can reset your password on the **User
 dotnet run --project src/OpenBook.Web -- reset-password yourname
 ```
 
-On OpenBook Desktop, quit OpenBook (right-click its icon by the clock, then **Quit OpenBook**), open **Command Prompt** and run this, with your username in place of `yourname`. The sign-in page shows the same line, with the folder OpenBook is installed in:
+On OpenBook Desktop, right-click OpenBook's icon by the clock and choose **Reset password…**: pick your username, type the new password twice and select **Reset**, and the sign-in page opens. Without the icon (OpenBook isn't running, or it was started some other way), quit OpenBook if it's running, open **Command Prompt** and run this, with your username in place of `yourname`. The sign-in page shows the same line under **No icon by the clock?**, with the folder OpenBook is installed in:
 
 ```bat
 "%LOCALAPPDATA%\Programs\OpenBook\OpenBook.Web.exe" reset-password yourname

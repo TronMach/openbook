@@ -129,6 +129,25 @@ public static class EmailEndpoints
                 return Results.BadRequest(new { error = ex.Message });
             }
         }).RequireAuthorization();
+
+        // "Open in my email program": the compose form posted here downloads an unsent .eml with the PDF attached.
+        app.MapPost(pattern + "/draft", async (HttpRequest request, IFormCollection form, EmailService email, CancellationToken ct) =>
+        {
+            if (source(request) is not { } s)
+                return Results.NotFound();
+            try
+            {
+                var draft = await email.DraftFileAsync(s, Draft(form), ct);
+                return Results.File(draft.Content, "message/rfc822", draft.FileName);
+            }
+            catch (DomainException ex)
+            {
+                // A plain page: the browser was asked for a file, so it shows whatever comes back.
+                return Results.Content("<!doctype html><html><head><meta charset=\"utf-8\"><title>The email couldn't be made</title></head>"
+                    + "<body style=\"font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;\"><h1>The email couldn't be made</h1><p>"
+                    + System.Net.WebUtility.HtmlEncode(ex.Message) + "</p><p>Go back to fix it.</p></body></html>", "text/html", statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization();
     }
 
     private static async Task<IResult> TemplatePreviewAsync(string key, IFormCollection form, EmailService email, CancellationToken ct)

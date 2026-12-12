@@ -202,7 +202,7 @@
             // they'd go with it. So there the step waits until the copies go somewhere else.
             if (Install.IsDesktop)
                 _steps.Add(new(schedule.Enabled && !IsBesideCompanyFile(schedule), L["Keep backups off this computer"], "/backup",
-                    L["daily copies go to the Backups folder beside your books; choose another drive or a folder your cloud storage syncs"]));
+                    L["daily copies go to the Backups folder beside your books; choose OneDrive, Dropbox or Google Drive, or another drive"]));
             else
                 _steps.Add(new(schedule.Enabled, L["Schedule backups"], "/backup", L["a copy of your books every day, kept somewhere safe"]));
         }

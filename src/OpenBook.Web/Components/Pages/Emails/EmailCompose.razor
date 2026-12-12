@@ -30,13 +30,13 @@
 
     @if (!_configured)
     {
-        <p>Email isn't set up yet. <ActionLink Href="/settings/email">Set it up in Settings</ActionLink>, then come back to send, or <a href="@_backLink">go back</a>.</p>
+        <p>Email isn't set up yet, so OpenBook can't send this itself. Write it here and choose <strong>Open in my email program</strong>: you get the email with the PDF attached, ready to send from Outlook, Windows Mail or another email program. Or <ActionLink Href="/settings/email">set up email in Settings</ActionLink>, or <a href="@_backLink">go back</a>.</p>
         @if (_pdfLink is not null)
         {
-            <p><a href="@_pdfLink" target="_blank">Download the PDF</a> to send it yourself instead.</p>
+            <p class="hint"><a href="@_pdfLink" target="_blank">Download the PDF</a> on its own, for webmail such as Gmail.</p>
         }
     }
-    else if (Sent is null && _source is not null && _preview is not null)
+    @if (Sent is null && _source is not null && _preview is not null)
     {
         <div class="email-editor">
             <EditForm Model="Input" FormName="email" OnValidSubmit="SendAsync" method="post" class="card email-form"
@@ -79,7 +79,7 @@
                     </div>
                 }
 
-                @if (_canLink)
+                @if (_canLink && _configured)
                 {
                     <fieldset class="field">
                         <legend>Send the @_what</legend>
@@ -91,7 +91,7 @@
                     </fieldset>
                 }
 
-                @if (_source.Kind == EmailKind.Invoice)
+                @if (_source.Kind == EmailKind.Invoice && _configured)
                 {
                     <fieldset class="field">
                         <legend>When</legend>
@@ -105,10 +105,17 @@
                 }
 
                 <div class="actions">
-                    <button type="submit">@(_source.Kind == EmailKind.Invoice ? "Send or schedule" : "Send")</button>
-                    <button type="button" class="secondary" data-email-test-button title="Sends this exactly as it would go, to your own address">Send a test to me</button>
+                    @if (_configured)
+                    {
+                        <button type="submit">@(_source.Kind == EmailKind.Invoice ? "Send or schedule" : "Send")</button>
+                        <button type="button" class="secondary" data-email-test-button title="Sends this exactly as it would go, to your own address">Send a test to me</button>
+                    }
+                    @* Downloads an unsent .eml with the PDF attached: Outlook and Windows Mail open it ready to send. *@
+                    <button type="submit" class="@(_configured ? "secondary" : null)" formaction="@($"{_path}/draft{_query}")" formnovalidate
+                            title="Downloads the email with the PDF attached; open it to send it from your own email program">Open in my email program</button>
                     <a href="@_backLink">Cancel</a>
                 </div>
+                <p class="hint">Open in my email program saves the email as a file (.eml) with the PDF attached; open it from your downloads to send it. OpenBook doesn't know whether it went, so it isn't marked as emailed.</p>
                 <p class="hint">
                     The wording comes from <ActionLink Href="@($"/settings/email-templates/{EmailTemplates.Key(_source.Kind)}")">the @EmailTemplates.Label(_source.Kind).ToLowerInvariant() email</ActionLink>; changes here are for this one only.
                 </p>

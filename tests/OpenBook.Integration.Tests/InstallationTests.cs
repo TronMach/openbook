@@ -12,6 +12,7 @@ using OpenBook.Domain.Auditing;
 using OpenBook.Domain.Companies;
 using OpenBook.Infrastructure.Persistence;
 using OpenBook.Web.Hosting;
+using OpenBook.Web.Security;
 
 namespace OpenBook.Integration.Tests;
 
@@ -42,10 +43,12 @@ public sealed partial class InstallationTests : IAsyncLifetime
     private static IConfiguration Settings(params (string Key, string Value)[] values) =>
         new ConfigurationBuilder().AddInMemoryCollection(values.ToDictionary(v => v.Key, v => (string?)v.Value)).Build();
 
-    private async Task<WebApplicationFactory<Program>> DesktopAsync()
+    private async Task<WebApplicationFactory<Program>> DesktopAsync(params (string Key, string Value)[] settings)
     {
         _app = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
+            foreach (var (key, value) in settings)
+                b.UseSetting(key, value);
             b.UseSetting("OpenBook:Install", "Desktop");
             b.UseSetting("OpenBook:Desktop:DataFolder", DataFolder);
             b.UseSetting("OpenBook:Desktop:AppFolder", AppFolder);
@@ -69,15 +72,31 @@ public sealed partial class InstallationTests : IAsyncLifetime
     [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]
     private static partial Regex Token();
 
-    private static async Task SignInAsync(HttpClient browser)
+    private static async Task<HttpResponseMessage> SignInAsync(HttpClient browser, bool staySignedIn = false, string password = Password)
     {
         var page = await browser.GetStringAsync("/login");
-        var response = await browser.PostAsync("/login", new FormUrlEncodedContent(
+        List<KeyValuePair<string, string>> fields =
         [
             new("_handler", "login"), new("__RequestVerificationToken", WebUtility.HtmlDecode(Token().Match(page).Groups[1].Value)),
-            new("Input.Username", "owner"), new("Input.Password", Password),
-        ]));
+            new("Input.Username", "owner"), new("Input.Password", password),
+        ];
+        if (staySignedIn)
+            fields.Add(new("Input.StaySignedIn", "true"));
+        var response = await browser.PostAsync("/login", new FormUrlEncodedContent(fields));
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        return response;
+    }
+
+    /// <summary>The value a response sets for <paramref name="name"/>: "" when it deletes it, null when it doesn't touch it.</summary>
+    private static string? SetCookie(HttpResponseMessage response, string name)
+    {
+        if (!response.Headers.TryGetValues("Set-Cookie", out var cookies))
+            return null;
+        var cookie = cookies.FirstOrDefault(c => c.StartsWith(name + "=", StringComparison.Ordinal));
+        if (cookie is null)
+            return null;
+        var value = cookie[(name.Length + 1)..].Split(';')[0];
+        return cookie.Contains("expires=Thu, 01 Jan 1970", StringComparison.OrdinalIgnoreCase) ? "" : value;
     }
 
     [Fact]
@@ -192,7 +211,7 @@ public sealed partial class InstallationTests : IAsyncLifetime
 
         // A forgotten password: the whole command to run, not just its name.
         var login = await browser.GetStringAsync("/login");
-        Assert.Contains("Quit OpenBook from its icon by the clock", login, StringComparison.Ordinal);
+        Assert.Contains("Right-click OpenBook&#x27;s icon by the clock and choose Reset password", login, StringComparison.Ordinal);
         Assert.Contains("reset-password yourname</code>", login, StringComparison.Ordinal);
         Assert.Contains(WebUtility.HtmlEncode(Installation.CommandProgram), login, StringComparison.Ordinal);
         Assert.DoesNotContain("On the computer running OpenBook", login, StringComparison.Ordinal);
@@ -216,6 +235,145 @@ public sealed partial class InstallationTests : IAsyncLifetime
         var email = await browser.GetStringAsync("/settings/email");
         Assert.Contains("leave this empty: customers get the PDF attached instead", email, StringComparison.Ordinal);
         Assert.Contains(WebUtility.HtmlEncode(Path.Combine(DataFolder, "mail")), email, StringComparison.Ordinal);
+    }
+
+    // Desktop first day (2026-12-12): the session cookie ends with the browser, so the owner signed in every morning.
+    [Fact]
+    public async Task Desktop_can_keep_the_owner_signed_in_until_they_sign_out_or_the_password_changes()
+    {
+        await DesktopAsync();
+        var browser = _app!.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        Assert.Contains("Keep me signed in on this computer", await browser.GetStringAsync("/login"), StringComparison.Ordinal);
+
+        // Not ticked: nothing is kept.
+        Assert.Null(SetCookie(await SignInAsync(browser), KeptSignIn.Cookie));
+
+        var kept = SetCookie(await SignInAsync(_app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }), staySignedIn: true), KeptSignIn.Cookie);
+        Assert.False(string.IsNullOrEmpty(kept));
+
+        // The browser was closed: a new one with only the kept cookie is signed in from the sign-in page.
+        var reopened = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        async Task<HttpResponseMessage> OpenAsync(string path, string cookie)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            request.Headers.Add("Cookie", cookie);
+            return await reopened.SendAsync(request);
+        }
+        var signIn = await OpenAsync("/login", $"{KeptSignIn.Cookie}={kept}");
+        Assert.Equal(HttpStatusCode.Redirect, signIn.StatusCode);
+        var session = SetCookie(signIn, "OpenBook.Auth");
+        Assert.False(string.IsNullOrEmpty(session));
+        Assert.False(string.IsNullOrEmpty(SetCookie(signIn, KeptSignIn.Cookie)), "Each use starts the 30 days again.");
+        Assert.Equal(HttpStatusCode.OK, (await OpenAsync("/", $"OpenBook.Auth={session}")).StatusCode);
+
+        // A new password ends it: the cookie names the old security stamp.
+        await InScope(sp => sp.GetRequiredService<AuthService>().ResetPasswordAsync("owner", "a brand new password", "test"));
+        var refused = await OpenAsync("/login", $"{KeptSignIn.Cookie}={kept}");
+        Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
+        Assert.Equal("", SetCookie(refused, KeptSignIn.Cookie));
+    }
+
+    [Fact]
+    public async Task Signing_out_forgets_the_kept_sign_in()
+    {
+        await DesktopAsync();
+        var browser = _app!.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SignInAsync(browser, staySignedIn: true);
+        var page = await browser.GetStringAsync("/");
+        var logout = await browser.PostAsync("/logout", new FormUrlEncodedContent(
+            [new("__RequestVerificationToken", WebUtility.HtmlDecode(Token().Match(page).Groups[1].Value))]));
+        Assert.Equal("", SetCookie(logout, KeptSignIn.Cookie));
+    }
+
+    // The tray icon's Reset password item, so a forgotten password doesn't mean Command Prompt.
+    [Fact]
+    public async Task The_tray_icon_can_reset_a_password()
+    {
+        await DesktopAsync();
+        var reset = _app!.Services.GetRequiredService<DesktopPasswordReset>();
+        Assert.Equal(["owner"], await reset.UsersAsync());
+        Assert.NotNull(await reset.ResetAsync("owner", "short"));
+        Assert.NotNull(await reset.ResetAsync("nobody", "a brand new password"));
+        Assert.Null(await reset.ResetAsync("owner", "a brand new password"));
+
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SignInAsync(browser, password: "a brand new password");
+        var audit = await InScope(sp => sp.GetRequiredService<OpenBookDbContext>().AuditRecords.Where(a => a.EntityType == "user").ToListAsync());
+        Assert.Contains(audit, a => a.Actor.StartsWith("tray:", StringComparison.Ordinal));
+    }
+
+    // One click instead of typing a full path: a cloud folder found on this computer.
+    [Fact]
+    public async Task Desktop_backs_up_to_a_cloud_folder_in_one_click()
+    {
+        var oneDrive = Path.Combine(_folder, "OneDrive");
+        Directory.CreateDirectory(oneDrive);
+        await DesktopAsync(("OpenBook:Desktop:CloudFolders:OneDrive", oneDrive), ("OpenBook:Desktop:CloudFolders:Dropbox", Path.Combine(_folder, "not there")));
+        var installation = _app!.Services.GetRequiredService<Installation>();
+        await InScope(sp => sp.GetRequiredService<ScheduledBackupService>().SetUpDefaultAsync(installation.BackupFolder!));
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SignInAsync(browser);
+
+        var page = await browser.GetStringAsync("/backup");
+        Assert.Contains("Back up to OneDrive", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Dropbox</button>", page, StringComparison.Ordinal);
+
+        // Only a folder OpenBook found counts, never a path someone posts.
+        var refused = await browser.PostAsync("/backup/schedule/cloud", Form(page, ("cloud", "Dropbox")));
+        Assert.Contains("scheduleError", refused.Headers.Location?.ToString(), StringComparison.Ordinal);
+
+        var saved = await browser.PostAsync("/backup/schedule/cloud", Form(page, ("cloud", "OneDrive")));
+        Assert.Equal("/backup?scheduled=cloud", saved.Headers.Location?.ToString());
+        var schedule = await InScope(sp => sp.GetRequiredService<ScheduledBackupService>().GetAsync());
+        Assert.Equal(Path.Combine(oneDrive, CloudFolders.Subfolder), schedule.FolderPath);
+        Assert.True(schedule.Enabled);
+        Assert.Equal(ScheduledBackupService.DefaultHour, schedule.Hour);
+        Assert.True(Directory.Exists(schedule.FolderPath));
+
+        page = await browser.GetStringAsync("/backup");
+        Assert.Contains("Backups go to OneDrive", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Back up to OneDrive", page, StringComparison.Ordinal);
+        Assert.True(StepDone(await browser.GetStringAsync("/"), "Keep backups off this computer"));
+    }
+
+    // Most owners never set up SMTP: the email page still writes the email, for their own email program to send.
+    [Fact]
+    public async Task Without_email_set_up_an_invoice_email_opens_in_the_owners_email_program()
+    {
+        await DesktopAsync();
+        var invoice = await InScope(async sp =>
+        {
+            var income = await sp.GetRequiredService<OpenBook.Application.Accounts.AccountService>().CreateAsync(
+                new OpenBook.Application.Accounts.CreateAccountCommand("Consulting Income", OpenBook.Domain.Accounts.AccountType.Income, "4000"));
+            var item = await sp.GetRequiredService<OpenBook.Application.Sales.ItemService>().CreateAsync(
+                new OpenBook.Domain.Sales.ItemDetails("Consulting", OpenBook.Domain.Sales.ItemType.Service, income.Id, 100m, Taxable: false));
+            var customer = await sp.GetRequiredService<OpenBook.Application.Sales.CustomerService>().CreateAsync(
+                new OpenBook.Domain.Sales.CustomerDetails("Acme Corp", Email: "ap@acme.test"));
+            return await sp.GetRequiredService<OpenBook.Application.Sales.InvoiceService>().CreateAsync(new OpenBook.Application.Sales.CreateInvoiceCommand(
+                customer.Id, new DateOnly(2026, 3, 1), [new OpenBook.Domain.Sales.SalesLineDraft(item.Id, null, 2m, 100m)]));
+        });
+        var browser = _app!.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SignInAsync(browser);
+
+        var path = $"/sales/email/invoices/{invoice.Id}";
+        var page = await browser.GetStringAsync(path);
+        Assert.Contains("Email isn&#x27;t set up yet", page, StringComparison.Ordinal);
+        Assert.Contains($"formaction=\"{path}/draft\"", page, StringComparison.Ordinal);
+        Assert.Contains("Open in my email program", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Send a test to me", page, StringComparison.Ordinal);
+
+        var draft = await browser.PostAsync(path + "/draft", Form(page, ("Input.To", "ap@acme.test"), ("Input.Subject", "Your invoice"), ("Input.Body", "Thanks!")));
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        Assert.Equal("message/rfc822", draft.Content.Headers.ContentType?.MediaType);
+        Assert.EndsWith(".eml", draft.Content.Headers.ContentDisposition?.FileName?.Trim('"'), StringComparison.Ordinal);
+        Assert.Contains("X-Unsent: 1", await draft.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    private static FormUrlEncodedContent Form(string page, params (string Key, string Value)[] fields)
+    {
+        var form = new List<KeyValuePair<string, string>> { new("__RequestVerificationToken", WebUtility.HtmlDecode(Token().Match(page).Groups[1].Value)) };
+        form.AddRange(fields.Select(f => new KeyValuePair<string, string>(f.Key, f.Value)));
+        return new FormUrlEncodedContent(form);
     }
 
     /// <summary>Whether the Getting started line holding <paramref name="text"/> is ticked.</summary>
@@ -281,7 +439,10 @@ public sealed partial class InstallationTests : IAsyncLifetime
         Assert.DoesNotContain("can only be reached from this computer", await browser.GetStringAsync("/settings/users"), StringComparison.Ordinal);
 
         // A server keeps its wording: whoever runs it resets passwords, and backups are scheduled like anything else.
-        Assert.Contains("On the computer running OpenBook, run it with reset-password", await browser.GetStringAsync("/login"), StringComparison.Ordinal);
+        var serverLogin = await browser.GetStringAsync("/login");
+        Assert.Contains("On the computer running OpenBook, run it with reset-password", serverLogin, StringComparison.Ordinal);
+        Assert.DoesNotContain("Keep me signed in", serverLogin, StringComparison.Ordinal);
+        Assert.DoesNotContain("Back up to", await browser.GetStringAsync("/backup"), StringComparison.Ordinal);
         var home = await browser.GetStringAsync("/");
         Assert.Contains("Schedule backups", home, StringComparison.Ordinal);
         Assert.DoesNotContain("Keep backups off this computer", home, StringComparison.Ordinal);

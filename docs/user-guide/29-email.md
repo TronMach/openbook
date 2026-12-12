@@ -2,7 +2,7 @@
 
 Invoices, estimates, credit memos, sales receipts, statements, purchase orders and donor letters can all be emailed from their pages. You write the message beside a live preview of what the customer will see, in the look of the document's design, and every email sent is kept on the record it was about.
 
-Before the first email, an administrator sets up **Settings → Email** (see [Sales](04-sales.md#sending-it)).
+Before OpenBook can send email itself, an administrator sets up **Settings → Email** (see [Sales](04-sales.md#sending-it)). Until then you can still write the email here and send it from your own email program: see [Sending from your own email program](#sending-from-your-own-email-program).
 
 ## Sending through Microsoft 365 or Outlook.com
 
@@ -29,6 +29,10 @@ The preview shows the **From**, **To**, **Cc** and **Subject** lines, the attach
 **Send a test to me** sends exactly that email to your own address (the one on your user, else the address email is sent from), with "[Test]" before the subject. Nothing is marked as sent and its buttons don't work.
 
 **Send** (or **Send or schedule** on invoices) sends it.
+
+### Sending from your own email program
+
+**Open in my email program** saves the email as a file (ending `.eml`) with the PDF attached, as it would go. Open it from your downloads: Outlook, Windows Mail, Apple Mail and Thunderbird show it ready to send, with the To, Cc, subject and message filled in, and you press **Send** there. It's the only way to send on the page while email isn't set up; once it is, the button stays beside **Send**. OpenBook doesn't know whether you sent it, so the document isn't marked as emailed and nothing is added to **What was sent**. Webmail such as Gmail can't open these files: use **Download the PDF** and attach it to a new email instead.
 
 ### Formatting
 
