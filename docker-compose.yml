@@ -15,8 +15,8 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Put POSTGRES_PASSWORD in a .env file beside docker-compose.yml (docs/admin/server.md)}
-      OPENBOOK_DB_PASSWORD: ${OPENBOOK_DB_PASSWORD:?Put OPENBOOK_DB_PASSWORD in a .env file beside docker-compose.yml (docs/admin/server.md)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Put POSTGRES_PASSWORD and OPENBOOK_DB_PASSWORD in a .env file beside docker-compose.yml (docs/admin/server.md)}
+      OPENBOOK_DB_PASSWORD: ${OPENBOOK_DB_PASSWORD:?Put POSTGRES_PASSWORD and OPENBOOK_DB_PASSWORD in a .env file beside docker-compose.yml (docs/admin/server.md)}
     # No privileges beyond what PostgreSQL's start-up needs (it hands the data folder to the postgres user).
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
@@ -45,7 +45,7 @@ services:
       # Open it to the network only without that setting, or anyone could choose the address they appear to come from.
       - "127.0.0.1:8080:8080"
     environment:
-      ConnectionStrings__OpenBook: "Host=db;Database=openbook;Username=openbook;Password=${OPENBOOK_DB_PASSWORD:?Put OPENBOOK_DB_PASSWORD in a .env file beside docker-compose.yml (docs/admin/server.md)}"
+      ConnectionStrings__OpenBook: "Host=db;Database=openbook;Username=openbook;Password=${OPENBOOK_DB_PASSWORD:?Put POSTGRES_PASSWORD and OPENBOOK_DB_PASSWORD in a .env file beside docker-compose.yml (docs/admin/server.md)}"
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       # The public port answers customers' links and payment webhooks only, for the cloudflare service below. It isn't
       # published on this computer: only containers in this file reach it.

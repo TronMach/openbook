@@ -103,7 +103,7 @@ git clone -q "$repo" "$work/obtest-fresh"
 cd "$work/obtest-fresh"
 git checkout -q "$commit"
 if docker compose config >/dev/null 2>"$work/config.txt"; then die "docker compose started without the passwords."; fi
-grep -q 'POSTGRES_PASSWORD' "$work/config.txt" || die "docker compose didn't name the missing password."
+grep -q 'Put POSTGRES_PASSWORD and OPENBOOK_DB_PASSWORD in a .env file' "$work/config.txt" || { cat "$work/config.txt"; die "docker compose didn't say which passwords go in .env."; }
 printf 'POSTGRES_PASSWORD=%s\nOPENBOOK_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" > .env
 chmod 600 .env
 # Built here, so the run tests this commit and not a released image of the same version.
