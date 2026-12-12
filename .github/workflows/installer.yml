@@ -1,6 +1,7 @@
 # Builds the Windows installer and installs OpenBook Server from it on the runner, which is thrown away afterwards: the
 # service, its folder's permissions, the firewall rule, the setup page, a backup, an update, a crash, uninstalling, and
-# bringing a Desktop company in (tools/test-server-install.ps1). Nothing is published. Runs when what it checks changes.
+# bringing a Desktop company in (tools/test-server-install.ps1); and, in a second job, an update from the newest release
+# with a year of books in it (tools/test-server-upgrade.ps1). Nothing is published. Runs when what it checks changes.
 name: Installer
 
 on:
@@ -11,6 +12,8 @@ on:
       - 'packaging/windows/**'
       - 'tools/package-desktop.ps1'
       - 'tools/test-server-install.ps1'
+      - 'tools/test-server-upgrade.ps1'
+      - 'src/OpenBook.Infrastructure/Persistence/Migrations/**'
       - 'src/OpenBook.Desktop/**'
       - 'src/OpenBook.Web/Program.cs'
       - 'src/OpenBook.Web/OpenBook.Web.csproj'
@@ -67,4 +70,47 @@ jobs:
         with:
           name: install-logs
           path: ${{ runner.temp }}/install-logs
+          retention-days: 14
+
+  upgrade:
+    name: Update OpenBook Server from the last release
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Package
+        shell: pwsh
+        run: ./tools/package-desktop.ps1 -Version 99.0.0
+
+      - name: Download the newest release's installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --repo ${{ github.repository }} --pattern 'OpenBook-Setup-*.exe' --dir "$env:RUNNER_TEMP/release"
+
+      - name: Update it with books in it
+        shell: powershell
+        run: |
+          $old = (Get-ChildItem "$env:RUNNER_TEMP/release" -Filter 'OpenBook-Setup-*.exe' | Select-Object -First 1).FullName
+          ./tools/test-server-upgrade.ps1 -Old $old -New artifacts/desktop/OpenBook-Setup-99.0.0.exe -Version 99.0.0 -Logs "$env:RUNNER_TEMP/upgrade-logs"
+
+      - name: OpenBook's own log
+        if: failure()
+        shell: powershell
+        run: Get-ChildItem "$env:ProgramData\OpenBook\logs" -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 80 }
+
+      - name: Keep the installer's logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: upgrade-logs
+          path: ${{ runner.temp }}/upgrade-logs
           retention-days: 14
