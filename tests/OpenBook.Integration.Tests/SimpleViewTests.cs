@@ -5,17 +5,21 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using OpenBook.Application;
 using OpenBook.Application.Accounts;
 using OpenBook.Application.Centers;
 using OpenBook.Application.Companies;
+using OpenBook.Application.Forms;
 using OpenBook.Application.Inventory;
 using OpenBook.Application.Purchases;
 using OpenBook.Application.Sales;
+using OpenBook.Application.SalesTax;
 using OpenBook.Domain.Accounts;
 using OpenBook.Domain.Companies;
 using OpenBook.Domain.Ledger;
 using OpenBook.Domain.Purchases;
 using OpenBook.Domain.Sales;
+using OpenBook.Domain.SalesTax;
 using OpenBook.Infrastructure.Persistence;
 
 namespace OpenBook.Integration.Tests;
@@ -180,6 +184,52 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
         SqliteConnection.ClearAllPools();
         await _database.DropAsync();
         TestFolder.Delete(_folder);
+    }
+
+    // From a first-day walkthrough (2026-12-12): Getting started ticked off steps the owner never did, a new customer
+    // didn't get the company's one sales tax code, and Receive payment on an invoice came up empty.
+    [Fact]
+    public async Task First_day_pages_tick_only_what_the_owner_did_and_fill_in_the_likely_answer()
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SetUp(browser);
+        static bool Ticked(string home, string step)
+        {
+            var at = home.IndexOf(step, StringComparison.Ordinal);
+            Assert.True(at >= 0, step);
+            return home[home.LastIndexOf("<li", at, StringComparison.Ordinal)..at].Contains("class=\"done\"", StringComparison.Ordinal);
+        }
+
+        // The starter "Services" item has no price, and folder mode sends nothing to anyone.
+        await using (var scope = _app.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<EmailService>().SaveSettingsAsync(new EmailSettingsCommand(
+                EmailDelivery.Folder, null, 587, SmtpSecurity.Auto, null, null, false, "books@corner.test", "Corner Shop", null));
+        var home = await browser.GetStringAsync("/");
+        Assert.False(Ticked(home, "Add the products and services you sell"));
+        Assert.False(Ticked(home, "Set up email"));
+
+        Guid codeId, customerId, invoiceId;
+        await using (var scope = _app.Services.CreateAsyncScope())
+        {
+            var taxes = scope.ServiceProvider.GetRequiredService<SalesTaxService>();
+            var agency = await taxes.CreateAgencyAsync(new TaxAgencyDetails("Georgia Department of Revenue", Region: "GA"));
+            await taxes.CreateRateAsync(new TaxRateDetails("Fulton County", agency.Id, 7.75m));
+            codeId = Assert.Single(await taxes.ListCodesAsync(), c => c.IsActive).Id;
+            var items = scope.ServiceProvider.GetRequiredService<ItemService>();
+            var bread = await items.CreateQuickAsync("Sourdough loaf", ItemType.NonInventory, 8m, false, null);
+            var customer = await scope.ServiceProvider.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails("Rosa Delgado"));
+            customerId = customer.Id;
+            invoiceId = (await scope.ServiceProvider.GetRequiredService<InvoiceService>().CreateAsync(
+                new CreateInvoiceCommand(customer.Id, CompanyTime.Today, [new SalesLineDraft(bread.Id, null, 12m, 8m)]))).Id;
+        }
+
+        home = await browser.GetStringAsync("/");
+        Assert.True(Ticked(home, "Add the products and services you sell"));
+        Assert.Contains($"<option value=\"{codeId}\" selected", await browser.GetStringAsync("/customers/new"), StringComparison.Ordinal);
+
+        var payment = await browser.GetStringAsync($"/sales/payments/new?customer={customerId}&invoice={invoiceId}");
+        Assert.Contains("value=\"96.00\"", payment, StringComparison.Ordinal);
+        Assert.DoesNotContain("value=\"96.00\"", await browser.GetStringAsync($"/sales/payments/new?customer={customerId}"), StringComparison.Ordinal);
     }
 
     [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]
