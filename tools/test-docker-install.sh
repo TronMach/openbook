@@ -114,6 +114,7 @@ healthy
     || die "OpenBook's database login is a superuser."
 code=$(docker compose logs openbook | grep -o 'setup code [A-Z0-9-]*' | tail -n 1 | cut -d' ' -f3)
 [ -n "$code" ] || die "The log has no setup code."
+sh "$repo/tools/check-page-scripts.sh" "$address" || die "The image doesn't serve its pages' scripts."
 $check setup "$address" "$code" owner "$password"
 $check login "$address" owner "$password" /settings/system "$(grep -o '<Version>[^<]*' "$repo/Directory.Build.props" | cut -d'>' -f2)" \
     /settings/system "!full admin rights"
