@@ -875,6 +875,9 @@
   <data name="Back Up Company" xml:space="preserve">
     <value>Back Up Company</value>
   </data>
+  <data name="Back up to {0}" xml:space="preserve">
+    <value>Back up to {0}</value>
+  </data>
   <data name="Backed up with PostgreSQL's own tools (pg_dump)" xml:space="preserve">
     <value>Backed up with PostgreSQL's own tools (pg_dump)</value>
   </data>
@@ -889,6 +892,9 @@
   </data>
   <data name="Backups" xml:space="preserve">
     <value>Backups</value>
+  </data>
+  <data name="Backups go to {0}, which copies them off this computer: {1}" xml:space="preserve">
+    <value>Backups go to {0}, which copies them off this computer: {1}</value>
   </data>
   <data name="Backups, exports and emails made or sent before now, and what other services you use keep. Delete the copies you don't have to keep." xml:space="preserve">
     <value>Backups, exports and emails made or sent before now, and what other services you use keep. Delete the copies you don't have to keep.</value>
@@ -1778,8 +1784,8 @@
   <data name="Customers owe you" xml:space="preserve">
     <value>Customers owe you</value>
   </data>
-  <data name="daily copies go to the Backups folder beside your books; choose another drive or a folder your cloud storage syncs" xml:space="preserve">
-    <value>daily copies go to the Backups folder beside your books; choose another drive or a folder your cloud storage syncs</value>
+  <data name="daily copies go to the Backups folder beside your books; choose OneDrive, Dropbox or Google Drive, or another drive" xml:space="preserve">
+    <value>daily copies go to the Backups folder beside your books; choose OneDrive, Dropbox or Google Drive, or another drive</value>
   </data>
   <data name="Damaged in transit" xml:space="preserve">
     <value>Damaged in transit</value>
@@ -2435,6 +2441,9 @@
   <data name="For" xml:space="preserve">
     <value>For</value>
   </data>
+  <data name="For 30 days, or until you sign out. Leave it off if other people use this computer with your Windows account." xml:space="preserve">
+    <value>For 30 days, or until you sign out. Leave it off if other people use this computer with your Windows account.</value>
+  </data>
   <data name="For a carrier that gives you a file, or a spreadsheet saved as CSV. It needs an amount column; section, code, date, load, description, miles and gallons are read when they're there, and a settlement number column makes a settlement of each. Every one waits here to be checked." xml:space="preserve">
     <value>For a carrier that gives you a file, or a spreadsheet saved as CSV. It needs an amount column; section, code, date, load, description, miles and gallons are read when they're there, and a settlement number column makes a settlement of each. Every one waits here to be checked.</value>
   </data>
@@ -2516,8 +2525,8 @@
   <data name="Forgot your password? On the computer running OpenBook, run it with reset-password to set a new one." xml:space="preserve">
     <value>Forgot your password? On the computer running OpenBook, run it with reset-password to set a new one.</value>
   </data>
-  <data name="Forgot your password? Quit OpenBook from its icon by the clock (right-click it), then open Command Prompt and run this, with your username in place of yourname:" xml:space="preserve">
-    <value>Forgot your password? Quit OpenBook from its icon by the clock (right-click it), then open Command Prompt and run this, with your username in place of yourname:</value>
+  <data name="Forgot your password? Right-click OpenBook's icon by the clock and choose Reset password: it asks for your username and a new password." xml:space="preserve">
+    <value>Forgot your password? Right-click OpenBook's icon by the clock and choose Reset password: it asks for your username and a new password.</value>
   </data>
   <data name="Forwarded client addresses" xml:space="preserve">
     <value>Forwarded client addresses</value>
@@ -2831,8 +2840,8 @@
   <data name="If the difference is really spending that wasn't recorded yet, void the difference, record the spending and count again." xml:space="preserve">
     <value>If the difference is really spending that wasn't recorded yet, void the difference, record the spending and count again.</value>
   </data>
-  <data name="If you forget it, quit OpenBook from its icon by the clock (right-click it), then open Command Prompt and run this, with your username in place of yourname:" xml:space="preserve">
-    <value>If you forget it, quit OpenBook from its icon by the clock (right-click it), then open Command Prompt and run this, with your username in place of yourname:</value>
+  <data name="If you forget it, right-click OpenBook's icon by the clock and choose Reset password: it asks for your username and a new password." xml:space="preserve">
+    <value>If you forget it, right-click OpenBook's icon by the clock and choose Reset password: it asks for your username and a new password.</value>
   </data>
   <data name="Import" xml:space="preserve">
     <value>Import</value>
@@ -3076,6 +3085,9 @@
   </data>
   <data name="Keep backups off this computer" xml:space="preserve">
     <value>Keep backups off this computer</value>
+  </data>
+  <data name="Keep me signed in on this computer" xml:space="preserve">
+    <value>Keep me signed in on this computer</value>
   </data>
   <data name="Keep price" xml:space="preserve">
     <value>Keep price</value>
@@ -3673,6 +3685,9 @@
   </data>
   <data name="No device has used the capture page yet." xml:space="preserve">
     <value>No device has used the capture page yet.</value>
+  </data>
+  <data name="No icon by the clock?" xml:space="preserve">
+    <value>No icon by the clock?</value>
   </data>
   <data name="No invoices add up to exactly this amount, so it goes to the oldest first." xml:space="preserve">
     <value>No invoices add up to exactly this amount, so it goes to the oldest first.</value>
@@ -4844,6 +4859,9 @@
   <data name="QuickBooks Desktop or Online, GnuCash, Xero, Wave or FreshBooks." xml:space="preserve">
     <value>QuickBooks Desktop or Online, GnuCash, Xero, Wave or FreshBooks.</value>
   </data>
+  <data name="Quit OpenBook if it's running, then open Command Prompt and run this, with your username in place of yourname:" xml:space="preserve">
+    <value>Quit OpenBook if it's running, then open Command Prompt and run this, with your username in place of yourname:</value>
+  </data>
   <data name="Quote a price before the work" xml:space="preserve">
     <value>Quote a price before the work</value>
   </data>
@@ -5587,6 +5605,9 @@
   </data>
   <data name="Saved." xml:space="preserve">
     <value>Saved.</value>
+  </data>
+  <data name="Saved. Backups now go to {0}; choose Back up now below to make the first one." xml:space="preserve">
+    <value>Saved. Backups now go to {0}; choose Back up now below to make the first one.</value>
   </data>
   <data name="Saved. People with this set are signed out, so their next sign-in uses it." xml:space="preserve">
     <value>Saved. People with this set are signed out, so their next sign-in uses it.</value>
@@ -6727,6 +6748,9 @@
   </data>
   <data name="This claim is approved and billed. Void its bill to change it." xml:space="preserve">
     <value>This claim is approved and billed. Void its bill to change it.</value>
+  </data>
+  <data name="This computer has {0}. One click backs up there instead, to a folder called {1}, so the backups leave the computer too:" xml:space="preserve">
+    <value>This computer has {0}. One click backs up there instead, to a folder called {1}, so the backups leave the computer too:</value>
   </data>
   <data name="This computer's: {0}" xml:space="preserve">
     <value>This computer's: {0}</value>

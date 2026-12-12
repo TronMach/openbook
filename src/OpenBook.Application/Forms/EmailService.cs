@@ -40,7 +40,8 @@ public sealed class EmailService(
     IMicrosoftMailTokens microsoft,
     OnlinePaymentService online,
     IClock clock,
-    ICurrentUser user)
+    ICurrentUser user,
+    IEmailDraftWriter? drafts = null)
 {
     public const string TemplateEntity = "email_template";
     private const string SettingsEntity = "email_settings";
@@ -310,6 +311,49 @@ public sealed class EmailService(
         store.Add(await provider.SentAsync(source, toText, context.Title, ct) ?? Sent(context.EntityType, context.EntityId, toText, context.Title));
         await store.SaveChangesAsync(ct);
         return sent;
+    }
+
+    /// <summary>
+    /// "Open in my email program": the message as an unsent .eml draft with the PDF attached, for the owner's own email
+    /// program to send (no SMTP needed, so OpenBook Desktop owners can send from day one). Nothing is kept or marked
+    /// emailed, since OpenBook can't know whether it went, and no buttons: a "View" link needs OpenBook reachable, and a
+    /// payment link would be made for an email that may never go. Addresses may be left empty for the program to fill.
+    /// </summary>
+    public async Task<EmailDraftFile> DraftFileAsync(EmailSource source, EmailDraft draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(draft);
+        var writer = drafts ?? throw new InvalidOperationException("No email draft writer is registered.");
+        var company = await companies.GetRequiredCompanyAsync(ct);
+        using var region = CompanyRegion.Use(company);
+        var provider = Source(source.Kind);
+        var context = await provider.ContextAsync(source, ct);
+        if (context.Refusal is { } refusal)
+            throw new DomainException(refusal.Code, refusal.Message);
+        var to = EmailAddresses.Parse(draft.To, "To");
+        var cc = EmailAddresses.Parse(draft.Cc, "Cc");
+        var bcc = EmailAddresses.Parse(draft.Bcc, "Bcc");
+        var subject = Subject(draft, context);
+        var design = await DesignAsync(context, draft.DesignId, ct);
+        var attachments = new List<EmailAttachment>();
+        if (context.Attaches)
+        {
+            var rendered = await provider.RenderAsync(source, draft.DesignId, ct);
+            attachments.Add(new EmailAttachment(rendered.FileName, "application/pdf", rendered.Pdf));
+        }
+
+        var composed = EmailFormatter.Compose(Look(design, company), subject, Body(draft), []);
+        var settings = await GetSettingsAsync(ct);
+        var from = settings.IsConfigured ? settings.FromAddress : null;
+        var content = await writer.WriteDraftAsync(settings.FromName, from, Message(to, cc, bcc, composed, attachments), ct);
+        return new EmailDraftFile(DraftFileName(context.FileName), content);
+    }
+
+    /// <summary>The PDF's name with .eml in place of .pdf (or added), so the draft is easy to find in Downloads.</summary>
+    internal static string DraftFileName(string pdfName)
+    {
+        var name = Path.GetFileNameWithoutExtension(pdfName);
+        return (string.IsNullOrWhiteSpace(name) ? "email" : name) + ".eml";
     }
 
     /// <summary>

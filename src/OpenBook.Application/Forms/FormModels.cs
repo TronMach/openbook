@@ -256,6 +256,19 @@ public interface IEmailSender
     Task SendAsync(EmailSettings settings, string? password, EmailMessage message, CancellationToken ct);
 }
 
+/// <summary>
+/// Writes a message as an unsent .eml draft (<c>X-Unsent: 1</c>), which Outlook and Windows Mail open ready to send:
+/// "Open in my email program" for owners without SMTP (first-day walkthrough of Desktop, 2026-12-12).
+/// </summary>
+public interface IEmailDraftWriter
+{
+    /// <param name="from">The from address when email is set up; null leaves it to the email program.</param>
+    Task<byte[]> WriteDraftAsync(string? fromName, string? from, EmailMessage message, CancellationToken ct);
+}
+
+/// <summary>An email ready for the owner's own email program.</summary>
+public sealed record EmailDraftFile(string FileName, byte[] Content);
+
 /// <summary>Encrypts secrets kept in the company file (the SMTP password). Implemented by the host.</summary>
 public interface ISecretProtector
 {

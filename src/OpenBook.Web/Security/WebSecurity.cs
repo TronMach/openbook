@@ -56,6 +56,7 @@ public static class WebSecurity
         services.AddScoped<ICurrentUser, WebCurrentUser>();
         services.AddScoped<Operations>();
         services.AddSingleton<TwoFactorCookies>();
+        services.AddSingleton<KeptSignIn>();
         services.AddSingleton<PasskeyChallenges>();
         services.AddSingleton<OpenBook.Application.Forms.ISecretProtector, DataProtectionSecretProtector>();
         services.AddSingleton<SetupState>();

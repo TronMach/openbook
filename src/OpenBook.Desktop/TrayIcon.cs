@@ -5,7 +5,8 @@ using System.Text;
 namespace OpenBook.Desktop;
 
 /// <summary>
-/// OpenBook's icon in the system tray: open it in the browser (also a double-click), back it up now, or quit it. Quitting
+/// OpenBook's icon in the system tray: open it in the browser (also a double-click), back it up now, reset a forgotten
+/// password (<see cref="ResetPasswordForm"/>), or quit it. Quitting
 /// asks the server to back up first, offers to quit anyway if that fails, then stops it. The icon goes away by itself when
 /// the server stops some other way (Settings > System > Quit), since the server removes its running file.
 /// </summary>
@@ -20,6 +21,7 @@ internal sealed class TrayIcon : ApplicationContext
     private readonly ToolStripMenuItem _open;
     private readonly ToolStripMenuItem _backup;
     private readonly ToolStripMenuItem _update;
+    private readonly ToolStripMenuItem _reset;
     private readonly ToolStripMenuItem _quit;
     private readonly System.Windows.Forms.Timer _updates;
     private string? _announced;
@@ -38,8 +40,9 @@ internal sealed class TrayIcon : ApplicationContext
         _backup = new ToolStripMenuItem("Back up now", null, async (_, _) => await BackUpNowAsync());
         _quit = new ToolStripMenuItem("Quit OpenBook", null, async (_, _) => await QuitAsync());
         _update = new ToolStripMenuItem("Install update", null, async (_, _) => await InstallAsync()) { Visible = false };
+        _reset = new ToolStripMenuItem("Reset password…", null, async (_, _) => await ResetPasswordAsync());
         var menu = new ContextMenuStrip();
-        menu.Items.AddRange([_open, _backup, _update, new ToolStripSeparator(), _quit]);
+        menu.Items.AddRange([_open, _backup, _update, _reset, new ToolStripSeparator(), _quit]);
         menu.Opening += async (_, _) => await ShowUpdateAsync(announce: false);
 
         _icon = new NotifyIcon
@@ -148,6 +151,47 @@ internal sealed class TrayIcon : ApplicationContext
         }
     }
 
+    // A forgotten password, without a command prompt: the server resets it while it keeps running.
+    private async Task ResetPasswordAsync()
+    {
+        if (!Busy(true, "OpenBook: resetting a password…"))
+            return;
+        try
+        {
+            var users = await SendAsync("users", TimeSpan.FromSeconds(10));
+            if (users is null or StillGoing || !users.StartsWith("users", StringComparison.Ordinal))
+            {
+                MessageBox.Show("OpenBook isn't answering. Start it again from the Start menu.", "OpenBook", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            var names = users.Split('\t', StringSplitOptions.RemoveEmptyEntries).Skip(1).ToList();
+            using var form = new ResetPasswordForm(names);
+            while (form.ShowDialog() == DialogResult.OK)
+            {
+                var answer = await SendAsync($"reset-password\n{form.Username}\n{form.Password}", TimeSpan.FromSeconds(30));
+                if (answer == "ok")
+                {
+                    MessageBox.Show($"The password for {form.Username} is reset. Sign in with the new one.", "OpenBook", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    Open();
+                    return;
+                }
+
+                if (answer?.StartsWith("failed ", StringComparison.Ordinal) != true)
+                {
+                    MessageBox.Show("OpenBook isn't answering. Start it again from the Start menu.", "OpenBook", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                form.Refused(answer[7..]);
+            }
+        }
+        finally
+        {
+            Busy(false);
+        }
+    }
+
     private async Task QuitAsync()
     {
         if (!Busy(true, "OpenBook: backing up before quitting…"))
@@ -229,7 +273,7 @@ internal sealed class TrayIcon : ApplicationContext
         if (busy && _busy)
             return false;
         _busy = busy;
-        _backup.Enabled = _quit.Enabled = _update.Enabled = !busy;
+        _backup.Enabled = _quit.Enabled = _update.Enabled = _reset.Enabled = !busy;
         _icon.Text = status ?? "OpenBook";
         return true;
     }
@@ -252,6 +296,7 @@ internal sealed class TrayIcon : ApplicationContext
             _icon.Dispose();
             _open.Dispose();
             _backup.Dispose();
+            _reset.Dispose();
             _quit.Dispose();
         }
 
