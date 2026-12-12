@@ -47,6 +47,13 @@ jobs:
         run: |
           $version = if ($env:EVENT_NAME -eq 'workflow_dispatch') { $env:INPUT_VERSION } else { $env:REF_NAME.TrimStart('v') }
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Versions look like 1.2.0, not '$version'." }
+          # Copies built from this tag's source (the Docker image) report Directory.Build.props' version, so a tag must
+          # match it. A trial run by hand only warns.
+          $props = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($props -ne $version) {
+            $why = "Directory.Build.props says $props, not $version: set its <Version> to $version through a pull request, then tag again (docs/admin/releasing.md)."
+            if ($env:EVENT_NAME -eq 'push') { throw $why } else { Write-Host "::warning::$why" }
+          }
           "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Test

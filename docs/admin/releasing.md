@@ -64,7 +64,8 @@ gh secret set OPENBOOK_UPDATE_KEY --repo TronMach/openbook < "$USERPROFILE/.open
 ## Publishing a release
 
 1. Make sure the tests pass on SQLite and PostgreSQL (see `docs/dev/testing.md`), and that `master` is pushed.
-2. Tag the version and push the tag:
+2. Set `<Version>` in `Directory.Build.props` to the new version, through a pull request like any change. It's the version every copy built from the source reports (the Docker image, running from source), so a server built from this tag says what it is on **Settings → System**, and its update check doesn't keep offering the release it already runs. The Release workflow stops when a pushed tag and this file disagree.
+3. Once that's on `master`, tag the version and push the tag:
 
 ```bash
 git tag v1.2.0
@@ -74,11 +75,11 @@ git tag v1.2.0
 git push origin v1.2.0
 ```
 
-3. The **Release** workflow (`.github/workflows/release.yml`) runs the tests, builds the installer with that version, signs `latest.json` and creates the GitHub release with both files and generated notes. Then it scans the installer ([Virus scan](#virus-scan)). You can also run it by hand from the Actions tab with a version; untick **publish** for a trial run, which builds and signs everything and keeps the installer and `latest.json` on the run for a week instead of creating a release.
+4. The **Release** workflow (`.github/workflows/release.yml`) runs the tests, builds the installer with that version, signs `latest.json` and creates the GitHub release with both files and generated notes. Then it scans the installer ([Virus scan](#virus-scan)). You can also run it by hand from the Actions tab with a version; untick **publish** for a trial run, which builds and signs everything and keeps the installer and `latest.json` on the run for a week instead of creating a release.
 
 Each release also carries `OpenBook-<version>.cdx.json`, the package list (a CycloneDX 1.5 software bill of materials) that `tools/make-sbom.ps1` writes from the published files: every NuGet package in the installer with its version and licence, the .NET runtime it was published with, and the fonts for printed forms. Organisations that review software before installing it often ask for one. To make one by hand after packaging: `powershell -File tools/make-sbom.ps1 -Version 1.2.0`.
 
-4. After the release, make its restore drill sample and commit it through a pull request (master requires the test checks, so it can't be pushed straight to master): `powershell -File tools/make-release-samples.ps1` builds every release tag that has no sample yet (from a worktree under `artifacts`), runs that release's own `make-demo`, and gzips the company file into `tests/OpenBook.Integration.Tests/Samples/Releases`. From then on `ReleaseSampleTests` restores it through each new version's restore and moves it to PostgreSQL, and the books check, the audit chain and the trial balance must all pass. A change that can't bring an older company forward fails there, before anyone's restore does.
+5. After the release, make its restore drill sample and commit it through a pull request (master requires the test checks, so it can't be pushed straight to master): `powershell -File tools/make-release-samples.ps1` builds every release tag that has no sample yet (from a worktree under `artifacts`), runs that release's own `make-demo`, and gzips the company file into `tests/OpenBook.Integration.Tests/Samples/Releases`. From then on `ReleaseSampleTests` restores it through each new version's restore and moves it to PostgreSQL, and the books check, the audit chain and the trial balance must all pass. A change that can't bring an older company forward fails there, before anyone's restore does.
 
 Versions are three numbers, `major.minor.patch`. Installed copies offer a release only when its version is higher than theirs.
 
@@ -92,7 +93,7 @@ dotnet run --project src/OpenBook.ReleaseTool -- verify --manifest latest.json -
 
 - **OpenBook Desktop**, installed from the setup, checks a minute after starting and then once a day. It downloads a newer release into `%LOCALAPPDATA%\OpenBook\updates` and checks it. It then offers **Install** in the tray menu and on **Settings → System → Updates**. Installing backs up the books first (as Quit does), runs the installer silently, and starts OpenBook again with the same folders.
 - **OpenBook Server for Windows** checks as Desktop does, but downloads and installs nothing: **Settings → System → Updates** links to the installer, which an administrator runs on the server computer ([windows-server.md](windows-server.md#updates)). The update file is the same; silent runs without `/ALLUSERS` stay Desktop updates.
-- **OpenBook Server** with Docker doesn't check unless `OpenBook:Updates:Check` is `true`, and then only shows what's available; update it by getting the new source, then `docker compose build --pull` and `docker compose up -d`.
+- **OpenBook Server** with Docker doesn't check unless `OpenBook:Updates:Check` is `true`, and then only shows what's available; update it by checking out the new release's tag, then `docker compose build --pull` and `docker compose up -d` ([server.md](server.md#updates)).
 - A copy run from source never checks unless told to.
 
 Settings:

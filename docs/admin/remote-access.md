@@ -49,7 +49,7 @@ Tailscale connects your devices into a private network (a tailnet). Its free pla
 1. In Tailscale's admin console, under **DNS**, turn on MagicDNS and HTTPS certificates. Under **Settings → Keys**, make an auth key.
 2. Beside `docker-compose.yml`, put the key in a file named `.env`: `TS_AUTHKEY=tskey-auth-…`.
 3. `docker compose --profile tailscale up -d`. The `tailscale` service joins your tailnet as `openbook`, and gives OpenBook an HTTPS address, `https://openbook.<your tailnet>.ts.net`, using `compose/tailscale/serve.json`.
-4. Believe forwarded addresses from the compose network only. Look up its subnet with `docker network inspect openbook_default` (under `IPAM`, `Config`; the network is named after the compose file's folder) and set `OpenBook__TrustedProxies` to it in `docker-compose.yml`, for example `"172.18.0.0/16"`. Then `docker compose up -d` again.
+4. Believe forwarded addresses from the compose network only. Look up its subnet with `docker network inspect openbook_default` (under `IPAM`, `Config`; the network is named after the compose file's folder) and set `OpenBook__TrustedProxies` to it in `docker-compose.override.yml` ([server guide](server.md#your-own-settings)), for example `"172.18.0.0/16"`. Then `docker compose up -d` again.
 5. Install Tailscale on each person's computer and phone, sign them in to your tailnet, and open the address.
 
 **Without Docker**, install Tailscale on the server and run `tailscale serve --bg 8080` (the ordinary port: `5190` for Server for Windows). It gives the same kind of address. `tailscale serve` connects to OpenBook from the server itself, so set `OpenBook__TrustedProxies` to `127.0.0.1`.

@@ -14,7 +14,10 @@ COPY src/OpenBook.Infrastructure/OpenBook.Infrastructure.csproj src/OpenBook.Inf
 COPY src/OpenBook.Infrastructure.Postgres/OpenBook.Infrastructure.Postgres.csproj src/OpenBook.Infrastructure.Postgres/
 COPY src/OpenBook.Api/OpenBook.Api.csproj src/OpenBook.Api/
 COPY src/OpenBook.Web/OpenBook.Web.csproj src/OpenBook.Web/
-RUN dotnet restore src/OpenBook.Web/OpenBook.Web.csproj
+# No package vulnerability audit here: warnings are errors in this repository, so the day a package gets an advisory,
+# every build of a release that has it would fail, on people's servers as much as here. The tests workflow and
+# Dependabot keep the audit; this image is built from whatever version was chosen, as it is.
+RUN dotnet restore src/OpenBook.Web/OpenBook.Web.csproj -p:NuGetAudit=false
 COPY src/ src/
 # The user guide, which the app shows at /help.
 COPY docs/user-guide/ docs/user-guide/

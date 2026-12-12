@@ -1,8 +1,8 @@
 namespace OpenBook.Web.Hosting;
 
 /// <summary>
-/// The sample database password from <c>docker-compose.yml</c>: anyone who has read the file knows it, so a server
-/// doesn't start with it.
+/// The sample database password that <c>docker-compose.yml</c> carried before December 2026: anyone who has read the file
+/// knows it, so a server doesn't start with it.
 /// </summary>
 public static class SamplePasswords
 {
@@ -16,10 +16,11 @@ public static class SamplePasswords
             var pair = part.Split('=', 2, StringSplitOptions.TrimEntries);
             if (pair.Length == 2 && pair[0].ToUpperInvariant() is "PASSWORD" or "PWD"
                 && string.Equals(pair[1].Trim('"', '\''), Sample, StringComparison.OrdinalIgnoreCase))
-                return "OpenBook won't start with the sample database password \"change-me\" from docker-compose.yml: anyone who has read "
-                    + "the file knows it. Choose a password of your own and put it in both OPENBOOK_DB_PASSWORD and ConnectionStrings__OpenBook, and another in POSTGRES_PASSWORD. "
-                    + "A database first started with the sample password keeps it, so change it there too: docker compose exec db psql -U openbook "
-                    + "-c \"ALTER USER openbook PASSWORD 'your new password'\". See docs/admin/server.md.";
+                return "OpenBook won't start with the sample database password \"change-me\": anyone who has read docker-compose.yml knows it. "
+                    + "Put a long random password of your own in OPENBOOK_DB_PASSWORD, and another in POSTGRES_PASSWORD, in the .env file beside "
+                    + "docker-compose.yml. A database first started with the sample password keeps it, so change it there too: docker compose exec db "
+                    + "psql -U openbook -c \"ALTER USER openbook PASSWORD 'your new password'\" (and the same for postgres, the administrator, if it "
+                    + "has that password). See docs/admin/server.md.";
         }
 
         return null;

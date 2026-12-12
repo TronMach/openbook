@@ -21,12 +21,15 @@
             scheduled task) and keep copies somewhere else.
         </p>
         <p>With the Docker Compose stack, from the folder with <code>docker-compose.yml</code>:</p>
-        <pre class="sample">docker compose exec -T db pg_dump -U @_pg.User -d @_pg.Database -Fc &gt; openbook-$(date +%Y%m%d).dump</pre>
+        <pre class="sample">docker compose exec -T db pg_dump -U @_pg.User -d @_pg.Database -Fc &gt; openbook-$(date +%Y%m%d).dump
+docker compose exec -T openbook tar -C /data -cf - keys &gt; keys-$(date +%Y%m%d).tar</pre>
         <p>To restore, stop OpenBook, empty the database, restore into it as OpenBook's own login, and start it again:</p>
         <pre class="sample">docker compose stop openbook
 docker compose exec -T db psql -U @_pg.User -d @_pg.Database -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public"
 docker compose exec -T db pg_restore -U @_pg.User -d @_pg.Database --no-owner &lt; openbook-20261101.dump
 docker compose start openbook</pre>
+        <p class="muted">On a new server, put the keys back before OpenBook's first start, through OpenBook so they stay its own:
+            <code>docker compose run --rm --no-deps -T --entrypoint tar openbook -C /data -xf - &lt; keys-20261101.tar</code></p>
         <p class="muted">
             Elsewhere, run the same <code>pg_dump</code> and <code>pg_restore</code> against database <code>@_pg.Database</code> on
             <code>@_pg.Host</code>. Keep the Data Protection keys folder with your backups too: stored passwords, two-factor sign-in

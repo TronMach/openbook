@@ -73,7 +73,7 @@ public sealed class DesktopHostTests
     }
 }
 
-/// <summary>The sample password from docker-compose.yml stops a server starting. No database.</summary>
+/// <summary>What stops a server starting: the old sample password from docker-compose.yml, keys it can't read. No database.</summary>
 public sealed class SamplePasswordTests
 {
     [Theory]
@@ -86,4 +86,35 @@ public sealed class SamplePasswordTests
     [InlineData(null, false)]
     public void The_sample_password_is_refused(string? connectionString, bool refused) =>
         Assert.Equal(refused, OpenBook.Web.Hosting.SamplePasswords.Refusal(connectionString) is not null);
+
+    [Fact]
+    public void A_key_the_server_cannot_read_stops_it()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "openbook-keys-" + Guid.NewGuid().ToString("N"));
+        Assert.Null(OpenBook.Web.Hosting.KeyFolderCheck.Refusal(folder));
+        Assert.Null(OpenBook.Web.Hosting.KeyFolderCheck.Refusal(null));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var key = Path.Combine(folder, "key-1.xml");
+            File.WriteAllText(key, "<key />");
+            Assert.Null(OpenBook.Web.Hosting.KeyFolderCheck.Refusal(folder));
+
+            // As docker compose cp leaves a key put back from a backup: someone else's, readable by them alone. Root (and
+            // Windows) can't be shut out with the file's mode, so this part runs only where it can.
+            if (OperatingSystem.IsWindows() || Environment.UserName == "root")
+                return;
+            File.SetUnixFileMode(key, UnixFileMode.None);
+            var refusal = OpenBook.Web.Hosting.KeyFolderCheck.Refusal(folder);
+            Assert.NotNull(refusal);
+            Assert.Contains("key-1.xml", refusal);
+            Assert.Contains("chown", refusal);
+        }
+        finally
+        {
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(Path.Combine(folder, "key-1.xml"), UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }
