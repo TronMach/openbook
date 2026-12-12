@@ -53,14 +53,14 @@ jobs:
           # match it. A trial run by hand only warns.
           $props = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           if ($props -ne $version) {
-            $why = "Directory.Build.props says $props, not $version: set its <Version> to $version through a pull request, then tag again (docs/admin/releasing.md)."
+            $why = "Directory.Build.props says $props, not ${version}: set its <Version> to $version through a pull request, then tag again (docs/admin/releasing.md)."
             if ($env:EVENT_NAME -eq 'push') { throw $why } else { Write-Host "::warning::$why" }
           }
           # docker-compose.yml names this release's image, so its tag must match too.
           $compose = Select-String -Path docker-compose.yml -Pattern '^\s*image: ghcr\.io/[^/]+/openbook:(\S+)\s*$' | Select-Object -First 1
           $tag = if ($compose) { $compose.Matches[0].Groups[1].Value } else { '(none)' }
           if ($tag -ne $version) {
-            $why = "docker-compose.yml names the image ghcr.io/…/openbook:$tag, not $version: set it with <Version> through a pull request (docs/admin/releasing.md)."
+            $why = "docker-compose.yml names the image ghcr.io/…/openbook:$tag, not ${version}: set it with <Version> through a pull request (docs/admin/releasing.md)."
             if ($env:EVENT_NAME -eq 'push') { throw $why } else { Write-Host "::warning::$why" }
           }
           "version=$version" >> $env:GITHUB_OUTPUT
