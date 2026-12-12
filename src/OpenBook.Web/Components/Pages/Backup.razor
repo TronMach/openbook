@@ -54,7 +54,7 @@ else
     <h2>Scheduled backups</h2>
     @if (Install.IsDesktop)
     {
-        <p class="muted">OpenBook Desktop backs up every day to the Backups folder beside your company file until you change it here. Backups run while OpenBook is running: when the computer was off at the time, the next start makes one.</p>
+        <p class="muted">@L["OpenBook Desktop backs up every day to the Backups folder beside your company file until you change it here. That folder is on the same disk as your books, so a broken or lost computer takes both: choose another drive, or a folder your cloud storage syncs (such as OneDrive or Dropbox), in Folder (full path) below. Backups run while OpenBook is running: when the computer was off at the time, the next start makes one."]</p>
     }
     else if (Install.IsWindowsServer)
     {

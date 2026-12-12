@@ -80,7 +80,7 @@ On a customer's page, **Email**:
 - **Copy every email to**: up to five addresses (their accounts payable inbox, say), filled into **Cc** on every email to them, reminders and statements included.
 - **Send their invoices, estimates, credit memos and receipts**: **With the PDF attached**, **As a link to view it**, or **Both**.
 
-Links need the address customers open OpenBook at: an administrator enters it in **Settings → Email** (**Address customers open OpenBook at**, for example `https://books.example.com`; it must be reachable from the internet). Until then, emails to customers set to links carry the PDF instead, and the email page says so. On the desktop install OpenBook is only on your computer, so links can't be opened by customers.
+Links need the address customers open OpenBook at: an administrator enters it in **Settings → Email** (**Address customers open OpenBook at**, for example `https://books.example.com`; it must be reachable from the internet). Until then, emails to customers set to links carry the PDF instead, and the email page says so. On OpenBook Desktop, OpenBook is only on your computer, so links can't be opened by customers: leave the address empty (the page says so) and customers get the PDF.
 
 ## What was sent
 

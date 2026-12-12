@@ -57,6 +57,22 @@ public sealed class Installation
     /// <summary>Desktop: open the browser once started (off for tests and previews).</summary>
     public bool OpenBrowser { get; }
 
+    /// <summary>
+    /// The program to run for OpenBook's commands (<c>reset-password</c> and the rest), quoted for a command prompt: this
+    /// running program when it's OpenBook itself, else <c>OpenBook.Web</c> beside it (under <c>dotnet</c>, as in tests).
+    /// </summary>
+    public static string CommandProgram
+    {
+        get
+        {
+            var process = Environment.ProcessPath;
+            var program = process is not null && Path.GetFileNameWithoutExtension(process).Equals("OpenBook.Web", StringComparison.OrdinalIgnoreCase)
+                ? process
+                : Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "OpenBook.Web.exe" : "OpenBook.Web");
+            return $"\"{program}\"";
+        }
+    }
+
     public string? CompanyFile => DataFolder is null ? null : Path.Combine(DataFolder, "openbook.db");
     public string? BackupFolder => DataFolder is null ? null : Path.Combine(DataFolder, "Backups");
     public string? KeysFolder => AppFolder is null ? null : Path.Combine(AppFolder, "keys");
