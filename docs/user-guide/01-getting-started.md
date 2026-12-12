@@ -48,12 +48,10 @@ The first start creates `openbook.db` in `src/OpenBook.Web`, the folder the proj
 
 ### With Docker, single file
 
-```bash
-docker build -t openbook .
-```
+Each release has a ready-made image. Use the newest version from the [releases page](https://github.com/TronMach/openbook/releases) in place of `1.2.0`:
 
 ```bash
-docker run -p 8080:8080 -v openbook-data:/data openbook
+docker run -p 8080:8080 -v openbook-data:/data ghcr.io/tronmach/openbook:1.2.0
 ```
 
 Then open `http://localhost:8080`. The company file is kept in the `openbook-data` volume, so it survives restarts and upgrades.
@@ -132,5 +130,7 @@ With two-factor sign-in, signing in takes your password and a 6-digit code from 
 OpenBook Desktop looks for new versions by itself and offers to install them from its tray icon and **Settings → System**, backing up first.
 
 OpenBook Server for Windows looks too, and links to the new installer on **Settings → System**: run it on the server computer and choose **Several people on our network** again.
+
+OpenBook with Docker and PostgreSQL updates by checking out the new release and running `docker compose up -d`, which downloads the new version ([server guide](../admin/server.md#updates)).
 
 Otherwise, stop OpenBook, get the new version, and start it again. It updates the company file or database on start-up. Take a backup first; it's one click on the **Backup & restore** page.

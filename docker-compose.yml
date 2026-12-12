@@ -2,7 +2,8 @@
 # never clash with it: the passwords go in a file named .env beside it, which git ignores:
 #   POSTGRES_PASSWORD=...      the database administrator's (postgres)
 #   OPENBOOK_DB_PASSWORD=...   OpenBook's own login (openbook)
-# Use long random ones (openssl rand -hex 24). Then docker compose up -d, and open http://localhost:8080 on this computer.
+# Use long random ones (openssl rand -hex 24). Then docker compose up -d (it downloads OpenBook's image for this release),
+# and open http://localhost:8080 on this computer.
 # A new database gives OpenBook a login that owns its database and nothing more (compose/postgres/init-openbook.sh); a
 # database made before December 2026 keeps its logins (docs/admin/server.md).
 # The first start logs a setup code (docker compose logs openbook) that /setup asks for. Put a TLS reverse proxy (Caddy, nginx, Traefik) in front for anything beyond a LAN;
@@ -30,8 +31,11 @@ services:
       retries: 10
 
   openbook:
+    # The ready-made image of this release, which docker compose up -d downloads. Where there isn't one for this computer
+    # (ARM) or it can't be reached, Compose builds the same version from this folder instead. The tag always matches
+    # <Version> in Directory.Build.props; the release workflow checks.
+    image: ghcr.io/tronmach/openbook:0.23.0
     build: .
-    image: openbook:latest
     restart: unless-stopped
     depends_on:
       db:

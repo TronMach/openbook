@@ -24,6 +24,11 @@ COPY docs/user-guide/ docs/user-guide/
 RUN dotnet publish src/OpenBook.Web/OpenBook.Web.csproj -c Release -o /app --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+# Links the image published with each release (ghcr.io/tronmach/openbook) to this repository and its licence.
+LABEL org.opencontainers.image.source="https://github.com/TronMach/openbook" \
+      org.opencontainers.image.title="OpenBook" \
+      org.opencontainers.image.description="Open-source bookkeeping server" \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later"
 # PDF forms need a sans-serif font (see SystemFontResolver); Npgsql loads the Kerberos (GSSAPI) library when it connects.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends fonts-dejavu-core libgssapi-krb5-2 \

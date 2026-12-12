@@ -21,6 +21,8 @@ on:
       - 'src/OpenBook.Web/Cli/**'
       - 'src/OpenBook.Infrastructure.Postgres/**'
       - 'docs/admin/server.md'
+      - 'src/OpenBook.Web/Components/Pages/SystemPage.razor'
+      - 'src/OpenBook.Infrastructure/Persistence/DatabaseLogin.cs'
   pull_request:
     paths: *paths
   workflow_dispatch:

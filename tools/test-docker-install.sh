@@ -93,7 +93,8 @@ diff "$work/before.txt" "$work/after.txt" || die "The books changed in the updat
 echo "The books are the same."
 docker compose run --rm --no-deps openbook verify-audit | tee "$work/verify.txt"
 grep -q Unbroken "$work/verify.txt" || die "verify-audit didn't report an unbroken trail."
-$check login "$address" owner "$password" /accountant/check "The books agree"
+# The old compose file signed OpenBook in as the database's superuser; Settings → System says so.
+$check login "$address" owner "$password" /accountant/check "The books agree" /settings/system "full admin rights"
 docker compose down -v >/dev/null
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -105,6 +106,8 @@ if docker compose config >/dev/null 2>"$work/config.txt"; then die "docker compo
 grep -q 'POSTGRES_PASSWORD' "$work/config.txt" || die "docker compose didn't name the missing password."
 printf 'POSTGRES_PASSWORD=%s\nOPENBOOK_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" > .env
 chmod 600 .env
+# Built here, so the run tests this commit and not a released image of the same version.
+docker compose build --quiet
 docker compose up -d
 healthy
 [ "$(docker compose exec -T db psql -U postgres -tAc "select rolsuper from pg_roles where rolname = 'openbook'")" = f ] \
@@ -112,7 +115,8 @@ healthy
 code=$(docker compose logs openbook | grep -o 'setup code [A-Z0-9-]*' | tail -n 1 | cut -d' ' -f3)
 [ -n "$code" ] || die "The log has no setup code."
 $check setup "$address" "$code" owner "$password"
-$check login "$address" owner "$password" /settings/system "$(grep -o '<Version>[^<]*' "$repo/Directory.Build.props" | cut -d'>' -f2)"
+$check login "$address" owner "$password" /settings/system "$(grep -o '<Version>[^<]*' "$repo/Directory.Build.props" | cut -d'>' -f2)" \
+    /settings/system "!full admin rights"
 
 # ---------------------------------------------------------------------------------------------------------------------
 step "3. Back up, then restore on a new server"

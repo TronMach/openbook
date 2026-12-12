@@ -1,9 +1,11 @@
-# Publishes an OpenBook Desktop release: tests, builds the Windows installer, signs latest.json with the release key and
-# puts both on the GitHub release, where installed copies look for updates, with the package list (SBOM). Run it by
+# Publishes an OpenBook release: tests, builds the Windows installer, signs latest.json with the release key and
+# puts both on the GitHub release, where installed copies look for updates, with the package list (SBOM); then publishes
+# the Docker image (ghcr.io/tronmach/openbook:<version> and :latest) that docker-compose.yml names. Run it by
 # pushing a tag like v1.2.0, or by hand with a version (and "publish" unticked to only build and sign, as a trial).
 # Needs the OPENBOOK_UPDATE_KEY secret (the private release key, PEM). Code-signs the installer through SignPath once the
 # SIGNPATH_* variables and the SIGNPATH_API_TOKEN secret are set. Then scans the installer with VirusTotal
-# (virustotal.yml). See docs/admin/releasing.md.
+# (virustotal.yml). A draft release with the same tag, made beforehand with hand-written notes, is filled in and
+# published instead of a new one. See docs/admin/releasing.md.
 name: Release
 
 on:
@@ -52,6 +54,13 @@ jobs:
           $props = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           if ($props -ne $version) {
             $why = "Directory.Build.props says $props, not $version: set its <Version> to $version through a pull request, then tag again (docs/admin/releasing.md)."
+            if ($env:EVENT_NAME -eq 'push') { throw $why } else { Write-Host "::warning::$why" }
+          }
+          # docker-compose.yml names this release's image, so its tag must match too.
+          $compose = Select-String -Path docker-compose.yml -Pattern '^\s*image: ghcr\.io/[^/]+/openbook:(\S+)\s*$' | Select-Object -First 1
+          $tag = if ($compose) { $compose.Matches[0].Groups[1].Value } else { '(none)' }
+          if ($tag -ne $version) {
+            $why = "docker-compose.yml names the image ghcr.io/…/openbook:$tag, not $version: set it with <Version> through a pull request (docs/admin/releasing.md)."
             if ($env:EVENT_NAME -eq 'push') { throw $why } else { Write-Host "::warning::$why" }
           }
           "version=$version" >> $env:GITHUB_OUTPUT
@@ -178,12 +187,60 @@ jobs:
         run: |
           $version = '${{ steps.version.outputs.version }}'
           $repo = 'https://github.com/${{ github.repository }}'
-          # SignPath Foundation asks for the code signing policy on every download page.
-          $notes = "[Code signing policy]($repo#code-signing-policy) · [Privacy]($repo/blob/master/PRIVACY.md)"
-          gh release create "v$version" "artifacts/desktop/OpenBook-Setup-$version.exe" artifacts/desktop/latest.json `
-            "artifacts/desktop/OpenBook-$version.cdx.json" `
-            --title "OpenBook $version" --notes $notes --generate-notes --target '${{ github.sha }}'
-          if ($LASTEXITCODE -ne 0) { throw 'Creating the release failed.' }
+          $files = "artifacts/desktop/OpenBook-Setup-$version.exe", 'artifacts/desktop/latest.json', "artifacts/desktop/OpenBook-$version.cdx.json"
+          # A draft made beforehand keeps its notes: the files go on it, then it's published (from this commit, when the
+          # tag doesn't exist yet). Its notes carry the code signing line themselves (releasing.md).
+          $existing = gh release view "v$version" --json isDraft 2>$null | ConvertFrom-Json
+          if ($existing -and -not $existing.isDraft) { throw "v$version is already published: give the release a new version." }
+          if ($existing) {
+            gh release upload "v$version" @files --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'Putting the files on the draft release failed.' }
+            gh release edit "v$version" --draft=false --latest --target '${{ github.sha }}'
+            if ($LASTEXITCODE -ne 0) { throw 'Publishing the draft release failed.' }
+          } else {
+            # SignPath Foundation asks for the code signing policy on every download page.
+            $notes = "[Code signing policy]($repo#code-signing-policy) · [Privacy]($repo/blob/master/PRIVACY.md)"
+            gh release create "v$version" @files --title "OpenBook $version" --notes $notes --generate-notes --target '${{ github.sha }}'
+            if ($LASTEXITCODE -ne 0) { throw 'Creating the release failed.' }
+          }
+
+  # The image docker-compose.yml names, built from the same commit once the release is out (so tests that fail publish
+  # nothing), started until its health check answers, then pushed. GitHub's registry makes a new package private:
+  # releasing.md says how to make it public the first time.
+  image:
+    name: Publish the Docker image
+    needs: release
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker build --pull --label "org.opencontainers.image.version=$VERSION" --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$image:$VERSION" -t "$image:latest" .
+
+      - name: Start it
+        run: |
+          docker run -d --name check -p 8081:8080 "$IMAGE:$VERSION"
+          sh tools/wait-for-health.sh check http://localhost:8081
+
+      - name: Push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:latest"
+          echo "Published $IMAGE:$VERSION and :latest." >> "$GITHUB_STEP_SUMMARY"
 
   # After the release is out, so a slow or refused scan never holds it up.
   scan:

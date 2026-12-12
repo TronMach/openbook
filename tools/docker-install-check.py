@@ -3,6 +3,8 @@
   python3 tools/docker-install-check.py setup <address> <setup code> <username> <password>
   python3 tools/docker-install-check.py login <address> <username> <password> [<page> <text that must be on it>]...
 
+A text that starts with ! must not be on the page.
+
 Exits 1, saying what went wrong, when setting up or signing in fails or a page lacks its text.
 """
 import html
@@ -65,10 +67,15 @@ def login(address, username, password, checks):
         fail(f'Signing in as {username} failed.')
     print(f'Signed in as {username}.')
     for path, text in zip(checks[::2], checks[1::2]):
-        _, page = browser.get(path)
-        if text not in page:
+        page = html.unescape(browser.get(path)[1])
+        if text.startswith('!'):
+            if text[1:] in page:
+                fail(f'{path} says "{text[1:]}".')
+            print(f'{path} doesn\'t say "{text[1:]}".')
+        elif text not in page:
             fail(f'{path} doesn\'t say "{text}".')
-        print(f'{path} says "{text}".')
+        else:
+            print(f'{path} says "{text}".')
 
 
 if __name__ == '__main__':
