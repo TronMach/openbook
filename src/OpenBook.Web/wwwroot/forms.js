@@ -284,3 +284,28 @@
         }
     });
 })();
+
+// A time zone list marked data-browser-zone (the setup page) starts at this browser's own zone while nothing is chosen:
+// the server's own is often UTC (a container), which made the company's "today" turn over in the evening. A zone the
+// list doesn't offer leaves it as it is.
+(() => {
+    function fill() {
+        document.querySelectorAll('select[data-browser-zone]').forEach(select => {
+            if (select.dataset.browserZoneDone || select.value !== '') return;
+            select.dataset.browserZoneDone = '1';
+            let zone;
+            try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return; }
+            if (!zone || ![...select.options].some(o => o.value === zone)) return;
+            select.value = zone;
+            // The search box searchselect.js puts in front of the list shows the choice too.
+            const box = select.previousElementSibling;
+            const input = box?.classList.contains('search-select') ? box.querySelector('input') : null;
+            if (input) input.value = select.selectedOptions[0].text.replace(/\s+/g, ' ').trim();
+        });
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fill);
+    else fill();
+    if (window.Blazor && typeof window.Blazor.addEventListener === 'function')
+        window.Blazor.addEventListener('enhancedload', fill);
+})();
