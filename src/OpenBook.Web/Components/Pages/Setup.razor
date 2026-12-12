@@ -154,6 +154,19 @@
                 <span class="hint">How dates look on invoices, statements and emails. You can change it later in Settings.</span>
             </div>
             <div class="field">
+                <label for="time-zone">Time zone</label>
+                @* data-browser-zone: forms.js chooses this browser's own zone while nothing is chosen, since the server's is
+                   often UTC (a container), which made "today" turn over in the evening. *@
+                <InputSelect id="time-zone" @bind-Value="Input.TimeZoneId" data-search data-browser-zone>
+                    <option value="">The server's (@TimeZoneInfo.Local.DisplayName)</option>
+                    @foreach (var (id, name) in TimeZones)
+                    {
+                        <option value="@id">@name</option>
+                    }
+                </InputSelect>
+                <span class="hint">Where the business is: decides which day it is for new documents' dates, what's overdue and when scheduled jobs run. You can change it later in Settings.</span>
+            </div>
+            <div class="field">
                 <label for="view">How should OpenBook look?</label>
                 <InputSelect id="view" @bind-Value="Input.DefaultViewMode">
                     <option value="@ViewMode.Simple">Simple view: a short menu and a home page that walks through each step (suggested when one person runs the business)</option>
@@ -399,7 +412,8 @@
             Input.Edition,
             Input.DefaultViewMode ?? ViewMode.Simple,
             Input.Region,
-            Input.DefaultReportBasis);
+            Input.DefaultReportBasis,
+            Input.TimeZoneId);
         try
         {
             User owner;
@@ -484,6 +498,8 @@
 
         public string? Region { get; set; }
 
+        public string? TimeZoneId { get; set; }
+
         // Nullable because the form binder leaves an enum it isn't sent at its zero value (Full); not given means the suggested simple view.
         public ViewMode? DefaultViewMode { get; set; }
 
@@ -527,4 +543,9 @@
         /// <summary>The export read by "Read the file", held by <see cref="SetupState"/>.</summary>
         public string? ImportToken { get; set; }
     }
+
+    /// <summary>The server's time zones by IANA id (as the company stores them), as in Settings.</summary>
+    private static IEnumerable<(string Id, string Name)> TimeZones => TimeZoneInfo.GetSystemTimeZones()
+        .Select(z => (Id: z.HasIanaId ? z.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(z.Id, out var iana) ? iana : z.Id, z.DisplayName))
+        .DistinctBy(z => z.Id);
 }
