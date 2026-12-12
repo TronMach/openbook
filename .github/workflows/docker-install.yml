@@ -15,6 +15,7 @@ on:
       - 'Directory.Build.props'
       - 'tools/test-docker-install.sh'
       - 'tools/docker-install-check.py'
+      - 'tools/check-page-scripts.sh'
       - 'src/OpenBook.Web/Program.cs'
       - 'src/OpenBook.Web/OpenBook.Web.csproj'
       - 'src/OpenBook.Web/Hosting/**'
