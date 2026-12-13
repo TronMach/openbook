@@ -1742,6 +1742,9 @@
   <data name="CSV file" xml:space="preserve">
     <value>CSV file</value>
   </data>
+  <data name="CSV or Excel file" xml:space="preserve">
+    <value>CSV or Excel file</value>
+  </data>
   <data name="Current password" xml:space="preserve">
     <value>Current password</value>
   </data>

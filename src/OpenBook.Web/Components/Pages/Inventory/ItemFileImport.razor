@@ -18,7 +18,7 @@
         <p>
             One row per product or service, inactive ones too: details, accounts, <strong>Price</strong>, <strong>Purchase cost</strong>,
             <strong>Quantity breaks</strong> (written like <code>10: 5%; 50: 8.00</code>), a <strong>Price level:</strong> column for each per-item price level,
-            <strong>On hand</strong> and a column for each item custom field. Open it in a spreadsheet, change what you need, add rows for new items, and save it as CSV.
+            <strong>On hand</strong> and a column for each item custom field. Open it in a spreadsheet, change what you need, add rows for new items, and save it as CSV or as an Excel workbook (.xlsx).
         </p>
         @if (_warehouses.Count > 1)
         {
@@ -62,8 +62,8 @@
             </div>
         </div>
         <div class="field">
-            <label for="file">@L["CSV file"]</label>
-            <InputFile id="file" accept=".csv,text/csv" OnChange="LoadAsync" disabled="@_busy" />
+            <label for="file">@L["CSV or Excel file"]</label>
+            <InputFile id="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" OnChange="LoadAsync" disabled="@_busy" />
         </div>
     </div>
 
@@ -179,7 +179,7 @@
         try
         {
             await using var stream = e.File.OpenReadStream(ItemFiles.MaxBytes);
-            _csv = await OpenBook.Application.Import.TextFiles.ReadAsync(stream);
+            _csv = await OpenBook.Application.Import.ExcelFiles.ReadAsync(stream);
             await PreviewAsync();
         }
         catch (Exception ex) when (ex is DomainException or IOException)
