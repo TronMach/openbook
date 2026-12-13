@@ -45,10 +45,13 @@ public sealed class TwoFactorCookies(IDataProtectionProvider provider)
             Options(http, DateTimeOffset.UtcNow + RememberFor));
 
     /// <summary>When this browser was remembered for the user, the two-factor start it was remembered for.</summary>
-    public DateTimeOffset? Remembered(HttpContext http, AuthenticatedUser user)
+    public DateTimeOffset? Remembered(HttpContext http, AuthenticatedUser user) => Remembered(http, user.Id, user.SecurityStamp);
+
+    /// <summary>As above, for a user known only by what another cookie names.</summary>
+    public DateTimeOffset? Remembered(HttpContext http, Guid userId, string securityStamp)
     {
         var parts = Read(_remember, http.Request.Cookies[RememberCookie])?.Split('\n');
-        return parts is [var id, var stamp, var ticks] && id == user.Id.ToString() && stamp == user.SecurityStamp
+        return parts is [var id, var stamp, var ticks] && id == userId.ToString() && stamp == securityStamp
             && long.TryParse(ticks, NumberStyles.None, CultureInfo.InvariantCulture, out var t)
                 ? new DateTimeOffset(t, TimeSpan.Zero)
                 : null;

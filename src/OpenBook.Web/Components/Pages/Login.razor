@@ -11,6 +11,7 @@
 @inject NavigationManager Navigation
 @inject OpenBook.Web.Hosting.Installation Install
 @inject KeptSignIn Kept
+@inject IClock Clock
 
 <PageTitle>@L["Sign in"] · OpenBook</PageTitle>
 
@@ -130,7 +131,12 @@
         if (Install.IsDesktop && HttpMethods.IsGet(HttpContext.Request.Method) && !Restored && PasskeyOutcome is null && Sso is null
             && Kept.Read(HttpContext) is { } kept)
         {
-            var result = await Auth.SignInKeptAsync(kept.UserId, kept.SecurityStamp, kept.TwoFactorSince, HttpContext.RequestAborted);
+            // With two-factor, only while this browser is still remembered for it: the kept sign-in renews itself, and
+            // would otherwise put off the next code for as long as the computer is used.
+            var remembered = kept.TwoFactorSince is null || TwoFactorCookies.Remembered(HttpContext, kept.UserId, kept.SecurityStamp) == kept.TwoFactorSince;
+            var result = remembered
+                ? await Auth.SignInKeptAsync(kept.UserId, kept.SecurityStamp, kept.TwoFactorSince, kept.IssuedAt, kept.Since, HttpContext.RequestAborted)
+                : new SignInResult(SignInStatus.InvalidCredentials);
             if (result.Status != SignInStatus.Succeeded)
             {
                 Kept.Forget(HttpContext);
@@ -138,7 +144,7 @@
             }
 
             Log.LogInformation("Signed in {Username} again on this computer (kept signed in)", SignInLog.Name(result.User!.Username));
-            Kept.Keep(HttpContext, result.User, kept.TwoFactorSince);
+            Kept.Keep(HttpContext, result.User, kept.TwoFactorSince, Clock.UtcNow, kept.Since);
             Navigation.NavigateTo(await WebSecurity.CompleteSignInAsync(HttpContext, result, ReturnUrl));
         }
     }
@@ -149,7 +155,7 @@
         if (!Install.IsDesktop)
             return;
         if (Input.StaySignedIn)
-            Kept.Keep(HttpContext, user, twoFactorSince);
+            Kept.Keep(HttpContext, user, twoFactorSince, Clock.UtcNow);
         else
             Kept.Forget(HttpContext);
     }
