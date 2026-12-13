@@ -4,6 +4,56 @@ namespace OpenBook.Integration.Tests.Fuzz;
 internal static class Seeds
 {
     /// <summary>
+    /// A small Excel workbook as Excel writes one: a hidden first sheet, then the list, with shared and inline texts,
+    /// numbers, a date and a skipped row. <paramref name="stored"/> leaves its parts uncompressed, so damage reaches the
+    /// XML inside instead of only the packing.
+    /// </summary>
+    public static byte[] Workbook(bool stored = false, string? sheet = null, string? sharedStrings = null)
+    {
+        const string Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        using var file = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(file, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            void Part(string name, string xml)
+            {
+                var entry = zip.CreateEntry(name, stored ? System.IO.Compression.CompressionLevel.NoCompression : System.IO.Compression.CompressionLevel.Optimal);
+                using var writer = new StreamWriter(entry.Open(), new System.Text.UTF8Encoding(false));
+                writer.Write("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n" + xml);
+            }
+
+            Part("[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>");
+            Part("xl/workbook.xml",
+                $"<workbook xmlns=\"{Main}\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><workbookPr/><sheets>"
+                + "<sheet name=\"Notes\" sheetId=\"1\" state=\"hidden\" r:id=\"rId1\"/><sheet name=\"Customers\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>");
+            Part("xl/_rels/workbook.xml.rels",
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>"
+                + "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\"/>"
+                + "</Relationships>");
+            Part("xl/styles.xml",
+                $"<styleSheet xmlns=\"{Main}\"><numFmts count=\"2\"><numFmt numFmtId=\"164\" formatCode=\"[$-409]d\\-mmm\\-yy;@\"/>"
+                + "<numFmt numFmtId=\"165\" formatCode=\"#,##0.00\\ &quot;USD&quot;\"/></numFmts>"
+                + "<cellXfs count=\"4\"><xf numFmtId=\"0\"/><xf numFmtId=\"14\"/><xf numFmtId=\"164\"/><xf numFmtId=\"165\"/></cellXfs></styleSheet>");
+            Part("xl/sharedStrings.xml", sharedStrings ??
+                $"<sst xmlns=\"{Main}\" count=\"6\" uniqueCount=\"6\"><si><t>Customer</t></si><si><t>Email</t></si><si><t>Terms</t></si>"
+                + "<si><r><t>Acme </t></r><r><rPr><b/></rPr><t xml:space=\"preserve\">Tools, Inc.</t></r><rPh sb=\"0\" eb=\"1\"><t>akume</t></rPh></si>"
+                + "<si><t>ap@acme.example</t></si><si><t>Net 30</t></si></sst>");
+            Part("xl/worksheets/sheet1.xml", $"<worksheet xmlns=\"{Main}\"><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Not the list</t></is></c></row></sheetData></worksheet>");
+            Part("xl/worksheets/sheet2.xml", sheet ??
+                $"<worksheet xmlns=\"{Main}\"><dimension ref=\"A1:F4\"/><sheetData>"
+                + "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c><c r=\"C1\" t=\"s\"><v>2</v></c>"
+                + "<c r=\"D1\" t=\"inlineStr\"><is><t>Since</t></is></c><c r=\"E1\" t=\"inlineStr\"><is><t>Limit</t></is></c><c r=\"F1\" t=\"inlineStr\"><is><t>Notes</t></is></c></row>"
+                + "<row r=\"2\"><c r=\"A2\" t=\"s\"><v>3</v></c><c r=\"B2\" t=\"s\"><v>4</v></c><c r=\"C2\" t=\"s\"><v>5</v></c>"
+                + "<c r=\"D2\" s=\"1\"><v>46023</v></c><c r=\"E2\" s=\"3\"><f>1100*3</f><v>3300.0000000000005</v></c>"
+                + "<c r=\"F2\" t=\"str\"><f>\"Line one\"&amp;CHAR(10)&amp;\"said \"\"hi\"\"\"</f><v>Line one\nsaid \"hi\"</v></c></row>"
+                + "<row r=\"4\"><c r=\"A4\" t=\"inlineStr\"><is><t>Globex</t></is></c><c r=\"D4\" s=\"2\"><v>45000.5</v></c><c r=\"E4\" t=\"b\"><v>1</v></c><c r=\"F4\" t=\"e\"><v>#N/A</v></c></row>"
+                + "</sheetData></worksheet>");
+        }
+
+        return file.ToArray();
+    }
+
+    /// <summary>
     /// The smallest TrueType file <c>FontCoverage</c> reads: a table directory with only "cmap", holding one Unicode
     /// subtable of format 4 (A to Z, and the closing 0xFFFF segment) or 12 (A to Z and one emoji).
     /// </summary>
