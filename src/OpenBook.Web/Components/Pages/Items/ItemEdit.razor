@@ -13,6 +13,7 @@
 @inject ViewModeService Views
 @inject ICompanyStore Companies
 @inject OpenBook.Application.SalesTax.SalesTaxService Taxes
+@inject OpenBook.Application.Pricing.PricingService PricingService
 @inject NavigationManager Navigation
 
 <PageTitle>@(_item?.Name ?? "New product or service") · OpenBook</PageTitle>
@@ -224,6 +225,63 @@
         </form>
     }
 </div>
+
+@if (_item is not null && !_hideListPrice && _canPrice)
+{
+    <div class="card" id="levels">
+        <div class="toolbar">
+            <h2>@L["Prices by level"]</h2>
+            <ActionLink Href="@($"/pricing/levels/new?back={Uri.EscapeDataString($"/items/{_item.Id}")}")">@L["New price level"]</ActionLink>
+        </div>
+        @if (LevelError is not null)
+        {
+            <div class="alert error" role="alert">@LevelError</div>
+        }
+        else if (LevelsSaved == "saved")
+        {
+            <div class="alert notice" role="status">@L["Prices by level saved."]</div>
+        }
+        @if (_levelRows.Count == 0)
+        {
+            <p class="muted">@L["No price levels yet. A price level gives a group of customers, such as wholesale, their own prices."]</p>
+        }
+        else
+        {
+            <p class="muted">@L["What customers on each price level pay for {0}, before quantity breaks and price rules. Type a price, or \"10% off\" or \"2.50 off\"; leave it blank and the level charges the price before it.", _item.Name]</p>
+            <PostForm Action="@($"/pricing/items/{_item.Id}/levels")">
+                <AntiforgeryToken />
+                <div class="table-wrap">
+                    <table class="data entry">
+                        <thead><tr><th>@L["Price level"]</th><th>@L["This item on the level"]</th><th class="num">@L["Customers pay"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var row in _levelRows)
+                            {
+                                <tr>
+                                    <td><ActionLink Href="@($"/pricing/levels/{row.Level.Id}?back={Uri.EscapeDataString($"/items/{_item.Id}")}")">@row.Level.Name</ActionLink></td>
+                                    <td>
+                                        @if (row.Level.Kind == PriceLevelKind.PerItem)
+                                        {
+                                            <input class="amount" name="l:@row.Level.Id" aria-label="@L["{0}: price, or percent or amount off", row.Level.Name]" value="@(row.Line is { Kind: not PriceLevelLineKind.Unchanged } line ? PriceLevelLines.Format(line.Kind, line.Value) : "")" />
+                                        }
+                                        else
+                                        {
+                                            <span class="muted">@L["{0} on every item", (row.Level.Percent < 0 ? "" : "+") + Labels.Percent(row.Level.Percent)]</span>
+                                        }
+                                    </td>
+                                    <td class="num">@Labels.Price(row.Price)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (_levelRows.Any(r => r.Level.Kind == PriceLevelKind.PerItem))
+                {
+                    <div class="actions"><button type="submit" class="secondary">@L["Save prices by level"]</button></div>
+                }
+            </PostForm>
+        }
+    </div>
+}
 
 @if (_item is not null && !_hideListPrice)
 {
@@ -600,6 +658,18 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
     [SupplyParameterFromQuery]
     public string? UnitError { get; set; }
 
+    [SupplyParameterFromQuery]
+    public string? LevelError { get; set; }
+
+    [SupplyParameterFromQuery(Name = "levels")]
+    public string? LevelsSaved { get; set; }
+
+    /// <summary>Each active price level with this item's line on it and what its customers pay.</summary>
+    private List<(PriceLevel Level, PriceLevelItem? Line, decimal Price)> _levelRows = [];
+
+    /// <summary>Whether the person can open the pricing pages at all; the card is theirs to use only then.</summary>
+    private bool _canPrice;
+
     [SupplyParameterFromQuery(Name = "units")]
     public string? UnitsSaved { get; set; }
 
@@ -745,6 +815,14 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
         _assetAccounts = _chart.Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type == AccountType.OtherCurrentAsset).ToList();
         _costAccounts = _chart.Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type.ClassOf() == AccountClass.Expense).ToList();
         _item = Id is { } id ? await ItemService.GetAsync(id) : null;
+        _canPrice = AuthState is not null && (await AuthState).User.CanReach("/pricing");
+        if (_item is not null && !_hideListPrice && _canPrice)
+        {
+            var levels = await PricingService.ListLevelsAsync();
+            var rounding = await PricingService.GetRoundingAsync();
+            _levelRows = [.. levels.Where(l => l.IsActive).Select(l =>
+                (l, l.LineFor(_item.Id), Prices.Quote(_item, PriceLevels.Chain(l, levels), [], null, CompanyTime.Today, 0m, rounding).Price))];
+        }
         _ownAccount = _item is not null && _incomeAccounts.Concat(_liabilities).All(a => a.Id != _item.IncomeAccountId) ? _chart.Find(_item.IncomeAccountId) : null;
         _variants = _item is null ? [] : [.. everyItem.Where(i => i.VariantOfId == _item.Id).OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)];
         _style = _item?.VariantOfId is { } styleId ? everyItem.FirstOrDefault(i => i.Id == styleId) : null;

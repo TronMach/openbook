@@ -104,6 +104,35 @@ public static class PricingEndpoints
             return await Run($"/items/{id}", () => service.SetQuantityBreaksAsync(id, breaks, ct));
         }).RequireAuthorization();
 
+        // "Prices by level" on the item's page. Fields: l:{levelId} for each per item level shown: a price, "10% off" or
+        // "2.50 off" as the level's own grid and spreadsheet take them; blank means the item keeps the price before it.
+        app.MapPost("/pricing/items/{id:guid}/levels", async (Guid id, IFormCollection form, PricingService service, CancellationToken ct) =>
+        {
+            var lines = new Dictionary<Guid, (PriceLevelLineKind, decimal)?>();
+            foreach (var (field, values) in form)
+            {
+                if (!field.StartsWith("l:", StringComparison.Ordinal) || !Guid.TryParse(field[2..], out var levelId))
+                    continue;
+                var text = values.ToString().Trim();
+                if (text.Length == 0)
+                    lines[levelId] = null;
+                else if (PriceLevelLines.Parse(text) is { } line)
+                    lines[levelId] = line;
+                else
+                    return LevelsBack(id, $"'{text}' isn't a price. Type a price such as 12.50, or \"10% off\" or \"2.50 off\".");
+            }
+
+            try
+            {
+                await service.SetItemLevelLinesAsync(id, lines, ct);
+                return Results.Redirect($"/items/{id}?levels=saved#levels");
+            }
+            catch (DomainException ex)
+            {
+                return LevelsBack(id, ex.Message);
+            }
+        }).RequireAuthorization();
+
         app.MapPost("/pricing/rounding", async (IFormCollection form, PricingService service, CancellationToken ct) =>
         {
             if (!Enum.TryParse<PriceRounding>(form["rounding"], out var rounding))
@@ -130,6 +159,8 @@ public static class PricingEndpoints
             return Back(back, ex.Message);
         }
     }
+
+    private static IResult LevelsBack(Guid itemId, string error) => Results.Redirect($"/items/{itemId}?levelError={Uri.EscapeDataString(error)}#levels");
 
     private static IResult Back(string path, string error) => Results.Redirect($"{path}?error={Uri.EscapeDataString(error)}");
 }

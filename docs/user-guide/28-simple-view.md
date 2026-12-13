@@ -19,7 +19,7 @@ Under the top bar is a row of menus. Select one to open it, select it again (or 
 | **Company** | Company information (Settings → Company details), All settings, Chart of Accounts, Back Up Company, Users |
 | **Customers** | Customer Center, Create Estimates, Create Invoices, Enter Sales Receipts, Receive Payments, Create Credit Memos, All Sales |
 | **Vendors** | Vendor Center, Create Purchase Orders, Enter Bills, Pay Bills, Enter Vendor Credits, All Purchases |
-| **Inventory** | Item Center, New Item, Receive Inventory, Adjust Quantity on Hand, Build Assemblies, Stock on Hand |
+| **Inventory** | Item Center, New Item, Price Levels, Receive Inventory, Adjust Quantity on Hand, Build Assemblies, Stock on Hand |
 | **Banking** | Write Checks, Make Deposits, Transfer Funds, Record Mileage, Registers and Reconciling, Print Checks |
 | **Reports** | Dashboard, Profit & Loss, Balance Sheet, Who Owes You, What You Owe, Sales by Customer, Sales by Item, Stock Status, All Reports |
 

@@ -331,6 +331,13 @@ table.data td.indent-5 { padding-left: 5.6rem; }
 .badge.warn { border-color: var(--danger); color: var(--danger); }
 .badge.ok { border-color: var(--accent); color: var(--accent); }
 
+/* Tabs joining the pages of one area (Products and services: items, pricing). Links: each tab is a page of its own. */
+.tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid var(--border); margin: 0 0 1rem; }
+.tabs a { padding: 0.5rem 0.9rem; text-decoration: none; color: var(--text); border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; }
+.tabs a:hover { text-decoration: underline; }
+.tabs a[aria-current=page] { border-color: var(--border); background: var(--surface); font-weight: 600; margin-bottom: -1px; }
+.tabs a.unavailable { color: var(--muted); border-style: none; }
+
 .pager { display: flex; gap: 1rem; align-items: center; justify-content: flex-end; margin-top: 0.75rem; }
 .pager { flex-wrap: wrap; }
 .pager-links { display: flex; gap: 0.25rem; align-items: center; flex-wrap: wrap; }
