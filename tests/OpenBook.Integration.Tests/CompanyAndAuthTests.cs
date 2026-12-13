@@ -155,6 +155,43 @@ public sealed class AuthTests : IAsyncLifetime
         Assert.Equal(("ab", 61), (OpenBook.Web.Security.SignInLog.Name("a\r\nb"), OpenBook.Web.Security.SignInLog.Name(new string('x', 70)).Length));
     }
 
+    // Security review, 2026-12-13: a copy of the "Keep me signed in" cookie went on working after sign-out, with no end.
+    [Fact]
+    public async Task A_kept_sign_in_ends_at_sign_out_and_ninety_days_after_the_password()
+    {
+        var user = (await SignIn(LedgerDatabase.OwnerPassword)).User!;
+        var typed = _db.Clock.UtcNow;
+        Task<SignInStatus> Kept(DateTimeOffset issued, DateTimeOffset? since = null) => _db.InScope(async sp =>
+            (await sp.GetRequiredService<AuthService>().SignInKeptAsync(user.Id, user.SecurityStamp, null, issued, since ?? typed)).Status);
+        Task<Guid> Start() => _db.InScope(sp => sp.GetRequiredService<AuthService>().StartSessionAsync(user, "Edge on Windows", "127.0.0.1"));
+
+        // The browser was closed and opened again: sessions that lapse have no end, so the cookie goes on.
+        var first = await Start();
+        _db.Clock.UtcNow += TimeSpan.FromDays(1);
+        Assert.Equal(SignInStatus.Succeeded, await Kept(typed));
+        var renewed = _db.Clock.UtcNow;
+        var second = await Start();
+
+        // Signing out ends every copy written before it, the renewed one too; one written after it works.
+        _db.Clock.UtcNow += TimeSpan.FromHours(1);
+        await _db.InScope(sp => sp.GetRequiredService<AuthService>().EndSessionAsync(user.Id, second, audit: false));
+        Assert.Equal(SignInStatus.InvalidCredentials, await Kept(typed));
+        Assert.Equal(SignInStatus.InvalidCredentials, await Kept(renewed));
+        Assert.Equal(SignInStatus.InvalidCredentials, await Kept(_db.Clock.UtcNow));
+        _db.Clock.UtcNow += TimeSpan.FromMinutes(1);
+        var again = _db.Clock.UtcNow;
+        Assert.Equal(SignInStatus.Succeeded, await Kept(again, again));
+        Assert.NotEqual(first, second);
+
+        // However often it's used, the password is typed again after the limit.
+        _db.Clock.UtcNow = again + AuthService.KeptLimit - TimeSpan.FromMinutes(1);
+        Assert.Equal(SignInStatus.Succeeded, await Kept(_db.Clock.UtcNow, again));
+        _db.Clock.UtcNow = again + AuthService.KeptLimit;
+        Assert.Equal(SignInStatus.InvalidCredentials, await Kept(_db.Clock.UtcNow, again));
+        // A cookie can't claim the password was typed after it was written.
+        Assert.Equal(SignInStatus.InvalidCredentials, await Kept(again, again + TimeSpan.FromDays(1)));
+    }
+
     [Fact]
     public async Task Password_reconfirmation_failures_count_toward_lockout()
     {

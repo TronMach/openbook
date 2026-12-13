@@ -154,9 +154,11 @@ public static class SettlementReader
         if (!IsMonthDay(text.Trim()) || !int.TryParse(text.Trim()[..2], CultureInfo.InvariantCulture, out var month) || !int.TryParse(text.Trim()[2..], CultureInfo.InvariantCulture, out var day))
             return null;
         // A charge set up last autumn is printed as its month and day too: more than a month ahead means last year.
+        // A pay date in the calendar's last month (a damaged file) has no day 31 days on: the calendar's end stands in for it.
+        var latest = reference.DayNumber > DateOnly.MaxValue.DayNumber - 31 ? DateOnly.MaxValue : reference.AddDays(31);
         foreach (var year in new[] { reference.Year, reference.Year - 1 })
         {
-            if (year >= 1 && month is >= 1 and <= 12 && day >= 1 && day <= DateTime.DaysInMonth(year, month) && new DateOnly(year, month, day) is var d && d <= reference.AddDays(31))
+            if (year >= 1 && month is >= 1 and <= 12 && day >= 1 && day <= DateTime.DaysInMonth(year, month) && new DateOnly(year, month, day) is var d && d <= latest)
                 return d;
         }
 

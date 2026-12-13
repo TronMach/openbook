@@ -61,7 +61,7 @@ Accounts are never deleted. Open the account and make it **inactive**: it drops 
 
 ## Importing a chart from a CSV file
 
-**Accounts → Import CSV** takes a spreadsheet saved as CSV with these columns (the names don't have to match exactly):
+**Accounts → Import CSV** takes a spreadsheet saved as CSV, or an Excel workbook (.xlsx; its first sheet that isn't hidden is read), with these columns (the names don't have to match exactly):
 
 ```csv
 Number,Account,Type,Description

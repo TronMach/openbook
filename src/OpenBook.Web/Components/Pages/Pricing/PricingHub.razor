@@ -12,6 +12,7 @@
         <ActionLink Class="button secondary" Href="/pricing/levels/new">New price level</ActionLink>
         <ActionLink Class="button" Href="/pricing/rules/new">New price rule</ActionLink>
     </div>
+    <ItemTabs Current="pricing" />
     <p class="muted">
         A customer's <strong>price level</strong> is their baseline (wholesale, retail, gold…). Items can have <strong>quantity breaks</strong>
         (on the item's page). <strong>Price rules</strong> handle promotions and exceptions. On every automatically priced line they apply in that
@@ -24,7 +25,7 @@
         <div class="alert error" role="alert">@Error</div>
     }
 
-    <section class="card">
+    <section class="card" id="levels">
         <div class="toolbar">
             <h2>Price levels</h2>
         </div>
@@ -50,7 +51,7 @@
         }
     </section>
 
-    <section class="card">
+    <section class="card" id="rules">
         <div class="toolbar">
             <h2>Price rules</h2>
         </div>

@@ -54,7 +54,7 @@ When you buy something to use yourself and the seller charges no sales tax (an o
 
 ## Paying the tax
 
-When you file, record the payment: **Pay** on the agency's row (or **Sales tax → Pay sales tax**). The amount starts at what's left to pay for the period, and a period with a payment recorded says **paid** on the Sales tax page.
+When you file, record the payment: **Pay** on the agency's row (or **Sales tax → Pay sales tax**). While a return is waiting, the **Sales** page shows **Pay sales tax** beside its title. The amount starts at what's left to pay for the period, and a period with a payment recorded says **paid** on the Sales tax page.
 
 1. Choose the **agency** and **for the period ending**. The amount starts as what was owed on that date.
 2. Set the **payment date**, **paid from** (bank account) and **amount paid**.

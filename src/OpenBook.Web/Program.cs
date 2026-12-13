@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http.Features;
+﻿using Microsoft.AspNetCore.Http.Features;
 using OpenBook.Api;
 using OpenBook.Application;
 using OpenBook.Infrastructure;
@@ -213,6 +213,7 @@ builder.Services.Configure<FormOptions>(o =>
 });
 builder.Services.AddScoped<OpenBook.Web.Components.LineFieldCache>();
 builder.Services.AddScoped<OpenBook.Web.Components.RenderTurn>();
+builder.Services.AddScoped<OpenBook.Web.Components.SettingsCatalog>();
 
 var app = builder.Build();
 app.UseOpenBookTrustedProxies();
@@ -253,6 +254,8 @@ app.UseMiddleware<SecurityHeadersMiddleware>();
 // The public port answers customers' pages only, before anything else looks at the request.
 app.UseMiddleware<OpenBook.Web.Security.PublicPort.Gate>();
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+// Inside the status pages: a refused out-of-date form becomes a plain GET before the status page is drawn for it.
+app.UseMiddleware<OpenBook.Web.Diagnostics.OutOfDateFormMiddleware>();
 app.UseMiddleware<OpenBook.Web.Diagnostics.ApiErrorMiddleware>();
 app.UseMiddleware<OpenBook.Web.Diagnostics.NotFoundMiddleware>();
 // The tunnel or proxy in front of the public port gives customers HTTPS; a redirect there would go to the ordinary port.
@@ -271,6 +274,8 @@ app.UseMiddleware<CustomerScopeMiddleware>();
 app.UseMiddleware<IdempotencyMiddleware>();
 app.UseMiddleware<ClosingPasswordMiddleware>();
 app.UseAntiforgery();
+// The way back from a setting opened with an area page's Set up group.
+app.UseMiddleware<OpenBook.Web.Components.SetUpReturnMiddleware>();
 
 app.MapStaticAssets();
 

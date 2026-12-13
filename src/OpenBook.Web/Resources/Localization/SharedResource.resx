@@ -635,6 +635,9 @@
   <data name="also sign out my other sessions" xml:space="preserve">
     <value>also sign out my other sessions</value>
   </data>
+  <data name="Also under Set up on:" xml:space="preserve">
+    <value>Also under Set up on:</value>
+  </data>
   <data name="Also update this line (description, tax and fields that changed)" xml:space="preserve">
     <value>Also update this line (description, tax and fields that changed)</value>
   </data>
@@ -833,6 +836,9 @@
   <data name="Back to journal" xml:space="preserve">
     <value>Back to journal</value>
   </data>
+  <data name="Back to Products and services" xml:space="preserve">
+    <value>Back to Products and services</value>
+  </data>
   <data name="Back to purchases" xml:space="preserve">
     <value>Back to purchases</value>
   </data>
@@ -866,11 +872,17 @@
   <data name="Back to the invoice" xml:space="preserve">
     <value>Back to the invoice</value>
   </data>
+  <data name="Back to the item" xml:space="preserve">
+    <value>Back to the item</value>
+  </data>
   <data name="Back to the list" xml:space="preserve">
     <value>Back to the list</value>
   </data>
   <data name="Back to vendor returns" xml:space="preserve">
     <value>Back to vendor returns</value>
+  </data>
+  <data name="Back to {0}" xml:space="preserve">
+    <value>Back to {0}</value>
   </data>
   <data name="Back Up Company" xml:space="preserve">
     <value>Back Up Company</value>
@@ -1730,6 +1742,9 @@
   <data name="CSV file" xml:space="preserve">
     <value>CSV file</value>
   </data>
+  <data name="CSV or Excel file" xml:space="preserve">
+    <value>CSV or Excel file</value>
+  </data>
   <data name="Current password" xml:space="preserve">
     <value>Current password</value>
   </data>
@@ -1783,6 +1798,9 @@
   </data>
   <data name="Customers owe you" xml:space="preserve">
     <value>Customers owe you</value>
+  </data>
+  <data name="Customers pay" xml:space="preserve">
+    <value>Customers pay</value>
   </data>
   <data name="daily copies go to the Backups folder beside your books; choose OneDrive, Dropbox or Google Drive, or another drive" xml:space="preserve">
     <value>daily copies go to the Backups folder beside your books; choose OneDrive, Dropbox or Google Drive, or another drive</value>
@@ -3344,6 +3362,9 @@
   <data name="Make Deposits" xml:space="preserve">
     <value>Make Deposits</value>
   </data>
+  <data name="Make Journal Entries" xml:space="preserve">
+    <value>Make Journal Entries</value>
+  </data>
   <data name="Make new ones below." xml:space="preserve">
     <value>Make new ones below.</value>
   </data>
@@ -3581,6 +3602,9 @@
   <data name="New price" xml:space="preserve">
     <value>New price</value>
   </data>
+  <data name="New price level" xml:space="preserve">
+    <value>New price level</value>
+  </data>
   <data name="New rates for the new year" xml:space="preserve">
     <value>New rates for the new year</value>
   </data>
@@ -3739,6 +3763,9 @@
   </data>
   <data name="No permission sets yet." xml:space="preserve">
     <value>No permission sets yet.</value>
+  </data>
+  <data name="No price levels yet. A price level gives a group of customers, such as wholesale, their own prices." xml:space="preserve">
+    <value>No price levels yet. A price level gives a group of customers, such as wholesale, their own prices.</value>
   </data>
   <data name="No products or services of this type." xml:space="preserve">
     <value>No products or services of this type.</value>
@@ -4004,6 +4031,9 @@
   <data name="Nothing was read from this check." xml:space="preserve">
     <value>Nothing was read from this check.</value>
   </data>
+  <data name="Nothing was saved. The page had been open since before you last signed in or out, or since OpenBook was restarted. Open it again and try once more; anything you typed needs typing again." xml:space="preserve">
+    <value>Nothing was saved. The page had been open since before you last signed in or out, or since OpenBook was restarted. Open it again and try once more; anything you typed needs typing again.</value>
+  </data>
   <data name="Nothing: the list price" xml:space="preserve">
     <value>Nothing: the list price</value>
   </data>
@@ -4213,6 +4243,9 @@
   </data>
   <data name="Open the list, then move through the matches" xml:space="preserve">
     <value>Open the list, then move through the matches</value>
+  </data>
+  <data name="Open the page again" xml:space="preserve">
+    <value>Open the page again</value>
   </data>
   <data name="Open the payment" xml:space="preserve">
     <value>Open the payment</value>
@@ -4511,6 +4544,9 @@
   <data name="Pay owner-operators" xml:space="preserve">
     <value>Pay owner-operators</value>
   </data>
+  <data name="Pay sales tax" xml:space="preserve">
+    <value>Pay sales tax</value>
+  </data>
   <data name="Pay their bills" xml:space="preserve">
     <value>Pay their bills</value>
   </data>
@@ -4718,8 +4754,14 @@
   <data name="Price" xml:space="preserve">
     <value>Price</value>
   </data>
+  <data name="Price level" xml:space="preserve">
+    <value>Price level</value>
+  </data>
   <data name="Price level:" xml:space="preserve">
     <value>Price level:</value>
+  </data>
+  <data name="Price Levels" xml:space="preserve">
+    <value>Price Levels</value>
   </data>
   <data name="Price levels and rules" xml:space="preserve">
     <value>Price levels and rules</value>
@@ -4750,6 +4792,12 @@
   </data>
   <data name="Prices approved: it can go to the customer now." xml:space="preserve">
     <value>Prices approved: it can go to the customer now.</value>
+  </data>
+  <data name="Prices by level" xml:space="preserve">
+    <value>Prices by level</value>
+  </data>
+  <data name="Prices by level saved." xml:space="preserve">
+    <value>Prices by level saved.</value>
   </data>
   <data name="Prices on this list" xml:space="preserve">
     <value>Prices on this list</value>
@@ -5540,6 +5588,9 @@
   <data name="Save prices" xml:space="preserve">
     <value>Save prices</value>
   </data>
+  <data name="Save prices by level" xml:space="preserve">
+    <value>Save prices by level</value>
+  </data>
   <data name="Save return" xml:space="preserve">
     <value>Save return</value>
   </data>
@@ -5791,6 +5842,9 @@
   </data>
   <data name="Set price" xml:space="preserve">
     <value>Set price</value>
+  </data>
+  <data name="Set up" xml:space="preserve">
+    <value>Set up</value>
   </data>
   <data name="Set up email" xml:space="preserve">
     <value>Set up email</value>
@@ -6100,6 +6154,9 @@
   </data>
   <data name="Statement says" xml:space="preserve">
     <value>Statement says</value>
+  </data>
+  <data name="Statements" xml:space="preserve">
+    <value>Statements</value>
   </data>
   <data name="States past their sales tax threshold" xml:space="preserve">
     <value>States past their sales tax threshold</value>
@@ -6770,6 +6827,9 @@
   <data name="This is your own claim (or you handed it in), so someone else with the accountant role approves or returns it." xml:space="preserve">
     <value>This is your own claim (or you handed it in), so someone else with the accountant role approves or returns it.</value>
   </data>
+  <data name="This item on the level" xml:space="preserve">
+    <value>This item on the level</value>
+  </data>
   <data name="This list" xml:space="preserve">
     <value>This list</value>
   </data>
@@ -6781,6 +6841,9 @@
   </data>
   <data name="This money is already counted on the owner's 1099 (paid to them as an expense), so taking it back doesn't count again" xml:space="preserve">
     <value>This money is already counted on the owner's 1099 (paid to them as an expense), so taking it back doesn't count again</value>
+  </data>
+  <data name="This page is out of date" xml:space="preserve">
+    <value>This page is out of date</value>
   </data>
   <data name="This PDF holds its own text, so the figures are read exactly; which part each belongs to can still be wrong. Nothing leaves this computer." xml:space="preserve">
     <value>This PDF holds its own text, so the figures are read exactly; which part each belongs to can still be wrong. Nothing leaves this computer.</value>
@@ -7279,6 +7342,9 @@
   </data>
   <data name="What changes" xml:space="preserve">
     <value>What changes</value>
+  </data>
+  <data name="What customers on each price level pay for {0}, before quantity breaks and price rules. Type a price, or &quot;10% off&quot; or &quot;2.50 off&quot;; leave it blank and the level charges the price before it." xml:space="preserve">
+    <value>What customers on each price level pay for {0}, before quantity breaks and price rules. Type a price, or "10% off" or "2.50 off"; leave it blank and the level charges the price before it.</value>
   </data>
   <data name="What do you sell it for?" xml:space="preserve">
     <value>What do you sell it for?</value>
@@ -7796,6 +7862,9 @@
   <data name="{0} of {1} done" xml:space="preserve">
     <value>{0} of {1} done</value>
   </data>
+  <data name="{0} on every item" xml:space="preserve">
+    <value>{0} on every item</value>
+  </data>
   <data name="{0} open" xml:space="preserve">
     <value>{0} open</value>
   </data>
@@ -7894,6 +7963,9 @@
   </data>
   <data name="{0}: no tax agency set up there. Check whether to register." xml:space="preserve">
     <value>{0}: no tax agency set up there. Check whether to register.</value>
+  </data>
+  <data name="{0}: price, or percent or amount off" xml:space="preserve">
+    <value>{0}: price, or percent or amount off</value>
   </data>
   <data name="{0}: {1} ordered, below the minimum order of {2}, and not whole packs of {3} (next is {4})." xml:space="preserve">
     <value>{0}: {1} ordered, below the minimum order of {2}, and not whole packs of {3} (next is {4}).</value>

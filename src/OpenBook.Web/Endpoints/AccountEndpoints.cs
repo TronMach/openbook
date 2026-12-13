@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Antiforgery;
+﻿using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -19,7 +19,7 @@ public static class AccountEndpoints
         app.MapPost("/logout", async (HttpContext http, IAntiforgery antiforgery, AuthService auth) =>
         {
             if (!await antiforgery.IsRequestValidAsync(http))
-                return Results.BadRequest();
+                return OpenBook.Web.Diagnostics.OutOfDateFormMiddleware.Refuse(http);
             if (http.User.GetSessionId() is { } sessionId)
                 await auth.EndSessionAsync(http.User.GetUserId(), sessionId, audit: false, http.RequestAborted);
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -32,7 +32,7 @@ public static class AccountEndpoints
         app.MapPost("/account/sessions/{id:guid}/end", async (Guid id, HttpContext http, IAntiforgery antiforgery, AuthService auth) =>
         {
             if (!await antiforgery.IsRequestValidAsync(http))
-                return Results.BadRequest();
+                return OpenBook.Web.Diagnostics.OutOfDateFormMiddleware.Refuse(http);
             await auth.EndSessionAsync(http.User.GetUserId(), id, ct: http.RequestAborted);
             if (http.User.GetSessionId() == id)
             {

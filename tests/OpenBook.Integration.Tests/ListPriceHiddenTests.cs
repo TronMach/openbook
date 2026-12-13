@@ -98,6 +98,74 @@ public sealed partial class ListPriceHiddenTests : IAsyncLifetime
         return client;
     }
 
+    /// <summary>
+    /// Pricing lives under Products and services: the item list and the pricing page share tabs, the item's own page
+    /// sets its price on each level, and a level opened from there leads back. None of it is for someone whose list
+    /// prices are hidden.
+    /// </summary>
+    [Fact]
+    public async Task An_items_page_sets_its_price_on_each_level_and_the_level_leads_back()
+    {
+        var pricing = (Func<Func<OpenBook.Application.Pricing.PricingService, Task<OpenBook.Domain.Pricing.PriceLevel>>, Task<OpenBook.Domain.Pricing.PriceLevel>>)(work =>
+            In(sp => work(sp.GetRequiredService<OpenBook.Application.Pricing.PricingService>())));
+        var wholesale = await pricing(s => s.CreateLevelAsync(new("Wholesale", OpenBook.Domain.Pricing.PriceLevelKind.PerItem)));
+        var gold = await pricing(s => s.CreateLevelAsync(new("Gold", OpenBook.Domain.Pricing.PriceLevelKind.FixedPercent, -10m)));
+        var owner = await SignInAsync("owner");
+
+        // The tabs join the two pages.
+        Assert.Contains("href=\"/pricing\"", await owner.GetStringAsync("/items"), StringComparison.Ordinal);
+        Assert.Contains("href=\"/items\"", await owner.GetStringAsync("/pricing"), StringComparison.Ordinal);
+
+        var item = await owner.GetStringAsync($"/items/{_itemId}");
+        Assert.Contains("Prices by level", item, StringComparison.Ordinal);
+        Assert.Contains($"name=\"l:{wholesale.Id}\"", item, StringComparison.Ordinal);
+        Assert.DoesNotContain($"name=\"l:{gold.Id}\"", item, StringComparison.Ordinal);
+        Assert.Contains("111.11", item, StringComparison.Ordinal); // Gold: 123.45 less 10%, to the cent.
+
+        async Task<HttpResponseMessage> SaveAsync(HttpClient browser, string page, string typed) => await browser.PostAsync($"/pricing/items/{_itemId}/levels",
+            new FormUrlEncodedContent([new("__RequestVerificationToken", WebUtility.HtmlDecode(Token().Match(page).Groups[1].Value)), new($"l:{wholesale.Id}", typed)]));
+
+        var saved = await SaveAsync(owner, item, "99.50");
+        Assert.Equal($"/items/{_itemId}?levels=saved#levels", saved.Headers.Location?.OriginalString);
+        Assert.Equal(99.5m, (await pricing(s => s.GetLevelAsync(wholesale.Id)!))!.LineFor(_itemId)!.Price);
+        item = await owner.GetStringAsync($"/items/{_itemId}?levels=saved");
+        Assert.Contains("Prices by level saved.", item, StringComparison.Ordinal);
+        Assert.Contains("value=\"99.50\"", item, StringComparison.Ordinal);
+
+        // A percent off works as it does on the level's own grid; something that isn't a price changes nothing.
+        await SaveAsync(owner, item, "10% off");
+        var line = (await pricing(s => s.GetLevelAsync(wholesale.Id)!))!.LineFor(_itemId)!;
+        Assert.Equal((OpenBook.Domain.Pricing.PriceLevelLineKind.PercentOff, 10m), (line.Kind, line.Value));
+        var wrong = await SaveAsync(owner, item, "cheap");
+        Assert.Contains("levelError=", wrong.Headers.Location?.OriginalString, StringComparison.Ordinal);
+        Assert.NotNull((await pricing(s => s.GetLevelAsync(wholesale.Id)!))!.LineFor(_itemId));
+
+        // Blank: the item goes back to the price before the level.
+        await SaveAsync(owner, item, "");
+        Assert.Null((await pricing(s => s.GetLevelAsync(wholesale.Id)!))!.LineFor(_itemId));
+
+        // The level, opened from the item, leads back to it, and only to a page of this site.
+        var back = Uri.EscapeDataString($"/items/{_itemId}");
+        var level = await owner.GetStringAsync($"/pricing/levels/{wholesale.Id}?back={back}");
+        Assert.Contains($"href=\"/items/{_itemId}\"", level, StringComparison.Ordinal);
+        Assert.Contains("Back to the item", level, StringComparison.Ordinal);
+        foreach (var elsewhere in new[] { "//example.com/items/", "https://example.com/items/1", "/settings" })
+        {
+            var other = await owner.GetStringAsync($"/pricing/levels/{wholesale.Id}?back={Uri.EscapeDataString(elsewhere)}");
+            Assert.DoesNotContain("Back to the item", other, StringComparison.Ordinal);
+            if (elsewhere.Contains("example.com", StringComparison.Ordinal))
+                Assert.DoesNotContain($"href=\"{elsewhere}\"", other, StringComparison.Ordinal);
+        }
+
+        // Hidden list prices: no card, and the save is refused.
+        var rep = await SignInAsync("rep");
+        var hidden = await rep.GetStringAsync($"/items/{_itemId}");
+        Assert.DoesNotContain("Prices by level", hidden, StringComparison.Ordinal);
+        var refused = await SaveAsync(rep, hidden, "1.00");
+        Assert.Contains("reason=hide-list-price", refused.Headers.Location?.OriginalString, StringComparison.Ordinal);
+        Assert.Null((await pricing(s => s.GetLevelAsync(wholesale.Id)!))!.LineFor(_itemId));
+    }
+
     [Fact]
     public async Task A_set_that_hides_list_prices_leaves_them_out_of_pages_reports_and_the_api()
     {

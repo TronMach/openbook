@@ -12,7 +12,7 @@
 
     <div class="card">
         <p>
-            Upload a CSV with a header row. A <strong>name</strong> column is required. Type ("Service", "Non-inventory" or "Inventory"),
+            Upload a CSV or an Excel workbook (.xlsx; its first sheet is read) with a header row. A <strong>name</strong> column is required. Type ("Service", "Non-inventory" or "Inventory"),
             description, price, income account (full name or number) and columns named after your custom fields are used when present, and inventory rows also take
             cost, barcode and reorder point. Quantities don't come in: enter starting stock with <strong>Adjust quantities</strong>. Rows without an
             income account use the default below. Items already in OpenBook are skipped; nothing is imported unless every row is valid.
@@ -29,8 +29,8 @@
                 </select>
             </div>
             <div class="field">
-                <label for="file">CSV file</label>
-                <InputFile id="file" accept=".csv,text/csv" OnChange="LoadAsync" disabled="@_busy" />
+                <label for="file">@L["CSV or Excel file"]</label>
+                <InputFile id="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" OnChange="LoadAsync" disabled="@_busy" />
             </div>
         </div>
     </div>
@@ -98,11 +98,12 @@
         try
         {
             await using var stream = e.File.OpenReadStream(5 * 1024 * 1024);
-            _csv = await OpenBook.Application.Import.TextFiles.ReadAsync(stream);
+            _csv = await OpenBook.Application.Import.ExcelFiles.ReadAsync(stream);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is DomainException or IOException)
         {
-            _error = "That file is larger than 5 MB.";
+            _preview = null;
+            _error = ex is DomainException ? ex.Message : "That file is larger than 5 MB.";
             return;
         }
 

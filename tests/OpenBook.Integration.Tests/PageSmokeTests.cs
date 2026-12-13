@@ -49,6 +49,50 @@ public sealed partial class PageSmokeTests(EmptyCompanyApp app) : IClassFixture<
         return browser;
     }
 
+    /// <summary>
+    /// Each area page offers its settings under Set up, from the Settings page's own list; a setting opened from there
+    /// shows the way back, keeps it when a save drops the query, forgets it on any other page, and is never led
+    /// anywhere but to an area page.
+    /// </summary>
+    [Fact]
+    public async Task An_area_pages_set_up_group_opens_settings_that_lead_back()
+    {
+        // A browser of its own, asking for pages as browsers do: the way back is kept in a cookie.
+        var browser = app.App.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var login = await browser.GetStringAsync("/login");
+        var signedIn = await browser.PostAsync("/login", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["_handler"] = "login",
+            ["__RequestVerificationToken"] = WebUtility.HtmlDecode(Token().Match(login).Groups[1].Value),
+            ["Input.Username"] = "owner",
+            ["Input.Password"] = "correct horse battery",
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
+        browser.DefaultRequestHeaders.Accept.ParseAdd("text/html");
+
+        // Every setting filed under an area is one the Settings page lists, and every area page shows its group.
+        var settings = await browser.GetStringAsync("/settings");
+        Assert.All(OpenBook.Web.Components.SetUpAreas.Settings, href => Assert.Contains($"href=\"{href}\"", settings, StringComparison.Ordinal));
+        Assert.Contains("Also under Set up on:", settings, StringComparison.Ordinal);
+        foreach (var area in OpenBook.Web.Components.SetUpAreas.Pages)
+            Assert.Contains($"?setupFrom={Uri.EscapeDataString(area)}\"", await browser.GetStringAsync(area), StringComparison.Ordinal);
+        Assert.Contains("href=\"/settings/email?setupFrom=%2Fsales\"", await browser.GetStringAsync("/sales"), StringComparison.Ordinal);
+
+        const string Back = "class=\"setup-return\"";
+        var opened = await browser.GetStringAsync("/settings/email?setupFrom=%2Fsales");
+        Assert.Contains(Back, opened, StringComparison.Ordinal);
+        Assert.Contains("Back to Sales", opened, StringComparison.Ordinal);
+        Assert.Contains(Back, await browser.GetStringAsync("/settings/email?saved=true"), StringComparison.Ordinal);
+
+        // Another page forgets it, so the setting opened some other way later shows no way back.
+        Assert.DoesNotContain(Back, await browser.GetStringAsync("/customers"), StringComparison.Ordinal);
+        Assert.DoesNotContain(Back, await browser.GetStringAsync("/settings/email"), StringComparison.Ordinal);
+
+        // Only an area page is a way back.
+        foreach (var elsewhere in new[] { "//example.com", "https://example.com/sales", "/settings/users", "/sales/../logout" })
+            Assert.DoesNotContain(Back, await browser.GetStringAsync($"/settings/email?setupFrom={Uri.EscapeDataString(elsewhere)}"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Every_page_opens_in_an_empty_company()
     {

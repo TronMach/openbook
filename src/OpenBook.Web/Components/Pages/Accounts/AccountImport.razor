@@ -12,7 +12,7 @@
 
     <div class="card">
         <p>
-            Upload a CSV file with a header row. OpenBook needs an account <strong>name</strong> column and a
+            Upload a CSV file or an Excel workbook (.xlsx; its first sheet is read) with a header row. OpenBook needs an account <strong>name</strong> column and a
             <strong>type</strong> column; <strong>number</strong> and <strong>description</strong> are optional.
             Write subaccounts QuickBooks-style as <code>Parent:Child</code>. A QuickBooks chart-of-accounts export
             works as-is. Accounts that already exist are skipped, and nothing is imported unless every row is valid.
@@ -31,8 +31,8 @@
         </details>
 
         <div class="field" style="margin-top: 1rem">
-            <label for="file">CSV file</label>
-            <InputFile id="file" accept=".csv,text/csv" OnChange="LoadAsync" disabled="@_busy" />
+            <label for="file">@L["CSV or Excel file"]</label>
+            <InputFile id="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" OnChange="LoadAsync" disabled="@_busy" />
         </div>
     </div>
 
@@ -130,7 +130,7 @@
 
             _fileName = e.File.Name;
             await using var stream = e.File.OpenReadStream(MaxFileBytes);
-            _csv = await OpenBook.Application.Import.TextFiles.ReadAsync(stream);
+            _csv = await OpenBook.Application.Import.ExcelFiles.ReadAsync(stream);
             _preview = await Ops.RunAsync<ChartImportService, ChartImportResult>(s => s.PreviewAsync(_csv));
         }
         catch (DomainException ex)

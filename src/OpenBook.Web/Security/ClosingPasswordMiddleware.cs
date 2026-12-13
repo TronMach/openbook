@@ -1,4 +1,4 @@
-using OpenBook.Application.Ledger;
+﻿using OpenBook.Application.Ledger;
 
 namespace OpenBook.Web.Security;
 

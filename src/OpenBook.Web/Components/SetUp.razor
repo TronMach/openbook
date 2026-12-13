@@ -1,0 +1,29 @@
+@inject SettingsCatalog Catalog
+
+@* An area page's Set up group: the settings SetUpAreas files under the area, from the same catalogue as the Settings
+   page. Each link says where it was opened from, so the setting's pages show "Back to …" (SetUpReturnMiddleware). *@
+@if (_entries.Count > 0)
+{
+    <div class="hub-group"><span class="hub-label">@L["Set up"]</span>
+        @foreach (var entry in _entries)
+        {
+            <ActionLink Class="button secondary" Href="@($"{entry.Href}?{SetUpAreas.Query}={Uri.EscapeDataString(Area)}")" Title="@entry.About">@entry.Title</ActionLink>
+        }
+    </div>
+}
+
+@code {
+    private IReadOnlyList<SettingsEntry> _entries = [];
+
+    /// <summary>The area page this is on, one of <see cref="SetUpAreas.Pages"/>.</summary>
+    [Parameter, EditorRequired]
+    public string Area { get; set; } = "";
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState is not null)
+            _entries = await Catalog.ForAreaAsync((await AuthState).User, Area);
+    }
+}
