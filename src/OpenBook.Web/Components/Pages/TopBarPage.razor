@@ -1,0 +1,179 @@
+@page "/account/top-bar"
+@using OpenBook.Application.Reporting
+@using OpenBook.Domain.Companies
+@inject ViewModeService Views
+@inject ReportCatalog Reports
+@inject SettingsCatalog Settings
+
+@* A person's own top bar (2026-12-13): what's on it, in order, and every page they can open to add. Each change is a
+   plain form post to /account/top-bar/…, which comes back here. *@
+<PageTitle>@L["Customize the top bar"] · OpenBook</PageTitle>
+
+<h1>@L["Customize the top bar"]</h1>
+<p class="muted">@L["Put the pages you use most one click away. Home always comes first and Settings last. You can also pin the page you're on with the ＋ at the end of the bar."]</p>
+
+@if (_view is { } view && (view.Mode == ViewMode.Simple || view.Menu == MenuStyle.DropDowns))
+{
+    <p class="alert">@L["Your own top bar shows in the full view with the menu as a bar. You can switch both in the menu under your name."]</p>
+}
+
+@if (Message(Error) is { } message)
+{
+    <p class="alert error" role="alert">@message</p>
+}
+
+<h2>@L["On your bar"]</h2>
+<ol class="top-bar-list">
+    <li class="fixed">@AreaIcons.Svg(AreaIcons.Home) <span>@L["Home"]</span> <span class="muted">@L["(always first)"]</span></li>
+    @{ var position = 0; }
+    @foreach (var entry in _entries)
+    {
+        var index = position++;
+        var name = NameOf(entry);
+        var reachable = HttpContext.User.CanReach(entry.Path);
+        <li>
+            @AreaIcons.Svg(AreaIcons.ForPage(entry.Path))
+            <span class="top-bar-name">@name</span>
+            @if (!reachable)
+            {
+                <span class="muted">@L["You can't open this page now"]</span>
+            }
+            <span class="top-bar-actions">
+                <form method="post" action="/account/top-bar/move">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="path" value="@entry.Path" />
+                    <input type="hidden" name="by" value="up" />
+                    <input type="hidden" name="returnUrl" value="/account/top-bar" />
+                    <button type="submit" class="secondary" disabled="@(index == 0)" aria-label="@L["Move {0} up", name]">@L["Move up"]</button>
+                </form>
+                <form method="post" action="/account/top-bar/move">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="path" value="@entry.Path" />
+                    <input type="hidden" name="by" value="down" />
+                    <input type="hidden" name="returnUrl" value="/account/top-bar" />
+                    <button type="submit" class="secondary" disabled="@(index == _entries.Count - 1)" aria-label="@L["Move {0} down", name]">@L["Move down"]</button>
+                </form>
+                <form method="post" action="/account/top-bar/rename" class="inline">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="path" value="@entry.Path" />
+                    <input type="hidden" name="returnUrl" value="/account/top-bar" />
+                    <label for="name-@index" class="visually-hidden">@L["Name for {0}", name]</label>
+                    <input id="name-@index" name="name" value="@entry.Name" placeholder="@name" maxlength="@TopBar.MaxNameLength" />
+                    <button type="submit" class="secondary">@L["Rename"]</button>
+                </form>
+                <form method="post" action="/account/top-bar/unpin">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="path" value="@entry.Path" />
+                    <input type="hidden" name="returnUrl" value="/account/top-bar" />
+                    <button type="submit" class="secondary" aria-label="@L["Remove {0}", name]">@L["Remove"]</button>
+                </form>
+            </span>
+        </li>
+    }
+    <li class="fixed">@AreaIcons.Svg(AreaIcons.Gear) <span>@L["Settings"]</span> <span class="muted">@L["(always last)"]</span></li>
+</ol>
+
+@if (_view?.Bar is not null)
+{
+    <form method="post" action="/account/top-bar/reset">
+        <AntiforgeryToken />
+        <input type="hidden" name="returnUrl" value="/account/top-bar" />
+        <button type="submit" class="secondary" data-confirm="@L["Go back to the usual top bar? The pages you added and the names you gave them are taken off."]">@L["Go back to the usual bar"]</button>
+    </form>
+}
+
+<h2>@L["Add a page"]</h2>
+<p class="muted">@L["{0} of {1} places used.", _entries.Count, TopBar.MaxPins]</p>
+<div class="field settings-filter">
+    <label for="page-filter" class="visually-hidden">@L["Find a page"]</label>
+    <input id="page-filter" type="search" placeholder="@L["Find a page (for example: customer center, aging, checks)"]" data-filter="#pin-pages" autocomplete="off" />
+</div>
+<div>
+<div id="pin-pages" class="pin-pages">
+    @foreach (var group in _groups)
+    {
+        <section data-filter-group>
+            <h3>@group.Title</h3>
+            <ul>
+                @foreach (var link in group.Links.OfType<PageLink>())
+                {
+                    <li data-filter-item data-keywords="@group.Title">
+                        <span>@link.Label</span>
+                        @if (_onBar.Contains(link.Href))
+                        {
+                            <span class="muted">@L["On your bar"]</span>
+                        }
+                        else
+                        {
+                            <form method="post" action="/account/top-bar/pin">
+                                <AntiforgeryToken />
+                                <input type="hidden" name="path" value="@link.Href" />
+                                <input type="hidden" name="name" value="@link.Label" />
+                                <input type="hidden" name="returnUrl" value="/account/top-bar" />
+                                <button type="submit" class="secondary" aria-label="@L["Add {0}", link.Label]" disabled="@(_entries.Count >= TopBar.MaxPins)">@L["Add"]</button>
+                            </form>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</div>
+<p class="muted" data-filter-empty hidden>@L["No page matches that. Try another word."]</p>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    private ViewState? _view;
+    private IReadOnlyList<BarEntry> _entries = [];
+    private readonly List<PageGroup> _groups = [];
+    private HashSet<string> _onBar = new(StringComparer.OrdinalIgnoreCase);
+    private PageCatalog _catalog = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _catalog = new PageCatalog(L);
+        var view = _view = await Views.CurrentAsync(HttpContext.RequestAborted);
+        _entries = view.Bar ?? [.. Editions.Menu(view.Edition, view.Settlements, view.Dispatch)
+            .Where(p => !TopBar.Fixed.Contains(p)).Select(p => new BarEntry(p, null))];
+        _onBar = _entries.Select(e => e.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // Every page the person can open, each once: the areas, the menus' pages, the centers, the reports, settings.
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "/", "/settings" };
+        void Add(string title, IEnumerable<PageLink> links)
+        {
+            var shown = links.Where(l => PageCatalog.CanPin(l.Href) && HttpContext.User.CanReach(l.Href) && seen.Add(l.Href)).ToList();
+            if (shown.Count > 0)
+                _groups.Add(new PageGroup(AreaIcons.Pin, title, shown));
+        }
+
+        Add(L["Areas"], Editions.Menu(view.Edition, view.Settlements, view.Dispatch)
+            .Select(p => new PageLink(p, _catalog.AreaLabel(p, view.Edition) ?? PageCatalog.Humanize(p))));
+        foreach (var group in _catalog.Groups(view.Edition, view.Settlements, view.Dispatch))
+            Add(group.Title, group.Links.OfType<PageLink>());
+        foreach (var reports in Reports.All.GroupBy(r => r.Group))
+            Add(L["Reports: {0}", reports.Key], reports.Select(r => new PageLink(r.Path, r.Title)));
+        var settings = await Settings.BuildAsync(HttpContext.User);
+        Add(L["Settings"], settings.SelectMany(s => s.Entries).Select(e => new PageLink(e.Href.Split('#')[0], e.Title)));
+    }
+
+    // The person's name for it, else the menus' name, else the name kept when it was pinned (in Name), else the path's.
+    private string NameOf(BarEntry entry) =>
+        entry.Name ?? _catalog.Label(entry.Path, _view?.Edition ?? Edition.General) ?? PageCatalog.Humanize(entry.Path);
+
+    private string? Message(string? code) => code switch
+    {
+        null or "" => null,
+        "topbar.full" => (string)L["Your top bar is full. Remove a page to make room for another."],
+        "topbar.name_too_long" => L["A name on the top bar can be at most {0} characters.", TopBar.MaxNameLength],
+        "topbar.cant_pin" => L["That page can't go on the top bar."],
+        "topbar.path_fixed" => L["Home and Settings are always on the bar."],
+        "topbar.not_pinned" => L["That page isn't on your top bar any more."],
+        _ => L["That change couldn't be made to your top bar."],
+    };
+}

@@ -2398,6 +2398,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("OwnBar")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Username");
 
                     b.ToTable("ViewPreferences", (string)null);
@@ -10513,6 +10516,42 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Companies.ViewPreference", b =>
+                {
+                    b.OwnsMany("OpenBook.Domain.Companies.PinnedPage", "Pins", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Name")
+                                .HasMaxLength(40)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Path")
+                                .IsRequired()
+                                .HasMaxLength(300)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<string>("Username")
+                                .IsRequired()
+                                .HasColumnType("TEXT");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("Username", "Position");
+
+                            b1.ToTable("PinnedPages", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("Username");
+                        });
+
+                    b.Navigation("Pins");
                 });
 
             modelBuilder.Entity("OpenBook.Domain.CustomFields.CustomFieldValue", b =>

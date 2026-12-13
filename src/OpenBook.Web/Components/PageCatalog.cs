@@ -1,0 +1,280 @@
+using OpenBook.Domain.Companies;
+using Microsoft.Extensions.Localization;
+using OpenBook.Web.Localization;
+
+namespace OpenBook.Web.Components;
+
+/// <summary>A page of OpenBook as the menus name it.</summary>
+public sealed record PageLink(string Href, string Label);
+
+/// <summary>An area's drop-down: its picture, its title and its pages (a null draws a divider between two).</summary>
+public sealed record PageGroup(string Icon, string Title, IReadOnlyList<PageLink?> Links);
+
+/// <summary>
+/// The pages the menus offer, with their names, in one place: the full view's drop-downs (<c>FullMenu</c>) draw
+/// from it, and a person's own top bar (<c>MainLayout</c>, the Customize the top bar page) names its pages and offers
+/// them to pin from it. Every name is written out as an L[] lookup so <c>tools/extract-strings.py</c> finds it.
+/// </summary>
+public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
+{
+    /// <summary>An area of the main menu by its name on the bar (an entry of <see cref="Editions.Menu"/>, or Settings).</summary>
+    public string? AreaLabel(string href, Edition edition) => href switch
+    {
+        "/" => (string)L["Home"],
+        "/accounts" => L["Accounts"],
+        "/banking" => L["Banking"],
+        "/sales" => L["Sales"],
+        "/purchases" => L["Purchases"],
+        "/inventory" => L["Inventory"],
+        "/projects" => L["Projects"],
+        "/time" => L["Time"],
+        "/nonprofit" => L["Nonprofit"],
+        "/settlements" => L["Settlements"],
+        "/dispatch" => L["Dispatch"],
+        "/customers" => edition switch
+        {
+            Edition.Nonprofit => L["Donors"],
+            Edition.ProfessionalServices => L["Clients"],
+            _ => L["Customers"],
+        },
+        "/journal" => L["Journal"],
+        "/reports" => L["Reports"],
+        "/dashboard" => L["Dashboard"],
+        "/settings" => L["Settings"],
+        _ => null,
+    };
+
+    /// <summary>
+    /// The drop-down for an entry of the edition's menu (<see cref="Editions.Menu"/>); null for Home, and for an
+    /// entry that belongs to another entry's drop-down (Customers under Sales, Journal under Accounting…).
+    /// </summary>
+    public PageGroup? MenuGroup(string href, Edition edition) => href switch
+    {
+        "/customers" when Editions.Menu(edition).Contains("/sales") => null,
+        "/customers" or "/sales" => Group(edition is Edition.Nonprofit or Edition.ProfessionalServices ? AreaIcons.People : AreaIcons.Invoice, edition switch
+            {
+                Edition.Nonprofit => L["Donors"],
+                Edition.ProfessionalServices => L["Clients"],
+                _ => L["Sales"],
+            },
+            ("/customers", edition switch
+            {
+                Edition.Nonprofit => L["Donors"],
+                Edition.ProfessionalServices => L["Clients"],
+                _ => L["Customers"],
+            }),
+            ("/items", L["Products and services"]),
+            ("/sales", L["Sales overview"]),
+            null,
+            ("/sales/invoices/new", L["New invoice"]),
+            ("/sales/payments/new", L["Receive a payment"]),
+            ("/sales/payments/scan", L["Scan checks"]),
+            ("/sales/receipts/new", L["New sales receipt"]),
+            ("/sales/estimates/new", L["New estimate"]),
+            ("/sales/credit-memos/new", L["New credit memo"]),
+            null,
+            ("/sales/orders", L["Sales orders"]),
+            ("/sales/returns", L["Returns"]),
+            ("/sales/approvals", L["Discount approvals"]),
+            ("/sales/retainers", L["Retainers"]),
+            ("/sales/recurring", L["Recurring invoices"]),
+            ("/sales/billable", L["Billable expenses"]),
+            ("/sales/collections", L["Collections"]),
+            ("/sales/commissions", L["Sales commissions"]),
+            ("/sales/territories", L["Sales territories"]),
+            ("/sales/scheduled-emails", L["Scheduled emails"]),
+            ("/sales/channels", L["Sales channels"]),
+            ("/print", L["Print documents"]),
+            null,
+            ("/pricing", L["Pricing"]),
+            ("/sales-tax", L["Sales tax"])),
+        "/settlements" => Group(AreaIcons.Truck, L["Settlements"],
+            ("/settlements", L["All settlements"]),
+            ("/settlements/new", L["Enter a settlement"]),
+            ("/settlements/new/statement", L["Read a statement"]),
+            ("/settlements/carriers", L["Carriers and codes"]),
+            null,
+            ("/settlements/receipts/new", L["Enter a receipt"]),
+            ("/settlements/receipts", L["Trucking receipts"]),
+            null,
+            ("/reports/operating-statement", L["Operating statement"]),
+            ("/reports/settlement-loads", L["Loads"]),
+            ("/reports/settlement-balances", L["Reserves and advances"]),
+            ("/reports/truck-fixed-costs", L["Fixed costs by truck"])),
+        "/dispatch" => Group(AreaIcons.Truck, L["Dispatch"],
+            ("/dispatch/loads", L["Load board"]),
+            ("/dispatch/loads/new", L["New load"]),
+            ("/dispatch", L["Dispatch overview"]),
+            ("/dispatch/settlements/new", L["Pay owner-operators"]),
+            ("/dispatch/settlements", L["Owner settlements"]),
+            ("/dispatch/owners", L["Owner-operators"]),
+            ("/dispatch/trucks", L["Trucks"]),
+            ("/reports/truck-fixed-costs", L["Fixed costs by truck"]),
+            ("/dispatch/charges", L["Charges and advances"]),
+            ("/dispatch/charges/import", L["Import fuel and tolls"]),
+            ("/dispatch/interest", L["Interest on reserves"])),
+        "/purchases" => Group(AreaIcons.Store, L["Purchases"],
+            ("/vendors", L["Vendors"]),
+            ("/purchases", L["Purchases overview"]),
+            null,
+            ("/purchases/bills/new", L["Enter a bill"]),
+            ("/purchases/pay-bills", L["Pay your bills"]),
+            ("/purchases/vendor-credits/new", L["New vendor credit"]),
+            ("/banking/write-checks", L["Write a check or expense"]),
+            null,
+            ("/purchases/orders", L["Purchase orders and receiving"]),
+            ("/purchases/returns", L["Vendor returns"]),
+            ("/purchases/recurring", L["Recurring bills"]),
+            ("/purchases/approvals", L["Bill approvals"]),
+            ("/purchases/receipts", L["Receipts"]),
+            ("/documents", L["Document inbox"]),
+            ("/purchases/ach", L["ACH payments"])),
+        "/banking" => Group(AreaIcons.Bank, L["Banking"],
+            ("/banking", L["Accounts and registers"]),
+            null,
+            ("/banking/write-checks", L["Write a check or expense"]),
+            ("/banking/deposits/new", L["Make a deposit"]),
+            ("/banking/transfer", L["Transfer money"]),
+            null,
+            ("/banking/rules", L["Bank rules"]),
+            ("/banking/connections", L["Bank connections"]),
+            ("/banking/checks", L["Print your checks"]),
+            ("/banking/positive-pay", L["Positive pay"]),
+            ("/banking/petty-cash", L["Petty cash"])),
+        "/inventory" => Group(AreaIcons.Box, L["Inventory"],
+            ("/inventory", L["Stock levels"]),
+            ("/items", L["Products and services"]),
+            null,
+            ("/inventory/adjustments/new", L["Adjust quantities"]),
+            ("/inventory/transfers/new", L["Transfer stock"]),
+            ("/inventory/builds/new", L["Build an assembly"]),
+            ("/inventory/landed-costs/new", L["Add landed costs"]),
+            null,
+            ("/inventory/warehouses", L["Warehouses and bins"]),
+            ("/inventory/labels", L["Print labels"])),
+        "/time" when Editions.Menu(edition).Contains("/projects") => null,
+        "/projects" or "/time" => Group(AreaIcons.Clipboard, L["Projects"],
+            ("/projects", L["Projects"]),
+            ("/time", L["Time"]),
+            ("/time/week", L["Week timesheet"]),
+            ("/mileage", L["Mileage"]),
+            ("/time/claims", L["Expense claims"]),
+            null,
+            ("/time/people", L["People"]),
+            ("/time/rates", L["Rate card"])),
+        "/nonprofit" => Group(AreaIcons.Gift, L["Nonprofit"],
+            ("/nonprofit", L["Donor restrictions"]),
+            ("/nonprofit/gifts", L["Gifts"]),
+            ("/nonprofit/gifts/new", L["Record a new gift"]),
+            ("/nonprofit/pledges", L["Pledges"]),
+            ("/nonprofit/recurring", L["Recurring gifts"]),
+            ("/nonprofit/households", L["Households"]),
+            ("/nonprofit/grants", L["Grants"]),
+            ("/nonprofit/thanks", L["Thank donors"])),
+        "/journal" when Editions.Menu(edition).Contains("/accounts") => null,
+        "/accounts" or "/journal" => Group(AreaIcons.Ledger, L["Accounting"],
+            ("/accounts", L["Your chart of accounts"]),
+            ("/journal", L["Journal"]),
+            ("/journal/new", L["New journal entry"]),
+            ("/journal/recurring", L["Recurring entries"]),
+            null,
+            ("/segments", L["Classes, locations and tags"]),
+            ("/assets", L["Fixed assets"]),
+            ("/loans", L["Loans"]),
+            null,
+            ("/settings/close-books", L["Close the books"]),
+            ("/accountant", L["Accountant tools"]),
+            ("/audit", L["Audit log"])),
+        "/dashboard" when Editions.Menu(edition).Contains("/reports") => null,
+        "/reports" or "/dashboard" => Group(AreaIcons.Chart, L["Reports"],
+            ("/reports", L["Every report"]),
+            ("/dashboard", L["Dashboard"]),
+            null,
+            ("/reports/profit-and-loss", L["Profit and loss report"]),
+            ("/reports/balance-sheet", L["Balance sheet report"]),
+            ("/reports/ar-aging", L["Who owes you (A/R aging)"]),
+            ("/reports/ap-aging", L["What you owe (A/P aging)"]),
+            null,
+            ("/reports/builder", L["Custom report"]),
+            ("/reports/budgets", L["Budgets"]),
+            ("/reports/schedules", L["Scheduled reports"]),
+            ("/reports/cash-forecast", L["Cash forecast"])),
+        _ => null,
+    };
+
+    /// <summary>The centers: one page per kind of name with its documents beside it.</summary>
+    public PageGroup Centers(Edition edition) => Group(AreaIcons.People, L["Centers"],
+        ("/customers/center", edition switch
+        {
+            Edition.Nonprofit => L["Donor Center"],
+            Edition.ProfessionalServices => L["Client Center"],
+            _ => L["Customer Center"],
+        }),
+        ("/vendors/center", L["Vendor Center"]),
+        ("/items/center", L["Item Center"]));
+
+    /// <summary>Every group of pages for the edition: its menu's drop-downs, then the centers.</summary>
+    public IReadOnlyList<PageGroup> Groups(Edition edition, bool settlements = false, bool dispatch = false) =>
+        [.. Editions.Menu(edition, settlements, dispatch).Select(href => MenuGroup(href, edition)).OfType<PageGroup>(), Centers(edition)];
+
+    /// <summary>
+    /// A page's usual name: an area's name on the bar, else its name in the edition's drop-downs or the centers,
+    /// else its name in any edition's drop-downs; null when the menus don't list it.
+    /// </summary>
+    public string? Label(string href, Edition edition)
+    {
+        var path = href.Split('?', '#')[0];
+        if (AreaLabel(path, edition) is { } area)
+            return area;
+        if (_labels is null || _labelsFor != edition)
+        {
+            // Built once per request: the edition's names first, then any other edition's.
+            _labelsFor = edition;
+            _labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var e in Enum.GetValues<Edition>().OrderBy(e => e == edition ? 0 : 1))
+                foreach (var link in Groups(e, true, true).SelectMany(g => g.Links).OfType<PageLink>())
+                    _labels.TryAdd(link.Href, link.Label);
+        }
+
+        return _labels.GetValueOrDefault(path);
+    }
+
+    private Dictionary<string, string>? _labels;
+    private Edition _labelsFor;
+
+    /// <summary>Paths that are never pinned: signing in and out, setup, the account pages, the portal and the plumbing.</summary>
+    private static readonly string[] NotPinned =
+        ["/login", "/logout", "/setup", "/invite", "/portal", "/pay", "/error", "/not-found", "/account", "/api", "/_blazor", "/access-denied", "/erase"];
+
+    /// <summary>
+    /// Whether the page at this path can go on a person's top bar from its Pin this page button: a page of the app
+    /// whose path names no record (records are for later), and not one of the pages above or the fixed entries.
+    /// </summary>
+    public static bool CanPin(string? href)
+    {
+        var path = (href ?? string.Empty).Split('?', '#')[0];
+        if (path.Length < 2 || path[0] != '/' || path[1] == '/' || path.Contains('\\'))
+            return false;
+        if (OpenBook.Domain.Companies.TopBar.Fixed.Contains(path.TrimEnd('/'), StringComparer.OrdinalIgnoreCase))
+            return false;
+        if (NotPinned.Any(p => path.Equals(p, StringComparison.OrdinalIgnoreCase) || path.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase)))
+            return false;
+        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return !segments.Any(s => Guid.TryParse(s, out _) || s.All(char.IsAsciiDigit) || s.Contains('.'));
+    }
+
+    /// <summary>A name for a page the menus don't list, from its path ("/reports/unbilled-work" is "Unbilled work").</summary>
+    public static string Humanize(string href)
+    {
+        var path = href.Split('?', '#')[0].TrimEnd('/');
+        var last = path.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "Page";
+        var words = Uri.UnescapeDataString(last).Replace('-', ' ').Replace('_', ' ').Trim();
+        if (words.Length == 0)
+            return "Page";
+        var name = char.ToUpperInvariant(words[0]) + words[1..];
+        return name.Length <= OpenBook.Domain.Companies.TopBar.MaxNameLength ? name : name[..OpenBook.Domain.Companies.TopBar.MaxNameLength];
+    }
+
+    private static PageGroup Group(string icon, string title, params (string Href, string Label)?[] links) =>
+        new(icon, title, [.. links.Select(l => l is { } link ? new PageLink(link.Href, link.Label) : null)]);
+}
