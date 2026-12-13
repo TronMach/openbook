@@ -35,7 +35,8 @@ public sealed class CloseBooksService(
     /// <param name="removePassword">Remove the password, so closed periods can't be changed at all.</param>
     /// <remarks>
     /// Once a password is set, moving the closing date earlier or changing the password needs the current
-    /// password (<see cref="ClosedPeriodOverride"/>); otherwise the password could be sidestepped here.
+    /// password (<see cref="ClosedPeriodOverride"/>); otherwise the password could be sidestepped here. Wrong tries
+    /// count toward the same limit as saving into a closed period (<see cref="ClosingPasswordGuesses"/>).
     /// </remarks>
     public async Task<ClosingStatus> SetAsync(DateOnly? closingDate, string? newPassword, bool removePassword, CancellationToken ct = default)
     {
@@ -48,8 +49,7 @@ public sealed class CloseBooksService(
         {
             if (string.IsNullOrEmpty(closedPeriod.Password))
                 throw new DomainException("period.password_required", "Enter the current closing date password to reopen a period or change the password.");
-            if (hasher.Verify(company.ClosingPasswordHash, closedPeriod.Password) == PasswordCheck.Failed)
-                throw new DomainException("period.wrong_password", "That closing date password is incorrect.");
+            ClosingPasswordGuesses.Check(hasher, company.ClosingPasswordHash, closedPeriod.Password, user.Actor, clock.UtcNow);
         }
 
         string? hash = null;
