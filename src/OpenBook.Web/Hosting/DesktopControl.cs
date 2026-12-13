@@ -38,16 +38,55 @@ public sealed class DesktopQuit(IServiceScopeFactory scopes, SetupState setup, I
 }
 
 /// <summary>
+/// "Reset password…" on OpenBook Desktop's tray icon (first-day walkthrough, 2026-12-12): the same reset as the
+/// <c>reset-password</c> command (<see cref="AuthService.ResetPasswordAsync"/>: other sessions end, passkeys are removed,
+/// audited), without quitting or a command prompt. Only the Windows user running OpenBook reaches it, through the pipe,
+/// who could already read or replace the company file.
+/// </summary>
+public sealed class DesktopPasswordReset(IServiceScopeFactory scopes, SetupState setup)
+{
+    /// <summary>Active users' names, for the dialog to choose from; empty before setup.</summary>
+    public async Task<IReadOnlyList<string>> UsersAsync(CancellationToken ct = default)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        if (!await setup.CheckAsync(scope.ServiceProvider.GetRequiredService<CompanySetupService>(), ct))
+            return [];
+        return [.. (await scope.ServiceProvider.GetRequiredService<ICompanyStore>().ListUsersAsync(ct))
+            .Where(u => u.IsActive).Select(u => u.Username).Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>Null when the password was reset; otherwise why not, in a sentence.</summary>
+    public async Task<string?> ResetAsync(string username, string password, CancellationToken ct = default)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        if (!await setup.CheckAsync(scope.ServiceProvider.GetRequiredService<CompanySetupService>(), ct))
+            return "There's no company yet: set it up in the browser first.";
+        try
+        {
+            await scope.ServiceProvider.GetRequiredService<AuthService>()
+                .ResetPasswordAsync(username, password, $"tray:{Environment.UserName}", ct: ct);
+            return null;
+        }
+        catch (OpenBook.Domain.Common.DomainException ex)
+        {
+            return ex.Message;
+        }
+    }
+}
+
+/// <summary>
 /// The tray icon's line to the server it belongs to: a named pipe only the Windows user running OpenBook can open
 /// (<see cref="PipeOptions.CurrentUserOnly"/>), named in <see cref="Installation.RunningFile"/>. One command per
 /// connection, a line each way: <c>backup</c> answers <c>ok {file}</c>, <c>none</c> or <c>failed {reason}</c>;
 /// <c>quit</c> answers <c>bye</c> and stops the server (the tray backs up first); <c>update</c> answers
 /// <c>ready {version}</c> (downloaded and checked), <c>available {version}</c> or <c>none</c>; <c>install</c> (or
 /// <c>install-anyway</c>, past a failed backup) backs up, starts the installer and stops, answering <c>installing</c> or
-/// <c>failed {reason}</c>.
+/// <c>failed {reason}</c>; <c>users</c> answers <c>users</c> and the active usernames, tab-separated;
+/// <c>reset-password</c>, followed by a line with the username and one with the new password, answers <c>ok</c> or
+/// <c>failed {reason}</c> (<see cref="DesktopPasswordReset"/>).
 /// </summary>
 internal sealed partial class DesktopControlService(
-    Installation installation, DesktopQuit quit, UpdateService updates, ILogger<DesktopControlService> logger) : BackgroundService
+    Installation installation, DesktopQuit quit, UpdateService updates, DesktopPasswordReset passwords, ILogger<DesktopControlService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -107,6 +146,18 @@ internal sealed partial class DesktopControlService(
                 var refusal = await updates.InstallAsync(command == "install-anyway", ct);
                 await writer.WriteLineAsync(refusal is null ? "installing" : $"failed {OneLine(refusal)}");
                 break;
+            case "users":
+                await writer.WriteLineAsync(string.Join('\t', ["users", .. await passwords.UsersAsync(ct)]));
+                break;
+            case "reset-password":
+                var username = (await reader.ReadLineAsync(ct))?.Trim() ?? "";
+                var password = await reader.ReadLineAsync(ct) ?? "";
+                var problem = await passwords.ResetAsync(username, password, ct);
+                var who = SignInLog.Name(username);
+                if (problem is null)
+                    LogReset(who);
+                await writer.WriteLineAsync(problem is null ? "ok" : $"failed {OneLine(problem)}");
+                break;
             default:
                 await writer.WriteLineAsync("unknown");
                 break;
@@ -117,6 +168,9 @@ internal sealed partial class DesktopControlService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Quit from the tray icon.")]
     private partial void LogQuit();
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Password reset for {Username} from the tray icon.")]
+    private partial void LogReset(string username);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The tray icon's connection failed.")]
     private partial void LogFailed(Exception ex);

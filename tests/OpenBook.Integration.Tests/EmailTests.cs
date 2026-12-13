@@ -248,6 +248,40 @@ public sealed class EmailTests : IAsyncLifetime
         Assert.Null((await _db.InDb(db => db.Invoices.SingleAsync(i => i.Id == invoice.Id))).LastEmailedAt);
     }
 
+    // Desktop first day (2026-12-12): without email set up, the owner can still send from their own email program.
+    [Fact]
+    public async Task An_email_can_be_saved_for_the_owners_own_email_program_without_email_set_up()
+    {
+        var invoice = await Invoice();
+        var draft = await In<EmailService, EmailDraft>(s => s.DraftAsync(For(invoice)));
+
+        var file = await In<EmailService, EmailDraftFile>(s => s.DraftFileAsync(For(invoice), draft with { Cc = "boss@acme.test" }));
+
+        Assert.EndsWith(".eml", file.FileName, StringComparison.Ordinal);
+        Assert.Contains(invoice.Number, file.FileName, StringComparison.Ordinal);
+        using var message = await MimeKit.MimeMessage.LoadAsync(new MemoryStream(file.Content));
+        Assert.Equal("1", message.Headers["X-Unsent"]);
+        Assert.Empty(message.From);
+        Assert.Equal("ap@acme.test", Assert.Single(message.To.Mailboxes).Address);
+        Assert.Equal("boss@acme.test", Assert.Single(message.Cc.Mailboxes).Address);
+        Assert.Equal(draft.Subject, message.Subject);
+        Assert.NotNull(message.HtmlBody);
+        var pdf = Assert.Single(message.Attachments.OfType<MimeKit.MimePart>());
+        Assert.Equal("application/pdf", pdf.ContentType.MimeType);
+
+        // Nothing went and nothing is recorded: OpenBook can't know whether the owner sends it.
+        Assert.Empty(_db.Mail.Sent);
+        Assert.Equal(0, await _db.InDb(db => db.SentEmails.CountAsync()));
+        Assert.Null((await _db.InDb(db => db.Invoices.SingleAsync(i => i.Id == invoice.Id))).LastEmailedAt);
+
+        // Once email is set up, the file says who it's from.
+        await SetUpEmail();
+        file = await In<EmailService, EmailDraftFile>(s => s.DraftFileAsync(For(invoice), draft));
+        using var from = await MimeKit.MimeMessage.LoadAsync(new MemoryStream(file.Content));
+        Assert.Equal("books@studio.test", Assert.Single(from.From.Mailboxes).Address);
+        Assert.Equal("email.address_invalid", await Refused(() => In<EmailService, EmailDraftFile>(s => s.DraftFileAsync(For(invoice), draft with { To = "not an address" }))));
+    }
+
     [Fact]
     public async Task Previews_show_problems_as_notes_and_templates_preview_with_samples()
     {

@@ -7,9 +7,23 @@ using OpenBook.Infrastructure.Persistence;
 
 namespace OpenBook.Infrastructure.Forms;
 
-/// <summary>Sends through SMTP with MailKit, or writes .eml files to the "mail" folder next to the company file.</summary>
-internal sealed class MailKitEmailSender(OpenBookStorage storage) : IEmailSender
+/// <summary>
+/// Sends through SMTP with MailKit, or writes .eml files to the "mail" folder next to the company file; also writes
+/// unsent drafts for the owner's own email program.
+/// </summary>
+internal sealed class MailKitEmailSender(OpenBookStorage storage) : IEmailSender, IEmailDraftWriter
 {
+    public async Task<byte[]> WriteDraftAsync(string? fromName, string? from, EmailMessage message, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        var mime = Build(fromName, from, null, message);
+        // Outlook and Windows Mail open a message with this header as a draft to send, not as one received.
+        mime.Headers.Add("X-Unsent", "1");
+        using var output = new MemoryStream();
+        await mime.WriteToAsync(output, ct);
+        return output.ToArray();
+    }
+
     public async Task SendAsync(EmailSettings settings, string? password, EmailMessage message, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -58,18 +72,21 @@ internal sealed class MailKitEmailSender(OpenBookStorage storage) : IEmailSender
         }
     }
 
-    private static MimeMessage Build(EmailSettings settings, EmailMessage message)
+    private static MimeMessage Build(EmailSettings settings, EmailMessage message) =>
+        Build(settings.FromName, settings.FromAddress ?? throw new InvalidOperationException("No from address is set."), settings.BccAddress, message);
+
+    private static MimeMessage Build(string? fromName, string? from, string? alwaysBcc, EmailMessage message)
     {
         var mime = new MimeMessage();
-        var from = settings.FromAddress ?? throw new InvalidOperationException("No from address is set.");
-        mime.From.Add(new MailboxAddress(settings.FromName ?? from, from));
+        if (from is not null)
+            mime.From.Add(new MailboxAddress(fromName ?? from, from));
         foreach (var to in message.To.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             mime.To.Add(MailboxAddress.Parse(to));
         foreach (var cc in message.Cc)
             mime.Cc.Add(MailboxAddress.Parse(cc));
         foreach (var hidden in message.Bcc)
             mime.Bcc.Add(MailboxAddress.Parse(hidden));
-        if (settings.BccAddress is { } bcc)
+        if (alwaysBcc is { } bcc)
             mime.Bcc.Add(MailboxAddress.Parse(bcc));
         if (message.ReplyTo is { } replyTo)
             mime.ReplyTo.Add(MailboxAddress.Parse(replyTo));

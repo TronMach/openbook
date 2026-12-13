@@ -9,6 +9,8 @@
 @inject PasskeyChallenges Challenges
 @inject SingleSignOnService SingleSignOn
 @inject NavigationManager Navigation
+@inject OpenBook.Web.Hosting.Installation Install
+@inject KeptSignIn Kept
 
 <PageTitle>@L["Sign in"] · OpenBook</PageTitle>
 
@@ -54,6 +56,14 @@
             <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
             <ValidationMessage For="() => Input.Password" />
         </div>
+        @if (Install.IsDesktop)
+        {
+            @* Desktop only: the session cookie ends with the browser, which made the owner sign in every time. *@
+            <div class="field checkbox">
+                <label><InputCheckbox @bind-Value="Input.StaySignedIn" /> @L["Keep me signed in on this computer"]</label>
+                <p class="hint muted">@L["For 30 days, or until you sign out. Leave it off if other people use this computer with your Windows account."]</p>
+            </div>
+        }
         <button type="submit">@L["Sign in"]</button>
     </EditForm>
     <form method="post" action="/login/passkey" data-enhance="false" data-passkey="get" data-passkey-part="1" hidden
@@ -69,7 +79,7 @@
         <button type="submit" class="secondary">@L["Sign in with a passkey"]</button>
     </form>
     <script src="@Assets["passkeys.js"]"></script>
-    <p class="hint muted">@L["Forgot your password? On the computer running OpenBook, run it with reset-password to set a new one."]</p>
+    <ResetPasswordHint />
 </div>
 
 @code {
@@ -114,6 +124,34 @@
         (_challenge, _passkeyToken) = Challenges.Make(null);
         _settings = await SingleSignOn.SettingsAsync(HttpContext.RequestAborted);
         _secretUnreadable = await SingleSignOn.ClientAsync(HttpContext.RequestAborted) is { ClientSecret: null };
+
+        // "Keep me signed in on this computer" (Desktop): a fresh visit signs in again without the password. Not after a
+        // restore or a refused passkey or single sign-on, whose messages this page has to show.
+        if (Install.IsDesktop && HttpMethods.IsGet(HttpContext.Request.Method) && !Restored && PasskeyOutcome is null && Sso is null
+            && Kept.Read(HttpContext) is { } kept)
+        {
+            var result = await Auth.SignInKeptAsync(kept.UserId, kept.SecurityStamp, kept.TwoFactorSince, HttpContext.RequestAborted);
+            if (result.Status != SignInStatus.Succeeded)
+            {
+                Kept.Forget(HttpContext);
+                return;
+            }
+
+            Log.LogInformation("Signed in {Username} again on this computer (kept signed in)", SignInLog.Name(result.User!.Username));
+            Kept.Keep(HttpContext, result.User, kept.TwoFactorSince);
+            Navigation.NavigateTo(await WebSecurity.CompleteSignInAsync(HttpContext, result, ReturnUrl));
+        }
+    }
+
+    // Desktop: sets or clears "Keep me signed in on this computer" as the box says, once the sign-in has passed.
+    private void KeepOrForget(AuthenticatedUser user, DateTimeOffset? twoFactorSince)
+    {
+        if (!Install.IsDesktop)
+            return;
+        if (Input.StaySignedIn)
+            Kept.Keep(HttpContext, user, twoFactorSince);
+        else
+            Kept.Forget(HttpContext);
     }
 
     private string? SsoMessage => Sso switch
@@ -141,6 +179,7 @@
         switch (result.Status)
         {
             case SignInStatus.Succeeded:
+                KeepOrForget(result.User!, null);
                 Navigation.NavigateTo(await WebSecurity.CompleteSignInAsync(HttpContext, result, ReturnUrl));
                 break;
             case SignInStatus.TwoFactorRequired:
@@ -148,6 +187,7 @@
                 if (TwoFactorCookies.Remembered(HttpContext, result.User!) is { } since && since == result.TwoFactorSince
                     && await TwoFactor.SignInRememberedAsync(result.User!.Id, result.User.SecurityStamp, since, HttpContext.RequestAborted) is { Status: SignInStatus.Succeeded } remembered)
                 {
+                    KeepOrForget(remembered.User!, since);
                     Navigation.NavigateTo(await WebSecurity.CompleteSignInAsync(HttpContext, remembered, ReturnUrl));
                     break;
                 }
@@ -174,5 +214,7 @@
 
         [Required(ErrorMessage = "Enter your password.")]
         public string Password { get; set; } = string.Empty;
+
+        public bool StaySignedIn { get; set; }
     }
 }
