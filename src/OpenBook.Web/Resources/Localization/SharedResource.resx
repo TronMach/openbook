@@ -4004,6 +4004,9 @@
   <data name="Nothing was read from this check." xml:space="preserve">
     <value>Nothing was read from this check.</value>
   </data>
+  <data name="Nothing was saved. The page had been open since before you last signed in or out, or since OpenBook was restarted. Open it again and try once more; anything you typed needs typing again." xml:space="preserve">
+    <value>Nothing was saved. The page had been open since before you last signed in or out, or since OpenBook was restarted. Open it again and try once more; anything you typed needs typing again.</value>
+  </data>
   <data name="Nothing: the list price" xml:space="preserve">
     <value>Nothing: the list price</value>
   </data>
@@ -4213,6 +4216,9 @@
   </data>
   <data name="Open the list, then move through the matches" xml:space="preserve">
     <value>Open the list, then move through the matches</value>
+  </data>
+  <data name="Open the page again" xml:space="preserve">
+    <value>Open the page again</value>
   </data>
   <data name="Open the payment" xml:space="preserve">
     <value>Open the payment</value>
@@ -6781,6 +6787,9 @@
   </data>
   <data name="This money is already counted on the owner's 1099 (paid to them as an expense), so taking it back doesn't count again" xml:space="preserve">
     <value>This money is already counted on the owner's 1099 (paid to them as an expense), so taking it back doesn't count again</value>
+  </data>
+  <data name="This page is out of date" xml:space="preserve">
+    <value>This page is out of date</value>
   </data>
   <data name="This PDF holds its own text, so the figures are read exactly; which part each belongs to can still be wrong. Nothing leaves this computer." xml:space="preserve">
     <value>This PDF holds its own text, so the figures are read exactly; which part each belongs to can still be wrong. Nothing leaves this computer.</value>
