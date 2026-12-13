@@ -11,8 +11,12 @@ namespace OpenBook.Application.Companies;
 /// <param name="Settlements">Whether the menus list carrier settlements (<see cref="Company.UsesSettlements"/>).</param>
 /// <param name="Dispatch">Whether the menus list dispatch and owner-operator settlements (<see cref="Company.PaysOwnerOperators"/>).</param>
 /// <param name="ShortcutsCard">Whether the home page shows the "Work faster with the keyboard" card (the default).</param>
+/// <param name="Bar">The person's own top bar between Home and Settings; null while they follow the edition's.</param>
 public sealed record ViewState(ViewMode Mode, Edition Edition, bool OwnChoice, MenuStyle Menu = MenuStyle.Bar, bool Icons = true, bool Settlements = false, bool Dispatch = false,
-    bool ShortcutsCard = true);
+    bool ShortcutsCard = true, IReadOnlyList<BarEntry>? Bar = null);
+
+/// <summary>A page on a person's own top bar: where it goes, and their own name for it (null: its usual name).</summary>
+public sealed record BarEntry(string Path, string? Name);
 
 /// <summary>Which view a person sees, and switching it. A preference only: nothing is audited and no rule depends on it.</summary>
 public sealed class ViewModeService(ICompanyStore store, ICurrentUser user)
@@ -24,7 +28,40 @@ public sealed class ViewModeService(ICompanyStore store, ICurrentUser user)
             return new ViewState(ViewMode.Full, Edition.General, false);
         var own = await store.GetViewPreferenceAsync(user.Actor, ct);
         return new ViewState(own?.Mode ?? company.DefaultViewMode, company.Edition, own?.Mode is not null, own?.Menu ?? MenuStyle.Bar,
-            own?.HideIcons != true, company.UsesSettlements, company.PaysOwnerOperators, own?.HideShortcutsCard != true);
+            own?.HideIcons != true, company.UsesSettlements, company.PaysOwnerOperators, own?.HideShortcutsCard != true,
+            own?.OwnBar == true ? [.. own.Pins.Select(p => new BarEntry(p.Path, p.Name))] : null);
+    }
+
+    /// <summary>Puts a page at the end of the person's top bar (the first change starts from <paramref name="usual"/>).</summary>
+    public Task PinAsync(string path, string? name, IReadOnlyList<string> usual, CancellationToken ct = default) =>
+        ChangeBarAsync(own => own.Pin(path, name, usual), ct);
+
+    /// <summary>Takes a page off the person's top bar.</summary>
+    public Task UnpinAsync(string path, IReadOnlyList<string> usual, CancellationToken ct = default) =>
+        ChangeBarAsync(own => own.Unpin(path, usual), ct);
+
+    /// <summary>Moves a page on the person's top bar one place earlier (−1) or later (+1).</summary>
+    public Task MovePinAsync(string path, int by, IReadOnlyList<string> usual, CancellationToken ct = default) =>
+        ChangeBarAsync(own => own.Move(path, by, usual), ct);
+
+    /// <summary>Names a page on the person's top bar (blank: its usual name).</summary>
+    public Task RenamePinAsync(string path, string? name, IReadOnlyList<string> usual, CancellationToken ct = default) =>
+        ChangeBarAsync(own => own.Rename(path, name, usual), ct);
+
+    /// <summary>Puts the person's top bar back to the edition's usual one.</summary>
+    public Task ResetBarAsync(CancellationToken ct = default) => ChangeBarAsync(own => own.ResetBar(), ct);
+
+    private async Task ChangeBarAsync(Action<ViewPreference> change, CancellationToken ct)
+    {
+        var own = await store.GetViewPreferenceAsync(user.Actor, ct);
+        if (own is null)
+        {
+            own = ViewPreference.Create(user.Actor);
+            store.Add(own);
+        }
+
+        change(own);
+        await store.SaveChangesAsync(ct);
     }
 
     /// <summary>Remembers the current person's view.</summary>
