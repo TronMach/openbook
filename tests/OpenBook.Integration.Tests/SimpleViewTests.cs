@@ -509,6 +509,42 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
         Assert.Contains("name=\"show\" value=\"ratios\"", dashboard, StringComparison.Ordinal);
     }
 
+    // From the navigation review (2026-12-13): everyday jobs that took three or four clicks from Home.
+    [Fact]
+    public async Task Everyday_jobs_are_a_click_from_the_simple_menus_and_the_area_pages()
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SetUp(browser);
+
+        // The simple view: journal entries in the Company menu, and time in every edition whose full menu has projects.
+        var home = await browser.GetStringAsync("/");
+        Assert.Contains("<a href=\"/journal/new\">Make Journal Entries</a>", home, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"/time\">Enter Time</a>", home, StringComparison.Ordinal);
+
+        static string Button(string href) => $"class=\"button secondary\" href=\"{href}\"";
+        var sales = await browser.GetStringAsync("/sales");
+        Assert.Contains(Button("/customers/center"), sales, StringComparison.Ordinal);
+        Assert.Contains(Button("/print#statements"), sales, StringComparison.Ordinal);
+        // Nothing is owed to a tax agency yet, so the page doesn't offer to pay one.
+        Assert.DoesNotContain(Button("/sales-tax/pay"), sales, StringComparison.Ordinal);
+        Assert.Contains("id=\"statements\"", await browser.GetStringAsync("/print"), StringComparison.Ordinal);
+
+        var purchases = await browser.GetStringAsync("/purchases");
+        Assert.Contains(Button("/vendors/center"), purchases, StringComparison.Ordinal);
+        Assert.Contains(Button("/purchases/receipts/new"), purchases, StringComparison.Ordinal);
+        Assert.Contains(Button("/items/center"), await browser.GetStringAsync("/inventory"), StringComparison.Ordinal);
+
+        Guid customer;
+        await using (var scope = _app.Services.CreateAsyncScope())
+            customer = (await scope.ServiceProvider.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails("Dana Lee"))).Id;
+        var customers = await browser.GetStringAsync("/customers");
+        Assert.Contains(Button("/print#statements"), customers, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/customers/{customer}/statement\"", customers, StringComparison.Ordinal);
+
+        // The simple setup made a bank account, so Banking offers a check.
+        Assert.Contains(Button("/banking/write-checks"), await browser.GetStringAsync("/banking"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Write_checks_goes_to_the_only_bank_account()
     {

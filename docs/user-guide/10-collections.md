@@ -12,7 +12,7 @@ This chapter is about getting paid on time, and what to do when a customer doesn
 
 A *statement* shows a customer their account over a period: the balance brought forward, each invoice, payment and credit with a running balance, and an aging of what's still open.
 
-On the customer's page select **Statement**, choose **From** and **To**, then **Show**. **PDF** prints it; **Email** sends it with a message you can edit beside a preview ([Email](29-email.md)).
+On the customer's page select **Statement** (or **Statement** on their row of the customers list), choose **From** and **To**, then **Show**. For many customers at once, **Statements** on the **Sales** page or the customers list opens **Print**, where everyone who owes you is already ticked ([Printed forms](27-printed-forms.md)). **PDF** prints it; **Email** sends it with a message you can edit beside a preview ([Email](29-email.md)).
 
 For a sub-customer billed with its parent, the statement is the parent's, and includes the sub-customer's invoices.
 

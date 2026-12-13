@@ -125,6 +125,10 @@
         </AuthorizeView>
         <main class="page" id="main" tabindex="-1">
             <ClosingPasswordBox />
+            @if (SetUpFrom is { } area)
+            {
+                <p class="setup-return"><a class="button secondary" href="@area">← @L["Back to {0}", AreaName(area)]</a></p>
+            }
             @Body
         </main>
     </div>
@@ -133,6 +137,10 @@ else
 {
     <main class="page" id="main" tabindex="-1">
         <ClosingPasswordBox />
+    @if (SetUpFrom is { } area)
+    {
+        <p class="setup-return"><a class="button secondary" href="@area">← @L["Back to {0}", AreaName(area)]</a></p>
+    }
         @Body
     </main>
 }
@@ -153,6 +161,21 @@ else
 
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
+
+    /// <summary>The area page whose Set up group opened this setting (<see cref="SetUpReturnMiddleware"/>), to lead back to.</summary>
+    private string? SetUpFrom => HttpContext?.Items[SetUpReturnMiddleware.Key] as string;
+
+    // Each name is written out so the string catalog finds it.
+    private string AreaName(string area) => area switch
+    {
+        "/sales" => L["Sales"],
+        "/purchases" => L["Purchases"],
+        "/items" => L["Products and services"],
+        "/inventory" => L["Inventory"],
+        "/banking" => L["Banking"],
+        "/accounts" => L["Chart of Accounts"],
+        _ => area,
+    };
 
     // Where the view switch comes back to: this page, query included.
     private string ReturnUrl => "/" + Navigation.ToBaseRelativePath(Navigation.Uri);

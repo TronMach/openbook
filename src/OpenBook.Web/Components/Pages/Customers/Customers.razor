@@ -10,6 +10,7 @@
         <h1>@_terms.Customers</h1>
         <a class="button secondary" href="@(ShowInactive ? "/customers" : "/customers?showInactive=true")">@(ShowInactive ? "Hide inactive" : "Show inactive")</a>
         <ActionLink Class="button secondary" Href="/customers/center">@_terms.Customer Center</ActionLink>
+        <ActionLink Class="button secondary" Href="/print#statements">@L["Statements"]</ActionLink>
         <ActionLink Class="button secondary" Href="/customers/import">Import CSV</ActionLink>
         <ActionLink Class="button" Href="/customers/new">New @_terms.LowerCustomer</ActionLink>
     </div>
@@ -49,6 +50,7 @@
                         <th class="num">Open invoices</th>
                         <th class="num">Overdue</th>
                         <th class="num">Balance</th>
+                        <th><span class="visually-hidden">@L["Actions"]</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -69,6 +71,7 @@
                             <td class="num">@(s.OpenInvoices == 0 ? "" : s.OpenInvoices)</td>
                             <td class="num @(s.Overdue > 0m ? "out-of-balance" : null)">@Labels.AmountOrBlank(s.Overdue)</td>
                             <td class="num">@Labels.AmountOrBlank(s.Balance)</td>
+                            <td><ActionLink Href="@($"/customers/{s.Customer.Id}/statement")">@L["Statement"]</ActionLink></td>
                         </tr>
                     }
                 </tbody>

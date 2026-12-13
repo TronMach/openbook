@@ -16,6 +16,9 @@
         <ActionLink Class="button" Href="/items/new">New item</ActionLink>
     </div>
     <ItemTabs Current="items" />
+    <div class="hub-actions">
+        <SetUp Area="/items" />
+    </div>
 
     @if (Changed is { } changed)
     {

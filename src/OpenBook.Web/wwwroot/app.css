@@ -338,6 +338,10 @@ table.data td.indent-5 { padding-left: 5.6rem; }
 .tabs a[aria-current=page] { border-color: var(--border); background: var(--surface); font-weight: 600; margin-bottom: -1px; }
 .tabs a.unavailable { color: var(--muted); border-style: none; }
 
+/* "Back to Sales" above a setting opened from an area page's Set up group. */
+.setup-return { margin: 0 0 0.75rem; }
+.settings-where { display: block; font-size: 0.85rem; }
+
 .pager { display: flex; gap: 1rem; align-items: center; justify-content: flex-end; margin-top: 0.75rem; }
 .pager { flex-wrap: wrap; }
 .pager-links { display: flex; gap: 0.25rem; align-items: center; flex-wrap: wrap; }
