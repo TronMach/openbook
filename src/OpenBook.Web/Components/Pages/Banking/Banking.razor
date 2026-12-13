@@ -8,6 +8,10 @@
 <div class="wide">
     <div class="toolbar">
         <h1>Banking</h1>
+        @if (_accounts.Count > 0)
+        {
+            <ActionLink Class="button secondary" Href="/banking/write-checks">@L["Write Checks"]</ActionLink>
+        }
         @if (_accounts.Count >= 2)
         {
             <ActionLink Class="button secondary" Href="/banking/transfer">Transfer</ActionLink>
@@ -28,10 +32,7 @@
                 <button type="submit" class="secondary">Paid with your own money</button>
             </PostForm>
         </div>
-        <div class="hub-group"><span class="hub-label">Set up</span>
-            <ActionLink Class="button secondary" Href="/banking/rules">Bank rules</ActionLink>
-            <ActionLink Class="button secondary" Href="/banking/connections">Bank connections</ActionLink>
-        </div>
+        <SetUp Area="/banking" />
     </div>
 
     @if (_accounts.Count == 0)

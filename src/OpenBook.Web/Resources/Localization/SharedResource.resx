@@ -635,6 +635,9 @@
   <data name="also sign out my other sessions" xml:space="preserve">
     <value>also sign out my other sessions</value>
   </data>
+  <data name="Also under Set up on:" xml:space="preserve">
+    <value>Also under Set up on:</value>
+  </data>
   <data name="Also update this line (description, tax and fields that changed)" xml:space="preserve">
     <value>Also update this line (description, tax and fields that changed)</value>
   </data>
@@ -877,6 +880,9 @@
   </data>
   <data name="Back to vendor returns" xml:space="preserve">
     <value>Back to vendor returns</value>
+  </data>
+  <data name="Back to {0}" xml:space="preserve">
+    <value>Back to {0}</value>
   </data>
   <data name="Back Up Company" xml:space="preserve">
     <value>Back Up Company</value>
@@ -3353,6 +3359,9 @@
   <data name="Make Deposits" xml:space="preserve">
     <value>Make Deposits</value>
   </data>
+  <data name="Make Journal Entries" xml:space="preserve">
+    <value>Make Journal Entries</value>
+  </data>
   <data name="Make new ones below." xml:space="preserve">
     <value>Make new ones below.</value>
   </data>
@@ -4532,6 +4541,9 @@
   <data name="Pay owner-operators" xml:space="preserve">
     <value>Pay owner-operators</value>
   </data>
+  <data name="Pay sales tax" xml:space="preserve">
+    <value>Pay sales tax</value>
+  </data>
   <data name="Pay their bills" xml:space="preserve">
     <value>Pay their bills</value>
   </data>
@@ -4744,9 +4756,6 @@
   </data>
   <data name="Price level:" xml:space="preserve">
     <value>Price level:</value>
-  </data>
-  <data name="Price levels" xml:space="preserve">
-    <value>Price levels</value>
   </data>
   <data name="Price Levels" xml:space="preserve">
     <value>Price Levels</value>
@@ -5831,6 +5840,9 @@
   <data name="Set price" xml:space="preserve">
     <value>Set price</value>
   </data>
+  <data name="Set up" xml:space="preserve">
+    <value>Set up</value>
+  </data>
   <data name="Set up email" xml:space="preserve">
     <value>Set up email</value>
   </data>
@@ -6139,6 +6151,9 @@
   </data>
   <data name="Statement says" xml:space="preserve">
     <value>Statement says</value>
+  </data>
+  <data name="Statements" xml:space="preserve">
+    <value>Statements</value>
   </data>
   <data name="States past their sales tax threshold" xml:space="preserve">
     <value>States past their sales tax threshold</value>

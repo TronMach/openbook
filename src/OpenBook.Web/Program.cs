@@ -213,6 +213,7 @@ builder.Services.Configure<FormOptions>(o =>
 });
 builder.Services.AddScoped<OpenBook.Web.Components.LineFieldCache>();
 builder.Services.AddScoped<OpenBook.Web.Components.RenderTurn>();
+builder.Services.AddScoped<OpenBook.Web.Components.SettingsCatalog>();
 
 var app = builder.Build();
 app.UseOpenBookTrustedProxies();
@@ -273,6 +274,8 @@ app.UseMiddleware<CustomerScopeMiddleware>();
 app.UseMiddleware<IdempotencyMiddleware>();
 app.UseMiddleware<ClosingPasswordMiddleware>();
 app.UseAntiforgery();
+// The way back from a setting opened with an area page's Set up group.
+app.UseMiddleware<OpenBook.Web.Components.SetUpReturnMiddleware>();
 
 app.MapStaticAssets();
 

@@ -1,4 +1,5 @@
-"""Collects every L["..."] text used in the web app's .razor files into the neutral (English) string catalog,
+"""Collects every L["..."] text used in the web app's .razor files, and in the code files beside its components
+(Components/**/*.cs, such as the settings catalogue), into the neutral (English) string catalog,
 src/OpenBook.Web/Resources/Localization/SharedResource.resx, which translators copy to SharedResource.{lang}.resx.
 
 Run from the repository root: python tools/extract-strings.py
@@ -15,7 +16,8 @@ CATALOG = os.path.join(ROOT, 'Resources', 'Localization', 'SharedResource.resx')
 PATTERN = re.compile(r'L\["((?:[^"\\]|\\.)*)"\s*[,\]]')
 
 keys = set()
-for path in glob.glob(os.path.join(ROOT, '**', '*.razor'), recursive=True):
+paths = glob.glob(os.path.join(ROOT, '**', '*.razor'), recursive=True) + glob.glob(os.path.join(ROOT, 'Components', '**', '*.cs'), recursive=True)
+for path in paths:
     with open(path, encoding='utf-8') as f:
         keys.update(m.replace('\\"', '"') for m in PATTERN.findall(f.read()))
 
