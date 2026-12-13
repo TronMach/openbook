@@ -153,6 +153,36 @@ public sealed class LedgerHardeningTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Wrong_closing_passwords_run_out_on_the_close_books_page_as_they_do_on_a_save()
+    {
+        await SetClosing(Dec31, ClosingPassword);
+        // The count is per person and kept by the app, not the company: someone only this test knows.
+        TestUser.Acting.Value = $"guesser-{Guid.NewGuid():N}";
+        try
+        {
+            for (var guess = 0; guess < 6; guess++)
+                Assert.Equal("period.wrong_password", await Refused(() => SetClosing(null, current: $"guess {guess}")));
+            // Saving into the closed period counts toward the same ten.
+            for (var guess = 6; guess < 10; guess++)
+                Assert.Equal("period.wrong_password", await Refused(() => Post(Dec15, $"guess {guess}")));
+
+            // Past the limit even the right password waits, at both.
+            Assert.Equal("period.too_many_tries", await Refused(() => SetClosing(null, current: ClosingPassword)));
+            Assert.Equal("period.too_many_tries", await Refused(() => SetClosing(Dec31, remove: true, current: "guess 11")));
+            Assert.Equal("period.too_many_tries", await Refused(() => Post(Dec15, ClosingPassword)));
+            Assert.Equal(Dec31, (await _db.InScope(sp => sp.GetRequiredService<CloseBooksService>().GetAsync())).ClosingDate);
+
+            // Someone else isn't held up by it.
+            TestUser.Acting.Value = $"other-{Guid.NewGuid():N}";
+            Assert.Null((await SetClosing(null, current: ClosingPassword)).ClosingDate);
+        }
+        finally
+        {
+            TestUser.Acting.Value = null;
+        }
+    }
+
+    [Fact]
     public async Task Closing_password_must_be_long_enough()
     {
         Assert.Equal("period.password_too_short", await Refused(() => SetClosing(Dec31, "abc")));
