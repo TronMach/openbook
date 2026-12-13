@@ -150,6 +150,8 @@ if (!isConsoleCommand)
 
 builder.Services.AddSingleton(installation);
 builder.Services.AddSingleton<OpenBook.Web.Hosting.DesktopQuit>();
+builder.Services.AddSingleton<OpenBook.Web.Hosting.CloudFolders>();
+builder.Services.AddSingleton<OpenBook.Web.Hosting.DesktopPasswordReset>();
 if (installation.IsDesktop)
 {
     builder.Services.AddHostedService<OpenBook.Web.Hosting.DesktopControlService>();

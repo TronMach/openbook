@@ -142,6 +142,7 @@ public static class DependencyInjection
         services.AddSingleton<OpenBook.Application.Inventory.ILabelRenderer, Forms.LabelRenderer>();
         services.AddSingleton<OpenBook.Application.Reporting.IReportExporter, ReportExporter>();
         services.AddSingleton<IEmailSender, MailKitEmailSender>();
+        services.AddSingleton<IEmailDraftWriter, MailKitEmailSender>();
         services.TryAddSingleton<IMicrosoftMailClient>(_ => new Forms.MicrosoftMailClient());
         services.AddSingleton<IMicrosoftMailTokens, Forms.MicrosoftMailTokens>();
         services.AddSingleton<ITextSender, Forms.TwilioTextSender>();

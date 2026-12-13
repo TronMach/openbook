@@ -6,6 +6,7 @@
 @inject MicrosoftMailService MicrosoftMailbox
 @inject OpenBook.Application.IRecordVersions Versions
 @inject NavigationManager Navigation
+@inject OpenBook.Web.Hosting.Installation Install
 
 <PageTitle>Email settings · OpenBook</PageTitle>
 
@@ -39,7 +40,12 @@
                 <option value="@EmailDelivery.Folder">Save to a folder instead of sending (for testing)</option>
             </InputSelect>
             <span class="hint" data-shown-by="#delivery" data-shown-for="None">Nothing can be emailed until you choose a way to send. Invoices can still be printed or downloaded.</span>
-            <span class="hint" data-shown-by="#delivery" data-shown-for="Folder">Each message is saved as an .eml file in the <code>mail</code> folder beside the company file instead of being sent, so you can open it and check how it looks.</span>
+            <span class="hint" data-shown-by="#delivery" data-shown-for="Folder">Each message is saved as an .eml file in the <code>mail</code> folder beside the company file instead of being sent, so you can open it and check how it looks.
+                @if (Install.DataFolder is { } data)
+                {
+                    @* Desktop and Windows Server know where that is, and an owner can open it. *@
+                    <text> It's <code>@Path.Combine(data, "mail")</code>.</text>
+                }</span>
         </div>
         <fieldset data-shown-by="#delivery" data-shown-for="Smtp">
             <legend>SMTP server</legend>
@@ -121,6 +127,7 @@
                 <label for="link-address">Address customers open OpenBook at <span class="muted">(optional)</span></label>
                 <InputText id="link-address" @bind-Value="Input.LinkAddress" placeholder="https://books.example.com" />
                 <span class="hint">For customers who get a "View invoice" link instead of the PDF (chosen on each customer). It must be reachable from the internet.</span>
+                <DesktopNote>OpenBook Desktop can only be reached from this computer, so leave this empty: customers get the PDF attached instead.</DesktopNote>
             </div>
         </fieldset>
         <button type="submit">Save</button>

@@ -23,6 +23,8 @@ public static class AccountEndpoints
             if (http.User.GetSessionId() is { } sessionId)
                 await auth.EndSessionAsync(http.User.GetUserId(), sessionId, audit: false, http.RequestAborted);
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            // Signing out means it: "Keep me signed in" would sign straight back in.
+            http.RequestServices.GetRequiredService<KeptSignIn>().Forget(http);
             return Results.Redirect("/login");
         }).RequireAuthorization();
 
@@ -35,6 +37,7 @@ public static class AccountEndpoints
             if (http.User.GetSessionId() == id)
             {
                 await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                http.RequestServices.GetRequiredService<KeptSignIn>().Forget(http);
                 return Results.Redirect("/login");
             }
 
@@ -127,6 +130,33 @@ public static class AccountEndpoints
             catch (DomainException ex)
             {
                 return Results.Redirect($"/backup?scheduleError={Uri.EscapeDataString(ex.Message)}");
+            }
+        }).RequireAuthorization();
+
+        // OpenBook Desktop: one click backs up to a OneDrive, Dropbox or Google Drive folder found on this computer. Only a
+        // folder CloudFolders found is taken (by name), never a path from the form; the rest of the schedule stays as it was.
+        app.MapPost("/backup/schedule/cloud", async (IFormCollection form, OpenBook.Application.IRecordVersions versions, ScheduledBackupService schedules,
+            Hosting.CloudFolders clouds, CancellationToken ct) =>
+        {
+            try
+            {
+                await Components.SettingsVersions.EnsureUnchangedAsync<BackupSchedule>(versions, form, ct);
+                var name = form["cloud"].ToString();
+                if (clouds.Find().FirstOrDefault(f => f.Name == name) is not { } cloud)
+                    return Results.Redirect($"/backup?scheduleError={Uri.EscapeDataString("That folder isn't on this computer any more.")}");
+                Directory.CreateDirectory(cloud.BackupFolder);
+                var current = await schedules.GetAsync(ct);
+                await schedules.UpdateAsync(new BackupScheduleDetails(true, current.Frequency, current.Weekday, current.Hour, BackupDestination.Folder,
+                    cloud.BackupFolder, current.ServiceUrl, current.Region, current.Bucket, current.Prefix, current.AccessKeyId, current.Keep), null, ct);
+                return Results.Redirect("/backup?scheduled=cloud");
+            }
+            catch (DomainException ex)
+            {
+                return Results.Redirect($"/backup?scheduleError={Uri.EscapeDataString(ex.Message)}");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return Results.Redirect($"/backup?scheduleError={Uri.EscapeDataString("OpenBook couldn't make its folder there: " + ex.Message)}");
             }
         }).RequireAuthorization();
 

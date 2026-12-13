@@ -4,6 +4,7 @@
 @using System.Security.Claims
 @using OpenBook.Application.Import.Migration
 @using OpenBook.Domain.Companies
+@inject OpenBook.Web.Hosting.Installation Install
 @inject CompanySetupService SetupService
 @inject MigrationImportService ImportService
 @inject MigrationSetupService MigrationSetup
@@ -162,7 +163,7 @@
                 @* data-browser-zone: forms.js chooses this browser's own zone while nothing is chosen, since the server's is
                    often UTC (a container), which made "today" turn over in the evening. *@
                 <InputSelect id="time-zone" @bind-Value="Input.TimeZoneId" data-search data-browser-zone>
-                    <option value="">The server's (@TimeZoneInfo.Local.DisplayName)</option>
+                    <option value="">@(Install.IsDesktop ? L["This computer's: {0}", TimeZoneInfo.Local.DisplayName] : L["The server's: {0}", TimeZoneInfo.Local.DisplayName])</option>
                     @foreach (var (id, name) in TimeZones)
                     {
                         <option value="@id">@name</option>
@@ -266,7 +267,7 @@
                     <ValidationMessage For="() => Input.ConfirmPassword" />
                 </div>
             </div>
-            <p class="hint muted">If you forget it, someone with access to this computer can reset it by running OpenBook with <code>reset-password</code>.</p>
+            <ResetPasswordHint Setup="true" />
         </fieldset>
 
         <button type="submit">@(Upload is null ? "Create company" : "Create company and import")</button>

@@ -6,6 +6,7 @@
 @using OpenBook.Infrastructure.Persistence
 @inject IServiceProvider Services
 @inject OpenBookStorage Storage
+@inject OpenBook.Web.Hosting.Installation Install
 
 @* The home page's list: what's waiting (each line links to where it's done, and only shows when there's something to
    do and the person can open that page), then a getting-started checklist that ticks itself off from the books and
@@ -195,8 +196,25 @@
             new(banking.Any(a => a.LastReconciledDate is not null), L["Reconcile a bank account"], "/banking", L["check the books against a bank statement"]),
         ];
         if (Storage.Provider != DatabaseProvider.Postgres)
-            _steps.Add(new((await Get<ScheduledBackupService>().GetAsync()).Enabled, L["Schedule backups"], "/backup", L["a copy of your books every day, kept somewhere safe"]));
+        {
+            var schedule = await Get<ScheduledBackupService>().GetAsync();
+            // Desktop turns on daily backups by itself, into the Backups folder beside the company file: on the same disk,
+            // they'd go with it. So there the step waits until the copies go somewhere else.
+            if (Install.IsDesktop)
+                _steps.Add(new(schedule.Enabled && !IsBesideCompanyFile(schedule), L["Keep backups off this computer"], "/backup",
+                    L["daily copies go to the Backups folder beside your books; choose OneDrive, Dropbox or Google Drive, or another drive"]));
+            else
+                _steps.Add(new(schedule.Enabled, L["Schedule backups"], "/backup", L["a copy of your books every day, kept somewhere safe"]));
+        }
     }
+
+    /// <summary>Whether a schedule saves into the install's own Backups folder (Desktop's default), next to the company file.</summary>
+    private bool IsBesideCompanyFile(BackupSchedule schedule) =>
+        schedule.Destination == BackupDestination.Folder && Install.BackupFolder is { } folder
+        && (string.IsNullOrWhiteSpace(schedule.FolderPath)
+            || string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(schedule.FolderPath.Trim())),
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)),
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
 
     private T Get<T>() where T : notnull => Services.GetRequiredService<T>();
 
