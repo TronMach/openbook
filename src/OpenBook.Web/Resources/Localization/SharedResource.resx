@@ -3545,12 +3545,6 @@
   <data name="Move up" xml:space="preserve">
     <value>Move up</value>
   </data>
-  <data name="Move {0} down" xml:space="preserve">
-    <value>Move {0} down</value>
-  </data>
-  <data name="Move {0} up" xml:space="preserve">
-    <value>Move {0} up</value>
-  </data>
   <data name="Name" xml:space="preserve">
     <value>Name</value>
   </data>
