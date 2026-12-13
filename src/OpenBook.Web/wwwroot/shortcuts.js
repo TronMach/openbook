@@ -145,6 +145,14 @@
         const field = form.querySelector('input[name="ClosingPassword"]') || form.appendChild(Object.assign(document.createElement('input'), { type: 'hidden', name: 'ClosingPassword' }));
         field.value = box.value;
     }, true);
+    // Pin this page (<form data-pin> at the end of the top bar): a page the menus don't name goes on the bar under its
+    // own title. Without script the server names it from its address.
+    document.addEventListener('submit', e => {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-pin')) return;
+        const name = form.querySelector('input[name="name"]');
+        if (name && !name.value) name.value = document.title.replace(/\s*·\s*OpenBook\s*$/, '').trim().slice(0, 40);
+    });
     document.addEventListener('submit', e => {
         const form = e.target;
         if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-keep-typed')) return;

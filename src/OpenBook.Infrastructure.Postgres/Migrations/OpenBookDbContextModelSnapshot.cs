@@ -2405,6 +2405,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<bool>("OwnBar")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Username");
 
                     b.ToTable("ViewPreferences", (string)null);
@@ -10530,6 +10533,42 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Companies.ViewPreference", b =>
+                {
+                    b.OwnsMany("OpenBook.Domain.Companies.PinnedPage", "Pins", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Name")
+                                .HasMaxLength(40)
+                                .HasColumnType("character varying(40)");
+
+                            b1.Property<string>("Path")
+                                .IsRequired()
+                                .HasMaxLength(300)
+                                .HasColumnType("character varying(300)");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("Username")
+                                .IsRequired()
+                                .HasColumnType("character varying(100)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("Username", "Position");
+
+                            b1.ToTable("PinnedPages", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("Username");
+                        });
+
+                    b.Navigation("Pins");
                 });
 
             modelBuilder.Entity("OpenBook.Domain.CustomFields.CustomFieldValue", b =>

@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.Mvc;
 using OpenBook.Application.Companies;
 using OpenBook.Domain.Common;
 using OpenBook.Domain.Companies;
+using Microsoft.Extensions.Localization;
+using OpenBook.Web.Components;
+using OpenBook.Web.Localization;
 using OpenBook.Web.Security;
 
 namespace OpenBook.Web.Endpoints;
@@ -92,6 +95,55 @@ public static class AccountEndpoints
             await views.SetShortcutsCardAsync(show.Value, ct);
             return Results.Redirect(WebSecurity.SafeReturnUrl(form["returnUrl"]));
         }).RequireAuthorization();
+
+        // The person's own top bar (2026-12-13): pin, unpin, move, rename and reset, each back to where they were.
+        app.MapPost("/account/top-bar/pin", async (IFormCollection form, HttpContext http, ViewModeService views, IStringLocalizer<SharedResource> L, CancellationToken ct) =>
+        {
+            var path = form["path"].ToString().Trim();
+            if (!PageCatalog.CanPin(path) || !http.User.CanReach(path))
+                return BackToTopBar("topbar.cant_pin");
+            var view = await views.CurrentAsync(ct);
+            // A page the menus name keeps its usual name (in the person's language); any other keeps the name it had
+            // when pinned: its title, sent by the page's script, else one made from the path.
+            var catalog = new PageCatalog(L);
+            string? name = null;
+            if (catalog.Label(path, view.Edition) is null)
+            {
+                var posted = form["name"].ToString().Trim();
+                name = posted.Length == 0 ? PageCatalog.Humanize(path) : posted[..Math.Min(posted.Length, TopBar.MaxNameLength)];
+            }
+
+            return await ChangeBar(() => views.PinAsync(path, name, UsualBar(view), ct), form);
+        }).RequireAuthorization();
+
+        app.MapPost("/account/top-bar/unpin", async (IFormCollection form, ViewModeService views, CancellationToken ct) =>
+        {
+            var view = await views.CurrentAsync(ct);
+            return await ChangeBar(() => views.UnpinAsync(form["path"].ToString(), UsualBar(view), ct), form);
+        }).RequireAuthorization();
+
+        app.MapPost("/account/top-bar/move", async (IFormCollection form, ViewModeService views, CancellationToken ct) =>
+        {
+            int? by = form["by"].ToString() switch
+            {
+                "up" => -1,
+                "down" => 1,
+                _ => null,
+            };
+            if (by is null)
+                return Results.BadRequest();
+            var view = await views.CurrentAsync(ct);
+            return await ChangeBar(() => views.MovePinAsync(form["path"].ToString(), by.Value, UsualBar(view), ct), form);
+        }).RequireAuthorization();
+
+        app.MapPost("/account/top-bar/rename", async (IFormCollection form, ViewModeService views, CancellationToken ct) =>
+        {
+            var view = await views.CurrentAsync(ct);
+            return await ChangeBar(() => views.RenamePinAsync(form["path"].ToString(), form["name"].ToString(), UsualBar(view), ct), form);
+        }).RequireAuthorization();
+
+        app.MapPost("/account/top-bar/reset", async (IFormCollection form, ViewModeService views, CancellationToken ct) =>
+            await ChangeBar(() => views.ResetBarAsync(ct), form)).RequireAuthorization();
 
         app.MapGet("/backup/download",async (IBackupService backups, CancellationToken ct) =>
         {
@@ -225,4 +277,25 @@ public static class AccountEndpoints
     }
 
     private static IResult BackToBackupPage(string errorCode) => Results.Redirect($"/backup?error={Uri.EscapeDataString(errorCode)}");
+
+    // The edition's usual bar, which a person's first change to theirs starts from.
+    private static IReadOnlyList<string> UsualBar(ViewState view) => Editions.Menu(view.Edition, view.Settlements, view.Dispatch);
+
+    // Makes a change to the person's top bar and goes back to the page they were on; a refused change goes to the
+    // Customize the top bar page, which says why.
+    private static async Task<IResult> ChangeBar(Func<Task> change, IFormCollection form)
+    {
+        try
+        {
+            await change();
+        }
+        catch (DomainException ex) when (ex.Code.StartsWith("topbar.", StringComparison.Ordinal))
+        {
+            return BackToTopBar(ex.Code);
+        }
+
+        return Results.Redirect(WebSecurity.SafeReturnUrl(form["returnUrl"].ToString() is { Length: > 0 } back ? back : "/account/top-bar"));
+    }
+
+    private static IResult BackToTopBar(string code) => Results.Redirect("/account/top-bar?error=" + Uri.EscapeDataString(code));
 }
