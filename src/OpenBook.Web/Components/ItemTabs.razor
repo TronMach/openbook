@@ -1,0 +1,13 @@
+@* Products and services is the home of pricing too: the item list and the pricing page carry these tabs, so price
+   levels and rules are one click from the items they price. Each tab is a page of its own (links, not scripts);
+   one the person can't open is greyed out by ActionLink, like any other link. *@
+<nav class="tabs" aria-label="@L["Products and services"]">
+    <ActionLink Href="/items" aria-current="@(Current == "items" ? "page" : null)">@L["Items"]</ActionLink>
+    <ActionLink Href="/pricing" aria-current="@(Current == "pricing" ? "page" : null)">@L["Price levels and rules"]</ActionLink>
+</nav>
+
+@code {
+    /// <summary>"items" or "pricing": the tab the page is.</summary>
+    [Parameter, EditorRequired]
+    public string Current { get; set; } = "items";
+}

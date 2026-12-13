@@ -2,7 +2,7 @@
 
 Every product or service has a **price**, its *list price*. Pricing lets the price on a sale differ from it: some customers always pay less, larger quantities cost less per unit, and promotions run for a while. You set it all up once; OpenBook then works out each line's price as you fill in a sales form.
 
-Set it up on **Sales → Pricing**. Quantity breaks are on each product's page.
+Set it up on **Sales → Products and services → Price levels and rules** (the second tab of the item list; **Sales → Pricing** opens the same page, and the simple view has **Inventory → Price Levels**). Quantity breaks are on each product's page, and so is the product's price on each level.
 
 ## The four tools
 
@@ -19,6 +19,10 @@ Set it up on **Sales → Pricing**. Quantity breaks are on each product's page.
 
 - **Fixed percentage on every item**: a **percent change**, such as `-10` for 10% off or `5` for 5% more.
 - **Per item prices**: a price list for the items you price differently. Every other item keeps its own price.
+
+### One product's price on each level
+
+A product's own page has a **Prices by level** card: one row for each price level, with what its customers pay for this product. For a per item level, type the product's price there, or `10% off` or `2.50 off`, and select **Save prices by level**; leave it blank and the level charges the price before it (the product's own, or the base list's). A level that changes every item by a percent shows its price and can't be typed over. The level's name opens the level, and **Back to the item** there brings you back.
 
 ### Per item price lists
 
