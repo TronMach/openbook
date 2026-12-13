@@ -7,11 +7,21 @@ Every page has the same bar across the top:
 - **The menu**: Home, Accounts, Banking, Sales, Purchases, Inventory, Projects, Journal, Reports and Dashboard (the order depends on your edition, below), then **Settings**. Each has a small picture beside its name (a bank for **Banking**, a box for **Inventory**, a chart for **Reports**), the same picture wherever that area appears, so you can spot it at a glance.
 - **Search** finds customers, vendors, products, accounts and transactions.
 - **Help** opens a short menu: **The guide for this page** (the chapter of this guide about the page you're on, see [Help inside OpenBook](#help-inside-openbook)), **The whole user guide** and **Keyboard shortcuts**.
-- **Your username** opens a menu of your own things: who you're signed in as and your role, **Password and sessions**, **Two-factor sign-in**, **Passkeys**, **Offline capture on your phone**, **Language and region**, **Theme** (automatic, light or dark), **Switch to simple view** (a menu bar by task and a home page that walks through each step; see [The simple view](28-simple-view.md)), **Show the menu as drop-downs**, **Hide the menu pictures** (names only; **Show the menu pictures** brings them back, and the choice is remembered wherever you sign in), and **Sign out**.
+- **Your username** opens a menu of your own things: who you're signed in as and your role, **Password and sessions**, **Two-factor sign-in**, **Passkeys**, **Offline capture on your phone**, **Language and region**, **Theme** (automatic, light or dark), **Switch to simple view** (a menu bar by task and a home page that walks through each step; see [The simple view](28-simple-view.md)), **Customize the top bar** (see below), **Show the menu as drop-downs**, **Hide the menu pictures** (names only; **Show the menu pictures** brings them back, and the choice is remembered wherever you sign in), and **Sign out**.
 
 ### The menu as a bar or as drop-downs
 
 The menu starts as a bar of areas: select one to go to its main page. If you'd rather reach pages directly, select your username, then **Show the menu as drop-downs**: each area becomes a drop-down listing its pages (for example **Sales** (**Clients** or **Donors** in those editions) lists customers, products and services, new invoice, receive a payment, sales orders, collections, pricing, sales tax and the rest), so most pages are one click away. Open a drop-down by selecting it; while one is open, pointing at another opens that one; Esc or a click elsewhere closes it. **Show the menu as a bar** goes back. The choice is yours alone and is remembered wherever you sign in.
+
+### Your own top bar
+
+You can choose which pages sit on the menu bar, so the ones you use most are one click away: for example **Customer Center** or **Products and services** beside **Sales**. **Home** always comes first and **Settings** always last; everything between them is up to you, up to 20 pages.
+
+- **Pin a page you're on:** select **＋** at the end of the bar. The page goes on the end of your bar. On a page that's already there, **−** takes it off.
+- **Customize the top bar** (under your username) lists the pages on your bar in order, each with **Move up**, **Move down**, **Rename** (type a shorter name, or clear it to go back to the usual one) and **Remove**. Under **Add a page**, every page you can open is listed by area, with the centers, the reports and the settings pages; type in **Find a page** to narrow the list, then select **Add**.
+- **Go back to the usual bar** takes off the pages you added and the names you gave them, and the bar follows your edition again.
+
+The bar is yours alone and is remembered wherever you sign in. It shows in the full view with the menu as a bar; the simple view and the drop-down menu keep their own menus. A page you can no longer open (your role changed, say) stays on your list but not on the bar.
 
 ### Area pages
 

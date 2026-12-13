@@ -25,10 +25,13 @@ public enum MenuStyle
 /// <summary>
 /// A person's own choices of how the screens look, one row per user (not audited, like dashboard panels): their view
 /// (null = the company's default), the full view's menu style, whether
-/// the menus show each area's picture beside its name, and whether the home page shows the keyboard card.
+/// the menus show each area's picture beside its name, whether the home page shows the keyboard card, and their own
+/// top bar.
 /// </summary>
 public sealed class ViewPreference
 {
+    private readonly List<PinnedPage> _pins = [];
+
     private ViewPreference()
     {
         Username = string.Empty;
@@ -46,6 +49,15 @@ public sealed class ViewPreference
 
     /// <summary>True when they've put away the home page's "Work faster with the keyboard" card.</summary>
     public bool HideShortcutsCard { get; private set; }
+
+    /// <summary>
+    /// True once they've changed their top bar: then <see cref="Pins"/> is the whole bar between Home and Settings (it
+    /// may be empty). False: the bar is the edition's usual one.
+    /// </summary>
+    public bool OwnBar { get; private set; }
+
+    /// <summary>Their own top bar between Home and Settings, in order (only while <see cref="OwnBar"/>).</summary>
+    public IReadOnlyList<PinnedPage> Pins => [.. _pins.OrderBy(p => p.Position)];
 
     public static ViewPreference Create(string username) => new()
     {
@@ -68,4 +80,89 @@ public sealed class ViewPreference
     public void ShowIcons(bool show) => HideIcons = !show;
 
     public void ShowShortcutsCard(bool show) => HideShortcutsCard = !show;
+
+    /// <summary>
+    /// Adds a page at the end of their bar; nothing happens when it's there already. The first change to the bar
+    /// starts from <paramref name="usual"/> (the edition's areas), so pinning one page keeps the rest.
+    /// </summary>
+    public void Pin(string path, string? name, IEnumerable<string> usual)
+    {
+        var clean = TopBar.Normalize(path);
+        var cleanName = TopBar.CleanName(name);
+        StartOwnBar(usual);
+        if (Find(clean) is not null)
+            return;
+        if (_pins.Count >= TopBar.MaxPins)
+            throw new DomainException("topbar.full", $"The top bar holds at most {TopBar.MaxPins} pages besides Home and Settings.");
+        _pins.Add(PinnedPage.Create(_pins.Count, clean, cleanName));
+    }
+
+    /// <summary>Takes a page off their bar; nothing happens when it isn't on it.</summary>
+    public void Unpin(string path, IEnumerable<string> usual)
+    {
+        var clean = TopBar.Normalize(path);
+        StartOwnBar(usual);
+        if (Find(clean) is { } pin)
+        {
+            _pins.Remove(pin);
+            Renumber(Pins);
+        }
+    }
+
+    /// <summary>Moves a page one place earlier (<paramref name="by"/> −1) or later (+1); the ends stay where they are.</summary>
+    public void Move(string path, int by, IEnumerable<string> usual)
+    {
+        if (by is not (-1 or 1))
+            throw new DomainException("topbar.move_invalid", "A page moves one place at a time.");
+        var clean = TopBar.Normalize(path);
+        StartOwnBar(usual);
+        var order = Pins.ToList();
+        var at = order.FindIndex(p => Same(p.Path, clean));
+        if (at < 0)
+            throw new DomainException("topbar.not_pinned", "That page isn't on your top bar.");
+        var to = at + by;
+        if (to < 0 || to >= order.Count)
+            return;
+        (order[at], order[to]) = (order[to], order[at]);
+        Renumber(order);
+    }
+
+    /// <summary>Gives a page on their bar a name of their own (blank: its usual name again).</summary>
+    public void Rename(string path, string? name, IEnumerable<string> usual)
+    {
+        var clean = TopBar.Normalize(path);
+        var cleanName = TopBar.CleanName(name);
+        StartOwnBar(usual);
+        var pin = Find(clean) ?? throw new DomainException("topbar.not_pinned", "That page isn't on your top bar.");
+        pin.Name = cleanName;
+    }
+
+    /// <summary>Goes back to the edition's usual bar, following its changes from now on.</summary>
+    public void ResetBar()
+    {
+        _pins.Clear();
+        OwnBar = false;
+    }
+
+    private void StartOwnBar(IEnumerable<string> usual)
+    {
+        ArgumentNullException.ThrowIfNull(usual);
+        if (OwnBar)
+            return;
+        OwnBar = true;
+        _pins.Clear();
+        foreach (var path in usual.Where(p => !TopBar.Fixed.Contains(p, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).Take(TopBar.MaxPins))
+            _pins.Add(PinnedPage.Create(_pins.Count, TopBar.Normalize(path), null));
+    }
+
+    private PinnedPage? Find(string path) => _pins.FirstOrDefault(p => Same(p.Path, path));
+
+    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    private static void Renumber(IEnumerable<PinnedPage> order)
+    {
+        var i = 0;
+        foreach (var pin in order)
+            pin.Position = i++;
+    }
 }

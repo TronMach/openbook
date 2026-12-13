@@ -3705,6 +3705,18 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(p => p.Username).HasMaxLength(100);
             b.Property(p => p.Mode).HasConversion<string>().HasMaxLength(20);
             b.Property(p => p.Menu).HasConversion<string>().HasMaxLength(20);
+            // A person's own top bar (2026-12-13): their pages between Home and Settings.
+            b.OwnsMany(p => p.Pins, pin =>
+            {
+                pin.ToTable("PinnedPages");
+                pin.WithOwner().HasForeignKey("Username");
+                pin.HasKey(x => x.Id);
+                pin.Property(x => x.Id).ValueGeneratedNever();
+                pin.Property(x => x.Path).HasMaxLength(TopBar.MaxPathLength);
+                pin.Property(x => x.Name).HasMaxLength(TopBar.MaxNameLength);
+                pin.HasIndex("Username", nameof(PinnedPage.Position));
+            });
+            b.Navigation(p => p.Pins).UsePropertyAccessMode(PropertyAccessMode.Field);
         });
 
         modelBuilder.Entity<CollectionSettings>(b =>

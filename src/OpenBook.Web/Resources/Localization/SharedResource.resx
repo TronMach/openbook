@@ -50,6 +50,12 @@
   <data name="(%, optional)" xml:space="preserve">
     <value>(%, optional)</value>
   </data>
+  <data name="(always first)" xml:space="preserve">
+    <value>(always first)</value>
+  </data>
+  <data name="(always last)" xml:space="preserve">
+    <value>(always last)</value>
+  </data>
   <data name="(any)" xml:space="preserve">
     <value>(any)</value>
   </data>
@@ -257,6 +263,9 @@
   <data name="A mailbox bills are forwarded to: what's attached goes in the document inbox by itself." xml:space="preserve">
     <value>A mailbox bills are forwarded to: what's attached goes in the document inbox by itself.</value>
   </data>
+  <data name="A name on the top bar can be at most {0} characters." xml:space="preserve">
+    <value>A name on the top bar can be at most {0} characters.</value>
+  </data>
   <data name="A new document you leave before saving is kept here, and so is one you save as a draft. Continue it to finish it; it disappears once it's saved. Drafts aren't in the books or reports and take no number until they're saved." xml:space="preserve">
     <value>A new document you leave before saving is kept here, and so is one you save as a draft. Continue it to finish it; it disappears once it's saved. Drafts aren't in the books or reports and take no number until they're saved.</value>
   </data>
@@ -425,6 +434,9 @@
   <data name="Add a month's interest" xml:space="preserve">
     <value>Add a month's interest</value>
   </data>
+  <data name="Add a page" xml:space="preserve">
+    <value>Add a page</value>
+  </data>
   <data name="Add a passkey" xml:space="preserve">
     <value>Add a passkey</value>
   </data>
@@ -517,6 +529,9 @@
   </data>
   <data name="Add your bank and card accounts" xml:space="preserve">
     <value>Add your bank and card accounts</value>
+  </data>
+  <data name="Add {0}" xml:space="preserve">
+    <value>Add {0}</value>
   </data>
   <data name="Add-ins" xml:space="preserve">
     <value>Add-ins</value>
@@ -1178,6 +1193,9 @@
   <data name="Category name" xml:space="preserve">
     <value>Category name</value>
   </data>
+  <data name="Centers" xml:space="preserve">
+    <value>Centers</value>
+  </data>
   <data name="Change" xml:space="preserve">
     <value>Change</value>
   </data>
@@ -1802,6 +1820,9 @@
   <data name="Customers pay" xml:space="preserve">
     <value>Customers pay</value>
   </data>
+  <data name="Customize the top bar" xml:space="preserve">
+    <value>Customize the top bar</value>
+  </data>
   <data name="daily copies go to the Backups folder beside your books; choose OneDrive, Dropbox or Google Drive, or another drive" xml:space="preserve">
     <value>daily copies go to the Backups folder beside your books; choose OneDrive, Dropbox or Google Drive, or another drive</value>
   </data>
@@ -2378,6 +2399,12 @@
   <data name="Find a customer…" xml:space="preserve">
     <value>Find a customer…</value>
   </data>
+  <data name="Find a page" xml:space="preserve">
+    <value>Find a page</value>
+  </data>
+  <data name="Find a page (for example: customer center, aging, checks)" xml:space="preserve">
+    <value>Find a page (for example: customer center, aging, checks)</value>
+  </data>
   <data name="Find a report" xml:space="preserve">
     <value>Find a report</value>
   </data>
@@ -2669,6 +2696,12 @@
   <data name="Go back" xml:space="preserve">
     <value>Go back</value>
   </data>
+  <data name="Go back to the usual bar" xml:space="preserve">
+    <value>Go back to the usual bar</value>
+  </data>
+  <data name="Go back to the usual top bar? The pages you added and the names you gave them are taken off." xml:space="preserve">
+    <value>Go back to the usual top bar? The pages you added and the names you gave them are taken off.</value>
+  </data>
   <data name="Go to" xml:space="preserve">
     <value>Go to</value>
   </data>
@@ -2767,6 +2800,9 @@
   </data>
   <data name="Home" xml:space="preserve">
     <value>Home</value>
+  </data>
+  <data name="Home and Settings are always on the bar." xml:space="preserve">
+    <value>Home and Settings are always on the bar.</value>
   </data>
   <data name="Home currency" xml:space="preserve">
     <value>Home currency</value>
@@ -3485,6 +3521,9 @@
   <data name="Move between lines" xml:space="preserve">
     <value>Move between lines</value>
   </data>
+  <data name="Move down" xml:space="preserve">
+    <value>Move down</value>
+  </data>
   <data name="Move in from another program" xml:space="preserve">
     <value>Move in from another program</value>
   </data>
@@ -3503,8 +3542,20 @@
   <data name="Move the tax" xml:space="preserve">
     <value>Move the tax</value>
   </data>
+  <data name="Move up" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="Move {0} down" xml:space="preserve">
+    <value>Move {0} down</value>
+  </data>
+  <data name="Move {0} up" xml:space="preserve">
+    <value>Move {0} up</value>
+  </data>
   <data name="Name" xml:space="preserve">
     <value>Name</value>
+  </data>
+  <data name="Name for {0}" xml:space="preserve">
+    <value>Name for {0}</value>
   </data>
   <data name="Name or customer" xml:space="preserve">
     <value>Name or customer</value>
@@ -3745,6 +3796,9 @@
   </data>
   <data name="No owner-operators yet." xml:space="preserve">
     <value>No owner-operators yet.</value>
+  </data>
+  <data name="No page matches that. Try another word." xml:space="preserve">
+    <value>No page matches that. Try another word.</value>
   </data>
   <data name="No pages chosen yet." xml:space="preserve">
     <value>No pages chosen yet.</value>
@@ -4108,6 +4162,9 @@
   </data>
   <data name="On this list" xml:space="preserve">
     <value>On this list</value>
+  </data>
+  <data name="On your bar" xml:space="preserve">
+    <value>On your bar</value>
   </data>
   <data name="On: invoices can be paid online" xml:space="preserve">
     <value>On: invoices can be paid online</value>
@@ -4691,6 +4748,9 @@
   <data name="Pickup or delivery number" xml:space="preserve">
     <value>Pickup or delivery number</value>
   </data>
+  <data name="Pin this page to the top bar" xml:space="preserve">
+    <value>Pin this page to the top bar</value>
+  </data>
   <data name="Plaid bank feeds" xml:space="preserve">
     <value>Plaid bank feeds</value>
   </data>
@@ -4879,6 +4939,9 @@
   </data>
   <data name="Purpose, place or customer" xml:space="preserve">
     <value>Purpose, place or customer</value>
+  </data>
+  <data name="Put the pages you use most one click away. Home always comes first and Settings last. You can also pin the page you're on with the ＋ at the end of the bar." xml:space="preserve">
+    <value>Put the pages you use most one click away. Home always comes first and Settings last. You can also pin the page you're on with the ＋ at the end of the bar.</value>
   </data>
   <data name="Put the stock back" xml:space="preserve">
     <value>Put the stock back</value>
@@ -5303,6 +5366,9 @@
   <data name="Removed" xml:space="preserve">
     <value>Removed</value>
   </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
   <data name="Reorder at" xml:space="preserve">
     <value>Reorder at</value>
   </data>
@@ -5329,6 +5395,9 @@
   </data>
   <data name="Reports open on" xml:space="preserve">
     <value>Reports open on</value>
+  </data>
+  <data name="Reports: {0}" xml:space="preserve">
+    <value>Reports: {0}</value>
   </data>
   <data name="Reprice unbilled time" xml:space="preserve">
     <value>Reprice unbilled time</value>
@@ -6320,6 +6389,9 @@
   <data name="That carrier doesn't exist." xml:space="preserve">
     <value>That carrier doesn't exist.</value>
   </data>
+  <data name="That change couldn't be made to your top bar." xml:space="preserve">
+    <value>That change couldn't be made to your top bar.</value>
+  </data>
   <data name="That charge doesn't exist." xml:space="preserve">
     <value>That charge doesn't exist.</value>
   </data>
@@ -6346,6 +6418,12 @@
   </data>
   <data name="That owner-operator doesn't exist." xml:space="preserve">
     <value>That owner-operator doesn't exist.</value>
+  </data>
+  <data name="That page can't go on the top bar." xml:space="preserve">
+    <value>That page can't go on the top bar.</value>
+  </data>
+  <data name="That page isn't on your top bar any more." xml:space="preserve">
+    <value>That page isn't on your top bar any more.</value>
   </data>
   <data name="That passkey can't sign in here. Sign in with your password; under Passkeys you can add it again." xml:space="preserve">
     <value>That passkey can't sign in here. Sign in with your password; under Passkeys you can add it again.</value>
@@ -7133,6 +7211,9 @@
   <data name="Unpaid bills" xml:space="preserve">
     <value>Unpaid bills</value>
   </data>
+  <data name="Unpin this page from the top bar" xml:space="preserve">
+    <value>Unpin this page from the top bar</value>
+  </data>
   <data name="Unticked, or when Claude can't read one, they're read on this computer instead." xml:space="preserve">
     <value>Unticked, or when Claude can't read one, they're read on this computer instead.</value>
   </data>
@@ -7592,6 +7673,9 @@
   <data name="You can save it now and finish later; it can't be posted until the lines add up to the net paid and what's carried forward." xml:space="preserve">
     <value>You can save it now and finish later; it can't be posted until the lines add up to the net paid and what's carried forward.</value>
   </data>
+  <data name="You can't open this page now" xml:space="preserve">
+    <value>You can't open this page now</value>
+  </data>
   <data name="You don't have access to that" xml:space="preserve">
     <value>You don't have access to that</value>
   </data>
@@ -7697,6 +7781,9 @@
   <data name="Your name" xml:space="preserve">
     <value>Your name</value>
   </data>
+  <data name="Your own top bar shows in the full view with the menu as a bar. You can switch both in the menu under your name." xml:space="preserve">
+    <value>Your own top bar shows in the full view with the menu as a bar. You can switch both in the menu under your name.</value>
+  </data>
   <data name="Your password" xml:space="preserve">
     <value>Your password</value>
   </data>
@@ -7732,6 +7819,9 @@
   </data>
   <data name="Your share of each charge" xml:space="preserve">
     <value>Your share of each charge</value>
+  </data>
+  <data name="Your top bar is full. Remove a page to make room for another." xml:space="preserve">
+    <value>Your top bar is full. Remove a page to make room for another.</value>
   </data>
   <data name="Your two-factor sign-in" xml:space="preserve">
     <value>Your two-factor sign-in</value>
@@ -7861,6 +7951,9 @@
   </data>
   <data name="{0} of {1} done" xml:space="preserve">
     <value>{0} of {1} done</value>
+  </data>
+  <data name="{0} of {1} places used." xml:space="preserve">
+    <value>{0} of {1} places used.</value>
   </data>
   <data name="{0} on every item" xml:space="preserve">
     <value>{0} on every item</value>

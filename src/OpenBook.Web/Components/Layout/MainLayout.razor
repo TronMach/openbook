@@ -16,16 +16,43 @@
                 {
                     <FullMenu User="context.User" Edition="_edition" Settlements="_settlements" Dispatch="_dispatch" Icons="_icons" />
                 }
-                else if (!_simple)
+                else if (!_simple && _bar is null)
                 {
                     @foreach (var href in Editions.Menu(_edition, _settlements, _dispatch).Where(context.User.CanReach))
                     {
                         @MenuLink(href)
                     }
                 }
+                else if (!_simple)
+                {
+                    @* The person's own top bar: Home, their pages, then Settings. A page they can't open isn't drawn. *@
+                    @MenuLink("/")
+                    @foreach (var entry in _bar!.Where(e => context.User.CanReach(e.Path)))
+                    {
+                        @BarLink(entry)
+                    }
+                }
                 @if (!_simple)
                 {
                     @Area("/settings", L["Settings"])
+                }
+                @if (!_simple && _menu == MenuStyle.Bar && PageCatalog.CanPin(CurrentPath) && context.User.CanReach(CurrentPath))
+                {
+                    var pinned = OnBar(CurrentPath);
+                    <form method="post" action="@(pinned ? "/account/top-bar/unpin" : "/account/top-bar/pin")" class="pin-form" data-pin>
+                        <AntiforgeryToken />
+                        <input type="hidden" name="path" value="@CurrentPath" />
+                        <input type="hidden" name="name" value="" />
+                        <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+                        @if (pinned)
+                        {
+                            <button type="submit" class="link pin-button" title="@L["Unpin this page from the top bar"]" aria-label="@L["Unpin this page from the top bar"]">−</button>
+                        }
+                        else
+                        {
+                            <button type="submit" class="link pin-button" title="@L["Pin this page to the top bar"]" aria-label="@L["Pin this page to the top bar"]">＋</button>
+                        }
+                    </form>
                 }
             </nav>
             <form class="search" method="get" action="/search" data-enhance="false" role="search" aria-label="@L["Search the books"]">
@@ -58,6 +85,10 @@
                         <a href="/capture">@L["Offline capture on your phone"]</a>
                     }
                     <a href="/account/region">@L["Language and region"] <span class="muted">(@System.Globalization.CultureInfo.CurrentCulture.Name)</span></a>
+                    @if (!_simple)
+                    {
+                        <a href="/account/top-bar">@L["Customize the top bar"]</a>
+                    }
                     <hr />
                     <button type="button" id="theme-toggle" class="link theme-toggle" aria-label="@L["Theme"]">Theme: auto</button>
                     <form method="post" action="/account/view">
@@ -195,10 +226,27 @@ else
         _simple = view.Mode == ViewMode.Simple;
         _menu = view.Menu;
         _icons = view.Icons;
+        _bar = view.Bar;
         _drafts = await DraftService.CountAsync(HttpContext.User.CanReach("/drafts/everyone"), HttpContext.RequestAborted);
     }
 
     private (int Yours, int Others) _drafts;
+    private IReadOnlyList<OpenBook.Application.Companies.BarEntry>? _bar;
+    private PageCatalog? _catalog;
+
+    private PageCatalog Catalog => _catalog ??= new PageCatalog(L);
+
+    // The page being looked at, without its query: what Pin this page pins.
+    private string CurrentPath => "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+
+    // Whether a page is on the person's top bar as it's drawn now (their own, else the edition's usual one).
+    private bool OnBar(string path) => _bar is null
+        ? Editions.Menu(_edition, _settlements, _dispatch).Contains(path, StringComparer.OrdinalIgnoreCase)
+        : _bar.Any(e => string.Equals(e.Path, path, StringComparison.OrdinalIgnoreCase));
+
+    // A page on the person's own bar: its picture, then their name for it, else its usual name.
+    private RenderFragment BarLink(OpenBook.Application.Companies.BarEntry entry) =>
+        @<NavLink href="@entry.Path" class="area-link" Match="@(entry.Path.Contains('?') ? NavLinkMatch.All : NavLinkMatch.Prefix)">@if (_icons) { @AreaIcons.Svg(AreaIcons.ForPage(entry.Path)) }<span>@(entry.Name ?? Catalog.Label(entry.Path, _edition) ?? PageCatalog.Humanize(entry.Path))</span></NavLink>;
 
     // Each label is written out so the string catalog finds it.
     private RenderFragment MenuLink(string href) => href switch
