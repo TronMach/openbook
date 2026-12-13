@@ -43,6 +43,8 @@ public sealed partial record MicrLine(string Routing, string? Account, string? C
 
     private const int MaxLine = 300;
 
+    private const int MaxCheckDigits = 10;
+
     /// <summary>
     /// Finds the MICR line in what an E-13B reading gave: the routing number is 9 digits between two transit symbols; the
     /// account number the digits after it up to an on-us symbol; the check number the auxiliary on-us field before the
@@ -112,10 +114,13 @@ public sealed partial record MicrLine(string Routing, string? Account, string? C
         if (string.IsNullOrEmpty(check))
         {
             var at = account is null ? -1 : runs.FindIndex(r => r.Digits == account && r.OnUs);
-            check = runs.Skip(at + 1).Where(r => r.Digits != account).Select(r => r.Digits).FirstOrDefault(d => d.Length is >= 1 and <= 10);
+            check = runs.Skip(at + 1).Where(r => r.Digits != account).Select(r => r.Digits).FirstOrDefault(d => d.Length is >= 1 and <= MaxCheckDigits);
         }
 
         check = check is { Length: > 0 } c ? (c.TrimStart('0') is { Length: > 0 } t ? t : "0") : null;
+        // An auxiliary field can hold up to 15 digits; a check number has at most 10, so a longer one is a misread, not a number.
+        if (check is { Length: > MaxCheckDigits })
+            check = null;
         return new MicrLine(number, account, check);
     }
 
