@@ -46,11 +46,11 @@
                         <input type="hidden" name="returnUrl" value="@ReturnUrl" />
                         @if (pinned)
                         {
-                            <button type="submit" class="link pin-button" title="@L["Unpin this page from the top bar"]" aria-label="@L["Unpin this page from the top bar"]">−</button>
+                            <button type="submit" class="link pin-button" title="@L["Unpin this page from the top bar"]">−<span class="visually-hidden"> @L["Unpin this page from the top bar"]</span></button>
                         }
                         else
                         {
-                            <button type="submit" class="link pin-button" title="@L["Pin this page to the top bar"]" aria-label="@L["Pin this page to the top bar"]">＋</button>
+                            <button type="submit" class="link pin-button" title="@L["Pin this page to the top bar"]">＋<span class="visually-hidden"> @L["Pin this page to the top bar"]</span></button>
                         }
                     </form>
                 }

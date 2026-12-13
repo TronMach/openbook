@@ -683,7 +683,7 @@ input.copy-link { width: 100%; font-family: ui-monospace, SFMono-Regular, Consol
 .area-link { display: inline-flex; align-items: center; gap: 0.35rem; }
 /* Pin this page: a small form at the end of the top bar (the person's own bar, 2026-12-13). */
 .pin-form { display: inline-flex; margin: 0; }
-.pin-button { min-width: 24px; min-height: 24px; padding: 0.15rem 0.45rem; font-size: 1rem; line-height: 1; color: var(--muted); }
+.pin-button { position: relative; min-width: 24px; min-height: 24px; padding: 0.15rem 0.45rem; font-size: 1rem; line-height: 1; color: var(--muted); }
 .pin-button:hover { color: var(--text); }
 /* Customize the top bar: the bar's pages in order, each with its buttons; the pages to add, filtered. */
 .top-bar-list { list-style: none; padding: 0; margin: 0 0 1rem; max-width: 60rem; }

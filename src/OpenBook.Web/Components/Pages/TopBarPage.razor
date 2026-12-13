@@ -44,14 +44,14 @@
                     <input type="hidden" name="path" value="@entry.Path" />
                     <input type="hidden" name="by" value="up" />
                     <input type="hidden" name="returnUrl" value="/account/top-bar" />
-                    <button type="submit" class="secondary" disabled="@(index == 0)" aria-label="@L["Move {0} up", name]">@L["Move up"]</button>
+                    <button type="submit" class="secondary" disabled="@(index == 0)">@L["Move up"]<span class="visually-hidden">: @name</span></button>
                 </form>
                 <form method="post" action="/account/top-bar/move">
                     <AntiforgeryToken />
                     <input type="hidden" name="path" value="@entry.Path" />
                     <input type="hidden" name="by" value="down" />
                     <input type="hidden" name="returnUrl" value="/account/top-bar" />
-                    <button type="submit" class="secondary" disabled="@(index == _entries.Count - 1)" aria-label="@L["Move {0} down", name]">@L["Move down"]</button>
+                    <button type="submit" class="secondary" disabled="@(index == _entries.Count - 1)">@L["Move down"]<span class="visually-hidden">: @name</span></button>
                 </form>
                 <form method="post" action="/account/top-bar/rename" class="inline">
                     <AntiforgeryToken />
