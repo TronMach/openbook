@@ -285,6 +285,35 @@ public sealed partial class InstallationTests : IAsyncLifetime
         Assert.Equal("", SetCookie(logout, KeptSignIn.Cookie));
     }
 
+    // Security review, 2026-12-13: deleting the browser's cookie left any copy of it working.
+    [Fact]
+    public async Task Signing_out_ends_a_copy_of_the_kept_sign_in_too()
+    {
+        await DesktopAsync();
+        var browser = _app!.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var copy = SetCookie(await SignInAsync(browser, staySignedIn: true), KeptSignIn.Cookie);
+        Assert.False(string.IsNullOrEmpty(copy));
+
+        var elsewhere = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        async Task<HttpResponseMessage> OpenAsync()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/login");
+            request.Headers.Add("Cookie", $"{KeptSignIn.Cookie}={copy}");
+            return await elsewhere.SendAsync(request);
+        }
+        Assert.Equal(HttpStatusCode.Redirect, (await OpenAsync()).StatusCode);
+
+        var page = await browser.GetStringAsync("/");
+        var logout = await browser.PostAsync("/logout", new FormUrlEncodedContent(
+            [new("__RequestVerificationToken", WebUtility.HtmlDecode(Token().Match(page).Groups[1].Value))]));
+        Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
+
+        var refused = await OpenAsync();
+        Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
+        Assert.Null(SetCookie(refused, "OpenBook.Auth"));
+        Assert.Equal("", SetCookie(refused, KeptSignIn.Cookie));
+    }
+
     // The tray icon's Reset password item, so a forgotten password doesn't mean Command Prompt.
     [Fact]
     public async Task The_tray_icon_can_reset_a_password()
