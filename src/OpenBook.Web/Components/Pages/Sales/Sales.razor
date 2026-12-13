@@ -2,12 +2,17 @@
 @inject OpenBook.Application.Drafts.DraftService Drafts
 @inject ISalesStore Store
 @inject OpenBook.Application.Companies.ICompanyStore Companies
+@inject OpenBook.Application.SalesTax.SalesTaxPaymentService TaxPayments
 
 <PageTitle>Sales · OpenBook</PageTitle>
 
 <div class="wide">
     <div class="toolbar">
         <h1>Sales</h1>
+        @if (_taxDue)
+        {
+            <ActionLink Class="button secondary" Href="/sales-tax/pay">@L["Pay sales tax"]</ActionLink>
+        }
         <ActionLink Class="button secondary" Href="/sales/payments/new">Receive payment</ActionLink>
         <ActionLink Class="button" Href="/sales/invoices/new">New invoice</ActionLink>
     </div>
@@ -21,6 +26,7 @@
         </div>
         <div class="hub-group"><span class="hub-label">Lists</span>
             <ActionLink Class="button secondary" Href="/customers">@_terms.Customers</ActionLink>
+            <ActionLink Class="button secondary" Href="/customers/center">@_terms.Customer Center</ActionLink>
             <ActionLink Class="button secondary" Href="/items">Products and services</ActionLink>
             <ActionLink Class="button secondary" Href="/sales/orders">Sales orders</ActionLink>
             <ActionLink Class="button secondary" Href="/sales/retainers">Retainers</ActionLink>
@@ -30,16 +36,14 @@
         </div>
         <div class="hub-group"><span class="hub-label">Tools</span>
             <ActionLink Class="button secondary" Href="/sales/credits/apply">Apply credit</ActionLink>
+            <ActionLink Class="button secondary" Href="/print#statements">@L["Statements"]</ActionLink>
             <ActionLink Class="button secondary" Href="/sales/collections">Collections</ActionLink>
             <ActionLink Class="button secondary" Href="/sales/commissions">Commissions</ActionLink>
             <ActionLink Class="button secondary" Href="/sales/channels">Sales channels</ActionLink>
             <ActionLink Class="button secondary" Href="/documents">Document inbox</ActionLink>
             <ActionLink Class="button secondary" Href="/print">Print</ActionLink>
         </div>
-        <div class="hub-group"><span class="hub-label">Set up</span>
-            <ActionLink Class="button secondary" Href="/pricing">Pricing</ActionLink>
-            <ActionLink Class="button secondary" Href="/sales-tax">Sales tax</ActionLink>
-        </div>
+        <SetUp Area="/sales" />
     </div>
 
     <div class="summary-bar">
@@ -247,6 +251,7 @@
     private readonly DateOnly _today = CompanyTime.Today;
     private IReadOnlyList<Invoice> _open = [];
     private decimal _paidLately;
+    private bool _taxDue;
     private int _total;
     private int _refundTotal;
     private IReadOnlyList<Invoice> _invoices = [];
@@ -294,6 +299,8 @@
         // Only what the summary and the chosen tab show: whole histories would make this page slower every year.
         _open = await Store.ListOpenInvoicesAsync(null, ct);
         _paidLately = (await Store.ListPostedPaymentsAsync(_today.AddDays(-29), DateOnly.MaxValue, ct)).Sum(p => p.Amount);
+        // The button shows only while a return is waiting, and only to someone who may pay it.
+        _taxDue = HttpContext?.User.CanReach("/sales-tax/pay") == true && (await TaxPayments.ReturnsDueAsync(_today, ct)).Count > 0;
         switch (Show)
         {
             case "all-invoices":

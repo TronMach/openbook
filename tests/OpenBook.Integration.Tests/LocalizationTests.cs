@@ -92,7 +92,9 @@ public sealed partial class LocalizationTests : IAsyncLifetime
         while (!File.Exists(Path.Combine(root, "OpenBook.slnx")))
             root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("Repository root not found.");
         var web = Path.Combine(root, "src", "OpenBook.Web");
+        // Pages and components, and the code files beside the components (the settings catalogue).
         var used = Directory.GetFiles(web, "*.razor", SearchOption.AllDirectories)
+            .Concat(Directory.GetFiles(Path.Combine(web, "Components"), "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .SelectMany(f => Key().Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value.Replace("\\\"", "\"", StringComparison.Ordinal)))
             .ToHashSet();

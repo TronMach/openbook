@@ -163,6 +163,7 @@ Once a period is finished (a month you've reconciled, a year your accountant has
 - **Closing date password** (optional, at least 6 characters, separate from sign-in passwords): with one, someone who knows it can still change a closed period by typing it when OpenBook asks: in a box on the form, or at the top of the page after the first try, and then doing it again. Without one, closed periods can't be changed at all until the closing date is moved. Every change made with the password is recorded in the audit log.
 - A closing date more than a year ahead shows a warning, in case the year was mistyped.
 - Moving the closing date earlier, clearing it, or changing or removing the password needs the current closing password.
+- After ten wrong closing passwords in 15 minutes, OpenBook says **Too many wrong closing date passwords. Try again in a few minutes.** to that person, here and on any form that asks for it, even for the right password. Wait out the 15 minutes and try again.
 
 **Fiscal years** on the same page lists each year with its net income. Closing a year moves the closing date to its last day. No closing entries are posted: the balance sheet carries each past year's net income into retained earnings automatically.
 

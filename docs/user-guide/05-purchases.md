@@ -25,7 +25,7 @@ Use one or the other for the same purchase, never both, or it will be counted tw
 - **Default category** is the account their bills and expenses start with, for example "Rent" for your landlord.
 - **1099**: tick **Track payments for a 1099** for contractors, landlords, attorneys and others you report to the IRS, choose the form and box, and enter their **tax ID** from their W-9. After saving, the tax ID is only shown masked (last four digits).
 
-Vendors with unpaid bills can't be made inactive. Vendors can be imported from a CSV file with **Vendors → Import CSV**. Besides names and contact details it reads a **1099** (or **Eligible for 1099**) yes/no column, a **Tax ID** and a **1099 box** (NEC, or MISC 1 rents, 3 other income, 6 medical, 10 attorney); a box alone turns tracking on. The preview shows only the last four digits of a tax ID.
+Vendors with unpaid bills can't be made inactive. Vendors can be imported from a CSV file or an Excel workbook (.xlsx; its first sheet is read) with **Vendors → Import CSV**. Besides names and contact details it reads a **1099** (or **Eligible for 1099**) yes/no column, a **Tax ID** and a **1099 box** (NEC, or MISC 1 rents, 3 other income, 6 medical, 10 attorney); a box alone turns tracking on. The preview shows only the last four digits of a tax ID.
 
 When a vendor asks for their data to be erased, an admin can use **Erase personal details…** at the bottom of the vendor's page; see [Erasing personal details](04-sales.md#erasing-personal-details).
 

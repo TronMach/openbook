@@ -91,4 +91,28 @@ public sealed class FuzzFindingsTests
         var fields = DocumentParser.Parse(text, DocumentKind.VendorInvoice, []);
         Assert.Contains(fields.Lines, l => l is { Quantity: 10m, UnitPrice: 4.25m, Amount: 42.50m });
     }
+
+    [Fact]
+    public void A_settlement_paid_in_the_calendars_last_month_still_reads_its_month_and_day_dates()
+    {
+        // Found 2026-12-13 at 1,500 cases: "31 days after the pay date" threw ArgumentOutOfRangeException past the calendar's end.
+        var paid = new DateOnly(9999, 12, 20);
+        Assert.Equal(new DateOnly(9999, 7, 13), OpenBook.Application.Settlements.SettlementReader.ParseDate("0713", DateOrder.MonthFirst, paid));
+        Assert.Equal(new DateOnly(9999, 12, 31), OpenBook.Application.Settlements.SettlementReader.ParseDate("1231", DateOrder.MonthFirst, paid));
+        // An ordinary pay date keeps its rule: more than a month ahead means last year.
+        Assert.Equal(new DateOnly(2025, 11, 2), OpenBook.Application.Settlements.SettlementReader.ParseDate("1102", DateOrder.MonthFirst, new DateOnly(2026, 7, 17)));
+    }
+
+    [Fact]
+    public void A_check_number_too_long_to_be_one_is_left_out_of_the_bottom_line()
+    {
+        // Found 2026-12-13 at 1,500 cases: the field before the routing number holds up to 15 digits, and a 12-digit misread came out as the check number.
+        var misread = OpenBook.Application.Documents.MicrLine.Parse("⑈002026-02-301042⑈ ⑆021000021⑆ 987654321012⑈");
+        Assert.NotNull(misread);
+        Assert.Equal("021000021", misread.Routing);
+        Assert.Equal("987654321012", misread.Account);
+        Assert.Null(misread.CheckNumber);
+        // A business check's own number is still read from that field.
+        Assert.Equal("1042", OpenBook.Application.Documents.MicrLine.Parse("⑈001042⑈ ⑆021000021⑆ 987654321012⑈")?.CheckNumber);
+    }
 }

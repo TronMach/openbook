@@ -109,21 +109,39 @@ public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, Sig
     }
 
     /// <summary>
+    /// How long "Keep me signed in on this computer" goes on from one typed password, however often it's used: each
+    /// use renews the cookie's own 30 days, so without this a computer used monthly would never ask again.
+    /// </summary>
+    public static readonly TimeSpan KeptLimit = TimeSpan.FromDays(90);
+
+    /// <summary>
     /// OpenBook Desktop's "Keep me signed in on this computer": a browser that ticked it signs in again without the
     /// password while the user is active, on the same security stamp (a password change or "sign out all other
     /// sessions" forgets it) and with two-factor exactly as it was then. Single sign-on only and a role that still has to
     /// set up two-factor go through the sign-in page as usual.
+    /// <para>
+    /// Signing out means it (security review, 2026-12-13): the cookie is refused once any of the user's sessions was
+    /// ended on purpose after the cookie was written, so a copy of it taken earlier stops working at sign-out, and
+    /// <see cref="KeptLimit"/> after the password was last typed. Nothing is stored for it: sessions that merely
+    /// lapsed (the browser was closed, a night went by) have no end time, and a restore ends every session.
+    /// </para>
     /// </summary>
-    public async Task<SignInResult> SignInKeptAsync(Guid userId, string securityStamp, DateTimeOffset? twoFactorSince, CancellationToken ct = default)
+    /// <param name="issuedAt">When the cookie was written (at the password sign-in, and again at each use).</param>
+    /// <param name="since">When the password was typed.</param>
+    public async Task<SignInResult> SignInKeptAsync(Guid userId, string securityStamp, DateTimeOffset? twoFactorSince,
+        DateTimeOffset issuedAt, DateTimeOffset since, CancellationToken ct = default)
     {
+        var now = clock.UtcNow;
         var user = await store.GetUserAsync(userId, ct);
         if (user is not { IsActive: true } || user.SecurityStamp != securityStamp || user.TwoFactorEnabledAt != twoFactorSince
             || user.AccessEnded(Today))
             return new SignInResult(SignInStatus.InvalidCredentials);
+        if (since > issuedAt || now - since >= KeptLimit || await store.LastSessionEndAsync(userId, ct) >= issuedAt)
+            return new SignInResult(SignInStatus.InvalidCredentials);
         var settings = await store.GetSignInSettingsAsync(ct);
         if ((settings is { SsoOnly: true, IsSsoReady: true } && user.Role != UserRole.Admin) || settings?.RequiresTwoFactor(user.Role) == true && !user.HasTwoFactor)
             return new SignInResult(SignInStatus.InvalidCredentials);
-        user.RecordSuccessfulLogin(clock.UtcNow);
+        user.RecordSuccessfulLogin(now);
         await store.SaveChangesAsync(ct);
         return new SignInResult(SignInStatus.Succeeded, await store.AuthenticatedAsync(user, ct));
     }

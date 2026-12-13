@@ -25,6 +25,10 @@
             <ActionLink Class="button secondary" Href="/inventory/builds/new">Build assemblies</ActionLink>
             <ActionLink Class="button secondary" Href="/inventory/landed-costs/new">Landed cost</ActionLink>
         </div>
+        <div class="hub-group"><span class="hub-label">Lists</span>
+            <ActionLink Class="button secondary" Href="/items">Products and services</ActionLink>
+            <ActionLink Class="button secondary" Href="/items/center">Item Center</ActionLink>
+        </div>
         <div class="hub-group"><span class="hub-label">Reports</span>
             <ActionLink Class="button secondary" Href="/reports/inventory-valuation">Valuation</ActionLink>
             <ActionLink Class="button secondary" Href="/reports/inventory-stock">Stock status</ActionLink>
@@ -35,9 +39,7 @@
             <ActionLink Class="button secondary" Href="/inventory/labels">Labels</ActionLink>
             <ActionLink Class="button secondary" Href="/inventory/items/import">Items spreadsheet</ActionLink>
         </div>
-        <div class="hub-group"><span class="hub-label">Set up</span>
-            <ActionLink Class="button secondary" Href="/inventory/warehouses">Warehouses and bins</ActionLink>
-        </div>
+        <SetUp Area="/inventory" />
     </div>
     <p class="muted">
         Inventory products and assemblies are counted and costed first in, first out (or at weighted average, per item): bills add stock

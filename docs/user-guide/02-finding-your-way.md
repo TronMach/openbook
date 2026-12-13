@@ -15,7 +15,9 @@ The menu starts as a bar of areas: select one to go to its main page. If you'd r
 
 ### Area pages
 
-Each area's main page is a hub: **Sales** lists recent invoices, payments and receipts, with the most common jobs (**New invoice**, **Receive payment**) beside the title and everything else in labelled groups under it: **Create** (customer, estimate, sales receipt, credit memo), **Lists** (customers, products and services, sales orders, retainers, recurring invoices…), **Tools** (collections, sales channels, the document inbox, printing) and **Set up** (pricing, sales tax). **Purchases**, **Banking**, **Inventory**, **Accounts**, **Projects** and **Nonprofit** work the same way.
+Each area's main page is a hub: **Sales** lists recent invoices, payments and receipts, with the most common jobs (**New invoice**, **Receive payment**) beside the title and everything else in labelled groups under it: **Create** (customer, estimate, sales receipt, credit memo), **Lists** (customers, products and services, sales orders, retainers, recurring invoices…), **Tools** (collections, sales channels, the document inbox, printing) and **Set up**. **Purchases**, **Banking**, **Inventory**, **Accounts**, **Projects** and **Nonprofit** work the same way.
+
+**Set up** holds the settings that belong to that area, so you needn't go to **Settings** for them: on **Sales**, price levels and rules, sales tax, form designs, email, online card payments, custom fields and more; on **Banking**, bank rules and connections; on **Accounts**, the closing date, classes and locations, opening balances. **Products and services** has the same group above its list. A setting opened from there shows **← Back to Sales** (or whichever page you came from) at the top, and keeps it while you save, so one click returns you to your work. The same settings are still listed under **Settings**, where each says which pages also offer it.
 
 ### Buttons you can't use
 

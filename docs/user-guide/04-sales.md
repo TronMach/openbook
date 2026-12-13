@@ -32,7 +32,7 @@ Customers who buy from you on account often have their own number and wording fo
 
 A customer with unpaid invoices or a recurring invoice still running can't be made inactive; once those are settled or stopped, **Make inactive** removes them from the pickers.
 
-To add many at once, use **Customers → Import CSV** with a CSV file of names, emails, phones and addresses. As with every import, you get a preview first and nothing is added until every row is good. Customers that already exist are skipped.
+To add many at once, use **Customers → Import CSV** with a CSV file or an Excel workbook (.xlsx; its first sheet is read) of names, emails, phones and addresses. As with every import, you get a preview first and nothing is added until every row is good. Customers that already exist are skipped.
 
 ### Sales territories
 
@@ -81,7 +81,7 @@ Every line on an invoice that charges something names a *product or service* (an
 - **Barcode** (optional): scanning it into any item picker chooses the item.
 - **Taxable**: whether sales tax applies.
 
-Items can be imported from CSV too.
+Items can be imported from a CSV file or an Excel workbook (.xlsx) too, and **Inventory → Items spreadsheet** takes either back with your changes.
 
 ### Finding and exporting items
 

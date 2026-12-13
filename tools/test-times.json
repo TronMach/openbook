@@ -69,6 +69,7 @@
   "OpenBook.Integration.Tests.EverydayDepthTests": 1,
   "OpenBook.Integration.Tests.EverydayExtrasTests": 0,
   "OpenBook.Integration.Tests.EverydayFixesTests": 1,
+  "OpenBook.Integration.Tests.ExcelFilesTests": 1,
   "OpenBook.Integration.Tests.ExpenseClaimTests": 0,
   "OpenBook.Integration.Tests.FeedSplitTests": 1,
   "OpenBook.Integration.Tests.Filing1099Tests": 1,

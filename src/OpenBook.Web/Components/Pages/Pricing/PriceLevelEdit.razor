@@ -16,6 +16,10 @@
         {
             <span class="muted">@L["Based on"] <a href="/pricing/levels/@basis.Id">@basis.Name</a>@(basis.IsActive ? "" : " " + L["(inactive)"])</span>
         }
+        @if (BackPath is { } back)
+        {
+            <a class="button secondary" href="@back">@(back == "/items" ? L["Back to Products and services"] : L["Back to the item"])</a>
+        }
         <ActionLink Class="button secondary" Href="/pricing">Back to pricing</ActionLink>
         @if (_level is not null)
         {
@@ -313,6 +317,12 @@
     [SupplyParameterFromQuery]
     public string? Error { get; set; }
 
+    /// <summary>Where the person came from when it was an item or the item list ("Prices by level"), to lead back there.</summary>
+    [SupplyParameterFromQuery]
+    public string? Back { get; set; }
+
+    private string? BackPath => AccessRules.LocalPath(Back) is { } back && (back == "/items" || back.StartsWith("/items/", StringComparison.OrdinalIgnoreCase)) ? back : null;
+
     [SupplyParameterFromQuery]
     public string? Saved { get; set; }
 
@@ -378,7 +388,8 @@
         {
             var details = new PriceLevelDetails(Input.Name, Input.Kind, Input.Percent ?? 0m, Input.Kind == PriceLevelKind.PerItem ? Input.BasedOnId : null);
             var level = Id is { } id ? await Pricing.UpdateLevelAsync(id, details) : await Pricing.CreateLevelAsync(details);
-            Navigation.NavigateTo(level.Kind == PriceLevelKind.PerItem ? $"/pricing/levels/{level.Id}?saved=1" : "/pricing");
+            var back = BackPath is { } path ? $"&back={Uri.EscapeDataString(path)}" : "";
+            Navigation.NavigateTo(level.Kind == PriceLevelKind.PerItem ? $"/pricing/levels/{level.Id}?saved=1{back}" : BackPath ?? "/pricing");
         }
         catch (DomainException ex)
         {

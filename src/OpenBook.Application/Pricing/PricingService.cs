@@ -167,6 +167,47 @@ public sealed class PricingService(IPricingStore store, ISalesStore sales, IComp
         return await SaveLevelAsync(level, before, ct);
     }
 
+    /// <summary>
+    /// One item's line on several per item levels at once (the item page's "Prices by level"): a line given is put on
+    /// its level, keeping the field values the level already gives the item; null takes the item off the level, so it
+    /// goes back to the price before it. Levels whose line is as given aren't saved again.
+    /// </summary>
+    /// <returns>How many levels changed.</returns>
+    public async Task<int> SetItemLevelLinesAsync(Guid itemId, IReadOnlyDictionary<Guid, (PriceLevelLineKind Kind, decimal Value)?> lines, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        if (!(await sales.GetItemsAsync([itemId], ct)).ContainsKey(itemId))
+            throw new EntityNotFoundException("item", itemId);
+        var changed = 0;
+        foreach (var (levelId, line) in lines)
+        {
+            var level = await RequiredLevelAsync(levelId, ct);
+            if (level.Kind != PriceLevelKind.PerItem)
+                throw new DomainException("pricing.level_not_per_item", $"'{level.Name}' changes every item by a percent; it has no price for one item.");
+            var now = level.LineFor(itemId);
+            if (line is { } given)
+            {
+                if (now is not null && now.Kind == given.Kind && now.Value == given.Value)
+                    continue;
+                await PutLevelLinesAsync(levelId, [new PriceLevelLine(itemId, given.Kind, given.Value)], ct);
+            }
+            else
+            {
+                // A line that only gives field values stays: it never had a price to clear.
+                if (now is null || now.Kind == PriceLevelLineKind.Unchanged)
+                    continue;
+                if (now.Fields.Count > 0)
+                    await PutLevelLinesAsync(levelId, [new PriceLevelLine(itemId, PriceLevelLineKind.Unchanged, 0m)], ct);
+                else
+                    await RemoveLevelItemsAsync(levelId, [itemId], ct);
+            }
+
+            changed++;
+        }
+
+        return changed;
+    }
+
     private async Task<PriceLevel> ChangeLinesAsync(Guid id, IReadOnlyCollection<PriceLevelLine> lines, Action<PriceLevel, IReadOnlyCollection<PriceLevelLine>> change, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(lines);

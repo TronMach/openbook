@@ -2,7 +2,36 @@
 @layout MainLayout
 @attribute [AllowAnonymous]
 
-<PageTitle>@L["Page not found"]</PageTitle>
+@if (_outOfDate is null)
+{
+    <PageTitle>@L["Page not found"]</PageTitle>
 
-<h1>@L["Page not found"]</h1>
-<p>@L["Sorry, there is no page at this address."] <a href="/">@L["Go to Home"]</a></p>
+    <h1>@L["Page not found"]</h1>
+    <p>@L["Sorry, there is no page at this address."] <a href="/">@L["Go to Home"]</a></p>
+}
+else
+{
+    @* A form whose token was refused (OutOfDateFormMiddleware): the same status page, with what to do about it. *@
+    <PageTitle>@L["This page is out of date"]</PageTitle>
+
+    <h1>@L["This page is out of date"]</h1>
+    <p>@L["Nothing was saved. The page had been open since before you last signed in or out, or since OpenBook was restarted. Open it again and try once more; anything you typed needs typing again."]</p>
+    @if (_outOfDate.Length > 0)
+    {
+        <p><a class="button" href="@_outOfDate">@L["Open the page again"]</a></p>
+    }
+    else
+    {
+        <p><a class="button" href="/">@L["Go to Home"]</a></p>
+    }
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? _outOfDate;
+
+    protected override void OnInitialized() =>
+        _outOfDate = HttpContext?.Items[OpenBook.Web.Diagnostics.OutOfDateFormMiddleware.Key] as string;
+}

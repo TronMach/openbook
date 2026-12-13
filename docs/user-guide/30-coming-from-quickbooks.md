@@ -40,7 +40,7 @@ The paths below are for the full view, with the simple view's menu item where it
 | Statements | **Statement** on the customer's page; **Sales → Print** for many at once | [Collections](10-collections.md), [Printed forms](27-printed-forms.md) |
 | Finance charges | Late fees, under **Sales → Collections** | Set up by an accountant. [Collections](10-collections.md) |
 | Writing off a bad debt | **Write off** on the invoice, or **Sales → Collections → Write off bad debt** | [Collections](10-collections.md) |
-| Price levels | **Sales → Pricing** | Price levels, quantity breaks, price rules and rounding. [Pricing](13-pricing.md) |
+| Price levels | **Sales → Products and services → Price levels and rules**; one item's price on each level is on the item's page, under **Prices by level** | Price levels, quantity breaks, price rules and rounding. [Pricing](13-pricing.md) |
 | Online invoice payments | **Settings → Online card payments** (Stripe) | [Getting paid online](11-online-payments.md) |
 | Sales tax | **Sales → Sales tax**; **Pay** on an agency's row when you file | [Sales tax](12-sales-tax.md) |
 

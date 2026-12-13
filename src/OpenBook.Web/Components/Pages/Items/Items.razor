@@ -15,6 +15,10 @@
         <ActionLink Class="button secondary" Href="/inventory/items.csv" Title="@L["Every product and service as a spreadsheet (CSV), which Inventory → Items spreadsheet takes back"]" download="items.csv">@L["Export"]</ActionLink>
         <ActionLink Class="button" Href="/items/new">New item</ActionLink>
     </div>
+    <ItemTabs Current="items" />
+    <div class="hub-actions">
+        <SetUp Area="/items" />
+    </div>
 
     @if (Changed is { } changed)
     {
