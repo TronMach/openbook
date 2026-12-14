@@ -26,6 +26,8 @@ internal sealed class EfDraftStore(OpenBookDbContext db) : IDraftStore
 
     public void Add(DocumentDraft draft) => db.DocumentDrafts.Add(draft);
 
+    public void Remove(DocumentDraft draft) => db.DocumentDrafts.Remove(draft);
+
     public void Add(AuditRecord record) => db.AuditRecords.Add(record);
 
     public Task SaveChangesAsync(CancellationToken ct) => db.SaveChangesAsync(ct);

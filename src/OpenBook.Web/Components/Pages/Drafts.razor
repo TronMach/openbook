@@ -51,8 +51,21 @@
 
     @if (_discarded.Count > 0)
     {
-        <h2>@L["Recently discarded"]</h2>
-        <p class="muted">@L["Discarded drafts can be brought back for 7 days."]</p>
+        <div class="toolbar">
+            <h2>@L["Recently discarded"]</h2>
+            @if (_seesAll)
+            {
+                <PostForm Action="/drafts/clear-discarded" class="inline">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="everyone" value="@(_everyone ? "true" : "false")" />
+                    <input type="hidden" name="back" value="@_back" />
+                    <button type="submit" class="secondary small" data-confirm="@(_everyone ? L["Clear everyone's discarded drafts? They can't be brought back."] : L["Clear your discarded drafts? They can't be brought back."])">@L["Clear recently discarded"]</button>
+                </PostForm>
+            }
+        </div>
+        <p class="muted">@(_discardedCount > MaxDiscardedShown
+            ? L["Discarded drafts can be brought back for 7 days. The {0} most recent of {1} are shown.", MaxDiscardedShown, _discardedCount]
+            : L["Discarded drafts can be brought back for 7 days."])</p>
         <div class="table-wrap">
             <table class="data">
                 <thead><tr><th>@L["Document"]</th><th>@L["For"]</th>@if (_everyone) { <th>@L["Started by"]</th> }<th>@L["Discarded"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
@@ -86,7 +99,11 @@
 
 @code {
     private IReadOnlyList<DocumentDraft> _drafts = [];
+    // Only the most recent are listed, so the page stays short (2026-12-14); admins can clear the rest.
+    private const int MaxDiscardedShown = 10;
+
     private IReadOnlyList<DocumentDraft> _discarded = [];
+    private int _discardedCount;
     private Dictionary<Guid, string> _names = [];
     private IReadOnlyList<string> _owners = [];
     private IReadOnlyList<string> _users = [];
@@ -115,7 +132,9 @@
         var drafts = await DraftService.ListAsync(_everyone);
         _owners = [.. drafts.Select(d => d.Owner).Distinct(StringComparer.Ordinal).Order(StringComparer.CurrentCultureIgnoreCase)];
         _drafts = [.. drafts.Where(d => Who is null || d.Owner == Who)];
-        _discarded = await DraftService.ListDiscardedAsync(_everyone);
+        var discarded = await DraftService.ListDiscardedAsync(_everyone);
+        _discardedCount = discarded.Count;
+        _discarded = [.. discarded.Take(MaxDiscardedShown)];
         if (_everyone && user.CanPost("/drafts/give"))
             _users = [.. (await Users.ListAsync()).Where(u => u.IsActive).Select(u => u.Username).Order(StringComparer.CurrentCultureIgnoreCase)];
 

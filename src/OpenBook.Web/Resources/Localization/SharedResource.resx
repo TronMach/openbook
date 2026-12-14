@@ -290,6 +290,9 @@
   <data name="A new owner or class applies to what's entered from now on." xml:space="preserve">
     <value>A new owner or class applies to what's entered from now on.</value>
   </data>
+  <data name="A newer OpenBook saved that top bar. Update OpenBook, then import it." xml:space="preserve">
+    <value>A newer OpenBook saved that top bar. Update OpenBook, then import it.</value>
+  </data>
   <data name="A note with your gift" xml:space="preserve">
     <value>A note with your gift</value>
   </data>
@@ -1484,6 +1487,9 @@
   <data name="Choose the territories each person covers on Projects → People. A salesperson limited to their own customers reaches every customer here once their OpenBook user is linked to a person covering it." xml:space="preserve">
     <value>Choose the territories each person covers on Projects → People. A salesperson limited to their own customers reaches every customer here once their OpenBook user is linked to a person covering it.</value>
   </data>
+  <data name="Choose the top bar file to import." xml:space="preserve">
+    <value>Choose the top bar file to import.</value>
+  </data>
   <data name="Choose up to {0} files at once. A PDF from a scanner's feeder is read a page at a time, a page holding several checks gives a check for each, and a page with a check's back is attached to the check before it." xml:space="preserve">
     <value>Choose up to {0} files at once. A PDF from a scanner's feeder is read a page at a time, a page holding several checks gives a check for each, and a page with a check's back is attached to the check before it.</value>
   </data>
@@ -1547,8 +1553,17 @@
   <data name="Clear both boxes of a row to remove it." xml:space="preserve">
     <value>Clear both boxes of a row to remove it.</value>
   </data>
+  <data name="Clear everyone's discarded drafts? They can't be brought back." xml:space="preserve">
+    <value>Clear everyone's discarded drafts? They can't be brought back.</value>
+  </data>
+  <data name="Clear recently discarded" xml:space="preserve">
+    <value>Clear recently discarded</value>
+  </data>
   <data name="Clear the search" xml:space="preserve">
     <value>Clear the search</value>
+  </data>
+  <data name="Clear your discarded drafts? They can't be brought back." xml:space="preserve">
+    <value>Clear your discarded drafts? They can't be brought back.</value>
   </data>
   <data name="Client" xml:space="preserve">
     <value>Client</value>
@@ -1973,6 +1988,9 @@
   <data name="Discarded drafts can be brought back for 7 days." xml:space="preserve">
     <value>Discarded drafts can be brought back for 7 days.</value>
   </data>
+  <data name="Discarded drafts can be brought back for 7 days. The {0} most recent of {1} are shown." xml:space="preserve">
+    <value>Discarded drafts can be brought back for 7 days. The {0} most recent of {1} are shown.</value>
+  </data>
   <data name="Disconnect" xml:space="preserve">
     <value>Disconnect</value>
   </data>
@@ -2368,6 +2386,12 @@
   </data>
   <data name="Export CSV" xml:space="preserve">
     <value>Export CSV</value>
+  </data>
+  <data name="Export saves your bar to a file. Import that file in another copy of OpenBook, or in another company, to get the same bar without setting it up again." xml:space="preserve">
+    <value>Export saves your bar to a file. Import that file in another copy of OpenBook, or in another company, to get the same bar without setting it up again.</value>
+  </data>
+  <data name="Export to a file" xml:space="preserve">
+    <value>Export to a file</value>
   </data>
   <data name="Extra boxes for products, customers, vendors and documents (like a pack size or sales rep), which can print on invoices and orders." xml:space="preserve">
     <value>Extra boxes for products, customers, vendors and documents (like a pack size or sales rep), which can print on invoices and orders.</value>
@@ -2968,6 +2992,9 @@
   </data>
   <data name="Import unpaid invoices and bills" xml:space="preserve">
     <value>Import unpaid invoices and bills</value>
+  </data>
+  <data name="Importing replaces the pages on your bar with the ones in the file." xml:space="preserve">
+    <value>Importing replaces the pages on your bar with the ones in the file.</value>
   </data>
   <data name="In a box where you type to find a name." xml:space="preserve">
     <value>In a box where you type to find a name.</value>
@@ -3961,6 +3988,9 @@
   </data>
   <data name="None installed" xml:space="preserve">
     <value>None installed</value>
+  </data>
+  <data name="None of the pages in that file can go on your top bar here, so your bar wasn't changed." xml:space="preserve">
+    <value>None of the pages in that file can go on your top bar here, so your bar wasn't changed.</value>
   </data>
   <data name="None open" xml:space="preserve">
     <value>None open</value>
@@ -5456,6 +5486,9 @@
   <data name="Repeat every" xml:space="preserve">
     <value>Repeat every</value>
   </data>
+  <data name="Replace your top bar with the one in the file?" xml:space="preserve">
+    <value>Replace your top bar with the one in the file?</value>
+  </data>
   <data name="Replaces every recovery code; the old ones stop working." xml:space="preserve">
     <value>Replaces every recovery code; the old ones stop working.</value>
   </data>
@@ -6494,6 +6527,9 @@
   <data name="That device already has a passkey for you." xml:space="preserve">
     <value>That device already has a passkey for you.</value>
   </data>
+  <data name="That file isn't a top bar saved by OpenBook. Choose the file that Export to a file made." xml:space="preserve">
+    <value>That file isn't a top bar saved by OpenBook. Choose the file that Export to a file made.</value>
+  </data>
   <data name="That invoice doesn't exist or is voided." xml:space="preserve">
     <value>That invoice doesn't exist or is voided.</value>
   </data>
@@ -7142,6 +7178,9 @@
   <data name="Too many tries. Wait a while, then try again." xml:space="preserve">
     <value>Too many tries. Wait a while, then try again.</value>
   </data>
+  <data name="Top bar file" xml:space="preserve">
+    <value>Top bar file</value>
+  </data>
   <data name="Total" xml:space="preserve">
     <value>Total</value>
   </data>
@@ -7366,6 +7405,9 @@
   </data>
   <data name="Use account numbers" xml:space="preserve">
     <value>Use account numbers</value>
+  </data>
+  <data name="Use this bar somewhere else" xml:space="preserve">
+    <value>Use this bar somewhere else</value>
   </data>
   <data name="Use {0} in customers' links" xml:space="preserve">
     <value>Use {0} in customers' links</value>
@@ -7964,6 +8006,9 @@
   <data name="Your top bar is full. Remove a page to make room for another." xml:space="preserve">
     <value>Your top bar is full. Remove a page to make room for another.</value>
   </data>
+  <data name="Your top bar now has the {0} pages from the file." xml:space="preserve">
+    <value>Your top bar now has the {0} pages from the file.</value>
+  </data>
   <data name="Your two-factor sign-in" xml:space="preserve">
     <value>Your two-factor sign-in</value>
   </data>
@@ -8122,6 +8167,9 @@
   </data>
   <data name="{0} overdue · {1} on open invoices" xml:space="preserve">
     <value>{0} overdue · {1} on open invoices</value>
+  </data>
+  <data name="{0} pages in the file were left off: you can't open them here, this OpenBook doesn't have them, or the bar was full." xml:space="preserve">
+    <value>{0} pages in the file were left off: you can't open them here, this OpenBook doesn't have them, or the bar was full.</value>
   </data>
   <data name="{0} people can sign in" xml:space="preserve">
     <value>{0} people can sign in</value>
