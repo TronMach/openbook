@@ -29,12 +29,15 @@ Keep the computer on and awake while people work: in Windows **Settings → Syst
 | Company file, backups, keys, logs, add-ins, settings | `C:\ProgramData\OpenBook` |
 | Service | `OpenBook` ("OpenBook Server"), starts with Windows, runs as `NT SERVICE\OpenBook` |
 | Firewall rule | "OpenBook Server": incoming TCP on its port, private and domain networks |
+| Start menu | **OpenBook Server** (its address) and **OpenBook Server - Reach from outside** (below) |
 
 Only administrators, Windows itself and the service can open `C:\ProgramData\OpenBook`. If that folder was there before and an administrator didn't make it, the installer refuses to use it.
 
-The port is 5190, or the next free one when something else already uses it on a first install.
+The port is 5190, or the next free one when something else already uses it on a first install. A new install's `settings.json` also has a public port for customers' pages (8081, or the next free one) and `127.0.0.1` as the one proxy OpenBook believes. Neither opens anything: the firewall rule lets other computers reach the ordinary port only. They're there so a tunnel on this computer (below) works without editing the file.
 
-Unattended: `OpenBook-Setup-<version>.exe /VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS`, with `/PORT=5200` for another port and `/BRINGDESKTOP=1` to bring in the person's Desktop company (both on a first install only). Without `/ALLUSERS` it installs OpenBook Desktop. Exit code 20 means the program is in place but the server couldn't be set up as asked (`/LOG=<file>` says why). The setup code is then in `C:\ProgramData\OpenBook\setup-code.txt`, until the company is set up.
+The installer asks **Will anyone use OpenBook away from this office?** Either "Yes" answer offers to start **OpenBook Server - Reach from outside** on its last page; the answer changes nothing else.
+
+Unattended: `OpenBook-Setup-<version>.exe /VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS`, with `/PORT=5200` for another port and `/BRINGDESKTOP=1` to bring in the person's Desktop company (both on a first install only). `/OUTSIDE=staff` or `/OUTSIDE=customers` only answers the question above: the helper needs a person, so a silent install never starts it. Without `/ALLUSERS` it installs OpenBook Desktop. Exit code 20 means the program is in place but the server couldn't be set up as asked (`/LOG=<file>` says why). The setup code is then in `C:\ProgramData\OpenBook\setup-code.txt`, until the company is set up.
 
 ## How many people
 
@@ -95,7 +98,22 @@ These need HTTPS, or work only in a browser on the server itself at `localhost`:
 
   Put the certificate in the folder, so only the service can read it, and restart the service. Change the Start menu shortcut's address by hand.
 
-**People working away from the office.** Don't forward the port from the router. Give them a VPN to the office (Tailscale, WireGuard or your router's own), and consider letting only approved devices sign in from outside: **Settings → Sign-in and two-factor → Trusted devices**, with the office's network (such as `192.168.1.0/24`) as a trusted network. In the office anyone signs in as before; from elsewhere only a passkey an administrator has approved gets in. Passkeys need HTTPS, and work only at the address they were made at, so use one name for the server everywhere. More in the server guide's [Reaching OpenBook from the internet](server.md#reaching-openbook-from-the-internet) and, step by step, the [remote access guide](remote-access.md). For customers' links and payment webhooks from outside, add `"OpenBook": { "PublicPort": 8081 }` to `settings.json` and point a tunnel or HTTPS proxy at that port only: it answers customers' pages and nothing else. If nobody can sign in any more, `reset-password --allow-any-device` (under Commands) lets any device in again.
+## Reaching it from outside the office
+
+**OpenBook Server - Reach from outside** (Start menu, as an administrator) does it step by step, with Tailscale, for someone who has never set up a network. Each step says what it's for, checks what it can, and says what's wrong:
+
+1. **What this does**, and whether customers open links or pay online too (tick it or not).
+2. **A Tailscale account**: free for a small office. Use a work address, not a person's own, and read what Tailscale can and can't see.
+3. **Tailscale on this computer**: install it from Tailscale's page and sign in; the helper checks.
+4. **Name and HTTPS**: the computer's and the tailnet's names go into public certificate logs once HTTPS is on, so the helper shows them and how to change them first; then turn on HTTPS on Tailscale's DNS page.
+5. **Connect OpenBook**: adds the public port and the trusted proxy to `settings.json` if they're missing (keeping the old file as `settings.json.bak`, and restarting OpenBook once), turns on Tailscale's **Run unattended** so it works while nobody is signed in to Windows, and runs `tailscale serve --bg --https=443 http://127.0.0.1:<port>` for your own people. With customers ticked, `tailscale funnel --bg --https=8443 http://127.0.0.1:<public port>` publishes the customers' door only. When Tailscale wants something allowed first (HTTPS, or Funnel), its page opens.
+6. **What's next**: the two addresses, and **Open OpenBook at the new address**, which goes to **Settings → System → Reach from outside** to finish there: customers' links, passkeys and approved devices, and the check.
+
+It never replaces something else already published at those Tailscale ports: it says what's there and stops. Run it again to check, to add or take away customers, or to stop reaching OpenBook from outside (on its first page). It runs these commands, which an administrator can also run by hand from `C:\Program Files\OpenBook Server`: `OpenBook.Web.exe outside-status`, `outside-connect [--customers]` and `outside-disconnect`.
+
+The helper only knows Tailscale. For WireGuard, a router's VPN, a Cloudflare Tunnel or your own proxy, follow the [remote access guide](remote-access.md).
+
+**By hand, or without Tailscale.** Don't forward the port from the router. Give them a VPN to the office (Tailscale, WireGuard or your router's own), and consider letting only approved devices sign in from outside: **Settings → Sign-in and two-factor → Trusted devices**, with the office's network (such as `192.168.1.0/24`) as a trusted network. In the office anyone signs in as before; from elsewhere only a passkey an administrator has approved gets in. Passkeys need HTTPS, and work only at the address they were made at, so use one name for the server everywhere. More in the server guide's [Reaching OpenBook from the internet](server.md#reaching-openbook-from-the-internet) and, step by step, the [remote access guide](remote-access.md). For customers' links and payment webhooks from outside, point a tunnel or HTTPS proxy at the public port only (`"OpenBook": { "PublicPort": 8081 }` in `settings.json`; a new install has it): it answers customers' pages and nothing else. If nobody can sign in any more, `reset-password --allow-any-device` (under Commands) lets any device in again.
 
 ## Settings
 
@@ -116,6 +134,7 @@ From a command prompt opened with **Run as administrator**, in `C:\Program Files
 - `OpenBook.Web.exe bring-desktop-company [--from <file>] [--keys <folder>]`\*: brings a company from OpenBook Desktop into a server that has none yet. The defaults are the person's own `Documents\OpenBook\openbook.db` and `%LOCALAPPDATA%\OpenBook\keys`; give both for another person's, or for copies from another computer. An encrypted file's key goes in `settings.json` first (`"OpenBook": { "EncryptionKey": "…" }`).
 - `OpenBook.Web.exe move-to-postgres …`\*: moves the company to a PostgreSQL server ([Moving a desktop company in](server.md#moving-a-desktop-company-in); the keys are in `C:\ProgramData\OpenBook\keys`).
 - `OpenBook.Web.exe encrypt-database`\*, `decrypt-database`\*, `rekey-database`\*, `rekey-secrets`\*: as in [the server guide](server.md), with the key in `settings.json`.
+- `OpenBook.Web.exe outside-status`, `outside-connect [--customers]`, `outside-disconnect`: what **OpenBook Server - Reach from outside** runs (above). Each answers in one line of JSON.
 - `OpenBook.Web.exe install-service`: puts the service, the folder's permissions and the firewall rule right, and starts it. `stop-service` and `remove-service` are what the installer uses; `remove-service` leaves the books.
 
 ## Moving to another computer

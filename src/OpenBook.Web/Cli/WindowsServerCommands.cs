@@ -167,18 +167,26 @@ public static class WindowsServerCommands
             who, rights, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
     }
 
-    /// <summary>The settings file is written once, with the port; after that it's whoever runs the server's to change.</summary>
+    /// <summary>
+    /// The settings file is written once, with the port; after that it's whoever runs the server's to change. A new one also
+    /// has the public port and this computer as the one proxy believed (L23, 2026-12-13), ready for a tunnel on this computer
+    /// (<see cref="Hosting.Outside.OutsideSetup"/>): the firewall rule lets in the ordinary port only, so nothing more is reachable.
+    /// </summary>
     internal static IConfiguration WriteSettings(Installation installation, string? port)
     {
         var file = installation.SettingsFile!;
         if (!File.Exists(file))
         {
+            var ordinary = port ?? FreePort().ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var publicPort = Hosting.Outside.OutsideSetup.FreePublicPort(int.Parse(ordinary, System.Globalization.CultureInfo.InvariantCulture));
             File.WriteAllText(file, $$"""
                 {
                   "OpenBook": {
                     "WindowsServer": {
-                      "Port": {{port ?? FreePort().ToString(System.Globalization.CultureInfo.InvariantCulture)}}
-                    }
+                      "Port": {{ordinary}}
+                    },
+                    "PublicPort": {{publicPort}},
+                    "TrustedProxies": "{{Hosting.Outside.OutsideSetup.Loopback}}"
                   }
                 }
 
@@ -204,7 +212,7 @@ public static class WindowsServerCommands
 
     /// <summary>Starts the service, waits until it serves pages, and gives the address to open: the setup page, with its code, while there's no company.</summary>
     [SupportedOSPlatform("windows")]
-    private static async Task<string> StartAsync(Installation installation)
+    internal static async Task<string> StartAsync(Installation installation)
     {
         File.Delete(installation.RunningFile!);
         using var service = Service() ?? throw new InvalidOperationException("The OpenBook service isn't installed.");
@@ -233,7 +241,7 @@ public static class WindowsServerCommands
     }
 
     [SupportedOSPlatform("windows")]
-    private static void StopService()
+    internal static void StopService()
     {
         using (var service = Service())
         {

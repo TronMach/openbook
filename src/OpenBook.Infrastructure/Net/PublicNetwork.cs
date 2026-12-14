@@ -28,15 +28,44 @@ public static class PublicNetwork
         // No proxy: what's checked below must be what's connected to, and through a proxy it would be the proxy.
         var handler = new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5), UseProxy = false };
         if (!policy.AllowPrivateNetworks)
-            handler.ConnectCallback = ConnectPublicAsync;
+            handler.ConnectCallback = (context, ct) => ConnectPublicAsync(context, tailnet: false, ct);
         return handler;
     }
 
-    private static async ValueTask<Stream> ConnectPublicAsync(SocketsHttpConnectionContext context, CancellationToken ct)
+    /// <summary>
+    /// As <see cref="Handler"/>, and a Tailscale name (<c>….ts.net</c>) may also reach Tailscale's own addresses
+    /// (<see cref="IsTailnet"/>): on a computer that's on the tailnet, such a name resolves to them rather than to
+    /// Funnel's public relays. Only for OpenBook's own connection check (L23), whose address an admin sets.
+    /// </summary>
+    public static SocketsHttpHandler TailnetHandler(OutboundPolicy policy)
+    {
+        var handler = Handler(policy);
+        if (!policy.AllowPrivateNetworks)
+            handler.ConnectCallback = (context, ct) => ConnectPublicAsync(context, tailnet: true, ct);
+        return handler;
+    }
+
+    /// <summary>Whether a host name is Tailscale's (<c>openbook.tail1234.ts.net</c>).</summary>
+    public static bool IsTailnetName(string host) =>
+        host is not null && host.TrimEnd('.').EndsWith(".ts.net", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Tailscale's addresses: 100.64.0.0/10 and fd7a:115c:a1e0::/48.</summary>
+    public static bool IsTailnet(IPAddress address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        if (address.IsIPv4MappedToIPv6)
+            address = address.MapToIPv4();
+        var b = address.GetAddressBytes();
+        return address.AddressFamily == AddressFamily.InterNetwork
+            ? b[0] == 100 && b[1] >= 64 && b[1] <= 127
+            : address.AddressFamily == AddressFamily.InterNetworkV6 && b[0] == 0xfd && b[1] == 0x7a && b[2] == 0x11 && b[3] == 0x5c && b[4] == 0xa1 && b[5] == 0xe0;
+    }
+
+    private static async ValueTask<Stream> ConnectPublicAsync(SocketsHttpConnectionContext context, bool tailnet, CancellationToken ct)
     {
         var host = context.DnsEndPoint.Host;
         var addresses = IPAddress.TryParse(host, out var literal) ? [literal] : await Dns.GetHostAddressesAsync(host, ct);
-        var allowed = addresses.Where(IsPublic).ToList();
+        var allowed = addresses.Where(a => IsPublic(a) || (tailnet && literal is null && IsTailnetName(host) && IsTailnet(a))).ToList();
         if (allowed.Count == 0 || allowed.Count != addresses.Length)
             throw new PrivateNetworkException(host);
 

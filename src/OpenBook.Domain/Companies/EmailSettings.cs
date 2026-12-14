@@ -101,6 +101,9 @@ public sealed class EmailSettings
         LinkAddress = WebAddress(linkAddress);
     }
 
+    /// <summary>Only the address customers open OpenBook at (Settings → System → Reach from outside, L23).</summary>
+    public void SetLinkAddress(string? linkAddress) => LinkAddress = WebAddress(linkAddress);
+
     /// <summary>An absolute https (or http) address without a trailing slash, or null when blank.</summary>
     public static string? WebAddress(string? value)
     {
