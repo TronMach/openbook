@@ -286,6 +286,8 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
                     Status("/settings/plugins", () => Task.FromResult<string?>(Count(Get<PluginRegistry>().Plugins.Count, L["None installed"], L["1 add-in"], L["{0} add-ins"]))),
                     Keywords: "plugins extensions"),
                 new("/settings/system", L["System"], L["Version, database, background jobs and recent errors."], Keywords: "version logs errors jobs"),
+                new("/settings/system/outside", L["Reach from outside"], L["Let your own people work from home, and customers open their links, step by step."],
+                    Keywords: "remote access home internet tailscale vpn funnel outside away"),
             ]),
         };
 

@@ -185,14 +185,32 @@
   <data name="1 webhook" xml:space="preserve">
     <value>1 webhook</value>
   </data>
+  <data name="1. On the server computer" xml:space="preserve">
+    <value>1. On the server computer</value>
+  </data>
   <data name="10 raises every price by 10%; -5 lowers it by 5%. New prices are rounded to the cent." xml:space="preserve">
     <value>10 raises every price by 10%; -5 lowers it by 5%. New prices are rounded to the cent.</value>
   </data>
   <data name="1099" xml:space="preserve">
     <value>1099</value>
   </data>
+  <data name="2. Use the new address" xml:space="preserve">
+    <value>2. Use the new address</value>
+  </data>
+  <data name="3. Customers' links" xml:space="preserve">
+    <value>3. Customers' links</value>
+  </data>
   <data name="3–64 characters: letters, digits, '.', '_', '-' or '@'." xml:space="preserve">
     <value>3–64 characters: letters, digits, '.', '_', '-' or '@'.</value>
+  </data>
+  <data name="4. Passkeys and approved devices" xml:space="preserve">
+    <value>4. Passkeys and approved devices</value>
+  </data>
+  <data name="5. Check" xml:space="preserve">
+    <value>5. Check</value>
+  </data>
+  <data name="6. Each person who works away from the office" xml:space="preserve">
+    <value>6. Each person who works away from the office</value>
   </data>
   <data name="90% or more used" xml:space="preserve">
     <value>90% or more used</value>
@@ -439,6 +457,9 @@
   </data>
   <data name="Add a passkey" xml:space="preserve">
     <value>Add a passkey</value>
+  </data>
+  <data name="Add a passkey for yourself, at the Tailscale address (step 2): your device's fingerprint, face or PIN signs you in instead of a password." xml:space="preserve">
+    <value>Add a passkey for yourself, at the Tailscale address (step 2): your device's fingerprint, face or PIN signs you in instead of a password.</value>
   </data>
   <data name="Add a product or service" xml:space="preserve">
     <value>Add a product or service</value>
@@ -784,6 +805,9 @@
   </data>
   <data name="as accounts of type Bank or Credit card" xml:space="preserve">
     <value>as accounts of type Bank or Credit card</value>
+  </data>
+  <data name="As each person adds a passkey, OpenBook tells the administrators; approve their devices on the same page." xml:space="preserve">
+    <value>As each person adds a passkey, OpenBook tells the administrators; approve their devices on the same page.</value>
   </data>
   <data name="As of" xml:space="preserve">
     <value>As of</value>
@@ -1391,8 +1415,8 @@
   <data name="Checked against the statement by {0} on {1}." xml:space="preserve">
     <value>Checked against the statement by {0} on {1}.</value>
   </data>
-  <data name="Checked {0}, in {1} ms." xml:space="preserve">
-    <value>Checked {0}, in {1} ms.</value>
+  <data name="Checked {0},in {1} ms." xml:space="preserve">
+    <value>Checked {0},in {1} ms.</value>
   </data>
   <data name="Checked. Changing a line asks for it to be checked again." xml:space="preserve">
     <value>Checked. Changing a line asks for it to be checked again.</value>
@@ -1819,6 +1843,18 @@
   </data>
   <data name="Customers pay" xml:space="preserve">
     <value>Customers pay</value>
+  </data>
+  <data name="Customers' links" xml:space="preserve">
+    <value>Customers' links</value>
+  </data>
+  <data name="Customers' links now use {0}." xml:space="preserve">
+    <value>Customers' links now use {0}.</value>
+  </data>
+  <data name="Customers' links use the address the server publishes. Good." xml:space="preserve">
+    <value>Customers' links use the address the server publishes. Good.</value>
+  </data>
+  <data name="Customers' pages aren't published from the server, so customers get their documents as PDF attachments. To let them open links and pay online, run OpenBook Server - Reach from outside again and tick customers." xml:space="preserve">
+    <value>Customers' pages aren't published from the server, so customers get their documents as PDF attachments. To let them open links and pay online, run OpenBook Server - Reach from outside again and tick customers.</value>
   </data>
   <data name="Customize the top bar" xml:space="preserve">
     <value>Customize the top bar</value>
@@ -2987,6 +3023,9 @@
   <data name="Invitation not found" xml:space="preserve">
     <value>Invitation not found</value>
   </data>
+  <data name="Invite them to your tailnet: on Tailscale's Users page, choose Invite users." xml:space="preserve">
+    <value>Invite them to your tailnet: on Tailscale's Users page, choose Invite users.</value>
+  </data>
   <data name="Invoice" xml:space="preserve">
     <value>Invoice</value>
   </data>
@@ -3034,6 +3073,9 @@
   </data>
   <data name="It didn't go through" xml:space="preserve">
     <value>It didn't go through</value>
+  </data>
+  <data name="It explains each step in plain words: a free Tailscale account, Tailscale on that computer, its name and HTTPS, then connecting OpenBook. It takes about 15 minutes, and nothing is changed until you press Connect. Then come back to this page." xml:space="preserve">
+    <value>It explains each step in plain words: a free Tailscale account, Tailscale on that computer, its name and HTTPS, then connecting OpenBook. It takes about 15 minutes, and nothing is changed until you press Connect. Then come back to this page.</value>
   </data>
   <data name="It isn't HTTPS: browsers will call it not secure, and online payments and passkeys need HTTPS. Let the tunnel or proxy in front give it a certificate." xml:space="preserve">
     <value>It isn't HTTPS: browsers will call it not secure, and online payments and passkeys need HTTPS. Let the tunnel or proxy in front give it a certificate.</value>
@@ -3145,6 +3187,9 @@
   </data>
   <data name="Keep price" xml:space="preserve">
     <value>Keep price</value>
+  </data>
+  <data name="Keep the server computer on, awake and connected to Tailscale while people work. Someone who leaves: remove them from your tailnet on Tailscale's Users page, and deactivate them under Settings → Users." xml:space="preserve">
+    <value>Keep the server computer on, awake and connected to Tailscale while people work. Someone who leaves: remove them from your tailnet on Tailscale's Users page, and deactivate them under Settings → Users.</value>
   </data>
   <data name="Keep {link}: it opens the document. &quot;Reply STOP to opt out.&quot; goes under every text." xml:space="preserve">
     <value>Keep {link}: it opens the document. "Reply STOP to opt out." goes under every text.</value>
@@ -3268,6 +3313,9 @@
   </data>
   <data name="Let people sign in with their Microsoft (Entra ID), Google or other OpenID Connect account. Only people who already have a user here (with the same email) or a waiting invitation get in; the provider's own two-factor check replaces OpenBook's." xml:space="preserve">
     <value>Let people sign in with their Microsoft (Entra ID), Google or other OpenID Connect account. Only people who already have a user here (with the same email) or a waiting invitation get in; the provider's own two-factor check replaces OpenBook's.</value>
+  </data>
+  <data name="Let your own people work from home, and customers open their links, step by step." xml:space="preserve">
+    <value>Let your own people work from home, and customers open their links, step by step.</value>
   </data>
   <data name="Level" xml:space="preserve">
     <value>Level</value>
@@ -3974,6 +4022,9 @@
   <data name="Not needed" xml:space="preserve">
     <value>Not needed</value>
   </data>
+  <data name="not published: only your own people reach OpenBook from outside" xml:space="preserve">
+    <value>not published: only your own people reach OpenBook from outside</value>
+  </data>
   <data name="Not read. Type it from the bottom of the check if you like; it isn't kept, only its last four digits." xml:space="preserve">
     <value>Not read. Type it from the bottom of the check if you like; it isn't kept, only its last four digits.</value>
   </data>
@@ -3998,8 +4049,14 @@
   <data name="Not set up yet, but required: {0}." xml:space="preserve">
     <value>Not set up yet, but required: {0}.</value>
   </data>
+  <data name="Not set up yet. On the computer OpenBook Server runs on, sign in to Windows as an administrator, open the Start menu and choose OpenBook Server - Reach from outside." xml:space="preserve">
+    <value>Not set up yet. On the computer OpenBook Server runs on, sign in to Windows as an administrator, open the Start menu and choose OpenBook Server - Reach from outside.</value>
+  </data>
   <data name="Not set up: no sales tax is charged" xml:space="preserve">
     <value>Not set up: no sales tax is charged</value>
+  </data>
+  <data name="not set: customers get documents as PDF attachments" xml:space="preserve">
+    <value>not set: customers get documents as PDF attachments</value>
   </data>
   <data name="Not taken from the scan, so it's a check on it." xml:space="preserve">
     <value>Not taken from the scan, so it's a check on it.</value>
@@ -4163,6 +4220,9 @@
   <data name="On: invoices can be paid online" xml:space="preserve">
     <value>On: invoices can be paid online</value>
   </data>
+  <data name="Once the server is connected, your own people open OpenBook at its Tailscale address, in the office too." xml:space="preserve">
+    <value>Once the server is connected, your own people open OpenBook at its Tailscale address, in the office too.</value>
+  </data>
   <data name="One line per receipt. Saving hands the claim in for approval; attach the receipts on the claim's page afterwards." xml:space="preserve">
     <value>One line per receipt. Saving hands the claim in for approval; attach the receipts on the claim's page afterwards.</value>
   </data>
@@ -4184,8 +4244,14 @@
   <data name="Online giving isn't open right now. Please get in touch with us to give another way." xml:space="preserve">
     <value>Online giving isn't open right now. Please get in touch with us to give another way.</value>
   </data>
+  <data name="Online payments" xml:space="preserve">
+    <value>Online payments</value>
+  </data>
   <data name="Online payments are switched off, so nothing is charged to it at the moment." xml:space="preserve">
     <value>Online payments are switched off, so nothing is charged to it at the moment.</value>
+  </data>
+  <data name="Online payments keep their own public address ({0}) for the pages customers come back to after paying and for payment webhooks. To use the new address there too, change it under Settings → Online payments, and the webhook address at your payment provider." xml:space="preserve">
+    <value>Online payments keep their own public address ({0}) for the pages customers come back to after paying and for payment webhooks. To use the new address there too, change it under Settings → Online payments, and the webhook address at your payment provider.</value>
   </data>
   <data name="Online refunds still waiting" xml:space="preserve">
     <value>Online refunds still waiting</value>
@@ -4265,6 +4331,9 @@
   <data name="Open only" xml:space="preserve">
     <value>Open only</value>
   </data>
+  <data name="Open OpenBook at {0}" xml:space="preserve">
+    <value>Open OpenBook at {0}</value>
+  </data>
   <data name="Open sales orders" xml:space="preserve">
     <value>Open sales orders</value>
   </data>
@@ -4331,6 +4400,9 @@
   <data name="OpenBook Desktop can only be reached from this computer, so a phone can't send what it captured. Move the company to OpenBook Server to capture on the go." xml:space="preserve">
     <value>OpenBook Desktop can only be reached from this computer, so a phone can't send what it captured. Move the company to OpenBook Server to capture on the go.</value>
   </data>
+  <data name="OpenBook Desktop can only be reached from this computer. To work on the books from home, or to let customers open their links, move the company to OpenBook Server (see &quot;Moving to a server&quot; in the user guide)." xml:space="preserve">
+    <value>OpenBook Desktop can only be reached from this computer. To work on the books from home, or to let customers open their links, move the company to OpenBook Server (see "Moving to a server" in the user guide).</value>
+  </data>
   <data name="OpenBook doesn't choose between them. Choose the one who sent it." xml:space="preserve">
     <value>OpenBook doesn't choose between them. Choose the one who sent it.</value>
   </data>
@@ -4354,6 +4426,9 @@
   </data>
   <data name="Opening the file…" xml:space="preserve">
     <value>Opening the file…</value>
+  </data>
+  <data name="Opens the address in customers' links from the server and says whether it came back to this OpenBook, and by which door." xml:space="preserve">
+    <value>Opens the address in customers' links from the server and says whether it came back to this OpenBook, and by which door.</value>
   </data>
   <data name="Opens the gift form filled in from the check: the donor and pledge suggested above, received today by check into Undeposited Funds. Check it and record it; the picture is attached to the gift." xml:space="preserve">
     <value>Opens the gift form filled in from the check: the donor and pledge suggested above, received today by check into Undeposited Funds. Check it and record it; the picture is attached to the gift.</value>
@@ -5012,8 +5087,17 @@
   <data name="Ratios" xml:space="preserve">
     <value>Ratios</value>
   </data>
+  <data name="Reach from outside" xml:space="preserve">
+    <value>Reach from outside</value>
+  </data>
+  <data name="Reach OpenBook from outside" xml:space="preserve">
+    <value>Reach OpenBook from outside</value>
+  </data>
   <data name="Reaching OpenBook from outside" xml:space="preserve">
     <value>Reaching OpenBook from outside</value>
+  </data>
+  <data name="Reaching OpenBook from outside the office" xml:space="preserve">
+    <value>Reaching OpenBook from outside the office</value>
   </data>
   <data name="Read" xml:space="preserve">
     <value>Read</value>
@@ -6302,6 +6386,12 @@
   <data name="System" xml:space="preserve">
     <value>System</value>
   </data>
+  <data name="Tailscale's downloads" xml:space="preserve">
+    <value>Tailscale's downloads</value>
+  </data>
+  <data name="Tailscale's Users page" xml:space="preserve">
+    <value>Tailscale's Users page</value>
+  </data>
   <data name="Take payments to the bank together" xml:space="preserve">
     <value>Take payments to the bank together</value>
   </data>
@@ -6689,6 +6779,9 @@
   <data name="The scanned check" xml:space="preserve">
     <value>The scanned check</value>
   </data>
+  <data name="The server publishes customers' pages at {0}. Put that address into the links OpenBook sends (&quot;View invoice&quot;, the customer portal, payment pages)?" xml:space="preserve">
+    <value>The server publishes customers' pages at {0}. Put that address into the links OpenBook sends ("View invoice", the customer portal, payment pages)?</value>
+  </data>
   <data name="The server's: {0}" xml:space="preserve">
     <value>The server's: {0}</value>
   </data>
@@ -6697,6 +6790,12 @@
   </data>
   <data name="The statement" xml:space="preserve">
     <value>The statement</value>
+  </data>
+  <data name="The step-by-step helper is for OpenBook Server for Windows. For Docker or a server installed another way, follow the remote access guide:" xml:space="preserve">
+    <value>The step-by-step helper is for OpenBook Server for Windows. For Docker or a server installed another way, follow the remote access guide:</value>
+  </data>
+  <data name="The steps below work the same way once it's done." xml:space="preserve">
+    <value>The steps below work the same way once it's done.</value>
   </data>
   <data name="The test text has gone. If it doesn't arrive within a minute, look it up in the Twilio Console under Monitor, Messaging." xml:space="preserve">
     <value>The test text has gone. If it doesn't arrive within a minute, look it up in the Twilio Console under Monitor, Messaging.</value>
@@ -6818,6 +6917,9 @@
   <data name="There's no bank account to write a check from yet." xml:space="preserve">
     <value>There's no bank account to write a check from yet.</value>
   </data>
+  <data name="There's no customers' address from the server yet: run OpenBook Server - Reach from outside with customers ticked." xml:space="preserve">
+    <value>There's no customers' address from the server yet: run OpenBook Server - Reach from outside with customers ticked.</value>
+  </data>
   <data name="There's no one on People and rates to pay back yet. An accountant adds people there, with the vendor record their bills go to." xml:space="preserve">
     <value>There's no one on People and rates to pay back yet. An accountant adds people there, with the vendor record their bills go to.</value>
   </data>
@@ -6860,6 +6962,15 @@
   <data name="They go to {0} (OpenBook:Alerts:To)." xml:space="preserve">
     <value>They go to {0} (OpenBook:Alerts:To).</value>
   </data>
+  <data name="They install Tailscale on their computer or phone, sign in with the invitation, and keep it connected." xml:space="preserve">
+    <value>They install Tailscale on their computer or phone, sign in with the invitation, and keep it connected.</value>
+  </data>
+  <data name="They open OpenBook at its Tailscale address, sign in, and add a passkey; then you approve it (step 4)." xml:space="preserve">
+    <value>They open OpenBook at its Tailscale address, sign in, and add a passkey; then you approve it (step 4).</value>
+  </data>
+  <data name="They open OpenBook at {0}, sign in, and add a passkey; then you approve it (step 4)." xml:space="preserve">
+    <value>They open OpenBook at {0}, sign in, and add a passkey; then you approve it (step 4).</value>
+  </data>
   <data name="They start with nothing on hand. Giving them starting stock needs access to inventory adjustments; someone who has it can add the stock under Inventory → Adjust quantities." xml:space="preserve">
     <value>They start with nothing on hand. Giving them starting stock needs access to inventory adjustments; someone who has it can add the stock under Inventory → Adjust quantities.</value>
   </data>
@@ -6895,6 +7006,9 @@
   </data>
   <data name="This invitation has expired, been withdrawn or already been used. Ask whoever invited you for a new one." xml:space="preserve">
     <value>This invitation has expired, been withdrawn or already been used. Ask whoever invited you for a new one.</value>
+  </data>
+  <data name="This is a Tailscale address. From this server it opens through your own tailnet, so the check shows that OpenBook answers there, not that the internet can reach it: that's Tailscale Funnel's setting, which OpenBook Server - Reach from outside turns on and checks on the server." xml:space="preserve">
+    <value>This is a Tailscale address. From this server it opens through your own tailnet, so the check shows that OpenBook answers there, not that the internet can reach it: that's Tailscale Funnel's setting, which OpenBook Server - Reach from outside turns on and checks on the server.</value>
   </data>
   <data name="This is your own claim (or you handed it in), so someone else with the accountant role approves or returns it." xml:space="preserve">
     <value>This is your own claim (or you handed it in), so someone else with the accountant role approves or returns it.</value>
@@ -6992,6 +7106,9 @@
   <data name="To bill someone else, void this invoice and enter a new one." xml:space="preserve">
     <value>To bill someone else, void this invoice and enter a new one.</value>
   </data>
+  <data name="To change this or turn it off, run OpenBook Server - Reach from outside again on the server computer (Start menu)." xml:space="preserve">
+    <value>To change this or turn it off, run OpenBook Server - Reach from outside again on the server computer (Start menu).</value>
+  </data>
   <data name="To confirm, type the name: {0}" xml:space="preserve">
     <value>To confirm, type the name: {0}</value>
   </data>
@@ -7009,6 +7126,9 @@
   </data>
   <data name="To record" xml:space="preserve">
     <value>To record</value>
+  </data>
+  <data name="To set it up, or finish setting it up, step by step:" xml:space="preserve">
+    <value>To set it up, or finish setting it up, step by step:</value>
   </data>
   <data name="To type" xml:space="preserve">
     <value>To type</value>
@@ -7178,6 +7298,9 @@
   <data name="Typed in" xml:space="preserve">
     <value>Typed in</value>
   </data>
+  <data name="Under Settings → Sign-in and two-factor → Trusted devices, approve your own passkey, then choose &quot;Only approved devices, everywhere&quot;. Do it in that order, so you can still sign in." xml:space="preserve">
+    <value>Under Settings → Sign-in and two-factor → Trusted devices, approve your own passkey, then choose "Only approved devices, everywhere". Do it in that order, so you can still sign in.</value>
+  </data>
   <data name="Unfinished documents" xml:space="preserve">
     <value>Unfinished documents</value>
   </data>
@@ -7243,6 +7366,9 @@
   </data>
   <data name="Use account numbers" xml:space="preserve">
     <value>Use account numbers</value>
+  </data>
+  <data name="Use {0} in customers' links" xml:space="preserve">
+    <value>Use {0} in customers' links</value>
   </data>
   <data name="User" xml:space="preserve">
     <value>User</value>
@@ -7577,6 +7703,9 @@
   <data name="Who may sign in" xml:space="preserve">
     <value>Who may sign in</value>
   </data>
+  <data name="Who may sign in now:" xml:space="preserve">
+    <value>Who may sign in now:</value>
+  </data>
   <data name="Who must use an authenticator code when signing in, single sign-on with Microsoft, Google or another provider, and where only approved devices may sign in." xml:space="preserve">
     <value>Who must use an authenticator code when signing in, single sign-on with Microsoft, Google or another provider, and where only approved devices may sign in.</value>
   </data>
@@ -7604,6 +7733,9 @@
   <data name="Why it's voided" xml:space="preserve">
     <value>Why it's voided</value>
   </data>
+  <data name="Why one address: passkeys work only at the address where they were made, and the Tailscale address works from anywhere. In the office, people open the same address, with Tailscale running on their computer." xml:space="preserve">
+    <value>Why one address: passkeys work only at the address where they were made, and the Tailscale address works from anywhere. In the office, people open the same address, with Tailscale running on their computer.</value>
+  </data>
   <data name="Will change" xml:space="preserve">
     <value>Will change</value>
   </data>
@@ -7612,6 +7744,9 @@
   </data>
   <data name="With its back" xml:space="preserve">
     <value>With its back</value>
+  </data>
+  <data name="With these, a stolen password is no use: only devices an administrator has approved can sign in." xml:space="preserve">
+    <value>With these, a stolen password is no use: only devices an administrator has approved can sign in.</value>
   </data>
   <data name="With two-factor sign-in, signing in takes your password and a code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password, Authy and others), so a stolen password isn't enough." xml:space="preserve">
     <value>With two-factor sign-in, signing in takes your password and a code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password, Authy and others), so a stolen password isn't enough.</value>
@@ -7703,6 +7838,12 @@
   <data name="You'll pay on the card processor's secure page and come back here." xml:space="preserve">
     <value>You'll pay on the card processor's secure page and come back here.</value>
   </data>
+  <data name="You're using OpenBook at its Tailscale address. Good: that's the one to use from now on." xml:space="preserve">
+    <value>You're using OpenBook at its Tailscale address. Good: that's the one to use from now on.</value>
+  </data>
+  <data name="You're using OpenBook at {0}. Open it at {1} instead, on a device with Tailscale, and do the steps below there." xml:space="preserve">
+    <value>You're using OpenBook at {0}. Open it at {1} instead, on a device with Tailscale, and do the steps below there.</value>
+  </data>
   <data name="Your access ends on {0}." xml:space="preserve">
     <value>Your access ends on {0}.</value>
   </data>
@@ -7774,6 +7915,12 @@
   </data>
   <data name="Your name" xml:space="preserve">
     <value>Your name</value>
+  </data>
+  <data name="Your own people open" xml:space="preserve">
+    <value>Your own people open</value>
+  </data>
+  <data name="Your own people reach OpenBook from home or on the road over a private network (Tailscale), so its sign-in page never faces the internet. Customers, if you choose, reach only their own pages through a separate door. These steps finish the set-up; each says what it's for." xml:space="preserve">
+    <value>Your own people reach OpenBook from home or on the road over a private network (Tailscale), so its sign-in page never faces the internet. Customers, if you choose, reach only their own pages through a separate door. These steps finish the set-up; each says what it's for.</value>
   </data>
   <data name="Your own top bar shows in the full view with the menu as a bar. You can switch both in the menu under your name." xml:space="preserve">
     <value>Your own top bar shows in the full view with the menu as a bar. You can switch both in the menu under your name.</value>
