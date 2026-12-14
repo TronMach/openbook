@@ -137,6 +137,32 @@ public sealed class ViewPreference
         pin.Name = cleanName;
     }
 
+    /// <summary>
+    /// Makes <paramref name="pages"/> their whole bar between Home and Settings, in that order (an import from a file).
+    /// Everything is checked before anything changes: a page that can't go on the bar, a name too long or more than
+    /// <see cref="TopBar.MaxPins"/> pages leaves the bar as it was. A page listed twice is kept once, where it first comes.
+    /// </summary>
+    public void ReplaceBar(IEnumerable<(string Path, string? Name)> pages)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        var clean = new List<(string Path, string? Name)>();
+        foreach (var (path, name) in pages)
+        {
+            var cleanPath = TopBar.Normalize(path);
+            var cleanName = TopBar.CleanName(name);
+            if (clean.Exists(p => Same(p.Path, cleanPath)))
+                continue;
+            clean.Add((cleanPath, cleanName));
+        }
+
+        if (clean.Count > TopBar.MaxPins)
+            throw new DomainException("topbar.full", $"The top bar holds at most {TopBar.MaxPins} pages besides Home and Settings.");
+        OwnBar = true;
+        _pins.Clear();
+        foreach (var (path, name) in clean)
+            _pins.Add(PinnedPage.Create(_pins.Count, path, name));
+    }
+
     /// <summary>Goes back to the edition's usual bar, following its changes from now on.</summary>
     public void ResetBar()
     {

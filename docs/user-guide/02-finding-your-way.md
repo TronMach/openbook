@@ -20,6 +20,7 @@ You can choose which pages sit on the menu bar, so the ones you use most are one
 - **Pin a page you're on:** select **＋** at the end of the bar. The page goes on the end of your bar. On a page that's already there, **−** takes it off.
 - **Customize the top bar** (under your username) lists the pages on your bar in order, each with **Move up**, **Move down**, **Rename** (type a shorter name, or clear it to go back to the usual one) and **Remove**. Under **Add a page**, every page you can open is listed by area, with the centers, the reports and the settings pages; type in **Find a page** to narrow the list, then select **Add**.
 - **Go back to the usual bar** takes off the pages you added and the names you gave them, and the bar follows your edition again.
+- **Use this bar somewhere else:** **Export to a file** saves your bar, with the names you gave its pages, as `openbook-top-bar.json`. In another copy of OpenBook, or another company, open **Customize the top bar**, choose that file under **Top bar file** and select **Import**. The pages in the file replace the ones on your bar. A page you can't open there, or that that copy of OpenBook doesn't have, is left off, and the page says how many were.
 
 The bar is yours alone and is remembered wherever you sign in. It shows in the full view with the menu as a bar; the simple view and the drop-down menu keep their own menus. A page you can no longer open (your role changed, say) stays on your list but not on the bar.
 
@@ -78,7 +79,7 @@ Type in the search box and press Enter. Search looks through names, document num
 
 A new invoice, bill, payment or other document you start is kept as a **draft** while you type, every few seconds and when you leave the page, so nothing is lost if you're called away, the connection drops or the tab closes. The note at the top of the form says so ("Not saved yet: what you've typed is kept as a draft …"), and **Finish later** keeps it at once. A draft isn't in the books or reports and takes no number until you save the document; once you do, the draft is gone.
 
-- **Drafts** in the top bar (it shows only when you have some) lists yours: **Continue** opens the form as you left it, **Discard** throws it away after asking. Discarded drafts can be brought back for 7 days under **Recently discarded**. Drafts untouched for 30 days are marked **Old**; they stay until someone discards them.
+- **Drafts** in the top bar (it shows only when you have some) lists yours: **Continue** opens the form as you left it, **Discard** throws it away after asking. Discarded drafts can be brought back for 7 days under **Recently discarded**, which lists the 10 most recently discarded. An administrator can select **Clear recently discarded** to remove them for good, after asking: on **Your drafts** it clears their own, on **Everyone's drafts** everyone's. Drafts untouched for 30 days are marked **Old**; they stay until someone discards them.
 - A new form offers your latest draft of that kind: **Continue it**, or **Start fresh** to leave it for later.
 - The **Unfinished** tab on **Sales** and on **Purchases**, and the home page's to-do list, show them too.
 - Each person sees only their own drafts. Admins also see everyone's (**Everyone's**, with who started each and a filter), and can continue, discard or **Give** a draft to someone else.
