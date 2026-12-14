@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using OpenBook.Application.Companies;
 using OpenBook.Infrastructure.Persistence;
 
 namespace OpenBook.Integration.Tests;
@@ -95,6 +96,77 @@ public sealed partial class SimpleViewWebTests
             Assert.False(own.OwnBar);
             Assert.Empty(own.Pins);
         }
+    }
+
+    [Fact]
+    public async Task A_top_bar_saved_to_a_file_loads_in_again()
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SetUp(browser, ("Input.DefaultViewMode", "Full"));
+        var customize = await browser.GetStringAsync("/account/top-bar");
+        Assert.Contains("href=\"/account/top-bar/export\"", customize, StringComparison.Ordinal);
+
+        // Before any change the file holds the usual bar, without Home and Settings.
+        var usual = await browser.GetAsync("/account/top-bar/export");
+        Assert.Equal("application/json", usual.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(TopBarFile.FileName, usual.Content.Headers.ContentDisposition?.FileNameStar ?? usual.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+        var usualPages = TopBarFile.Read(await usual.Content.ReadAsByteArrayAsync(), out _);
+        Assert.Contains(usualPages, p => p.Path == "/sales");
+        Assert.DoesNotContain(usualPages, p => p.Path is "/" or "/settings");
+
+        Task<HttpResponseMessage> Import(string page, byte[] file)
+        {
+            var form = new MultipartFormDataContent { { new StringContent(TokenIn(page)), "__RequestVerificationToken" } };
+            form.Add(new ByteArrayContent(file), "file", "openbook-top-bar.json");
+            return browser.PostAsync("/account/top-bar/import", form);
+        }
+
+        // A file from somewhere else: a page that isn't OpenBook's, one listed twice and Settings are left off and counted.
+        var file = System.Text.Encoding.UTF8.GetBytes("""
+            {"format":"openbook-top-bar","version":1,"pages":[
+              {"path":"/customers/center","name":"Customers"},
+              {"path":"/reports/sales-by-state","name":"Nexus check"},
+              {"path":"https://example.com/","name":"Away"},
+              {"path":"/customers/center","name":null},
+              {"path":"/settings","name":null}]}
+            """);
+        var imported = await Import(customize, file);
+        Assert.Equal("/account/top-bar?imported=2&skipped=3", imported.Headers.Location?.OriginalString);
+        var bar = Bar(await browser.GetStringAsync("/"));
+        var links = Regex.Matches(bar, "href=\"([^\"]*)\"").Select(m => m.Groups[1].Value).Where(h => h.StartsWith('/')).ToList();
+        Assert.Equal(["/", "/customers/center", "/reports/sales-by-state", "/settings"], links.Distinct());
+        Assert.Contains(">Customers</span>", bar, StringComparison.Ordinal);
+        Assert.Contains("3 pages in the file were left off", await browser.GetStringAsync(imported.Headers.Location!.OriginalString), StringComparison.Ordinal);
+
+        // Exported again, it holds the same bar, which imports to the same.
+        var again = TopBarFile.Read(await browser.GetByteArrayAsync("/account/top-bar/export"), out _);
+        Assert.Equal([new BarEntry("/customers/center", "Customers"), new BarEntry("/reports/sales-by-state", "Nexus check")], again);
+
+        // A file that isn't a top bar changes nothing.
+        customize = await browser.GetStringAsync("/account/top-bar");
+        var refused = await Import(customize, "a,b,c"u8.ToArray());
+        Assert.Equal("/account/top-bar?error=topbar.file_invalid", refused.Headers.Location?.OriginalString);
+        refused = await Import(customize, """{"format":"openbook-top-bar","version":1,"pages":[{"path":"/logout"}]}"""u8.ToArray());
+        Assert.Equal("/account/top-bar?error=topbar.import_none", refused.Headers.Location?.OriginalString);
+        Assert.Equal(again, TopBarFile.Read(await browser.GetByteArrayAsync("/account/top-bar/export"), out _));
+    }
+
+    [Fact]
+    public void A_top_bar_file_is_read_or_refused()
+    {
+        var written = TopBarFile.Write([new BarEntry("/sales", null), new BarEntry("/reports/x", "Mine")]);
+        Assert.Equal([new BarEntry("/sales", null), new BarEntry("/reports/x", "Mine")], TopBarFile.Read(written, out var total));
+        Assert.Equal(2, total);
+        // A byte order mark is fine; a name too long is cut, not refused.
+        var long_ = new string('n', 60);
+        var withMark = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(System.Text.Encoding.UTF8.GetBytes($$"""{"format":"openbook-top-bar","version":1,"pages":[{"path":"/sales","name":"{{long_}}"}]}""")).ToArray();
+        Assert.Equal(OpenBook.Domain.Companies.TopBar.MaxNameLength, TopBarFile.Read(withMark, out _)[0].Name!.Length);
+
+        foreach (var bad in new[] { "", "[]", "{}", """{"format":"other","version":1,"pages":[]}""", """{"format":"openbook-top-bar","version":"1","pages":[]}""",
+            """{"format":"openbook-top-bar","version":1,"pages":[{"name":"x"}]}""", """{"format":"openbook-top-bar","version":1,"pages":[{"path":"/a","name":5}]}""" })
+            Assert.Equal("topbar.file_invalid", Assert.Throws<OpenBook.Domain.Common.DomainException>(() => TopBarFile.Read(System.Text.Encoding.UTF8.GetBytes(bad), out _)).Code);
+        Assert.Equal("topbar.file_newer", Assert.Throws<OpenBook.Domain.Common.DomainException>(() =>
+            TopBarFile.Read("""{"format":"openbook-top-bar","version":2,"pages":[]}"""u8.ToArray(), out _)).Code);
     }
 
     [Fact]

@@ -139,6 +139,36 @@ public sealed class DraftTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Admins_clear_discarded_drafts_for_good_and_the_newest_come_first()
+    {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var sams = Guid.NewGuid();
+        await As("pat", s => s.KeepAsync(Keep(first, Guid.NewGuid())));
+        await As("pat", s => s.KeepAsync(Keep(second, Guid.NewGuid())));
+        await As("sam", s => s.KeepAsync(Keep(sams, Guid.NewGuid())));
+        await As("pat", s => s.DiscardAsync(first, seesAll: false));
+        _db.Clock.UtcNow += TimeSpan.FromMinutes(5);
+        await As("pat", s => s.DiscardAsync(second, seesAll: false));
+        _db.Clock.UtcNow += TimeSpan.FromMinutes(5);
+        await As("sam", s => s.DiscardAsync(sams, seesAll: false));
+        Assert.Equal([second, first], (await As("pat", s => s.ListDiscardedAsync(seesAll: false))).Select(d => d.Id));
+
+        // Only admins may, and an admin's own list clears only their own.
+        Assert.Equal("draft.clear_not_allowed", (await Refused(() => As("pat", s => s.ClearDiscardedAsync(seesAll: false, everyone: false)))).Code);
+        Assert.Equal(0, await As(Admin, s => s.ClearDiscardedAsync(seesAll: true, everyone: false)));
+        Assert.Equal(3, (await As(Admin, s => s.ListDiscardedAsync(seesAll: true))).Count);
+
+        Assert.Equal(3, await As(Admin, s => s.ClearDiscardedAsync(seesAll: true, everyone: true)));
+        Assert.Empty(await As(Admin, s => s.ListDiscardedAsync(seesAll: true)));
+        Assert.Equal("draft.not_found", (await Refused(() => As("pat", s => s.BringBackAsync(first, seesAll: false)))).Code);
+        var cleared = await _db.InScope(sp => sp.GetRequiredService<OpenBookDbContext>().AuditRecords
+            .Where(a => a.EntityType == DraftService.Entity && a.Action == OpenBook.Domain.Auditing.AuditAction.Deleted).ToListAsync());
+        Assert.Equal(3, cleared.Count);
+        Assert.All(cleared, a => Assert.Equal(Admin, a.Actor));
+    }
+
+    [Fact]
     public async Task Only_real_forms_with_something_typed_are_kept()
     {
         Assert.Equal("draft.data_invalid", (await Refused(() => As("pat", s => s.KeepAsync(Keep(Guid.NewGuid(), Guid.NewGuid()) with { Data = "" })))).Code);

@@ -451,6 +451,7 @@ public sealed class AccessRulesTests
     [InlineData("/drafts/restore", "POST", UserRole.ViewOnly)]
     [InlineData("/drafts/everyone", "GET", UserRole.Admin)]
     [InlineData("/drafts/give", "POST", UserRole.Admin)]
+    [InlineData("/drafts/clear-discarded", "POST", UserRole.Admin)]
     [InlineData("/settings/permission-sets/new", "GET", UserRole.Admin)]
     [InlineData("/api/settings/sign-in/sso", "PUT", UserRole.Admin)]
     [InlineData("/login/sso", "GET", UserRole.ViewOnly)]

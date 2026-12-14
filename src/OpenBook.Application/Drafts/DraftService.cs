@@ -19,6 +19,7 @@ public interface IDraftStore
     Task<int> RemoveEndedAsync(DateTimeOffset before, CancellationToken ct);
 
     void Add(DocumentDraft draft);
+    void Remove(DocumentDraft draft);
     void Add(AuditRecord record);
     Task SaveChangesAsync(CancellationToken ct);
 }
@@ -68,11 +69,33 @@ public sealed class DraftService(IDraftStore store, ICurrentUser user, IClock cl
         return (yours, seesAll ? counts.Values.Sum() - yours : 0);
     }
 
-    /// <summary>Drafts discarded in the last 7 days the person may see.</summary>
+    /// <summary>Drafts discarded in the last 7 days the person may see, the most recently discarded first.</summary>
     public async Task<IReadOnlyList<DocumentDraft>> ListDiscardedAsync(bool seesAll, CancellationToken ct = default)
     {
         var since = clock.UtcNow - DocumentDraft.KeptAfterwards;
-        return [.. (await store.ListAsync(seesAll ? null : user.Actor, ct)).Where(d => d.BecameAt is null && d.DiscardedAt >= since)];
+        return [.. (await store.ListAsync(seesAll ? null : user.Actor, ct)).Where(d => d.BecameAt is null && d.DiscardedAt >= since)
+            .OrderByDescending(d => d.DiscardedAt)];
+    }
+
+    /// <summary>
+    /// Removes discarded drafts for good, so they can't be brought back (2026-12-14): everyone's when
+    /// <paramref name="everyone"/>, else the admin's own. Admins only (<paramref name="seesAll"/>). Each one removed
+    /// writes an audit record. Returns how many went.
+    /// </summary>
+    public async Task<int> ClearDiscardedAsync(bool seesAll, bool everyone, CancellationToken ct = default)
+    {
+        if (!seesAll)
+            throw new DomainException("draft.clear_not_allowed", "Only an admin can clear discarded drafts.");
+        var discarded = (await store.ListAsync(everyone ? null : user.Actor, ct)).Where(d => d.BecameAt is null && d.DiscardedAt is not null).ToList();
+        foreach (var draft in discarded)
+        {
+            store.Add(Audit(AuditAction.Deleted, draft, new { draft.FormKey, draft.Owner, Cleared = true }));
+            store.Remove(draft);
+        }
+
+        if (discarded.Count > 0)
+            await store.SaveChangesAsync(ct);
+        return discarded.Count;
     }
 
     /// <summary>The person's own newest live draft of a form, to offer on a new one.</summary>
