@@ -434,6 +434,10 @@ internal static class Seeds
 
     public const string Passkey = "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiYyIsIm9yaWdpbiI6Imh0dHBzOi8vYi50ZXN0In0|u6Ya3F6kq0mF3yFQkM0Z8tF9hC4bq2yq9m3o1cV0aQdFAAAAAQAAAAAAAAAAAAAAAAAAAAAABAECAwQ|MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE";
 
+    public const string TopBarFile = """
+        {"format":"openbook-top-bar","version":1,"pages":[{"path":"/customers/center","name":"Customers"},{"path":"/reports/sales-by-state","name":null},{"path":"/sales"}]}
+        """;
+
     public const string MicrosoftToken = """
         {"token_type":"Bearer","expires_in":3599,"access_token":"EwB4A8l6","refresh_token":"M.C5_BAY","error":"invalid_grant","error_description":"AADSTS70008: Expired.",
          "id_token":"eyJhbGciOiJub25lIn0.eyJwcmVmZXJyZWRfdXNlcm5hbWUiOiJib29rc0BzdHVkaW8uZXhhbXBsZSJ9.c2ln"}
