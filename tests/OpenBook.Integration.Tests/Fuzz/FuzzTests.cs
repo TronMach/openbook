@@ -138,6 +138,13 @@ public sealed class FuzzTests
             OpenBook.Application.Companies.WebAuthn.Register(new OpenBook.Application.Companies.NewPasskey(parts[0], parts.ElementAtOrDefault(1), parts.ElementAtOrDefault(2), -7), "c", "https://b.test", "b.test");
         }, Seeds.Passkey),
         new("microsoft-mail", b => { _ = OpenBook.Application.Forms.MicrosoftMail.Token(Text(b)); }, Seeds.MicrosoftToken),
+        new("top-bar-file", b =>
+        {
+            // A top bar file (2026-12-14): what's read stays within its limits; whether a page may go on the bar is checked on import.
+            foreach (var page in OpenBook.Application.Companies.TopBarFile.Read(b, out _))
+                if (page.Path is null || page.Name is { Length: > OpenBook.Domain.Companies.TopBar.MaxNameLength })
+                    throw new InvalidOperationException("a page read out of bounds");
+        }, Seeds.TopBarFile),
         new("microsoft-mail-error", b => { _ = OpenBook.Application.Forms.MicrosoftMail.Error(Text(b), 400); }, Seeds.MicrosoftToken),
         new("mailbox-message", b =>
         {

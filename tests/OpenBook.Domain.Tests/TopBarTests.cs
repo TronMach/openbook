@@ -116,4 +116,27 @@ public class TopBarTests
         // Settings' own pages can go on the bar.
         Assert.Equal("/settings/email", TopBar.Normalize("/settings/email"));
     }
+
+    [Fact]
+    public void An_imported_bar_replaces_the_whole_bar_or_nothing()
+    {
+        var view = ViewPreference.Create("owner");
+        view.Pin("/customers/center", "Mine", Usual);
+
+        view.ReplaceBar([("/vendors/center", null), ("/reports/sales-by-state", "Nexus check"), ("/Vendors/Center/", "Twice")]);
+        Assert.True(view.OwnBar);
+        Assert.Equal([("/vendors/center", (string?)null), ("/reports/sales-by-state", "Nexus check")], Bar(view));
+        Assert.Equal([0, 1], view.Pins.Select(p => p.Position));
+
+        // A page that can't go on the bar, or too many, leaves it as it was.
+        Assert.Equal("topbar.path_fixed", Assert.Throws<DomainException>(() => view.ReplaceBar([("/banking", null), ("/settings", null)])).Code);
+        var tooMany = Enumerable.Range(0, TopBar.MaxPins + 1).Select(i => ($"/page-{i}", (string?)null)).ToList();
+        Assert.Equal("topbar.full", Assert.Throws<DomainException>(() => view.ReplaceBar(tooMany)).Code);
+        Assert.Equal(["/vendors/center", "/reports/sales-by-state"], view.Pins.Select(p => p.Path));
+
+        // An empty file empties the bar (Home and Settings stay).
+        view.ReplaceBar([]);
+        Assert.True(view.OwnBar);
+        Assert.Empty(view.Pins);
+    }
 }
