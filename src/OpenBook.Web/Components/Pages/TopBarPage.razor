@@ -21,6 +21,16 @@
 {
     <p class="alert error" role="alert">@message</p>
 }
+else if (Imported is { } imported)
+{
+    <div class="alert success" role="status">
+        <p>@L["Your top bar now has the {0} pages from the file.", imported]</p>
+        @if (Skipped is > 0)
+        {
+            <p>@L["{0} pages in the file were left off: you can't open them here, this OpenBook doesn't have them, or the bar was full.", Skipped.Value]</p>
+        }
+    </div>
+}
 
 <h2>@L["On your bar"]</h2>
 <ol class="top-bar-list">
@@ -82,6 +92,19 @@
     </form>
 }
 
+<h2>@L["Use this bar somewhere else"]</h2>
+<p class="muted">@L["Export saves your bar to a file. Import that file in another copy of OpenBook, or in another company, to get the same bar without setting it up again."]</p>
+<p><a class="button secondary" href="/account/top-bar/export" download>@L["Export to a file"]</a></p>
+<form method="post" action="/account/top-bar/import" enctype="multipart/form-data">
+    <AntiforgeryToken />
+    <div class="field">
+        <label for="top-bar-file">@L["Top bar file"]</label>
+        <input id="top-bar-file" name="file" type="file" accept=".json,application/json" required />
+        <span class="hint">@L["Importing replaces the pages on your bar with the ones in the file."]</span>
+    </div>
+    <button type="submit" class="secondary" data-confirm="@L["Replace your top bar with the one in the file?"]">@L["Import"]</button>
+</form>
+
 <h2>@L["Add a page"]</h2>
 <p class="muted">@L["{0} of {1} places used.", _entries.Count, TopBar.MaxPins]</p>
 <div class="field settings-filter">
@@ -129,6 +152,12 @@
     [SupplyParameterFromQuery]
     public string? Error { get; set; }
 
+    [SupplyParameterFromQuery]
+    public int? Imported { get; set; }
+
+    [SupplyParameterFromQuery]
+    public int? Skipped { get; set; }
+
     private ViewState? _view;
     private IReadOnlyList<BarEntry> _entries = [];
     private readonly List<PageGroup> _groups = [];
@@ -174,6 +203,10 @@
         "topbar.cant_pin" => L["That page can't go on the top bar."],
         "topbar.path_fixed" => L["Home and Settings are always on the bar."],
         "topbar.not_pinned" => L["That page isn't on your top bar any more."],
+        "topbar.file_missing" => L["Choose the top bar file to import."],
+        "topbar.file_invalid" => L["That file isn't a top bar saved by OpenBook. Choose the file that Export to a file made."],
+        "topbar.file_newer" => L["A newer OpenBook saved that top bar. Update OpenBook, then import it."],
+        "topbar.import_none" => L["None of the pages in that file can go on your top bar here, so your bar wasn't changed."],
         _ => L["That change couldn't be made to your top bar."],
     };
 }

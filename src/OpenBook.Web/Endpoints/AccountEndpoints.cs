@@ -145,6 +145,68 @@ public static class AccountEndpoints
         app.MapPost("/account/top-bar/reset", async (IFormCollection form, ViewModeService views, CancellationToken ct) =>
             await ChangeBar(() => views.ResetBarAsync(ct), form)).RequireAuthorization();
 
+        // The person's bar as a file, to load into another copy of OpenBook or another company (2026-12-14).
+        app.MapGet("/account/top-bar/export", async (ViewModeService views, CancellationToken ct) =>
+        {
+            var view = await views.CurrentAsync(ct);
+            var bar = view.Bar ?? [.. UsualBar(view).Where(p => !TopBar.Fixed.Contains(p, StringComparer.OrdinalIgnoreCase)).Select(p => new BarEntry(p, null))];
+            return Results.File(TopBarFile.Write(bar), "application/json", TopBarFile.FileName);
+        }).RequireAuthorization();
+
+        // Form-bound (the file), so the page's antiforgery token is checked automatically. The file's pages become the
+        // whole bar; one this person can't open here, or that isn't a page of this OpenBook, is left off and counted.
+        app.MapPost("/account/top-bar/import", async (IFormFile? file, HttpContext http, ViewModeService views, CancellationToken ct) =>
+        {
+            if (file is null || file.Length == 0)
+                return BackToTopBar("topbar.file_missing");
+            if (file.Length > TopBarFile.MaxBytes)
+                return BackToTopBar("topbar.file_invalid");
+            using var memory = new MemoryStream();
+            await file.CopyToAsync(memory, ct);
+
+            IReadOnlyList<BarEntry> pages;
+            int total;
+            try
+            {
+                pages = TopBarFile.Read(memory.ToArray(), out total);
+            }
+            catch (DomainException ex)
+            {
+                return BackToTopBar(ex.Code);
+            }
+
+            var kept = new List<BarEntry>();
+            foreach (var page in pages)
+            {
+                string path;
+                try
+                {
+                    path = TopBar.Normalize(page.Path);
+                }
+                catch (DomainException)
+                {
+                    continue;
+                }
+
+                if (kept.Count < TopBar.MaxPins && PageCatalog.CanPin(path) && http.User.CanReach(path)
+                    && !kept.Exists(k => string.Equals(k.Path, path, StringComparison.OrdinalIgnoreCase)))
+                    kept.Add(new BarEntry(path, page.Name));
+            }
+
+            if (kept.Count == 0 && total > 0)
+                return BackToTopBar("topbar.import_none");
+            try
+            {
+                await views.ReplaceBarAsync(kept, ct);
+            }
+            catch (DomainException ex) when (ex.Code.StartsWith("topbar.", StringComparison.Ordinal))
+            {
+                return BackToTopBar(ex.Code);
+            }
+
+            return Results.Redirect($"/account/top-bar?imported={kept.Count}&skipped={total - kept.Count}");
+        }).RequireAuthorization().WithMetadata(new RequestSizeLimitAttribute(TopBarFile.MaxBytes * 2));
+
         app.MapGet("/backup/download",async (IBackupService backups, CancellationToken ct) =>
         {
             BackupFile file;

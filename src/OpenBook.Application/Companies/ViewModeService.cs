@@ -51,6 +51,10 @@ public sealed class ViewModeService(ICompanyStore store, ICurrentUser user)
     /// <summary>Puts the person's top bar back to the edition's usual one.</summary>
     public Task ResetBarAsync(CancellationToken ct = default) => ChangeBarAsync(own => own.ResetBar(), ct);
 
+    /// <summary>Makes <paramref name="bar"/> the person's whole top bar between Home and Settings (an import).</summary>
+    public Task ReplaceBarAsync(IReadOnlyList<BarEntry> bar, CancellationToken ct = default) =>
+        ChangeBarAsync(own => own.ReplaceBar(bar.Select(e => (e.Path, e.Name))), ct);
+
     private async Task ChangeBarAsync(Action<ViewPreference> change, CancellationToken ct)
     {
         var own = await store.GetViewPreferenceAsync(user.Actor, ct);
