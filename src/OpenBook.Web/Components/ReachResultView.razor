@@ -1,0 +1,38 @@
+@* The last connection check's result (ConnectionCheck), on Settings → System and on Reach from outside. *@
+@using OpenBook.Web.Hosting
+
+@if (Result is { } last)
+{
+    var at = last.Address ?? "";
+    <div class="alert @(last.Outcome == ReachOutcome.PublicPort && last.Https ? "success" : last.Reached ? "notice" : "error")" role="status">
+        <p>
+            @(last.Outcome switch
+            {
+                ReachOutcome.NoAddress => L["There's no address for customers' links yet: set one under Settings → Email (Address customers open OpenBook at) or Settings → Online payments (Public address of OpenBook)."],
+                ReachOutcome.NotAnAddress => L["{0} isn't a web address OpenBook can open: it should look like https://books.example.com.", at],
+                ReachOutcome.PrivateNetwork => L["{0} is on a private or local network, so customers elsewhere can't open it. That's right for an address only your own people use over a VPN; customers' links need an address that a tunnel or proxy gives the public port.", at],
+                ReachOutcome.NameNotFound => L["The name in {0} isn't found. Check its spelling, and that its DNS record has been made.", at],
+                ReachOutcome.NoAnswer => L["Nothing answered at {0} ({1}). Check that the tunnel or proxy is running and points at OpenBook.", at, last.Detail ?? ""],
+                ReachOutcome.TimedOut => L["{0} didn't answer within 15 seconds.", at],
+                ReachOutcome.Certificate => L["The HTTPS certificate at {0} wasn't accepted ({1}). Customers' browsers would warn them too.", at, last.Detail ?? ""],
+                ReachOutcome.Redirected => L["{0} sends browsers on to {1}. Use that address instead, or point the tunnel or proxy straight at OpenBook.", at, last.Detail ?? ""],
+                ReachOutcome.SomethingElse => L["Something answered at {0}, but not this OpenBook ({1}). Check where the tunnel or proxy points.", at, last.Detail ?? ""],
+                ReachOutcome.OrdinaryPort => L["{0} reaches the whole of OpenBook, sign-in included. If your own people reach OpenBook over a private network, point the tunnel or proxy at the public port instead, so only customers' pages face the internet.", at],
+                _ => L["{0} reaches OpenBook's public port: customers' links and payment webhooks work there, and nothing else answers.", at],
+            })
+        </p>
+        @if (last.Reached && !last.Https)
+        {
+            <p>@L["It isn't HTTPS: browsers will call it not secure, and online payments and passkeys need HTTPS. Let the tunnel or proxy in front give it a certificate."]</p>
+        }
+        @if (last.ViaTailnet && last.Reached)
+        {
+            <p>@L["This is a Tailscale address. From this server it opens through your own tailnet, so the check shows that OpenBook answers there, not that the internet can reach it: that's Tailscale Funnel's setting, which OpenBook Server - Reach from outside turns on and checks on the server."]</p>
+        }
+        <p class="muted">@L["Checked {0},in {1} ms.", last.At.InCompanyTime().ToString("g"), (int)last.Took.TotalMilliseconds]</p>
+    </div>
+}
+
+@code {
+    [Parameter] public ReachResult? Result { get; set; }
+}

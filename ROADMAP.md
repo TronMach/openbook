@@ -113,6 +113,10 @@ Read checks from customers and donors: upload scans or photos, OpenBook reads th
 
 A salesperson sees only their own customers (or territories), only those customers' prices, never cost or margin, and needs a manager's approval past a discount limit. Plan and sizes in `docs/dev/sales-access-plan.md`: S1 users linked to sales reps, customer scope on permission sets; S2 the customer filter in every store, page, picker, search and API answer; S3 reports and exports; S4 prices only from the customer; S5 cost and margin hidden; S6 discount limit and quote approval; S7 territories and the guide. First access by record rather than area. Not built yet.
 
+### Reaching Server for Windows from outside (L23, planned 2026-12-13)
+
+Someone with no experience can let their own people reach OpenBook Server for Windows from home, and customers open their links, without editing settings files or typing commands. R1 safe defaults for new installs (the public port and loopback as the trusted proxy in `settings.json`); R2 the installer asks whether anyone works away from the office; R3 an elevated helper, **OpenBook Server - Reach from outside**, that walks through Tailscale (account, app, name, HTTPS) and connects OpenBook with `tailscale serve` for staff and Funnel on the public port for customers, through `outside-*` commands of `OpenBook.Web.exe`; R4 **Settings → System → Reach from outside**, step by step: customers' link address, passkeys and approved devices, the check (which understands Tailscale addresses), and what each person installs; R5 the guides. Tailscale only on the guided path; Cloudflare, WireGuard and proxies stay in `docs/admin/remote-access.md`. Details in `docs/dev/install-and-moving-in.md` (Reaching Server for Windows from outside).
+
 ### Wholesale and retail editions (L17 and L18, decided 2026-11-29)
 
 Both follow the L11 rule: an edition only changes the starter chart, the menu's lead areas, a few words and the reports listed first. Every new feature below is a company setting or a page that works in every edition (as L15's settlements can be turned on in any edition), and the edition leads with it.
