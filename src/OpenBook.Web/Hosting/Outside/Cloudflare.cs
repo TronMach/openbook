@@ -17,16 +17,34 @@ public sealed record CloudflareTunnel(string Id, string? Status, bool Deleted, s
 /// What OpenBook made at Cloudflare, kept in <c>outside.json</c> so a later run finds it again and only ever changes or
 /// removes its own. None of it is secret: the tunnel's key is in the connector's own file (<see cref="ConnectorService"/>).
 /// </summary>
-/// <param name="Record">The DNS record for <paramref name="Host"/>; null when making it didn't get that far.</param>
-public sealed record CloudflareLink(string Account, string Zone, string Domain, string Host, string Tunnel, string? Record)
+/// <param name="Host">The address for customers' links, to the public port; null when customers don't come this way.</param>
+/// <param name="Record">Its DNS record; null when making it didn't get that far.</param>
+/// <param name="StaffHost">The address for OpenBook's own people, to the outside port; null when they don't come this way.</param>
+/// <param name="StaffRecord">Its DNS record, the same way.</param>
+public sealed record CloudflareLink(string Account, string Zone, string Domain, string Tunnel, string? Host = null, string? Record = null, string? StaffHost = null, string? StaffRecord = null)
 {
     /// <summary>Every part is what it should be; the file could have been edited, and these go into Cloudflare's addresses.</summary>
-    public bool IsValid => Cloudflare.IsId(Account) && Cloudflare.IsId(Zone) && Cloudflare.IsTunnelId(Tunnel)
-        && (Record is null || Cloudflare.IsId(Record)) && Cloudflare.IsHost(Host) && Cloudflare.IsHost(Domain)
-        && Host.EndsWith("." + Domain, StringComparison.Ordinal);
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsValid => Cloudflare.IsId(Account) && Cloudflare.IsId(Zone) && Cloudflare.IsTunnelId(Tunnel) && Cloudflare.IsHost(Domain)
+        && IsOwn(Host, Record) && IsOwn(StaffHost, StaffRecord) && (Host is null || Host != StaffHost);
 
-    /// <summary>Where the DNS record points: this tunnel and nothing else.</summary>
+    /// <summary>Where the DNS records point: this tunnel and nothing else.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public string Target => Cloudflare.TargetOf(Tunnel);
+
+    /// <summary>The finished addresses.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? CustomersAddress => Record is null ? null : $"https://{Host}";
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? StaffAddress => StaffRecord is null ? null : $"https://{StaffHost}";
+
+    /// <summary>A run stopped before everything it meant to make was there.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Unfinished => (Host is null && StaffHost is null) || (Host is not null && Record is null) || (StaffHost is not null && StaffRecord is null);
+
+    private bool IsOwn(string? host, string? record) =>
+        host is null ? record is null : Cloudflare.IsHost(host) && host.EndsWith("." + Domain, StringComparison.Ordinal) && (record is null || Cloudflare.IsId(record));
 }
 
 /// <summary>Reading Cloudflare's answers (L24). Anything missing or odd counts as not there.</summary>
@@ -37,6 +55,9 @@ public static partial class Cloudflare
 
     /// <summary>The name in front of the domain, unless the person chooses another.</summary>
     public const string DefaultName = "pay";
+
+    /// <summary>The same for OpenBook's own people.</summary>
+    public const string DefaultStaffName = "books";
 
     public static bool IsId([NotNullWhen(true)] string? value) => value is not null && Id().IsMatch(value);
 

@@ -23,7 +23,14 @@
     }
     else
     {
-        <p class="muted">@L["Your own people reach OpenBook from home or on the road over a private network (Tailscale), so its sign-in page never faces the internet. Customers, if you choose, reach only their own pages through a separate door. These steps finish the set-up; each says what it's for."]</p>
+        @if (_browserOnly)
+        {
+            <p class="muted">@L["Your own people reach OpenBook from home or on the road at a web address, through Cloudflare, with only a browser. Its sign-in page faces the internet there, so that door always asks for a device an administrator has approved. Customers, if you choose, reach only their own pages through a separate door. These steps finish the set-up; each says what it's for."]</p>
+        }
+        else
+        {
+            <p class="muted">@L["Your own people reach OpenBook from home or on the road over a private network (Tailscale), so its sign-in page never faces the internet. Customers, if you choose, reach only their own pages through a separate door. These steps finish the set-up; each says what it's for."]</p>
+        }
 
         <div class="card" id="server">
             <h2>@L["1. On the server computer"]</h2>
@@ -34,6 +41,10 @@
                         @if (state.Staff is { } own)
                         {
                             <code>@own</code>
+                            @if (_browserOnly)
+                            {
+                                <span>@L["through Cloudflare"]</span>
+                            }
                         }
                         else
                         {
@@ -45,7 +56,7 @@
                         @if (state.Customers is { } customers)
                         {
                             <code>@customers</code>
-                            @if (state.Cloudflare is { Record: not null })
+                            @if (state.Cloudflare?.CustomersAddress is not null)
                             {
                                 <span>@L["through Cloudflare"]</span>
                             }
@@ -57,13 +68,13 @@
                     </dd>
                     <dt>@L["Set up"]</dt><dd>@state.At.InCompanyTime().ToString("g")</dd>
                 </dl>
-                @if (state.Cloudflare is { Record: not null } && !_connectorRuns)
+                @if (state.Cloudflare is { Unfinished: true })
                 {
-                    <div class="alert error" role="alert"><p>@L["The connector for customers' links isn't running on the server computer, so the links don't open. Run OpenBook Server - Reach from outside there and press Check and repair the connection."]</p></div>
+                    <div class="alert notice" role="status"><p>@L["Setting up Cloudflare stopped part way. Run OpenBook Server - Reach from outside again on the server computer to finish it."]</p></div>
                 }
-                else if (state.Cloudflare is { Record: null })
+                else if (state.Cloudflare is not null && !_connectorRuns)
                 {
-                    <div class="alert notice" role="status"><p>@L["Setting up customers' links with Cloudflare stopped part way. Run OpenBook Server - Reach from outside again on the server computer to finish it."]</p></div>
+                    <div class="alert error" role="alert"><p>@L["Cloudflare's connector isn't running on the server computer, so these addresses don't open. Run OpenBook Server - Reach from outside there and press Check and repair the connection."]</p></div>
                 }
                 <p class="muted">@L["To change this or turn it off, run OpenBook Server - Reach from outside again on the server computer (Start menu)."]</p>
             }
@@ -81,7 +92,15 @@
 
         <div class="card" id="address">
             <h2>@L["2. Use the new address"]</h2>
-            @if (_state?.Staff is not { } staffAddress)
+            @if (_browserOnly)
+            {
+                <p>@L["Away from the office, people open {0} in any browser. In the office they can go on using the usual address, or use this one everywhere: a passkey works only at the address where it was made, so using one address means fewer passkeys.", _state!.Staff!]</p>
+                @if (!_onStaffAddress)
+                {
+                    <p><a href="@(_state!.Staff)/account/passkeys">@L["Open OpenBook at {0}", _state.Staff!]</a></p>
+                }
+            }
+            else if (_state?.Staff is not { } staffAddress)
             {
                 <p class="muted">@L["Once the server is connected, your own people open OpenBook at its Tailscale address, in the office too."]</p>
             }
@@ -96,7 +115,10 @@
                     <p><a href="@(staffAddress)/settings/system/outside">@L["Open OpenBook at {0}", staffAddress]</a></p>
                 </div>
             }
+            @if (!_browserOnly)
+            {
             <p class="muted">@L["Why one address: passkeys work only at the address where they were made, and the Tailscale address works from anywhere. In the office, people open the same address, with Tailscale running on their computer."]</p>
+            }
         </div>
 
         <div class="card" id="links">
@@ -153,11 +175,23 @@
         <div class="card" id="devices">
             <h2>@L["4. Passkeys and approved devices"]</h2>
             <p>@L["With these, a stolen password is no use: only devices an administrator has approved can sign in."]</p>
+            @if (_browserOnly)
+            {
+                <ol>
+                    <li>@L["Open {0}, sign in with your password and add a passkey: your device's fingerprint, face or PIN. It then waits for approval.", _state!.Staff!]</li>
+                    <li>@L["In the office, at OpenBook's usual address, approve it under Settings → Sign-in and two-factor → Trusted devices."] <ActionLink Href="/settings/sign-in#devices">@L["Trusted devices"]</ActionLink></li>
+                    <li>@L["As each person adds a passkey, OpenBook tells the administrators. Approve only a device you know is theirs: ask them first. If nobody added it, remove it and reset their password."]</li>
+                </ol>
+                <p class="muted">@L["At the address from outside an approved device is always needed, whatever the rule below says. The rule is for every other way in."]</p>
+            }
+            else
+            {
             <ol>
                 <li>@L["Add a passkey for yourself, at the Tailscale address (step 2): your device's fingerprint, face or PIN signs you in instead of a password."] <ActionLink Href="/account/passkeys">@L["Passkeys"]</ActionLink></li>
                 <li>@L["Under Settings → Sign-in and two-factor → Trusted devices, approve your own passkey, then choose \"Only approved devices, everywhere\". Do it in that order, so you can still sign in."] <ActionLink Href="/settings/sign-in#devices">@L["Trusted devices"]</ActionLink></li>
                 <li>@L["As each person adds a passkey, OpenBook tells the administrators; approve their devices on the same page."]</li>
             </ol>
+            }
             <p class="muted">
                 @L["Who may sign in now:"]
                 @(_rule switch
@@ -184,12 +218,24 @@
 
         <div class="card" id="people">
             <h2>@L["6. Each person who works away from the office"]</h2>
+            @if (_browserOnly)
+            {
+                <ol>
+                    <li>@L["They open {0} in any browser and sign in. Nothing to install.", _state!.Staff!]</li>
+                    <li>@L["They add a passkey on each device they use, and you approve it (step 4)."]</li>
+                </ol>
+                <p class="muted">@L["Keep the server computer on and awake while people work. Someone who leaves: deactivate them under Settings → Users. A lost device: remove its passkey under Trusted devices."]</p>
+                <p class="muted">@L["Through Cloudflare a file can be at most 100 MB and a page has to answer within two minutes, so restore a large backup in the office."]</p>
+            }
+            else
+            {
             <ol>
                 <li>@L["Invite them to your tailnet: on Tailscale's Users page, choose Invite users."] <a href="https://login.tailscale.com/admin/users" target="_blank" rel="noopener">@L["Tailscale's Users page"]</a></li>
                 <li>@L["They install Tailscale on their computer or phone, sign in with the invitation, and keep it connected."] <a href="https://tailscale.com/download" target="_blank" rel="noopener">@L["Tailscale's downloads"]</a></li>
                 <li>@(_state?.Staff is { } staff ? L["They open OpenBook at {0}, sign in, and add a passkey; then you approve it (step 4).", staff] : L["They open OpenBook at its Tailscale address, sign in, and add a passkey; then you approve it (step 4)."])</li>
             </ol>
             <p class="muted">@L["Keep the server computer on, awake and connected to Tailscale while people work. Someone who leaves: remove them from your tailnet on Tailscale's Users page, and deactivate them under Settings → Users."]</p>
+            }
         </div>
     }
 </div>
@@ -204,12 +250,14 @@
     private string _here = "";
     private bool _onStaffAddress;
     private bool _connectorRuns;
+    private bool _browserOnly;
 
     protected override async Task OnInitializedAsync()
     {
         if (Install.IsDesktop)
             return;
         _state = OutsideState.Read(Install);
+        _browserOnly = _state?.Cloudflare?.StaffAddress is { } own && own == _state.Staff;
         _connectorRuns = _state?.Cloudflare is not null && ConnectorRuns();
         _linkAddress = await Email.LinkBaseAsync();
         var payments = await OnlinePayments.GetSettingsAsync();

@@ -57,6 +57,8 @@ public static class WebSecurity
         services.AddScoped<Operations>();
         services.AddSingleton<TwoFactorCookies>();
         services.AddSingleton<KeptSignIn>();
+        // Like the sign-in cookie's: only ever sent over HTTPS where that's how the page was opened.
+        services.Configure<Microsoft.AspNetCore.Antiforgery.AntiforgeryOptions>(o => o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest);
         services.AddSingleton<PasskeyChallenges>();
         services.AddSingleton<OpenBook.Application.Forms.ISecretProtector, DataProtectionSecretProtector>();
         services.AddSingleton<SetupState>();
@@ -193,7 +195,7 @@ public static class WebSecurity
         var principal = ctx.Principal!;
         var needs = AuthService.SessionIdOf(principal) is { } sessionId
             && await ctx.HttpContext.RequestServices.GetRequiredService<TrustedDeviceService>()
-                .NeedsDeviceAsync(sessionId, ctx.HttpContext.Connection.RemoteIpAddress, ctx.HttpContext.RequestAborted);
+                .NeedsDeviceAsync(sessionId, ctx.HttpContext.Connection.RemoteIpAddress, ctx.HttpContext.CameFromOutside(), ctx.HttpContext.RequestAborted);
         if (needs == principal.NeedsApprovedDevice() || principal.Identity is not ClaimsIdentity identity)
             return;
         var marked = new ClaimsIdentity(identity.Claims.Where(c => c.Type != DeviceNeededClaim), identity.AuthenticationType, identity.NameClaimType, identity.RoleClaimType);

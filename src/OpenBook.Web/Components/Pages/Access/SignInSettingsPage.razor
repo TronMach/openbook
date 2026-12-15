@@ -119,6 +119,10 @@
                 @L["OpenBook sees this browser at {0}: {1}.", _address.ToString(), _inside ? L["inside the trusted networks"] : L["outside the trusted networks"]]
             }
         </p>
+        @if (_outsidePort)
+        {
+            <p class="hint">@L["Through the address for your own people from the internet, an approved device is always needed, whatever you choose here."]</p>
+        }
         @if (_trust == ForwardedTrust.Anyone)
         {
             <p class="hint">@L["Forwarded client addresses are believed from anyone who can reach OpenBook's port (forwarded headers are on, with no OpenBook:TrustedProxies). That's safe only while nothing but your proxy can reach it: list the proxy there."]</p>
@@ -208,6 +212,7 @@
     private bool _inside;
     private bool _behindProxy;
     private ForwardedTrust _trust;
+    private bool _outsidePort;
     private IReadOnlyList<ApiKey> _outsideKeys = [];
     private Dictionary<Guid, string> _owners = [];
 
@@ -237,6 +242,7 @@
         _behindProxy = _address is not null && System.Net.IPAddress.IsLoopback(_address)
             && !(HttpContext.Request.Host.Host is "localhost" or "127.0.0.1" or "[::1]" or "::1");
         _trust = TrustedProxies.Trust(Configuration);
+        _outsidePort = OutsidePort.Read(Configuration) is not null;
         // Keys with no address list, last used from outside the trusted networks lately: candidates for one.
         var since = DateTimeOffset.UtcNow.AddDays(-30);
         var networks = _settings.TrustedNetworkList;

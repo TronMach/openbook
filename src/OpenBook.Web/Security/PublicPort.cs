@@ -42,7 +42,7 @@ public static class PublicPort
     }
 
     /// <summary>
-    /// Listens on the public port as well as the addresses OpenBook would listen on anyway (<c>ASPNETCORE_URLS</c>,
+    /// Listens on the public port (and <see cref="OutsidePort"/>'s) as well as the addresses OpenBook would listen on anyway (<c>ASPNETCORE_URLS</c>,
     /// <c>ASPNETCORE_HTTP_PORTS</c>, or .NET's default), on the same host as the first of them: every address in a
     /// container, only this computer when OpenBook listens on localhost behind a proxy or tunnel beside it. With <c>Kestrel:Endpoints</c> in the settings, those are the
     /// addresses, and one of them has to use the public port: nothing is added. Desktop and Server for Windows listen
@@ -52,22 +52,26 @@ public static class PublicPort
     public static void Listen(WebApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        if (Read(builder.Configuration) is not { } port || builder.Configuration.GetSection("Kestrel:Endpoints").GetChildren().Any())
+        var (open, outside) = (Read(builder.Configuration), OutsidePort.Read(builder.Configuration));
+        if ((open is null && outside is null) || builder.Configuration.GetSection("Kestrel:Endpoints").GetChildren().Any())
             return;
-        builder.WebHost.UseUrls(Urls(builder.Configuration, port));
+        if (open == outside)
+            throw new InvalidOperationException(OutsidePort.SamePort(outside!.Value));
+        var urls = open is { } port ? Urls(builder.Configuration, port) : null;
+        builder.WebHost.UseUrls(outside is { } own ? Urls(builder.Configuration, own, urls, OutsidePort.SamePort(own)) : urls!);
     }
 
-    /// <summary>The addresses to listen on with the public port added.</summary>
-    internal static string Urls(IConfiguration configuration, int port)
+    /// <summary>The addresses to listen on with the port added, to <paramref name="already"/> when that's worked out.</summary>
+    internal static string Urls(IConfiguration configuration, int port, string? already = null, string? same = null)
     {
-        var urls = configuration[WebHostDefaults.ServerUrlsKey];
+        var urls = already ?? configuration[WebHostDefaults.ServerUrlsKey];
         var addresses = !string.IsNullOrWhiteSpace(urls)
             ? urls.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList()
             : [.. Ports(configuration["http_ports"], "http"), .. Ports(configuration["https_ports"], "https")];
         if (addresses.Count == 0)
             addresses.Add("http://localhost:5000");
         if (addresses.Any(a => BindingAddress.Parse(a).Port == port))
-            throw new InvalidOperationException(SamePort(port));
+            throw new InvalidOperationException(same ?? SamePort(port));
         addresses.Add($"http://{BindingAddress.Parse(addresses[0]).Host}:{port.ToString(CultureInfo.InvariantCulture)}");
         return string.Join(';', addresses);
     }
