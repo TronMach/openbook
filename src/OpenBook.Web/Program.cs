@@ -265,8 +265,16 @@ app.UseOpenBookRateLimits();
 app.UseRequestLocalization(OpenBook.Web.Localization.AppCulture.Options());
 
 app.UseMiddleware<SetupGateMiddleware>();
+// Always here, never inside a branch: when the app itself hasn't called it, ASP.NET Core adds it at the very start, before
+// forwarded addresses and the ports are known, and the device rule and the keys' address lists then went by the proxy's
+// address (found 2026-12-15; TrustedProxyTests).
+app.UseAuthentication();
 // Nobody is signed in on the public port, whatever cookie the browser sends.
-app.UseWhen(http => !http.CameInOnPublicPort(), branch => branch.UseAuthentication());
+app.UseWhen(http => http.CameInOnPublicPort(), branch => branch.Use((http, next) =>
+{
+    http.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity());
+    return next(http);
+}));
 app.UseAuthorization();
 app.UseMiddleware<AccessMiddleware>();
 app.UseMiddleware<CustomerScopeMiddleware>();

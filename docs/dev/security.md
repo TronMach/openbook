@@ -66,6 +66,12 @@ Salespeople's access (L22: customer scope and filter, hidden prices and cost, di
 - Compose: `OpenBook__PublicPort: "8081"`, not published; optional `tailscale` (profile; `compose/tailscale/serve.json` proxies the tailnet's HTTPS address to `openbook:8080`) and `cloudflared` (profile; the tunnel's hostname points at `openbook:8081`) services, with their tokens from `.env`. `TrustedProxies` is left to the admin, since the compose network's subnet isn't fixed.
 - Tests: `PublicPortTests` (requests say their port through a test startup filter; the check's client is sent back into the test app, on either port).
 
+## Behind a proxy (2026-12-15)
+
+- `app.UseAuthentication()` stays at the top level. Inside `UseWhen` (as it was from the public port until 0.26.1) ASP.NET Core doesn't see it and adds its own at the very start, before forwarded headers: the device rule and the keys' address lists then went by the proxy's address, so a proxy inside a trusted network let in whoever it passed on. The public port empties `http.User` instead.
+- `SecurityHeadersMiddleware` gives every answer without a `Cache-Control` `private, no-cache`; static assets set their own. The antiforgery cookie's `SecurePolicy` is `SameAsRequest`.
+- Tests: `TrustedProxyTests`.
+
 ## Server hardening (2026-12-11)
 
 - Endpoints open without signing in: `AccessMiddleware` only decides for signed-in requests, and there's no fallback authorization policy, so an endpoint mapped without `RequireAuthorization()` is open to anyone (an anonymous visitor gets an antiforgery token from `/login`). `POST /settings/system/connection-check` was one; `PageSmokeTests.Every_endpoint_needs_sign_in_unless_it_is_public_on_purpose` now lists every open endpoint (static assets, `/portal`, `/pay`, `/view`, `/give`, `/_blazor` and `/_framework` by prefix).
