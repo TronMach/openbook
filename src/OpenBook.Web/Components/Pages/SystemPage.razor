@@ -122,6 +122,11 @@
                     @L["{0}: customers' pages and payment webhooks only", open]
                 }
             </dd>
+            @if (_outsidePort is { } outside)
+            {
+                <dt>@L["Outside port"]</dt>
+                <dd>@L["{0}: for your own people through a tunnel; always asks for an approved device", outside]</dd>
+            }
             <dt>@L["Forwarded client addresses"]</dt>
             <dd>
                 @if (_trust == ForwardedTrust.Anyone)
@@ -397,6 +402,7 @@ docker compose up -d</pre>
     private static string Size(long bytes) => bytes >= 1 << 20 ? $"{bytes / (double)(1 << 20):0.0} MB" : $"{bytes / 1024.0:0} KB";
 
     private int? _publicPort;
+    private int? _outsidePort;
     private IReadOnlyList<int> _bound = [];
     private ForwardedTrust _trust;
     private DeviceRule? _rule;
@@ -410,6 +416,7 @@ docker compose up -d</pre>
             return;
         _superuser = await DatabaseLogin.IsSuperuserAsync(Storage);
         _publicPort = PublicPort.Read(Configuration);
+        _outsidePort = OutsidePort.Read(Configuration);
         _bound = PublicPort.BoundPorts(Services);
         _trust = TrustedProxies.Trust(Configuration);
         _rule = (await TwoFactor.SettingsAsync()).DeviceRule;

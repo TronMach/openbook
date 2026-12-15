@@ -10,7 +10,7 @@ using OpenBook.Web.Hosting.Outside;
 namespace OpenBook.Integration.Tests;
 
 /// <summary>
-/// Customers' links through Cloudflare (L24): the whole set-up, sign-in included, against a pretend Cloudflare and a
+/// Reaching OpenBook through Cloudflare (L24): the whole set-up, sign-in included, against a pretend Cloudflare and a
 /// pretend connector. The real ones are tried by hand, and the connector's Windows service by tools/test-server-install.ps1.
 /// </summary>
 public sealed class CloudflareSetupTests : IDisposable
@@ -59,14 +59,13 @@ public sealed class CloudflareSetupTests : IDisposable
         return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
-    private Task<OutsideResult> Connect() => Setup().ConnectAsync(_window, CancellationToken.None);
+    private Task<OutsideResult> Connect(bool customers = true, bool staff = false) => Setup().ConnectAsync(_window, customers, staff, CancellationToken.None);
 
     [Fact]
     public async Task Connecting_publishes_the_public_port_only_and_gives_the_access_up()
     {
         // A server installed before L23: its settings file has only the port.
         Settings("""{ "OpenBook": { "WindowsServer": { "Port": 5190 } } }""");
-        _cloudflare.PublicPort = null;
 
         var outcome = await Connect();
 
@@ -108,6 +107,72 @@ public sealed class CloudflareSetupTests : IDisposable
     }
 
     [Fact]
+    public async Task OpenBooks_own_people_get_the_outside_port_never_the_ordinary_one()
+    {
+        Settings("""{ "OpenBook": { "WindowsServer": { "Port": 5190 }, "PublicPort": 8081, "OutsidePort": 8282, "TrustedProxies": "127.0.0.1" } }""");
+        var outcome = await Connect(customers: true, staff: true);
+
+        Assert.True(outcome.Done, outcome.Message);
+        Assert.Equal("https://books.example.com", outcome.Staff);
+        Assert.Equal("https://pay.example.com", outcome.Customers);
+        var tunnel = Assert.Single(_cloudflare.Tunnels);
+        Assert.Contains("\"hostname\":\"pay.example.com\",\"service\":\"http://127.0.0.1:8081\"", tunnel.Value, StringComparison.Ordinal);
+        Assert.Contains("\"hostname\":\"books.example.com\",\"service\":\"http://127.0.0.1:8282\"", tunnel.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("5190", tunnel.Value, StringComparison.Ordinal);
+        Assert.Equal(2, _cloudflare.Records.Count);
+        var state = OutsideState.Read(Install())!;
+        Assert.Equal(("https://books.example.com", "https://pay.example.com"), (state.Staff, state.Customers));
+
+        // Tailscale stays out of the way: one address for each.
+        var tailscale = new OutsideSetup(Install(), new NoTailscale(installed: true), _ => Task.CompletedTask);
+        Assert.Contains("already come in through Cloudflare", (await tailscale.ConnectAsync(customers: false, CancellationToken.None)).Message, StringComparison.Ordinal);
+
+        // Staff no longer asked for: their address goes, the customers' stays as it was.
+        _window.Choices = 0;
+        outcome = await Connect(customers: true, staff: false);
+        Assert.True(outcome.Done, outcome.Message);
+        Assert.Null(outcome.Staff);
+        Assert.Equal(0, _window.Choices);
+        Assert.Equal("pay.example.com", Assert.Single(_cloudflare.Records).Value.Name);
+        Assert.DoesNotContain("books.example.com", Assert.Single(_cloudflare.Tunnels).Value, StringComparison.Ordinal);
+        Assert.Null(OutsideState.Read(Install())!.Staff);
+
+        // And asked for again: only their name is asked, on the same domain and tunnel.
+        outcome = await Connect(customers: true, staff: true);
+        Assert.True(outcome.Done, outcome.Message);
+        var asked = _window.Said.Last(m => m.Step == "choose");
+        Assert.True(asked is { NeedsName: false, NeedsStaffName: true, Domains.Count: 1 });
+        Assert.Single(_cloudflare.Tunnels);
+
+        Assert.True((await Setup().DisconnectAsync(_window, hereOnly: false, CancellationToken.None)).Done);
+        Assert.Empty(_cloudflare.Records);
+        Assert.Empty(_cloudflare.Tunnels);
+        Assert.Null(OutsideState.Read(Install()));
+    }
+
+    [Fact]
+    public async Task The_outside_port_is_added_to_the_settings_only_for_staff_and_the_names_must_differ()
+    {
+        Assert.True((await Connect()).Done);
+        Assert.DoesNotContain("OutsidePort", File.ReadAllText(Path.Combine(_folder, "settings.json")), StringComparison.Ordinal);
+        Assert.Equal(0, _restarts);
+
+        var settings = new OutsideSettings(Install());
+        var (changed, port, publicPort, outsidePort) = settings.Ensure(outside: true);
+        Assert.True(changed);
+        Assert.Equal((5190, 8081), (port, publicPort));
+        Assert.InRange(outsidePort!.Value, OutsideSettings.DefaultOutsidePort, OutsideSettings.DefaultOutsidePort + 100);
+        Assert.False(settings.Ensure(outside: true).Changed);
+
+        Assert.False((await Connect(customers: false, staff: false)).Done);
+        Assert.True((await Setup().DisconnectAsync(_window, hereOnly: false, CancellationToken.None)).Done);
+        Settings("""{ "OpenBook": { "WindowsServer": { "Port": 5190 }, "PublicPort": 8081, "OutsidePort": 8282, "TrustedProxies": "127.0.0.1" } }""");
+        _window.Replies.Enqueue(new OutsideReply("example.com", "same", StaffName: "same"));
+        Assert.True((await Connect(customers: true, staff: true)).Done);
+        Assert.Contains(_window.Said, m => m.Text?.Contains("need different names", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
     public async Task Stopping_takes_away_what_openbook_made_and_nothing_else()
     {
         Assert.True((await Connect()).Done);
@@ -133,7 +198,7 @@ public sealed class CloudflareSetupTests : IDisposable
         _cloudflare.Down = true;
         var outcome = await Setup(client: null).DisconnectAsync(_window, hereOnly: true, CancellationToken.None);
         Assert.True(outcome.Done);
-        Assert.Contains("still in your Cloudflare account", outcome.Message, StringComparison.Ordinal);
+        Assert.Contains("in your Cloudflare account: delete them there", outcome.Message, StringComparison.Ordinal);
         Assert.Equal(ConnectorState.None, _connector.State);
         Assert.Null(OutsideState.Read(Install()));
     }
@@ -161,13 +226,13 @@ public sealed class CloudflareSetupTests : IDisposable
     public async Task Saying_no_or_closing_the_window_changes_nothing()
     {
         _window.Allow = false;
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(Connect);
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Connect());
         Assert.Contains("wasn't allowed", refused.Message, StringComparison.Ordinal);
 
         _window.Allow = true;
         using var closed = new CancellationTokenSource();
         _window.OnChoose = closed.Cancel;
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Setup().ConnectAsync(_window, closed.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Setup().ConnectAsync(_window, customers: true, staff: false, closed.Token));
 
         Assert.True(_cloudflare.Revoked);
         Assert.Empty(_cloudflare.Tunnels);
@@ -181,7 +246,7 @@ public sealed class CloudflareSetupTests : IDisposable
     public async Task A_try_that_stopped_part_way_is_picked_up_by_the_next()
     {
         _cloudflare.RefuseRecords = true;
-        var failed = await Assert.ThrowsAsync<InvalidOperationException>(Connect);
+        var failed = await Assert.ThrowsAsync<InvalidOperationException>(() => Connect());
         Assert.Contains("No DNS for you", failed.Message, StringComparison.Ordinal);
         Assert.True(_cloudflare.Revoked);
         Assert.True(Setup().Status().Unfinished);
@@ -210,7 +275,7 @@ public sealed class CloudflareSetupTests : IDisposable
         _cloudflare.AddressKnown = false;
         outcome = await Connect();
         Assert.True(outcome.Done);
-        Assert.Contains(outcome.Notes, n => n.Contains("Check the address", StringComparison.Ordinal));
+        Assert.Contains(outcome.Notes, n => n.Contains("can't be opened from this computer yet", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -236,7 +301,7 @@ public sealed class CloudflareSetupTests : IDisposable
     public async Task Without_a_registration_or_the_connector_it_isnt_offered()
     {
         Assert.False(Setup(client: null).Status().Offered);
-        Assert.False((await Setup(client: null).ConnectAsync(_window, CancellationToken.None)).Done);
+        Assert.False((await Setup(client: null).ConnectAsync(_window, customers: true, staff: false, CancellationToken.None)).Done);
         _connector.Present = false;
         Assert.False(Setup().Status().Offered);
         Assert.Contains("installer", (await Connect()).Message, StringComparison.Ordinal);
@@ -255,11 +320,14 @@ public sealed class CloudflareSetupTests : IDisposable
     [Fact]
     public void A_state_file_with_anything_odd_in_it_names_nothing_at_cloudflare()
     {
-        var good = new CloudflareLink(Account, Zone, "example.com", "pay.example.com", Guid.NewGuid().ToString(), null);
+        var good = new CloudflareLink(Account, Zone, "example.com", Guid.NewGuid().ToString(), "pay.example.com");
         Assert.True(good.IsValid);
         Assert.False((good with { Account = "../zones" }).IsValid);
         Assert.False((good with { Tunnel = "x/y" }).IsValid);
         Assert.False((good with { Host = "pay.other.com" }).IsValid);
+        Assert.False((good with { StaffHost = "books.other.com" }).IsValid);
+        Assert.False((good with { StaffHost = "pay.example.com" }).IsValid);
+        Assert.False((good with { StaffRecord = new string('a', 32) }).IsValid);
         Assert.False((good with { Record = "1?a=b" }).IsValid);
         new OutsideState(null, "https://pay.example.com", DateTimeOffset.UtcNow, good with { Zone = "*" }).Write(Install());
         Assert.Null(OutsideState.Read(Install())!.Cloudflare);
@@ -297,7 +365,7 @@ public sealed class CloudflareSetupTests : IDisposable
             Choices++;
             OnChoose?.Invoke();
             ct.ThrowIfCancellationRequested();
-            return Task.FromResult(Replies.Count > 0 ? Replies.Dequeue() : new OutsideReply("example.com", "pay"));
+            return Task.FromResult(Replies.Count > 0 ? Replies.Dequeue() : new OutsideReply("example.com", "pay", StaffName: "books"));
         }
     }
 
@@ -332,7 +400,6 @@ public sealed class CloudflareSetupTests : IDisposable
         public bool Down { get; set; }
         public bool RefuseRecords { get; set; }
         public bool AddressKnown { get; set; } = true;
-        public int? PublicPort { get; set; } = 8081;
         public Func<bool> Connected { get; set; } = () => true;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -343,10 +410,12 @@ public sealed class CloudflareSetupTests : IDisposable
             var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
             if (url.AbsolutePath == "/reach")
             {
-                if (url.Host == "127.0.0.1" && (PublicPort is null || url.Port == PublicPort))
-                    return Json("""{"openBook":"me","port":"public"}""");
-                return AddressKnown && Connected() && Records.Values.Any(r => r.Name == url.Host)
-                    ? Json("""{"openBook":"me","port":"public"}""")
+                if (url.Host == "127.0.0.1")
+                    return Json($$"""{"openBook":"me","port":"{{(url.Port is >= 8200 ? "outside" : "public")}}"}""");
+                // As the tunnel sends it on: to the port its settings name for the host.
+                var service = Tunnels.Values.Select(v => System.Text.RegularExpressions.Regex.Match(v, $"\"hostname\":\"{System.Text.RegularExpressions.Regex.Escape(url.Host)}\",\"service\":\"http://127.0.0.1:(\\d+)\"")).FirstOrDefault(m => m.Success);
+                return AddressKnown && Connected() && service is not null && Records.Values.Any(r => r.Name == url.Host)
+                    ? Json($$"""{"openBook":"me","port":"{{(int.Parse(service.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) >= 8200 ? "outside" : "public")}}"}""")
                     : throw new HttpRequestException("no such host");
             }
 

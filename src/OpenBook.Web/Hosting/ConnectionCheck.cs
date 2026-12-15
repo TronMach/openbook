@@ -78,7 +78,7 @@ public sealed class ConnectionCheck(IHttpClientFactory clients, OpenBook.Applica
     public Answer AnswerFor(HttpContext http, int? publicPort)
     {
         ArgumentNullException.ThrowIfNull(http);
-        return new Answer(Instance, PublicPort.IsPublic(http, publicPort) ? "public" : "ordinary");
+        return new Answer(Instance, PublicPort.IsPublic(http, publicPort) ? "public" : http.CameFromOutside() ? "outside" : "ordinary");
     }
 
     public async Task<ReachResult> RunAsync(string? address, CancellationToken ct)

@@ -111,23 +111,29 @@ These need HTTPS, or work only in a browser on the server itself at `localhost`:
 
 It never replaces something else already published at those Tailscale ports: it says what's there and stops. Run it again to check, to add or take away customers, or to stop reaching OpenBook from outside (on its first page). It runs these commands, which an administrator can also run by hand from `C:\Program Files\OpenBook Server`: `OpenBook.Web.exe outside-status`, `outside-connect [--customers]` and `outside-disconnect`.
 
-### Customers' links through Cloudflare
+### With only a browser, through Cloudflare
 
-When the helper's first page asks **Who needs to reach OpenBook from outside?**, **Customers only** sets up customers' links with a Cloudflare account of your own instead. Customers need only a browser, and the address is on a web name you choose, such as `https://pay.smithbooks.com`. (The question is there once this version of OpenBook is registered with Cloudflare; without it, the helper sets up Tailscale.) You can do both: Cloudflare for customers, and Tailscale for your own people.
+When the helper's first page asks **How should people reach OpenBook?**, **With only a web browser (Cloudflare)** uses a Cloudflare account of your own instead of Tailscale. Tick who needs it: customers, your own people, or both. Each gets an address on a web name you choose, such as `https://pay.smithbooks.com` and `https://books.smithbooks.com`, and nobody installs anything. (The question is there once this version of OpenBook is registered with Cloudflare; without it, the helper sets up Tailscale.) You can also use Cloudflare for customers and Tailscale for your own people.
 
 1. **A Cloudflare account**: free, with a business address rather than a person's own. Turn on its two-factor sign-in.
 2. **A web name** in that account. Buy one just for OpenBook (roughly $10 to $15 a year, and leave automatic renewal on). Using a name your website or email already has means moving all its DNS to Cloudflare first, where a record missed on the way can stop your email. OpenBook never does that for you.
-3. **Connect to Cloudflare**: your browser opens, you choose **Allow**, and then choose the address. OpenBook makes one tunnel and one DNS record, starts the connector, checks that the address comes back to it, and gives up its access to your account.
+3. **Connect to Cloudflare**: your browser opens, you choose **Allow**, and then choose the address or addresses. OpenBook makes one tunnel and a DNS record for each, starts the connector, checks that they come back to it, and gives up its access to your account.
 4. In OpenBook, **Settings → System → Reach from outside** puts the address into customers' links and checks it.
 
 What to know:
 
-- **Only the public port is connected**: customers' pages and payment webhooks. The sign-in page and the API are never given to Cloudflare.
-- **Cloudflare decrypts what passes through it**: the customers' pages, invoice PDFs and webhooks. If that isn't acceptable, use Tailscale (Funnel) for customers too.
+- **The ordinary port is never connected.** Customers' address goes to the public port: their pages and payment webhooks, nothing else.
+- **Your own people's address goes to a door of its own**, the outside port (`OpenBook:OutsidePort` in `settings.json`, 8082 or the next free one, reachable only from this computer). It has the sign-in page, so anyone on the internet can find it, and it's stricter than the office's:
+  - An approved device is always needed, whatever the trusted devices rule says. Someone with only a password can add a passkey and wait, and nothing else. Approve a device only when you know whose it is.
+  - Wrong passwords from the internet are counted apart, so nobody out there can lock your people out in the office.
+  - An API key works only with an address list on it. First-time setup and the health probe aren't there.
+- **The first device is approved from the office**: sign in at the new address, add a passkey, then approve it at OpenBook's usual address under **Settings → Sign-in and two-factor → Trusted devices**.
+- **Cloudflare decrypts what passes through it**: customers' pages, and with your own people connected, the pages of your books they open and the passwords they type. If that isn't acceptable, use Tailscale.
+- Through Cloudflare, an upload can be at most 100 MB and a page has to answer within about two minutes. Restore a large backup in the office.
 - **The connector** is Cloudflare's own `cloudflared.exe`, installed with OpenBook and updated with it. It runs as the Windows service **OpenBook Server - customers' links** (`OpenBookConnector`), under an account that can read its key, `C:\ProgramData\OpenBook\connector-key.txt`, and nothing else of OpenBook's. It only makes outgoing connections, to port 7844: allow that if your firewall restricts what goes out.
-- **Run the helper again** to check and repair it, or to stop it. **Stop customers' links** removes the address and tunnel from Cloudflare. **Stop only this computer's connector** closes it at once without signing in, and leaves those for you to delete. Uninstalling OpenBook Server removes the connector and its key, but not what's at Cloudflare.
+- **Run the helper again** to check and repair it, or to stop it. Untick customers or your own people to take away their address only. **Stop using Cloudflare** removes the addresses and tunnel from Cloudflare. **Stop only this computer's connector** closes it at once without signing in, and leaves those for you to delete. Uninstalling OpenBook Server removes the connector and its key, but not what's at Cloudflare.
 
-If you made a tunnel at Cloudflare yourself, `OpenBook.Web.exe outside-connector-install --key-file <file>` starts the connector with its key (as an administrator). Point the tunnel at `http://127.0.0.1:<public port>`, never the ordinary port.
+If you made a tunnel at Cloudflare yourself, `OpenBook.Web.exe outside-connector-install --key-file <file>` starts the connector with its key (as an administrator). Point the tunnel at `http://127.0.0.1:<public port>`, never the ordinary port. For your own people, give `OpenBook:OutsidePort` a free port and point a second address at that.
 
 For WireGuard, a router's VPN or your own proxy, follow the [remote access guide](remote-access.md).
 

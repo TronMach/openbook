@@ -141,7 +141,9 @@ public sealed class OutsideSetup(Installation installation, ITailscaleRunner tai
         if (OutsideSettings.HasOwnEndpoints(_settings.Read()))
             return Stop(OutsideSettings.OwnEndpoints, null);
 
-        // One way for customers at a time: their links have one address.
+        // One address for each: a passkey works only where it was made, and links have one address.
+        if (OutsideState.Read(installation)?.Cloudflare?.StaffAddress is { } own)
+            return Stop($"Your own people already come in through Cloudflare, at {own}. Stop that first to use Tailscale instead.", null);
         if (customers && CloudflareAddress() is { } cloudflare)
             return Stop($"Customers' links already come through Cloudflare, at {cloudflare}. Untick customers here to set up Tailscale for your own people only, or stop Cloudflare first.", null);
 
@@ -170,7 +172,7 @@ public sealed class OutsideSetup(Installation installation, ITailscaleRunner tai
             return Stop(Taken(state.DnsName, CustomersHttpsPort, customersTarget), null);
 
         // Then the settings: the public port and the trusted proxy, so OpenBook sees people's own addresses.
-        var (changed, port, publicPort) = _settings.Ensure();
+        var (changed, port, publicPort, _) = _settings.Ensure();
         if (changed)
         {
             await restartOpenBook(ct);
@@ -265,7 +267,7 @@ public sealed class OutsideSetup(Installation installation, ITailscaleRunner tai
     }
 
     /// <summary>Where customers come in through Cloudflare, when they do: Tailscale's set-up leaves that as it is.</summary>
-    private string? CloudflareAddress() => OutsideState.Read(installation)?.Cloudflare is { Record: not null } link ? $"https://{link.Host}" : null;
+    private string? CloudflareAddress() => OutsideState.Read(installation)?.Cloudflare?.CustomersAddress;
 
     private void ForgetTailscale() =>
         new OutsideState(null, CloudflareAddress(), DateTimeOffset.UtcNow, OutsideState.Read(installation)?.Cloudflare).WriteOrRemove(installation);

@@ -71,16 +71,17 @@ public sealed class ApiKeyService(ICompanyStore store, IClock clock, ICurrentUse
 
     /// <summary>The key's user and the scopes the key is limited to.</summary>
     public async Task<ApiKeyUser?> AuthenticateKeyAsync(string? token, CancellationToken ct = default) =>
-        (await AuthenticateKeyAsync(token, null, checkAddress: false, ct)).User;
+        (await AuthenticateKeyAsync(token, null, checkAddress: false, needsList: false, ct)).User;
 
     /// <summary>
     /// The key's user and scopes, from <paramref name="address"/>: a key with an address list is refused anywhere else
     /// (<see cref="ApiKeyCheck.WrongAddress"/>, so the caller can say why).
     /// </summary>
-    public Task<ApiKeyCheck> AuthenticateKeyAsync(string? token, System.Net.IPAddress? address, CancellationToken ct = default) =>
-        AuthenticateKeyAsync(token, address, checkAddress: true, ct);
+    /// <param name="fromOutside">It came in by the door for the internet, where a key without a list is refused too.</param>
+    public Task<ApiKeyCheck> AuthenticateKeyAsync(string? token, System.Net.IPAddress? address, bool fromOutside, CancellationToken ct = default) =>
+        AuthenticateKeyAsync(token, address, checkAddress: true, needsList: fromOutside, ct);
 
-    private async Task<ApiKeyCheck> AuthenticateKeyAsync(string? token, System.Net.IPAddress? address, bool checkAddress, CancellationToken ct)
+    private async Task<ApiKeyCheck> AuthenticateKeyAsync(string? token, System.Net.IPAddress? address, bool checkAddress, bool needsList, CancellationToken ct)
     {
         if (token is null || !token.StartsWith(ApiKey.TokenPrefix, StringComparison.Ordinal) || token.Length > 200)
             return default;
@@ -89,7 +90,7 @@ public sealed class ApiKeyService(ICompanyStore store, IClock clock, ICurrentUse
         if (key is null || !key.IsUsable(now) || await store.GetUserAsync(key.UserId, ct) is not { IsActive: true } user
             || user.AccessEnded(CompanyTime.TodayAt(now, CompanyTime.Zone)))
             return default;
-        if (checkAddress && !key.AllowsAddress(address))
+        if (checkAddress && (!key.AllowsAddress(address) || (needsList && string.IsNullOrWhiteSpace(key.AllowedNetworks))))
             return new ApiKeyCheck(null, WrongAddress: true);
         if (key.RecordUse(now, address?.ToString()))
             await store.SaveChangesAsync(ct);

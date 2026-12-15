@@ -502,7 +502,10 @@ public sealed class AccessMiddleware(RequestDelegate next)
                 return;
             }
 
-            if (http.User.MustSetUpTwoFactor() && !AccessRules.AllowedBeforeTwoFactorSetup(http.Request.Path, http.GetEndpoint()))
+            // From the internet the approved device comes first: someone with only a password mustn't be able to set up
+            // two-factor sign-in on the owner's account.
+            var deviceFirst = http.CameFromOutside() && http.User.NeedsApprovedDevice();
+            if (!deviceFirst && http.User.MustSetUpTwoFactor() && !AccessRules.AllowedBeforeTwoFactorSetup(http.Request.Path, http.GetEndpoint()))
             {
                 if (http.Request.Path.StartsWithSegments("/api"))
                 {
@@ -518,7 +521,7 @@ public sealed class AccessMiddleware(RequestDelegate next)
             }
 
             if (http.User.NeedsApprovedDevice()
-                && !AccessRules.AllowedWithoutApprovedDevice(http.Request.Path, http.Request.Method, http.GetEndpoint(), http.User.MustSetUpTwoFactor()))
+                && !AccessRules.AllowedWithoutApprovedDevice(http.Request.Path, http.Request.Method, http.GetEndpoint(), !deviceFirst && http.User.MustSetUpTwoFactor()))
             {
                 if (http.Request.Path.StartsWithSegments("/api"))
                 {
@@ -632,7 +635,7 @@ public sealed partial class ApiKeyAuthenticationHandler(IOptionsMonitor<Authenti
         var header = Request.Headers.Authorization.ToString();
         if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             return AuthenticateResult.NoResult();
-        var check = await keys.AuthenticateKeyAsync(header["Bearer ".Length..].Trim(), Context.Connection.RemoteIpAddress, Context.RequestAborted);
+        var check = await keys.AuthenticateKeyAsync(header["Bearer ".Length..].Trim(), Context.Connection.RemoteIpAddress, Context.CameFromOutside(), Context.RequestAborted);
         if (check.WrongAddress)
         {
             // A good key from somewhere it isn't allowed: perhaps copied. Worth a line in the log, and a clear answer.
@@ -657,7 +660,9 @@ public sealed partial class ApiKeyAuthenticationHandler(IOptionsMonitor<Authenti
         Response.StatusCode = StatusCodes.Status401Unauthorized;
         Response.Headers.WWWAuthenticate = "Bearer";
         if (Context.Items.ContainsKey(WrongAddressItem))
-            await Response.WriteAsJsonAsync(new { code = "auth.key_address", message = "This API key can only be used from the addresses listed on it." });
+            await Response.WriteAsJsonAsync(new { code = "auth.key_address", message = Context.CameFromOutside()
+                ? "From the internet, an API key works only with a list of addresses on it, and from one of those."
+                : "This API key can only be used from the addresses listed on it." });
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "An API key was refused from {Address}, outside the addresses listed on it")]

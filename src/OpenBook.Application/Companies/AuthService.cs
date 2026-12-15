@@ -61,7 +61,12 @@ public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, Sig
     /// <param name="password">Their password.</param>
     /// <param name="address">Where from: wrong passwords shut out that address, not the person (see <see cref="SignInThrottle"/>).</param>
     /// <param name="ct">Cancels the sign-in.</param>
-    public async Task<SignInResult> SignInAsync(string username, string password, string? address, CancellationToken ct = default)
+    public Task<SignInResult> SignInAsync(string username, string password, string? address, CancellationToken ct = default) =>
+        SignInAsync(username, password, address, fromOutside: false, ct);
+
+    /// <inheritdoc cref="SignInAsync(string, string, string?, CancellationToken)"/>
+    /// <param name="fromOutside">By the door for the internet: wrong passwords there count apart, and never shut anyone out elsewhere.</param>
+    public async Task<SignInResult> SignInAsync(string username, string password, string? address, bool fromOutside, CancellationToken ct = default)
     {
         User? user;
         try
@@ -86,14 +91,16 @@ public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, Sig
             return new SignInResult(SignInStatus.InvalidCredentials);
         }
 
-        if (!await CheckPasswordAsync(user, password, address, ct))
+        if (!await CheckPasswordAsync(user, password, address, fromOutside, ct))
         {
             var now = clock.UtcNow;
-            var until = user.IsLockedOut(now) ? user.LockedUntil : throttle.BlockedUntil(user.Id, address, now);
+            var until = user.IsLockedOut(now) ? user.LockedUntil : throttle.BlockedUntil(user.Id, address, now) ?? (fromOutside ? throttle.OutsideBlockedUntil(user.Id, now) : null);
             return until is null ? new SignInResult(SignInStatus.InvalidCredentials) : new SignInResult(SignInStatus.LockedOut, LockedUntil: until);
         }
 
         throttle.Clear(user.Id, address);
+        if (fromOutside)
+            throttle.ClearOutside(user.Id);
 
         var settings = await store.GetSignInSettingsAsync(ct);
         if (settings is { SsoOnly: true, IsSsoReady: true } && user.Role != UserRole.Admin)
@@ -155,7 +162,7 @@ public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, Sig
     public async Task<bool> VerifyPasswordAsync(Guid userId, string password, CancellationToken ct = default)
     {
         var user = await store.GetUserAsync(userId, ct) ?? throw new EntityNotFoundException("user", userId);
-        return await CheckPasswordAsync(user, password, null, ct);
+        return await CheckPasswordAsync(user, password, null, fromOutside: false, ct);
     }
 
     /// <summary>The claim on the sign-in cookie naming its <see cref="UserSession"/>.</summary>
@@ -250,7 +257,7 @@ public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, Sig
     public async Task<AuthenticatedUser> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken ct = default)
     {
         var user = await store.GetUserAsync(userId, ct) ?? throw new EntityNotFoundException("user", userId);
-        if (!await CheckPasswordAsync(user, currentPassword, null, ct))
+        if (!await CheckPasswordAsync(user, currentPassword, null, fromOutside: false, ct))
             throw new DomainException("auth.wrong_password", "The current password is incorrect.");
 
         User.ValidatePassword(newPassword);
@@ -337,10 +344,11 @@ public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, Sig
 
     private Task Notify(User user, SecurityChange change, CancellationToken ct) => notices?.SendAsync(user, change, ct) ?? Task.CompletedTask;
 
-    private async Task<bool> CheckPasswordAsync(User user, string? password, string? address, CancellationToken ct)
+    private async Task<bool> CheckPasswordAsync(User user, string? password, string? address, bool fromOutside, CancellationToken ct)
     {
         var now = clock.UtcNow;
-        if (user.IsLockedOut(now) || throttle.BlockedUntil(user.Id, address, now) is not null)
+        if (user.IsLockedOut(now) || throttle.BlockedUntil(user.Id, address, now) is not null
+            || (fromOutside && throttle.OutsideBlockedUntil(user.Id, now) is not null))
         {
             // The same work as a wrong password, and a right one is refused too.
             hasher.Verify(DummyHash, password ?? string.Empty);
@@ -356,6 +364,20 @@ public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, Sig
                 // One address has had its tries; sign-in from there pauses (it wasn't paused before this one).
                 store.Add(AuditRecord.Create(now, "system", AuditAction.Updated, "user", user.Id, null,
                     JsonSerializer.Serialize(new { Note = $"{User.MaxFailedLogins} wrong passwords from one address: sign-in from it paused until {paused:u}", Address = address })));
+            }
+
+            if (fromOutside)
+            {
+                // Anyone on the internet can guess here, from as many addresses as they like. That may close this door to the
+                // person's password for a while, never the office's, nor their passkeys.
+                if (throttle.RecordOutsideFailure(user.Id, now) is { } shut)
+                {
+                    store.Add(AuditRecord.Create(now, "system", AuditAction.Updated, "user", user.Id, null,
+                        JsonSerializer.Serialize(new { Note = $"Too many wrong passwords from the internet: signing in with the password from there stopped until {shut:u}" })));
+                }
+
+                await store.SaveChangesAsync(ct);
+                return false;
             }
 
             await store.CountFailedLoginAsync(user, ct);
