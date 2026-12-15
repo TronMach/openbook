@@ -1,6 +1,6 @@
 # Internet access through the company's own Cloudflare account (L24, proposed 2026-12-15)
 
-**Status: a proposal. Nothing here is built, and whether to build it isn't decided.** It's written so that the cheap part (C0) can settle the open questions first.
+**Status: the trial (C0) passed on 2026-12-15; nothing is in OpenBook yet.** C1–C3 come next, once L23 is merged.
 
 The goal: someone with no network experience gets an `https` address for OpenBook Server for Windows that works in any browser, with nothing to install on staff or customers' devices, no router changes and no settings files. Each company uses its own Cloudflare account and web name, so the project runs no relay and carries nobody's traffic.
 
@@ -26,7 +26,7 @@ staff ────┘                                └─ books.<name> → 127
 
 The connector (`cloudflared`) only makes outgoing connections, so the router and firewall stay closed. The two ports stay as they are: the public port answers customers' pages and nothing else (`security.md`, Public port).
 
-## What Cloudflare's documentation says (read 2026-12-15)
+## What Cloudflare's documentation says (read 2026-12-15), and what the trial showed
 
 | Question | Answer |
 |---|---|
@@ -71,7 +71,7 @@ Sizes follow `ROADMAP.md` (S 0.5–1 M tokens, M 2–4 M, L 5–10 M).
 
 | Step | What | Size | Needs |
 |---|---|---|---|
-| C0 | A trial that answers the open questions | S | A Cloudflare account and a spare name |
+| C0 | A trial that answers the open questions (**done** 2026-12-15) | S | A Cloudflare account and a spare name |
 | C1 | The connector: packaged, installed as a service, updated | M | C0 |
 | C2 | Connect to Cloudflare | M | C0 |
 | C3 | Tunnel, addresses and the check | M | C1, C2 |
@@ -94,7 +94,24 @@ No product code. With a private client and a spare name, find out:
 
 **Stop here if** 1 has no workable answer or 2 lacks tunnels and DNS. The way left would then be a pasted API token, which is no easier than Tailscale.
 
-**First half done 2026-12-15** (a private client, a real account and a spare name): questions 1 and 2 pass. The browser came back to the loopback address, the code was exchanged with PKCE and no secret, a tunnel with two addresses on two ports and a DNS record were made and deleted, and the revoked sign-in stopped working (403). In the dashboard the tunnel scope is **Cloudflare One Connectors**, Edit. Open: 3–6, the port varying, and a scope for buying names.
+**First half done 2026-12-15** (a private client, a real account and a spare name): questions 1 and 2 pass. The browser came back to the loopback address, the code was exchanged with PKCE and no secret, a tunnel with two addresses on two ports and a DNS record were made and deleted, and the revoked sign-in stopped working (403). In the dashboard the tunnel scope is **Cloudflare One Connectors**, Edit.
+
+**Second half done 2026-12-15** (a made-up company on a Release publish, `cloudflared` 2026.12.0, both addresses on one tunnel for under an hour, everything removed afterwards): questions 3 and 4 pass.
+
+- A live page stayed connected through ten idle minutes and answered in about 50 ms. With the connector off for 3 s and for 25 s it reconnected by itself and kept what was typed.
+- A 9.3 MB attachment uploaded in 5 s (OpenBook's own limit is 10 MB, well under Cloudflare's).
+- An answer taking 100 s arrived; one taking 135 s was cut off at 125 s with a 524. Anything that could run longer on a big company's books needs to run as a job.
+- OpenBook saw the visitor's own address, and a made-up `X-Forwarded-For` didn't change it: one entry arrives, set by Cloudflare. `X-Forwarded-Proto` is `https`.
+- Each address reached its own port; the sign-in page and API are 404 at the customers' address.
+
+Learned for the build:
+
+- **Give file rights by SID, never by name.** On a computer named like its user, `icacls … /grant NAME:F` gave the key file to the computer, and the connector couldn't read it.
+- The connector answers 503 for a moment after starting, until it has fetched its rules: the check has to retry.
+- A tunnel can be deleted only once its connections are gone: stop the connector first, then retry.
+- The sign-in cookie is marked `secure` through the tunnel, but the antiforgery cookie isn't (ASP.NET Core's default). Set it to follow the request, as the others do, in C5 or before.
+
+Still open: 5 and 6 (neither blocks C1–C3), the port varying, and a scope for buying names (C4).
 
 ### C1 The connector
 
