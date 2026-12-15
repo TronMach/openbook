@@ -20,6 +20,8 @@ Download `OpenBook-Setup-<version>.exe` from the [releases page](https://github.
 - **Just me, on this computer** installs OpenBook Desktop. It needs no administrator.
 - **Several people on our network** installs OpenBook Server for Windows, which needs an administrator. This computer keeps the books and stays on; everyone else opens OpenBook in their browser, with nothing to install. If you already keep a company with OpenBook Desktop on this computer, the installer offers to bring it along. Its last page gives the address for the other computers, such as `http://office-pc:5190`, and opens OpenBook to set up your company. Then invite people under **Settings → Users and invitations**.
 
+The installer also asks **Will anyone use OpenBook away from this office?** If people will work from home, or customers will open invoice links or pay online, choose one of the **Yes** answers. At the end, the installer offers to start **OpenBook Server - Reach from outside**, a helper that takes you through it step by step with Tailscale, a free private network for your own devices, so OpenBook's sign-in page is never on the open internet. You can start the helper later from the Start menu too. Chapter 8 ("Reaching OpenBook from outside") has the rest.
+
 Whoever looks after the computer will find more in `docs/admin/windows-server.md`: backups to another place, updates, and what to do when another computer can't open the address.
 
 #### Before you run the installer

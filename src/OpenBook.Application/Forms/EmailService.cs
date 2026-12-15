@@ -72,6 +72,27 @@ public sealed class EmailService(
         return settings;
     }
 
+    /// <summary>
+    /// Only the address customers' links use (Settings → System → Reach from outside, L23), leaving how email is sent as
+    /// it is.
+    /// </summary>
+    public async Task<EmailSettings> SetLinkAddressAsync(string? address, CancellationToken ct = default)
+    {
+        var company = await companies.GetRequiredCompanyAsync(ct);
+        var settings = await companies.GetEmailSettingsAsync(ct);
+        if (settings is null)
+        {
+            settings = EmailSettings.Default();
+            companies.Add(settings);
+        }
+
+        var before = Snapshot(settings);
+        settings.SetLinkAddress(address);
+        companies.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, SettingsEntity, company.Id, before, Snapshot(settings)));
+        await companies.SaveChangesAsync(ct);
+        return settings;
+    }
+
     public async Task SendTestAsync(string to, CancellationToken ct = default)
     {
         var company = await companies.GetRequiredCompanyAsync(ct);
