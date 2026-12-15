@@ -137,7 +137,7 @@ public sealed partial class WindowsServerTests : IAsyncLifetime
         var made = WindowsServerCommands.WriteSettings(install, "5300");
         Assert.Equal(5300, WindowsServerHost.Port(made));
         // Ready for a tunnel on this computer (L23): the public port (not the ordinary one) and loopback as the one proxy.
-        Assert.InRange(PublicPort.Read(made)!.Value, OpenBook.Web.Hosting.Outside.OutsideSetup.DefaultPublicPort, OpenBook.Web.Hosting.Outside.OutsideSetup.DefaultPublicPort + 100);
+        Assert.InRange(PublicPort.Read(made)!.Value, OpenBook.Web.Hosting.Outside.OutsideSettings.DefaultPublicPort, OpenBook.Web.Hosting.Outside.OutsideSettings.DefaultPublicPort + 100);
         Assert.Equal("127.0.0.1", made[TrustedProxies.Key]);
         Assert.Equal(ForwardedTrust.ListedProxies, TrustedProxies.Trust(made));
         // An update doesn't move the server.
@@ -286,6 +286,16 @@ public sealed partial class WindowsServerTests : IAsyncLifetime
         Assert.Equal("/settings/system/outside?linked=1#links", response.Headers.Location?.OriginalString);
         Assert.Equal("https://openbook.tail1234.ts.net:8443", await InScope(app, sp => sp.GetRequiredService<EmailService>().LinkBaseAsync()));
         Assert.Contains("Customers' links use the address the server publishes.", WebUtility.HtmlDecode(await browser.GetStringAsync("/settings/system/outside")), StringComparison.Ordinal);
+
+        // Customers through Cloudflare (L24), and nobody's connector running on this computer: that's said.
+        new OpenBook.Web.Hosting.Outside.OutsideState(null, "https://pay.example.com", DateTimeOffset.UtcNow,
+            new OpenBook.Web.Hosting.Outside.CloudflareLink(new string('a', 32), new string('b', 32), "example.com", "pay.example.com", Guid.NewGuid().ToString(), new string('c', 32))).Write(install);
+        page = WebUtility.HtmlDecode(await browser.GetStringAsync("/settings/system/outside"));
+        Assert.Contains("through Cloudflare", page, StringComparison.Ordinal);
+        Assert.Contains("they reach OpenBook only in the office", page, StringComparison.Ordinal);
+        Assert.Contains("Use https://pay.example.com in customers' links", page, StringComparison.Ordinal);
+        if (OperatingSystem.IsWindows())
+            Assert.Contains("isn't running on the server computer", page, StringComparison.Ordinal);
 
         // A file that isn't what the helper writes shows nothing, and links nothing.
         File.WriteAllText(OpenBook.Web.Hosting.Outside.OutsideState.PathOf(install)!, """{ "staff": "javascript:alert(1)", "customers": "http://plain.example" }""");

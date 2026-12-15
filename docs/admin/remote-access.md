@@ -73,6 +73,8 @@ Customers' links have to open for anyone, so they need a public address. Point t
 
 A Cloudflare Tunnel connects out from your server to Cloudflare, which gives the public address HTTPS, so no port is opened on your router. It needs a domain managed by Cloudflare. Cloudflare decrypts what passes through the tunnel: customers' pages, invoice PDFs and webhooks. If that isn't acceptable for your business, use your own proxy (below).
 
+On Server for Windows, the helper can set this up for you ([Customers' links through Cloudflare](windows-server.md#customers-links-through-cloudflare)). With Docker:
+
 1. In Cloudflare's Zero Trust dashboard, under **Networks → Tunnels**, create a tunnel and choose Docker. Copy its token.
 2. Beside `docker-compose.yml`, put it in `.env`: `CLOUDFLARE_TUNNEL_TOKEN=…`.
 3. In the tunnel's settings, add a public hostname such as `pay.example.com` with the service `http://openbook:8081`. Never use `8080`, the ordinary port that signs people in.

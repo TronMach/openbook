@@ -1,6 +1,4 @@
-using System.Net;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using OpenBook.Web.Security;
 
 namespace OpenBook.Web.Hosting.Outside;
@@ -14,9 +12,10 @@ namespace OpenBook.Web.Hosting.Outside;
 /// <param name="Staff">The address OpenBook's own people open over Tailscale, once it's published.</param>
 /// <param name="Customers">The address customers' links use, once Funnel publishes it.</param>
 /// <param name="Problem">Something the helper can't put right itself, in words for the person.</param>
+/// <param name="Cloudflare">Customers' links through Cloudflare (L24), which needs no Tailscale.</param>
 public sealed record OutsideStatus(
     bool Installed, string? Backend, string? Machine, string? Tailnet, string? DnsName, bool HttpsReady,
-    int Port, int? PublicPort, bool LoopbackTrusted, string? Staff, string? Customers, string? Problem)
+    int Port, int? PublicPort, bool LoopbackTrusted, string? Staff, string? Customers, string? Problem, CloudflareStatus? Cloudflare = null)
 {
     public bool SignedIn => Backend == "Running";
 }
@@ -32,7 +31,9 @@ public sealed record OutsideResult(bool Done, string Message, string? PageToOpen
 /// What the setup helper has published, kept in <see cref="Installation.DataFolder"/> as <c>outside.json</c> so the
 /// Settings → System → Reach from outside page can show the addresses (the service can't ask Tailscale itself).
 /// </summary>
-public sealed record OutsideState(string? Staff, string? Customers, DateTimeOffset At)
+/// <param name="Customers">The address for customers' links, by whichever way they come.</param>
+/// <param name="Cloudflare">What OpenBook made at Cloudflare, when customers come that way (<see cref="CloudflareSetup"/>).</param>
+public sealed record OutsideState(string? Staff, string? Customers, DateTimeOffset At, CloudflareLink? Cloudflare = null)
 {
     public const string FileName = "outside.json";
 
@@ -50,7 +51,7 @@ public sealed record OutsideState(string? Staff, string? Customers, DateTimeOffs
         {
             var state = JsonSerializer.Deserialize<OutsideState>(File.ReadAllText(file), Json);
             // Only web addresses are shown and linked.
-            return state is null ? null : state with { Staff = WebAddress(state.Staff), Customers = WebAddress(state.Customers) };
+            return state is null ? null : state with { Staff = WebAddress(state.Staff), Customers = WebAddress(state.Customers), Cloudflare = state.Cloudflare is { IsValid: true } link ? link : null };
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -62,6 +63,15 @@ public sealed record OutsideState(string? Staff, string? Customers, DateTimeOffs
     {
         var file = PathOf(installation) ?? throw new InvalidOperationException("This is for OpenBook Server for Windows.");
         File.WriteAllText(file, JsonSerializer.Serialize(this, Json));
+    }
+
+    /// <summary>Writes it, or removes the file when nothing is published any more.</summary>
+    public void WriteOrRemove(Installation installation)
+    {
+        if (Staff is null && Customers is null && Cloudflare is null)
+            Remove(installation);
+        else
+            Write(installation);
     }
 
     public static void Remove(Installation installation)
@@ -88,36 +98,25 @@ public sealed record OutsideState(string? Staff, string? Customers, DateTimeOffs
 /// </summary>
 public sealed class OutsideSetup(Installation installation, ITailscaleRunner tailscale, Func<CancellationToken, Task> restartOpenBook)
 {
+    private readonly OutsideSettings _settings = new(installation);
+
     /// <summary>The tailnet-only HTTPS port for OpenBook's own people.</summary>
     public const int StaffHttpsPort = 443;
 
     /// <summary>The internet-facing HTTPS port for customers (Funnel allows 443, 8443 and 10000).</summary>
     public const int CustomersHttpsPort = 8443;
 
-    public const int DefaultPublicPort = 8081;
-
-    /// <summary>The proxy OpenBook believes: Tailscale, on this computer.</summary>
-    public const string Loopback = "127.0.0.1";
-
     private static readonly TimeSpan Quick = TimeSpan.FromSeconds(20);
 
     // Long enough for a first certificate; it waits no longer than this for a page someone must open.
     private static readonly TimeSpan Publish = TimeSpan.FromSeconds(60);
 
-    /// <summary>The public port for a new settings file: 8081, or the next one nothing listens on that isn't the ordinary port.</summary>
-    public static int FreePublicPort(int ordinaryPort)
-    {
-        var taken = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Select(l => l.Port).ToHashSet();
-        taken.Add(ordinaryPort);
-        return Enumerable.Range(DefaultPublicPort, 100).FirstOrDefault(p => !taken.Contains(p), DefaultPublicPort + 100);
-    }
-
     public async Task<OutsideStatus> StatusAsync(CancellationToken ct)
     {
-        var settings = ReadSettings();
+        var settings = _settings.Read();
         var port = WindowsServerHost.Port(settings);
-        var publicPort = PublicPortOf(settings);
-        var loopback = LoopbackTrusted(settings);
+        var publicPort = OutsideSettings.PublicPortOf(settings);
+        var loopback = OutsideSettings.LoopbackTrusted(settings);
         if (tailscale.Program is null)
             return new OutsideStatus(false, null, null, null, null, false, port, publicPort, loopback, null, null, null);
 
@@ -127,8 +126,8 @@ public sealed class OutsideSetup(Installation installation, ITailscaleRunner tai
 
         var serve = state.Running ? await ServeAsync(state.DnsName, ct) : ServeState.None;
         var (staff, customers, problem) = Published(state, serve, port, publicPort);
-        if (problem is null && HasOwnEndpoints(settings))
-            problem = OwnEndpoints;
+        if (problem is null && OutsideSettings.HasOwnEndpoints(settings))
+            problem = OutsideSettings.OwnEndpoints;
         return new OutsideStatus(true, state.Backend, state.Machine, state.Tailnet, state.DnsName, state.HttpsReady,
             port, publicPort, loopback, staff, customers, problem);
     }
@@ -139,8 +138,12 @@ public sealed class OutsideSetup(Installation installation, ITailscaleRunner tai
         var notes = new List<string>();
         if (tailscale.Program is null)
             return Stop("Install Tailscale on this computer first (step 2), then come back here.", Tailscale.DownloadPage);
-        if (HasOwnEndpoints(ReadSettings()))
-            return Stop(OwnEndpoints, null);
+        if (OutsideSettings.HasOwnEndpoints(_settings.Read()))
+            return Stop(OutsideSettings.OwnEndpoints, null);
+
+        // One way for customers at a time: their links have one address.
+        if (customers && CloudflareAddress() is { } cloudflare)
+            return Stop($"Customers' links already come through Cloudflare, at {cloudflare}. Untick customers here to set up Tailscale for your own people only, or stop Cloudflare first.", null);
 
         var (state, said) = await StateAsync(ct);
         if (state is null)
@@ -159,15 +162,15 @@ public sealed class OutsideSetup(Installation installation, ITailscaleRunner tai
 
         // Something else already published at those ports stops it before anything changes.
         var serve = await ServeAsync(state.DnsName, ct);
-        var current = ReadSettings();
+        var current = _settings.Read();
         if (serve.TargetOf(StaffHttpsPort) is { } staffTarget && !Tailscale.SameTarget(staffTarget, WindowsServerHost.Port(current)))
             return Stop(Taken(state.DnsName, StaffHttpsPort, staffTarget), null);
         if (customers && serve.TargetOf(CustomersHttpsPort) is { } customersTarget
-            && !(PublicPortOf(current) is { } existing && Tailscale.SameTarget(customersTarget, existing)))
+            && !(OutsideSettings.PublicPortOf(current) is { } existing && Tailscale.SameTarget(customersTarget, existing)))
             return Stop(Taken(state.DnsName, CustomersHttpsPort, customersTarget), null);
 
         // Then the settings: the public port and the trusted proxy, so OpenBook sees people's own addresses.
-        var (changed, port, publicPort) = EnsureSettings();
+        var (changed, port, publicPort) = _settings.Ensure();
         if (changed)
         {
             await restartOpenBook(ct);
@@ -212,7 +215,7 @@ public sealed class OutsideSetup(Installation installation, ITailscaleRunner tai
                 null, staffAddress, null, notes);
         }
 
-        new OutsideState(staffAddress, customersAddress, DateTimeOffset.UtcNow).Write(installation);
+        new OutsideState(staffAddress, customersAddress ?? CloudflareAddress(), DateTimeOffset.UtcNow, OutsideState.Read(installation)?.Cloudflare).Write(installation);
         return new OutsideResult(true, customers
             ? "Done. Your own people open OpenBook at the first address, from devices on your tailnet; customers' links use the second, from anywhere."
             : "Done. Your own people open OpenBook at this address, from devices on your tailnet.", null, staffAddress, customersAddress, notes);
@@ -239,13 +242,13 @@ public sealed class OutsideSetup(Installation installation, ITailscaleRunner tai
     {
         if (tailscale.Program is null)
         {
-            OutsideState.Remove(installation);
+            ForgetTailscale();
             return new OutsideResult(true, "Tailscale isn't installed, so nothing is published.", null, null, null, []);
         }
 
-        var settings = ReadSettings();
+        var settings = _settings.Read();
         var port = WindowsServerHost.Port(settings);
-        var publicPort = PublicPortOf(settings);
+        var publicPort = OutsideSettings.PublicPortOf(settings);
         var (state, _) = await StateAsync(ct);
         var serve = state is { Running: true } ? await ServeAsync(state.DnsName, ct) : ServeState.None;
         if (publicPort is { } open && Tailscale.SameTarget(serve.TargetOf(CustomersHttpsPort), open))
@@ -253,7 +256,7 @@ public sealed class OutsideSetup(Installation installation, ITailscaleRunner tai
         if (Tailscale.SameTarget(serve.TargetOf(StaffHttpsPort), port))
             await tailscale.RunAsync(["serve", $"--https={StaffHttpsPort}", "off"], Quick, ct);
 
-        OutsideState.Remove(installation);
+        ForgetTailscale();
         var after = state is { Running: true } ? await ServeAsync(state.DnsName, ct) : ServeState.None;
         var left = Tailscale.SameTarget(after.TargetOf(StaffHttpsPort), port) || (publicPort is { } p && Tailscale.SameTarget(after.TargetOf(CustomersHttpsPort), p));
         return left
@@ -261,93 +264,11 @@ public sealed class OutsideSetup(Installation installation, ITailscaleRunner tai
             : new OutsideResult(true, "OpenBook is no longer published on Tailscale. People in the office open it at its usual address.", null, null, null, []);
     }
 
-    /// <summary>
-    /// Adds the public port and loopback as a trusted proxy to the settings file when they're missing; anything already
-    /// there is kept. Returns whether it changed, and the two ports.
-    /// </summary>
-    public (bool Changed, int Port, int PublicPort) EnsureSettings()
-    {
-        var file = installation.SettingsFile ?? throw new InvalidOperationException("This is for OpenBook Server for Windows.");
-        var settings = ReadSettings();
-        var port = WindowsServerHost.Port(settings);
-        var publicPort = PublicPortOf(settings);
-        var trusted = LoopbackTrusted(settings);
-        if (publicPort is { } existing && trusted)
-            return (false, port, existing);
+    /// <summary>Where customers come in through Cloudflare, when they do: Tailscale's set-up leaves that as it is.</summary>
+    private string? CloudflareAddress() => OutsideState.Read(installation)?.Cloudflare is { Record: not null } link ? $"https://{link.Host}" : null;
 
-        JsonObject root;
-        try
-        {
-            root = (File.Exists(file)
-                ? JsonNode.Parse(File.ReadAllText(file), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })
-                : new JsonObject()) as JsonObject ?? throw new InvalidOperationException($"{file} isn't a JSON object.");
-        }
-        catch (JsonException ex)
-        {
-            throw new InvalidOperationException($"{file} can't be read: {ex.Message}", ex);
-        }
-
-        if (root["OpenBook"] is not JsonObject openBook)
-            root["OpenBook"] = openBook = [];
-        var chosen = publicPort ?? FreePublicPort(port);
-        if (publicPort is null)
-            openBook["PublicPort"] = chosen;
-        if (!trusted)
-        {
-            var node = openBook["TrustedProxies"];
-            if (node is not null && node.GetValueKind() != JsonValueKind.String)
-                throw new InvalidOperationException($"OpenBook:TrustedProxies in {file} isn't written as text. Add {Loopback} to it by hand, then try again.");
-            var listed = node?.GetValue<string>();
-            openBook["TrustedProxies"] = string.IsNullOrWhiteSpace(listed) ? Loopback : $"{listed.Trim()}, {Loopback}";
-        }
-
-        if (File.Exists(file))
-            File.Copy(file, file + ".bak", overwrite: true);
-        File.WriteAllText(file, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
-        return (true, port, chosen);
-    }
-
-    private const string OwnEndpoints = "OpenBook's settings file gives Kestrel endpoints of its own (Kestrel:Endpoints), so this helper can't tell where OpenBook listens. Set up access from outside by hand with the remote access guide (docs/admin/remote-access.md).";
-
-    private IConfiguration ReadSettings()
-    {
-        var builder = new ConfigurationBuilder().AddEnvironmentVariables();
-        WindowsServerHost.AddSettings(builder, installation);
-        try
-        {
-            return builder.Build();
-        }
-        catch (InvalidDataException ex)
-        {
-            throw new InvalidOperationException($"{installation.SettingsFile} can't be read: {ex.InnerException?.Message ?? ex.Message}", ex);
-        }
-    }
-
-    private static int? PublicPortOf(IConfiguration settings)
-    {
-        try
-        {
-            return PublicPort.Read(settings);
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
-    }
-
-    private static bool LoopbackTrusted(IConfiguration settings)
-    {
-        try
-        {
-            return TrustedProxies.Read(settings).Any(n => n.Contains(IPAddress.Loopback));
-        }
-        catch (InvalidOperationException)
-        {
-            return false;
-        }
-    }
-
-    private static bool HasOwnEndpoints(IConfiguration settings) => settings.GetSection("Kestrel:Endpoints").GetChildren().Any();
+    private void ForgetTailscale() =>
+        new OutsideState(null, CloudflareAddress(), DateTimeOffset.UtcNow, OutsideState.Read(installation)?.Cloudflare).WriteOrRemove(installation);
 
     private async Task<(TailscaleState? State, string Output)> StateAsync(CancellationToken ct)
     {
@@ -388,7 +309,7 @@ public sealed class OutsideSetup(Installation installation, ITailscaleRunner tai
     private static string Taken(string name, int port, string target) =>
         $"Tailscale already publishes something else at https://{name}{(port == 443 ? "" : $":{port}")} (it goes to {target}). OpenBook leaves it alone: whoever set that up can turn it off (tailscale serve --https={port} off), then try again.";
 
-    private static string Local(int port) => $"http://{Loopback}:{port}";
+    private static string Local(int port) => $"http://{OutsideSettings.Loopback}:{port}";
 
     // Anything before the JSON (a warning about a newer version, say) is skipped.
     private static string Json(string output)
