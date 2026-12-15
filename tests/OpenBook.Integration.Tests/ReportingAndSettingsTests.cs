@@ -128,13 +128,18 @@ public sealed class ReportingAndSettingsTests : IAsyncLifetime
     {
         Task<Company> Update(string? zone) =>
             _db.InScope(sp => sp.GetRequiredService<CompanySettingsService>().UpdateAsync(Settings() with { TimeZoneId = zone }));
+        // The zone is the whole process's, and tests beside this one ask what today is: one at the same offset as here, so
+        // it's the same day in both (with Auckland, an evening's run found "today" was tomorrow; 2026-12-15).
+        var hours = (int)Math.Round(TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.UtcNow).TotalHours);
+        // These names count the other way: Etc/GMT+5 is five hours behind.
+        var zone = hours == 0 ? "Etc/GMT" : $"Etc/GMT{(hours > 0 ? "-" : "+")}{Math.Abs(hours).ToString(System.Globalization.CultureInfo.InvariantCulture)}";
         try
         {
-            Assert.Equal("Pacific/Auckland", (await Update("Pacific/Auckland")).TimeZoneId);
-            Assert.Equal("Pacific/Auckland", CompanyTime.Zone.Id);
-            Assert.Equal("Pacific/Auckland", (await Update(null)).TimeZoneId);
+            Assert.Equal(zone, (await Update(zone)).TimeZoneId);
+            Assert.Equal(zone, CompanyTime.Zone.Id);
+            Assert.Equal(zone, (await Update(null)).TimeZoneId);
             Assert.Contains(await _db.InDb(db => db.AuditRecords.Where(r => r.EntityType == "company").ToListAsync()),
-                r => r.After?.Contains("Pacific/Auckland", StringComparison.Ordinal) == true);
+                r => r.After?.Contains(System.Text.Json.JsonSerializer.Serialize(zone), StringComparison.Ordinal) == true);
         }
         finally
         {
