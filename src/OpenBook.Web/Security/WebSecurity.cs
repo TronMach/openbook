@@ -57,6 +57,8 @@ public static class WebSecurity
         services.AddScoped<Operations>();
         services.AddSingleton<TwoFactorCookies>();
         services.AddSingleton<KeptSignIn>();
+        // Like the sign-in cookie's: only ever sent over HTTPS where that's how the page was opened.
+        services.Configure<Microsoft.AspNetCore.Antiforgery.AntiforgeryOptions>(o => o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest);
         services.AddSingleton<PasskeyChallenges>();
         services.AddSingleton<OpenBook.Application.Forms.ISecretProtector, DataProtectionSecretProtector>();
         services.AddSingleton<SetupState>();
