@@ -9,16 +9,16 @@ internal sealed record Status(
     bool Installed, string? Backend, string? Machine, string? Tailnet, string? DnsName, bool HttpsReady,
     int Port, int? PublicPort, bool LoopbackTrusted, string? Staff, string? Customers, string? Problem, bool SignedIn, CloudflareStatus? Cloudflare);
 
-/// <summary>Customers' links through Cloudflare (OpenBook.Web's <c>CloudflareStatus</c>).</summary>
-internal sealed record CloudflareStatus(bool Offered, string? Address, bool Unfinished, bool Connected);
+/// <summary>Reaching OpenBook through Cloudflare (OpenBook.Web's <c>CloudflareStatus</c>).</summary>
+internal sealed record CloudflareStatus(bool Offered, string? Address, bool Unfinished, bool Connected, string? Staff);
 
 /// <summary>A domain in the person's Cloudflare account.</summary>
 internal sealed record Domain(string Name, string AccountName);
 
 /// <summary>A line from a running Cloudflare set-up (OpenBook.Web's <c>OutsideMessage</c>), and the answer to one that asks.</summary>
-internal sealed record Message(string Step, string? Text, string? Url, IReadOnlyList<Domain>? Domains, Outcome? Result);
+internal sealed record Message(string Step, string? Text, string? Url, IReadOnlyList<Domain>? Domains, Outcome? Result, bool NeedsName, bool NeedsStaffName);
 
-internal sealed record Reply(string? Domain, string? Name, bool Again = false);
+internal sealed record Reply(string? Domain, string? Name, bool Again = false, string? StaffName = null);
 
 /// <summary>What <c>outside-connect</c> and <c>outside-disconnect</c> answer (OpenBook.Web's <c>OutsideResult</c>).</summary>
 internal sealed record Outcome(bool Done, string Message, string? PageToOpen, string? Staff, string? Customers, IReadOnlyList<string>? Notes);

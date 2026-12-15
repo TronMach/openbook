@@ -175,7 +175,7 @@
     private async Task SignInAsync()
     {
         var address = HttpContext.Connection.RemoteIpAddress?.ToString();
-        var result = await Auth.SignInAsync(Input.Username, Input.Password, address, HttpContext.RequestAborted);
+        var result = await Auth.SignInAsync(Input.Username, Input.Password, address, HttpContext.CameFromOutside(), HttpContext.RequestAborted);
         // The username as typed (cut short, one line), the address and the outcome; never the password.
         var who = SignInLog.Name(Input.Username);
         if (result.Status is SignInStatus.InvalidCredentials or SignInStatus.LockedOut)

@@ -809,6 +809,9 @@
   <data name="as accounts of type Bank or Credit card" xml:space="preserve">
     <value>as accounts of type Bank or Credit card</value>
   </data>
+  <data name="As each person adds a passkey, OpenBook tells the administrators. Approve only a device you know is theirs: ask them first. If nobody added it, remove it and reset their password." xml:space="preserve">
+    <value>As each person adds a passkey, OpenBook tells the administrators. Approve only a device you know is theirs: ask them first. If nobody added it, remove it and reset their password.</value>
+  </data>
   <data name="As each person adds a passkey, OpenBook tells the administrators; approve their devices on the same page." xml:space="preserve">
     <value>As each person adds a passkey, OpenBook tells the administrators; approve their devices on the same page.</value>
   </data>
@@ -839,6 +842,9 @@
   <data name="At least {0} characters." xml:space="preserve">
     <value>At least {0} characters.</value>
   </data>
+  <data name="At the address from outside an approved device is always needed, whatever the rule below says. The rule is for every other way in." xml:space="preserve">
+    <value>At the address from outside an approved device is always needed, whatever the rule below says. The rule is for every other way in.</value>
+  </data>
   <data name="Audit log" xml:space="preserve">
     <value>Audit log</value>
   </data>
@@ -859,6 +865,9 @@
   </data>
   <data name="Automatic payment" xml:space="preserve">
     <value>Automatic payment</value>
+  </data>
+  <data name="Away from the office, people open {0} in any browser. In the office they can go on using the usual address, or use this one everywhere: a passkey works only at the address where it was made, so using one address means fewer passkeys." xml:space="preserve">
+    <value>Away from the office, people open {0} in any browser. In the office they can go on using the usual address, or use this one everywhere: a passkey works only at the address where it was made, so using one address means fewer passkeys.</value>
   </data>
   <data name="Back" xml:space="preserve">
     <value>Back</value>
@@ -1609,6 +1618,9 @@
   </data>
   <data name="Closing date" xml:space="preserve">
     <value>Closing date</value>
+  </data>
+  <data name="Cloudflare's connector isn't running on the server computer, so these addresses don't open. Run OpenBook Server - Reach from outside there and press Check and repair the connection." xml:space="preserve">
+    <value>Cloudflare's connector isn't running on the server computer, so these addresses don't open. Run OpenBook Server - Reach from outside there and press Check and repair the connection.</value>
   </data>
   <data name="Code" xml:space="preserve">
     <value>Code</value>
@@ -3008,6 +3020,9 @@
   <data name="In the message box of an email." xml:space="preserve">
     <value>In the message box of an email.</value>
   </data>
+  <data name="In the office, at OpenBook's usual address, approve it under Settings → Sign-in and two-factor → Trusted devices." xml:space="preserve">
+    <value>In the office, at OpenBook's usual address, approve it under Settings → Sign-in and two-factor → Trusted devices.</value>
+  </data>
   <data name="In the product or account box: choose the highlighted match and go on to the quantity or amount" xml:space="preserve">
     <value>In the product or account box: choose the highlighted match and go on to the quantity or amount</value>
   </data>
@@ -3214,6 +3229,9 @@
   </data>
   <data name="Keep price" xml:space="preserve">
     <value>Keep price</value>
+  </data>
+  <data name="Keep the server computer on and awake while people work. Someone who leaves: deactivate them under Settings → Users. A lost device: remove its passkey under Trusted devices." xml:space="preserve">
+    <value>Keep the server computer on and awake while people work. Someone who leaves: deactivate them under Settings → Users. A lost device: remove its passkey under Trusted devices.</value>
   </data>
   <data name="Keep the server computer on, awake and connected to Tailscale while people work. Someone who leaves: remove them from your tailnet on Tailscale's Users page, and deactivate them under Settings → Users." xml:space="preserve">
     <value>Keep the server computer on, awake and connected to Tailscale while people work. Someone who leaves: remove them from your tailnet on Tailscale's Users page, and deactivate them under Settings → Users.</value>
@@ -4415,6 +4433,9 @@
   <data name="Open your authenticator app and add an account by scanning this code." xml:space="preserve">
     <value>Open your authenticator app and add an account by scanning this code.</value>
   </data>
+  <data name="Open {0}, sign in with your password and add a passkey: your device's fingerprint, face or PIN. It then waits for approval." xml:space="preserve">
+    <value>Open {0}, sign in with your password and add a passkey: your device's fingerprint, face or PIN. It then waits for approval.</value>
+  </data>
   <data name="Open: {0}. Received: {1}. Not needed: {2}." xml:space="preserve">
     <value>Open: {0}. Received: {1}. Not needed: {2}.</value>
   </data>
@@ -4540,6 +4561,9 @@
   </data>
   <data name="Ours" xml:space="preserve">
     <value>Ours</value>
+  </data>
+  <data name="Outside port" xml:space="preserve">
+    <value>Outside port</value>
   </data>
   <data name="outside the trusted networks" xml:space="preserve">
     <value>outside the trusted networks</value>
@@ -6044,8 +6068,8 @@
   <data name="Setting it up, step by step" xml:space="preserve">
     <value>Setting it up, step by step</value>
   </data>
-  <data name="Setting up customers' links with Cloudflare stopped part way. Run OpenBook Server - Reach from outside again on the server computer to finish it." xml:space="preserve">
-    <value>Setting up customers' links with Cloudflare stopped part way. Run OpenBook Server - Reach from outside again on the server computer to finish it.</value>
+  <data name="Setting up Cloudflare stopped part way. Run OpenBook Server - Reach from outside again on the server computer to finish it." xml:space="preserve">
+    <value>Setting up Cloudflare stopped part way. Run OpenBook Server - Reach from outside again on the server computer to finish it.</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>Settings</value>
@@ -6677,9 +6701,6 @@
   <data name="The code's account" xml:space="preserve">
     <value>The code's account</value>
   </data>
-  <data name="The connector for customers' links isn't running on the server computer, so the links don't open. Run OpenBook Server - Reach from outside there and press Check and repair the connection." xml:space="preserve">
-    <value>The connector for customers' links isn't running on the server computer, so the links don't open. Run OpenBook Server - Reach from outside there and press Check and repair the connection.</value>
-  </data>
   <data name="the customer" xml:space="preserve">
     <value>the customer</value>
   </data>
@@ -6995,6 +7016,9 @@
   <data name="These pages are pictures, and no OCR program is set up on this computer to read them. Import a CSV or type the lines instead." xml:space="preserve">
     <value>These pages are pictures, and no OCR program is set up on this computer to read them. Import a CSV or type the lines instead.</value>
   </data>
+  <data name="They add a passkey on each device they use, and you approve it (step 4)." xml:space="preserve">
+    <value>They add a passkey on each device they use, and you approve it (step 4).</value>
+  </data>
   <data name="They agreed to get texts at this number" xml:space="preserve">
     <value>They agreed to get texts at this number</value>
   </data>
@@ -7015,6 +7039,9 @@
   </data>
   <data name="They open OpenBook at {0}, sign in, and add a passkey; then you approve it (step 4)." xml:space="preserve">
     <value>They open OpenBook at {0}, sign in, and add a passkey; then you approve it (step 4).</value>
+  </data>
+  <data name="They open {0} in any browser and sign in. Nothing to install." xml:space="preserve">
+    <value>They open {0} in any browser and sign in. Nothing to install.</value>
   </data>
   <data name="They start with nothing on hand. Giving them starting stock needs access to inventory adjustments; someone who has it can add the stock under Inventory → Adjust quantities." xml:space="preserve">
     <value>They start with nothing on hand. Giving them starting stock needs access to inventory adjustments; someone who has it can add the stock under Inventory → Adjust quantities.</value>
@@ -7108,6 +7135,12 @@
   </data>
   <data name="through Cloudflare" xml:space="preserve">
     <value>through Cloudflare</value>
+  </data>
+  <data name="Through Cloudflare a file can be at most 100 MB and a page has to answer within two minutes, so restore a large backup in the office." xml:space="preserve">
+    <value>Through Cloudflare a file can be at most 100 MB and a page has to answer within two minutes, so restore a large backup in the office.</value>
+  </data>
+  <data name="Through the address for your own people from the internet, an approved device is always needed, whatever you choose here." xml:space="preserve">
+    <value>Through the address for your own people from the internet, an approved device is always needed, whatever you choose here.</value>
   </data>
   <data name="Tick" xml:space="preserve">
     <value>Tick</value>
@@ -7973,6 +8006,9 @@
   <data name="Your own people open" xml:space="preserve">
     <value>Your own people open</value>
   </data>
+  <data name="Your own people reach OpenBook from home or on the road at a web address, through Cloudflare, with only a browser. Its sign-in page faces the internet there, so that door always asks for a device an administrator has approved. Customers, if you choose, reach only their own pages through a separate door. These steps finish the set-up; each says what it's for." xml:space="preserve">
+    <value>Your own people reach OpenBook from home or on the road at a web address, through Cloudflare, with only a browser. Its sign-in page faces the internet there, so that door always asks for a device an administrator has approved. Customers, if you choose, reach only their own pages through a separate door. These steps finish the set-up; each says what it's for.</value>
+  </data>
   <data name="Your own people reach OpenBook from home or on the road over a private network (Tailscale), so its sign-in page never faces the internet. Customers, if you choose, reach only their own pages through a separate door. These steps finish the set-up; each says what it's for." xml:space="preserve">
     <value>Your own people reach OpenBook from home or on the road over a private network (Tailscale), so its sign-in page never faces the internet. Customers, if you choose, reach only their own pages through a separate door. These steps finish the set-up; each says what it's for.</value>
   </data>
@@ -8254,6 +8290,9 @@
   </data>
   <data name="{0}: customers' pages and payment webhooks only" xml:space="preserve">
     <value>{0}: customers' pages and payment webhooks only</value>
+  </data>
+  <data name="{0}: for your own people through a tunnel; always asks for an approved device" xml:space="preserve">
+    <value>{0}: for your own people through a tunnel; always asks for an approved device</value>
   </data>
   <data name="{0}: no tax agency set up there. Check whether to register." xml:space="preserve">
     <value>{0}: no tax agency set up there. Check whether to register.</value>

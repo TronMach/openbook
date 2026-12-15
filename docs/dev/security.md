@@ -12,6 +12,7 @@ Salespeople's access (L22: customer scope and filter, hidden prices and cost, di
 - `SignInSettings.DeviceRule`, `NetworkList` (no loopback), `TrustedDeviceService`, `AllowedWithoutApprovedDevice`, lock-out guards, `ApiKey.AllowedNetworks`, `OpenBook:TrustedProxies`: "Trusted devices (2026-11-29)".
 - Every endpoint open without signing in is listed in `PageSmokeTests.Every_endpoint_needs_sign_in_unless_it_is_public_on_purpose`: map a form endpoint with `RequireAuthorization()` (pages get it from `_Imports.razor`), or add it to that list with what protects it. Headers: `SecurityHeadersMiddleware` (its CSP replaces Blazor's own frame-ancestors one, switched off in `Program`); HSTS a year; no `Server` header. Tries count per IPv4 address or IPv6 /64 (`AddressBuckets`, in `SignInThrottle` and `RateLimits`); common passwords refused (`CommonPasswords`), passwords 12 to 128 characters (`User.MinPasswordLength`); cookie-signed API writes from other sites refused (`IsCrossSiteApiWrite`): "Server hardening (2026-12-11)".
 - OpenBook Desktop's "Keep me signed in on this computer" (`KeptSignIn`, `AuthService.SignInKeptAsync`): "Kept sign-in on Desktop (2026-12-12)".
+- `OpenBook:OutsidePort`, for OpenBook's own people from the internet (an approved device always, `CameFromOutside()`); `UseAuthentication` never inside a branch; `Cache-Control: private`: "Outside port (L24 C5, 2026-12-15)".
 - `OpenBook:PublicPort` answers only its lists (`PublicPrefixes`, `Webhooks`, `/reach`), no authentication there; connection check: "Public port (2026-11-29)".
 
 ## Sign-in (from the company section)
@@ -67,6 +68,14 @@ Salespeople's access (L22: customer scope and filter, hidden prices and cost, di
 - Server for Windows (L23): a new `settings.json` has the public port and `TrustedProxies` = `127.0.0.1` (the firewall rule still opens only the ordinary port); `docs/dev/install-and-moving-in.md`, Reaching Server for Windows from outside.
 - Compose: `OpenBook__PublicPort: "8081"`, not published; optional `tailscale` (profile; `compose/tailscale/serve.json` proxies the tailnet's HTTPS address to `openbook:8080`) and `cloudflared` (profile; the tunnel's hostname points at `openbook:8081`) services, with their tokens from `.env`. `TrustedProxies` is left to the admin, since the compose network's subnet isn't fixed.
 - Tests: `PublicPortTests` (requests say their port through a test startup filter; the check's client is sent back into the test app, on either port).
+
+## Outside port (L24 C5, 2026-12-15)
+
+- `OpenBook:OutsidePort` (`Security/OutsidePort.cs`): the whole app for OpenBook's own people through a tunnel. `OutsidePort.Gate`, right after the public port's, marks the request by `Connection.LocalPort` (`http.CameFromOutside()`), adds `X-Robots-Tag`, and answers 404 for `/setup`, `/healthz` and `/api/openapi`. Everything stricter goes by that mark, never by host or header. `PublicPort.Listen` adds it like the public port; `WindowsServerHost.Listen` on loopback only.
+- What the mark does: `TrustedDeviceService.NeedsDeviceAsync`/`ApprovesOwnPasskeysAsync(…, fromOutside)` need an approved device whatever the rule; `AccessMiddleware` asks for the device before two-factor setup; `ApiKeyService.AuthenticateKeyAsync(…, fromOutside)` refuses a key without `AllowedNetworks`; `AuthService.SignInAsync(…, fromOutside, ct)` counts wrong passwords in `SignInThrottle`'s outside count (100, 5 minutes, audited), not on the user, so it can't lock passkeys or the office. A wrong two-factor code still counts on the user (it takes the right password first).
+- **`app.UseAuthentication()` stays at the top level.** Inside `UseWhen` (as it was from the public port until 2026-12-15) ASP.NET Core doesn't see it and adds its own at the very start, before forwarded headers and the gates: the device rule and the keys' address lists then went by the proxy's address, so a proxy inside a trusted network let in whoever it passed on. The public port empties `http.User` instead.
+- `SecurityHeadersMiddleware` gives every answer without a `Cache-Control` `private, no-cache`; static assets set their own. The antiforgery cookie's `SecurePolicy` is `SameAsRequest`.
+- Tests: `OutsidePortTests`, `TrustedProxyTests.The_device_rule_goes_by_the_forwarded_address_not_the_proxys`.
 
 ## Server hardening (2026-12-11)
 

@@ -65,6 +65,12 @@ Then:
 
 A WireGuard server, or the VPN built into many office routers, puts people at home on the office network. OpenBook then sees them at an address in the VPN's range, so list that range as a trusted network, or choose **Only approved devices, everywhere**. Passkeys need HTTPS: give OpenBook a name and certificate on the office network as in the server guide's [HTTPS behind a reverse proxy](server.md#https-behind-a-reverse-proxy).
 
+### With only a browser: the outside port
+
+If installing something on each device is too much, your own people can come in from the internet through a tunnel to a door made for that: `OpenBook:OutsidePort` (in Docker, `OpenBook__OutsidePort=8082`). It answers the whole of OpenBook, sign-in page included, but always asks for an approved device (a passkey an administrator has approved), whatever the trusted devices rule says. Wrong passwords there never lock anyone out elsewhere, an API key works only with an address list, and first-time setup and `/healthz` aren't there.
+
+Point the tunnel's address for your own people, such as `books.example.com`, at that port. **Never point one at the ordinary port.** Set `OpenBook__TrustedProxies` to the tunnel, as below, so OpenBook sees each person's own address. Approve the first device from the office, under **Settings → Sign-in and two-factor → Trusted devices**. The tunnel's company (Cloudflare) can read what passes; a private network is still the more private way.
+
 ## Customers: a tunnel to the public port
 
 Customers' links have to open for anyone, so they need a public address. Point that address at the public port and nothing else.
@@ -73,7 +79,7 @@ Customers' links have to open for anyone, so they need a public address. Point t
 
 A Cloudflare Tunnel connects out from your server to Cloudflare, which gives the public address HTTPS, so no port is opened on your router. It needs a domain managed by Cloudflare. Cloudflare decrypts what passes through the tunnel: customers' pages, invoice PDFs and webhooks. If that isn't acceptable for your business, use your own proxy (below).
 
-On Server for Windows, the helper can set this up for you ([Customers' links through Cloudflare](windows-server.md#customers-links-through-cloudflare)). With Docker:
+On Server for Windows, the helper can set this up for you ([With only a browser, through Cloudflare](windows-server.md#with-only-a-browser-through-cloudflare)). With Docker:
 
 1. In Cloudflare's Zero Trust dashboard, under **Networks → Tunnels**, create a tunnel and choose Docker. Copy its token.
 2. Beside `docker-compose.yml`, put it in `.env`: `CLOUDFLARE_TUNNEL_TOKEN=…`.

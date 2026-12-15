@@ -2,8 +2,8 @@ namespace OpenBook.ServerSetup;
 
 /// <summary>
 /// The steps, one page each. For the office's own people (and customers too, if ticked), with Tailscale: what this is for, an
-/// account, Tailscale on this computer, its name and HTTPS, connecting OpenBook, and what to do next. For customers only,
-/// with Cloudflare (L24), where this copy offers it: an account, a web name, connecting, and what's next. Each page says
+/// account, Tailscale on this computer, its name and HTTPS, connecting OpenBook, and what to do next. With only a browser,
+/// through Cloudflare (L24), for customers, the office's own people or both, where this copy offers it: an account, a web name, connecting, and what's next. Each page says
 /// what the step is for and why it's safe, checks what it can, and says what's wrong in plain words. Written for someone
 /// who has never set up a network.
 /// </summary>
@@ -28,9 +28,11 @@ internal sealed class SetupForm : Form
         Margin = new Padding(0, 8, 0, 8),
     };
 
-    private readonly RadioButton _onlyCustomers = new() { Text = "Customers only: they open invoice links or the customer portal, or pay online", AutoSize = true, Margin = new Padding(0, 4, 0, 4) };
-    private readonly RadioButton _ownPeople = new() { Text = "Our own people, working from home or on the road", AutoSize = true, Margin = new Padding(0, 4, 0, 4), Checked = true };
-    private readonly FlowLayoutPanel _who = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AccessibleName = "Who reaches OpenBook from outside?", AccessibleRole = AccessibleRole.Grouping };
+    private readonly RadioButton _withBrowser = new() { Text = "With only a web browser (Cloudflare): the easiest for everyone", AutoSize = true, Margin = new Padding(0, 4, 0, 4) };
+    private readonly RadioButton _withApp = new() { Text = "With an app on each device (Tailscale): the most private", AutoSize = true, Margin = new Padding(0, 4, 0, 4), Checked = true };
+    private readonly CheckBox _browserCustomers = new() { Text = "Customers open invoice links or the customer portal, or pay online", AutoSize = true, Checked = true, Margin = new Padding(0, 4, 0, 4) };
+    private readonly CheckBox _browserStaff = new() { Text = "Our own people sign in from home or on the road", AutoSize = true, Margin = new Padding(0, 4, 0, 4) };
+    private readonly FlowLayoutPanel _who = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AccessibleName = "How people reach OpenBook from outside", AccessibleRole = AccessibleRole.Grouping };
     private readonly CancellationTokenSource _closing = new();
 
     private Step[] _steps;
@@ -60,22 +62,24 @@ internal sealed class SetupForm : Form
         ];
         _cloudflare =
         [
-            new("What this does", Welcome, () => true),
+            new("What this does", Welcome, () => _browserCustomers.Checked || _browserStaff.Checked),
             new("A Cloudflare account", CloudflareAccount, () => true),
             new("A web name", WebName, () => true),
-            new("Connect OpenBook", CloudflareConnect, () => _connected is { Done: true } || _status?.Cloudflare is { Address: not null, Connected: true }),
+            new("Connect OpenBook", CloudflareConnect, () => _connected is { Done: true } || AsAsked),
             new("What's next", CloudflareFinished, () => true),
         ];
         _steps = _tailscale;
-        _who.Controls.AddRange([_ownPeople, _onlyCustomers]);
+        _who.Controls.AddRange([_withBrowser, _withApp]);
+        _browserCustomers.CheckedChanged += (_, _) => { _connected = null; UpdateNext(); };
+        _browserStaff.CheckedChanged += (_, _) => { _connected = null; UpdateNext(); };
         // Drawn again once the click is over: the buttons themselves are on the page.
-        _onlyCustomers.CheckedChanged += (_, _) => BeginInvoke(() =>
+        _withBrowser.CheckedChanged += (_, _) => BeginInvoke(() =>
         {
-            _steps = _onlyCustomers.Checked ? _cloudflare : _tailscale;
+            _steps = _withBrowser.Checked ? _cloudflare : _tailscale;
             _connected = null;
             ListSteps();
             Go(0);
-            (_onlyCustomers.Checked ? _onlyCustomers : _ownPeople).Focus();
+            (_withBrowser.Checked ? _withBrowser : _withApp).Focus();
         });
         ListSteps();
 
@@ -104,13 +108,21 @@ internal sealed class SetupForm : Form
         Shown += async (_, _) =>
         {
             await RefreshStatusAsync();
-            if (_status is { Cloudflare: { Offered: true } cloudflare, Staff: null } && (cloudflare.Address is not null || cloudflare.Unfinished))
-                _onlyCustomers.Checked = true;
+            if (_status is { Cloudflare: { Offered: true } cloudflare, Staff: null })
+            {
+                if (cloudflare.Address is not null || cloudflare.Staff is not null)
+                    (_browserCustomers.Checked, _browserStaff.Checked) = (cloudflare.Address is not null, cloudflare.Staff is not null);
+                _withBrowser.Checked = true;
+            }
+
             Go(0);
         };
         // A set-up that's running stops where it safely can; OpenBook gives its Cloudflare access up by itself.
         FormClosed += (_, _) => _closing.Cancel();
     }
+
+    /// <summary>What's connected is what's ticked.</summary>
+    private bool AsAsked => _status?.Cloudflare is { Connected: true } c && (c.Address is not null) == _browserCustomers.Checked && (c.Staff is not null) == _browserStaff.Checked;
 
     private bool OffersCloudflare => _status?.Cloudflare is { Offered: true };
 
@@ -139,6 +151,8 @@ internal sealed class SetupForm : Form
         // The choices live on from page to page; the rest is made again.
         _customers.Parent?.Controls.Remove(_customers);
         _who.Parent?.Controls.Remove(_who);
+        _browserCustomers.Parent?.Controls.Remove(_browserCustomers);
+        _browserStaff.Parent?.Controls.Remove(_browserStaff);
         foreach (Control control in _body.Controls.Cast<Control>().ToList())
             control.Dispose();
 
@@ -162,12 +176,12 @@ internal sealed class SetupForm : Form
         Say("This sets up OpenBook so it can be reached away from this office: by your own people working from home or on the road, and, if you like, by customers opening the links OpenBook sends them.");
         if (OffersCloudflare)
         {
-            Heading("Who needs to reach OpenBook from outside?");
+            Heading("How should people reach OpenBook?");
             Row(_who);
-            Say("Need both? Do one, then run this again for the other. Customers with Cloudflare need only a browser and get a web address of your own; your own people with Tailscale each install an app, and OpenBook's sign-in page stays off the internet.");
+            Say("With Cloudflare, everyone just opens a web address of your own. With Tailscale, each of your own people installs an app, and in return OpenBook's sign-in page is never on the internet and nobody in between can read your books. You can also use Cloudflare for customers and Tailscale for your own people: do one, then run this again for the other.");
         }
 
-        if (_onlyCustomers.Checked)
+        if (_withBrowser.Checked)
         {
             CloudflareWelcome();
             return;
@@ -308,27 +322,39 @@ internal sealed class SetupForm : Form
         Say("Keep this computer on, awake and connected to Tailscale while people work. You can run this again from the Start menu (OpenBook Server - Reach from outside) to check it or turn it off.");
     }
 
-    // ---- Customers only, with Cloudflare ----
+    // ---- With only a browser, through Cloudflare ----
 
     private void CloudflareWelcome()
     {
+        Heading("Who needs to?");
+        Row(_browserCustomers);
+        Row(_browserStaff);
         Heading("How it stays safe");
         Say("Customers reach only the pages meant for them (invoice links, the customer portal, payment pages). Those come in through a separate door of OpenBook that answers nothing else: no sign-in page, no books. Nothing is opened in your router or firewall.");
+        Say("Your own people, if you tick them, get an address with OpenBook's sign-in page, which anyone on the internet could find. So that door always asks for a device you've approved: each person adds a passkey (their fingerprint, face or PIN), and nobody gets further until an administrator approves it in OpenBook. A stolen password alone is no use there.");
         Heading("What you'll need");
         Say("About 15 minutes; an email address for a Cloudflare account (free); and a web name there, which usually costs about $10 to $15 a year. It's best to buy one just for OpenBook: step 3 says why.");
-        if (_status?.Cloudflare is not { } cloudflare || (cloudflare.Address is null && !cloudflare.Unfinished))
+        if (_status?.Cloudflare is not { } cloudflare || (cloudflare.Address is null && cloudflare.Staff is null && !cloudflare.Unfinished))
             return;
-        Heading(cloudflare.Address is null ? "Started, but not finished" : "Already set up");
-        Say(cloudflare.Address is null ? "An earlier try stopped part way. Go on to \"Connect OpenBook\" to finish it, or stop it here."
-            : $"Customers' links use {cloudflare.Address}. " + (cloudflare.Connected ? "The connector on this computer is running." : "The connector on this computer isn't running: go on to \"Connect OpenBook\" to put it right."));
-        Row(Button("Stop customers' links", () => StopCloudflareAsync(hereOnly: false)),
+        Heading(cloudflare.Unfinished ? "Started, but not finished" : "Already set up");
+        Say(cloudflare.Unfinished ? "An earlier try stopped part way. Go on to \"Connect OpenBook\" to finish it, or stop it here."
+            : Made(cloudflare.Address, cloudflare.Staff) + " " + (cloudflare.Connected ? "The connector on this computer is running." : "The connector on this computer isn't running: go on to \"Connect OpenBook\" to put it right."));
+        Row(Button("Stop using Cloudflare", () => StopCloudflareAsync(hereOnly: false)),
             Button("Stop only this computer's connector", () => StopCloudflareAsync(hereOnly: true)));
-        Say("The first signs in to Cloudflare and takes everything away that OpenBook made there. The second needs no Cloudflare: links stop opening at once, but you tidy up your Cloudflare account yourself.");
+        Say("The first signs in to Cloudflare and takes everything away that OpenBook made there. The second needs no Cloudflare: the addresses stop opening at once, but you tidy up your Cloudflare account yourself.");
     }
+
+    private static string Made(string? customers, string? staff) => (customers, staff) switch
+    {
+        ({ } c, { } s) => $"Customers' links use {c}, and your own people open {s}.",
+        ({ } c, null) => $"Customers' links use {c}.",
+        (null, { } s) => $"Your own people open {s}.",
+        _ => "Nothing is connected.",
+    };
 
     private async Task StopCloudflareAsync(bool hereOnly)
     {
-        if (MessageBox.Show(this, "Links already sent to customers will stop opening. Your own people aren't affected. Go ahead?",
+        if (MessageBox.Show(this, "The addresses will stop opening: links already sent to customers, and OpenBook for your own people outside the office. People in the office aren't affected. Go ahead?",
             Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
             return;
         var progress = Progress();
@@ -342,29 +368,33 @@ internal sealed class SetupForm : Form
 
     private void CloudflareAccount()
     {
-        Say("Cloudflare is a company that many websites use to be reached safely. OpenBook isn't made by Cloudflare and pays nothing to it; it's used here because customers need only a browser, and nothing has to change in your router.");
+        Say("Cloudflare is a company that many websites use to be reached safely. OpenBook isn't made by Cloudflare and pays nothing to it; it's used here because people need only a browser, and nothing has to change in your router.");
         Heading("Make the account");
         Say("1. Press \"Open Cloudflare's sign-up page\" below. It opens in your browser.");
         Say("2. Sign up with an email address that belongs to the business rather than one person's, so the account stays with the business if people change. The free plan is enough.");
         Say("3. Cloudflare sends an email to check the address: open it and follow the link.");
-        Say("4. Turn on two-factor sign-in there, under My Profile: whoever gets into this account could send your customers elsewhere.");
+        Say("4. Turn on two-factor sign-in there, under My Profile: whoever gets into this account could send your customers, or your own people, to a page of their own.");
         Row(Button("Open Cloudflare's sign-up page", () => { Commands.Open("https://dash.cloudflare.com/sign-up"); return Task.CompletedTask; }));
         Heading("What Cloudflare can and can't see");
-        Say("Customers' pages pass through Cloudflare, which could read them on the way: the invoices and statements customers open, and their addresses on the internet. Many businesses accept that. It never sees the rest of your books or your passwords, because only the customers' door is connected. If you'd rather nobody in between could read even those, go back and choose Tailscale, which can do customers' links too.");
+        if (_browserCustomers.Checked)
+            Say("Customers' pages pass through Cloudflare, which could read them on the way: the invoices and statements customers open, and their addresses on the internet." + (_browserStaff.Checked ? "" : " It never sees the rest of your books or your passwords, because only the customers' door is connected."));
+        if (_browserStaff.Checked)
+            Say("What your own people do from outside passes through Cloudflare too, so it could read that as well: the pages of your books they open, and the password they type. Passkeys can't be copied on the way.");
+        Say("Many businesses accept that. If you'd rather nobody in between could read it, go back and choose Tailscale.");
         Say("Already have a Cloudflare account for the business? Use that one, and go on.");
     }
 
     private void WebName()
     {
-        Say("Customers' links need a web name in your Cloudflare account, such as smithbooks.com. OpenBook then uses an address in front of it, such as pay.smithbooks.com.");
+        Say("OpenBook needs a web name in your Cloudflare account, such as smithbooks.com. It then uses addresses in front of it, such as pay.smithbooks.com for customers and books.smithbooks.com for your own people.");
         Heading("Best: a name just for OpenBook");
         Say("1. Press \"Open Cloudflare\" below and look for Domain registration, then Register domains.");
-        Say("2. Search for a name customers will recognize, and buy it. Cloudflare shows the price first; names can't be returned.");
-        Say("3. Leave automatic renewal on. If the name runs out, every link you've sent stops opening.");
+        Say("2. Search for a name people will recognize, and buy it. Cloudflare shows the price first; names can't be returned.");
+        Say("3. Leave automatic renewal on. If the name runs out, every link you've sent stops opening, and so does OpenBook from outside.");
         Row(Button("Open Cloudflare", () => { Commands.Open("https://dash.cloudflare.com/"); return Task.CompletedTask; }));
         Heading("You already have a web name?");
         Say("If your website or email uses it, be careful: to use it here, the whole name's settings (its nameservers) have to move to Cloudflare, and a setting missed on the way can stop your email. That's why a separate name is easier and safer. OpenBook never moves a name or changes settings it didn't make.");
-        Say("Is the name in Cloudflare already, and shown there as Active? Then you can use it: go on. OpenBook only adds one address to it.");
+        Say("Is the name in Cloudflare already, and shown there as Active? Then you can use it: go on. OpenBook only adds its own addresses to it.");
     }
 
     private void CloudflareConnect()
@@ -372,35 +402,37 @@ internal sealed class SetupForm : Form
         var before = _status?.Cloudflare;
         Say("Pressing \"Connect to Cloudflare\" opens Cloudflare in your browser. Sign in, check that it names OpenBook, and choose Allow. Then come back here to choose the address.");
         Say("OpenBook then does the rest:");
-        Say("• Makes one address and one connection (a \"tunnel\") in your Cloudflare account, and nothing else there.");
-        Say("• Starts a small connector on this computer, which runs whenever the computer does. If OpenBook's settings need its separate door for customers, OpenBook restarts once: anyone using it right now will need to reload the page.");
+        Say($"• Makes {(_browserCustomers.Checked && _browserStaff.Checked ? "two addresses (one for customers, one for your own people)" : _browserStaff.Checked ? "an address for your own people" : "an address for customers' links")} and one connection (a \"tunnel\") in your Cloudflare account, and nothing else there.");
+        if ((before?.Address is not null && !_browserCustomers.Checked) || (before?.Staff is not null && !_browserStaff.Checked))
+            Say($"• Takes away {(_browserCustomers.Checked ? before!.Staff : before!.Address)}, which you've unticked on the first page.", bold: true);
+        Say("• Starts a small connector on this computer, which runs whenever the computer does. If OpenBook's settings need its separate doors added, OpenBook restarts once: anyone using it right now will need to reload the page.");
         Say("• Gives up its access to your Cloudflare account as soon as it's finished.");
-        Row(Button(before?.Address is null ? "Connect to Cloudflare" : "Check and repair the connection", async () =>
+        Row(Button(AsAsked ? "Check and repair the connection" : "Connect to Cloudflare", async () =>
         {
             _connected = null;
             var progress = Progress();
-            _connected = await Commands.TalkAsync(["outside-cloudflare-connect"], text => progress.Text = text, ChooseAddressAsync, _closing.Token);
+            _connected = await Commands.TalkAsync(["outside-cloudflare-connect", .. _browserCustomers.Checked ? ["--customers"] : Array.Empty<string>(), .. _browserStaff.Checked ? ["--staff"] : Array.Empty<string>()], text => progress.Text = text, ChooseAddressAsync, _closing.Token);
             await RefreshStatusAsync();
             Redraw(3);
         }));
         if (_connected is { } outcome)
         {
-            Result((outcome.Message + (outcome.Done && outcome.Customers is { } made ? $" {made}" : ""), outcome.Done));
+            Result((outcome.Message + (outcome.Done ? " " + Made(outcome.Customers, outcome.Staff) : ""), outcome.Done));
             foreach (var note in outcome.Notes ?? [])
                 Say("• " + note);
-        }
-        else if (before is { Address: { } address })
-        {
-            Result(before.Connected ? ($"Already connected: customers' links use {address}.", true)
-                : ($"Customers' links use {address}, but the connector on this computer isn't running.", false));
         }
         else if (before is { Unfinished: true })
         {
             Result(("An earlier try stopped part way. Press the button to finish it.", false));
         }
+        else if (before is not null && (before.Address ?? before.Staff) is not null)
+        {
+            Result(before.Connected ? ("Already connected. " + Made(before.Address, before.Staff), true)
+                : (Made(before.Address, before.Staff) + " But the connector on this computer isn't running.", false));
+        }
     }
 
-    /// <summary>The one question: which domain, and the name in front of it. Null when the person changes their mind.</summary>
+    /// <summary>The one question: which domain, and the names in front of it. Null when the person changes their mind.</summary>
     private async Task<Reply?> ChooseAddressAsync(Message message)
     {
         var answer = new TaskCompletionSource<Reply?>();
@@ -431,22 +463,29 @@ internal sealed class SetupForm : Form
         }
         else
         {
-            var name = new TextBox { Text = "pay", Width = 120, AccessibleName = "Name in front of the web name" };
             var domain = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280, AccessibleName = "Web name" };
             domain.Items.AddRange([.. domains.Select(d => d.Name)]);
             domain.SelectedIndex = 0;
-            var preview = new Label { AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 6, 0, 6) };
-            void Show() => preview.Text = $"Customers will see: https://{name.Text.Trim().ToLowerInvariant()}.{domain.Text}";
-            name.TextChanged += (_, _) => Show();
-            domain.SelectedIndexChanged += (_, _) => Show();
-            Show();
-            panel.Controls.Add(new Label { Text = "Choose the address for customers' links. It can't be changed later without breaking links already sent.", AutoSize = true, MaximumSize = new Size(TextWidth, 0) });
-            var parts = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
-            parts.Controls.AddRange([name, new Label { Text = ".", AutoSize = true, Margin = new Padding(0, 6, 0, 0) }, domain]);
-            panel.Controls.Add(parts);
-            panel.Controls.Add(preview);
-            buttons.Controls.Add(Choice("Use this address", () => new Reply(domain.Text, name.Text)));
-            first = name;
+            panel.Controls.Add(new Label { Text = "Choose the web name, and what goes in front of it. Changing an address later breaks links already sent, and passkeys made there.", AutoSize = true, MaximumSize = new Size(TextWidth, 0) });
+            panel.Controls.Add(domain);
+            var name = message.NeedsName ? Address("Customers will see", "pay") : null;
+            var staffName = message.NeedsStaffName ? Address("Your own people will open", "books") : null;
+            buttons.Controls.Add(Choice(name is not null && staffName is not null ? "Use these addresses" : "Use this address", () => new Reply(domain.Text, name?.Text, StaffName: staffName?.Text)));
+            first = name ?? staffName ?? (Control)domain;
+
+            TextBox Address(string who, string suggestion)
+            {
+                var box = new TextBox { Text = suggestion, Width = 120, AccessibleName = who + ": the name in front" };
+                var preview = new Label { AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(3, 7, 0, 0) };
+                void Show() => preview.Text = $"{who}: https://{box.Text.Trim().ToLowerInvariant()}.{domain.Text}";
+                box.TextChanged += (_, _) => Show();
+                domain.SelectedIndexChanged += (_, _) => Show();
+                Show();
+                var parts = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
+                parts.Controls.AddRange([box, preview]);
+                panel.Controls.Add(parts);
+                return box;
+            }
         }
 
         buttons.Controls.AddRange([Choice("Look again", () => new Reply(null, null, Again: true)), Choice("Cancel", () => null)]);
@@ -467,19 +506,38 @@ internal sealed class SetupForm : Form
 
     private void CloudflareFinished()
     {
-        if ((_connected?.Customers ?? _status?.Cloudflare?.Address) is not { } address)
+        var customers = _connected is null ? _status?.Cloudflare?.Address : _connected.Customers;
+        var staff = _connected is null ? _status?.Cloudflare?.Staff : _connected.Staff;
+        if (customers is null && staff is null)
         {
             Say("OpenBook isn't connected yet: go back to step 4.");
             return;
         }
 
-        Say("Customers can now open OpenBook's links from anywhere.");
-        Address("Customers' links use", address);
-        Heading("Finish in OpenBook (a minute)");
-        Say("OpenBook doesn't put this address into its links until you say so. Sign in to OpenBook as an administrator, open Settings → System → Reach from outside, press \"Use this address in customers' links\", then \"Check the address\".");
-        Say("Then send yourself an invoice and open its link on your phone, with Wi-Fi turned off, to see what customers see.");
+        if (customers is not null)
+            Address("Customers' links use", customers);
+        if (staff is not null)
+            Address("Your own people open", staff);
+        if (staff is not null)
+        {
+            Heading("Let yourself in first (a few minutes)");
+            Say("1. Press the button below, sign in with your OpenBook password, and add a passkey when it asks. OpenBook then says it waits for approval: that's right.");
+            Say("2. Now approve it from inside the office: open OpenBook at its usual address, sign in as an administrator, and go to Settings → Sign-in and two-factor → Trusted devices. Check that the name, the address and the time are yours, then press Approve.");
+            Say("3. Back at the new address, reload the page. You're in, and from now on that device signs you in without a password.");
+            Row(Button("Open the new address", () => { Commands.Open(staff + "/account/passkeys"); return Task.CompletedTask; }));
+            Heading("Then each person who works away from the office");
+            Say($"They open {staff}, sign in, and add a passkey on each device they use. Approve only what you know is theirs: ask them, by phone or in person, before pressing Approve. If nobody you know added it, remove it there and reset that person's password.");
+        }
+
+        if (customers is not null)
+        {
+            Heading("Customers' links (a minute)");
+            Say("OpenBook doesn't put this address into its links until you say so. Sign in to OpenBook as an administrator, open Settings → System → Reach from outside, press \"Use this address in customers' links\", then \"Check the address\".");
+            Say("Then send yourself an invoice and open its link on your phone, with Wi-Fi turned off, to see what customers see.");
+        }
+
         Heading("From now on");
-        Say("Keep this computer on and awake: customers' links open only while it runs. Keep the web name renewed. You can run this again from the Start menu (OpenBook Server - Reach from outside) to check it, repair it or turn it off.");
+        Say("Keep this computer on and awake: the addresses open only while it runs. Keep the web name renewed. You can run this again from the Start menu (OpenBook Server - Reach from outside) to check it, repair it, add or take away customers or your own people, or turn it off.");
     }
 
     // ---- Pieces ----

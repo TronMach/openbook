@@ -40,7 +40,7 @@ public sealed class CloudflareClient(HttpClient http, string token)
     {
         const string failed = "Cloudflare didn't make the web address";
         var (_, _, result, _) = await SendAsync(HttpMethod.Post, $"/zones/{zone}/dns_records",
-            new { type = "CNAME", proxied = true, name = host, content = target, comment = "Made by OpenBook for customers' links" }, failed, ct);
+            new { type = "CNAME", proxied = true, name = host, content = target, comment = "Made by OpenBook" }, failed, ct);
         return Cloudflare.ParseRecord(result) ?? throw new InvalidOperationException(failed + ": its answer couldn't be read.");
     }
 
@@ -69,17 +69,14 @@ public sealed class CloudflareClient(HttpClient http, string token)
             ?? throw new InvalidOperationException(failed + ": its answer couldn't be read.");
     }
 
-    /// <summary>The one address goes to the one local port; anything else that arrives is "not found".</summary>
-    public Task SetAddressAsync(string account, string tunnel, string host, int port, CancellationToken ct) =>
+    /// <summary>Each address goes to its own local port; anything else that arrives is "not found".</summary>
+    public Task SetAddressesAsync(string account, string tunnel, IEnumerable<(string Host, int Port)> addresses, CancellationToken ct) =>
         SendAsync(HttpMethod.Put, $"/accounts/{account}/cfd_tunnel/{tunnel}/configurations", new
         {
             config = new
             {
-                ingress = new object[]
-                {
-                    new { hostname = host, service = $"http://{OutsideSettings.Loopback}:{port}" },
-                    new { service = "http_status:404" },
-                },
+                ingress = addresses.Select(a => (object)new { hostname = a.Host, service = $"http://{OutsideSettings.Loopback}:{a.Port}" })
+                    .Append(new { service = "http_status:404" }).ToArray(),
             },
         }, "Cloudflare didn't take the connection's settings", ct);
 

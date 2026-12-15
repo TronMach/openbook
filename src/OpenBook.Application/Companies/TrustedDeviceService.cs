@@ -19,16 +19,17 @@ public sealed class TrustedDeviceService(ICompanyStore store, IClock clock, ICur
     /// Whether this session may only add a passkey: the rule asks for an approved device where the request comes from, and
     /// the session didn't sign in with one (or it has been removed, or isn't approved yet).
     /// </summary>
-    public async Task<bool> NeedsDeviceAsync(Guid sessionId, IPAddress? address, CancellationToken ct = default)
+    /// <param name="fromOutside">It came in by the door for the internet, where an approved device is needed whatever the rule.</param>
+    public async Task<bool> NeedsDeviceAsync(Guid sessionId, IPAddress? address, bool fromOutside, CancellationToken ct = default)
     {
-        if (await store.GetSignInSettingsAsync(ct) is not { } settings || !settings.NeedsApprovedDevice(address))
+        if (!fromOutside && (await store.GetSignInSettingsAsync(ct) is not { } settings || !settings.NeedsApprovedDevice(address)))
             return false;
         return !await OnApprovedDeviceAsync(sessionId, ct);
     }
 
     /// <summary>Whether a passkey this session adds now counts at once: no approved device is needed here, or the session is on one.</summary>
-    public async Task<bool> ApprovesOwnPasskeysAsync(Guid sessionId, IPAddress? address, CancellationToken ct = default) =>
-        !await NeedsDeviceAsync(sessionId, address, ct);
+    public async Task<bool> ApprovesOwnPasskeysAsync(Guid sessionId, IPAddress? address, bool fromOutside, CancellationToken ct = default) =>
+        !await NeedsDeviceAsync(sessionId, address, fromOutside, ct);
 
     /// <summary>
     /// Chooses where approved devices are needed. The admin saving it must not be shut out by it: from where they are, the

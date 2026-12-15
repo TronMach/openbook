@@ -89,7 +89,7 @@ public static partial class PasskeyEndpoints
                 _ = int.TryParse(form["algorithm"], System.Globalization.CultureInfo.InvariantCulture, out var algorithm);
                 // Where an approved device is needed and this session isn't on one, an admin approves the new passkey first.
                 var session = http.User.GetSessionId();
-                var approved = session is { } id && await devices.ApprovesOwnPasskeysAsync(id, http.Connection.RemoteIpAddress, ct);
+                var approved = session is { } id && await devices.ApprovesOwnPasskeysAsync(id, http.Connection.RemoteIpAddress, http.CameFromOutside(), ct);
                 var added = await passkeys.AddAsync(user, form["password"].ToString(), form["name"], new NewPasskey(form["clientData"], form["authenticatorData"], form["publicKey"], algorithm),
                     challenge, origin, site, approved, session, ct);
                 if (!approved)
