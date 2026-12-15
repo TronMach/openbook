@@ -137,7 +137,7 @@ public sealed partial class WindowsServerTests : IAsyncLifetime
         var made = WindowsServerCommands.WriteSettings(install, "5300");
         Assert.Equal(5300, WindowsServerHost.Port(made));
         // Ready for a tunnel on this computer (L23): the public port (not the ordinary one) and loopback as the one proxy.
-        Assert.InRange(PublicPort.Read(made)!.Value, OpenBook.Web.Hosting.Outside.OutsideSetup.DefaultPublicPort, OpenBook.Web.Hosting.Outside.OutsideSetup.DefaultPublicPort + 100);
+        Assert.InRange(PublicPort.Read(made)!.Value, OpenBook.Web.Hosting.Outside.OutsideSettings.DefaultPublicPort, OpenBook.Web.Hosting.Outside.OutsideSettings.DefaultPublicPort + 100);
         Assert.Equal("127.0.0.1", made[TrustedProxies.Key]);
         Assert.Equal(ForwardedTrust.ListedProxies, TrustedProxies.Trust(made));
         // An update doesn't move the server.

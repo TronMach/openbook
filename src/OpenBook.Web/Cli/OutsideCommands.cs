@@ -10,6 +10,9 @@ namespace OpenBook.Web.Cli;
 /// (L23, 2026-12-13): <c>outside-status</c>, <c>outside-connect [--customers]</c> and <c>outside-disconnect</c>, through
 /// <see cref="OutsideSetup"/>. Each answers in the <c>--result</c> file as the installer's commands do: "ok" and one line
 /// of JSON, or "error" and why.
+/// <para><c>outside-cloudflare-connect</c> and <c>outside-cloudflare-disconnect [--here-only]</c> (L24,
+/// <see cref="CloudflareSetup"/>) talk with the window while they run instead: a line of JSON each way on standard output
+/// and input (<see cref="OutsideMessage"/>, <see cref="OutsideReply"/>). Closing the input stops them.</para>
 /// </summary>
 public static class OutsideCommands
 {
@@ -17,9 +20,12 @@ public static class OutsideCommands
     public const string Connect = "outside-connect";
     public const string Disconnect = "outside-disconnect";
 
+    public const string CloudflareConnect = "outside-cloudflare-connect";
+    public const string CloudflareDisconnect = "outside-cloudflare-disconnect";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public static bool Handles(string[] args) => args is [Status or Connect or Disconnect, ..];
+    public static bool Handles(string[] args) => args is [Status or Connect or Disconnect or CloudflareConnect or CloudflareDisconnect, ..];
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -35,21 +41,104 @@ public static class OutsideCommands
         if (!installation.IsWindowsServer)
             return WindowsServerCommands.Finish(result, $"This copy isn't OpenBook Server for Windows: {Installation.InstallFile} beside it doesn't say \"WindowsServer\".");
 
+        var fromFile = new ConfigurationBuilder().AddEnvironmentVariables();
+        WindowsServerHost.AddSettings(fromFile, installation);
+        using var http = Client();
         var setup = new OutsideSetup(installation, new TailscaleRunner(), _ => OperatingSystem.IsWindows() ? RestartAsync(installation) : Task.CompletedTask);
         try
         {
+            var cloudflare = new CloudflareSetup(installation, CloudflareSetup.ClientId(fromFile.Build()), http, new ConnectorService(installation), _ => OperatingSystem.IsWindows() ? RestartAsync(installation) : Task.CompletedTask);
+            if (args[0] is CloudflareConnect or CloudflareDisconnect)
+                return await TalkAsync(cloudflare, args);
             object answer = args[0] switch
             {
-                Status => await setup.StatusAsync(CancellationToken.None),
+                Status => await setup.StatusAsync(CancellationToken.None) with { Cloudflare = cloudflare.Status() },
                 Connect => await setup.ConnectAsync(args.Contains("--customers", StringComparer.OrdinalIgnoreCase), CancellationToken.None),
                 _ => await setup.DisconnectAsync(CancellationToken.None),
             };
             return WindowsServerCommands.Finish(result, null, JsonSerializer.Serialize(answer, answer.GetType(), Json));
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or Win32Exception
-            or System.ServiceProcess.TimeoutException or JsonException)
+            or System.ServiceProcess.TimeoutException or JsonException or InvalidDataException)
         {
-            return WindowsServerCommands.Finish(result, ex.Message);
+            return WindowsServerCommands.Finish(result, ex.InnerException is null ? ex.Message : $"{ex.Message} {ex.InnerException.Message}");
+        }
+    }
+
+    /// <summary>To Cloudflare, and to the new address for the check. Never follows a redirect: none of these answer with one.</summary>
+    private static HttpClient Client()
+    {
+        var client = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.FromSeconds(30) }) { Timeout = TimeSpan.FromSeconds(30) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("OpenBook");
+        return client;
+    }
+
+    private static async Task<int> TalkAsync(CloudflareSetup cloudflare, string[] args)
+    {
+        using var closed = new CancellationTokenSource();
+        var window = new ConsoleConversation(closed);
+        try
+        {
+            var outcome = args[0] == CloudflareConnect
+                ? await cloudflare.ConnectAsync(window, closed.Token)
+                : await cloudflare.DisconnectAsync(window, args.Contains("--here-only", StringComparer.OrdinalIgnoreCase), closed.Token);
+            await window.SayAsync(new OutsideMessage("done", Result: outcome), CancellationToken.None);
+            return outcome.Done ? 0 : 1;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or Win32Exception
+            or System.ServiceProcess.TimeoutException or System.Security.Principal.IdentityNotMappedException or OperationCanceledException)
+        {
+            await window.SayAsync(new OutsideMessage("error", ex is OperationCanceledException ? "Stopped." : ex.InnerException is null or HttpRequestException ? ex.Message : $"{ex.Message} {ex.InnerException.Message}"), CancellationToken.None);
+            return 1;
+        }
+    }
+
+    private sealed class ConsoleConversation : IOutsideConversation
+    {
+        private readonly System.Threading.Channels.Channel<string> _lines = System.Threading.Channels.Channel.CreateUnbounded<string>();
+
+        public ConsoleConversation(CancellationTokenSource closed) =>
+            // A thread of its own: reading the console can't be cancelled, and the process ends without it.
+            new Thread(() =>
+            {
+                while (Console.In.ReadLine() is { } line)
+                    _lines.Writer.TryWrite(line);
+                try
+                {
+                    closed.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Already finished.
+                }
+            }) { IsBackground = true }.Start();
+
+        public Task SayAsync(OutsideMessage message, CancellationToken ct)
+        {
+            try
+            {
+                Console.Out.WriteLine(JsonSerializer.Serialize(message, Json));
+                Console.Out.Flush();
+            }
+            catch (IOException)
+            {
+                // The window is gone; its closed input stops the work.
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public async Task<OutsideReply> AskAsync(OutsideMessage message, CancellationToken ct)
+        {
+            await SayAsync(message, ct);
+            try
+            {
+                return JsonSerializer.Deserialize<OutsideReply>(await _lines.Reader.ReadAsync(ct), Json) ?? new OutsideReply(null, null);
+            }
+            catch (JsonException)
+            {
+                return new OutsideReply(null, null);
+            }
         }
     }
 

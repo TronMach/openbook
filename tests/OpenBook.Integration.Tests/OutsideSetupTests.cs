@@ -124,7 +124,7 @@ public sealed class OutsideSetupTests : IDisposable
         Settings("""{ "OpenBook": { "WindowsServer": { "Port": 5190 } } }""");
         _tailscale.Answer("status --json", Status());
         _tailscale.Answer("serve status --json", "{}");
-        _tailscale.OnRun("funnel --bg", () => _tailscale.Answer("serve status --json", Serve(5190, OutsideSetup.DefaultPublicPort, customersPublic: true)));
+        _tailscale.OnRun("funnel --bg", () => _tailscale.Answer("serve status --json", Serve(5190, OutsideSettings.DefaultPublicPort, customersPublic: true)));
 
         var outcome = await Setup().ConnectAsync(customers: true, CancellationToken.None);
 
@@ -135,14 +135,14 @@ public sealed class OutsideSetupTests : IDisposable
         Assert.Contains(outcome.Notes, n => n.Contains("restarted", StringComparison.Ordinal));
         Assert.Contains("set --unattended=true", _tailscale.Runs);
         Assert.Contains("serve --bg --yes --https=443 http://127.0.0.1:5190", _tailscale.Runs);
-        Assert.Contains($"funnel --bg --yes --https=8443 http://127.0.0.1:{OutsideSetup.DefaultPublicPort}", _tailscale.Runs);
+        Assert.Contains($"funnel --bg --yes --https=8443 http://127.0.0.1:{OutsideSettings.DefaultPublicPort}", _tailscale.Runs);
         // The ordinary port, with the sign-in page, is never given to Funnel.
         Assert.DoesNotContain(_tailscale.Runs, r => r.StartsWith("funnel", StringComparison.Ordinal) && r.Contains(":5190", StringComparison.Ordinal));
 
         // The settings: what was there, plus the public port and this computer as the one proxy believed; the old file kept.
         var settings = new ConfigurationBuilder().AddJsonFile(Path.Combine(_folder, "settings.json")).Build();
         Assert.Equal("5190", settings["OpenBook:WindowsServer:Port"]);
-        Assert.Equal(OutsideSetup.DefaultPublicPort.ToString(System.Globalization.CultureInfo.InvariantCulture), settings["OpenBook:PublicPort"]);
+        Assert.Equal(OutsideSettings.DefaultPublicPort.ToString(System.Globalization.CultureInfo.InvariantCulture), settings["OpenBook:PublicPort"]);
         Assert.Equal("127.0.0.1", settings["OpenBook:TrustedProxies"]);
         Assert.True(File.Exists(Path.Combine(_folder, "settings.json.bak")));
 
