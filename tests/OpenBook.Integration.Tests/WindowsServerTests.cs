@@ -134,7 +134,12 @@ public sealed partial class WindowsServerTests : IAsyncLifetime
     {
         var install = Install();
         Directory.CreateDirectory(ServerFolder);
-        Assert.Equal(5300, WindowsServerHost.Port(WindowsServerCommands.WriteSettings(install, "5300")));
+        var made = WindowsServerCommands.WriteSettings(install, "5300");
+        Assert.Equal(5300, WindowsServerHost.Port(made));
+        // Ready for a tunnel on this computer (L23): the public port (not the ordinary one) and loopback as the one proxy.
+        Assert.InRange(PublicPort.Read(made)!.Value, OpenBook.Web.Hosting.Outside.OutsideSetup.DefaultPublicPort, OpenBook.Web.Hosting.Outside.OutsideSetup.DefaultPublicPort + 100);
+        Assert.Equal("127.0.0.1", made[TrustedProxies.Key]);
+        Assert.Equal(ForwardedTrust.ListedProxies, TrustedProxies.Trust(made));
         // An update doesn't move the server.
         Assert.Equal(5300, WindowsServerHost.Port(WindowsServerCommands.WriteSettings(install, "5400")));
 
@@ -251,6 +256,41 @@ public sealed partial class WindowsServerTests : IAsyncLifetime
         updates.SetEnabled(true);
         Assert.True(updates.Enabled);
         Assert.Equal("Only OpenBook Desktop installs its own updates.", await updates.InstallAsync(false));
+    }
+
+    [Fact]
+    public async Task Reach_from_outside_shows_what_the_helper_published_and_puts_it_in_customers_links()
+    {
+        var install = Install();
+        var app = Server();
+        await SetUpAsync(app, "Office Co");
+        var browser = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SignInAsync(browser);
+
+        Assert.Contains("/settings/system/outside", await browser.GetStringAsync("/settings/system"), StringComparison.Ordinal);
+        var page = WebUtility.HtmlDecode(await browser.GetStringAsync("/settings/system/outside"));
+        Assert.Contains("Not set up yet", page, StringComparison.Ordinal);
+        Assert.Contains("OpenBook Server - Reach from outside", page, StringComparison.Ordinal);
+
+        // What the helper on the server leaves behind (OutsideSetupTests try the helper itself).
+        new OpenBook.Web.Hosting.Outside.OutsideState("https://openbook.tail1234.ts.net", "https://openbook.tail1234.ts.net:8443", DateTimeOffset.UtcNow).Write(install);
+        page = WebUtility.HtmlDecode(await browser.GetStringAsync("/settings/system/outside"));
+        Assert.Contains("https://openbook.tail1234.ts.net", page, StringComparison.Ordinal);
+        Assert.Contains("Use https://openbook.tail1234.ts.net:8443 in customers' links", page, StringComparison.Ordinal);
+        // Opened at another address than the Tailscale one: it says to move.
+        Assert.Contains("Open OpenBook at https://openbook.tail1234.ts.net", page, StringComparison.Ordinal);
+
+        var response = await browser.PostAsync("/settings/system/outside/link-address", new FormUrlEncodedContent(
+            [new("__RequestVerificationToken", Token().Match(page).Groups[1].Value)]));
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/settings/system/outside?linked=1#links", response.Headers.Location?.OriginalString);
+        Assert.Equal("https://openbook.tail1234.ts.net:8443", await InScope(app, sp => sp.GetRequiredService<EmailService>().LinkBaseAsync()));
+        Assert.Contains("Customers' links use the address the server publishes.", WebUtility.HtmlDecode(await browser.GetStringAsync("/settings/system/outside")), StringComparison.Ordinal);
+
+        // A file that isn't what the helper writes shows nothing, and links nothing.
+        File.WriteAllText(OpenBook.Web.Hosting.Outside.OutsideState.PathOf(install)!, """{ "staff": "javascript:alert(1)", "customers": "http://plain.example" }""");
+        Assert.Null(OpenBook.Web.Hosting.Outside.OutsideState.Read(install)!.Staff);
+        Assert.Null(OpenBook.Web.Hosting.Outside.OutsideState.Read(install)!.Customers);
     }
 
     [Fact]

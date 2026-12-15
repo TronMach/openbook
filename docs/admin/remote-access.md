@@ -7,7 +7,7 @@ Two kinds of people reach OpenBook from outside the office, and they need differ
 
 So keep them apart. Your own people come in over a **private network** (a VPN), so the sign-in page never faces the internet. Customers come in through a **tunnel or proxy to OpenBook's public port**, which answers their pages and nothing else. A server whose only outside users are your own people needs only the first half. One with no outside users needs neither.
 
-This guide is for OpenBook Server: Docker, or a server installed some other way. Server for Windows works the same way ([windows-server.md](windows-server.md)). OpenBook Desktop can only be reached from its own computer. The basics (HTTPS, forwarded addresses, approved devices) are in the server guide's [Reaching OpenBook from the internet](server.md#reaching-openbook-from-the-internet).
+This guide is for OpenBook Server: Docker, or a server installed some other way. Server for Windows works the same way, and has a step-by-step helper for Tailscale and Funnel, **OpenBook Server - Reach from outside** in its Start menu ([windows-server.md](windows-server.md#reaching-it-from-outside-the-office)), which does what the Tailscale sections below describe. OpenBook Desktop can only be reached from its own computer. The basics (HTTPS, forwarded addresses, approved devices) are in the server guide's [Reaching OpenBook from the internet](server.md#reaching-openbook-from-the-internet).
 
 ## The public port
 
@@ -95,7 +95,7 @@ Set `OpenBook__TrustedProxies` to the address Caddy connects from (`127.0.0.1` o
 
 ### Tailscale Funnel
 
-Tailscale Funnel can publish a port of a tailnet device to the internet. If you use it for customers, publish the public port (`8081`), never the ordinary one. Tailscale's own documentation explains how.
+Tailscale Funnel can publish a port of a tailnet device to the internet. If you use it for customers, publish the public port (`8081`), never the ordinary one, on a Funnel port of its own (443, 8443 or 10000) so the tailnet-only address stays as it is. On the server: `tailscale funnel --bg --https=8443 http://127.0.0.1:8081`, which gives customers `https://<computer>.<tailnet>.ts.net:8443`; Funnel's relays don't decrypt it, and the public name points at them, not at your office. The first time, Tailscale may ask an admin of the tailnet to allow Funnel. Server for Windows's helper does this for you.
 
 ### Then
 
@@ -105,13 +105,14 @@ Tailscale Funnel can publish a port of a tailnet device to the internet. If you 
 
 ## Checking it
 
-**Settings → System → Reaching OpenBook from outside** shows the public port, how forwarded addresses are believed, who may sign in, and the address in customers' links. **Check the address** opens `/reach` at that address from the server, the way a customer's browser would, and says what came back:
+**Settings → System → Reach from outside** takes you through what's left once the tunnel is up (customers' links, passkeys and approved devices) and has the same check. **Settings → System → Reaching OpenBook from outside** shows the public port, how forwarded addresses are believed, who may sign in, and the address in customers' links. **Check the address** opens `/reach` at that address from the server, the way a customer's browser would, and says what came back:
 
 | It says | What it means |
 |---|---|
 | reaches OpenBook's public port | All's well: customers' links and webhooks work there, and nothing else answers. |
 | reaches the whole of OpenBook, sign-in included | The tunnel or proxy points at the ordinary port. If your own people come in privately, point it at the public port. |
-| is on a private or local network | The name leads to an address on your own network (or the tailnet), so customers elsewhere can't open it. |
+| is on a private or local network | The name leads to an address on your own network, so customers elsewhere can't open it. |
+| This is a Tailscale address | A `….ts.net` address, opened through the server's own tailnet: the check shows OpenBook answers there, but can't see it as the internet does. Whether customers reach it is Funnel's setting (`tailscale funnel status`; Server for Windows's helper checks it). |
 | isn't found, nothing answered, didn't answer | The name, the DNS record or the tunnel isn't right yet, or the tunnel isn't running. |
 | The HTTPS certificate … wasn't accepted | Customers' browsers would warn them too. |
 | sends browsers on to | The address redirects. Use the address it sends them to. |

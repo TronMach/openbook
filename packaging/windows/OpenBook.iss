@@ -6,10 +6,13 @@
 ;   Several people (Inno's "all users", IsAdminInstallMode here): OpenBook Server for Windows, a Windows service other
 ;     computers on the network reach in their browsers, into Program Files\OpenBook Server. The company file, backups, keys
 ;     and settings live in %ProgramData%\OpenBook. The app's own commands do the work (WindowsServerCommands: install-service,
-;     stop-service, remove-service; BringDesktopCommand).
+;     stop-service, remove-service; BringDesktopCommand). It also asks whether anyone works away from the office, and if so
+;     offers to start OpenBook Server - Reach from outside (OpenBook.ServerSetup, L23) at the end; that's in the Start menu
+;     either way.
 ; Neither folder of books is ever touched by installing, updating or uninstalling. Unattended: /VERYSILENT with /CURRENTUSER
 ; (also the default, which OpenBook Desktop's own updates rely on) or /ALLUSERS, and for a server /PORT=5190 and
-; /BRINGDESKTOP=1 (the first install of a server only).
+; /BRINGDESKTOP=1 (the first install of a server only); /OUTSIDE=staff or /OUTSIDE=customers only chooses the answer, since
+; the helper it would start needs a person.
 
 #ifndef AppVersion
   #define AppVersion "1.0.0"
@@ -81,11 +84,13 @@ PrivilegesRequiredOverrideCurrentUserRecommended=&Just me, on this computer
 Name: "desktopicon"; Description: "Put an OpenBook icon on the desktop"; Flags: unchecked; Check: not IsAdminInstallMode
 
 [Files]
-Source: "{#SourceDir}\*"; Excludes: "OpenBook.Desktop.*,openbook.install*.json"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; Excludes: "OpenBook.Desktop.*,OpenBook.ServerSetup.*,openbook.install*.json"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "openbook.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Read at startup (Installation.InstallFile): which of the two this copy is. The launcher and its tray icon are Desktop's.
 Source: "{#SourceDir}\OpenBook.Desktop.*"; DestDir: "{app}"; Flags: ignoreversion; Check: not IsAdminInstallMode
 Source: "{#SourceDir}\openbook.install.json"; DestDir: "{app}"; Flags: ignoreversion; Check: not IsAdminInstallMode
+; The server's setup helper for reaching it from outside.
+Source: "{#SourceDir}\OpenBook.ServerSetup.*"; DestDir: "{app}"; Flags: ignoreversion; Check: IsAdminInstallMode
 Source: "{#SourceDir}\openbook.install.server.json"; DestDir: "{app}"; DestName: "openbook.install.json"; Flags: ignoreversion; Check: IsAdminInstallMode
 
 ; No [InstallDelete] of "{app}\*": it runs before [Files] and a failed install can't bring those files back, which would
@@ -96,6 +101,7 @@ Source: "{#SourceDir}\openbook.install.server.json"; DestDir: "{app}"; DestName:
 [Icons]
 Name: "{autoprograms}\OpenBook"; Filename: "{app}\OpenBook.Desktop.exe"; WorkingDir: "{app}"; Comment: "Start OpenBook"; Check: not IsAdminInstallMode
 Name: "{autodesktop}\OpenBook"; Filename: "{app}\OpenBook.Desktop.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\OpenBook Server - Reach from outside"; Filename: "{app}\OpenBook.ServerSetup.exe"; WorkingDir: "{app}"; Comment: "Let your own people, and customers' links, reach OpenBook from outside the office"; Check: IsAdminInstallMode
 Name: "{autoprograms}\OpenBook - Export from QuickBooks"; Filename: "{app}\QuickBooks\OpenBook.QuickBooksExport.exe"; WorkingDir: "{app}\QuickBooks"; Comment: "Save a QuickBooks Desktop company as files OpenBook imports"
 #endif
 
@@ -106,6 +112,8 @@ Filename: "{app}\OpenBook.Desktop.exe"; Description: "Start OpenBook now"; Flags
 Filename: "{app}\OpenBook.Desktop.exe"; Flags: nowait; Check: Relaunch
 ; A server: its page (the setup page, with its code, the first time), in the person's own browser rather than as administrator.
 Filename: "{code:ServerAddress}"; Description: "{code:OpenDescription}"; Flags: shellexec nowait postinstall skipifsilent runasoriginaluser; Check: ServerRuns
+; Its setup helper, as administrator (its manifest asks for it; this setup already is).
+Filename: "{app}\OpenBook.ServerSetup.exe"; Parameters: "{code:OutsideParameters}"; Description: "Set up reaching OpenBook from outside the office now"; Flags: nowait postinstall skipifsilent; Check: WantsOutside
 
 [UninstallRun]
 Filename: "{app}\OpenBook.Web.exe"; Parameters: "remove-service"; RunOnceId: "RemoveService"; Flags: runhidden; Check: IsAdminInstallMode
@@ -119,6 +127,7 @@ Type: files; Name: "{commonprograms}\OpenBook Server.url"; Check: IsAdminInstall
 [Code]
 var
   DesktopPage: TInputOptionWizardPage;
+  OutsidePage: TInputOptionWizardPage;
   Address: String;
   ServerFailed: Boolean;
 
@@ -202,6 +211,34 @@ begin
     DesktopPage.SelectedValueIndex := 1
   else
     DesktopPage.SelectedValueIndex := 0;
+
+  OutsidePage := CreateInputOptionPage(DesktopPage.ID, 'Away from the office', 'Will anyone use OpenBook away from this office?',
+    'OpenBook can be reached from outside safely with Tailscale, a free private network for your own devices: its sign-in page is never put on the open internet. '
+    + 'If you choose one of the last two, a step-by-step helper starts at the end and explains each step. You can also start it later from the Start menu (OpenBook Server - Reach from outside), or never.',
+    True, False);
+  OutsidePage.Add('No, only on this office''s network');
+  OutsidePage.Add('Yes, our own people, from home or on the road');
+  OutsidePage.Add('Yes, our own people, and customers open invoice links or pay online');
+  if ExpandConstant('{param:OUTSIDE|}') = 'customers' then
+    OutsidePage.SelectedValueIndex := 2
+  else if ExpandConstant('{param:OUTSIDE|}') = 'staff' then
+    OutsidePage.SelectedValueIndex := 1
+  else
+    OutsidePage.SelectedValueIndex := 0;
+end;
+
+{ Whether anyone works away from the office: the answer only decides what the last page offers. }
+function WantsOutside: Boolean;
+begin
+  Result := ServerRuns and (OutsidePage <> nil) and (OutsidePage.SelectedValueIndex > 0);
+end;
+
+function OutsideParameters(Param: String): String;
+begin
+  if (OutsidePage <> nil) and (OutsidePage.SelectedValueIndex = 2) then
+    Result := '--customers'
+  else
+    Result := '';
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -315,4 +352,7 @@ begin
       + 'Other computers on your network open it in a browser at' + #13#10
       + Copy(Address, 1, Pos('/', Copy(Address, 9, Length(Address))) + 8) + #13#10#13#10
       + 'Keep this computer on and awake while people work. Daily backups are on from the start; Settings > Backup & restore says where they go.';
+  if (CurPageID = wpFinished) and WantsOutside then
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10
+      + 'To let people reach OpenBook from outside the office, leave "Set up reaching OpenBook from outside the office now" ticked: a helper explains each step.';
 end;

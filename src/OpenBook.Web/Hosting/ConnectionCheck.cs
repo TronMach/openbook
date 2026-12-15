@@ -44,7 +44,9 @@ public enum ReachOutcome
 }
 
 /// <param name="Detail">The status code, where a redirect went, or the error, for whoever looks into it.</param>
-public sealed record ReachResult(DateTimeOffset At, string? Address, ReachOutcome Outcome, string? Detail, bool Https, TimeSpan Took)
+/// <param name="ViaTailnet">A Tailscale address, opened through the server's own tailnet: from there it can't be seen as the
+/// internet sees it, so whether customers reach it is Funnel's to say (the setup helper checks that, L23).</param>
+public sealed record ReachResult(DateTimeOffset At, string? Address, ReachOutcome Outcome, string? Detail, bool Https, TimeSpan Took, bool ViaTailnet = false)
 {
     /// <summary>It reached this OpenBook, by either port.</summary>
     public bool Reached => Outcome is ReachOutcome.OrdinaryPort or ReachOutcome.PublicPort;
@@ -60,6 +62,9 @@ public sealed record ReachResult(DateTimeOffset At, string? Address, ReachOutcom
 public sealed class ConnectionCheck(IHttpClientFactory clients, OpenBook.Application.IClock clock)
 {
     public const string HttpClientName = "connection-check";
+
+    /// <summary>For Tailscale addresses (<c>….ts.net</c>), which on the server resolve to its tailnet (<see cref="PublicNetwork.TailnetHandler"/>).</summary>
+    public const string TailnetClientName = "connection-check-tailnet";
 
     /// <summary>This copy of OpenBook, so the check knows it came back to itself rather than to another server.</summary>
     public string Instance { get; } = Guid.NewGuid().ToString("N");
@@ -80,8 +85,9 @@ public sealed class ConnectionCheck(IHttpClientFactory clients, OpenBook.Applica
     {
         var started = Stopwatch.GetTimestamp();
         var at = clock.UtcNow;
+        var tailnet = false;
         ReachResult Result(ReachOutcome outcome, string? detail = null, bool https = false) =>
-            Last = new ReachResult(at, address, outcome, detail, https, Stopwatch.GetElapsedTime(started));
+            Last = new ReachResult(at, address, outcome, detail, https, Stopwatch.GetElapsedTime(started), tailnet);
 
         if (string.IsNullOrWhiteSpace(address))
             return Result(ReachOutcome.NoAddress);
@@ -90,7 +96,8 @@ public sealed class ConnectionCheck(IHttpClientFactory clients, OpenBook.Applica
             return Result(ReachOutcome.NotAnAddress);
 
         var https = url.Scheme == Uri.UriSchemeHttps;
-        var client = clients.CreateClient(HttpClientName);
+        tailnet = PublicNetwork.IsTailnetName(url.Host);
+        var client = clients.CreateClient(tailnet ? TailnetClientName : HttpClientName);
         try
         {
             using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);

@@ -201,6 +201,13 @@ public sealed class FuzzTests
         new("square", b => { OpenBook.Application.Sales.Square.Order(Text(b), ""); }, Seeds.SquareOrder),
         new("square-event", b => { OpenBook.Application.Sales.Square.Event(Text(b)); _ = OpenBook.Application.Sales.Square.Error(Text(b), 400); }, Seeds.SquareEvent),
         new("update-manifest", b => UpdateManifest.Parse(Text(b)), Seeds.Manifest),
+        new("tailscale", b =>
+        {
+            OpenBook.Web.Hosting.Outside.Tailscale.ParseStatus(Text(b));
+            OpenBook.Web.Hosting.Outside.Tailscale.ParseServe(Text(b), "openbook.tail1234.ts.net");
+            OpenBook.Web.Hosting.Outside.Tailscale.ParseServe(Text(b), null);
+            _ = OpenBook.Web.Hosting.Outside.Tailscale.PageToOpen(Text(b));
+        }, Seeds.TailscaleStatus, Seeds.TailscaleServe),
         new("report-query", b => BuilderOptions.Parse(ReportParameters.Parse(Text(b))), Seeds.ReportQuery),
         new("address", b => AddressParts.Parse(Text(b)), Seeds.Address),
         new("lots", b => { LotText.Parse(Text(b), ItemTracking.Lot, 5m, "Mug"); LotText.Parse(Text(b), ItemTracking.Serial, 3m, "Laptop"); }, Seeds.Lots),

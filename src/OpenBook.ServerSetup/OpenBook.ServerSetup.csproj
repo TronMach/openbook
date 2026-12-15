@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- OpenBook Server - Reach from outside (L23): a step-by-step window, run as administrator on OpenBook Server for
+       Windows, that sets up Tailscale so the office's own people (and, if chosen, customers' links) reach OpenBook from
+       outside. The work is done by OpenBook.Web's outside-* commands beside it; this only explains and asks. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- So the solution still builds (and restores) on Linux, where this project is never run. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>OpenBook.ServerSetup</RootNamespace>
+    <ApplicationIcon>..\..\packaging\windows\openbook.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Description>Sets up reaching OpenBook Server for Windows from outside the office.</Description>
+  </PropertyGroup>
+
+</Project>
