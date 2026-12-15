@@ -572,5 +572,16 @@ internal static class Seeds
          "AllowFunnel":{"openbook.tail1234.ts.net:8443":true}}
         """;
 
+    public const string CloudflareDomains = """
+        {"success":true,"errors":[],"messages":[],"result_info":{"page":1,"per_page":50,"total_pages":1},
+         "result":[{"id":"abcdefabcdefabcdefabcdefabcdefab","name":"example.com","status":"active","type":"CNAME","content":"x.cfargotunnel.com","account":{"id":"0123456789abcdef0123456789abcdef","name":"Office"}}]}
+        """;
+
+    public const string CloudflareTunnel = """
+        {"success":false,"errors":[{"code":1003,"message":"Invalid"}],"result":{"id":"4c36379e-f18b-443f-a296-fa9349aaf277","status":"healthy","deleted_at":null,"token":"ZXlKaElqb2lkR2hsSUd0bGVTQnZa"},"access_token":"abc","openBook":"me","port":"public"}
+        """;
+
+    public const string CloudflareCallback = "GET /callback?code=abc&state=state HTTP/1.1";
+
     public const string TrustedNetworks = "192.168.1.0/24\n10.0.0.5, 172.16.0.0/12; fd00::/8\n2001:db8::1/64 100.64.0.0/10";
 }

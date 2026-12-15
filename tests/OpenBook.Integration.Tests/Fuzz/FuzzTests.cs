@@ -208,6 +208,17 @@ public sealed class FuzzTests
             OpenBook.Web.Hosting.Outside.Tailscale.ParseServe(Text(b), null);
             _ = OpenBook.Web.Hosting.Outside.Tailscale.PageToOpen(Text(b));
         }, Seeds.TailscaleStatus, Seeds.TailscaleServe),
+        new("cloudflare", b =>
+        {
+            var result = OpenBook.Web.Hosting.Outside.Cloudflare.ParseAnswer(Text(b)).Result;
+            OpenBook.Web.Hosting.Outside.Cloudflare.ParseDomains(result);
+            OpenBook.Web.Hosting.Outside.Cloudflare.ParseRecords(result);
+            OpenBook.Web.Hosting.Outside.Cloudflare.ParseRecord(result);
+            OpenBook.Web.Hosting.Outside.Cloudflare.ParseTunnel(result);
+            OpenBook.Web.Hosting.Outside.Cloudflare.ParseGrant(Text(b));
+            OpenBook.Web.Hosting.Outside.Cloudflare.ParseReach(Text(b));
+            OpenBook.Web.Hosting.Outside.CloudflareSignIn.ReadCallback(Text(b), "state");
+        }, Seeds.CloudflareDomains, Seeds.CloudflareTunnel, Seeds.CloudflareCallback),
         new("report-query", b => BuilderOptions.Parse(ReportParameters.Parse(Text(b))), Seeds.ReportQuery),
         new("address", b => AddressParts.Parse(Text(b)), Seeds.Address),
         new("lots", b => { LotText.Parse(Text(b), ItemTracking.Lot, 5m, "Mug"); LotText.Parse(Text(b), ItemTracking.Serial, 3m, "Laptop"); }, Seeds.Lots),

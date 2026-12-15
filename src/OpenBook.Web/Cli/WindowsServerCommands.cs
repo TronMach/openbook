@@ -7,6 +7,7 @@ using System.ServiceProcess;
 using System.Text;
 using System.Text.Json;
 using OpenBook.Web.Hosting;
+using OpenBook.Web.Hosting.Outside;
 
 namespace OpenBook.Web.Cli;
 
@@ -55,21 +56,40 @@ public static class WindowsServerCommands
             {
                 case Stop:
                     StopService();
+                    // Its program is beside OpenBook's, and replaced with it.
+                    ConnectorService.Stop();
                     return Finish(result, null, "Stopped.");
                 case Remove:
+                    new ConnectorService(installation).Remove();
                     RemoveService();
                     return Finish(result, null, $"The service is gone. Your books are still in {installation.DataFolder}.");
                 default:
                     InstallService(installation, Option(args, "--port"));
-                    return args.Contains("--no-start", StringComparer.OrdinalIgnoreCase)
-                        ? Finish(result, null, "Ready to start.")
-                        : Finish(result, null, await StartAsync(installation));
+                    if (args.Contains("--no-start", StringComparer.OrdinalIgnoreCase))
+                        return Finish(result, null, "Ready to start.");
+                    var address = await StartAsync(installation);
+                    StartConnector();
+                    return Finish(result, null, address);
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or Win32Exception
             or System.ServiceProcess.TimeoutException or IdentityNotMappedException or JsonException)
         {
             return Finish(result, ex.InnerException is null ? ex.Message : $"{ex.Message} {ex.InnerException.Message}");
+        }
+    }
+
+    /// <summary>Customers' links again after an update. OpenBook itself runs, so a failure is only said: Windows keeps trying.</summary>
+    [SupportedOSPlatform("windows")]
+    private static void StartConnector()
+    {
+        try
+        {
+            ConnectorService.Start();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or System.ServiceProcess.TimeoutException)
+        {
+            Console.Error.WriteLine($"The connector for customers' links didn't start: {ex.InnerException?.Message ?? ex.Message}");
         }
     }
 
@@ -178,7 +198,7 @@ public static class WindowsServerCommands
         if (!File.Exists(file))
         {
             var ordinary = port ?? FreePort().ToString(System.Globalization.CultureInfo.InvariantCulture);
-            var publicPort = Hosting.Outside.OutsideSetup.FreePublicPort(int.Parse(ordinary, System.Globalization.CultureInfo.InvariantCulture));
+            var publicPort = Hosting.Outside.OutsideSettings.FreePublicPort(int.Parse(ordinary, System.Globalization.CultureInfo.InvariantCulture));
             File.WriteAllText(file, $$"""
                 {
                   "OpenBook": {
@@ -186,7 +206,7 @@ public static class WindowsServerCommands
                       "Port": {{ordinary}}
                     },
                     "PublicPort": {{publicPort}},
-                    "TrustedProxies": "{{Hosting.Outside.OutsideSetup.Loopback}}"
+                    "TrustedProxies": "{{Hosting.Outside.OutsideSettings.Loopback}}"
                   }
                 }
 
@@ -280,12 +300,16 @@ public static class WindowsServerCommands
     }
 
     [SupportedOSPlatform("windows")]
-    private static ServiceController? Service()
+    private static ServiceController? Service() => Service(WindowsServerHost.ServiceName);
+
+    /// <summary>The service of that name, or null when there's none.</summary>
+    [SupportedOSPlatform("windows")]
+    internal static ServiceController? Service(string name)
     {
         ServiceController? found = null;
         foreach (var service in ServiceController.GetServices())
         {
-            if (string.Equals(service.ServiceName, WindowsServerHost.ServiceName, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(service.ServiceName, name, StringComparison.OrdinalIgnoreCase))
                 found = service;
             else
                 service.Dispose();
@@ -294,7 +318,7 @@ public static class WindowsServerCommands
         return found;
     }
 
-    private static void Run(string program, params string[] arguments)
+    internal static void Run(string program, params string[] arguments)
     {
         var (code, output) = Execute(program, arguments);
         if (code != 0)
