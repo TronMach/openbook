@@ -80,6 +80,33 @@ public sealed class TrustedProxyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_device_rule_goes_by_the_forwarded_address_not_the_proxys()
+    {
+        await using var app = App("10.9.9.9");
+        var browser = await PageSmokeTests.SetUpAsync(app);
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<OpenBook.Infrastructure.Persistence.OpenBookDbContext>();
+            var settings = OpenBook.Domain.Companies.SignInSettings.Create();
+            // The proxy's own network is trusted: that mustn't let in what it passes on from elsewhere.
+            settings.RequireDevices(OpenBook.Domain.Companies.DeviceRule.OutsideTrustedNetworks, "10.9.9.0/24\n192.168.1.0/24");
+            db.SignInSettings.Add(settings);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(HttpStatusCode.OK, await SettingsAsync("192.168.1.20"));
+        Assert.Equal(HttpStatusCode.Redirect, await SettingsAsync("203.0.113.7"));
+
+        async Task<HttpStatusCode> SettingsAsync(string forwardedFor)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/settings");
+            request.Headers.Add(AddressHeader, "10.9.9.9");
+            request.Headers.Add("X-Forwarded-For", forwardedFor);
+            return (await browser.SendAsync(request)).StatusCode;
+        }
+    }
+
+    [Fact]
     public async Task Without_a_list_forwarded_addresses_are_ignored()
     {
         await using var app = App(null);

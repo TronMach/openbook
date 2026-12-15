@@ -259,6 +259,8 @@ if (!app.Environment.IsDevelopment())
 app.UseMiddleware<SecurityHeadersMiddleware>();
 // The public port answers customers' pages only, before anything else looks at the request.
 app.UseMiddleware<OpenBook.Web.Security.PublicPort.Gate>();
+// OpenBook's own people from the internet: marked here, and held to approved devices below.
+app.UseMiddleware<OpenBook.Web.Security.OutsidePort.Gate>();
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 // Inside the status pages: a refused out-of-date form becomes a plain GET before the status page is drawn for it.
 app.UseMiddleware<OpenBook.Web.Diagnostics.OutOfDateFormMiddleware>();
@@ -271,8 +273,16 @@ app.UseOpenBookRateLimits();
 app.UseRequestLocalization(OpenBook.Web.Localization.AppCulture.Options());
 
 app.UseMiddleware<SetupGateMiddleware>();
+// Always here, never inside a branch: when the app itself hasn't called it, ASP.NET Core adds it at the very start, before
+// forwarded addresses and the ports are known, and the device rule and the keys' address lists then went by the proxy's
+// address (found 2026-12-15; TrustedProxyTests, OutsidePortTests).
+app.UseAuthentication();
 // Nobody is signed in on the public port, whatever cookie the browser sends.
-app.UseWhen(http => !http.CameInOnPublicPort(), branch => branch.UseAuthentication());
+app.UseWhen(http => http.CameInOnPublicPort(), branch => branch.Use((http, next) =>
+{
+    http.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity());
+    return next(http);
+}));
 app.UseAuthorization();
 app.UseMiddleware<AccessMiddleware>();
 app.UseMiddleware<CustomerScopeMiddleware>();

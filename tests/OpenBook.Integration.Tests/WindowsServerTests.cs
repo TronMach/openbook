@@ -289,13 +289,21 @@ public sealed partial class WindowsServerTests : IAsyncLifetime
 
         // Customers through Cloudflare (L24), and nobody's connector running on this computer: that's said.
         new OpenBook.Web.Hosting.Outside.OutsideState(null, "https://pay.example.com", DateTimeOffset.UtcNow,
-            new OpenBook.Web.Hosting.Outside.CloudflareLink(new string('a', 32), new string('b', 32), "example.com", "pay.example.com", Guid.NewGuid().ToString(), new string('c', 32))).Write(install);
+            new OpenBook.Web.Hosting.Outside.CloudflareLink(new string('a', 32), new string('b', 32), "example.com", Guid.NewGuid().ToString(), "pay.example.com", new string('c', 32))).Write(install);
         page = WebUtility.HtmlDecode(await browser.GetStringAsync("/settings/system/outside"));
         Assert.Contains("through Cloudflare", page, StringComparison.Ordinal);
         Assert.Contains("they reach OpenBook only in the office", page, StringComparison.Ordinal);
         Assert.Contains("Use https://pay.example.com in customers' links", page, StringComparison.Ordinal);
         if (OperatingSystem.IsWindows())
             Assert.Contains("isn't running on the server computer", page, StringComparison.Ordinal);
+
+        // OpenBook's own people that way too: the steps say so, and say nothing of Tailscale's network.
+        new OpenBook.Web.Hosting.Outside.OutsideState("https://books.example.com", null, DateTimeOffset.UtcNow,
+            new OpenBook.Web.Hosting.Outside.CloudflareLink(new string('a', 32), new string('b', 32), "example.com", Guid.NewGuid().ToString(), StaffHost: "books.example.com", StaffRecord: new string('c', 32))).Write(install);
+        page = WebUtility.HtmlDecode(await browser.GetStringAsync("/settings/system/outside"));
+        Assert.Contains("They open https://books.example.com in any browser and sign in. Nothing to install.", page, StringComparison.Ordinal);
+        Assert.Contains("an approved device is always needed", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("They install Tailscale", page, StringComparison.Ordinal);
 
         // A file that isn't what the helper writes shows nothing, and links nothing.
         File.WriteAllText(OpenBook.Web.Hosting.Outside.OutsideState.PathOf(install)!, """{ "staff": "javascript:alert(1)", "customers": "http://plain.example" }""");

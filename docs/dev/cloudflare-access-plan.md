@@ -1,6 +1,6 @@
 # Internet access through the company's own Cloudflare account (L24, proposed 2026-12-15)
 
-**Status: the trial (C0) passed on 2026-12-15; C1–C3 are built (customers' links only), but off until OpenBook has a public registration with Cloudflare.** The rules are in `install-and-moving-in.md` (Customers' links through Cloudflare). C4 and C5 aren't built.
+**Status: the trial (C0) passed on 2026-12-15; C1–C3 and C5 are built, but off until OpenBook has a public registration with Cloudflare.** The rules are in `install-and-moving-in.md` (With only a browser, through Cloudflare) and `security.md` (Outside port). C4 isn't built. C5 differs from the plan below: staff come in by a port of their own where an approved device is always needed, rather than by the ordinary port with the device rule set, so nothing in the settings can open it.
 
 The goal: someone with no network experience gets an `https` address for OpenBook Server for Windows that works in any browser, with nothing to install on staff or customers' devices, no router changes and no settings files. Each company uses its own Cloudflare account and web name, so the project runs no relay and carries nobody's traffic.
 
@@ -76,7 +76,7 @@ Sizes follow `ROADMAP.md` (S 0.5–1 M tokens, M 2–4 M, L 5–10 M).
 | C2 | Connect to Cloudflare (**done** 2026-12-15) | M | C0 |
 | C3 | Tunnel, addresses and the check (**done** 2026-12-15) | M | C1, C2 |
 | C4 | Choosing and buying a name | S–M | C2 |
-| C5 | Staff access | S–M | C3 |
+| C5 | Staff access (**done** 2026-12-15) | S–M | C3 |
 | C6 | Guides and a run on a real PC | S | all |
 
 Total: about 9–18 M tokens. C1–C3 with a name already in the account is the smallest useful release.

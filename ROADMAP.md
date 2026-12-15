@@ -117,9 +117,9 @@ A salesperson sees only their own customers (or territories), only those custome
 
 Someone with no experience can let their own people reach OpenBook Server for Windows from home, and customers open their links, without editing settings files or typing commands. R1 safe defaults for new installs (the public port and loopback as the trusted proxy in `settings.json`); R2 the installer asks whether anyone works away from the office; R3 an elevated helper, **OpenBook Server - Reach from outside**, that walks through Tailscale (account, app, name, HTTPS) and connects OpenBook with `tailscale serve` for staff and Funnel on the public port for customers, through `outside-*` commands of `OpenBook.Web.exe`; R4 **Settings → System → Reach from outside**, step by step: customers' link address, passkeys and approved devices, the check (which understands Tailscale addresses), and what each person installs; R5 the guides. Tailscale only on the guided path; Cloudflare, WireGuard and proxies stay in `docs/admin/remote-access.md`. Details in `docs/dev/install-and-moving-in.md` (Reaching Server for Windows from outside).
 
-### Customers' links through Cloudflare (L24, planned 2026-12-15)
+### With only a browser, through Cloudflare (L24, planned 2026-12-15)
 
-Customers open their links on OpenBook Server for Windows at an address of the company's own, with only a browser, through the company's own Cloudflare account; the project runs no relay. Plan, sizes and the trial's results in `docs/dev/cloudflare-access-plan.md`. C0–C3 (trial, connector, sign-in, tunnel and address) are built for customers' links and wait for OpenBook's public registration with Cloudflare; C4 buying a name from OpenBook and C5 staff access aren't decided.
+Customers open their links, and the company's own people open OpenBook, on OpenBook Server for Windows at addresses of the company's own, with only a browser, through the company's own Cloudflare account; the project runs no relay. Plan, sizes and the trial's results in `docs/dev/cloudflare-access-plan.md`. C0–C3 (trial, connector, sign-in, tunnel and address) and C5 (staff access, by a port where an approved device is always needed) are built and wait for OpenBook's public registration with Cloudflare; C4, buying a name from OpenBook, isn't decided.
 
 ### Wholesale and retail editions (L17 and L18, decided 2026-11-29)
 

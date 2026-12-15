@@ -60,7 +60,8 @@ public static partial class WindowsServerHost
     }
 
     /// <summary>
-    /// Listens on every address, and on the public port when there is one (<see cref="Security.PublicPort"/>), unless the
+    /// Listens on every address, and on the public port when there is one (<see cref="Security.PublicPort"/>) and the outside
+    /// port on this computer only (<see cref="Security.OutsidePort"/>), unless the
     /// settings give Kestrel endpoints of their own (HTTPS with a certificate, say).
     /// </summary>
     /// <exception cref="InvalidOperationException">The public port is the ordinary one, or isn't a port number.</exception>
@@ -73,11 +74,17 @@ public static partial class WindowsServerHost
         var publicPort = Security.PublicPort.Read(builder.Configuration);
         if (publicPort == port)
             throw new InvalidOperationException(Security.PublicPort.SamePort(port));
+        var outsidePort = Security.OutsidePort.Read(builder.Configuration);
+        if (outsidePort is { } taken && (taken == port || taken == publicPort))
+            throw new InvalidOperationException(Security.OutsidePort.SamePort(taken));
         builder.WebHost.ConfigureKestrel(o =>
         {
             o.ListenAnyIP(port);
             if (publicPort is { } open)
                 o.ListenAnyIP(open);
+            // Only for the tunnel's connector on this computer.
+            if (outsidePort is { } outside)
+                o.Listen(IPAddress.Loopback, outside);
         });
     }
 

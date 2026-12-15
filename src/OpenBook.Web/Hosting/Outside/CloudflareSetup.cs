@@ -2,15 +2,19 @@ using System.Security.Cryptography;
 
 namespace OpenBook.Web.Hosting.Outside;
 
-/// <summary>Where customers' links through Cloudflare stand, for the helper (<c>outside-status</c>).</summary>
+/// <summary>Where reaching OpenBook through Cloudflare stands, for the helper (<c>outside-status</c>).</summary>
 /// <param name="Offered">This copy can set it up: it has the connector and OpenBook's Cloudflare registration.</param>
+/// <param name="Address">Where customers' links go, when they come this way.</param>
+/// <param name="Staff">Where OpenBook's own people go, when they come this way.</param>
 /// <param name="Unfinished">An earlier try stopped part way; running it again goes on from there.</param>
-public sealed record CloudflareStatus(bool Offered, string? Address, bool Unfinished, bool Connected);
+public sealed record CloudflareStatus(bool Offered, string? Address, bool Unfinished, bool Connected, string? Staff = null);
 
 /// <summary>
-/// Customers' links through the company's own Cloudflare account (L24, 2026-12-15): a tunnel from this computer, and one web
-/// address on a domain the person has there, going to the public port (<see cref="Security.PublicPort"/>) and nothing else.
-/// The ordinary port, with the sign-in page, is never given to Cloudflare. Run by the helper as administrator.
+/// Reaching OpenBook with only a browser, through the company's own Cloudflare account (L24, 2026-12-15): a tunnel from this
+/// computer, and a web address each on a domain the person has there. Customers' links go to the public port
+/// (<see cref="Security.PublicPort"/>), OpenBook's own people, if chosen, to the outside port
+/// (<see cref="Security.OutsidePort"/>), where an approved device is always needed. The ordinary port is never given to
+/// Cloudflare. Run by the helper as administrator.
 /// <para>What's made is written to <c>outside.json</c> as it's made, so a run that stops part way is picked up by the next,
 /// and only what's written there is ever changed or removed. DNS records OpenBook didn't make are left alone.</para>
 /// </summary>
@@ -39,13 +43,16 @@ public sealed class CloudflareSetup(Installation installation, string? clientId,
     public CloudflareStatus Status()
     {
         var link = OutsideState.Read(installation)?.Cloudflare;
-        return new CloudflareStatus(clientId is not null && connector.Present, link?.Record is null ? null : $"https://{link.Host}",
-            link is { Record: null }, link is not null && connector.State == ConnectorState.Running);
+        return new CloudflareStatus(clientId is not null && connector.Present, link?.CustomersAddress,
+            link is { Unfinished: true }, link is not null && connector.State == ConnectorState.Running, link?.StaffAddress);
     }
 
-    public async Task<OutsideResult> ConnectAsync(IOutsideConversation window, CancellationToken ct)
+    /// <summary>Makes it so: the addresses asked for are there and work, and one no longer asked for is taken away.</summary>
+    public async Task<OutsideResult> ConnectAsync(IOutsideConversation window, bool customers, bool staff, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(window);
+        if (!customers && !staff)
+            return Stop("Choose who reaches OpenBook this way: customers, your own people, or both.");
         if (clientId is null)
             return Stop("This copy of OpenBook has no Cloudflare registration, so it can't set this up.");
         if (!connector.Present)
@@ -57,87 +64,122 @@ public sealed class CloudflareSetup(Installation installation, string? clientId,
         {
             var earlier = OutsideState.Read(installation)?.Cloudflare;
             var domains = await cloudflare.DomainsAsync(ct);
+            // Set up before: the same addresses again, since customers have links to one and passkeys work only at the other.
+            var (host, staffHost) = (customers && earlier?.Record is not null ? earlier.Host : null, staff && earlier?.StaffRecord is not null ? earlier.StaffHost : null);
             CloudflareDomain domain;
-            string host;
-            if (earlier is { Record: not null })
+            if (earlier is { Record: not null } or { StaffRecord: not null })
             {
-                // Set up before: the same address again, since customers have links to it.
                 domain = domains.FirstOrDefault(d => d.Zone == earlier.Zone)
-                    ?? throw new InvalidOperationException($"This Cloudflare sign-in can't change {earlier.Domain}, which customers' links use. Sign in with the account that has it, or press Stop to start afresh.");
-                host = earlier.Host;
+                    ?? throw new InvalidOperationException($"This Cloudflare sign-in can't change {earlier.Domain}, which OpenBook's addresses are on. Sign in with the account that has it, or press Stop to start afresh.");
+                domains = [domain];
             }
             else
             {
-                (domain, host) = await ChooseAsync(window, cloudflare, domains, ct);
+                domain = domains.Count > 0 ? domains[0] : null!;
             }
 
-            // Anything else at that name stops it before anything changes.
-            var records = await cloudflare.RecordsAsync(domain.Zone, host, ct);
-            var own = earlier is null ? null : records.FirstOrDefault(r => IsOwn(r, earlier));
-            if (records.FirstOrDefault(r => r != own) is { } other)
-                return Stop($"{host} is already used for something else at Cloudflare (a {other.Type} record). OpenBook leaves it alone: choose another name.");
+            if ((customers && host is null) || (staff && staffHost is null))
+                (domain, host, staffHost) = await ChooseAsync(window, cloudflare, domains, earlier, customers, host, staff, staffHost, ct);
+
+            // Anything else at those names stops it before anything changes.
+            var own = new Dictionary<string, CloudflareRecord>(StringComparer.Ordinal);
+            foreach (var name in new[] { host, staffHost }.OfType<string>())
+            {
+                foreach (var record in await cloudflare.RecordsAsync(domain.Zone, name, ct))
+                {
+                    if (!IsOwn(record, earlier))
+                        return Stop(Taken(name, record));
+                    own[name] = record;
+                }
+            }
 
             var notes = new List<string>();
-            var (changed, _, publicPort) = _settings.Ensure();
+            var (changed, _, publicPort, outsidePort) = _settings.Ensure(staff);
             if (changed)
             {
-                await window.SayAsync(new OutsideMessage("progress", "Restarting OpenBook with its separate door for customers…"), ct);
+                await window.SayAsync(new OutsideMessage("progress", "Restarting OpenBook with its separate doors…"), ct);
                 await restartOpenBook(ct);
-                notes.Add($"OpenBook's settings file now has port {publicPort} for customers' pages (on this computer only) and believes addresses the connector passes on; OpenBook restarted to use them. The old file is kept as settings.json.bak.");
+                notes.Add($"OpenBook's settings file now has port {publicPort} for customers' pages{(staff ? $" and port {outsidePort} for your own people from outside" : "")} (for this computer's connector), and believes addresses the connector passes on; OpenBook restarted to use them. The old file is kept as settings.json.bak.");
             }
 
             await window.SayAsync(new OutsideMessage("progress", "Making the connection at Cloudflare…"), ct);
             // From here each thing made is written down before anything else happens, closed window or not.
             var tunnel = earlier is not null && earlier.Account == domain.Account ? await cloudflare.TunnelAsync(earlier.Account, earlier.Tunnel, ct) : null;
             ct.ThrowIfCancellationRequested();
-            tunnel ??= await cloudflare.CreateTunnelAsync(domain.Account, $"openbook-{host.Replace('.', '-')}-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(3))}", CancellationToken.None);
-            var link = new CloudflareLink(domain.Account, domain.Zone, domain.Name, host, tunnel.Id, null);
+            tunnel ??= await cloudflare.CreateTunnelAsync(domain.Account, $"openbook-{domain.Name.Replace('.', '-')}-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(3))}", CancellationToken.None);
+            var link = new CloudflareLink(domain.Account, domain.Zone, domain.Name, tunnel.Id, host, null, staffHost, null);
             // A record for a tunnel that's gone is ours to point at the new one.
-            if (own is not null && own.Content != link.Target)
+            foreach (var (name, record) in own.Where(r => r.Value.Content != link.Target).ToList())
             {
-                await cloudflare.DeleteRecordAsync(domain.Zone, own.Id, CancellationToken.None);
-                own = null;
+                await cloudflare.DeleteRecordAsync(domain.Zone, record.Id, CancellationToken.None);
+                own.Remove(name);
             }
 
-            link = link with { Record = own?.Id };
+            link = link with { Record = RecordOf(host), StaffRecord = RecordOf(staffHost) };
+            string? RecordOf(string? name) => name is not null && own.TryGetValue(name, out var record) ? record.Id : null;
+            // What's no longer asked for goes first, while it's still written down whose it is.
+            foreach (var gone in new[] { earlier?.Host, earlier?.StaffHost }.OfType<string>().Where(h => h != host && h != staffHost))
+            {
+                foreach (var record in (await cloudflare.RecordsAsync(domain.Zone, gone, CancellationToken.None)).Where(r => IsOwn(r, earlier)))
+                {
+                    await cloudflare.DeleteRecordAsync(domain.Zone, record.Id, CancellationToken.None);
+                    notes.Add($"https://{gone} is gone.");
+                }
+            }
+
             Save(link);
-            await cloudflare.SetAddressAsync(link.Account, link.Tunnel, host, publicPort, ct);
+            (string Address, int Port, string Door)[] wanted =
+            [
+                .. host is null ? [] : new[] { (host, publicPort, "public") },
+                .. staffHost is null ? [] : new[] { (staffHost, outsidePort!.Value, "outside") },
+            ];
+            await cloudflare.SetAddressesAsync(link.Account, link.Tunnel, wanted.Select(w => (w.Address, w.Port)), ct);
             var key = tunnel.Key ?? await cloudflare.TunnelKeyAsync(link.Account, link.Tunnel, ct);
 
             await window.SayAsync(new OutsideMessage("progress", "Starting the connector on this computer…"), ct);
             connector.Install(key);
 
-            if (link.Record is null)
+            if (link is { Host: { } newHost, Record: null })
             {
                 ct.ThrowIfCancellationRequested();
-                link = link with { Record = (await cloudflare.CreateRecordAsync(link.Zone, host, link.Target, CancellationToken.None)).Id };
-                Save(link);
+                Save(link = link with { Record = (await cloudflare.CreateRecordAsync(link.Zone, newHost, link.Target, CancellationToken.None)).Id });
             }
 
-            await window.SayAsync(new OutsideMessage("progress", $"Checking that https://{host} comes back to this OpenBook. This can take a couple of minutes…"), ct);
-            var address = $"https://{host}";
+            if (link is { StaffHost: { } newStaffHost, StaffRecord: null })
+            {
+                ct.ThrowIfCancellationRequested();
+                Save(link = link with { StaffRecord = (await cloudflare.CreateRecordAsync(link.Zone, newStaffHost, link.Target, CancellationToken.None)).Id });
+            }
+
+            var waiting = wanted.ToList();
+            await window.SayAsync(new OutsideMessage("progress", $"Checking that {string.Join(" and ", waiting.Select(w => "https://" + w.Address))} come{(waiting.Count == 1 ? "s" : "")} back to this OpenBook. This can take a couple of minutes…"), ct);
             var healthy = false;
             for (var i = 0; i < Tries; i++)
             {
-                if (await AnswersAsync(address, publicPort, ct))
-                    return new OutsideResult(true, "Done. Customers' links can use this address, from anywhere, in any browser.", null, null, address, notes);
+                for (var w = waiting.Count - 1; w >= 0; w--)
+                {
+                    if (await AnswersAsync("https://" + waiting[w].Address, waiting[w].Port, waiting[w].Door, ct))
+                        waiting.RemoveAt(w);
+                }
+
+                if (waiting.Count == 0)
+                    return Result(true, "Done. It works from anywhere, in any browser.");
                 if (!healthy && i % 5 == 4)
                     healthy = (await cloudflare.TunnelAsync(link.Account, link.Tunnel, ct))?.Status == "healthy";
                 await Task.Delay(Pause, ct);
             }
 
             if (!healthy)
-            {
-                return new OutsideResult(false, "The connector on this computer hasn't reached Cloudflare. A firewall may be stopping it: it needs to make outgoing connections to port 7844. Allow that (or ask whoever looks after your network), then press the button again.",
-                    null, null, address, notes);
-            }
+                return Result(false, "The connector on this computer hasn't reached Cloudflare. A firewall may be stopping it: it needs to make outgoing connections to port 7844. Allow that (or ask whoever looks after your network), then press the button again.");
 
-            notes.Add("The address doesn't open from this computer yet. A new web address can take up to an hour to be known everywhere: use \"Check the address\" in OpenBook before sending customers links.");
-            return new OutsideResult(true, "It's set up, and the connector is connected to Cloudflare.", null, null, address, notes);
+            notes.Add($"{string.Join(" and ", waiting.Select(w => "https://" + w.Address))} can't be opened from this computer yet. A new web address can take up to an hour to be known everywhere: press the button again later to check it before relying on it.");
+            return Result(true, "It's set up, and the connector is connected to Cloudflare.");
+
+            OutsideResult Result(bool done, string message) => new(done, message, null, link.StaffAddress, link.CustomersAddress, notes);
         }, ct);
     }
 
-    /// <summary>Takes customers' pages off Cloudflare: the address, the tunnel and the connector.</summary>
+    /// <summary>Takes OpenBook off Cloudflare: the addresses, the tunnel and the connector.</summary>
     /// <param name="hereOnly">Without Cloudflare: only the connector on this computer, which is enough to close the door.</param>
     public async Task<OutsideResult> DisconnectAsync(IOutsideConversation window, bool hereOnly, CancellationToken ct)
     {
@@ -148,8 +190,8 @@ public sealed class CloudflareSetup(Installation installation, string? clientId,
             connector.Remove();
             Save(null);
             return new OutsideResult(true, link is null
-                ? "Customers' pages aren't published through Cloudflare."
-                : $"The connector is gone from this computer, so https://{link.Host} no longer opens OpenBook. The address and the tunnel (its name starts with openbook-) are still in your Cloudflare account: delete them there.", null, null, null, []);
+                ? "OpenBook isn't published through Cloudflare."
+                : $"The connector is gone from this computer, so {Addresses(link)} no longer opens OpenBook. What's left is the address and the tunnel (its name starts with openbook-) in your Cloudflare account: delete them there.", null, null, null, []);
         }
 
         if (clientId is null)
@@ -159,43 +201,71 @@ public sealed class CloudflareSetup(Installation installation, string? clientId,
             if ((await cloudflare.DomainsAsync(ct)).All(d => d.Zone != link.Zone))
                 return Stop($"This Cloudflare sign-in can't change {link.Domain}. Sign in with the account that has it, or stop only the connector on this computer.");
 
-            await window.SayAsync(new OutsideMessage("progress", "Stopping the connector and removing the address…"), ct);
+            await window.SayAsync(new OutsideMessage("progress", "Stopping the connector and removing what OpenBook made…"), ct);
             // All of it or as much as Cloudflare lets go of, closed window or not.
             connector.Remove();
-            foreach (var record in (await cloudflare.RecordsAsync(link.Zone, link.Host, CancellationToken.None)).Where(r => IsOwn(r, link)))
-                await cloudflare.DeleteRecordAsync(link.Zone, record.Id, CancellationToken.None);
+            foreach (var host in new[] { link.Host, link.StaffHost }.OfType<string>())
+            {
+                foreach (var record in (await cloudflare.RecordsAsync(link.Zone, host, CancellationToken.None)).Where(r => IsOwn(r, link)))
+                    await cloudflare.DeleteRecordAsync(link.Zone, record.Id, CancellationToken.None);
+            }
+
             var gone = false;
             for (var i = 0; i < Tries && !(gone = await cloudflare.DeleteTunnelAsync(link.Account, link.Tunnel, CancellationToken.None)); i++)
                 await Task.Delay(Pause, CancellationToken.None);
             Save(null);
-            return new OutsideResult(true, $"Customers' pages are no longer published, and https://{link.Host} is gone. If links OpenBook sends still use it, change that in OpenBook under Settings → Email.", null, null, null,
+            return new OutsideResult(true, $"OpenBook is no longer published through Cloudflare, and {Addresses(link)} is gone.{(link.Host is null ? "" : " If links OpenBook sends still use it, change that in OpenBook under Settings → Email.")}", null, null, null,
                 gone ? [] : ["Cloudflare still has the (now unused) tunnel: delete the one whose name starts with openbook- in your Cloudflare account."]);
         }, ct);
     }
 
-    private static async Task<(CloudflareDomain Domain, string Host)> ChooseAsync(IOutsideConversation window, CloudflareClient cloudflare, IReadOnlyList<CloudflareDomain> domains, CancellationToken ct)
+    private static string Addresses(CloudflareLink link) =>
+        new[] { link.Host, link.StaffHost }.OfType<string>().Select(h => "https://" + h).ToList() is { Count: > 0 } made ? string.Join(" or ", made) : "Cloudflare";
+
+    private static string Taken(string host, CloudflareRecord record) =>
+        $"{host} is already used for something else at Cloudflare (a {record.Type} record). OpenBook leaves it alone: choose another name.";
+
+    /// <summary>Asks for the domain and the names still missing, until they can be used.</summary>
+    private static async Task<(CloudflareDomain Domain, string? Host, string? StaffHost)> ChooseAsync(IOutsideConversation window, CloudflareClient cloudflare,
+        IReadOnlyList<CloudflareDomain> domains, CloudflareLink? earlier, bool customers, string? host, bool staff, string? staffHost, CancellationToken ct)
     {
+        var (needsName, needsStaffName) = (customers && host is null, staff && staffHost is null);
+        var locked = earlier is { Record: not null } or { StaffRecord: not null };
         string? problem = null;
         while (true)
         {
-            var reply = await window.AskAsync(new OutsideMessage("choose", problem, Domains: domains), ct);
+            var reply = await window.AskAsync(new OutsideMessage("choose", problem, Domains: domains, NeedsName: needsName, NeedsStaffName: needsStaffName), ct);
             if (reply.Again)
             {
-                domains = await cloudflare.DomainsAsync(ct);
+                if (!locked)
+                    domains = await cloudflare.DomainsAsync(ct);
                 problem = null;
                 continue;
             }
 
-            var name = reply.Name?.Trim().ToLowerInvariant();
             if (domains.FirstOrDefault(d => d.Name == reply.Domain) is not { } domain)
+            {
                 problem = "Choose one of the domains in the list.";
-            else if (!Cloudflare.IsLabel(name) || !Cloudflare.IsHost($"{name}.{domain.Name}"))
-                problem = "The name can have letters, digits and hyphens, such as pay.";
-            else if ((await cloudflare.RecordsAsync(domain.Zone, $"{name}.{domain.Name}", ct)).FirstOrDefault(r => !r.Content.EndsWith(".cfargotunnel.com", StringComparison.Ordinal)) is { } taken)
-                problem = $"{name}.{domain.Name} is already used for something else (a {taken.Type} record). Choose another name.";
+                continue;
+            }
+
+            var chosen = needsName ? HostOf(reply.Name, domain) : host;
+            var chosenStaff = needsStaffName ? HostOf(reply.StaffName, domain) : staffHost;
+            if ((needsName && chosen is null) || (needsStaffName && chosenStaff is null))
+                problem = "A name can have letters, digits and hyphens, such as pay or books.";
+            else if (chosen is not null && chosen == chosenStaff)
+                problem = "Customers and your own people need different names, such as pay and books.";
             else
-                return (domain, $"{name}.{domain.Name}");
+                problem = (needsName ? await ProblemAsync(chosen!, domain) : null) ?? (needsStaffName ? await ProblemAsync(chosenStaff!, domain) : null);
+            if (problem is null)
+                return (domain, chosen, chosenStaff);
         }
+
+        async Task<string?> ProblemAsync(string name, CloudflareDomain domain) =>
+            (await cloudflare.RecordsAsync(domain.Zone, name, ct)).FirstOrDefault(r => !IsOwn(r, earlier)) is { } taken ? Taken(name, taken) : null;
+
+        static string? HostOf(string? name, CloudflareDomain domain) =>
+            name?.Trim().ToLowerInvariant() is { } label && Cloudflare.IsLabel(label) && Cloudflare.IsHost($"{label}.{domain.Name}") ? $"{label}.{domain.Name}" : null;
     }
 
     /// <summary>Signs in, does the work, and gives the access up however it ends.</summary>
@@ -214,25 +284,24 @@ public sealed class CloudflareSetup(Installation installation, string? clientId,
         }
     }
 
-    /// <summary>The record at the address is this OpenBook's: the one it made, or one to its tunnel.</summary>
-    private static bool IsOwn(CloudflareRecord record, CloudflareLink link) =>
-        record.Type == "CNAME" && record.Content == link.Target;
+    /// <summary>The record at the address is this OpenBook's: one to its tunnel.</summary>
+    private static bool IsOwn(CloudflareRecord record, CloudflareLink? link) =>
+        link is not null && record.Type == "CNAME" && record.Content == link.Target;
 
     private void Save(CloudflareLink? link)
     {
         var now = OutsideState.Read(installation);
-        // Customers at a Tailscale address stay there when Cloudflare is turned off; otherwise they follow it.
-        var customers = link?.Record is not null ? $"https://{link.Host}"
-            : now?.Cloudflare is { Record: not null } before && now.Customers == $"https://{before.Host}" ? null
-            : now?.Customers;
-        new OutsideState(now?.Staff, customers, DateTimeOffset.UtcNow, link).WriteOrRemove(installation);
+        // Whoever comes in at a Tailscale address still does when Cloudflare is turned off; otherwise the address follows it.
+        var customers = link?.CustomersAddress ?? (now?.Customers == now?.Cloudflare?.CustomersAddress ? null : now?.Customers);
+        var staff = link?.StaffAddress ?? (now?.Staff == now?.Cloudflare?.StaffAddress ? null : now?.Staff);
+        new OutsideState(staff, customers, DateTimeOffset.UtcNow, link).WriteOrRemove(installation);
     }
 
-    /// <summary>The address opens this very OpenBook, by its public port.</summary>
-    private async Task<bool> AnswersAsync(string address, int publicPort, CancellationToken ct)
+    /// <summary>The address opens this very OpenBook, by the door it should.</summary>
+    private async Task<bool> AnswersAsync(string address, int port, string door, CancellationToken ct)
     {
-        var here = await ReachAsync($"http://{OutsideSettings.Loopback}:{publicPort}", ct);
-        return here.OpenBook is not null && here.Port == "public" && await ReachAsync(address, ct) == here;
+        var here = await ReachAsync($"http://{OutsideSettings.Loopback}:{port}", ct);
+        return here.OpenBook is not null && here.Port == door && await ReachAsync(address, ct) == here;
     }
 
     private async Task<(string? OpenBook, string? Port)> ReachAsync(string address, CancellationToken ct)
