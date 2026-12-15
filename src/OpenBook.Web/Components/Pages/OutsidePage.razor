@@ -30,12 +30,25 @@
             @if (_state is { } state)
             {
                 <dl class="facts">
-                    <dt>@L["Your own people open"]</dt><dd><code>@state.Staff</code></dd>
+                    <dt>@L["Your own people open"]</dt><dd>
+                        @if (state.Staff is { } own)
+                        {
+                            <code>@own</code>
+                        }
+                        else
+                        {
+                            @L["not set up: they reach OpenBook only in the office"]
+                        }
+                    </dd>
                     <dt>@L["Customers' links"]</dt>
                     <dd>
                         @if (state.Customers is { } customers)
                         {
                             <code>@customers</code>
+                            @if (state.Cloudflare is { Record: not null })
+                            {
+                                <span>@L["through Cloudflare"]</span>
+                            }
                         }
                         else
                         {
@@ -44,6 +57,14 @@
                     </dd>
                     <dt>@L["Set up"]</dt><dd>@state.At.InCompanyTime().ToString("g")</dd>
                 </dl>
+                @if (state.Cloudflare is { Record: not null } && !_connectorRuns)
+                {
+                    <div class="alert error" role="alert"><p>@L["The connector for customers' links isn't running on the server computer, so the links don't open. Run OpenBook Server - Reach from outside there and press Check and repair the connection."]</p></div>
+                }
+                else if (state.Cloudflare is { Record: null })
+                {
+                    <div class="alert notice" role="status"><p>@L["Setting up customers' links with Cloudflare stopped part way. Run OpenBook Server - Reach from outside again on the server computer to finish it."]</p></div>
+                }
                 <p class="muted">@L["To change this or turn it off, run OpenBook Server - Reach from outside again on the server computer (Start menu)."]</p>
             }
             else if (Install.IsWindowsServer)
@@ -182,12 +203,14 @@
     private DeviceRule? _rule;
     private string _here = "";
     private bool _onStaffAddress;
+    private bool _connectorRuns;
 
     protected override async Task OnInitializedAsync()
     {
         if (Install.IsDesktop)
             return;
         _state = OutsideState.Read(Install);
+        _connectorRuns = _state?.Cloudflare is not null && ConnectorRuns();
         _linkAddress = await Email.LinkBaseAsync();
         var payments = await OnlinePayments.GetSettingsAsync();
         _paymentsAddress = payments.Enabled ? payments.PublicUrl : null;
@@ -196,5 +219,18 @@
         _here = here.GetLeftPart(UriPartial.Authority);
         _onStaffAddress = _state?.Staff is { } staff && Uri.TryCreate(staff, UriKind.Absolute, out var uri)
             && string.Equals(uri.Host, here.Host, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool ConnectorRuns()
+    {
+        try
+        {
+            return OperatingSystem.IsWindows() && ConnectorService.StateNow() == ConnectorState.Running;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // Windows won't say: the check further down tells whether links open.
+            return true;
+        }
     }
 }

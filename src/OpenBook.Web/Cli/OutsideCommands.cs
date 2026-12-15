@@ -13,6 +13,8 @@ namespace OpenBook.Web.Cli;
 /// <para><c>outside-cloudflare-connect</c> and <c>outside-cloudflare-disconnect [--here-only]</c> (L24,
 /// <see cref="CloudflareSetup"/>) talk with the window while they run instead: a line of JSON each way on standard output
 /// and input (<see cref="OutsideMessage"/>, <see cref="OutsideReply"/>). Closing the input stops them.</para>
+/// <para><c>outside-connector-install --key-file file</c>, by hand: starts the connector with the key of a tunnel someone
+/// made at Cloudflare themselves (and the installer's test uses it).</para>
 /// </summary>
 public static class OutsideCommands
 {
@@ -23,9 +25,11 @@ public static class OutsideCommands
     public const string CloudflareConnect = "outside-cloudflare-connect";
     public const string CloudflareDisconnect = "outside-cloudflare-disconnect";
 
+    public const string ConnectorInstall = "outside-connector-install";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public static bool Handles(string[] args) => args is [Status or Connect or Disconnect or CloudflareConnect or CloudflareDisconnect, ..];
+    public static bool Handles(string[] args) => args is [Status or Connect or Disconnect or CloudflareConnect or CloudflareDisconnect or ConnectorInstall, ..];
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -50,6 +54,15 @@ public static class OutsideCommands
             var cloudflare = new CloudflareSetup(installation, CloudflareSetup.ClientId(fromFile.Build()), http, new ConnectorService(installation), _ => OperatingSystem.IsWindows() ? RestartAsync(installation) : Task.CompletedTask);
             if (args[0] is CloudflareConnect or CloudflareDisconnect)
                 return await TalkAsync(cloudflare, args);
+            if (args[0] == ConnectorInstall)
+            {
+                var key = MoveToPostgresCommand.Option(args, "--key-file") is { } file ? Cloudflare.ParseKey((await File.ReadAllTextAsync(file)).Trim()) : null;
+                if (key is null)
+                    return WindowsServerCommands.Finish(result, "Give the tunnel's key in a file: --key-file <file>. It's the long text Cloudflare shows after --token.");
+                new ConnectorService(installation).Install(key);
+                return WindowsServerCommands.Finish(result, null, "The connector is running. Delete the key file you gave: it has its own copy.");
+            }
+
             object answer = args[0] switch
             {
                 Status => await setup.StatusAsync(CancellationToken.None) with { Cloudflare = cloudflare.Status() },
@@ -59,7 +72,8 @@ public static class OutsideCommands
             return WindowsServerCommands.Finish(result, null, JsonSerializer.Serialize(answer, answer.GetType(), Json));
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or Win32Exception
-            or System.ServiceProcess.TimeoutException or JsonException or InvalidDataException)
+            or System.ServiceProcess.TimeoutException or JsonException or InvalidDataException
+            or System.Security.Principal.IdentityNotMappedException)
         {
             return WindowsServerCommands.Finish(result, ex.InnerException is null ? ex.Message : $"{ex.Message} {ex.InnerException.Message}");
         }

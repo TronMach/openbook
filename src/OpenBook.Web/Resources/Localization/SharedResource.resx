@@ -4085,6 +4085,9 @@
   <data name="Not set up: no sales tax is charged" xml:space="preserve">
     <value>Not set up: no sales tax is charged</value>
   </data>
+  <data name="not set up: they reach OpenBook only in the office" xml:space="preserve">
+    <value>not set up: they reach OpenBook only in the office</value>
+  </data>
   <data name="not set: customers get documents as PDF attachments" xml:space="preserve">
     <value>not set: customers get documents as PDF attachments</value>
   </data>
@@ -6041,6 +6044,9 @@
   <data name="Setting it up, step by step" xml:space="preserve">
     <value>Setting it up, step by step</value>
   </data>
+  <data name="Setting up customers' links with Cloudflare stopped part way. Run OpenBook Server - Reach from outside again on the server computer to finish it." xml:space="preserve">
+    <value>Setting up customers' links with Cloudflare stopped part way. Run OpenBook Server - Reach from outside again on the server computer to finish it.</value>
+  </data>
   <data name="Settings" xml:space="preserve">
     <value>Settings</value>
   </data>
@@ -6671,6 +6677,9 @@
   <data name="The code's account" xml:space="preserve">
     <value>The code's account</value>
   </data>
+  <data name="The connector for customers' links isn't running on the server computer, so the links don't open. Run OpenBook Server - Reach from outside there and press Check and repair the connection." xml:space="preserve">
+    <value>The connector for customers' links isn't running on the server computer, so the links don't open. Run OpenBook Server - Reach from outside there and press Check and repair the connection.</value>
+  </data>
   <data name="the customer" xml:space="preserve">
     <value>the customer</value>
   </data>
@@ -7096,6 +7105,9 @@
   </data>
   <data name="Through " xml:space="preserve">
     <value>Through </value>
+  </data>
+  <data name="through Cloudflare" xml:space="preserve">
+    <value>through Cloudflare</value>
   </data>
   <data name="Tick" xml:space="preserve">
     <value>Tick</value>
