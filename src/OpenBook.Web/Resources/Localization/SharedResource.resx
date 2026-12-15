@@ -4562,6 +4562,9 @@
   <data name="Ours" xml:space="preserve">
     <value>Ours</value>
   </data>
+  <data name="Outside port" xml:space="preserve">
+    <value>Outside port</value>
+  </data>
   <data name="outside the trusted networks" xml:space="preserve">
     <value>outside the trusted networks</value>
   </data>
@@ -8287,6 +8290,9 @@
   </data>
   <data name="{0}: customers' pages and payment webhooks only" xml:space="preserve">
     <value>{0}: customers' pages and payment webhooks only</value>
+  </data>
+  <data name="{0}: for your own people through a tunnel; always asks for an approved device" xml:space="preserve">
+    <value>{0}: for your own people through a tunnel; always asks for an approved device</value>
   </data>
   <data name="{0}: no tax agency set up there. Check whether to register." xml:space="preserve">
     <value>{0}: no tax agency set up there. Check whether to register.</value>
