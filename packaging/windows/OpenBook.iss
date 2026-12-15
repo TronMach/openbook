@@ -84,13 +84,15 @@ PrivilegesRequiredOverrideCurrentUserRecommended=&Just me, on this computer
 Name: "desktopicon"; Description: "Put an OpenBook icon on the desktop"; Flags: unchecked; Check: not IsAdminInstallMode
 
 [Files]
-Source: "{#SourceDir}\*"; Excludes: "OpenBook.Desktop.*,OpenBook.ServerSetup.*,openbook.install*.json"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; Excludes: "OpenBook.Desktop.*,OpenBook.ServerSetup.*,openbook.install*.json,cloudflared*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "openbook.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Read at startup (Installation.InstallFile): which of the two this copy is. The launcher and its tray icon are Desktop's.
 Source: "{#SourceDir}\OpenBook.Desktop.*"; DestDir: "{app}"; Flags: ignoreversion; Check: not IsAdminInstallMode
 Source: "{#SourceDir}\openbook.install.json"; DestDir: "{app}"; Flags: ignoreversion; Check: not IsAdminInstallMode
 ; The server's setup helper for reaching it from outside.
 Source: "{#SourceDir}\OpenBook.ServerSetup.*"; DestDir: "{app}"; Flags: ignoreversion; Check: IsAdminInstallMode
+; Cloudflare's connector, which the helper can set up for customers' links (L24). A service only once it does.
+Source: "{#SourceDir}\cloudflared*"; DestDir: "{app}"; Flags: ignoreversion; Check: IsAdminInstallMode
 Source: "{#SourceDir}\openbook.install.server.json"; DestDir: "{app}"; DestName: "openbook.install.json"; Flags: ignoreversion; Check: IsAdminInstallMode
 
 ; No [InstallDelete] of "{app}\*": it runs before [Files] and a failed install can't bring those files back, which would

@@ -249,7 +249,9 @@ The desktop company file isn't changed. Keep it as a backup, but stop using it: 
 
 On OpenBook Server for Windows, **OpenBook Server - Reach from outside** in the server computer's Start menu sets this up with Tailscale. Sign in to Windows as an administrator to start it. It explains each step in plain words: a free Tailscale account (use a work address), Tailscale on that computer, checking the computer's and the network's names before turning on HTTPS (they go into public lists of certificates), then **Connect OpenBook**. Tick **Customers also open invoice links, the customer portal, or pay online** on its first page if they do: only their pages are put on the internet, never the sign-in page. Its last step opens OpenBook at its new address.
 
-Then finish in OpenBook, under **Settings → System → Reach from outside** (admins):
+If the helper's first page asks **Who needs to reach OpenBook from outside?**, choose **Customers only** to let customers open their links with nothing but a browser, at a web address of your own such as `https://pay.smithbooks.com`. It uses a free Cloudflare account and a web name, which costs roughly $10 to $15 a year. Buy a name just for OpenBook rather than using the one your website and email have. Press **Connect to Cloudflare**, choose **Allow** in your browser, choose the address, and OpenBook does the rest. Cloudflare could read the customers' pages that pass through it, but never your books or the sign-in page. Run the helper again to do the same for your own people with Tailscale, to repair the connection, or to stop it.
+
+Then finish in OpenBook, under **Settings → System → Reach from outside** (admins; with customers only, steps 1, 3 and 5):
 
 1. **On the server computer**: the addresses the helper published: the one your own people open, and the one in customers' links.
 2. **Use the new address**: use OpenBook at its Tailscale address (`https://…ts.net`) from now on, in the office too, with Tailscale running. Passkeys only work at the address they were made at.

@@ -111,7 +111,25 @@ These need HTTPS, or work only in a browser on the server itself at `localhost`:
 
 It never replaces something else already published at those Tailscale ports: it says what's there and stops. Run it again to check, to add or take away customers, or to stop reaching OpenBook from outside (on its first page). It runs these commands, which an administrator can also run by hand from `C:\Program Files\OpenBook Server`: `OpenBook.Web.exe outside-status`, `outside-connect [--customers]` and `outside-disconnect`.
 
-The helper only knows Tailscale. For WireGuard, a router's VPN, a Cloudflare Tunnel or your own proxy, follow the [remote access guide](remote-access.md).
+### Customers' links through Cloudflare
+
+When the helper's first page asks **Who needs to reach OpenBook from outside?**, **Customers only** sets up customers' links with a Cloudflare account of your own instead. Customers need only a browser, and the address is on a web name you choose, such as `https://pay.smithbooks.com`. (The question is there once this version of OpenBook is registered with Cloudflare; without it, the helper sets up Tailscale.) You can do both: Cloudflare for customers, and Tailscale for your own people.
+
+1. **A Cloudflare account**: free, with a business address rather than a person's own. Turn on its two-factor sign-in.
+2. **A web name** in that account. Buy one just for OpenBook (roughly $10 to $15 a year, and leave automatic renewal on). Using a name your website or email already has means moving all its DNS to Cloudflare first, where a record missed on the way can stop your email. OpenBook never does that for you.
+3. **Connect to Cloudflare**: your browser opens, you choose **Allow**, and then choose the address. OpenBook makes one tunnel and one DNS record, starts the connector, checks that the address comes back to it, and gives up its access to your account.
+4. In OpenBook, **Settings → System → Reach from outside** puts the address into customers' links and checks it.
+
+What to know:
+
+- **Only the public port is connected**: customers' pages and payment webhooks. The sign-in page and the API are never given to Cloudflare.
+- **Cloudflare decrypts what passes through it**: the customers' pages, invoice PDFs and webhooks. If that isn't acceptable, use Tailscale (Funnel) for customers too.
+- **The connector** is Cloudflare's own `cloudflared.exe`, installed with OpenBook and updated with it. It runs as the Windows service **OpenBook Server - customers' links** (`OpenBookConnector`), under an account that can read its key, `C:\ProgramData\OpenBook\connector-key.txt`, and nothing else of OpenBook's. It only makes outgoing connections, to port 7844: allow that if your firewall restricts what goes out.
+- **Run the helper again** to check and repair it, or to stop it. **Stop customers' links** removes the address and tunnel from Cloudflare. **Stop only this computer's connector** closes it at once without signing in, and leaves those for you to delete. Uninstalling OpenBook Server removes the connector and its key, but not what's at Cloudflare.
+
+If you made a tunnel at Cloudflare yourself, `OpenBook.Web.exe outside-connector-install --key-file <file>` starts the connector with its key (as an administrator). Point the tunnel at `http://127.0.0.1:<public port>`, never the ordinary port.
+
+For WireGuard, a router's VPN or your own proxy, follow the [remote access guide](remote-access.md).
 
 **By hand, or without Tailscale.** Don't forward the port from the router. Give them a VPN to the office (Tailscale, WireGuard or your router's own), and consider letting only approved devices sign in from outside: **Settings → Sign-in and two-factor → Trusted devices**, with the office's network (such as `192.168.1.0/24`) as a trusted network. In the office anyone signs in as before; from elsewhere only a passkey an administrator has approved gets in. Passkeys need HTTPS, and work only at the address they were made at, so use one name for the server everywhere. More in the server guide's [Reaching OpenBook from the internet](server.md#reaching-openbook-from-the-internet) and, step by step, the [remote access guide](remote-access.md). For customers' links and payment webhooks from outside, point a tunnel or HTTPS proxy at the public port only (`"OpenBook": { "PublicPort": 8081 }` in `settings.json`; a new install has it): it answers customers' pages and nothing else. If nobody can sign in any more, `reset-password --allow-any-device` (under Commands) lets any device in again.
 
@@ -134,7 +152,7 @@ From a command prompt opened with **Run as administrator**, in `C:\Program Files
 - `OpenBook.Web.exe bring-desktop-company [--from <file>] [--keys <folder>]`\*: brings a company from OpenBook Desktop into a server that has none yet. The defaults are the person's own `Documents\OpenBook\openbook.db` and `%LOCALAPPDATA%\OpenBook\keys`; give both for another person's, or for copies from another computer. An encrypted file's key goes in `settings.json` first (`"OpenBook": { "EncryptionKey": "…" }`).
 - `OpenBook.Web.exe move-to-postgres …`\*: moves the company to a PostgreSQL server ([Moving a desktop company in](server.md#moving-a-desktop-company-in); the keys are in `C:\ProgramData\OpenBook\keys`).
 - `OpenBook.Web.exe encrypt-database`\*, `decrypt-database`\*, `rekey-database`\*, `rekey-secrets`\*: as in [the server guide](server.md), with the key in `settings.json`.
-- `OpenBook.Web.exe outside-status`, `outside-connect [--customers]`, `outside-disconnect`: what **OpenBook Server - Reach from outside** runs (above). Each answers in one line of JSON.
+- `OpenBook.Web.exe outside-status`, `outside-connect [--customers]`, `outside-disconnect`: what **OpenBook Server - Reach from outside** runs (above). Each answers in one line of JSON. Its Cloudflare commands need its window; `outside-connector-install --key-file <file>` doesn't (above).
 - `OpenBook.Web.exe install-service`: puts the service, the folder's permissions and the firewall rule right, and starts it. `stop-service` and `remove-service` are what the installer uses; `remove-service` leaves the books.
 
 ## Moving to another computer

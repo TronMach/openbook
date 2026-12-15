@@ -1,6 +1,6 @@
 # Internet access through the company's own Cloudflare account (L24, proposed 2026-12-15)
 
-**Status: the trial (C0) passed on 2026-12-15; nothing is in OpenBook yet.** C1–C3 come next, once L23 is merged.
+**Status: the trial (C0) passed on 2026-12-15; C1–C3 are built (customers' links only), but off until OpenBook has a public registration with Cloudflare.** The rules are in `install-and-moving-in.md` (Customers' links through Cloudflare). C4 and C5 aren't built.
 
 The goal: someone with no network experience gets an `https` address for OpenBook Server for Windows that works in any browser, with nothing to install on staff or customers' devices, no router changes and no settings files. Each company uses its own Cloudflare account and web name, so the project runs no relay and carries nobody's traffic.
 
@@ -72,9 +72,9 @@ Sizes follow `ROADMAP.md` (S 0.5–1 M tokens, M 2–4 M, L 5–10 M).
 | Step | What | Size | Needs |
 |---|---|---|---|
 | C0 | A trial that answers the open questions (**done** 2026-12-15) | S | A Cloudflare account and a spare name |
-| C1 | The connector: packaged, installed as a service, updated | M | C0 |
-| C2 | Connect to Cloudflare | M | C0 |
-| C3 | Tunnel, addresses and the check | M | C1, C2 |
+| C1 | The connector: packaged, installed as a service, updated (**done** 2026-12-15) | M | C0 |
+| C2 | Connect to Cloudflare (**done** 2026-12-15) | M | C0 |
+| C3 | Tunnel, addresses and the check (**done** 2026-12-15) | M | C1, C2 |
 | C4 | Choosing and buying a name | S–M | C2 |
 | C5 | Staff access | S–M | C3 |
 | C6 | Guides and a run on a real PC | S | all |
@@ -117,7 +117,7 @@ Still open: 5 and 6 (neither blocks C1–C3), the port varying, and a scope for 
 
 - `cloudflared.exe` is fetched by `tools/package-desktop.ps1` at a pinned version and SHA-256, and put in the installer with its licence and an entry in the third-party notices.
 - Its own Windows service with a low-privilege account, reading the key from its file, restarting after a failure, and starting without anyone signed in. If a `cloudflared` service exists already, OpenBook's uses another name.
-- Updated with OpenBook's releases. Dependabot doesn't see it, so the release checklist gets a line, and **Settings → System** shows its version.
+- Updated with OpenBook's releases. Dependabot doesn't see it, so the release checklist has a line (`docs/admin/releasing.md`).
 - Uninstalling OpenBook removes the service and key. The virus scan of the release covers the new file.
 
 ### C2 Connect to Cloudflare

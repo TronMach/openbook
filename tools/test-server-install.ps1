@@ -56,6 +56,8 @@ function Invoke-Uninstall {
     Remove-Program
     Assert (-not (Get-Service OpenBook -ErrorAction SilentlyContinue)) 'uninstalling takes the service away'
     Assert (-not (Get-NetFirewallRule -DisplayName 'OpenBook Server' -ErrorAction SilentlyContinue)) 'and the firewall rule'
+    Assert (-not (Get-Service OpenBookConnector -ErrorAction SilentlyContinue)) "and Cloudflare's connector"
+    Assert (-not (Test-Path (Join-Path $data 'connector-key.txt'))) 'with its key'
     Assert (-not (Test-Path $program)) 'and the program'
     Assert (-not (Test-Path $shortcut)) 'and the Start menu shortcut'
     Assert (Test-Path (Join-Path $data 'openbook.db')) 'but not the books'
@@ -140,6 +142,24 @@ try {
 }
 finally { Pop-Location }
 
+# Cloudflare's connector for customers' links (L24), with a made-up key: it stays up only if it can read the key, and
+# nobody else may.
+Assert (Test-Path (Join-Path $program 'cloudflared.exe')) "Cloudflare's connector is installed"
+Assert (-not (Get-Service OpenBookConnector -ErrorAction SilentlyContinue)) 'but nothing runs it until it is set up'
+$fakeSecret = [Convert]::ToBase64String([byte[]](1..32))
+$fakeKey = Join-Path $Logs 'fake-key.txt'
+[IO.File]::WriteAllText($fakeKey, [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("{`"a`":`"$('0' * 32)`",`"t`":`"$([Guid]::NewGuid())`",`"s`":`"$fakeSecret`"}")))
+& (Join-Path $program 'OpenBook.Web.exe') outside-connector-install --key-file $fakeKey | Write-Host
+Assert ($LASTEXITCODE -eq 0) 'the connector can be set up'
+Start-Sleep 15
+$connector = Get-CimInstance Win32_Service -Filter "Name='OpenBookConnector'"
+Assert ($connector.State -eq 'Running') 'it runs, so it could read its key'
+Assert ($connector.StartName -eq 'NT SERVICE\OpenBookConnector') 'as an account of its own'
+Assert ($connector.PathName -notmatch $fakeSecret) 'with no key on its command line'
+$keyFile = Join-Path $data 'connector-key.txt'
+$keyWho = @((Get-Acl $keyFile).Access | ForEach-Object { $_.IdentityReference.Value } | Sort-Object -Unique)
+Assert ($keyWho.Count -eq 3 -and $keyWho -contains 'NT SERVICE\OpenBookConnector') "only administrators, Windows and it may read the key ($($keyWho -join ', '))"
+
 # An update: the same installer again.
 $before = (Get-Process -Id (Get-CimInstance Win32_Service -Filter "Name='OpenBook'").ProcessId).StartTime
 Invoke-Setup 'update'
@@ -147,6 +167,7 @@ $after = (Get-Process -Id (Get-CimInstance Win32_Service -Filter "Name='OpenBook
 Assert ($after -gt $before) 'the update restarted it'
 Assert ((Get-Page '/login') -match 'Sign in') 'with its company'
 Assert (@(Get-NetFirewallRule -DisplayName 'OpenBook Server').Count -eq 1) 'and one firewall rule'
+Assert ((Get-Service OpenBookConnector).Status -eq 'Running') 'and the connector back up'
 
 # Windows starts it again when it crashes.
 Stop-Process -Id (Get-CimInstance Win32_Service -Filter "Name='OpenBook'").ProcessId -Force

@@ -7,7 +7,18 @@ namespace OpenBook.ServerSetup;
 /// <summary>What <c>outside-status</c> answers (OpenBook.Web's <c>OutsideStatus</c>).</summary>
 internal sealed record Status(
     bool Installed, string? Backend, string? Machine, string? Tailnet, string? DnsName, bool HttpsReady,
-    int Port, int? PublicPort, bool LoopbackTrusted, string? Staff, string? Customers, string? Problem, bool SignedIn);
+    int Port, int? PublicPort, bool LoopbackTrusted, string? Staff, string? Customers, string? Problem, bool SignedIn, CloudflareStatus? Cloudflare);
+
+/// <summary>Customers' links through Cloudflare (OpenBook.Web's <c>CloudflareStatus</c>).</summary>
+internal sealed record CloudflareStatus(bool Offered, string? Address, bool Unfinished, bool Connected);
+
+/// <summary>A domain in the person's Cloudflare account.</summary>
+internal sealed record Domain(string Name, string AccountName);
+
+/// <summary>A line from a running Cloudflare set-up (OpenBook.Web's <c>OutsideMessage</c>), and the answer to one that asks.</summary>
+internal sealed record Message(string Step, string? Text, string? Url, IReadOnlyList<Domain>? Domains, Outcome? Result);
+
+internal sealed record Reply(string? Domain, string? Name, bool Again = false);
 
 /// <summary>What <c>outside-connect</c> and <c>outside-disconnect</c> answer (OpenBook.Web's <c>OutsideResult</c>).</summary>
 internal sealed record Outcome(bool Done, string Message, string? PageToOpen, string? Staff, string? Customers, IReadOnlyList<string>? Notes);
@@ -31,20 +42,94 @@ internal static class Commands
 
     public static Task<Outcome> DisconnectAsync() => RunAsync<Outcome>("outside-disconnect");
 
-    private static async Task<T> RunAsync<T>(params string[] arguments)
+    /// <summary>
+    /// Runs a Cloudflare command and talks with it while it runs: opens the pages it names, passes its progress on, and
+    /// answers its one question through <paramref name="choose"/> (null closes it, which changes nothing more). The sign-in
+    /// to Cloudflare stays inside that command.
+    /// </summary>
+    public static async Task<Outcome> TalkAsync(string[] arguments, Action<string> progress, Func<Message, Task<Reply?>> choose, CancellationToken stop)
+    {
+        using var process = Start(arguments, talk: true);
+        using var stopping = stop.Register(() => CloseInput(process));
+        // Read so a full pipe never holds it up; what went wrong comes as a message.
+        process.ErrorDataReceived += (_, _) => { };
+        process.BeginErrorReadLine();
+        while (await process.StandardOutput.ReadLineAsync(CancellationToken.None) is { } line)
+        {
+            Message? message;
+            try
+            {
+                message = JsonSerializer.Deserialize<Message>(line, Json);
+            }
+            catch (JsonException)
+            {
+                continue;
+            }
+
+            switch (message?.Step)
+            {
+                case "open" when message.Url is { } url:
+                    progress("Waiting for you to sign in to Cloudflare and choose Allow in your browser…");
+                    Open(url);
+                    break;
+                case "progress" when message.Text is { } text:
+                    progress(text);
+                    break;
+                case "choose":
+                    if (await choose(message) is { } reply)
+                        await process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(reply, Json));
+                    else
+                        CloseInput(process);
+                    break;
+                case "done" when message.Result is { } result:
+                    return result;
+                case "error":
+                    throw new InvalidOperationException(message.Text ?? "It didn't work, and OpenBook didn't say why.");
+            }
+        }
+
+        throw new InvalidOperationException("OpenBook stopped without an answer. Try again.");
+    }
+
+    private static void CloseInput(Process process)
+    {
+        try
+        {
+            process.StandardInput.Close();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            // It has already ended.
+        }
+    }
+
+    private static Process Start(string[] arguments, bool talk = false)
     {
         if (!File.Exists(Program))
             throw new InvalidOperationException($"OpenBook isn't beside this program ({Program}). Run it from the Start menu: OpenBook Server - Reach from outside.");
-
-        var result = Path.Combine(Path.GetTempPath(), $"openbook-outside-{Guid.NewGuid():N}.txt");
-        var start = new ProcessStartInfo(Program) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = AppContext.BaseDirectory };
+        var start = new ProcessStartInfo(Program)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = AppContext.BaseDirectory,
+            RedirectStandardInput = talk,
+            RedirectStandardOutput = talk,
+            RedirectStandardError = talk,
+        };
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
-        start.ArgumentList.Add("--result");
-        start.ArgumentList.Add(result);
+        var process = Process.Start(start) ?? throw new InvalidOperationException("OpenBook couldn't be started.");
+        if (talk)
+            process.StandardInput.AutoFlush = true;
+        return process;
+    }
+
+    private static async Task<T> RunAsync<T>(params string[] arguments)
+    {
+        var result = Path.Combine(Path.GetTempPath(), $"openbook-outside-{Guid.NewGuid():N}.txt");
         try
         {
-            using var process = Process.Start(start) ?? throw new InvalidOperationException("OpenBook couldn't be started.");
+            using var process = Start([.. arguments, "--result", result]);
             using var limit = new CancellationTokenSource(Limit);
             try
             {
