@@ -92,7 +92,8 @@ Source: "{#SourceDir}\openbook.install.json"; DestDir: "{app}"; Flags: ignorever
 ; The server's setup helper for reaching it from outside.
 Source: "{#SourceDir}\OpenBook.ServerSetup.*"; DestDir: "{app}"; Flags: ignoreversion; Check: IsAdminInstallMode
 ; Cloudflare's connector, which the helper can set up for customers' links (L24). A service only once it does.
-Source: "{#SourceDir}\cloudflared*"; DestDir: "{app}"; Flags: ignoreversion; Check: IsAdminInstallMode
+; Not in every build (cloudflared.json).
+Source: "{#SourceDir}\cloudflared*"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist; Check: IsAdminInstallMode
 Source: "{#SourceDir}\openbook.install.server.json"; DestDir: "{app}"; DestName: "openbook.install.json"; Flags: ignoreversion; Check: IsAdminInstallMode
 
 ; No [InstallDelete] of "{app}\*": it runs before [Files] and a failed install can't bring those files back, which would
