@@ -49,7 +49,7 @@ jobs:
 
       - name: Package
         shell: pwsh
-        run: ./tools/package-desktop.ps1 -Version 99.0.0
+        run: ./tools/package-desktop.ps1 -Version 99.0.0 -WithConnector
 
       # Windows PowerShell, as someone at the computer would have.
       - name: Install, update and uninstall it
@@ -88,7 +88,7 @@ jobs:
 
       - name: Package
         shell: pwsh
-        run: ./tools/package-desktop.ps1 -Version 99.0.0
+        run: ./tools/package-desktop.ps1 -Version 99.0.0 -WithConnector
 
       - name: Download the newest release's installer
         shell: pwsh

@@ -18,6 +18,8 @@ param(
     [string]$Version = '1.0.0',
     [string]$Out = 'artifacts/desktop',
     [switch]$SkipInstaller,
+    # Cloudflare's connector even while cloudflared.json doesn't ship it: for trying it (the Installer workflow does).
+    [switch]$WithConnector,
     # Only for trying updates: an installer with its own identity, so it never touches a real install.
     [string]$TestAppId
 )
@@ -58,18 +60,22 @@ foreach ($project in 'OpenBook.Desktop', 'OpenBook.ServerSetup') {
 & (Join-Path $PSScriptRoot 'package-qb-export.ps1') -Version $Version -Out (Join-Path $publish 'QuickBooks')
 
 # Cloudflare's connector for customers' links (L24; ConnectorService), for "several people" only: the version and the
-# fingerprint of cloudflared.json, checked before it goes in, and its licence. Kept between builds.
+# fingerprint of cloudflared.json, checked before it goes in, and its licence. Kept between builds. Left out while "ship"
+# is false: nobody can use it until OpenBook is registered with Cloudflare (CloudflareSetup.BuiltInClientId), and it's
+# 14 MB more to download.
 $connector = Get-Content (Join-Path $root 'packaging/windows/cloudflared.json') -Raw | ConvertFrom-Json
-$kept = Join-Path $root "artifacts/cloudflared/$($connector.version)/cloudflared.exe"
-if (-not (Test-Path $kept) -or (Get-FileHash $kept -Algorithm SHA256).Hash -ne $connector.sha256) {
-    Write-Host "Downloading cloudflared $($connector.version)..."
-    New-Item -ItemType Directory -Path (Split-Path -Parent $kept) -Force | Out-Null
-    $ProgressPreference = 'SilentlyContinue'
-    Invoke-WebRequest "https://github.com/cloudflare/cloudflared/releases/download/$($connector.version)/cloudflared-windows-amd64.exe" -OutFile $kept -UseBasicParsing
-    if ((Get-FileHash $kept -Algorithm SHA256).Hash -ne $connector.sha256) { Remove-Item $kept; throw "cloudflared $($connector.version) isn't the file packaging/windows/cloudflared.json names." }
+if ($connector.ship -or $WithConnector) {
+    $kept = Join-Path $root "artifacts/cloudflared/$($connector.version)/cloudflared.exe"
+    if (-not (Test-Path $kept) -or (Get-FileHash $kept -Algorithm SHA256).Hash -ne $connector.sha256) {
+        Write-Host "Downloading cloudflared $($connector.version)..."
+        New-Item -ItemType Directory -Path (Split-Path -Parent $kept) -Force | Out-Null
+        $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest "https://github.com/cloudflare/cloudflared/releases/download/$($connector.version)/cloudflared-windows-amd64.exe" -OutFile $kept -UseBasicParsing
+        if ((Get-FileHash $kept -Algorithm SHA256).Hash -ne $connector.sha256) { Remove-Item $kept; throw "cloudflared $($connector.version) isn't the file packaging/windows/cloudflared.json names." }
+    }
+    Copy-Item $kept (Join-Path $publish 'cloudflared.exe')
+    Copy-Item (Join-Path $root 'packaging/windows/cloudflared-LICENSE.txt') $publish
 }
-Copy-Item $kept (Join-Path $publish 'cloudflared.exe')
-Copy-Item (Join-Path $root 'packaging/windows/cloudflared-LICENSE.txt') $publish
 
 # Read at startup (Installation.InstallFile): this copy is OpenBook Desktop.
 Set-Content -Path (Join-Path $publish 'openbook.install.json') -Value '{ "Install": "Desktop" }' -Encoding ascii
