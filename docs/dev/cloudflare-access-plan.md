@@ -32,9 +32,9 @@ The connector (`cloudflared`) only makes outgoing connections, so the router and
 |---|---|
 | Can an open-source program offer **Connect**? | Yes. Public OAuth clients since June 2026; Authorization Code with PKCE (S256) and no secret. No device flow. |
 | What must the project do once? | Register a client (name, logo, address, scopes) and prove a domain with a TXT record. Making it public can't be undone, and the verified domain can't be changed. |
-| Can the browser come back to a program on the same computer? | **Not documented.** A third-party article says a fixed `http://127.0.0.1:<port>/…` is accepted, matched exactly. |
-| Can the connection cover tunnels, DNS and buying names? | **Not confirmed.** Scopes follow API token permission names; the list is `GET /client/v4/oauth/scopes`. |
-| How long do its tokens last? | **Not documented.** |
+| Can the browser come back to a program on the same computer? | **Yes**, tried 2026-12-15: `http://127.0.0.1:53682/callback`. Whether another port than the registered one works isn't tried. |
+| Can the connection cover tunnels, DNS and buying names? | **Tunnels and DNS: yes**, tried 2026-12-15 with `account-settings.read zone.read dns.write teams-connectors.write offline_access`. Buying names: not known. |
+| How long do its tokens last? | An hour (seen 2026-12-15), with a refresh token when `offline_access` is asked for. Revoking works at once. |
 | Buying a name by API | Beta. Needs a payment method, a default contact and the registration agreement accepted in the dashboard. Some endings only. No refunds. `auto_renew` is **off** unless asked for; renewals can't be managed through the API yet. |
 | Several addresses on one tunnel | Yes, each to its own local port, ending in a catch-all rule. |
 | WebSockets (Blazor needs them) | On every plan. Idle ones are closed after an unstated time, and Cloudflare's restarts drop them. |
@@ -93,6 +93,8 @@ No product code. With a private client and a spare name, find out:
 6. Whether a new name's DNS zone is made by itself after buying.
 
 **Stop here if** 1 has no workable answer or 2 lacks tunnels and DNS. The way left would then be a pasted API token, which is no easier than Tailscale.
+
+**First half done 2026-12-15** (a private client, a real account and a spare name): questions 1 and 2 pass. The browser came back to the loopback address, the code was exchanged with PKCE and no secret, a tunnel with two addresses on two ports and a DNS record were made and deleted, and the revoked sign-in stopped working (403). In the dashboard the tunnel scope is **Cloudflare One Connectors**, Edit. Open: 3–6, the port varying, and a scope for buying names.
 
 ### C1 The connector
 
