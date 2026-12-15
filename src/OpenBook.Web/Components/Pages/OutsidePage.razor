@@ -1,0 +1,200 @@
+@page "/settings/system/outside"
+@using OpenBook.Domain.Companies
+@using OpenBook.Web.Hosting
+@using OpenBook.Web.Hosting.Outside
+@inject Installation Install
+@inject ConnectionCheck Check
+@inject OpenBook.Application.Forms.EmailService Email
+@inject OpenBook.Application.Sales.OnlinePaymentService OnlinePayments
+@inject TwoFactorService TwoFactor
+@inject NavigationManager Navigation
+
+@* Reach from outside (L23, 2026-12-13): finishing what OpenBook Server - Reach from outside set up on the server, step by step. *@
+
+<PageTitle>@L["Reach from outside"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <h1>@L["Reach OpenBook from outside"]</h1>
+    @if (Install.IsDesktop)
+    {
+        <div class="card">
+            <p>@L["OpenBook Desktop can only be reached from this computer. To work on the books from home, or to let customers open their links, move the company to OpenBook Server (see \"Moving to a server\" in the user guide)."]</p>
+        </div>
+    }
+    else
+    {
+        <p class="muted">@L["Your own people reach OpenBook from home or on the road over a private network (Tailscale), so its sign-in page never faces the internet. Customers, if you choose, reach only their own pages through a separate door. These steps finish the set-up; each says what it's for."]</p>
+
+        <div class="card" id="server">
+            <h2>@L["1. On the server computer"]</h2>
+            @if (_state is { } state)
+            {
+                <dl class="facts">
+                    <dt>@L["Your own people open"]</dt><dd><code>@state.Staff</code></dd>
+                    <dt>@L["Customers' links"]</dt>
+                    <dd>
+                        @if (state.Customers is { } customers)
+                        {
+                            <code>@customers</code>
+                        }
+                        else
+                        {
+                            @L["not published: only your own people reach OpenBook from outside"]
+                        }
+                    </dd>
+                    <dt>@L["Set up"]</dt><dd>@state.At.InCompanyTime().ToString("g")</dd>
+                </dl>
+                <p class="muted">@L["To change this or turn it off, run OpenBook Server - Reach from outside again on the server computer (Start menu)."]</p>
+            }
+            else if (Install.IsWindowsServer)
+            {
+                <p>@L["Not set up yet. On the computer OpenBook Server runs on, sign in to Windows as an administrator, open the Start menu and choose OpenBook Server - Reach from outside."]</p>
+                <p>@L["It explains each step in plain words: a free Tailscale account, Tailscale on that computer, its name and HTTPS, then connecting OpenBook. It takes about 15 minutes, and nothing is changed until you press Connect. Then come back to this page."]</p>
+            }
+            else
+            {
+                <p>@L["The step-by-step helper is for OpenBook Server for Windows. For Docker or a server installed another way, follow the remote access guide:"]
+                    <a href="@(OpenBook.Web.Help.HelpGuide.RepositoryDocs)admin/remote-access.md" target="_blank" rel="noopener">@L["Reaching OpenBook from outside the office"]</a>. @L["The steps below work the same way once it's done."]</p>
+            }
+        </div>
+
+        <div class="card" id="address">
+            <h2>@L["2. Use the new address"]</h2>
+            @if (_state?.Staff is not { } staffAddress)
+            {
+                <p class="muted">@L["Once the server is connected, your own people open OpenBook at its Tailscale address, in the office too."]</p>
+            }
+            else if (_onStaffAddress)
+            {
+                <div class="alert success" role="status"><p>@L["You're using OpenBook at its Tailscale address. Good: that's the one to use from now on."]</p></div>
+            }
+            else
+            {
+                <div class="alert notice" role="status">
+                    <p>@L["You're using OpenBook at {0}. Open it at {1} instead, on a device with Tailscale, and do the steps below there.", _here, staffAddress]</p>
+                    <p><a href="@(staffAddress)/settings/system/outside">@L["Open OpenBook at {0}", staffAddress]</a></p>
+                </div>
+            }
+            <p class="muted">@L["Why one address: passkeys work only at the address where they were made, and the Tailscale address works from anywhere. In the office, people open the same address, with Tailscale running on their computer."]</p>
+        </div>
+
+        <div class="card" id="links">
+            <h2>@L["3. Customers' links"]</h2>
+            @if (Linked == "1")
+            {
+                <div class="alert success" role="status"><p>@L["Customers' links now use {0}.", _linkAddress ?? ""]</p></div>
+            }
+            else if (Linked == "none")
+            {
+                <div class="alert error" role="alert"><p>@L["There's no customers' address from the server yet: run OpenBook Server - Reach from outside with customers ticked."]</p></div>
+            }
+            <dl class="facts">
+                <dt>@L["Address in customers' links"]</dt>
+                <dd>
+                    @if (_linkAddress is null)
+                    {
+                        <span class="muted">@L["not set: customers get documents as PDF attachments"]</span>
+                    }
+                    else
+                    {
+                        <code>@_linkAddress</code>
+                    }
+                </dd>
+            </dl>
+            @if (_state?.Customers is { } published)
+            {
+                @if (!string.Equals(published, _linkAddress, StringComparison.OrdinalIgnoreCase))
+                {
+                    <p>@L["The server publishes customers' pages at {0}. Put that address into the links OpenBook sends (\"View invoice\", the customer portal, payment pages)?", published]</p>
+                    <PostForm Action="/settings/system/outside/link-address">
+                        <AntiforgeryToken />
+                        <div class="actions">
+                            <button type="submit">@L["Use {0} in customers' links", published]</button>
+                        </div>
+                    </PostForm>
+                }
+                else
+                {
+                    <p>@L["Customers' links use the address the server publishes. Good."]</p>
+                }
+                @if (_paymentsAddress is { } payments && !string.Equals(payments.TrimEnd('/'), published, StringComparison.OrdinalIgnoreCase))
+                {
+                    <p class="muted">@L["Online payments keep their own public address ({0}) for the pages customers come back to after paying and for payment webhooks. To use the new address there too, change it under Settings → Online payments, and the webhook address at your payment provider.", payments]
+                        <ActionLink Href="/settings/online-payments">@L["Online payments"]</ActionLink></p>
+                }
+            }
+            else
+            {
+                <p class="muted">@L["Customers' pages aren't published from the server, so customers get their documents as PDF attachments. To let them open links and pay online, run OpenBook Server - Reach from outside again and tick customers."]</p>
+            }
+        </div>
+
+        <div class="card" id="devices">
+            <h2>@L["4. Passkeys and approved devices"]</h2>
+            <p>@L["With these, a stolen password is no use: only devices an administrator has approved can sign in."]</p>
+            <ol>
+                <li>@L["Add a passkey for yourself, at the Tailscale address (step 2): your device's fingerprint, face or PIN signs you in instead of a password."] <ActionLink Href="/account/passkeys">@L["Passkeys"]</ActionLink></li>
+                <li>@L["Under Settings → Sign-in and two-factor → Trusted devices, approve your own passkey, then choose \"Only approved devices, everywhere\". Do it in that order, so you can still sign in."] <ActionLink Href="/settings/sign-in#devices">@L["Trusted devices"]</ActionLink></li>
+                <li>@L["As each person adds a passkey, OpenBook tells the administrators; approve their devices on the same page."]</li>
+            </ol>
+            <p class="muted">
+                @L["Who may sign in now:"]
+                @(_rule switch
+                {
+                    DeviceRule.Everywhere => L["only approved devices, everywhere"],
+                    DeviceRule.OutsideTrustedNetworks => L["approved devices only, except on the trusted networks"],
+                    _ => L["any device, from anywhere OpenBook can be reached"],
+                })
+            </p>
+        </div>
+
+        <div class="card" id="check">
+            <h2>@L["5. Check"]</h2>
+            <p class="muted">@L["Opens the address in customers' links from the server and says whether it came back to this OpenBook, and by which door."]</p>
+            <ReachResultView Result="Check.Last" />
+            <PostForm Action="/settings/system/connection-check" data-enhance="false">
+                <AntiforgeryToken />
+                <input type="hidden" name="back" value="outside" />
+                <div class="actions">
+                    <button type="submit" class="secondary">@L["Check the address"]</button>
+                </div>
+            </PostForm>
+        </div>
+
+        <div class="card" id="people">
+            <h2>@L["6. Each person who works away from the office"]</h2>
+            <ol>
+                <li>@L["Invite them to your tailnet: on Tailscale's Users page, choose Invite users."] <a href="https://login.tailscale.com/admin/users" target="_blank" rel="noopener">@L["Tailscale's Users page"]</a></li>
+                <li>@L["They install Tailscale on their computer or phone, sign in with the invitation, and keep it connected."] <a href="https://tailscale.com/download" target="_blank" rel="noopener">@L["Tailscale's downloads"]</a></li>
+                <li>@(_state?.Staff is { } staff ? L["They open OpenBook at {0}, sign in, and add a passkey; then you approve it (step 4).", staff] : L["They open OpenBook at its Tailscale address, sign in, and add a passkey; then you approve it (step 4)."])</li>
+            </ol>
+            <p class="muted">@L["Keep the server computer on, awake and connected to Tailscale while people work. Someone who leaves: remove them from your tailnet on Tailscale's Users page, and deactivate them under Settings → Users."]</p>
+        </div>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? Linked { get; set; }
+
+    private OutsideState? _state;
+    private string? _linkAddress;
+    private string? _paymentsAddress;
+    private DeviceRule? _rule;
+    private string _here = "";
+    private bool _onStaffAddress;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Install.IsDesktop)
+            return;
+        _state = OutsideState.Read(Install);
+        _linkAddress = await Email.LinkBaseAsync();
+        var payments = await OnlinePayments.GetSettingsAsync();
+        _paymentsAddress = payments.Enabled ? payments.PublicUrl : null;
+        _rule = (await TwoFactor.SettingsAsync()).DeviceRule;
+        var here = new Uri(Navigation.BaseUri);
+        _here = here.GetLeftPart(UriPartial.Authority);
+        _onStaffAddress = _state?.Staff is { } staff && Uri.TryCreate(staff, UriKind.Absolute, out var uri)
+            && string.Equals(uri.Host, here.Host, StringComparison.OrdinalIgnoreCase);
+    }
+}

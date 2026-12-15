@@ -15,6 +15,10 @@ if (args is [HealthCheckCommand.Name, ..])
 if (args is [WindowsServerCommands.Install or WindowsServerCommands.Remove or WindowsServerCommands.Stop, ..])
     return await WindowsServerCommands.RunAsync(args);
 
+// What the setup helper for reaching Server for Windows from outside runs (administrators only, L23).
+if (OutsideCommands.Handles(args))
+    return await OutsideCommands.RunAsync(args);
+
 var isResetPassword = args is [ResetPasswordCommand.Name, ..];
 var isRestoreBackup = args is [RestoreBackupCommand.Name, ..];
 var isMakeDemo = args is [DemoCompanyCommand.Name, ..];
@@ -173,6 +177,8 @@ builder.Services.AddHttpClient(OpenBook.Web.Hosting.UpdateService.HttpClientName
 builder.Services.AddSingleton<OpenBook.Web.Hosting.ConnectionCheck>();
 builder.Services.AddHttpClient(OpenBook.Web.Hosting.ConnectionCheck.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(15))
     .ConfigurePrimaryHttpMessageHandler(sp => OpenBook.Infrastructure.Net.PublicNetwork.Handler(sp.GetRequiredService<OpenBook.Infrastructure.Net.OutboundPolicy>()));
+builder.Services.AddHttpClient(OpenBook.Web.Hosting.ConnectionCheck.TailnetClientName, c => c.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(sp => OpenBook.Infrastructure.Net.PublicNetwork.TailnetHandler(sp.GetRequiredService<OpenBook.Infrastructure.Net.OutboundPolicy>()));
 builder.Services.AddSingleton<OpenBook.Web.Diagnostics.AdminAlerts>();
 if (!isConsoleCommand)
     builder.Services.AddHostedService<OpenBook.Web.Diagnostics.AdminAlertSender>();

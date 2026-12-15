@@ -3,7 +3,8 @@
     Builds the OpenBook installer for Windows (OpenBook-Setup-<version>.exe): OpenBook Desktop and OpenBook Server for Windows.
 
 .DESCRIPTION
-    Publishes the server (OpenBook.Web) and the launcher (OpenBook.Desktop) self-contained for win-x64 into one folder (with
+    Publishes the server (OpenBook.Web), the launcher (OpenBook.Desktop) and the server's setup helper for reaching it from
+    outside (OpenBook.ServerSetup) self-contained for win-x64 into one folder (with
     the QuickBooks export helper in its QuickBooks folder, from tools/package-qb-export.ps1), adds
     openbook.install.json so that copy always runs as OpenBook Desktop (its commands too; openbook.install.server.json is
     what the installer puts in its place for "several people"), and runs Inno Setup's compiler
@@ -35,19 +36,23 @@ if ($LASTEXITCODE -ne 0) { throw 'dotnet publish src/OpenBook.Web failed.' }
 # it put the runtime's own copy of a library over a newer one the server takes from a package (publish keeps whichever
 # file is newer on disk), so the server failed to start: System.Diagnostics.DiagnosticSource 11.0 from OpenTelemetry was
 # replaced by runtime 10.0.16's 10.0 once that runtime came out (2026-12-08). The server's copy always does for both.
-$launcher = Join-Path $out 'launcher'
-if (Test-Path $launcher) { Remove-Item $launcher -Recurse -Force }
-Write-Host 'Publishing src/OpenBook.Desktop...'
-dotnet publish (Join-Path $root 'src/OpenBook.Desktop') -c Release -r win-x64 --self-contained -o $launcher -p:Version=$Version -nologo -v q
-if ($LASTEXITCODE -ne 0) { throw 'dotnet publish src/OpenBook.Desktop failed.' }
-$launcherRoot = (Resolve-Path $launcher).Path.TrimEnd('\', '/')
-foreach ($file in Get-ChildItem $launcherRoot -Recurse -File) {
-    $target = Join-Path $publish $file.FullName.Substring($launcherRoot.Length + 1)
-    if (Test-Path $target) { continue }
-    New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
-    Copy-Item $file.FullName $target
+# The same for the server's setup helper for reaching it from outside (OpenBook.ServerSetup, L23), which the installer
+# puts in for "several people" only.
+foreach ($project in 'OpenBook.Desktop', 'OpenBook.ServerSetup') {
+    $launcher = Join-Path $out 'launcher'
+    if (Test-Path $launcher) { Remove-Item $launcher -Recurse -Force }
+    Write-Host "Publishing src/$project..."
+    dotnet publish (Join-Path $root "src/$project") -c Release -r win-x64 --self-contained -o $launcher -p:Version=$Version -nologo -v q
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish src/$project failed." }
+    $launcherRoot = (Resolve-Path $launcher).Path.TrimEnd('\', '/')
+    foreach ($file in Get-ChildItem $launcherRoot -Recurse -File) {
+        $target = Join-Path $publish $file.FullName.Substring($launcherRoot.Length + 1)
+        if (Test-Path $target) { continue }
+        New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+        Copy-Item $file.FullName $target
+    }
+    Remove-Item $launcher -Recurse -Force
 }
-Remove-Item $launcher -Recurse -Force
 
 # The QuickBooks Desktop export helper, offered on the import page and in the Start menu (QuickBooksHelper).
 & (Join-Path $PSScriptRoot 'package-qb-export.ps1') -Version $Version -Out (Join-Path $publish 'QuickBooks')

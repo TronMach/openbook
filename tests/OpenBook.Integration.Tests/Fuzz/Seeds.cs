@@ -561,5 +561,16 @@ internal static class Seeds
 
     public const string Emails = "ap@acme.test, \"Pat Lee\" <pat@acme.test>; billing@north.example";
 
+    public const string TailscaleStatus = """
+        {"Version":"1.90.0","BackendState":"Running","Self":{"DNSName":"openbook.tail1234.ts.net.","HostName":"OFFICE-PC","TailscaleIPs":["100.101.102.103","fd7a:115c:a1e0::1"]},
+         "CertDomains":["openbook.tail1234.ts.net"],"CurrentTailnet":{"Name":"office@example.com","MagicDNSSuffix":"tail1234.ts.net"},"MagicDNSSuffix":"tail1234.ts.net"}
+        """;
+
+    public const string TailscaleServe = """
+        {"TCP":{"443":{"HTTPS":true},"8443":{"HTTPS":true}},
+         "Web":{"openbook.tail1234.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:5190"}}},"openbook.tail1234.ts.net:8443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:8081"}}}},
+         "AllowFunnel":{"openbook.tail1234.ts.net:8443":true}}
+        """;
+
     public const string TrustedNetworks = "192.168.1.0/24\n10.0.0.5, 172.16.0.0/12; fd00::/8\n2001:db8::1/64 100.64.0.0/10";
 }
