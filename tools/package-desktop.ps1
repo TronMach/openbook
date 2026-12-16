@@ -18,6 +18,8 @@ param(
     [string]$Version = '1.0.0',
     [string]$Out = 'artifacts/desktop',
     [switch]$SkipInstaller,
+    # Cloudflare's connector even while cloudflared.json doesn't ship it: for trying it (the Installer workflow does).
+    [switch]$WithConnector,
     # Only for trying updates: an installer with its own identity, so it never touches a real install.
     [string]$TestAppId
 )
@@ -32,12 +34,19 @@ Write-Host 'Publishing src/OpenBook.Web...'
 dotnet publish (Join-Path $root 'src/OpenBook.Web') -c Release -r win-x64 --self-contained -o $publish -p:Version=$Version -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish src/OpenBook.Web failed.' }
 
-# The launcher is published apart, and only its files the server doesn't have are added. Published into the same folder,
-# it put the runtime's own copy of a library over a newer one the server takes from a package (publish keeps whichever
-# file is newer on disk), so the server failed to start: System.Diagnostics.DiagnosticSource 11.0 from OpenTelemetry was
-# replaced by runtime 10.0.16's 10.0 once that runtime came out (2026-12-08). The server's copy always does for both.
+# The launcher is published apart, then added: the files the server doesn't have, and of a library both have, the newer by
+# assembly version. Published into the same folder, it put the runtime's own copy of a library over a newer one the server
+# takes from a package (publish keeps whichever file is newer on disk), so the server failed to start:
+# System.Diagnostics.DiagnosticSource 11.0 from OpenTelemetry was replaced by runtime 10.0.16's 10.0 (2026-12-08). Always
+# keeping the server's copy broke it the other way (0.23.0 to 0.26.0): PDFsharp brings System.Drawing.Common 6.0, and
+# Windows Forms needs 10.0. .NET takes a newer library than asked for, never an older one.
 # The same for the server's setup helper for reaching it from outside (OpenBook.ServerSetup, L23), which the installer
 # puts in for "several people" only.
+function Get-AssemblyVersion([string]$Path) {
+    if ([IO.Path]::GetExtension($Path) -ne '.dll') { return $null }
+    try { [Reflection.AssemblyName]::GetAssemblyName($Path).Version } catch { $null }  # a native library
+}
+
 foreach ($project in 'OpenBook.Desktop', 'OpenBook.ServerSetup') {
     $launcher = Join-Path $out 'launcher'
     if (Test-Path $launcher) { Remove-Item $launcher -Recurse -Force }
@@ -47,29 +56,56 @@ foreach ($project in 'OpenBook.Desktop', 'OpenBook.ServerSetup') {
     $launcherRoot = (Resolve-Path $launcher).Path.TrimEnd('\', '/')
     foreach ($file in Get-ChildItem $launcherRoot -Recurse -File) {
         $target = Join-Path $publish $file.FullName.Substring($launcherRoot.Length + 1)
-        if (Test-Path $target) { continue }
+        if (Test-Path $target) {
+            $ours = Get-AssemblyVersion $target
+            $theirs = Get-AssemblyVersion $file.FullName
+            if (-not $theirs -or -not $ours -or $theirs -le $ours) { continue }
+            Write-Host "  $($file.Name): $theirs instead of the server's $ours"
+        }
         New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
-        Copy-Item $file.FullName $target
+        Copy-Item $file.FullName $target -Force
     }
     Remove-Item $launcher -Recurse -Force
+}
+
+# Every program in the folder finds each library it lists, no older than it was built for.
+foreach ($program in 'OpenBook.Web', 'OpenBook.Desktop', 'OpenBook.ServerSetup') {
+    $deps = Get-Content (Join-Path $publish "$program.deps.json") -Raw | ConvertFrom-Json
+    $checked = 0
+    foreach ($library in $deps.targets.($deps.runtimeTarget.name).PSObject.Properties.Value) {
+        if (-not $library.runtime) { continue }
+        foreach ($entry in $library.runtime.PSObject.Properties) {
+            if (-not $entry.Value.assemblyVersion) { continue }
+            $name = Split-Path -Leaf $entry.Name
+            $found = Get-AssemblyVersion (Join-Path $publish $name)
+            if (-not $found) { throw "$program needs $name, which isn't in the package." }
+            if ($found -lt [Version]$entry.Value.assemblyVersion) { throw "$program needs $name $($entry.Value.assemblyVersion), and the package has $found." }
+            $checked++
+        }
+    }
+    if ($checked -eq 0) { throw "$program.deps.json lists no libraries to check." }
 }
 
 # The QuickBooks Desktop export helper, offered on the import page and in the Start menu (QuickBooksHelper).
 & (Join-Path $PSScriptRoot 'package-qb-export.ps1') -Version $Version -Out (Join-Path $publish 'QuickBooks')
 
 # Cloudflare's connector for customers' links (L24; ConnectorService), for "several people" only: the version and the
-# fingerprint of cloudflared.json, checked before it goes in, and its licence. Kept between builds.
+# fingerprint of cloudflared.json, checked before it goes in, and its licence. Kept between builds. Left out while "ship"
+# is false: nobody can use it until OpenBook is registered with Cloudflare (CloudflareSetup.BuiltInClientId), and it's
+# 14 MB more to download.
 $connector = Get-Content (Join-Path $root 'packaging/windows/cloudflared.json') -Raw | ConvertFrom-Json
-$kept = Join-Path $root "artifacts/cloudflared/$($connector.version)/cloudflared.exe"
-if (-not (Test-Path $kept) -or (Get-FileHash $kept -Algorithm SHA256).Hash -ne $connector.sha256) {
-    Write-Host "Downloading cloudflared $($connector.version)..."
-    New-Item -ItemType Directory -Path (Split-Path -Parent $kept) -Force | Out-Null
-    $ProgressPreference = 'SilentlyContinue'
-    Invoke-WebRequest "https://github.com/cloudflare/cloudflared/releases/download/$($connector.version)/cloudflared-windows-amd64.exe" -OutFile $kept -UseBasicParsing
-    if ((Get-FileHash $kept -Algorithm SHA256).Hash -ne $connector.sha256) { Remove-Item $kept; throw "cloudflared $($connector.version) isn't the file packaging/windows/cloudflared.json names." }
+if ($connector.ship -or $WithConnector) {
+    $kept = Join-Path $root "artifacts/cloudflared/$($connector.version)/cloudflared.exe"
+    if (-not (Test-Path $kept) -or (Get-FileHash $kept -Algorithm SHA256).Hash -ne $connector.sha256) {
+        Write-Host "Downloading cloudflared $($connector.version)..."
+        New-Item -ItemType Directory -Path (Split-Path -Parent $kept) -Force | Out-Null
+        $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest "https://github.com/cloudflare/cloudflared/releases/download/$($connector.version)/cloudflared-windows-amd64.exe" -OutFile $kept -UseBasicParsing
+        if ((Get-FileHash $kept -Algorithm SHA256).Hash -ne $connector.sha256) { Remove-Item $kept; throw "cloudflared $($connector.version) isn't the file packaging/windows/cloudflared.json names." }
+    }
+    Copy-Item $kept (Join-Path $publish 'cloudflared.exe')
+    Copy-Item (Join-Path $root 'packaging/windows/cloudflared-LICENSE.txt') $publish
 }
-Copy-Item $kept (Join-Path $publish 'cloudflared.exe')
-Copy-Item (Join-Path $root 'packaging/windows/cloudflared-LICENSE.txt') $publish
 
 # Read at startup (Installation.InstallFile): this copy is OpenBook Desktop.
 Set-Content -Path (Join-Path $publish 'openbook.install.json') -Value '{ "Install": "Desktop" }' -Encoding ascii

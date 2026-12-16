@@ -63,7 +63,7 @@ gh secret set OPENBOOK_UPDATE_KEY --repo TronMach/openbook < "$USERPROFILE/.open
 
 ## Publishing a release
 
-0. Look for a newer Cloudflare connector: it doesn't update itself, and Dependabot doesn't see it. Compare <https://github.com/cloudflare/cloudflared/releases> with `packaging/windows/cloudflared.json`; for a newer one, change the version and the SHA-256 GitHub lists for `cloudflared-windows-amd64.exe`, through a pull request (the **Installer** workflow tries it).
+0. Look for a newer Cloudflare connector: it doesn't update itself, and Dependabot doesn't see it. Compare <https://github.com/cloudflare/cloudflared/releases> with `packaging/windows/cloudflared.json`; for a newer one, change the version and the SHA-256 GitHub lists for `cloudflared-windows-amd64.exe`, through a pull request (the **Installer** workflow tries it). While `ship` is `false` there, the installer leaves it out: set it to `true` together with `CloudflareSetup.BuiltInClientId`, when OpenBook has its public registration with Cloudflare.
 1. Make sure the tests pass on SQLite and PostgreSQL (see `docs/dev/testing.md`), and that `master` is pushed.
 2. Set `<Version>` in `Directory.Build.props` to the new version, and the same version on the `image:` line of `docker-compose.yml` (`ghcr.io/tronmach/openbook:1.2.0`), through a pull request like any change. A test fails when the two differ. It's the version every copy built from the source reports (the Docker image, running from source), so a server built from this tag says what it is on **Settings → System**, and its update check doesn't keep offering the release it already runs. The Release workflow stops when a pushed tag and these files disagree.
 3. Once that's on `master`, tag the version and push the tag:
