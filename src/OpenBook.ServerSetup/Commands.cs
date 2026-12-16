@@ -10,7 +10,8 @@ internal sealed record Status(
     int Port, int? PublicPort, bool LoopbackTrusted, string? Staff, string? Customers, string? Problem, bool SignedIn, CloudflareStatus? Cloudflare);
 
 /// <summary>Reaching OpenBook through Cloudflare (OpenBook.Web's <c>CloudflareStatus</c>).</summary>
-internal sealed record CloudflareStatus(bool Offered, string? Address, bool Unfinished, bool Connected, string? Staff);
+/// <param name="ByConnector">It signs in with Cloudflare's own sign-in for its connector, and the person types the web name.</param>
+internal sealed record CloudflareStatus(bool Offered, string? Address, bool Unfinished, bool Connected, string? Staff, bool ByConnector = false, string? Domain = null);
 
 /// <summary>A domain in the person's Cloudflare account.</summary>
 internal sealed record Domain(string Name, string AccountName);
@@ -69,7 +70,7 @@ internal static class Commands
             switch (message?.Step)
             {
                 case "open" when message.Url is { } url:
-                    progress("Waiting for you to sign in to Cloudflare and choose Allow in your browser…");
+                    progress("Waiting for you in your browser: sign in to Cloudflare, choose your web name if it asks, and press Authorize (or Allow)…");
                     Open(url);
                     break;
                 case "progress" when message.Text is { } text:

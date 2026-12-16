@@ -19,6 +19,15 @@ public interface IConnector
     /// <summary>Puts the key in place and starts the connector, now and whenever Windows starts. Again is fine: the new key is used.</summary>
     void Install(string key);
 
+    /// <summary>The tunnel whose credentials the connector keeps (made with Cloudflare's own sign-in); null when there are none.</summary>
+    string? LocalTunnel { get; }
+
+    /// <summary>
+    /// Starts the connector for a tunnel made with Cloudflare's own sign-in: its credentials (null keeps the ones it has) and
+    /// each address to its port on this computer. Again is fine.
+    /// </summary>
+    void Install(string tunnel, string? credentials, IReadOnlyList<(string Host, int Port)> addresses);
+
     /// <summary>Stops it for good and deletes the key. Nothing there is fine.</summary>
     void Remove();
 }
@@ -33,12 +42,22 @@ public sealed class ConnectorService(Installation installation) : IConnector
 {
     public const string ServiceName = "OpenBookConnector";
     public const string KeyFileName = "connector-key.txt";
+    public const string CredentialsFileName = "connector-tunnel.json";
+    public const string ConfigFileName = "connector.yml";
 
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(60);
 
     public static string Program => Path.Combine(AppContext.BaseDirectory, "cloudflared.exe");
 
-    private string KeyFile => Path.Combine(installation.DataFolder ?? throw new InvalidOperationException("This is for OpenBook Server for Windows."), KeyFileName);
+    private string KeyFile => InData(KeyFileName);
+
+    private string CredentialsFile => InData(CredentialsFileName);
+
+    private string ConfigFile => InData(ConfigFileName);
+
+    private string InData(string name) => Path.Combine(installation.DataFolder ?? throw new InvalidOperationException("This is for OpenBook Server for Windows."), name);
+
+    public string? LocalTunnel => File.Exists(CredentialsFile) ? Cloudflared.ParseCredentials(File.ReadAllText(CredentialsFile))?.Tunnel : null;
 
     public bool Present => File.Exists(Program);
 
@@ -53,10 +72,32 @@ public sealed class ConnectorService(Installation installation) : IConnector
 
     public void Install(string key)
     {
+        Prepare($"\"{Program}\" tunnel --no-autoupdate run --token-file \"{KeyFile}\"");
+        File.Delete(CredentialsFile);
+        File.Delete(ConfigFile);
+        WriteSecret(KeyFile, key);
+        Start();
+    }
+
+    public void Install(string tunnel, string? credentials, IReadOnlyList<(string Host, int Port)> addresses)
+    {
+        var config = Cloudflared.Config(tunnel, CredentialsFile, addresses);
+        if (credentials is null && LocalTunnel != tunnel)
+            throw new InvalidOperationException("The connector doesn't have this tunnel's credentials any more. Press Stop using Cloudflare, then connect again.");
+        Prepare($"\"{Program}\" tunnel --config \"{ConfigFile}\" --no-autoupdate run");
+        File.Delete(KeyFile);
+        if (credentials is not null)
+            WriteSecret(CredentialsFile, credentials);
+        WriteSecret(ConfigFile, config);
+        Start();
+    }
+
+    /// <summary>Stopped, and set to run <paramref name="command"/> whenever Windows starts.</summary>
+    private void Prepare(string command)
+    {
         if (!Present)
             throw new InvalidOperationException($"Cloudflare's connector isn't beside OpenBook ({Program}). Run the OpenBook installer again, then try once more.");
         Stop();
-        var command = $"\"{Program}\" tunnel --no-autoupdate run --token-file \"{KeyFile}\"";
         if (StateNow() == ConnectorState.None)
         {
             WindowsServerCommands.Run("sc.exe", "create", ServiceName, "binPath=", command, "start=", "auto",
@@ -71,8 +112,6 @@ public sealed class ConnectorService(Installation installation) : IConnector
         // The internet may be away for a while: it keeps trying, and is started again should it give up.
         WindowsServerCommands.Run("sc.exe", "failure", ServiceName, "reset=", "86400", "actions=", "restart/10000/restart/30000/restart/60000");
         WindowsServerCommands.Run("sc.exe", "failureflag", ServiceName, "1");
-        WriteKey(key);
-        Start();
     }
 
     public void Remove()
@@ -81,6 +120,8 @@ public sealed class ConnectorService(Installation installation) : IConnector
         if (StateNow() != ConnectorState.None)
             WindowsServerCommands.Run("sc.exe", "delete", ServiceName);
         File.Delete(KeyFile);
+        File.Delete(CredentialsFile);
+        File.Delete(ConfigFile);
     }
 
     /// <summary>Before its program is replaced by an update.</summary>
@@ -109,7 +150,7 @@ public sealed class ConnectorService(Installation installation) : IConnector
     /// Closed to everyone else from its first moment. Accounts are given by their SIDs: on a computer named like its user, a
     /// bare name can mean the computer, and then the connector can't read its key (found in the trial, 2026-12-15).
     /// </summary>
-    private void WriteKey(string key)
+    private static void WriteSecret(string path, string text)
     {
         var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
         var security = new FileSecurity();
@@ -119,8 +160,8 @@ public sealed class ConnectorService(Installation installation) : IConnector
         security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), FileSystemRights.FullControl, AccessControlType.Allow));
         security.AddAccessRule(new FileSystemAccessRule(new NTAccount("NT SERVICE", ServiceName).Translate(typeof(SecurityIdentifier)), FileSystemRights.Read, AccessControlType.Allow));
 
-        File.Delete(KeyFile);
-        using var file = new FileInfo(KeyFile).Create(FileMode.CreateNew, FileSystemRights.Write, FileShare.None, 4096, FileOptions.None, security);
-        file.Write(System.Text.Encoding.ASCII.GetBytes(key));
+        File.Delete(path);
+        using var file = new FileInfo(path).Create(FileMode.CreateNew, FileSystemRights.Write, FileShare.None, 4096, FileOptions.None, security);
+        file.Write(System.Text.Encoding.UTF8.GetBytes(text));
     }
 }
