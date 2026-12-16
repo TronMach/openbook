@@ -96,6 +96,15 @@ Assert ((Get-Content $shortcut -Raw) -match "URL=http://$($env:COMPUTERNAME):519
 Assert (-not (Test-Path (Join-Path $program 'OpenBook.Desktop.exe'))) "Desktop's launcher isn't installed"
 Assert ((Get-Content (Join-Path $program 'openbook.install.json') -Raw) -match 'WindowsServer') 'the copy knows what it is'
 
+# The helper for reaching it from outside opens its window and stays open (a library too old for it closed it at once).
+$helper = Start-Process (Join-Path $program 'OpenBook.ServerSetup.exe') -PassThru
+$null = $helper.Handle
+for ($i = 0; $i -lt 30 -and -not $helper.HasExited -and -not $helper.MainWindowTitle; $i++) { Start-Sleep 1; $helper.Refresh() }
+Start-Sleep 3
+$helper.Refresh()
+Assert (-not $helper.HasExited -and $helper.MainWindowTitle -eq 'OpenBook Server - Reach from outside') 'the helper for reaching it from outside opens'
+Stop-Process -Id $helper.Id -Force
+
 $acl = Get-Acl $data
 Assert $acl.AreAccessRulesProtected 'the folder inherits no permissions'
 $who = @($acl.Access | ForEach-Object { $_.IdentityReference.Value } | Sort-Object -Unique)
