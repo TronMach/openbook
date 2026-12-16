@@ -21,7 +21,13 @@ public sealed record CloudflareTunnel(string Id, string? Status, bool Deleted, s
 /// <param name="Record">Its DNS record; null when making it didn't get that far.</param>
 /// <param name="StaffHost">The address for OpenBook's own people, to the outside port; null when they don't come this way.</param>
 /// <param name="StaffRecord">Its DNS record, the same way.</param>
-public sealed record CloudflareLink(string Account, string Zone, string Domain, string Tunnel, string? Host = null, string? Record = null, string? StaffHost = null, string? StaffRecord = null)
+/// <param name="ByConnector">
+/// Made with Cloudflare's own sign-in for its connector (<see cref="Cloudflared"/>) rather than OpenBook's registration: the
+/// tunnel's credentials and rules are in the connector's files, and a record made is <see cref="Cloudflare.Routed"/>, since
+/// the connector doesn't say its id.
+/// </param>
+public sealed record CloudflareLink(string Account, string Zone, string Domain, string Tunnel, string? Host = null, string? Record = null, string? StaffHost = null, string? StaffRecord = null,
+    bool ByConnector = false)
 {
     /// <summary>Every part is what it should be; the file could have been edited, and these go into Cloudflare's addresses.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -44,7 +50,8 @@ public sealed record CloudflareLink(string Account, string Zone, string Domain, 
     public bool Unfinished => (Host is null && StaffHost is null) || (Host is not null && Record is null) || (StaffHost is not null && StaffRecord is null);
 
     private bool IsOwn(string? host, string? record) =>
-        host is null ? record is null : Cloudflare.IsHost(host) && host.EndsWith("." + Domain, StringComparison.Ordinal) && (record is null || Cloudflare.IsId(record));
+        host is null ? record is null : Cloudflare.IsHost(host) && host.EndsWith("." + Domain, StringComparison.Ordinal)
+            && (record is null || Cloudflare.IsId(record) || (ByConnector && record == Cloudflare.Routed));
 }
 
 /// <summary>Reading Cloudflare's answers (L24). Anything missing or odd counts as not there.</summary>
@@ -58,6 +65,9 @@ public static partial class Cloudflare
 
     /// <summary>The same for OpenBook's own people.</summary>
     public const string DefaultStaffName = "books";
+
+    /// <summary>The record of an address the connector made (<see cref="CloudflareLink.ByConnector"/>), whose id it doesn't say.</summary>
+    public const string Routed = "connector";
 
     public static bool IsId([NotNullWhen(true)] string? value) => value is not null && Id().IsMatch(value);
 
@@ -107,6 +117,10 @@ public static partial class Cloudflare
                 && z.TryGetProperty("account", out var account) && account.ValueKind == JsonValueKind.Object && IsId(Text(account, "id"))
             ? new CloudflareDomain(Text(account, "id")!, Text(account, "name") ?? "", Text(z, "id")!, Text(z, "name")!)
             : null).OfType<CloudflareDomain>()];
+
+    /// <summary>A domain's own name, from <c>/zones/{id}</c>.</summary>
+    public static string? ParseZoneName(JsonElement? result) =>
+        result is { ValueKind: JsonValueKind.Object } zone && Text(zone, "name") is { } name && IsHost(name) ? name : null;
 
     public static IReadOnlyList<CloudflareRecord> ParseRecords(JsonElement? result) => [.. Items(result).Select(r => ParseRecord(r)).OfType<CloudflareRecord>()];
 

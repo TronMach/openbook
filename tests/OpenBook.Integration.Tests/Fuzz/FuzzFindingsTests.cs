@@ -115,4 +115,20 @@ public sealed class FuzzFindingsTests
         // A business check's own number is still read from that field.
         Assert.Equal("1042", OpenBook.Application.Documents.MicrLine.Parse("⑈001042⑈ ⑆021000021⑆ 987654321012⑈")?.CheckNumber);
     }
+
+    [Fact]
+    public void What_cloudflared_writes_is_read_quickly_and_a_damaged_sign_in_file_is_refused()
+    {
+        // Found 2026-12-16 at 300 cases: a 4 MB line without spaces took seconds, a name being looked for before each place
+        // in it; only the end of what it says is read now.
+        var long_ = new string('J', 4_000_000);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(OpenBook.Web.Hosting.Outside.Cloudflared.ParseRoute(long_ + " is already configured to route to your tunnel").Name);
+        Assert.InRange(OpenBook.Web.Hosting.Outside.Cloudflared.LastWords(long_).Length, 1, 301);
+        Assert.Null(OpenBook.Web.Hosting.Outside.Cloudflared.LoginPage(long_));
+        Assert.InRange(clock.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(2));
+        // Found 2026-12-16 at 5,000 cases: a token block that isn't UTF-8 threw InvalidOperationException.
+        var notText = "-----BEGIN ARGO TUNNEL TOKEN-----\n" + Convert.ToBase64String([(byte)'{', (byte)'"', 0xC3, 0x28, (byte)'"', (byte)':', (byte)'1', (byte)'}']) + "\n-----END ARGO TUNNEL TOKEN-----";
+        Assert.Null(OpenBook.Web.Hosting.Outside.Cloudflared.ParseSignIn(notText, "cert.pem"));
+    }
 }

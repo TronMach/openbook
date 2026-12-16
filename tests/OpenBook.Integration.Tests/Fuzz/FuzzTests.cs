@@ -218,7 +218,18 @@ public sealed class FuzzTests
             OpenBook.Web.Hosting.Outside.Cloudflare.ParseGrant(Text(b));
             OpenBook.Web.Hosting.Outside.Cloudflare.ParseReach(Text(b));
             OpenBook.Web.Hosting.Outside.CloudflareSignIn.ReadCallback(Text(b), "state");
+            OpenBook.Web.Hosting.Outside.Cloudflare.ParseZoneName(result);
         }, Seeds.CloudflareDomains, Seeds.CloudflareTunnel, Seeds.CloudflareCallback),
+        new("cloudflared", b =>
+        {
+            _ = OpenBook.Web.Hosting.Outside.Cloudflared.LoginPage(Text(b));
+            _ = OpenBook.Web.Hosting.Outside.Cloudflared.ParseSignIn(Text(b), "cert.pem");
+            _ = OpenBook.Web.Hosting.Outside.Cloudflared.ParseCredentials(Text(b));
+            _ = OpenBook.Web.Hosting.Outside.Cloudflared.ParseRoute(Text(b));
+            _ = OpenBook.Web.Hosting.Outside.Cloudflared.RecordTaken(Text(b));
+            _ = OpenBook.Web.Hosting.Outside.Cloudflared.LastWords(Text(b));
+            _ = OpenBook.Web.Hosting.Outside.Cloudflared.DomainOf(Text(b));
+        }, Seeds.CloudflaredSignIn, Seeds.CloudflaredCredentials, Seeds.CloudflaredOutput),
         new("report-query", b => BuilderOptions.Parse(ReportParameters.Parse(Text(b))), Seeds.ReportQuery),
         new("address", b => AddressParts.Parse(Text(b)), Seeds.Address),
         new("lots", b => { LotText.Parse(Text(b), ItemTracking.Lot, 5m, "Mug"); LotText.Parse(Text(b), ItemTracking.Serial, 3m, "Laptop"); }, Seeds.Lots),

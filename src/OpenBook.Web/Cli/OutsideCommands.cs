@@ -10,7 +10,7 @@ namespace OpenBook.Web.Cli;
 /// (L23, 2026-12-13): <c>outside-status</c>, <c>outside-connect [--customers]</c> and <c>outside-disconnect</c>, through
 /// <see cref="OutsideSetup"/>. Each answers in the <c>--result</c> file as the installer's commands do: "ok" and one line
 /// of JSON, or "error" and why.
-/// <para><c>outside-cloudflare-connect [--customers] [--staff]</c> and <c>outside-cloudflare-disconnect [--here-only]</c> (L24,
+/// <para><c>outside-cloudflare-connect [--customers] [--staff] [--domain name] [--name pay] [--staff-name books]</c> and <c>outside-cloudflare-disconnect [--here-only]</c> (L24,
 /// <see cref="CloudflareSetup"/>) talk with the window while they run instead: a line of JSON each way on standard output
 /// and input (<see cref="OutsideMessage"/>, <see cref="OutsideReply"/>). Closing the input stops them.</para>
 /// <para><c>outside-connector-install --key-file file</c>, by hand: starts the connector with the key of a tunnel someone
@@ -51,7 +51,8 @@ public static class OutsideCommands
         var setup = new OutsideSetup(installation, new TailscaleRunner(), _ => OperatingSystem.IsWindows() ? RestartAsync(installation) : Task.CompletedTask);
         try
         {
-            var cloudflare = new CloudflareSetup(installation, CloudflareSetup.ClientId(fromFile.Build()), http, new ConnectorService(installation), _ => OperatingSystem.IsWindows() ? RestartAsync(installation) : Task.CompletedTask);
+            var cloudflare = new CloudflareSetup(installation, CloudflareSetup.ClientId(fromFile.Build()), http, new ConnectorService(installation), _ => OperatingSystem.IsWindows() ? RestartAsync(installation) : Task.CompletedTask,
+                cloudflared: new CloudflaredRunner());
             if (args[0] is CloudflareConnect or CloudflareDisconnect)
                 return await TalkAsync(cloudflare, args);
             if (args[0] == ConnectorInstall)
@@ -94,7 +95,8 @@ public static class OutsideCommands
         try
         {
             var outcome = args[0] == CloudflareConnect
-                ? await cloudflare.ConnectAsync(window, args.Contains("--customers", StringComparer.OrdinalIgnoreCase), args.Contains("--staff", StringComparer.OrdinalIgnoreCase), closed.Token)
+                ? await cloudflare.ConnectAsync(window, args.Contains("--customers", StringComparer.OrdinalIgnoreCase), args.Contains("--staff", StringComparer.OrdinalIgnoreCase), closed.Token,
+                    MoveToPostgresCommand.Option(args, "--domain"), MoveToPostgresCommand.Option(args, "--name"), MoveToPostgresCommand.Option(args, "--staff-name"))
                 : await cloudflare.DisconnectAsync(window, args.Contains("--here-only", StringComparer.OrdinalIgnoreCase), closed.Token);
             await window.SayAsync(new OutsideMessage("done", Result: outcome), CancellationToken.None);
             return outcome.Done ? 0 : 1;
