@@ -198,7 +198,7 @@ public sealed class OutsideSetup(Installation installation, ITailscaleRunner tai
         {
             var open = await tailscale.RunAsync(["funnel", "--bg", "--yes", $"--https={CustomersHttpsPort}", Local(publicPort)], Publish, ct);
             if (!open.Succeeded)
-                return Failed("Customers' pages couldn't be published with Funnel.", open);
+                return Failed($"OpenBook is now published for your own people, at https://{state.DnsName}, but customers' pages aren't open yet.", open);
         }
         else if (Tailscale.SameTarget(serve.TargetOf(CustomersHttpsPort), publicPort))
         {
@@ -227,7 +227,10 @@ public sealed class OutsideSetup(Installation installation, ITailscaleRunner tai
         OutsideResult Failed(string what, ProcessResult run)
         {
             var page = Tailscale.PageToOpen(run.Output);
-            var why = run.Output.Contains("HTTPS", StringComparison.OrdinalIgnoreCase) && run.Output.Contains("enable", StringComparison.OrdinalIgnoreCase)
+            // Every answer with a link in it has "https" in it, so only the word by itself counts.
+            var why = run.Output.Contains("Funnel is not enabled", StringComparison.OrdinalIgnoreCase)
+                ? " Tailscale asks you to allow Funnel first: that's what lets customers' links in from the internet. It asks only once."
+                : run.Output.Contains("HTTPS", StringComparison.Ordinal) && run.Output.Contains("enable", StringComparison.OrdinalIgnoreCase)
                 ? " Tailscale says HTTPS has to be turned on for your tailnet first."
                 : run.Output.Contains("funnel", StringComparison.OrdinalIgnoreCase) && run.Output.Contains("attribute", StringComparison.OrdinalIgnoreCase)
                 ? " Tailscale says Funnel isn't allowed for this computer: an admin of your tailnet allows it on the page below (or in Access controls)."

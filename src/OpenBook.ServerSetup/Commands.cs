@@ -156,7 +156,8 @@ internal static class Commands
 
     /// <summary>
     /// Opens a web page in the person's own browser. Through Explorer, which isn't running as administrator, so the browser
-    /// isn't either.
+    /// isn't either. Always in quotes: without them Explorer takes an address with "?" or "=" in it (Tailscale's page for
+    /// allowing Funnel) for a folder, and opens Documents.
     /// </summary>
     public static void Open(string url)
     {
@@ -164,7 +165,7 @@ internal static class Commands
             return;
         Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"))
         {
-            ArgumentList = { uri.AbsoluteUri },
+            Arguments = $"\"{uri.AbsoluteUri.Replace("\"", "%22", StringComparison.Ordinal)}\"",
             UseShellExecute = false,
         })?.Dispose();
     }
