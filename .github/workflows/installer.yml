@@ -51,14 +51,6 @@ jobs:
         shell: pwsh
         run: ./tools/package-desktop.ps1 -Version 99.0.0 -WithConnector
 
-      # For trying a pull request on a Windows PC: GitHub keeps the installer for a week (Actions → this run → Artifacts).
-      - name: Keep the installer
-        uses: actions/upload-artifact@v7
-        with:
-          name: OpenBook-Setup-99.0.0
-          path: artifacts/desktop/OpenBook-Setup-99.0.0.exe
-          retention-days: 7
-
       # Windows PowerShell, as someone at the computer would have.
       - name: Install, update and uninstall it
         shell: powershell
