@@ -29,6 +29,13 @@ public sealed class CloudflareClient(HttpClient http, string token)
         return [.. found.OrderBy(d => d.Name, StringComparer.Ordinal)];
     }
 
+    /// <summary>The domain's name, or null when the answer doesn't give one.</summary>
+    public async Task<string?> ZoneNameAsync(string zone, CancellationToken ct)
+    {
+        var (_, _, result, _) = await SendAsync(HttpMethod.Get, $"/zones/{zone}", null, "Cloudflare didn't say which domain you chose", ct);
+        return Cloudflare.ParseZoneName(result);
+    }
+
     /// <summary>Every record at exactly this name, of any type.</summary>
     public async Task<IReadOnlyList<CloudflareRecord>> RecordsAsync(string zone, string host, CancellationToken ct)
     {

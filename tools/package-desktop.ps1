@@ -90,9 +90,9 @@ foreach ($program in 'OpenBook.Web', 'OpenBook.Desktop', 'OpenBook.ServerSetup')
 & (Join-Path $PSScriptRoot 'package-qb-export.ps1') -Version $Version -Out (Join-Path $publish 'QuickBooks')
 
 # Cloudflare's connector for customers' links (L24; ConnectorService), for "several people" only: the version and the
-# fingerprint of cloudflared.json, checked before it goes in, and its licence. Kept between builds. Left out while "ship"
-# is false: nobody can use it until OpenBook is registered with Cloudflare (CloudflareSetup.BuiltInClientId), and it's
-# 14 MB more to download.
+# fingerprint of cloudflared.json, checked before it goes in, and its licence. Kept between builds. Shipped since
+# 2026-12-16: it signs in to Cloudflare on its own (Cloudflared), so it needs no registration of OpenBook's. "ship": false
+# leaves it out (14 MB less to download).
 $connector = Get-Content (Join-Path $root 'packaging/windows/cloudflared.json') -Raw | ConvertFrom-Json
 if ($connector.ship -or $WithConnector) {
     $kept = Join-Path $root "artifacts/cloudflared/$($connector.version)/cloudflared.exe"
