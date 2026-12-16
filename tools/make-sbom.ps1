@@ -73,6 +73,16 @@ foreach ($file in $depsFiles) {
     }
 }
 
+# Cloudflare's connector, when this build has it (package-desktop.ps1).
+if (Test-Path (Join-Path $Publish 'cloudflared.exe')) {
+    $connector = Get-Content (Join-Path $PSScriptRoot '../packaging/windows/cloudflared.json') -Raw | ConvertFrom-Json
+    $ref = "pkg:github/cloudflare/cloudflared@$($connector.version)"
+    $components[$ref] = [ordered]@{
+        type = 'application'; 'bom-ref' = $ref; name = 'cloudflared'; version = $connector.version; purl = $ref
+        licenses = @([ordered]@{ license = [ordered]@{ id = 'Apache-2.0' } })
+    }
+}
+
 $fonts = Join-Path $Publish 'Forms/Fonts/fonts.json'
 if (Test-Path $fonts) {
     foreach ($font in (Get-Content $fonts -Raw | ConvertFrom-Json)) {

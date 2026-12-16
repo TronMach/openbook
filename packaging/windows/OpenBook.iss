@@ -92,7 +92,8 @@ Source: "{#SourceDir}\openbook.install.json"; DestDir: "{app}"; Flags: ignorever
 ; The server's setup helper for reaching it from outside.
 Source: "{#SourceDir}\OpenBook.ServerSetup.*"; DestDir: "{app}"; Flags: ignoreversion; Check: IsAdminInstallMode
 ; Cloudflare's connector, which the helper can set up for customers' links (L24). A service only once it does.
-Source: "{#SourceDir}\cloudflared*"; DestDir: "{app}"; Flags: ignoreversion; Check: IsAdminInstallMode
+; Not in every build (cloudflared.json).
+Source: "{#SourceDir}\cloudflared*"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist; Check: IsAdminInstallMode
 Source: "{#SourceDir}\openbook.install.server.json"; DestDir: "{app}"; DestName: "openbook.install.json"; Flags: ignoreversion; Check: IsAdminInstallMode
 
 ; No [InstallDelete] of "{app}\*": it runs before [Files] and a failed install can't bring those files back, which would
@@ -114,8 +115,9 @@ Filename: "{app}\OpenBook.Desktop.exe"; Description: "Start OpenBook now"; Flags
 Filename: "{app}\OpenBook.Desktop.exe"; Flags: nowait; Check: Relaunch
 ; A server: its page (the setup page, with its code, the first time), in the person's own browser rather than as administrator.
 Filename: "{code:ServerAddress}"; Description: "{code:OpenDescription}"; Flags: shellexec nowait postinstall skipifsilent runasoriginaluser; Check: ServerRuns
-; Its setup helper, as administrator (its manifest asks for it; this setup already is).
-Filename: "{app}\OpenBook.ServerSetup.exe"; Parameters: "{code:OutsideParameters}"; Description: "Set up reaching OpenBook from outside the office now"; Flags: nowait postinstall skipifsilent; Check: WantsOutside
+; Its setup helper, as administrator like this setup: without runascurrentuser, a postinstall line runs as the person who
+; started setup, and Windows refuses a program that asks for an administrator (error 740).
+Filename: "{app}\OpenBook.ServerSetup.exe"; Parameters: "{code:OutsideParameters}"; Description: "Set up reaching OpenBook from outside the office now"; Flags: nowait postinstall skipifsilent runascurrentuser; Check: WantsOutside
 
 [UninstallRun]
 Filename: "{app}\OpenBook.Web.exe"; Parameters: "remove-service"; RunOnceId: "RemoveService"; Flags: runhidden; Check: IsAdminInstallMode
