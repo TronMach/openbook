@@ -28,8 +28,12 @@ internal sealed class SetupForm : Form
         Margin = new Padding(0, 8, 0, 8),
     };
 
-    private readonly RadioButton _withBrowser = new() { Text = "With only a web browser (Cloudflare): the easiest for everyone", AutoSize = true, Margin = new Padding(0, 4, 0, 4) };
-    private readonly RadioButton _withApp = new() { Text = "With an app on each device (Tailscale): the most private", AutoSize = true, Margin = new Padding(0, 4, 0, 4), Checked = true };
+    private readonly RadioButton _withBrowser = new() { Text = "Cloudflare Tunnel: everyone uses only a web browser, at a web name you own", AutoSize = true, Margin = new Padding(0, 4, 0, 4) };
+    private readonly RadioButton _withApp = new() { Text = "Tailscale (with Funnel for customers): each of your own people installs an app; the most private", AutoSize = true, Margin = new Padding(0, 4, 0, 4), Checked = true };
+    private readonly TextBox _domain = new() { Width = 260, AccessibleName = "Your web name" };
+    private readonly TextBox _payName = new() { Text = "pay", Width = 120, AccessibleName = "Customers' address: the name in front" };
+    private readonly TextBox _booksName = new() { Text = "books", Width = 120, AccessibleName = "Your own people's address: the name in front" };
+    private readonly FlowLayoutPanel _names = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AccessibleName = "Your web name", AccessibleRole = AccessibleRole.Grouping };
     private readonly CheckBox _browserCustomers = new() { Text = "Customers open invoice links or the customer portal, or pay online", AutoSize = true, Checked = true, Margin = new Padding(0, 4, 0, 4) };
     private readonly CheckBox _browserStaff = new() { Text = "Our own people sign in from home or on the road", AutoSize = true, Margin = new Padding(0, 4, 0, 4) };
     private readonly FlowLayoutPanel _who = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AccessibleName = "How people reach OpenBook from outside", AccessibleRole = AccessibleRole.Grouping };
@@ -64,7 +68,7 @@ internal sealed class SetupForm : Form
         [
             new("What this does", Welcome, () => _browserCustomers.Checked || _browserStaff.Checked),
             new("A Cloudflare account", CloudflareAccount, () => true),
-            new("A web name", WebName, () => true),
+            new("Your web name", WebName, () => !ByConnector || TypedDomain is not null),
             new("Connect OpenBook", CloudflareConnect, () => _connected is { Done: true } || AsAsked),
             new("What's next", CloudflareFinished, () => true),
         ];
@@ -72,6 +76,8 @@ internal sealed class SetupForm : Form
         _who.Controls.AddRange([_withBrowser, _withApp]);
         _browserCustomers.CheckedChanged += (_, _) => { _connected = null; UpdateNext(); };
         _browserStaff.CheckedChanged += (_, _) => { _connected = null; UpdateNext(); };
+        foreach (var box in new[] { _domain, _payName, _booksName })
+            box.TextChanged += (_, _) => { _connected = null; UpdateNext(); ShowNames(); };
         // Drawn again once the click is over: the buttons themselves are on the page.
         _withBrowser.CheckedChanged += (_, _) => BeginInvoke(() =>
         {
@@ -81,6 +87,7 @@ internal sealed class SetupForm : Form
             Go(0);
             (_withBrowser.Checked ? _withBrowser : _withApp).Focus();
         });
+        _names.Controls.AddRange([NameRow("Web name:", _domain), _payRow = NameRow("In front, for customers' links:", _payName), _booksRow = NameRow("In front, for your own people:", _booksName), _preview]);
         ListSteps();
 
         var page = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(20, 16, 20, 8), ColumnCount = 1, RowCount = 2 };
@@ -112,6 +119,13 @@ internal sealed class SetupForm : Form
             {
                 if (cloudflare.Address is not null || cloudflare.Staff is not null)
                     (_browserCustomers.Checked, _browserStaff.Checked) = (cloudflare.Address is not null, cloudflare.Staff is not null);
+                if (cloudflare.Domain is { } domain)
+                {
+                    _domain.Text = domain;
+                    _payName.Text = FrontOf(cloudflare.Address, domain) ?? _payName.Text;
+                    _booksName.Text = FrontOf(cloudflare.Staff, domain) ?? _booksName.Text;
+                }
+
                 _withBrowser.Checked = true;
             }
 
@@ -125,6 +139,53 @@ internal sealed class SetupForm : Form
     private bool AsAsked => _status?.Cloudflare is { Connected: true } c && (c.Address is not null) == _browserCustomers.Checked && (c.Staff is not null) == _browserStaff.Checked;
 
     private bool OffersCloudflare => _status?.Cloudflare is { Offered: true };
+
+    /// <summary>Cloudflare's own sign-in for its connector, where the person types the web name they have there.</summary>
+    private bool ByConnector => _status?.Cloudflare is { ByConnector: true };
+
+    /// <summary>The web name as typed, without any https:// or page; null until it looks like one.</summary>
+    private string? TypedDomain
+    {
+        get
+        {
+            var text = _domain.Text.Trim().ToLowerInvariant();
+            if (text.Contains("://", StringComparison.Ordinal))
+                text = text[(text.IndexOf("://", StringComparison.Ordinal) + 3)..];
+            text = text.Split('/', '?', '#')[0].TrimEnd('.');
+            return text.Length <= 253 && text.Split('.') is { Length: >= 2 } parts && parts.All(IsLabel) ? text : null;
+        }
+    }
+
+    private static bool IsLabel(string label) =>
+        label.Length is > 0 and <= 63 && label[0] != '-' && label[^1] != '-' && label.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-');
+
+    /// <summary>"pay" from https://pay.example.com.</summary>
+    private static string? FrontOf(string? address, string domain) =>
+        address is not null && address.StartsWith("https://", StringComparison.Ordinal) && address.EndsWith("." + domain, StringComparison.Ordinal)
+            ? address["https://".Length..^(domain.Length + 1)] : null;
+
+    private readonly Label _preview = new() { AutoSize = true, Font = new Font(SystemFonts.MessageBoxFont!, FontStyle.Bold), Margin = new Padding(0, 6, 0, 6) };
+
+    private FlowLayoutPanel _payRow = null!;
+    private FlowLayoutPanel _booksRow = null!;
+
+    private static FlowLayoutPanel NameRow(string text, TextBox box)
+    {
+        var row = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = new Padding(0, 2, 0, 2) };
+        row.Controls.AddRange([new Label { Text = text, AutoSize = false, Width = 210, Height = 23, TextAlign = ContentAlignment.MiddleLeft }, box]);
+        return row;
+    }
+
+    private void ShowNames()
+    {
+        var domain = TypedDomain;
+        _preview.Text = domain is null ? "Type the web name, such as smithbooks.com."
+            : string.Join(Environment.NewLine, new[]
+            {
+                _browserCustomers.Checked ? $"Customers' links: https://{_payName.Text.Trim().ToLowerInvariant()}.{domain}" : null,
+                _browserStaff.Checked ? $"Your own people: https://{_booksName.Text.Trim().ToLowerInvariant()}.{domain}" : null,
+            }.OfType<string>());
+    }
 
     private void ListSteps()
     {
@@ -153,6 +214,7 @@ internal sealed class SetupForm : Form
         _who.Parent?.Controls.Remove(_who);
         _browserCustomers.Parent?.Controls.Remove(_browserCustomers);
         _browserStaff.Parent?.Controls.Remove(_browserStaff);
+        _names.Parent?.Controls.Remove(_names);
         foreach (Control control in _body.Controls.Cast<Control>().ToList())
             control.Dispose();
 
@@ -333,7 +395,7 @@ internal sealed class SetupForm : Form
         Say("Customers reach only the pages meant for them (invoice links, the customer portal, payment pages). Those come in through a separate door of OpenBook that answers nothing else: no sign-in page, no books. Nothing is opened in your router or firewall.");
         Say("Your own people, if you tick them, get an address with OpenBook's sign-in page, which anyone on the internet could find. So that door always asks for a device you've approved: each person adds a passkey (their fingerprint, face or PIN), and nobody gets further until an administrator approves it in OpenBook. A stolen password alone is no use there.");
         Heading("What you'll need");
-        Say("About 15 minutes; an email address for a Cloudflare account (free); and a web name there, which usually costs about $10 to $15 a year. It's best to buy one just for OpenBook: step 3 says why.");
+        Say("About 15 minutes; an email address for a Cloudflare account (free); and a web name of your own in that account. OpenBook doesn't sell web names: you get one on Cloudflare's website (usually about $10 to $15 a year) and type it in at step 3, which says more.");
         if (_status?.Cloudflare is not { } cloudflare || (cloudflare.Address is null && cloudflare.Staff is null && !cloudflare.Unfinished))
             return;
         Heading(cloudflare.Unfinished ? "Started, but not finished" : "Already set up");
@@ -386,6 +448,29 @@ internal sealed class SetupForm : Form
 
     private void WebName()
     {
+        if (!ByConnector)
+        {
+            WebNameToChoose();
+            return;
+        }
+
+        Say("OpenBook needs a web name of your own in your Cloudflare account, such as smithbooks.com. It then uses addresses in front of it, such as pay.smithbooks.com for customers and books.smithbooks.com for your own people.");
+        Heading("Get the web name first, at Cloudflare");
+        Say("OpenBook doesn't buy or sell web names and never asks for payment details. Get the name yourself on Cloudflare's website, then type it here:");
+        Say("• A new name just for OpenBook is easiest and safest: in Cloudflare, Domain registration → Register domains. Leave automatic renewal on, since every link you send stops opening if the name runs out.");
+        Say("• A name you already have can be used too, once its nameservers point to Cloudflare. If your website or email uses it, be careful: a setting missed on the way can stop your email. OpenBook never moves a name or changes records it didn't make.");
+        Say("Either way, wait until Cloudflare shows the name as Active.");
+        Row(Button("Open Cloudflare's website", () => { Commands.Open("https://dash.cloudflare.com/"); return Task.CompletedTask; }));
+        Heading("Your web name");
+        _payRow.Visible = _browserCustomers.Checked;
+        _booksRow.Visible = _browserStaff.Checked;
+        ShowNames();
+        _body.Controls.Add(_names);
+        Say("Changing an address later breaks links already sent, and passkeys made there. When Cloudflare asks you to choose a name in the next step, choose this same one.");
+    }
+
+    private void WebNameToChoose()
+    {
         Say("OpenBook needs a web name in your Cloudflare account, such as smithbooks.com. It then uses addresses in front of it, such as pay.smithbooks.com for customers and books.smithbooks.com for your own people.");
         Heading("Best: a name just for OpenBook");
         Say("1. Press \"Open Cloudflare\" below and look for Domain registration, then Register domains.");
@@ -400,18 +485,23 @@ internal sealed class SetupForm : Form
     private void CloudflareConnect()
     {
         var before = _status?.Cloudflare;
-        Say("Pressing \"Connect to Cloudflare\" opens Cloudflare in your browser. Sign in, check that it names OpenBook, and choose Allow. Then come back here to choose the address.");
+        if (ByConnector)
+            Say($"Pressing \"Connect to Cloudflare\" opens Cloudflare in your browser. Sign in, choose {TypedDomain ?? "your web name"} in the list, and press Authorize. That lets the connector on this computer make the connection and the addresses. Then come back here.");
+        else
+            Say("Pressing \"Connect to Cloudflare\" opens Cloudflare in your browser. Sign in, check that it names OpenBook, and choose Allow. Then come back here to choose the address.");
         Say("OpenBook then does the rest:");
         Say($"• Makes {(_browserCustomers.Checked && _browserStaff.Checked ? "two addresses (one for customers, one for your own people)" : _browserStaff.Checked ? "an address for your own people" : "an address for customers' links")} and one connection (a \"tunnel\") in your Cloudflare account, and nothing else there.");
         if ((before?.Address is not null && !_browserCustomers.Checked) || (before?.Staff is not null && !_browserStaff.Checked))
             Say($"• Takes away {(_browserCustomers.Checked ? before!.Staff : before!.Address)}, which you've unticked on the first page.", bold: true);
         Say("• Starts a small connector on this computer, which runs whenever the computer does. If OpenBook's settings need its separate doors added, OpenBook restarts once: anyone using it right now will need to reload the page.");
-        Say("• Gives up its access to your Cloudflare account as soon as it's finished.");
+        Say(ByConnector ? "• Deletes the sign-in file Cloudflare gives this computer as soon as it's finished. To change or stop it later, you sign in again." : "• Gives up its access to your Cloudflare account as soon as it's finished.");
         Row(Button(AsAsked ? "Check and repair the connection" : "Connect to Cloudflare", async () =>
         {
             _connected = null;
             var progress = Progress();
-            _connected = await Commands.TalkAsync(["outside-cloudflare-connect", .. _browserCustomers.Checked ? ["--customers"] : Array.Empty<string>(), .. _browserStaff.Checked ? ["--staff"] : Array.Empty<string>()], text => progress.Text = text, ChooseAddressAsync, _closing.Token);
+            _connected = await Commands.TalkAsync(["outside-cloudflare-connect", .. _browserCustomers.Checked ? ["--customers"] : Array.Empty<string>(), .. _browserStaff.Checked ? ["--staff"] : Array.Empty<string>(),
+                .. ByConnector && TypedDomain is { } domain ? ["--domain", domain, "--name", _payName.Text.Trim(), "--staff-name", _booksName.Text.Trim()] : Array.Empty<string>()],
+                text => progress.Text = text, ChooseAddressAsync, _closing.Token);
             await RefreshStatusAsync();
             Redraw(3);
         }));

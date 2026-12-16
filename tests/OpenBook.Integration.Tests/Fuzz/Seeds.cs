@@ -583,5 +583,28 @@ internal static class Seeds
 
     public const string CloudflareCallback = "GET /callback?code=abc&state=state HTTP/1.1";
 
+    // The token block is {"zoneID":"abcdef…","accountID":"0123…","apiToken":"token","endpoint":""}.
+    public const string CloudflaredSignIn = """
+        -----BEGIN PRIVATE KEY-----
+        MC4CAQAwBQYDK2VwBCIEIA==
+        -----END PRIVATE KEY-----
+        -----BEGIN ARGO TUNNEL TOKEN-----
+        eyJ6b25lSUQiOiJhYmNkZWZhYmNkZWZhYmNkZWZhYmNkZWZhYmNkZWZhYiIsImFjY291bnRJRCI6IjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIiwiYXBpVG9rZW4iOiJ0b2tlbiIsImVuZHBvaW50IjoiIn0=
+        -----END ARGO TUNNEL TOKEN-----
+        """;
+
+    public const string CloudflaredCredentials = """
+        {"AccountTag":"0123456789abcdef0123456789abcdef","TunnelSecret":"c2VjcmV0","TunnelID":"4c36379e-f18b-443f-a296-fa9349aaf277","Endpoint":""}
+        """;
+
+    public const string CloudflaredOutput = """
+        2026-12-16T10:00:00Z INF Please open the following URL and log in with your Cloudflare account:
+        https://dash.cloudflare.com/argotunnel?aud=&callback=https%3A%2F%2Flogin.cloudflareaccess.org%2Fxyz
+        2026-12-16T10:00:01Z INF Added CNAME pay.example.com which will route to this tunnel tunnelID=4c36379e-f18b-443f-a296-fa9349aaf277
+        books.example.com is already configured to route to your tunnel
+        2026-12-16T10:00:02Z ERR Failed to add route: code: 1003, reason: An A, AAAA, or CNAME record with that host already exists.
+        https://Example.com/
+        """;
+
     public const string TrustedNetworks = "192.168.1.0/24\n10.0.0.5, 172.16.0.0/12; fd00::/8\n2001:db8::1/64 100.64.0.0/10";
 }

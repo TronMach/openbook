@@ -94,7 +94,7 @@ public sealed class CloudflareSetupTests : IDisposable
 
         Assert.DoesNotContain(_window.Said, m => JsonSerializer.Serialize(m).Contains(PretendCloudflare.Token, StringComparison.Ordinal) || JsonSerializer.Serialize(m).Contains(PretendCloudflare.Key, StringComparison.Ordinal));
         Assert.Equal("https://pay.example.com", OutsideState.Read(Install())!.Customers);
-        Assert.Equal(new CloudflareStatus(true, "https://pay.example.com", false, true), Setup().Status());
+        Assert.Equal(new CloudflareStatus(true, "https://pay.example.com", false, true, Domain: "example.com"), Setup().Status());
 
         // Again: the same address and tunnel, put right without asking.
         _window.Choices = 0;
@@ -375,7 +375,12 @@ public sealed class CloudflareSetupTests : IDisposable
         public ConnectorState State { get; private set; }
         public string? Key { get; private set; }
 
+        public string? LocalTunnel => null;
+
         public void Install(string key) => (Key, State) = (key, ConnectorState.Running);
+
+        public void Install(string tunnel, string? credentials, IReadOnlyList<(string Host, int Port)> addresses) =>
+            throw new InvalidOperationException("Not with OpenBook's own registration.");
 
         public void Remove() => (Key, State) = (null, ConnectorState.None);
     }
