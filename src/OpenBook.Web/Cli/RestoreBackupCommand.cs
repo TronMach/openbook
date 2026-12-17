@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using OpenBook.Application.Companies;
 using OpenBook.Domain.Common;
 using OpenBook.Infrastructure;
@@ -23,6 +24,15 @@ public static class RestoreBackupCommand
             return 2;
         }
 
+        // .NET reads "/name value" as a setting, so "/backups/x.db --ConnectionStrings:…=…" loses the
+        // setting after it and the restore would go into the default company file. Options come first.
+        var at = Array.IndexOf(args, file);
+        if (file.StartsWith('/') && at + 1 < args.Length)
+        {
+            Console.Error.WriteLine("Put the options before the backup file: restore-backup --option=value … " + file + ". Nothing was changed.");
+            return 2;
+        }
+
         if (!File.Exists(file))
         {
             Console.Error.WriteLine($"There's no file {file}.");
@@ -39,7 +49,8 @@ public static class RestoreBackupCommand
         try
         {
             var safety = await scope.ServiceProvider.GetRequiredService<IBackupService>().RestoreAsync(Path.GetFullPath(file), Path.GetFileName(file), CancellationToken.None);
-            Console.WriteLine($"Restored from {Path.GetFileName(file)}. The data it replaced is saved at {safety}.");
+            var company = Path.GetFullPath(new SqliteConnectionStringBuilder(services.GetRequiredService<OpenBookStorage>().ConnectionString).DataSource);
+            Console.WriteLine($"Restored {Path.GetFileName(file)} into the company file {company}. The data it replaced is saved at {safety}.");
             return 0;
         }
         catch (DomainException ex)
