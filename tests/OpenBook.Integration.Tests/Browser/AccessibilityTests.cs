@@ -44,12 +44,29 @@ public sealed partial class AccessibilityTests(DemoBrowserApp app)
         var progress = Path.Combine(folder, "progress.txt");
         await File.WriteAllTextAsync(progress, "");
         await using var page = await app.SignedInAsync();
-        var p = page.Page;
-        while (queue.TryDequeue(out var path))
+        // A few pages at once in the one signed-in context, a wave at a time: every page waiting in the queue is checked
+        // (in any order), then their links are taken in the queue's order, so the same pages are reached as one by one.
+        var pages = new List<IPage> { page.Page };
+        for (var i = 1; i < PagesAtOnce; i++)
+            pages.Add(await page.Context.NewPageAsync());
+        while (queue.Count > 0)
         {
-            await File.AppendAllTextAsync(progress, $"{DateTime.Now:HH:mm:ss} {path}{Environment.NewLine}");
-            await CheckAsync(p, path, findings);
-            foreach (var link in await LinksAsync(p))
+            var wave = queue.ToArray();
+            queue.Clear();
+            var found = new IReadOnlyList<string>[wave.Length];
+            var next = -1;
+            await Task.WhenAll(pages.Select(async p =>
+            {
+                for (var i = Interlocked.Increment(ref next); i < wave.Length; i = Interlocked.Increment(ref next))
+                {
+                    lock (pages)
+                        File.AppendAllText(progress, $"{DateTime.Now:HH:mm:ss} {wave[i]}{Environment.NewLine}");
+                    // A page that didn't open leads nowhere (this tab still shows the page before it).
+                    found[i] = await CheckAsync(p, wave[i], findings) ? await LinksAsync(p) : [];
+                }
+            }));
+
+            foreach (var link in found.SelectMany(links => links))
             {
                 // A list's tabs (?show=…) draw other rows, and link to records the plain list doesn't.
                 if (link.Contains('?', StringComparison.Ordinal))
@@ -91,17 +108,27 @@ public sealed partial class AccessibilityTests(DemoBrowserApp app)
     /// <summary>Pages for someone not signed in (signed in, they go elsewhere).</summary>
     private static readonly string[] SignedOutOnly = ["/login"];
 
-    /// <summary>Checks one page, within a minute: a check that never finishes is a finding, not a stuck test.</summary>
-    private static async Task CheckAsync(IPage p, string path, Findings findings)
+    /// <summary>
+    /// Pages checked at once (tabs of one signed-in browser context). One at a time the crawl took about 8 minutes on CI
+    /// and was the longest thing in its part; the server and the browser are idle most of each page's time.
+    /// </summary>
+    private const int PagesAtOnce = 3;
+
+    /// <summary>
+    /// Checks one page, within a minute: a check that never finishes is a finding, not a stuck test. False when the page
+    /// didn't open, so its links aren't followed.
+    /// </summary>
+    private static async Task<bool> CheckAsync(IPage p, string path, Findings findings)
     {
         try
         {
-            await CheckPageAsync(p, path, findings).WaitAsync(TimeSpan.FromMinutes(1));
+            return await CheckPageAsync(p, path, findings).WaitAsync(TimeSpan.FromMinutes(1));
         }
         catch (TimeoutException)
         {
             findings.Add("page-checks-finish", path, "The checks didn't finish within a minute", "");
             await p.SetViewportSizeAsync(1280, 900);
+            return true;
         }
     }
 
@@ -118,7 +145,7 @@ public sealed partial class AccessibilityTests(DemoBrowserApp app)
         Iframes = false,
     };
 
-    private static async Task CheckPageAsync(IPage p, string path, Findings findings)
+    private static async Task<bool> CheckPageAsync(IPage p, string path, Findings findings)
     {
         IResponse? response;
         try
@@ -131,13 +158,13 @@ public sealed partial class AccessibilityTests(DemoBrowserApp app)
         catch (PlaywrightException ex)
         {
             findings.Add("page-opens", path, ex.Message.Split('\n')[0], "");
-            return;
+            return false;
         }
 
         if (response is { Ok: false })
         {
             findings.Add("page-opens", path, $"answered {response.Status}", "");
-            return;
+            return false;
         }
 
         foreach (var v in (await p.RunAxe(AllRules)).Violations)
@@ -167,6 +194,7 @@ public sealed partial class AccessibilityTests(DemoBrowserApp app)
         if (wide is not null)
             findings.Add("phone-width", path, "The page scrolls sideways at 375px", wide);
         await p.SetViewportSizeAsync(1280, 900);
+        return true;
     }
 
     private static string Describe(AxeResultNode node) =>
@@ -198,9 +226,18 @@ public sealed partial class AccessibilityTests(DemoBrowserApp app)
     {
         private readonly SortedDictionary<string, (string Help, SortedDictionary<string, List<string>> Pages)> _rules = new(StringComparer.Ordinal);
 
+        private readonly Lock _lock = new();
+
         public int Count => _rules.Count;
 
+        /// <summary>Safe from the pages checked at once.</summary>
         public void Add(string rule, string path, string help, string element)
+        {
+            lock (_lock)
+                AddOne(rule, path, help, element);
+        }
+
+        private void AddOne(string rule, string path, string help, string element)
         {
             if (!_rules.TryGetValue(rule, out var entry))
                 _rules[rule] = entry = (help, new SortedDictionary<string, List<string>>(StringComparer.Ordinal));
