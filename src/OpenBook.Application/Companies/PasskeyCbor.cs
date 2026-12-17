@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -59,12 +60,19 @@ internal static class PasskeyCbor
                     || !fields.TryGetValue(-2, out var x) || x is not byte[] { Length: 32 } xs
                     || !fields.TryGetValue(-3, out var y) || y is not byte[] { Length: 32 } ys)
                     throw new FormatException("the credential's key isn't a P-256 point");
+                // Checked here, not left to the platform's import, which answers a point off the curve differently on
+                // Windows and on Linux.
+                if (!OnCurve(xs, ys))
+                    throw new FormatException("the credential's key is off the P-256 curve");
                 using (var ec = ECDsa.Create(new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = xs, Y = ys } }))
                     return (ec.ExportSubjectPublicKeyInfo(), WebAuthn.Es256);
             case (3L, WebAuthn.Rs256):
                 if (!fields.TryGetValue(-1, out var n) || n is not byte[] { Length: > 0 } modulus
                     || !fields.TryGetValue(-2, out var e) || e is not byte[] { Length: > 0 and <= 8 } exponent)
                     throw new FormatException("the credential's key isn't an RSA key");
+                // 2048 to 8192 bits, an odd modulus and exponent, before the platform's import sees it.
+                if (modulus[0] == 0 || modulus.Length is < 256 or > 1024 || (modulus[^1] & 1) == 0 || exponent[0] == 0 || (exponent[^1] & 1) == 0)
+                    throw new FormatException($"the credential's RSA key of {modulus.Length * 8} bits isn't one OpenBook takes");
                 using (var rsa = RSA.Create())
                 {
                     rsa.ImportParameters(new RSAParameters { Modulus = modulus, Exponent = exponent });
@@ -73,6 +81,22 @@ internal static class PasskeyCbor
             default:
                 throw new FormatException($"the credential's key is of a kind OpenBook doesn't take (type {kty}, algorithm {algorithm})");
         }
+    }
+
+    private static readonly BigInteger P256 = BigInteger.Parse("0ffffffff00000001000000000000000000000000ffffffffffffffffffffffff", System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture);
+    private static readonly BigInteger P256B = BigInteger.Parse("05ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b", System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture);
+
+    // y² = x³ − 3x + b (mod p), both below p.
+    private static bool OnCurve(byte[] x, byte[] y)
+    {
+        var bx = new BigInteger(x, isUnsigned: true, isBigEndian: true);
+        var by = new BigInteger(y, isUnsigned: true, isBigEndian: true);
+        if (bx >= P256 || by >= P256)
+            return false;
+        var right = BigInteger.Remainder(bx * bx * bx - 3 * bx + P256B, P256);
+        if (right.Sign < 0)
+            right += P256;
+        return BigInteger.Remainder(by * by, P256) == right;
     }
 
     // One item: a long for an integer, a byte[] or a string for those, null for anything else read past.

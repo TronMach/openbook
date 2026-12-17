@@ -277,7 +277,9 @@ public sealed class FuzzTests
         if (failures.Count == 0)
             return;
         var folder = SaveFolder(name);
-        var report = new StringBuilder($"{failures.Count} kind(s) of failure in {name} (inputs saved in {folder}):{Environment.NewLine}");
+        // The first kind goes on the first line: the test runner's summary shows only that line.
+        var (firstKey, (firstCase, _, _)) = failures.First();
+        var report = new StringBuilder($"{failures.Count} kind(s) of failure in {name}, first case {firstCase}: {firstKey} (inputs saved in {folder}):{Environment.NewLine}");
         foreach (var (key, (number, detail, input)) in failures)
         {
             File.WriteAllBytes(Path.Combine(folder, $"case-{number}.txt"), input);
