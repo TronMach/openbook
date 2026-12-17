@@ -164,8 +164,8 @@ public sealed class PasskeyTests(BrowserApp app)
                      Answer(type: "webauthn.create"), Answer(asked: WebAuthn.Challenge()), Answer(origin: "https://books.test.evil.example"), Answer(site: "evil.example"),
                      Answer(flags: 0x01), Answer(signer: other), new PasskeyAnswer("id", "!", "!", "!"), new PasskeyAnswer(null, null, null, null),
                  })
-            Assert.Equal("passkey.refused", Assert.Throws<DomainException>(() => Check(bad)).Code);
-        Assert.Throws<DomainException>(() => WebAuthn.Verify(Answer(), key.ExportSubjectPublicKeyInfo(), WebAuthn.Rs256, challenge, "https://books.test", "books.test"));
+            Assert.Equal("passkey.refused", Assert.Throws<PasskeyRefusedException>(() => Check(bad)).Code);
+        Assert.Throws<PasskeyRefusedException>(() => WebAuthn.Verify(Answer(), key.ExportSubjectPublicKeyInfo(), WebAuthn.Rs256, challenge, "https://books.test", "books.test"));
     }
 
     private async Task SignInAsync(IPage p)
