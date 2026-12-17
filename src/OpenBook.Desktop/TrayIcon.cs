@@ -1,12 +1,12 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
 
 namespace OpenBook.Desktop;
 
 /// <summary>
-/// OpenBook's icon in the system tray: open it in the browser (also a double-click), back it up now, reset a forgotten
-/// password (<see cref="ResetPasswordForm"/>), or quit it. Quitting
+/// OpenBook's icon in the system tray: open it in the browser (also a double-click), open another of its companies, back it
+/// up now, reset a forgotten password (<see cref="ResetPasswordForm"/>), or quit it. Quitting
 /// asks the server to back up first, offers to quit anyway if that fails, then stops it. The icon goes away by itself when
 /// the server stops some other way (Settings > System > Quit), since the server removes its running file.
 /// </summary>
@@ -22,6 +22,7 @@ internal sealed class TrayIcon : ApplicationContext
     private readonly ToolStripMenuItem _backup;
     private readonly ToolStripMenuItem _update;
     private readonly ToolStripMenuItem _reset;
+    private readonly ToolStripMenuItem _companies;
     private readonly ToolStripMenuItem _quit;
     private readonly System.Windows.Forms.Timer _updates;
     private string? _announced;
@@ -41,8 +42,12 @@ internal sealed class TrayIcon : ApplicationContext
         _quit = new ToolStripMenuItem("Quit OpenBook", null, async (_, _) => await QuitAsync());
         _update = new ToolStripMenuItem("Install update", null, async (_, _) => await InstallAsync()) { Visible = false };
         _reset = new ToolStripMenuItem("Reset password…", null, async (_, _) => await ResetPasswordAsync());
+        // Filled each time it opens, from the server's list (several companies, L19).
+        _companies = new ToolStripMenuItem("Companies");
+        _companies.DropDownItems.Add(new ToolStripMenuItem("…") { Enabled = false });
+        _companies.DropDownOpening += async (_, _) => await ListCompaniesAsync();
         var menu = new ContextMenuStrip();
-        menu.Items.AddRange([_open, _backup, _update, _reset, new ToolStripSeparator(), _quit]);
+        menu.Items.AddRange([_open, _companies, _backup, _update, _reset, new ToolStripSeparator(), _quit]);
         menu.Opening += async (_, _) => await ShowUpdateAsync(announce: false);
 
         _icon = new NotifyIcon
@@ -123,15 +128,79 @@ internal sealed class TrayIcon : ApplicationContext
         }
     }
 
-    private void Open()
+    private void Open(string path = "")
     {
+        var url = _url.TrimEnd('/') + path;
         try
         {
-            Process.Start(new ProcessStartInfo(_url) { UseShellExecute = true })?.Dispose();
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            MessageBox.Show($"Open {_url} in your browser.", "OpenBook", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show($"Open {url} in your browser.", "OpenBook", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+    }
+
+    // The companies the server keeps: the open one ticked, the others to open, and the page that manages them.
+    private async Task ListCompaniesAsync()
+    {
+        var answer = _busy ? null : await SendAsync("companies", TimeSpan.FromSeconds(5));
+        foreach (ToolStripItem old in _companies.DropDownItems)
+            old.Dispose();
+        _companies.DropDownItems.Clear();
+        var parts = answer?.Split('\t') ?? [];
+        if (parts is not ["companies", ..])
+        {
+            _companies.DropDownItems.Add(new ToolStripMenuItem(answer is null ? "OpenBook isn't answering" : "Not available") { Enabled = false });
+            return;
+        }
+
+        for (var i = 1; i + 1 < parts.Length; i += 2)
+        {
+            var open = parts[i].StartsWith('*');
+            var id = parts[i].TrimStart('*');
+            var name = parts[i + 1];
+            var item = new ToolStripMenuItem(name) { Checked = open, Enabled = !open };
+            item.Click += async (_, _) => await OpenCompanyAsync(id, name);
+            _companies.DropDownItems.Add(item);
+        }
+
+        _companies.DropDownItems.Add(new ToolStripSeparator());
+        _companies.DropDownItems.Add(new ToolStripMenuItem("New or archived companies…", null, (_, _) => Open("/settings/companies")));
+    }
+
+    private async Task OpenCompanyAsync(string id, string name)
+    {
+        var question = $"Open {name}?" + Environment.NewLine + Environment.NewLine
+            + "OpenBook backs up the company that's open, closes it, and opens " + name + " in your browser.";
+        if (MessageBox.Show(question, "OpenBook", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
+            return;
+        if (!Busy(true, $"OpenBook: opening {name}…"))
+            return;
+        try
+        {
+            var answer = await SendAsync($"open\n{id}\n", BackupLimit);
+            if (answer?.StartsWith("failed ", StringComparison.Ordinal) == true)
+            {
+                if (MessageBox.Show($"The backup didn't work: {answer[7..]}{Environment.NewLine}{Environment.NewLine}Open {name} anyway?",
+                        "OpenBook", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    return;
+                answer = await SendAsync($"open\n{id}\nanyway", BackupLimit);
+            }
+
+            var (title, text, icon) = answer switch
+            {
+                "opening" => ($"Opening {name}", "Your browser opens it in a moment.", ToolTipIcon.Info),
+                "same" => ($"{name} is open", "It's the company that's open now.", ToolTipIcon.Info),
+                "busy" => ("Already opening a company", "Wait a moment and try again.", ToolTipIcon.Info),
+                "unknown" => ("Not found", $"{name} isn't in OpenBook's list any more.", ToolTipIcon.Warning),
+                _ => Explain(answer),
+            };
+            _icon.ShowBalloonTip(5000, title, text, icon);
+        }
+        finally
+        {
+            Busy(false);
         }
     }
 
@@ -273,7 +342,7 @@ internal sealed class TrayIcon : ApplicationContext
         if (busy && _busy)
             return false;
         _busy = busy;
-        _backup.Enabled = _quit.Enabled = _update.Enabled = _reset.Enabled = !busy;
+        _backup.Enabled = _quit.Enabled = _update.Enabled = _reset.Enabled = _companies.Enabled = !busy;
         _icon.Text = status ?? "OpenBook";
         return true;
     }
@@ -297,6 +366,7 @@ internal sealed class TrayIcon : ApplicationContext
             _open.Dispose();
             _backup.Dispose();
             _reset.Dispose();
+            _companies.Dispose();
             _quit.Dispose();
         }
 

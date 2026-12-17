@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -316,7 +316,7 @@ public sealed partial class WindowsServerTests : IAsyncLifetime
     {
         var app = Server();
         await SetUpAsync(app, "Office Co");
-        await new WindowsServerHost.Startup(app.Services, NullLogger<WindowsServerHost.Startup>.Instance).StartingAsync(default);
+        await WindowsServerHost.PrepareDatabaseAsync(app.Services);
         Assert.NotNull(await InScope(app, sp => sp.GetRequiredService<ICompanyStore>().GetCompanyAsync(default)));
     }
 

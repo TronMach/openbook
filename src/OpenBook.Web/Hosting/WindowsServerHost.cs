@@ -1,14 +1,12 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.Configuration.Json;
-using Microsoft.Extensions.Hosting.WindowsServices;
 using OpenBook.Application;
 using OpenBook.Application.Companies;
-using OpenBook.Domain.Common;
 using OpenBook.Infrastructure;
 using OpenBook.Web.Security;
 
@@ -90,7 +88,7 @@ public static partial class WindowsServerHost
     }
 
     /// <summary>
-    /// The folder's lock, held (and given to <see cref="OnStarted"/>) while this copy runs; the system lets go of it whatever way
+    /// The folder's lock, held while this copy runs (whichever of its companies is open); the system lets go of it whatever way
     /// the process ends. Null, with why, when another copy already runs on the folder or it can't be written to.
     /// </summary>
     public static FileStream? TakeLock(Installation installation, out string? problem)
@@ -151,12 +149,15 @@ public static partial class WindowsServerHost
         }
     }
 
-    /// <summary>Once started: writes the setup code (while there's no company) and then the address, which tells the installer it's up.</summary>
-    public static void OnStarted(WebApplication app, Installation installation, FileStream folderLock)
+    /// <summary>
+    /// Once started: writes the setup code (while there's no company) and then the address, which tells the installer it's up.
+    /// The address stays while another company opens (<paramref name="companies"/>), since it doesn't change.
+    /// </summary>
+    public static void OnStarted(WebApplication app, Installation installation, CompanySwitch companies)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(installation);
-        ArgumentNullException.ThrowIfNull(folderLock);
+        ArgumentNullException.ThrowIfNull(companies);
         app.Lifetime.ApplicationStarted.Register(() =>
         {
             var code = app.Services.GetRequiredService<SetupCode>();
@@ -169,8 +170,11 @@ public static partial class WindowsServerHost
                 File.WriteAllText(installation.SetupCodeFile!, code.Display);
             File.WriteAllText(installation.RunningFile!, JsonSerializer.Serialize(new Running(Address(app.Services, app.Configuration)), Json));
         });
-        app.Lifetime.ApplicationStopping.Register(() => TryDelete(installation.RunningFile!));
-        app.Lifetime.ApplicationStopped.Register(folderLock.Dispose);
+        app.Lifetime.ApplicationStopping.Register(() =>
+        {
+            if (!companies.Switching)
+                TryDelete(installation.RunningFile!);
+        });
     }
 
     /// <summary>The address people type on other computers: the one in the settings, else this computer's name with the port it listens on.</summary>
@@ -262,54 +266,14 @@ public static partial class WindowsServerHost
     }
 
     /// <summary>Migrates the database and takes the company's time zone, before anything is served.</summary>
-    public static async Task PrepareDatabaseAsync(IServiceProvider services, CancellationToken ct = default)
+    /// <returns>The company, or null before it's set up.</returns>
+    public static async Task<Domain.Companies.Company?> PrepareDatabaseAsync(IServiceProvider services, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(services);
         await services.MigrateOpenBookDatabaseAsync(ct);
         await using var scope = services.CreateAsyncScope();
-        CompanyTime.Use(await scope.ServiceProvider.GetRequiredService<ICompanyStore>().GetCompanyAsync(ct));
-    }
-
-    /// <summary>
-    /// Before the rest of a Windows service starts: brings the database up to date. Not before the host runs, as elsewhere,
-    /// because Windows gives up on a service that hasn't reported in 30 seconds and a large company's upgrade can take longer;
-    /// by now it has reported (<see cref="WindowsServiceLifetime"/> does before any hosted service starts).
-    /// </summary>
-    internal sealed partial class Startup(IServiceProvider services, ILogger<Startup> logger) : IHostedLifecycleService
-    {
-        public async Task StartingAsync(CancellationToken cancellationToken)
-        {
-            try
-            {
-                await PrepareDatabaseAsync(services, cancellationToken);
-            }
-            catch (DomainException ex)
-            {
-                // The reason is the whole message (a damaged or newer company file, no room for the copy before an update).
-                LogRefused(ex.Message);
-                throw;
-            }
-            catch (Exception ex)
-            {
-                LogFailed(ex);
-                throw;
-            }
-        }
-
-        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-        [LoggerMessage(Level = LogLevel.Critical, Message = "OpenBook couldn't open or update the company file, so it stopped.")]
-        private partial void LogFailed(Exception error);
-
-        [LoggerMessage(Level = LogLevel.Critical, Message = "OpenBook stopped: {Reason}")]
-        private partial void LogRefused(string reason);
+        var company = await scope.ServiceProvider.GetRequiredService<ICompanyStore>().GetCompanyAsync(ct);
+        CompanyTime.Use(company);
+        return company;
     }
 }

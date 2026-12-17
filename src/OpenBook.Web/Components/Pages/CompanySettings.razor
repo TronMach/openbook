@@ -1,10 +1,11 @@
-@page "/settings/company"
+﻿@page "/settings/company"
 @using System.ComponentModel.DataAnnotations
 @using OpenBook.Domain.Companies
 @using OpenBook.Web.Localization
 @inject OpenBook.Web.Hosting.Installation Install
 @inject CompanySettingsService SettingsService
 @inject OpenBook.Application.IRecordVersions Versions
+@inject OpenBook.Web.Hosting.CompanySwitch Companies
 
 <PageTitle>@L["Company details"] · OpenBook</PageTitle>
 
@@ -263,6 +264,8 @@
                 Input.Name, Input.BusinessType, Input.LegalName, Input.Email, Input.Phone, Input.Address,
                 Input.FiscalYearStartMonth, Input.UseAccountNumbers, Input.DefaultReportBasis, Input.Edition, Input.TimeZoneId ?? string.Empty, Input.DefaultViewMode, Input.AllowSellingShort, Input.Region, TaxId: Input.TaxId ?? string.Empty, UsesSettlements: Input.UsesSettlements, PaysOwnerOperators: Input.PaysOwnerOperators, ReservesStockForOrders: Input.ReservesStockForOrders));
             _saved = true;
+            // Settings > Companies and the tray icon list it by this name, also while it's closed.
+            Companies.Companies?.Renamed(saved.Name);
             // Choosing the trucking or wholesale edition turns these on: show what was saved, so saving again keeps it.
             (Input.UsesSettlements, Input.ReservesStockForOrders) = (saved.UsesSettlements, saved.ReservesStockForOrders);
             _version = await Versions.GetOnlyAsync<OpenBook.Domain.Companies.Company>();
