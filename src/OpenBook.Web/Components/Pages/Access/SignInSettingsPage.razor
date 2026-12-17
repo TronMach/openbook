@@ -121,7 +121,9 @@
         </p>
         @if (_outsidePort)
         {
-            <p class="hint">@L["Through the address for your own people from the internet, an approved device is always needed, whatever you choose here."]</p>
+            <p class="hint">@(_settings?.OutsideTwoFactor == true
+                ? L["Through the address for your own people from the internet, an approved device or a two-factor code is needed, whatever you choose here."]
+                : L["Through the address for your own people from the internet, an approved device is always needed, whatever you choose here."])</p>
         }
         @if (_trust == ForwardedTrust.Anyone)
         {
@@ -145,6 +147,17 @@
                 <textarea id="networks" name="TrustedNetworks" rows="3" placeholder="192.168.1.0/24" autocomplete="off">@_settings?.TrustedNetworks</textarea>
                 <span class="hint">@L["The office's own networks, one to a line, such as 192.168.1.0/24 or a single address. Not this computer's 127.0.0.1, and never a whole internet provider's."]</span>
             </div>
+            @if (_outsidePort)
+            {
+                <div class="field">
+                    <label class="check"><input type="checkbox" name="OutsideTwoFactor" value="true" checked="@(_settings?.OutsideTwoFactor == true)" aria-describedby="outside-two-factor-hint" /> <span>@L["From the internet, also accept a password with a two-factor code"]</span></label>
+                    <span class="hint" id="outside-two-factor-hint">@L["For people whose computer can't make a passkey. They need two-factor sign-in turned on, and passkeys they add from there still wait for an admin. Only with Any device chosen."]</span>
+                </div>
+            }
+            else if (_settings?.OutsideTwoFactor == true)
+            {
+                <input type="hidden" name="OutsideTwoFactor" value="true" />
+            }
             <div class="actions"><button type="submit">@L["Save"]</button></div>
         </form>
 
@@ -265,7 +278,7 @@
             var rule = Enum.TryParse<DeviceRule>(form["DeviceRule"], out var r) && Enum.IsDefined(r) ? r
                 : throw new DomainException("device.rule_invalid", "Choose who may sign in.");
             var session = HttpContext.User.GetSessionId() ?? throw new DomainException("device.no_session", "Sign in again first.");
-            await Devices.SetRuleAsync(rule, form["TrustedNetworks"], session, HttpContext.Connection.RemoteIpAddress);
+            await Devices.SetRuleAsync(rule, form["TrustedNetworks"], form["OutsideTwoFactor"] == "true", session, HttpContext.Connection.RemoteIpAddress);
             Navigation.NavigateTo("/settings/sign-in?saved=true#devices");
         }
         catch (DomainException ex)

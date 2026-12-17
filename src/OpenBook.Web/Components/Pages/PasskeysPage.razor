@@ -2,6 +2,7 @@
 @using OpenBook.Domain.Companies
 @inject PasskeyService Passkeys
 @inject PasskeyChallenges Challenges
+@inject TwoFactorService TwoFactor
 
 <PageTitle>@L["Passkeys"] · OpenBook</PageTitle>
 
@@ -16,6 +17,10 @@
     {
         <div class="alert error" role="alert">
             <p>@L["From where you are, OpenBook only lets in devices an admin has approved. Add a passkey on this device below: once an admin approves it, you can go on. If you have an approved passkey on this device, sign out and sign in with it."]</p>
+            @if (_twoFactorOutside)
+            {
+                <p>@L["From the internet a two-factor code also works: sign out and sign in again with your password and the code from your authenticator app. Two-factor sign-in can only be turned on from inside the office or an approved device."]</p>
+            }
             <form method="post" action="/logout" class="inline">
                 <AntiforgeryToken />
                 <button type="submit" class="secondary">@L["Sign out"]</button>
@@ -108,6 +113,7 @@
     private string _userHandle = "";
     private string _userName = "";
     private bool _deviceNeeded;
+    private bool _twoFactorOutside;
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -119,6 +125,7 @@
     {
         var user = HttpContext.User.GetUserId();
         _deviceNeeded = HttpContext.User.NeedsApprovedDevice();
+        _twoFactorOutside = _deviceNeeded && HttpContext.CameFromOutside() && (await TwoFactor.SettingsAsync()).OutsideTwoFactor;
         _passkeys = (await Passkeys.ListAsync(user)).OrderBy(p => p.CreatedAt).ToList();
         (_challenge, _token) = Challenges.Make(user);
         _site = PasskeyEndpoints.Here(HttpContext.Request).Site;
