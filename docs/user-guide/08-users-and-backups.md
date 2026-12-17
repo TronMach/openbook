@@ -232,6 +232,8 @@ Whoever installs or looks after OpenBook will find the details in `docs/admin/de
 
 Your books are the same either way. Some things only make sense when others can reach OpenBook (invitations to people on other computers, customer portal links, sending from the capture app on a phone, Stripe telling OpenBook about payments); on Desktop those pages say so, and everything still works on the computer itself.
 
+Both can keep more than one company and switch between them: see [Several companies](35-companies.md).
+
 ### Moving to a server
 
 When more people need the books, the company moves from OpenBook Desktop to OpenBook Server in one step.

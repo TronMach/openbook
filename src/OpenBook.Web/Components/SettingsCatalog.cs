@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Microsoft.Extensions.Localization;
 using OpenBook.Application;
 using OpenBook.Application.Banking;
@@ -258,6 +258,12 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
                     L["Copies of your company file: download one now, schedule them, or restore one."],
                     Status("/backup", BackupStatus, attentionWhen: s => s.StartsWith(L["No automatic"].Value, StringComparison.Ordinal) || s.StartsWith(L["Failing"].Value, StringComparison.Ordinal)),
                     Keywords: "backup restore copy schedule export"),
+                .. (Switch() is { Companies: { } companies }
+                    ? [new SettingsEntry("/settings/companies", L["Companies"], L["Open another company, start a new one, or archive one you no longer use."],
+                        Status("/settings/companies", () => Task.FromResult<string?>(L["{0} open · {1}", companies.Open.DisplayName,
+                            Count(companies.Shown.Count, L["no companies"], L["1 company"], L["{0} companies"])].Value)),
+                        Keywords: "company companies switch open new second another file multiple")]
+                    : Array.Empty<SettingsEntry>()),
                 new("/import/migrate", L["Move in from another program"], L["QuickBooks Desktop or Online, GnuCash, Xero, Wave or FreshBooks."], Keywords: "import quickbooks migrate"),
                 new("/journal/import", L["Import transactions"], L["Journal entries or opening balances from a spreadsheet (CSV)."], Keywords: "csv import"),
                 new("/import/open-documents", L["Import unpaid invoices and bills"], L["What's owed when starting fresh, from a CSV."], Keywords: "csv import open invoices bills opening"),
@@ -319,6 +325,9 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
         [.. (await BuildAsync(user)).SelectMany(s => s.Entries).Where(e => e.Areas.Contains(area)).DistinctBy(e => e.Href)];
 
     private T Get<T>() where T : notnull => services.GetRequiredService<T>();
+
+    // Several companies (L19): Desktop and Server for Windows only.
+    private OpenBook.Web.Hosting.CompanySwitch? Switch() => services.GetService<OpenBook.Web.Hosting.CompanySwitch>();
 
     /// <summary>The status line, worked out only for settings the person can open (so it never shows more than they may see).</summary>
     private Func<Task<SettingsStatus?>> Status(string href, Func<Task<string?>> status, Func<string, bool>? attentionWhen = null) => async () =>

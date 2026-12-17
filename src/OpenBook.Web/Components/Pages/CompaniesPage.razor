@@ -1,0 +1,208 @@
+﻿@page "/settings/companies"
+@using OpenBook.Application.Companies
+@using OpenBook.Web.Endpoints
+@using OpenBook.Web.Hosting
+@inject CompanySwitch Switch
+@inject ICompanyStore Store
+@inject AuthService Auth
+@inject Installation Install
+
+<PageTitle>@L["Companies"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <h1>@L["Companies"]</h1>
+
+    @if (Switch.Companies is not { } list)
+    {
+        <div class="card">
+            <p class="muted">@L["This OpenBook server keeps one company. For another company, run another OpenBook server with its own database. OpenBook Desktop and OpenBook Server for Windows keep several companies and switch between them here."]</p>
+        </div>
+    }
+    else
+    {
+        var open = list.Open;
+        var others = list.Shown.Where(c => c.Id != open.Id).ToList();
+        var archived = list.All.Where(c => c.Archived).ToList();
+
+        <p class="muted">@L["One company is open at a time. Opening another backs up this one first, closes it, and opens the other at the same address. Each company has its own users, settings and backups."]</p>
+
+        @if (Switch.Problem is { } problem)
+        {
+            <div class="alert error" role="alert">@problem</div>
+        }
+        @if (Error is not null)
+        {
+            <div class="alert error" role="alert">@Message(Error)</div>
+        }
+        @if (Archived)
+        {
+            <div class="alert notice" role="status">@L["The company is archived. Its file and backups stay where they were; show it again under Archived companies."]</div>
+        }
+
+        @if (BackupFailed is not null && list.Find(Id ?? "") is { Archived: false } retry && retry.Id != open.Id)
+        {
+            <div class="card">
+                <h2>@L["The backup didn't work"]</h2>
+                <div class="alert error" role="alert">@L["{0} wasn't opened, because the backup of {1} before closing it didn't work: {2}", retry.DisplayName, open.DisplayName, BackupFailed]</div>
+                <p class="muted">@L["You can fix the backup first (Settings > Backups), or open {0} anyway, without a fresh backup of this company.", retry.DisplayName]</p>
+                <PostForm Action="/settings/companies/open">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="id" value="@retry.Id" />
+                    <input type="hidden" name="anyway" value="true" />
+                    <div class="field">
+                        <label for="anyway-password">@L["Your password"]</label>
+                        <input id="anyway-password" name="password" type="password" autocomplete="current-password" required />
+                    </div>
+                    <div class="actions"><button type="submit" class="danger">@L["Open {0} without a backup", retry.DisplayName]</button></div>
+                </PostForm>
+            </div>
+        }
+
+        <div class="card">
+            <h2>@L["Your companies"]</h2>
+            <table>
+                <thead><tr><th>@L["Company"]</th><th>@L["Kept in"]</th><th>@L["Last opened"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+                <tbody>
+                    @foreach (var company in list.Shown)
+                    {
+                        <tr>
+                            <td>@company.DisplayName @if (company.Id == open.Id) { <span class="badge">@L["Open now"]</span> }</td>
+                            <td class="muted">@list.FolderOf(company)</td>
+                            <td>@(company.LastOpened is { } at ? at.InCompanyTime().ToString("g") : "")</td>
+                            <td>
+                                @if (company.Id != open.Id)
+                                {
+                                    <PostForm Action="/settings/companies/archive" class="inline">
+                                        <AntiforgeryToken />
+                                        <input type="hidden" name="id" value="@company.Id" />
+                                        <input type="hidden" name="archived" value="true" />
+                                        <button type="submit" class="link" data-confirm="@L["Archive {0}? It's hidden from this list, and nothing is deleted.", company.DisplayName]">@L["Archive"]</button>
+                                    </PostForm>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (others.Count > 0)
+        {
+            <div class="card">
+                <h2>@L["Open another company"]</h2>
+                @if (_signedIn.Count > 0)
+                {
+                    <div class="alert notice" role="status">@L["Also signed in now: {0}. Opening another company closes this one for them too, and they sign in there if it has their user names.", string.Join(", ", _signedIn)]</div>
+                }
+                <PostForm Action="/settings/companies/open">
+                    <AntiforgeryToken />
+                    <div class="field">
+                        <label for="open-id">@L["Company"]</label>
+                        <select id="open-id" name="id" required>
+                            @foreach (var company in others)
+                            {
+                                <option value="@company.Id" selected="@(company.Id == Id)">@company.DisplayName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="open-password">@L["Your password"]</label>
+                        <input id="open-password" name="password" type="password" autocomplete="current-password" required />
+                        <span class="hint">@L["You're signed in there too when that company has a user with your user name and this password."]</span>
+                    </div>
+                    <div class="actions"><button type="submit">@L["Back up and open"]</button></div>
+                </PostForm>
+            </div>
+        }
+
+        <div class="card">
+            <h2>@L["Start a new company"]</h2>
+            <p class="muted">@L["A new company gets its own folder, with its own Backups folder, under {0}. It opens empty, ready to set up, or from a backup of another company file.", Path.Combine(Install.DataFolder ?? "", CompanyList.Subfolder)]</p>
+            <PostForm Action="/settings/companies/new" enctype="multipart/form-data">
+                <AntiforgeryToken />
+                <div class="field">
+                    <label for="new-name">@L["Company name"]</label>
+                    <input id="new-name" name="name" maxlength="@CompanyList.MaxName" required />
+                </div>
+                <div class="field">
+                    <label for="new-file">@L["Start from a backup (optional)"]</label>
+                    <input id="new-file" name="file" type="file" accept=".db,.sqlite,.sqlite3" />
+                    <span class="hint">@L["Up to {0} MB. Its users come with it: sign in with one of them.", AccountEndpoints.MaxBackupUploadBytes / 1024 / 1024]</span>
+                </div>
+                <div class="field">
+                    <label for="new-password">@L["Your password"]</label>
+                    <input id="new-password" name="password" type="password" autocomplete="current-password" required />
+                </div>
+                <div class="actions"><button type="submit">@L["Back up this company and start the new one"]</button></div>
+            </PostForm>
+        </div>
+
+        @if (archived.Count > 0)
+        {
+            <div class="card">
+                <h2>@L["Archived companies"]</h2>
+                <p class="muted">@L["Hidden from the list above. Their files and backups are where they were."]</p>
+                <table>
+                    <thead><tr><th>@L["Company"]</th><th>@L["Kept in"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var company in archived)
+                        {
+                            <tr>
+                                <td>@company.DisplayName</td>
+                                <td class="muted">@list.FolderOf(company)</td>
+                                <td>
+                                    <PostForm Action="/settings/companies/archive" class="inline">
+                                        <AntiforgeryToken />
+                                        <input type="hidden" name="id" value="@company.Id" />
+                                        <input type="hidden" name="archived" value="false" />
+                                        <button type="submit" class="link">@L["Show again"]</button>
+                                    </PostForm>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private IReadOnlyList<string> _signedIn = [];
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? BackupFailed { get; set; }
+
+    [SupplyParameterFromQuery]
+    private bool Archived { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // The name as the company's settings give it now (the API can change it too).
+        if (Switch.Companies is { } list && await Store.GetCompanyAsync(HttpContext.RequestAborted) is { } company)
+            list.Renamed(company.Name);
+        if (Switch.Available && Install.IsWindowsServer)
+            _signedIn = await CompanyEndpoints.OthersSignedInAsync(Store, Auth, HttpContext.User.GetUserId(), DateTimeOffset.UtcNow, HttpContext.RequestAborted);
+    }
+
+    private string Message(string code) => code switch
+    {
+        "company.not_found" => L["That company isn't in the list any more."],
+        "company.name_required" => L["Give the new company a name."],
+        "company.name_too_long" => L["That name is too long."],
+        "company.folder_failed" => L["The new company's folder couldn't be made. The log on the System page says why."],
+        "company.archive_open" => L["The company that's open can't be archived. Open another company first."],
+        "company.switching" => L["Another company is already being opened. Wait a moment and reload this page."],
+        "auth.wrong_password" => L["That password is incorrect. Repeated failures lock the account for a few minutes."],
+        _ => L["That didn't work."],
+    };
+}

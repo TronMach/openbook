@@ -10,6 +10,7 @@ Developer notes moved out of `CLAUDE.md` (index there). Read this file before ch
 - `AppCulture`, "1,234.56" regions only, `@L["…"]` and `tools/extract-strings.py`, never split sentences: "Languages and regions (L9, slice 3)".
 - `capture.html`/`capture.js` drafts in IndexedDB, request limits, `CaptureDevice`/`CaptureDraft` (one transaction per draft), `CaptureService.SyncAsync`: "Offline capture (L9, slice 4)".
 - Rate limits (new anonymous token paths go in a list), idempotency keys (`SecretPaths`), job leases (every new job), healthcheck, `Money.MaxAmount` limits, forms bind a form for antiforgery, snapshots, `ApiErrorMiddleware`, `PageSmokeTests`, never `return;` inside open markup: "Hardening (2026-11-02)".
+- One process opens several companies in turn on Desktop and Server for Windows (L19): no static may keep what one company set, and a new static that can change goes in `CompanyStateTests` with why it's safe (`install-and-moving-in.md`, "Several companies").
 
 ## Multi-user and server (V1.8)
 

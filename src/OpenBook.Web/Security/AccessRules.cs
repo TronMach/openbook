@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -50,6 +50,8 @@ public static class AccessRules
         ("/view", UserRole.ViewOnly, UserRole.ViewOnly),
         // Accepting an invitation (the page checks its token), even while signed in as someone else.
         ("/invite", UserRole.ViewOnly, UserRole.ViewOnly),
+        // Coming into a company that was just opened (the endpoint checks the switch's token), signed in to the one before.
+        ("/companies", UserRole.ViewOnly, UserRole.ViewOnly),
 
         // Admins: people, data as a whole, outgoing connections.
         ("/settings/online-payments", UserRole.Admin, UserRole.Admin),
@@ -66,6 +68,8 @@ public static class AccessRules
         ("/api/settings/sign-in", UserRole.Admin, UserRole.Admin),
         ("/settings/plugins", UserRole.Admin, UserRole.Admin),
         ("/settings/system", UserRole.Admin, UserRole.Admin),
+        // Several companies (L19): opening another closes this one for everyone.
+        ("/settings/companies", UserRole.Admin, UserRole.Admin),
         ("/api/users", UserRole.Admin, UserRole.Admin),
         ("/settings/webhooks", UserRole.Admin, UserRole.Admin),
         ("/api/webhooks", UserRole.Admin, UserRole.Admin),

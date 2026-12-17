@@ -11,6 +11,7 @@ using OpenBook.Application.Companies;
 using OpenBook.Domain.Auditing;
 using OpenBook.Domain.Companies;
 using OpenBook.Infrastructure.Persistence;
+using OpenBook.Web.Endpoints;
 using OpenBook.Web.Hosting;
 using OpenBook.Web.Security;
 
@@ -412,6 +413,86 @@ public sealed partial class InstallationTests : IAsyncLifetime
         Assert.True(at >= 0, $"No step \"{text}\".");
         var item = page.LastIndexOf("<li", at, StringComparison.Ordinal);
         return page[item..at].StartsWith("<li class=\"done\"", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Settings_Companies_lists_the_install_s_companies_and_archives_a_closed_one()
+    {
+        await DesktopAsync();
+        var list = _app!.Services.GetRequiredService<CompanySwitch>().Companies!;
+        var other = list.Add("Other Co");
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SignInAsync(browser);
+
+        var page = await browser.GetStringAsync(CompanyEndpoints.Page);
+        Assert.Contains("Desk Co", page, StringComparison.Ordinal);
+        Assert.Contains("Open now", page, StringComparison.Ordinal);
+        Assert.Contains("Other Co", page, StringComparison.Ordinal);
+        Assert.Equal("Desk Co", list.Open.Name);
+        Assert.Contains(CompanyEndpoints.Page, await browser.GetStringAsync("/settings"), StringComparison.Ordinal);
+
+        // The open company can't be archived; another can, and shows again when asked.
+        var refused = await browser.PostAsync(CompanyEndpoints.Page + "/archive", Form(page, ("id", CompanyList.FirstId), ("archived", "true")));
+        Assert.Contains("error=company.archive_open", refused.Headers.Location!.OriginalString, StringComparison.Ordinal);
+        var archived = await browser.PostAsync(CompanyEndpoints.Page + "/archive", Form(page, ("id", other.Id), ("archived", "true")));
+        Assert.Equal(HttpStatusCode.Redirect, archived.StatusCode);
+        Assert.True(list.Find(other.Id)!.Archived);
+        Assert.Contains("Archived companies", await browser.GetStringAsync(CompanyEndpoints.Page + "?archived=true"), StringComparison.Ordinal);
+        await browser.PostAsync(CompanyEndpoints.Page + "/archive", Form(page, ("id", other.Id), ("archived", "false")));
+        Assert.False(list.Find(other.Id)!.Archived);
+    }
+
+    [Fact]
+    public async Task Opening_or_starting_a_company_takes_the_password_and_nothing_switches_without_it()
+    {
+        await DesktopAsync();
+        var companies = _app!.Services.GetRequiredService<CompanySwitch>();
+        var other = companies.Companies!.Add("Other Co");
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SignInAsync(browser);
+        var page = await browser.GetStringAsync(CompanyEndpoints.Page);
+
+        var open = await browser.PostAsync(CompanyEndpoints.Page + "/open", Form(page, ("id", other.Id), ("password", "wrong")));
+        Assert.Contains("error=auth.wrong_password", open.Headers.Location!.OriginalString, StringComparison.Ordinal);
+        var unknown = await browser.PostAsync(CompanyEndpoints.Page + "/open", Form(page, ("id", "nobody"), ("password", Password)));
+        Assert.Contains("error=company.not_found", unknown.Headers.Location!.OriginalString, StringComparison.Ordinal);
+
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent(WebUtility.HtmlDecode(Token().Match(page).Groups[1].Value)), "__RequestVerificationToken" },
+            { new StringContent("Third Co"), "name" },
+            { new StringContent("wrong"), "password" },
+        };
+        var started = await browser.PostAsync(CompanyEndpoints.Page + "/new", form);
+        Assert.Contains("error=auth.wrong_password", started.Headers.Location!.OriginalString, StringComparison.Ordinal);
+
+        Assert.False(companies.Switching);
+        Assert.Equal(2, companies.Companies.All.Count);
+        Assert.Equal(CompanyList.FirstId, companies.Companies.Open.Id);
+
+        // The page a switching browser waits on answers anyone, and only "opening" until its company is open.
+        var anonymous = _app.CreateClient();
+        var waiting = await anonymous.GetAsync(CompanyEndpoints.ArrivedPath + "?t=nonsense");
+        Assert.Equal(HttpStatusCode.Accepted, waiting.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_server_keeps_one_company()
+    {
+        _app = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseSetting("ConnectionStrings:OpenBook", $"Data Source={Path.Combine(_folder, "server.db")}");
+            b.UseSetting("OpenBook:DataProtectionKeys", Path.Combine(_folder, "keys"));
+            b.UseEnvironment("Development");
+        });
+        await InScope(sp => sp.GetRequiredService<CompanySetupService>().SetUpAsync(
+            new SetUpCompanyCommand("Server Co", BusinessType.SoleProprietorship, "USD", 1, "owner", Password)));
+        Assert.False(_app.Services.GetRequiredService<CompanySwitch>().Available);
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SignInAsync(browser);
+
+        Assert.Contains("keeps one company", await browser.GetStringAsync(CompanyEndpoints.Page), StringComparison.Ordinal);
+        Assert.DoesNotContain(CompanyEndpoints.Page, await browser.GetStringAsync("/settings"), StringComparison.Ordinal);
     }
 
     // Elsewhere a named pipe is a socket, and a client can reach one that's closing after the command before.

@@ -151,7 +151,7 @@ The database, backup and key folder settings are ignored: they're always in `C:\
 
 ## Commands
 
-From a command prompt opened with **Run as administrator**, in `C:\Program Files\OpenBook Server`. Those marked * need the service stopped first (`net stop OpenBook`, then `net start OpenBook`), and refuse otherwise.
+From a command prompt opened with **Run as administrator**, in `C:\Program Files\OpenBook Server`. Those marked * need the service stopped first (`net stop OpenBook`, then `net start OpenBook`), and refuse otherwise. With several companies (Settings > Companies, kept in `C:\ProgramData\OpenBook\Companies`), a command works on the company that was open last; add `--company "<name>"` for another one. The service always opens the company that was open last.
 
 - `OpenBook.Web.exe reset-password <username>`: a forgotten password (`--clear-two-factor`, `--restore-admin`, `--allow-any-device`).
 - `OpenBook.Web.exe verify-audit`: checks that the audit trail is as it was written.

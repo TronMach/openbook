@@ -188,6 +188,7 @@ public static class HelpTopics
         ("/settings/email-templates", "29-email"),
         ("/settings/email", "29-email"),
         ("/settings/texts", "29-email"),
+        ("/settings/companies", "35-companies"),
         ("/settings", "08-users-and-backups"),
         ("/account/region", "02-finding-your-way"),
         ("/account", "08-users-and-backups"),
