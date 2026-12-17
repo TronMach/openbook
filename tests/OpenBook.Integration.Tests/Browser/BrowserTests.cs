@@ -74,6 +74,33 @@ public sealed partial class BrowserTests(BrowserApp app)
     }
 
     [BrowserFact]
+    public async Task The_boxes_on_the_settings_page_jump_to_their_group_and_follow_the_search()
+    {
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync("/settings", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+
+        // The last group starts below the screen; its box brings it into view and stays on the page.
+        var last = p.Locator("section.settings-section").Last;
+        await Assertions.Expect(last).Not.ToBeInViewportAsync();
+        await p.Locator(".settings-jump a").Last.ClickAsync();
+        await Assertions.Expect(last).ToBeInViewportAsync(new LocatorAssertionsToBeInViewportOptions { Timeout = Slow });
+        Assert.Matches(new Regex("/settings#settings-[a-z]+$"), p.Url);
+
+        // A search that leaves groups empty hides their boxes too.
+        await p.Locator("#settings-filter").FillAsync("backup");
+        const string Matching = """
+            [...document.querySelectorAll('.settings-jump a')].every(a => a.hidden === document.getElementById(a.dataset.filterJump).hidden)
+            && [...document.querySelectorAll('.settings-jump a')].some(a => a.hidden)
+            && [...document.querySelectorAll('.settings-jump a')].some(a => !a.hidden)
+            """;
+        Assert.True(await p.EvaluateAsync<bool>(Matching));
+        await p.Locator("#settings-filter").FillAsync("");
+        Assert.Equal(0, await p.Locator(".settings-jump a[hidden]").CountAsync());
+        await page.AssertCleanAsync();
+    }
+
+    [BrowserFact]
     public async Task The_theme_chosen_is_kept_after_reloading()
     {
         await using var page = await app.SignedInAsync();

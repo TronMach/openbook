@@ -2825,6 +2825,9 @@
   <data name="Gross pay goes to" xml:space="preserve">
     <value>Gross pay goes to</value>
   </data>
+  <data name="Groups of settings" xml:space="preserve">
+    <value>Groups of settings</value>
+  </data>
   <data name="Guide chapters" xml:space="preserve">
     <value>Guide chapters</value>
   </data>

@@ -93,6 +93,28 @@ public sealed partial class PageSmokeTests(EmptyCompanyApp app) : IClassFixture<
             Assert.DoesNotContain(Back, await browser.GetStringAsync($"/settings/email?setupFrom={Uri.EscapeDataString(elsewhere)}"), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The boxes under the Settings page's search bar jump to its groups: one box for every group, in the same order,
+    /// each leading to a group that's on the page, between the search bar and the first group.
+    /// </summary>
+    [Fact]
+    public async Task The_settings_page_has_a_box_for_each_group()
+    {
+        var page = await app.Browser.GetStringAsync("/settings");
+        var groups = Regex.Matches(page, "<section id=\"(settings-[a-z]+)\" class=\"card settings-section\"").Select(m => m.Groups[1].Value).ToList();
+        var jumps = Regex.Matches(page, "<a href=\"/settings#(settings-[a-z]+)\" data-filter-jump=\"(settings-[a-z]+)\"").Select(m =>
+        {
+            Assert.Equal(m.Groups[1].Value, m.Groups[2].Value);
+            return m.Groups[1].Value;
+        }).ToList();
+        Assert.True(groups.Count >= 8, $"Only {groups.Count} groups on the Settings page.");
+        Assert.Equal(groups.Count, groups.Distinct().Count());
+        Assert.Equal(groups, jumps);
+        var search = page.IndexOf("id=\"settings-filter\"", StringComparison.Ordinal);
+        var boxes = page.IndexOf("class=\"settings-jump\"", StringComparison.Ordinal);
+        Assert.InRange(boxes, search + 1, page.IndexOf("id=\"settings-sections\"", StringComparison.Ordinal) - 1);
+    }
+
     [Fact]
     public async Task Every_page_opens_in_an_empty_company()
     {
