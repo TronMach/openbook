@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace OpenBook.Web.Hosting;
 
@@ -12,6 +13,7 @@ namespace OpenBook.Web.Hosting;
 /// <param name="LastOpened">When it was last opened, for the list.</param>
 public sealed record CompanyEntry(string Id, string? Name, string Folder, bool Archived = false, DateTimeOffset? LastOpened = null)
 {
+    [JsonIgnore]
     public string DisplayName => string.IsNullOrWhiteSpace(Name) ? (Id == CompanyList.FirstId ? "Your first company" : Id) : Name;
 }
 
@@ -191,6 +193,9 @@ public sealed class CompanyList
     // Written whole to a file beside it, then moved over it: a crash never leaves half a list.
     private void Save()
     {
+        // An install that never added a second company keeps no list: nothing for a one-company owner to copy or lose.
+        if (_companies.Count == 1 && !System.IO.File.Exists(File))
+            return;
         Directory.CreateDirectory(_folder);
         var temp = File + ".tmp";
         System.IO.File.WriteAllText(temp, JsonSerializer.Serialize(new Stored(_open, _companies), Json));
