@@ -246,7 +246,11 @@
         if (pending) {
             // g + ?: the guide's chapter for this page (the top bar's Help link knows which).
             const helpLink = pending === 'g' && e.key === '?' ? document.querySelector('a.help-topic') : null;
-            const url = helpLink ? helpLink.getAttribute('href') : (pending === 'g' ? go : create)[e.key.toLowerCase()];
+            // g + 1 to 9: that page on the person's top bar, counted after Home, whether it shows or sits in More.
+            const onBar = pending === 'g' && /^[1-9]$/.test(e.key) ? barPages()[Number(e.key) - 1] : null;
+            const url = helpLink ? helpLink.getAttribute('href')
+                : onBar ? onBar.getAttribute('href')
+                : (pending === 'g' ? go : create)[e.key.toLowerCase()];
             pending = null;
             if (url) { e.preventDefault(); location.href = url; }
             return;
@@ -263,6 +267,48 @@
             pendingTimer = setTimeout(() => { pending = null; }, 1500);
         }
     });
+
+    // The top bar in the bar style (<nav data-bar>, 2026-12-17) stays on one line: the last pages that don't fit move into
+    // More ▾, in their order, and come back when there's room again. Home, More, Settings and the pin button always show.
+    // Without script the bar wraps as before (on phones its row scrolls sideways).
+    const barPages = () => [...document.querySelectorAll('nav[data-bar] a.bar-entry')];
+    const fitBar = () => {
+        const nav = document.querySelector('nav[data-bar]');
+        const more = nav?.querySelector(':scope > [data-bar-more]');
+        const pages = more?.querySelector('[data-bar-more-pages]');
+        const summary = more?.querySelector('summary');
+        if (!nav || !pages || !summary) return;
+        // Measured closed, so its open list doesn't count as overflow.
+        const wasOpen = more.open;
+        more.open = false;
+        for (const link of [...pages.children]) nav.insertBefore(link, more);
+        more.hidden = true;
+        nav.classList.add('bar-fitted');
+        // Measured by where the items end, not scrollWidth: the top bar clips what sticks out past the screen (app.css),
+        // so the page never scrolls sideways in the moment between a resize and the next fit.
+        const overflows = () => {
+            const end = nav.getBoundingClientRect().right;
+            return [...nav.children].some(child => !child.hidden && child.getBoundingClientRect().right > end + 1);
+        };
+        if (overflows()) {
+            more.hidden = false;
+            const shown = [...nav.querySelectorAll(':scope > a.bar-entry')];
+            while (shown.length && overflows()) pages.prepend(shown.pop());
+        }
+        // More reads as the current place when the page open is one of its own.
+        const current = !!pages.querySelector('a.active');
+        summary.classList.toggle('active', current);
+        if (current) summary.setAttribute('aria-current', 'page'); else summary.removeAttribute('aria-current');
+        more.open = wasOpen && !more.hidden;
+    };
+    let fitPending = false;
+    const fitSoon = () => {
+        if (fitPending) return;
+        fitPending = true;
+        requestAnimationFrame(() => { fitPending = false; fitBar(); });
+    };
+    window.addEventListener('resize', fitBar);
+    document.fonts?.ready?.then(fitSoon);
 
     // Filter boxes (<input data-filter="#list">): hide the list's [data-filter-item]s that don't contain every word typed
     // (their text plus data-keywords), groups ([data-filter-group]) left empty, and show [data-filter-empty] when nothing
@@ -350,12 +396,14 @@
     new MutationObserver(reachSoon).observe(document.body, { childList: true, subtree: true });
 
     applyTheme();
+    fitBar();
     showChosen();
     reachScrolling();
     macKeys(document);
     if (window.Blazor && typeof window.Blazor.addEventListener === 'function') {
         window.Blazor.addEventListener('enhancedload', () => macKeys(document));
         window.Blazor.addEventListener('enhancedload', applyTheme);
+        window.Blazor.addEventListener('enhancedload', fitBar);
         window.Blazor.addEventListener('enhancedload', showChosen);
         window.Blazor.addEventListener('enhancedload', reachScrolling);
     }
