@@ -59,6 +59,13 @@ public sealed class SignInSettings
     /// <summary>The trusted networks of <see cref="DeviceRule.OutsideTrustedNetworks"/>, one to a line in standard form; null for none.</summary>
     public string? TrustedNetworks { get; private set; }
 
+    /// <summary>
+    /// At the door for the internet (<c>OpenBook:OutsidePort</c>), a password with a two-factor code counts as well as an
+    /// approved device (2026-12-17): for people on computers that can't make a passkey. Only with
+    /// <see cref="DeviceRule.AnyDevice"/>, so it never loosens a rule that asks for approved devices from outside.
+    /// </summary>
+    public bool OutsideTwoFactor { get; private set; }
+
     public static SignInSettings Create() => new() { Id = Guid.CreateVersion7() };
 
     /// <summary>Sets where an approved device is needed; the networks are kept (tidied) whichever rule is chosen.</summary>
@@ -71,6 +78,18 @@ public sealed class SignInSettings
         if (rule == DeviceRule.OutsideTrustedNetworks && networks is null)
             throw new DomainException("device.networks_required", "List the trusted networks, such as the office's 192.168.1.0/24.");
         (DeviceRule, TrustedNetworks) = (rule, networks);
+        if (rule != DeviceRule.AnyDevice)
+            OutsideTwoFactor = false;
+    }
+
+    /// <summary>Lets a two-factor code stand in for an approved device at the door for the internet (<see cref="OutsideTwoFactor"/>).</summary>
+    /// <exception cref="DomainException">Turned on while the rule asks for approved devices from outside anyway.</exception>
+    public void AllowOutsideTwoFactor(bool allow)
+    {
+        if (allow && DeviceRule != DeviceRule.AnyDevice)
+            throw new DomainException("device.outside_two_factor_rule",
+                "A two-factor code at the address for the internet works only with Any device chosen: the other choices ask for an approved device from outside.");
+        OutsideTwoFactor = allow;
     }
 
     /// <summary>The trusted networks, read from <see cref="TrustedNetworks"/>.</summary>

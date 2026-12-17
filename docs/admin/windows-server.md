@@ -125,7 +125,7 @@ What to know:
 
 - **The ordinary port is never connected.** Customers' address goes to the public port: their pages and payment webhooks, nothing else.
 - **Your own people's address goes to a door of its own**, the outside port (`OpenBook:OutsidePort` in `settings.json`, 8082 or the next free one, reachable only from this computer). It has the sign-in page, so anyone on the internet can find it, and it's stricter than the office's:
-  - An approved device is always needed, whatever the trusted devices rule says. Someone with only a password can add a passkey and wait, and nothing else. Approve a device only when you know whose it is.
+  - An approved device is always needed, whatever the trusted devices rule says. Someone with only a password can add a passkey and wait, and nothing else. Approve a device only when you know whose it is. Where a computer can't make a passkey, an administrator can let a password with a two-factor code in as well: **From the internet, also accept a password with a two-factor code** under **Trusted devices**.
   - Wrong passwords from the internet are counted apart, so nobody out there can lock your people out in the office.
   - An API key works only with an address list on it. First-time setup and the health probe aren't there.
 - **The first device is approved from the office**: sign in at the new address, add a passkey, then approve it at OpenBook's usual address under **Settings → Sign-in and two-factor → Trusted devices**.

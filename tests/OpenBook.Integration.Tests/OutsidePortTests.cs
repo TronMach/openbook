@@ -162,6 +162,106 @@ public sealed partial class OutsidePortTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Where_the_admin_allows_it_a_two_factor_code_stands_in_for_an_approved_device()
+    {
+        var secret = await OwnerWithTwoFactorAsync();
+        using var away = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        // Not allowed: the code is asked for, then only adding a passkey is open, as with a password alone.
+        Assert.EndsWith("/login/two-factor", Goes(await SignInAsync(away, Password, outside: true)), StringComparison.Ordinal);
+        Assert.EndsWith("/", Goes(await PostOutsideAsync(away, "/login/two-factor", "two-factor", ("Input.Code", Code(secret, 1)))), StringComparison.Ordinal);
+        Assert.Equal("/account/passkeys?device=required", Goes(await SendAsync(away, "/settings")));
+
+        // Allowed: the session that passed the code goes everywhere...
+        await InDb(async db =>
+        {
+            var settings = SignInSettings.Create();
+            settings.AllowOutsideTwoFactor(true);
+            db.SignInSettings.Add(settings);
+            await db.SaveChangesAsync();
+        });
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(away, "/settings")).StatusCode);
+        // (one signed in with the password alone is told the code would work)
+        Assert.Contains("a two-factor code also works", await (await GetAsync("/account/passkeys")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        // ...but a passkey it adds still waits for an admin.
+        await using (var scope = _app.Services.CreateAsyncScope())
+        {
+            var session = await scope.ServiceProvider.GetRequiredService<OpenBookDbContext>().UserSessions.SingleAsync(s => s.EndedAt == null && s.WithTwoFactor);
+            var devices = scope.ServiceProvider.GetRequiredService<TrustedDeviceService>();
+            Assert.False(await devices.NeedsDeviceAsync(session.Id, IPAddress.Parse("198.51.100.7"), fromOutside: true));
+            Assert.False(await devices.ApprovesOwnPasskeysAsync(session.Id, IPAddress.Parse("198.51.100.7"), fromOutside: true));
+        }
+
+        // A password alone still isn't enough, and nor is the code once two-factor sign-in is turned off.
+        await InDb(async db =>
+        {
+            var owner = await db.Users.SingleAsync();
+            var plain = UserSession.Start(owner.Id, owner.SecurityStamp, "Edge on Windows", "198.51.100.7", DateTimeOffset.UtcNow);
+            db.UserSessions.Add(plain);
+            await db.SaveChangesAsync();
+            await using var scope = _app.Services.CreateAsyncScope();
+            var devices = scope.ServiceProvider.GetRequiredService<TrustedDeviceService>();
+            Assert.True(await devices.NeedsDeviceAsync(plain.Id, IPAddress.Parse("198.51.100.7"), fromOutside: true));
+            var coded = await db.UserSessions.SingleAsync(s => s.EndedAt == null && s.WithTwoFactor);
+            owner.DisableTwoFactor();
+            await db.SaveChangesAsync();
+            Assert.True(await devices.NeedsDeviceAsync(coded.Id, IPAddress.Parse("198.51.100.7"), fromOutside: true));
+        });
+    }
+
+    [Fact]
+    public async Task A_two_factor_code_never_loosens_a_rule_that_asks_for_approved_devices_from_outside()
+    {
+        var settings = SignInSettings.Create();
+        settings.AllowOutsideTwoFactor(true);
+        Assert.True(settings.OutsideTwoFactor);
+        settings.RequireDevices(DeviceRule.Everywhere, null);
+        Assert.False(settings.OutsideTwoFactor);
+        Assert.Equal("device.outside_two_factor_rule", Assert.Throws<OpenBook.Domain.Common.DomainException>(() => settings.AllowOutsideTwoFactor(true)).Code);
+
+        // A session that passed the code from outside, under a rule that asks for approved devices: still held back.
+        await InDb(async db =>
+        {
+            var owner = await db.Users.SingleAsync();
+            var coded = UserSession.Start(owner.Id, owner.SecurityStamp, "Edge on Windows", "198.51.100.7", DateTimeOffset.UtcNow, withTwoFactor: true);
+            db.UserSessions.Add(coded);
+            db.SignInSettings.Add(settings);
+            await db.SaveChangesAsync();
+            await using var scope = _app.Services.CreateAsyncScope();
+            Assert.True(await scope.ServiceProvider.GetRequiredService<TrustedDeviceService>().NeedsDeviceAsync(coded.Id, IPAddress.Parse("198.51.100.7"), fromOutside: true));
+        });
+    }
+
+    private async Task<string> OwnerWithTwoFactorAsync()
+    {
+        await using var scope = _app.Services.CreateAsyncScope();
+        var owner = await scope.ServiceProvider.GetRequiredService<OpenBookDbContext>().Users.SingleAsync();
+        var twoFactor = scope.ServiceProvider.GetRequiredService<TwoFactorService>();
+        var setup = await twoFactor.NewSetupAsync(owner.Id);
+        await twoFactor.EnableAsync(owner.Id, setup.Secret, Code(setup.Secret, 0));
+        return setup.Secret;
+    }
+
+    // A code for a step from now: each step's code is taken only once.
+    private static string Code(string secret, int ahead) => Totp.Code(Base32.Decode(secret)!, Totp.Step(DateTimeOffset.UtcNow) + ahead);
+
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient browser, string path)
+    {
+        using var request = From(HttpMethod.Get, path);
+        return await browser.SendAsync(request);
+    }
+
+    private static async Task<HttpResponseMessage> PostOutsideAsync(HttpClient browser, string path, string handler, params (string Name, string Value)[] fields)
+    {
+        var page = await (await SendAsync(browser, path)).Content.ReadAsStringAsync();
+        using var post = From(HttpMethod.Post, path, content: new FormUrlEncodedContent(
+            [new("_handler", handler), new("__RequestVerificationToken", System.Net.WebUtility.HtmlDecode(Token().Match(page).Groups[1].Value)),
+                .. fields.Select(f => new KeyValuePair<string, string>(f.Name, f.Value))]));
+        return await browser.SendAsync(post);
+    }
+
+    [Fact]
     public async Task Guessing_from_the_internet_never_shuts_anyone_out_in_the_office()
     {
         using var guesser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
