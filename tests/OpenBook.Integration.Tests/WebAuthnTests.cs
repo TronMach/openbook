@@ -134,6 +134,23 @@ public sealed class WebAuthnTests
         Assert.IsAssignableFrom<DomainException>(refused);
     }
 
+    [Fact]
+    public void A_point_off_the_curve_is_refused_the_same_on_every_system()
+    {
+        // Checked by OpenBook itself (2026-12-17): Windows' and Linux's imports answer such a point differently.
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var point = key.ExportParameters(false).Q;
+        var y = point.Y!.ToArray();
+        y[^1] ^= 1;
+        var cose = Map((1, 2L), (3, (long)WebAuthn.Es256), (-1, 1L), (-2, point.X!), (-3, y));
+        var data = AuthenticatorData([1], cose, Present | Verified | HasCredential);
+
+        var refused = Assert.Throws<PasskeyRefusedException>(() =>
+            WebAuthn.Register(new NewPasskey(ClientData("webauthn.create"), null, null, 0, Encode(Attestation("none", data))), Challenge, Origin, Site));
+
+        Assert.Contains("off the P-256 curve", refused.Reason);
+    }
+
     private static string ClientData(string type, bool raw = false)
     {
         var json = $$"""{"type":"{{type}}","challenge":"{{Challenge}}","origin":"{{Origin}}","crossOrigin":false}""";
