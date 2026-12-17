@@ -687,7 +687,10 @@ input.copy-link { width: 100%; font-family: ui-monospace, SFMono-Regular, Consol
 .pin-button:hover { color: var(--text); }
 /* The bar kept on one line by shortcuts.js (2026-12-17): the last pages that don't fit go into More ▾, before Settings.
    Its pages are big rows, easy to reach with a finger or an eye tracker. */
+/* The top bar is clipped at the screen's edges, so a bar not yet fitted after a resize never makes the page scroll
+   sideways; the menus still drop down below it. */
 .topbar > nav.bar-fitted { flex-wrap: nowrap; min-width: 0; }
+.topbar:has(> nav.bar-fitted) { overflow-x: clip; }
 .topbar > nav.bar-fitted > * { flex: none; }
 .bar-more > summary { display: inline-flex; align-items: center; min-height: 2rem; padding: 0.2rem 0.6rem; border-radius: 4px; color: var(--muted); user-select: none; white-space: nowrap; }
 .bar-more > summary:hover, .bar-more[open] > summary { background: var(--bg); color: var(--text); }

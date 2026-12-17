@@ -284,7 +284,12 @@
         for (const link of [...pages.children]) nav.insertBefore(link, more);
         more.hidden = true;
         nav.classList.add('bar-fitted');
-        const overflows = () => nav.scrollWidth > nav.clientWidth + 1;
+        // Measured by where the items end, not scrollWidth: the top bar clips what sticks out past the screen (app.css),
+        // so the page never scrolls sideways in the moment between a resize and the next fit.
+        const overflows = () => {
+            const end = nav.getBoundingClientRect().right;
+            return [...nav.children].some(child => !child.hidden && child.getBoundingClientRect().right > end + 1);
+        };
         if (overflows()) {
             more.hidden = false;
             const shown = [...nav.querySelectorAll(':scope > a.bar-entry')];
@@ -302,7 +307,7 @@
         fitPending = true;
         requestAnimationFrame(() => { fitPending = false; fitBar(); });
     };
-    window.addEventListener('resize', fitSoon);
+    window.addEventListener('resize', fitBar);
     document.fonts?.ready?.then(fitSoon);
 
     // Filter boxes (<input data-filter="#list">): hide the list's [data-filter-item]s that don't contain every word typed
