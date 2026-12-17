@@ -72,14 +72,14 @@ public static partial class PasskeyEndpoints
                 return Results.LocalRedirect(await WebSecurity.CompleteSignInAsync(http, result, back));
             }
 
-            LogRefused(log, http.Connection.RemoteIpAddress, result.Status);
+            LogRefused(log, http.Connection.RemoteIpAddress, result.Status, result.Refusal ?? "-");
             var why = result.Status switch { SignInStatus.InvalidCode => "lapsed", SignInStatus.SsoRequired => "sso", SignInStatus.LockedOut => "locked", _ => "refused" };
             return Results.LocalRedirect($"/login?passkey={why}&returnUrl={Uri.EscapeDataString(back)}");
         }).AllowAnonymous();
 
-        // Fields: token, password, name, clientData, authenticatorData, publicKey, algorithm.
+        // Fields: token, password, name, clientData, attestationObject, authenticatorData, publicKey, algorithm.
         app.MapPost("/account/passkeys/add", async (IFormCollection form, HttpContext http, PasskeyService passkeys, TrustedDeviceService devices, PasskeyChallenges challenges,
-            Diagnostics.AdminAlerts alerts, OpenBook.Application.IClock clock, CancellationToken ct) =>
+            Diagnostics.AdminAlerts alerts, OpenBook.Application.IClock clock, ILoggerFactory logs, CancellationToken ct) =>
         {
             var (origin, site) = Here(http.Request);
             var user = http.User.GetUserId();
@@ -90,11 +90,17 @@ public static partial class PasskeyEndpoints
                 // Where an approved device is needed and this session isn't on one, an admin approves the new passkey first.
                 var session = http.User.GetSessionId();
                 var approved = session is { } id && await devices.ApprovesOwnPasskeysAsync(id, http.Connection.RemoteIpAddress, http.CameFromOutside(), ct);
-                var added = await passkeys.AddAsync(user, form["password"].ToString(), form["name"], new NewPasskey(form["clientData"], form["authenticatorData"], form["publicKey"], algorithm),
-                    challenge, origin, site, approved, session, ct);
+                var made = new NewPasskey(form["clientData"], form["authenticatorData"], form["publicKey"], algorithm, form["attestationObject"]);
+                var added = await passkeys.AddAsync(user, form["password"].ToString(), form["name"], made, challenge, origin, site, approved, session, ct);
                 if (!approved)
                     alerts.Raise($"device:{added.Id}", "OpenBook: a device waits for your approval", WaitingAlert(http, added), clock.UtcNow);
                 return Results.LocalRedirect(approved ? "/account/passkeys?done=added" : "/account/passkeys?done=waiting");
+            }
+            catch (PasskeyRefusedException ex)
+            {
+                // Which check, for whoever looks into it: the page only says it wasn't accepted.
+                LogNotAdded(logs.CreateLogger("OpenBook.SignIn"), http.User.Identity?.Name, http.Connection.RemoteIpAddress, ex.Reason, UserAgents.Describe(http.Request.Headers.UserAgent) ?? "not known");
+                return Results.LocalRedirect($"/account/passkeys?error={Uri.EscapeDataString(ex.Message)}");
             }
             catch (DomainException ex)
             {
@@ -158,6 +164,9 @@ public static partial class PasskeyEndpoints
     [LoggerMessage(Level = LogLevel.Information, Message = "Passkey accepted for {Username} from {Address}")]
     private static partial void LogAccepted(ILogger logger, string username, System.Net.IPAddress? address);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Passkey refused from {Address}: {Outcome}")]
-    private static partial void LogRefused(ILogger logger, System.Net.IPAddress? address, SignInStatus outcome);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Passkey refused from {Address}: {Outcome} ({Reason})")]
+    private static partial void LogRefused(ILogger logger, System.Net.IPAddress? address, SignInStatus outcome, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Passkey not added for {Username} from {Address}: {Reason} ({Browser})")]
+    private static partial void LogNotAdded(ILogger logger, string? username, System.Net.IPAddress? address, string reason, string browser);
 }
