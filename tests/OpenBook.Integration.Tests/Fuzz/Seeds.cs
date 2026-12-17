@@ -434,6 +434,10 @@ internal static class Seeds
 
     public const string Passkey = "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiYyIsIm9yaWdpbiI6Imh0dHBzOi8vYi50ZXN0In0|u6Ya3F6kq0mF3yFQkM0Z8tF9hC4bq2yq9m3o1cV0aQdFAAAAAQAAAAAAAAAAAAAAAAAAAAAABAECAwQ|MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE";
 
+    // A passkey as a password manager in the browser posts it (2026-12-17): client data, then the attestation object
+    // alone ("none", a P-256 key at the curve's base point).
+    public const string PasskeyAttestation = "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiYyIsIm9yaWdpbiI6Imh0dHBzOi8vYi50ZXN0In0|o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YViIroaeGhkHwD3gt8FyPkXLVpIvmpVceNrTgceN_2UPKSJFAAAAAAAAAAAAAAAAAAAAAAAAAAAABAECAwSlAQIDJiABIVggaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpYiWCBP40Li_hp_m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q";
+
     public const string TopBarFile = """
         {"format":"openbook-top-bar","version":1,"pages":[{"path":"/customers/center","name":"Customers"},{"path":"/reports/sales-by-state","name":null},{"path":"/sales"}]}
         """;

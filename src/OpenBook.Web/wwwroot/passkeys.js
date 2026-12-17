@@ -27,10 +27,24 @@
                 timeout: 120000,
             },
         });
-        set(form, 'clientData', text(made.response.clientDataJSON));
-        set(form, 'authenticatorData', text(made.response.getAuthenticatorData()));
-        set(form, 'publicKey', text(made.response.getPublicKey()));
-        set(form, 'algorithm', made.response.getPublicKeyAlgorithm());
+        // The attestation object holds the key itself; every browser and password manager gives it. The three getters
+        // are shortcuts that a password manager may leave out, or answer with null, so they're sent only when they work.
+        const response = made.response;
+        const ask = name => {
+            try {
+                return typeof response[name] === 'function' ? response[name]() : null;
+            } catch {
+                return null;
+            }
+        };
+        const data = ask('getAuthenticatorData');
+        const key = ask('getPublicKey');
+        const algorithm = ask('getPublicKeyAlgorithm');
+        set(form, 'clientData', text(response.clientDataJSON));
+        set(form, 'attestationObject', response.attestationObject ? text(response.attestationObject) : '');
+        set(form, 'authenticatorData', data ? text(data) : '');
+        set(form, 'publicKey', key ? text(key) : '');
+        set(form, 'algorithm', Number.isInteger(algorithm) ? algorithm : '');
     }
 
     function say(form, message) {

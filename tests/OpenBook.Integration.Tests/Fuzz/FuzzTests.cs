@@ -137,6 +137,12 @@ public sealed class FuzzTests
             var parts = Text(b).Split('|');
             OpenBook.Application.Companies.WebAuthn.Register(new OpenBook.Application.Companies.NewPasskey(parts[0], parts.ElementAtOrDefault(1), parts.ElementAtOrDefault(2), -7), "c", "https://b.test", "b.test");
         }, Seeds.Passkey),
+        new("passkey-attestation", b =>
+        {
+            // The attestation object and the COSE key in it, read with PasskeyCbor (2026-12-17).
+            var parts = Text(b).Split('|');
+            OpenBook.Application.Companies.WebAuthn.Register(new OpenBook.Application.Companies.NewPasskey(parts[0], null, null, 0, parts.ElementAtOrDefault(1)), "c", "https://b.test", "b.test");
+        }, Seeds.PasskeyAttestation),
         new("microsoft-mail", b => { _ = OpenBook.Application.Forms.MicrosoftMail.Token(Text(b)); }, Seeds.MicrosoftToken),
         new("top-bar-file", b =>
         {
@@ -271,7 +277,9 @@ public sealed class FuzzTests
         if (failures.Count == 0)
             return;
         var folder = SaveFolder(name);
-        var report = new StringBuilder($"{failures.Count} kind(s) of failure in {name} (inputs saved in {folder}):{Environment.NewLine}");
+        // The first kind goes on the first line: the test runner's summary shows only that line.
+        var (firstKey, (firstCase, _, _)) = failures.First();
+        var report = new StringBuilder($"{failures.Count} kind(s) of failure in {name}, first case {firstCase}: {firstKey} (inputs saved in {folder}):{Environment.NewLine}");
         foreach (var (key, (number, detail, input)) in failures)
         {
             File.WriteAllBytes(Path.Combine(folder, $"case-{number}.txt"), input);

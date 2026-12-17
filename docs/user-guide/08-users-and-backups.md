@@ -21,7 +21,7 @@ From the Users page an administrator can change someone's role, **reset their pa
 
 A passkey signs you in with your fingerprint, face or PIN, without typing a password, and nobody can phish it: it only works at the address OpenBook was opened at when it was made. Select your username in the top bar, then **Passkeys**: say what it's on, enter your password and **Add a passkey**. From then on the sign-in page's **Sign in with a passkey** is enough; it counts as two-factor sign-in, so no code is asked for. Your password goes on working.
 
-Passkeys need a recent browser and OpenBook opened at an https address (or on the same computer, as `localhost`). Remove one you no longer use on the same page: any other browser signed in with it is signed out. When an administrator resets your password, or it's reset with `reset-password`, your passkeys are removed too.
+Passkeys need a recent browser and OpenBook opened at an https address (or on the same computer, as `localhost`). A passkey can live in Windows, on your phone or in a password manager such as Dashlane; whichever it is, it has to be unlocked with your PIN, fingerprint, face or the password manager's own password when it's made. Remove one you no longer use on the same page: any other browser signed in with it is signed out. When an administrator resets your password, or it's reset with `reset-password`, your passkeys are removed too.
 
 The **Approved** column matters only where your company lets in approved devices alone (next section). A passkey you add from such a place shows **Waiting for an admin** until an administrator approves it.
 
