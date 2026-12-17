@@ -12,7 +12,10 @@
 
     The browser test classes (namespace OpenBook.Integration.Tests.Browser) go as one, to one batch: they share an
     xUnit collection, so they run one at a time whatever batch they're in, and each batch with any of them starts that
-    collection's apps (the accessibility crawl's year of made-up history among them) and a browser for itself.
+    collection's apps (the accessibility crawl's year of made-up history among them) and a browser for itself. Since
+    they run one at a time while the rest run three at once (CI's -Threads), the group counts three times its seconds
+    (Get-TestWeight), so its part gets less else and doesn't end last (CI, 2026-12-17: 12.5 minutes for its batch,
+    6-7 for the others).
 
     Get-BatchFilter turns a batch into a dotnet test filter on fully qualified names (a class's name followed by a
     dot, so FooTests never matches FooTestsMore).
@@ -38,13 +41,13 @@ function New-TestPlan {
         [bool]$CatchAll = $true
     )
     $skipSet = New-StringSet $Skip
-    # Classes that must share a batch go as one entry (Get-TestGroup), its time the sum of theirs.
+    # Classes that must share a batch go as one entry (Get-TestGroup), its time the sum of theirs (Get-TestWeight).
     $groups = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
     $add = {
         param([string]$Class, [double]$Seconds)
         $group = Get-TestGroup $Class
         if (-not $groups.ContainsKey($group)) { $groups[$group] = [pscustomobject]@{ Name = $group; Seconds = 0.0; Members = (New-Object 'System.Collections.Generic.List[string]') } }
-        $groups[$group].Seconds += $Seconds
+        $groups[$group].Seconds += $Seconds * (Get-TestWeight $group)
         $groups[$group].Members.Add($Class)
     }
     foreach ($key in $Times.Keys) {
@@ -112,6 +115,13 @@ function New-TestPlan {
 function Get-TestGroup([string]$Class) {
     if ($Class.StartsWith('OpenBook.Integration.Tests.Browser.', [StringComparison]::Ordinal)) { return 'OpenBook.Integration.Tests.Browser.*' }
     return $Class
+}
+
+# How much a group's seconds count for when parts and batches are balanced: the browser group's tests run one at a
+# time, so they take three times as long on the clock as the same seconds of other tests at three at once.
+function Get-TestWeight([string]$Group) {
+    if ($Group -eq 'OpenBook.Integration.Tests.Browser.*') { return 3.0 }
+    return 1.0
 }
 
 function Get-BatchFilter {

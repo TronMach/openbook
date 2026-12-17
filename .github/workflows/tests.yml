@@ -86,11 +86,6 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Leave the build's folders out of Defender's scans
-        continue-on-error: true
-        shell: pwsh
-        run: ./tools/ci-defender.ps1
-
       - name: Build (Release)
         run: dotnet build -c Release -nologo
 
@@ -125,11 +120,6 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-
-      - name: Leave the build's folders out of Defender's scans
-        continue-on-error: true
-        shell: pwsh
-        run: ./tools/ci-defender.ps1
 
       # A re-run attempt carries on from the checkpoint the attempt before kept (run-tests.ps1 -ResumeFrom), unless that
       # one passed. Every attempt's artifacts are readable from a later one (tried 2026-12-01).
@@ -333,11 +323,6 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-
-      - name: Leave the build's folders out of Defender's scans
-        continue-on-error: true
-        shell: pwsh
-        run: ./tools/ci-defender.ps1
 
       # The runner image installs PostgreSQL (stopped, PGBIN set). Its programs set up a test-only server on port 5433
       # in artifacts/pgtest, which run-tests.ps1 would also start; started here so its own step shows the version.
