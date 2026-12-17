@@ -243,9 +243,11 @@ try
     if (!isWindowsService)
         await OpenBook.Web.Hosting.WindowsServerHost.PrepareDatabaseAsync(app.Services);
 }
-catch (OpenBook.Domain.Common.DomainException ex) when (ex.Code == "company.file_unreadable")
+catch (OpenBook.Domain.Common.DomainException ex) when (ex.Code.StartsWith("company.", StringComparison.Ordinal))
 {
+    // A damaged or newer company file, or no room for the copy before an update: said plainly, without a stack trace.
     Console.Error.WriteLine(ex.Message);
+    await app.DisposeAsync();
     return 1;
 }
 
