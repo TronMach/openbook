@@ -97,5 +97,6 @@ Rules go in the area file; how they came about (milestone narrative, measurement
 - `check-scanning-plan.md`: the L21 plan (2026-12-03), built by 2026-12-06: reading checks from customers into payments and deposits..
 - `sales-access-plan.md`: the L22 plan (2026-12-03), built by 2026-12-06: salespeople limited to their own customers, their prices, no cost, a discount limit with approval..
 - `cloudflare-access-plan.md`: the L24 plan (2026-12-15; customers' links and staff access built, off until OpenBook is registered with Cloudflare; buying names not): internet access through the company's own Cloudflare account and web name.
+- `payroll-plan.md`: the L10 plan (2026-12-17), not built yet: employees, calculated federal and Georgia paychecks, pay runs, forms, direct deposit, the yearly tax tables and the verified test data.
 - `test-speed-plan.md`: the plan for faster suites (2026-12-10): where the time goes (323 web tests, ~70% of it), which tests catch real bugs, and the steps T1–T11.
 - `api-stability.md`: what API, webhook, CLI and add-in users can rely on, how breaking changes are announced, and the add-in API version (`PluginApi.Version`/`Oldest`; raise `Version` when the add-in contract grows). Update its change log with any such change.
