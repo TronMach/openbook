@@ -95,7 +95,9 @@ jobs:
 
       - name: Every test class in exactly one part and batch
         shell: pwsh
-        run: ./tools/check-test-batches.ps1
+        run: |
+          ./tools/check-test-batches.ps1
+          ./tools/check-test-batches.ps1 -TimesFile tools/test-times.postgres.json
 
   # The whole suite took 83 to 85 minutes in one job by 2026-12-01, so it runs as three parts at once (run-tests.ps1
   # -Part n -Parts 3, classes split by tools/test-times.json), each building for itself: a build takes a few minutes,

@@ -13,9 +13,9 @@
     The browser test classes (namespace OpenBook.Integration.Tests.Browser) go as one, to one batch: they share an
     xUnit collection, so they run one at a time whatever batch they're in, and each batch with any of them starts that
     collection's apps (the accessibility crawl's year of made-up history among them) and a browser for itself. Since
-    they run one at a time while the rest run three at once (CI's -Threads), the group counts three times its seconds
-    (Get-TestWeight), so its part gets less else and doesn't end last (CI, 2026-12-17: 12.5 minutes for its batch,
-    6-7 for the others).
+    they run one at a time while the rest run three at once (CI's -Threads), the group counts twice its seconds
+    (Get-TestWeight), so its part gets less else and doesn't end last. Measured on CI (2026-12-17): a batch of other
+    classes finishes in about its test-seconds / 2.2 (three at once on four cores), the browser group in its own.
 
     Get-BatchFilter turns a batch into a dotnet test filter on fully qualified names (a class's name followed by a
     dot, so FooTests never matches FooTestsMore).
@@ -118,9 +118,9 @@ function Get-TestGroup([string]$Class) {
 }
 
 # How much a group's seconds count for when parts and batches are balanced: the browser group's tests run one at a
-# time, so they take three times as long on the clock as the same seconds of other tests at three at once.
+# time, so they take about twice as long on the clock as the same seconds of other tests at three at once (CI: 2.2).
 function Get-TestWeight([string]$Group) {
-    if ($Group -eq 'OpenBook.Integration.Tests.Browser.*') { return 3.0 }
+    if ($Group -eq 'OpenBook.Integration.Tests.Browser.*') { return 2.0 }
     return 1.0
 }
 

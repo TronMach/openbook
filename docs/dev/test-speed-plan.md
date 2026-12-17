@@ -87,7 +87,9 @@ T4 and T5 were not done as written, because both drop tests from a run. Instead,
 
 After, the first run on PR 102: **27.4 minutes**, every job green. Linux parts 14 minutes each (was 22–29), PostgreSQL parts 18 (25–34), SQLite parts 18–19, Docker 4, Release build 6. The builds inside the Windows parts took 5.5–7 minutes (6.5–10). The one part left behind was SQLite part 2 at 26.7: its browser batch took 12.5 minutes, because the browser classes run one at a time (about 10 minutes of them, `AccessibilityTests` 7.3 of it) while the batch's other classes ran beside them. Defender turned out to be off on the runners already (`C:\` and `D:\` excluded), so that step went.
 
-Second round: `tools/test-times.json` refreshed from that run's SQLite parts (13 classes it didn't list had been landing in the catch-all batch), and the browser group counts three times its seconds (`Get-TestWeight`), so its part holds the browser batch and a short second one.
+Second round: `tools/test-times.json` refreshed from that run's SQLite parts (13 classes it didn't list had been landing in the catch-all batch), and the browser group counted three times its seconds (`Get-TestWeight`). That over-corrected: the browser parts finished in 16–20 minutes and the others in 21–25, PostgreSQL part 2 last (its classes, `ApiAccessTests`, `InstallationTests`, `OutsidePortTests`, run far slower on PostgreSQL than their SQLite times said). A batch of other classes measured at about its test-seconds / 2.2.
+
+Third round: the browser group counts twice, and PostgreSQL gets its own times (`tools/test-times.postgres.json`, from that run's PostgreSQL parts).
 
 ## Stage 2 — cuts and merges
 
