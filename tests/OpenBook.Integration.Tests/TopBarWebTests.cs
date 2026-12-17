@@ -133,7 +133,8 @@ public sealed partial class SimpleViewWebTests
         var imported = await Import(customize, file);
         Assert.Equal("/account/top-bar?imported=2&skipped=3", imported.Headers.Location?.OriginalString);
         var bar = Bar(await browser.GetStringAsync("/"));
-        var links = Regex.Matches(bar, "href=\"([^\"]*)\"").Select(m => m.Groups[1].Value).Where(h => h.StartsWith('/')).ToList();
+        // The bar's pages, not More's link to the Customize page.
+        var links = Regex.Matches(bar, "href=\"([^\"]*)\"").Select(m => m.Groups[1].Value).Where(h => h.StartsWith('/') && h != "/account/top-bar").ToList();
         Assert.Equal(["/", "/customers/center", "/reports/sales-by-state", "/settings"], links.Distinct());
         Assert.Contains(">Customers</span>", bar, StringComparison.Ordinal);
         Assert.Contains("3 pages in the file were left off", await browser.GetStringAsync(imported.Headers.Location!.OriginalString), StringComparison.Ordinal);
@@ -170,6 +171,58 @@ public sealed partial class SimpleViewWebTests
     }
 
     [Fact]
+    public async Task The_bar_carries_a_More_menu_and_marks_the_pages_it_may_move()
+    {
+        // Milestone 3 (2026-12-17): shortcuts.js keeps the bar on one line, moving the last pages that don't fit into
+        // More, and g then 1 to 9 counts them. Here, what the server draws for it; the moving is BrowserTests'.
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SetUp(browser, ("Input.DefaultViewMode", "Full"));
+
+        var home = await browser.GetStringAsync("/");
+        var bar = Bar(home);
+        Assert.Contains("data-bar=\"\"", home, StringComparison.Ordinal);
+        // More is hidden until the script finds something that doesn't fit, sits after the pages and before Settings,
+        // and leads to the Customize page.
+        var more = bar.IndexOf("data-bar-more", StringComparison.Ordinal);
+        Assert.True(more > 0);
+        Assert.Matches("<details class=\"menu bar-more\" data-bar-more[^>]* hidden", bar);
+        Assert.Contains("href=\"/account/top-bar\"", bar[more..], StringComparison.Ordinal);
+        Assert.True(bar.LastIndexOf("bar-entry", StringComparison.Ordinal) < more);
+        Assert.True(more < bar.IndexOf(BarLink("/settings"), StringComparison.Ordinal));
+
+        // The edition's areas between Home and Settings are the pages it may move and count; Home and Settings aren't.
+        var entries = Entries(bar);
+        Assert.Contains("/sales", entries);
+        Assert.DoesNotContain("/", entries);
+        Assert.DoesNotContain("/settings", entries);
+
+        // The person's own pages are marked the same way.
+        var pinned = await browser.PostAsync("/account/top-bar/pin", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = TokenIn(home),
+            ["path"] = "/customers/center",
+            ["returnUrl"] = "/",
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, pinned.StatusCode);
+        bar = Bar(await browser.GetStringAsync("/"));
+        entries = Entries(bar);
+        Assert.Equal("/customers/center", entries[^1]);
+        Assert.Contains("/sales", entries);
+
+        // The drop-down style keeps its own menus: no More, nothing for the script to fit.
+        var dropDowns = await browser.PostAsync("/account/menu", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = TokenIn(home),
+            ["menu"] = "DropDowns",
+            ["returnUrl"] = "/",
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, dropDowns.StatusCode);
+        home = await browser.GetStringAsync("/");
+        Assert.DoesNotContain("data-bar", home, StringComparison.Ordinal);
+        Assert.DoesNotContain("bar-entry", home, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_simple_view_has_no_pin_button()
     {
         var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -190,4 +243,9 @@ public sealed partial class SimpleViewWebTests
     }
 
     private static string BarLink(string href) => $"href=\"{href}\"";
+
+    // The links marked as the bar's pages between Home and Settings, in order.
+    private static List<string> Entries(string bar) => [.. Regex.Matches(bar, "<a\\b[^>]*>").Select(m => m.Value)
+        .Where(tag => Regex.IsMatch(tag, "class=\"[^\"]*\\bbar-entry\\b"))
+        .Select(tag => Regex.Match(tag, "href=\"([^\"]*)\"").Groups[1].Value)];
 }

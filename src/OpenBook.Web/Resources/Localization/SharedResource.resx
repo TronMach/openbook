@@ -3608,6 +3608,9 @@
   <data name="Monthly amounts to compare the profit and loss against." xml:space="preserve">
     <value>Monthly amounts to compare the profit and loss against.</value>
   </data>
+  <data name="More" xml:space="preserve">
+    <value>More</value>
+  </data>
   <data name="More in the user guide" xml:space="preserve">
     <value>More in the user guide</value>
   </data>
@@ -6728,14 +6731,26 @@
   <data name="The disk OpenBook keeps the company file on is full, so OpenBook couldn't save. Ask your administrator to free up space there, then try again; if it was a save, check whether it went through first." xml:space="preserve">
     <value>The disk OpenBook keeps the company file on is full, so OpenBook couldn't save. Ask your administrator to free up space there, then try again; if it was a save, check whether it went through first.</value>
   </data>
+  <data name="The eighth page" xml:space="preserve">
+    <value>The eighth page</value>
+  </data>
   <data name="The fee in parts, each billed when the work reaches it. Together they can be at most the fee." xml:space="preserve">
     <value>The fee in parts, each billed when the work reaches it. Together they can be at most the fee.</value>
+  </data>
+  <data name="The fifth page" xml:space="preserve">
+    <value>The fifth page</value>
   </data>
   <data name="The file couldn't be read. Choose it again." xml:space="preserve">
     <value>The file couldn't be read. Choose it again.</value>
   </data>
   <data name="The first month of your financial year: where reports' year and the year-end close start. Changing it doesn't alter any transactions." xml:space="preserve">
     <value>The first month of your financial year: where reports' year and the year-end close start. Changing it doesn't alter any transactions.</value>
+  </data>
+  <data name="The first page on your top bar" xml:space="preserve">
+    <value>The first page on your top bar</value>
+  </data>
+  <data name="The fourth page" xml:space="preserve">
+    <value>The fourth page</value>
   </data>
   <data name="The fuel card's or toll account's own account, usually a credit card or other current liability." xml:space="preserve">
     <value>The fuel card's or toll account's own account, usually a credit card or other current liability.</value>
@@ -6794,6 +6809,9 @@
   <data name="The name on the check is this customer's." xml:space="preserve">
     <value>The name on the check is this customer's.</value>
   </data>
+  <data name="The ninth page" xml:space="preserve">
+    <value>The ninth page</value>
+  </data>
   <data name="The notes, files and custom fields on the record itself." xml:space="preserve">
     <value>The notes, files and custom fields on the record itself.</value>
   </data>
@@ -6812,8 +6830,14 @@
   <data name="The page holds several checks; this one is outlined." xml:space="preserve">
     <value>The page holds several checks; this one is outlined.</value>
   </data>
+  <data name="The pages between Home and Settings, counted from the left, including any under More. With the menu shown as a bar." xml:space="preserve">
+    <value>The pages between Home and Settings, counted from the left, including any under More. With the menu shown as a bar.</value>
+  </data>
   <data name="The pages it was read from" xml:space="preserve">
     <value>The pages it was read from</value>
+  </data>
+  <data name="The pages on your top bar that don't fit on the screen" xml:space="preserve">
+    <value>The pages on your top bar that don't fit on the screen</value>
   </data>
   <data name="The payment is recorded." xml:space="preserve">
     <value>The payment is recorded.</value>
@@ -6860,14 +6884,23 @@
   <data name="The scanned check" xml:space="preserve">
     <value>The scanned check</value>
   </data>
+  <data name="The second page" xml:space="preserve">
+    <value>The second page</value>
+  </data>
   <data name="The server publishes customers' pages at {0}. Put that address into the links OpenBook sends (&quot;View invoice&quot;, the customer portal, payment pages)?" xml:space="preserve">
     <value>The server publishes customers' pages at {0}. Put that address into the links OpenBook sends ("View invoice", the customer portal, payment pages)?</value>
   </data>
   <data name="The server's: {0}" xml:space="preserve">
     <value>The server's: {0}</value>
   </data>
+  <data name="The seventh page" xml:space="preserve">
+    <value>The seventh page</value>
+  </data>
   <data name="The simple view has a short menu by task and a home page that walks through each step; the full view has every area. Each person can switch with the link at the top of the page, and their choice is kept." xml:space="preserve">
     <value>The simple view has a short menu by task and a home page that walks through each step; the full view has every area. Each person can switch with the link at the top of the page, and their choice is kept.</value>
+  </data>
+  <data name="The sixth page" xml:space="preserve">
+    <value>The sixth page</value>
   </data>
   <data name="The statement" xml:space="preserve">
     <value>The statement</value>
@@ -6883,6 +6916,9 @@
   </data>
   <data name="The text has gone." xml:space="preserve">
     <value>The text has gone.</value>
+  </data>
+  <data name="The third page" xml:space="preserve">
+    <value>The third page</value>
   </data>
   <data name="The truck spent {0} hours at this load's stops beyond 2 free hours at each. Charge it here; charging it again replaces the detention charge." xml:space="preserve">
     <value>The truck spent {0} hours at this load's stops beyond 2 free hours at each. Charge it here; charging it again replaces the detention charge.</value>
@@ -8068,6 +8104,9 @@
   </data>
   <data name="Your share of each charge" xml:space="preserve">
     <value>Your share of each charge</value>
+  </data>
+  <data name="Your top bar" xml:space="preserve">
+    <value>Your top bar</value>
   </data>
   <data name="Your top bar is full. Remove a page to make room for another." xml:space="preserve">
     <value>Your top bar is full. Remove a page to make room for another.</value>
