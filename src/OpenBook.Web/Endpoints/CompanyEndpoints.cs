@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -119,10 +119,11 @@ public static class CompanyEndpoints
         app.MapPost(ArrivePath, async (IFormCollection form, HttpContext http, CompanySwitch companies, AuthService auth, SetupState setup,
             CompanySetupService setupService, SetupCode setupCode, TwoFactorCookies twoFactor, CancellationToken ct) =>
         {
-            var handoff = companies.Take(form["t"].ToString(), DateTimeOffset.UtcNow);
-            await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            if (handoff is null)
+            // Without a good token nothing changes, not even the sign-in this browser already has: a stray or forged post
+            // can't sign anyone out.
+            if (companies.Take(form["t"].ToString(), DateTimeOffset.UtcNow) is not { } handoff)
                 return Results.Redirect("/");
+            await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             if (!await setup.CheckAsync(setupService, ct))
                 return Results.Redirect(setupCode.Required ? $"/setup?code={Uri.EscapeDataString(setupCode.Display)}" : "/setup");
 
