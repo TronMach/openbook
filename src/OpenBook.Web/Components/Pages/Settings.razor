@@ -15,11 +15,17 @@
         <label for="settings-filter" class="visually-hidden">@L["Find a setting"]</label>
         <input id="settings-filter" type="search" placeholder="@L["Find a setting (for example: email, tax, backup)"]" data-filter="#settings-sections" autocomplete="off" />
     </div>
+    <nav class="settings-jump" aria-label="@L["Groups of settings"]">
+        @foreach (var section in _sections)
+        {
+            <a href="/settings#settings-@section.Key" data-filter-jump="settings-@section.Key">@section.Title</a>
+        }
+    </nav>
 
     <div id="settings-sections" class="settings-grid">
         @foreach (var section in _sections)
         {
-            <section class="card settings-section" data-filter-group>
+            <section id="settings-@section.Key" class="card settings-section" data-filter-group>
                 <h2>@section.Title</h2>
                 @if (section.About is not null)
                 {

@@ -266,7 +266,8 @@
 
     // Filter boxes (<input data-filter="#list">): hide the list's [data-filter-item]s that don't contain every word typed
     // (their text plus data-keywords), groups ([data-filter-group]) left empty, and show [data-filter-empty] when nothing
-    // matches. Without script the whole list simply shows.
+    // matches. Links that jump to a group (<a data-filter-jump="group id">) hide with their group. Without script the whole
+    // list simply shows.
     document.addEventListener('input', e => {
         const box = e.target;
         if (!(box instanceof HTMLInputElement) || !box.dataset.filter) return;
@@ -282,6 +283,10 @@
         }
         for (const group of list.querySelectorAll('[data-filter-group]'))
             group.hidden = !group.querySelector('[data-filter-item]:not([hidden])');
+        for (const jump of document.querySelectorAll('[data-filter-jump]')) {
+            const group = document.getElementById(jump.dataset.filterJump);
+            if (group && list.contains(group)) jump.hidden = group.hidden;
+        }
         const empty = list.parentElement?.querySelector('[data-filter-empty]');
         if (empty) empty.hidden = shown > 0;
     });
