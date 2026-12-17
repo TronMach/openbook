@@ -16,7 +16,8 @@
     a failed test; Domain.Tests run once, and again only if they failed. Each batch pays the template databases' setup
     (about a minute), so 3 is the default: two extra minutes on a whole run, and a stop costs at most a third of it.
     -Part n -Parts m runs one of m parts (CI runs 3 at once, each on its own machine, with its own checkpoint
-    <suite>-part<n>.checkpoint.json); the parts come from tools\test-times.json, so every machine agrees.
+    <suite>-part<n>.checkpoint.json); the parts come from tools\test-times.json (PostgreSQL: test-times.postgres.json)
+    alone, so every machine agrees.
     -ResumeFrom <folder> (CI, on a re-run) resumes the newest checkpoint of the same suite and part found under the
     folder, unless it finished with every test passed; without one it starts afresh.
     -HangTimeout (CI: 15m) stops a test running longer and names it (dotnet test --blame-hang-timeout); its batch
@@ -34,7 +35,7 @@
 
     After each run the time each test class took goes in artifacts\test-times\<suite>.json, and the next run starts
     the slowest classes first (OPENBOOK_TEST_TIMES, read by SlowestFirst in the integration tests); without that file
-    it uses tools\test-times.json, kept in the repository for CI.
+    it uses tools\test-times.json (PostgreSQL: tools\test-times.postgres.json), kept in the repository for CI.
 
     -Changed runs only the test classes that run code changed since -Base (default master: committed, uncommitted
     and new files), going by the map tools/build-test-map.ps1 makes; see tools/changed-tests.ps1 for the rules. It
@@ -182,13 +183,15 @@ $null = New-Item -ItemType Directory -Force -Path $Results
 $tag = if ($Parts -gt 1) { "$name-part$Part" } else { $name }
 $checkpointFile = Join-Path $Results "$tag.checkpoint.json"
 
-# Slowest classes first: this computer's times from earlier runs, else the repository's.
+# Slowest classes first: this computer's times from earlier runs, else the repository's (PostgreSQL has its own, as
+# its classes take different times: tools/test-times.postgres.json).
 $timesFile = Join-Path $root "artifacts\test-times\$name.json"
-$env:OPENBOOK_TEST_TIMES = if (Test-Path $timesFile) { $timesFile } else { Join-Path $PSScriptRoot 'test-times.json' }
+$repoTimes = Join-Path $PSScriptRoot $(if ($Postgres) { 'test-times.postgres.json' } else { 'test-times.json' })
+$env:OPENBOOK_TEST_TIMES = if (Test-Path $timesFile) { $timesFile } else { $repoTimes }
 # The batches come from the repository's times with this computer's on top (a filtered run saves only the classes it
 # ran, so the local file alone would leave the rest unlisted); parts from the repository's alone, so every part (each
 # on its own machine) agrees.
-$planTimes = Read-TestTimes (Join-Path $PSScriptRoot 'test-times.json')
+$planTimes = Read-TestTimes $repoTimes
 if ($Parts -eq 1 -and (Test-Path $timesFile)) { $local = Read-TestTimes $timesFile; foreach ($key in $local.Keys) { $planTimes[$key] = $local[$key] } }
 
 if ($Changed) {
@@ -519,7 +522,7 @@ foreach ($job in $jobs) {
         $unlisted = @($outcome.Classes.Values | Where-Object { $_.ran -gt 0 -and -not $planTimes.ContainsKey($_.class) })
         if ($unlisted.Count -gt 0) {
             $seconds = [Math]::Round(($unlisted | ForEach-Object { $_.seconds } | Measure-Object -Sum).Sum)
-            $warning = "$($unlisted.Count) test class(es) aren't in tools/test-times.json, so they all ran in one batch ($seconds test-seconds): $(Get-ShortNames ($unlisted | ForEach-Object { $_.class } | Sort-Object)). Add their times (from artifacts\test-times\$name.json, or a CI run's checkpoints) so the batches and parts stay even."
+            $warning = "$($unlisted.Count) test class(es) aren't in tools/$(Split-Path $repoTimes -Leaf), so they all ran in one batch ($seconds test-seconds): $(Get-ShortNames ($unlisted | ForEach-Object { $_.class } | Sort-Object)). Add their times (from artifacts\test-times\$name.json, or a CI run's checkpoints) so the batches and parts stay even."
             Write-Host $warning
             if ($env:GITHUB_ACTIONS) { Write-Host "::warning::$warning" }
         }

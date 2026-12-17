@@ -72,6 +72,27 @@ Still to do inside T3: `OpenPageAccessTests` (164 s) and `RecordPageAccessTests`
 
 **T6.** Use one or two checkpoint batches on CI instead of three. Each batch sets the template databases up again, about a minute each.
 
+## Stage 1 as built (2026-12-17)
+
+Before, on master: a run took 31–34 minutes, with the Windows SQLite parts at 23–30 minutes, the PostgreSQL parts 25–34, the Linux job 22–29 and the builds inside each Windows part 6.5–10 minutes. The longest batch was always the one holding `AccessibilityTests` and the other browser classes (12–14 minutes).
+
+T4 and T5 were not done as written, because both drop tests from a run. Instead, nothing dropped:
+
+- **Linux in two parts at once** (in place of T4): the same tests, split by class time.
+- **Browser classes in one batch**: every class in the `Browser` collection starts both `BrowserApp` and `DemoBrowserApp` (the year of history), so spread over batches they built it two or three times.
+- **`AccessibilityTests` three pages at a time** (in place of skipping it on PostgreSQL in T5).
+- **T6**: two batches a part, and the SQLite parts run 3 tests at once instead of 2.
+- **Analyzers off in the test jobs**: a clean build of the solution took 350 s with them and 248 s without (Linux, 2026-12-17). The Release job keeps them.
+- **Class times in the logs**, so `tools/test-times.json` can be refreshed from each run.
+
+After, the first run on PR 102: **27.4 minutes**, every job green. Linux parts 14 minutes each (was 22–29), PostgreSQL parts 18 (25–34), SQLite parts 18–19, Docker 4, Release build 6. The builds inside the Windows parts took 5.5–7 minutes (6.5–10). The one part left behind was SQLite part 2 at 26.7: its browser batch took 12.5 minutes, because the browser classes run one at a time (about 10 minutes of them, `AccessibilityTests` 7.3 of it) while the batch's other classes ran beside them. Defender turned out to be off on the runners already (`C:\` and `D:\` excluded), so that step went.
+
+Second round: `tools/test-times.json` refreshed from that run's SQLite parts (13 classes it didn't list had been landing in the catch-all batch), and the browser group counted three times its seconds (`Get-TestWeight`). That over-corrected: the browser parts finished in 16–20 minutes and the others in 21–25, PostgreSQL part 2 last (its classes, `ApiAccessTests`, `InstallationTests`, `OutsidePortTests`, run far slower on PostgreSQL than their SQLite times said). A batch of other classes measured at about its test-seconds / 2.2.
+
+Third round: the browser group counts twice, and PostgreSQL gets its own times (`tools/test-times.postgres.json`, from that run's PostgreSQL parts).
+
+Result, the third run (2026-12-17, no job waiting for a runner): **22.5 minutes**, green at the first try. SQLite parts 19.5–22 minutes, PostgreSQL 17–22, Linux 12–16, Docker 5, Release build 6. The second run had passed too, after one re-run of `FormFlowTests`' invoice-number test (the known flaky one; it passed on the re-run). What's left on this plan: T3's other fixtures and T7–T11, each a minute or two; refresh both times files from the class times a run prints when the parts drift apart.
+
 ## Stage 2 — cuts and merges
 
 **T7.** `ReleaseSampleTests`: in ordinary runs keep the oldest release and the newest two; run all of them in the release workflow. Saves 2–3 min per suite now, and more with each release.
@@ -88,7 +109,7 @@ Still to do inside T3: `OpenPageAccessTests` (164 s) and `RecordPageAccessTests`
 
 Every service-level test (sales, ledger and triggers, reporting, imports, banking, nonprofit, channels, inventory), `BooksCheckTests`, `AccessRulesTests`, `FuzzFindingsTests`, the `SecondAudit*` and `MediumFindings` regression tests, `PageSmokeTests` (its sweeps found the 2026-11-03 bugs), and `AccessibilityTests` once, on SQLite.
 
-## Expected result
+## Expected result (from the plan; see Stage 1 as built for what happened)
 
 CI from about 38 min to roughly 20–25 min; local full runs about a third faster, mostly from T2.
 
