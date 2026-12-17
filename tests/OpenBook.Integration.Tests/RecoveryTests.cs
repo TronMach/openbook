@@ -52,6 +52,7 @@ public sealed class RecoveryTests : IAsyncLifetime
         Assert.Equal("company.file_damaged", error.Code);
         Assert.Contains("restore-backup", error.Message, StringComparison.Ordinal);
         Assert.Contains(Company, error.Message, StringComparison.Ordinal);
+        SqliteConnection.ClearAllPools();
         Assert.Equal(before, await File.ReadAllBytesAsync(Company));
     }
 
