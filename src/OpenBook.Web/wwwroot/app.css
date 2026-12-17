@@ -685,6 +685,20 @@ input.copy-link { width: 100%; font-family: ui-monospace, SFMono-Regular, Consol
 .pin-form { display: inline-flex; margin: 0; }
 .pin-button { position: relative; min-width: 24px; min-height: 24px; padding: 0.15rem 0.45rem; font-size: 1rem; line-height: 1; color: var(--muted); }
 .pin-button:hover { color: var(--text); }
+/* The bar kept on one line by shortcuts.js (2026-12-17): the last pages that don't fit go into More ▾, before Settings.
+   Its pages are big rows, easy to reach with a finger or an eye tracker. */
+/* The top bar is clipped at the screen's edges, so a bar not yet fitted after a resize never makes the page scroll
+   sideways; the menus still drop down below it. */
+.topbar > nav.bar-fitted { flex-wrap: nowrap; min-width: 0; }
+.topbar:has(> nav.bar-fitted) { overflow-x: clip; }
+.topbar > nav.bar-fitted > * { flex: none; }
+.bar-more > summary { display: inline-flex; align-items: center; min-height: 2rem; padding: 0.2rem 0.6rem; border-radius: 4px; color: var(--muted); user-select: none; white-space: nowrap; }
+.bar-more > summary:hover, .bar-more[open] > summary { background: var(--bg); color: var(--text); }
+.bar-more > summary.active { color: var(--text); font-weight: 600; }
+.bar-more .menu-list { left: auto; right: 0; max-height: calc(100vh - 5rem); overflow-y: auto; }
+.bar-more-pages { display: flex; flex-direction: column; }
+.topbar .bar-more-pages a { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.4rem 1rem; color: var(--text); }
+.topbar .bar-more-pages a.active { font-weight: 600; background: var(--notice-bg); }
 /* Customize the top bar: the bar's pages in order, each with its buttons; the pages to add, filtered. */
 .top-bar-list { list-style: none; padding: 0; margin: 0 0 1rem; max-width: 60rem; }
 .top-bar-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid var(--border); }
@@ -939,6 +953,9 @@ details.company-facts[open] > summary { margin-bottom: 0.75rem; }
     .topbar .search { flex: 1 1 10rem; }
     /* The menu gets a row of its own under the brand, search and account menu, wrapping across it. */
     .topbar > nav { order: 10; flex-basis: 100%; gap: 0.35rem 0.9rem; }
+    /* The bar style keeps one line: without script it scrolls sideways; with it, what doesn't fit is under More ▾. */
+    .topbar > nav[data-bar] { flex-wrap: nowrap; overflow-x: auto; }
+    .topbar > nav[data-bar].bar-fitted { overflow-x: visible; }
     .full-menu .menu-list, .topbar .menu-list { max-width: calc(100vw - 2rem); }
 }
 .skip-link { position: absolute; left: 0.5rem; top: -3rem; z-index: 100; background: var(--surface); padding: 0.4rem 0.8rem; border: 1px solid var(--accent); border-radius: 6px; }

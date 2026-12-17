@@ -21,6 +21,8 @@ You can choose which pages sit on the menu bar, so the ones you use most are one
 - **Pin a page you're on:** select **＋** at the end of the bar. The page goes on the end of your bar. On a page that's already there, **−** takes it off.
 - **Customize the top bar** (under your username) lists the pages on your bar in order, each with **Move up**, **Move down**, **Rename** (type a shorter name, or clear it to go back to the usual one) and **Remove**. Under **Add a page**, every page you can open is listed by area, with the centers, the reports and the settings pages; type in **Find a page** to narrow the list, then select **Add**.
 - **Go back to the usual bar** takes off the pages you added and the names you gave them, and the bar follows your edition again.
+- **More:** when the bar has more pages than fit across your screen (or your phone), the last ones go under **More ▾**, just before **Settings**, in the same order. Select **More** to see them; **Customize the top bar** is at the bottom of its list. Make the window wider and they come back onto the bar. When the page you're on is one of them, **More** shows in bold.
+- **Keys:** press `g` then `1` to `9` to open the first nine pages after **Home**, counted from the left, including the ones under **More**.
 - **Use this bar somewhere else:** **Export to a file** saves your bar, with the names you gave its pages, as `openbook-top-bar.json`. In another copy of OpenBook, or another company, open **Customize the top bar**, choose that file under **Top bar file** and select **Import**. The pages in the file replace the ones on your bar. A page you can't open there, or that that copy of OpenBook doesn't have, is left off, and the page says how many were.
 
 The bar is yours alone and is remembered wherever you sign in. It shows in the full view with the menu as a bar; the simple view and the drop-down menu keep their own menus. A page you can no longer open (your role changed, say) stays on your list but not on the bar.
@@ -111,7 +113,7 @@ Products can be found by barcode too: scan into the product field and press Ente
 
 ## Keyboard shortcuts
 
-**Help → Keyboard shortcuts** (or press `?` anywhere outside a text box) lists every shortcut, grouped by where it works: anywhere, going to an area, starting something new, choosing a customer, item or account, account registers and writing an email. The page has a **Print** button for a one-page sheet to keep by the keyboard. On a Mac the list shows `⌘` (Command) where other computers have `Ctrl`, and `⌥` (Option) for `Alt`.
+**Help → Keyboard shortcuts** (or press `?` anywhere outside a text box) lists every shortcut, grouped by where it works: anywhere, going to an area, your top bar, starting something new, choosing a customer, item or account, account registers and writing an email. The page has a **Print** button for a one-page sheet to keep by the keyboard. On a Mac the list shows `⌘` (Command) where other computers have `Ctrl`, and `⌥` (Option) for `Alt`.
 
 The main ones:
 
@@ -123,6 +125,7 @@ The main ones:
 | `Esc` | Close an open menu, a picker's list or a full-screen preview |
 | `Alt` + `Q` | Jump to the quick-entry row in an account register |
 | `g` then `?` | Open this guide at the chapter for the page you're on |
+| `g` then `1` to `9` | The first to ninth page on your top bar after **Home** (with the menu shown as a bar) |
 | `g` then a letter | **Go to**: `h` home, `s` sales, `p` purchases, `b` banking, `i` inventory, `j` journal, `r` reports, `a` accounts, `c` customers, `v` vendors |
 | `n` then a letter | **New**: `i` invoice, `r` sales receipt, `p` payment, `e` estimate, `b` bill, `x` an expense or deposit (Banking), `j` journal entry, `c` customer, `v` vendor, `t` product or service |
 | `Ctrl` + `B` / `I` / `K` | Bold, italic or a link, while writing an email's message |
