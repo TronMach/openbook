@@ -119,7 +119,14 @@ public sealed partial class BrowserTests(BrowserApp app)
             }
 
             // Everything still sits on one line: the last pages went into More, which shows, before Settings.
-            const string OneLine = "(() => { const nav = document.querySelector('nav[data-bar]'); return nav.scrollWidth <= nav.clientWidth + 1; })()";
+            const string OneLine = """
+                (() => {
+                    const nav = document.querySelector('nav[data-bar]');
+                    const box = nav.getBoundingClientRect();
+                    return [...nav.children].filter(c => !c.hidden).every(c => c.getBoundingClientRect().right <= box.right + 1
+                        && c.getBoundingClientRect().top < box.top + c.getBoundingClientRect().height);
+                })()
+                """;
             await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
             var more = p.Locator("nav[data-bar] details.bar-more");
             await Assertions.Expect(more).ToBeVisibleAsync();
