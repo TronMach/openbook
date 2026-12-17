@@ -83,10 +83,11 @@ T4 and T5 were not done as written, because both drop tests from a run. Instead,
 - **`AccessibilityTests` three pages at a time** (in place of skipping it on PostgreSQL in T5).
 - **T6**: two batches a part, and the SQLite parts run 3 tests at once instead of 2.
 - **Analyzers off in the test jobs**: a clean build of the solution took 350 s with them and 248 s without (Linux, 2026-12-17). The Release job keeps them.
-- **Defender exclusions** on the Windows runners, tried with what it had on printed first.
 - **Class times in the logs**, so `tools/test-times.json` can be refreshed from each run.
 
-The after times and what to do next go here once the pull request's runs are in.
+After, the first run on PR 102: **27.4 minutes**, every job green. Linux parts 14 minutes each (was 22–29), PostgreSQL parts 18 (25–34), SQLite parts 18–19, Docker 4, Release build 6. The builds inside the Windows parts took 5.5–7 minutes (6.5–10). The one part left behind was SQLite part 2 at 26.7: its browser batch took 12.5 minutes, because the browser classes run one at a time (about 10 minutes of them, `AccessibilityTests` 7.3 of it) while the batch's other classes ran beside them. Defender turned out to be off on the runners already (`C:\` and `D:\` excluded), so that step went.
+
+Second round: `tools/test-times.json` refreshed from that run's SQLite parts (13 classes it didn't list had been landing in the catch-all batch), and the browser group counts three times its seconds (`Get-TestWeight`), so its part holds the browser batch and a short second one.
 
 ## Stage 2 — cuts and merges
 
