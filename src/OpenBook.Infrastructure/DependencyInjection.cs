@@ -169,6 +169,8 @@ public static class DependencyInjection
         catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode is 11 or 26)
         {
             // SQLITE_CORRUPT, or SQLITE_NOTADB without a key: its first page is damaged, or it's encrypted and the key is missing.
+            // Let go of the file, so a restore (or a copy of it) can be made while this process is still around.
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             throw new Domain.Common.DomainException("company.file_damaged",
                 $"The company file {CompanyFile(storage)} is damaged{(ex.SqliteErrorCode == 26 ? " (or encrypted, and OpenBook:EncryptionKey isn't set)" : "")}, so OpenBook didn't open it, and hasn't changed it. "
                 + $"With OpenBook stopped, put back your newest backup with the restore-backup command; the copies OpenBook made itself are in {storage?.BackupDirectory}. The command keeps the damaged file there too.");

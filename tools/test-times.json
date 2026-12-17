@@ -147,6 +147,7 @@
   "OpenBook.Integration.Tests.ReconciliationTests": 1,
   "OpenBook.Integration.Tests.RecordPageAccessTests": 93,
   "OpenBook.Integration.Tests.RecordVersionTests": 0,
+  "OpenBook.Integration.Tests.RecoveryTests": 20,
   "OpenBook.Integration.Tests.RekeyTests": 47,
   "OpenBook.Integration.Tests.ReleaseSampleTests": 119,
   "OpenBook.Integration.Tests.ReorderTests": 0,
