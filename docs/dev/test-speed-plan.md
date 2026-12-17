@@ -72,6 +72,22 @@ Still to do inside T3: `OpenPageAccessTests` (164 s) and `RecordPageAccessTests`
 
 **T6.** Use one or two checkpoint batches on CI instead of three. Each batch sets the template databases up again, about a minute each.
 
+## Stage 1 as built (2026-12-17)
+
+Before, on master: a run took 31–34 minutes, with the Windows SQLite parts at 23–30 minutes, the PostgreSQL parts 25–34, the Linux job 22–29 and the builds inside each Windows part 6.5–10 minutes. The longest batch was always the one holding `AccessibilityTests` and the other browser classes (12–14 minutes).
+
+T4 and T5 were not done as written, because both drop tests from a run. Instead, nothing dropped:
+
+- **Linux in two parts at once** (in place of T4): the same tests, split by class time.
+- **Browser classes in one batch**: every class in the `Browser` collection starts both `BrowserApp` and `DemoBrowserApp` (the year of history), so spread over batches they built it two or three times.
+- **`AccessibilityTests` three pages at a time** (in place of skipping it on PostgreSQL in T5).
+- **T6**: two batches a part, and the SQLite parts run 3 tests at once instead of 2.
+- **Analyzers off in the test jobs**: a clean build of the solution took 350 s with them and 248 s without (Linux, 2026-12-17). The Release job keeps them.
+- **Defender exclusions** on the Windows runners, tried with what it had on printed first.
+- **Class times in the logs**, so `tools/test-times.json` can be refreshed from each run.
+
+The after times and what to do next go here once the pull request's runs are in.
+
 ## Stage 2 — cuts and merges
 
 **T7.** `ReleaseSampleTests`: in ordinary runs keep the oldest release and the newest two; run all of them in the release workflow. Saves 2–3 min per suite now, and more with each release.
