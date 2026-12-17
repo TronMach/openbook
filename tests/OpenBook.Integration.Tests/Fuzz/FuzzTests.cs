@@ -137,6 +137,12 @@ public sealed class FuzzTests
             var parts = Text(b).Split('|');
             OpenBook.Application.Companies.WebAuthn.Register(new OpenBook.Application.Companies.NewPasskey(parts[0], parts.ElementAtOrDefault(1), parts.ElementAtOrDefault(2), -7), "c", "https://b.test", "b.test");
         }, Seeds.Passkey),
+        new("passkey-attestation", b =>
+        {
+            // The attestation object and the COSE key in it, read with PasskeyCbor (2026-12-17).
+            var parts = Text(b).Split('|');
+            OpenBook.Application.Companies.WebAuthn.Register(new OpenBook.Application.Companies.NewPasskey(parts[0], null, null, 0, parts.ElementAtOrDefault(1)), "c", "https://b.test", "b.test");
+        }, Seeds.PasskeyAttestation),
         new("microsoft-mail", b => { _ = OpenBook.Application.Forms.MicrosoftMail.Token(Text(b)); }, Seeds.MicrosoftToken),
         new("top-bar-file", b =>
         {
