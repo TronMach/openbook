@@ -101,6 +101,77 @@ public sealed partial class BrowserTests(BrowserApp app)
     }
 
     [BrowserFact]
+    public async Task The_top_bar_stays_on_one_line_with_More_and_g_then_a_number_opens_its_pages()
+    {
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        p.Dialog += async (_, dialog) => await dialog.AcceptAsync();
+        try
+        {
+            // More pages than fit across a laptop: the edition's areas and eight more.
+            await p.GotoAsync("/account/top-bar");
+            var used = p.Locator("p.muted").Filter(new() { HasTextRegex = new Regex(@"\d+ of \d+ places used") });
+            for (var i = 0; i < 8; i++)
+            {
+                var before = int.Parse(Regex.Match(await used.InnerTextAsync(), @"(\d+) of").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+                await p.Locator("#pin-pages form button:enabled").First.ClickAsync();
+                await Assertions.Expect(used).ToContainTextAsync($"{before + 1} of", new() { Timeout = Slow });
+            }
+
+            // Everything still sits on one line: the last pages went into More, which shows, before Settings.
+            const string OneLine = "(() => { const nav = document.querySelector('nav[data-bar]'); return nav.scrollWidth <= nav.clientWidth + 1; })()";
+            await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+            var more = p.Locator("nav[data-bar] details.bar-more");
+            await Assertions.Expect(more).ToBeVisibleAsync();
+            Assert.True(await p.EvaluateAsync<bool>(OneLine));
+            var inMore = p.Locator("nav[data-bar] .bar-more-pages a.bar-entry");
+            Assert.True(await inMore.CountAsync() > 0);
+            var hrefs = await p.EvaluateAsync<string[]>("[...document.querySelectorAll('nav[data-bar] a.bar-entry')].map(a => a.getAttribute('href'))");
+            Assert.Equal(hrefs[^1], await inMore.Last.GetAttributeAsync("href"));
+
+            // Opening a page from More: More reads as the current place there.
+            await more.Locator("summary").ClickAsync();
+            var last = inMore.Last;
+            await Assertions.Expect(last).ToBeVisibleAsync();
+            await last.ClickAsync();
+            await p.WaitForURLAsync(new Regex(Regex.Escape(hrefs[^1]) + "$"), new() { Timeout = Slow });
+            await Assertions.Expect(p.Locator("nav[data-bar] details.bar-more > summary.active")).ToBeVisibleAsync();
+
+            // On a phone the bar keeps one row, nothing runs off the screen, and g then 9 opens the ninth page wherever it is.
+            await p.SetViewportSizeAsync(375, 800);
+            await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+            await Assertions.Expect(more).ToBeVisibleAsync();
+            Assert.True(await p.EvaluateAsync<bool>(OneLine));
+            Assert.True(await p.EvaluateAsync<bool>("document.documentElement.scrollWidth <= window.innerWidth"));
+            await p.Locator("main h1").First.ClickAsync();
+            await p.Keyboard.PressAsync("g");
+            await p.Keyboard.PressAsync("9");
+            await p.WaitForURLAsync(new Regex(Regex.Escape(hrefs[8]) + "$"), new() { Timeout = Slow });
+
+            // Back on a wide screen, g then 1 opens the first page after Home.
+            await p.SetViewportSizeAsync(1280, 900);
+            await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+            await p.Locator("main h1").First.ClickAsync();
+            await p.Keyboard.PressAsync("g");
+            await p.Keyboard.PressAsync("1");
+            await p.WaitForURLAsync(new Regex(Regex.Escape(hrefs[0]) + "$"), new() { Timeout = Slow });
+            await page.AssertCleanAsync();
+        }
+        finally
+        {
+            // The tests share the owner: the usual bar again for the rest.
+            await p.SetViewportSizeAsync(1280, 900);
+            await p.GotoAsync("/account/top-bar");
+            var reset = p.GetByRole(AriaRole.Button, new() { Name = "Go back to the usual bar" });
+            if (await reset.CountAsync() > 0)
+            {
+                await reset.ClickAsync();
+                await Assertions.Expect(reset).ToHaveCountAsync(0, new() { Timeout = Slow });
+            }
+        }
+    }
+
+    [BrowserFact]
     public async Task The_theme_chosen_is_kept_after_reloading()
     {
         await using var page = await app.SignedInAsync();
