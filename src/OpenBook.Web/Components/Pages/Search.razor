@@ -1,5 +1,6 @@
 @page "/search"
 @using OpenBook.Application.Search
+@using OpenBook.Web.Components.GoToAnything
 @inject SearchService SearchService
 
 <PageTitle>@L["Search"] · OpenBook</PageTitle>
@@ -68,55 +69,7 @@
         _results = results with { Hits = results.Hits.Where(h => HttpContext.User.CanReach(Link(h))).ToList() };
     }
 
-    private static string Heading(SearchKind kind) => kind switch
-    {
-        SearchKind.Customer => "Customers",
-        SearchKind.Vendor => "Vendors",
-        SearchKind.Item => "Products and services",
-        SearchKind.Account => "Accounts",
-        SearchKind.Invoice => "Invoices",
-        SearchKind.Bill => "Bills",
-        SearchKind.SalesReceipt => "Sales receipts",
-        SearchKind.CustomerPayment => "Customer payments",
-        SearchKind.BillPayment => "Bill payments",
-        SearchKind.BankTransaction => "Bank transactions",
-        SearchKind.Gift => "Gifts",
-        SearchKind.Pledge => "Pledges",
-        SearchKind.Grant => "Grants",
-        SearchKind.Estimate => "Estimates",
-        SearchKind.SalesOrder => "Sales orders",
-        SearchKind.CreditMemo => "Credit memos",
-        SearchKind.Deposit => "Deposits",
-        SearchKind.PurchaseOrder => "Purchase orders",
-        SearchKind.VendorCredit => "Vendor credits",
-        SearchKind.ChannelOrder => "Channel orders",
-        SearchKind.Settlement => "Settlements",
-        _ => "Journal entries",
-    };
+    private string Heading(SearchKind kind) => SearchLinks.Heading(kind, L);
 
-    private static string Link(SearchHit hit) => hit.Kind switch
-    {
-        SearchKind.Customer => $"/customers/{hit.Id}",
-        SearchKind.Vendor => $"/vendors/{hit.Id}",
-        SearchKind.Item => $"/items/{hit.Id}",
-        SearchKind.Account => $"/accounts/{hit.Id}",
-        SearchKind.Invoice => $"/sales/invoices/{hit.Id}",
-        SearchKind.Bill => $"/purchases/bills/{hit.Id}",
-        SearchKind.SalesReceipt => $"/sales/receipts/{hit.Id}",
-        SearchKind.CustomerPayment => $"/sales/payments/{hit.Id}",
-        SearchKind.BillPayment => $"/purchases/payments/{hit.Id}",
-        SearchKind.BankTransaction => $"/banking/transactions/{hit.Id}",
-        SearchKind.Gift => $"/nonprofit/gifts/{hit.Id}",
-        SearchKind.Pledge => $"/nonprofit/pledges/{hit.Id}",
-        SearchKind.Grant => $"/nonprofit/grants/{hit.Id}",
-        SearchKind.Estimate => $"/sales/estimates/{hit.Id}",
-        SearchKind.SalesOrder => $"/sales/orders/{hit.Id}",
-        SearchKind.CreditMemo => $"/sales/credit-memos/{hit.Id}",
-        SearchKind.Deposit => $"/banking/deposits/{hit.Id}",
-        SearchKind.PurchaseOrder => $"/purchases/orders/{hit.Id}",
-        SearchKind.VendorCredit => $"/purchases/vendor-credits/{hit.Id}",
-        SearchKind.ChannelOrder => $"/sales/channels/orders/{hit.Id}",
-        SearchKind.Settlement => $"/settlements/{hit.Id}",
-        _ => $"/journal/{hit.Id}",
-    };
+    private static string Link(SearchHit hit) => SearchLinks.Href(hit);
 }

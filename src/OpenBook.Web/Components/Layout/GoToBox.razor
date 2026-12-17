@@ -1,0 +1,37 @@
+@using OpenBook.Web.Components.GoToAnything
+
+@* Go to anything (Ctrl + K) in the top bar: a large button that opens the box, and the box itself, which goto.js fills
+   from /go/find as people type. Without script the button is a plain form that opens the /go page, which finds the
+   same. The button is big and always shown, so people who point with an eye tracker or a mouse don't need the keys. *@
+<form method="get" action="/go" class="goto-open" data-enhance="false">
+    <button type="submit" class="goto-button" data-goto-open aria-haspopup="dialog" aria-keyshortcuts="Control+K"
+            title="@L["Find any page, report, setting, customer or document and go straight to it"]">
+        <svg class="goto-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="@SearchIcon" /></svg>
+        <span>@L["Go to…"]</span>
+        <span class="goto-keys" aria-hidden="true"><kbd data-key="Ctrl">Ctrl</kbd><kbd>K</kbd></span>
+    </button>
+</form>
+<dialog id="goto-box" class="goto-dialog" aria-label="@L["Go to anything"]"
+        data-goto-url="/go/find"
+        data-goto-places="@L["Pages, reports and settings"]"
+        data-goto-records="@L["Customers, vendors, products and documents"]"
+        data-goto-nothing="@L["Nothing matches that. Try a shorter word, or another name for it."]"
+        data-goto-failed="@L["The matches didn't load. Press Enter to see them on a page instead."]"
+        data-goto-all="@L["See every match on a page"]"
+        data-goto-count="@L["{0} matches. Enter opens the first.", "{0}"]">
+    <form method="get" action="/go" data-enhance="false" role="search" aria-label="@L["Go to anything"]" class="goto-form">
+        <svg class="goto-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="@SearchIcon" /></svg>
+        <label for="goto-q" class="visually-hidden">@L["Go to"]</label>
+        <input id="goto-q" name="q" type="search" autocomplete="off" spellcheck="false" maxlength="@GoToFinder.MaxQueryLength"
+               placeholder="@L["Type a page, setting, customer, product or number…"]" aria-describedby="goto-hint" />
+        <button type="button" class="secondary goto-close" data-goto-close>@L["Close"]</button>
+    </form>
+    <div id="goto-list" class="goto-body"></div>
+    <p id="goto-hint" class="goto-hint muted">@L["Up and Down move through the matches, Enter opens one, Esc closes."]</p>
+    <p id="goto-status" class="visually-hidden" role="status" aria-live="polite"></p>
+</dialog>
+
+@code {
+    // A magnifying glass, drawn like the area pictures (AreaIcons): a stroke on a 24 by 24 grid.
+    private const string SearchIcon = "M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM15.5 15.5l5 5";
+}

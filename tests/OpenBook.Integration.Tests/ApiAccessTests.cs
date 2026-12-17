@@ -850,6 +850,8 @@ public sealed class AccessRulesTests
     [InlineData("/api/search", null)]
     [InlineData("/", null)]
     [InlineData("/search", null)]
+    [InlineData("/go", null)]
+    [InlineData("/go/find", null)]
     public void Paths_belong_to_areas(string path, string? area) => Assert.Equal(area, AccessRules.AreaOf(new PathString(path)));
 
     /// <summary>Pages outside every area are open to a permission set only for viewing, so each one is listed here on purpose.</summary>
@@ -858,7 +860,7 @@ public sealed class AccessRulesTests
     {
         string[] withoutArea =
         [
-            "/", "/Error", "/access-denied", "/not-found", "/login", "/setup", "/search", "/account", "/invite", "/portal", "/pay", "/give", "/help", "/shortcuts", "/drafts",
+            "/", "/Error", "/access-denied", "/not-found", "/login", "/setup", "/search", "/go", "/account", "/invite", "/portal", "/pay", "/give", "/help", "/shortcuts", "/drafts",
             "/settings", // the index only; its subpages have areas
             "/settings/api-keys", "/settings/users", "/settings/sign-in", "/settings/permission-sets", "/settings/webhooks",
             "/settings/plugins", "/settings/system", "/settings/email", "/settings/online-payments", "/settings/document-reading", "/settings/plaid",
