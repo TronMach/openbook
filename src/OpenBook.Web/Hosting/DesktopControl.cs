@@ -11,7 +11,7 @@ namespace OpenBook.Web.Hosting;
 /// Quitting OpenBook Desktop: a backup to the schedule's destination first (so closing always leaves a fresh copy), then
 /// the server stops. Used by Settings > System's Quit button and by the tray icon through <see cref="DesktopControlService"/>.
 /// </summary>
-public sealed class DesktopQuit(IServiceScopeFactory scopes, SetupState setup, IHostApplicationLifetime lifetime)
+public sealed class DesktopQuit(IServiceScopeFactory scopes, SetupState setup, IHostApplicationLifetime lifetime, Installation installation)
 {
     private static readonly ClaimsPrincipal SystemPrincipal = new(new ClaimsIdentity(
         [new Claim(ClaimTypes.Name, RecurringPostingService.Actor)], authenticationType: "system"));
@@ -23,7 +23,12 @@ public sealed class DesktopQuit(IServiceScopeFactory scopes, SetupState setup, I
         if (!await setup.CheckAsync(scope.ServiceProvider.GetRequiredService<CompanySetupService>(), ct))
             return null;
         scope.ServiceProvider.GetRequiredService<CircuitUser>().Principal = SystemPrincipal;
-        return await scope.ServiceProvider.GetRequiredService<ScheduledBackupService>().RunBeforeQuitAsync(ct);
+        var backups = scope.ServiceProvider.GetRequiredService<ScheduledBackupService>();
+        // A company set up a moment ago has no schedule until the backup job's first minute: give it its folder now, so
+        // quitting or switching straight after setup still leaves a copy.
+        if (installation.BackupFolder is { } folder)
+            await backups.SetUpDefaultAsync(folder, ct);
+        return await backups.RunBeforeQuitAsync(ct);
     }
 
     public void Stop() => lifetime.StopApplication();

@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Configuration;
+﻿using Microsoft.Extensions.Configuration;
 using OpenBook.Web.Hosting;
 
 namespace OpenBook.Integration.Tests;
@@ -23,6 +23,12 @@ public sealed class CompanyListTests : IDisposable
         Assert.Equal("Your first company", only.DisplayName);
         Assert.Same(only, list.Open);
         Assert.False(File.Exists(list.File));
+
+        // Opening and renaming the one company keep it that way: the list is written once a second company is added.
+        list.Opened(CompanyList.FirstId, "Desk Co", DateTimeOffset.UnixEpoch);
+        list.Renamed("Desk Co Inc");
+        Assert.False(File.Exists(list.File));
+        Assert.Equal("Desk Co Inc", list.Open.DisplayName);
     }
 
     [Fact]
@@ -48,6 +54,7 @@ public sealed class CompanyListTests : IDisposable
         Assert.Equal(["main", "acme-hardware-llc", "beta", "acme-hardware-llc-2"], reloaded.All.Select(c => c.Id));
         Assert.Equal("Desk Co", reloaded.Open.Name);
         Assert.Equal(CompanyList.FirstId, reloaded.Open.Id);
+        Assert.DoesNotContain("DisplayName", File.ReadAllText(list.File), StringComparison.Ordinal);
     }
 
     [Fact]
