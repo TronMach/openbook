@@ -25,8 +25,11 @@ using OpenBook.Web.Security;
 
 namespace OpenBook.Web.Components;
 
-/// <summary>A group of settings on the Settings page.</summary>
-public sealed record SettingsSection(string Title, string? About, List<SettingsEntry> Entries);
+/// <summary>
+/// A group of settings on the Settings page. <paramref name="Key"/> is its anchor there (<c>/settings#settings-sales</c>),
+/// the same in every language, so the boxes under the search bar can jump to it.
+/// </summary>
+public sealed record SettingsSection(string Key, string Title, string? About, List<SettingsEntry> Entries);
 
 /// <summary>
 /// A setting: where it is, what it's for, and how it's set now (<paramref name="Status"/>, worked out only when
@@ -60,7 +63,7 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
 
         var sections = new List<SettingsSection>
         {
-            new(L["Company"], L["Who you are and how your books are kept."],
+            new("company", L["Company"], L["Who you are and how your books are kept."],
             [
                 new("/settings/company", L["Company details"],
                     L["Name, address and contact details printed on forms; legal structure; fiscal year; time zone; report basis; account numbers; the menu and view people start with; selling more stock than is on hand."],
@@ -85,7 +88,7 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
                     () => Task.FromResult<SettingsStatus?>(new SettingsStatus(System.Globalization.CultureInfo.CurrentCulture.DisplayName)),
                     Keywords: "language locale date format"),
             ]),
-            new(L["Sales and getting paid"], L["How invoices look, how they're sent and paid, and what you charge."],
+            new("sales", L["Sales and getting paid"], L["How invoices look, how they're sent and paid, and what you charge."],
             [
                 new("/settings/forms", L["Invoice and form designs"],
                     L["The look of printed invoices, estimates, statements and purchase orders: logo, colors, fonts, columns and wording."],
@@ -167,7 +170,7 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
                     Status("/sales/commissions/settings", async () => Count((await Get<CommissionService>().ListRatesAsync()).Count, L["No rates"], L["1 rate"], L["{0} rates"])),
                     Keywords: "sales rep commission salesperson percent"),
             ]),
-            new(L["Purchases and stock"], null,
+            new("purchases", L["Purchases and stock"], null,
             [
                 new("/purchases/approvals/settings", L["Bill approvals and matching"],
                     L["Which bills wait for someone's approval before they can be paid, and how closely bills must match purchase orders."],
@@ -182,7 +185,7 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
                     Status("/inventory/warehouses", async () => Count((await Get<WarehouseService>().ListAsync()).Count, L["One place (Main)"], L["One place (Main)"], L["{0} warehouses"])),
                     Keywords: "location stock inventory"),
             ]),
-            new(L["Banking"], null,
+            new("banking", L["Banking"], null,
             [
                 new("/banking/rules", L["Bank rules"],
                     L["Categorize bank lines by themselves: when a payee or memo contains some text, pick the category and vendor."],
@@ -196,7 +199,7 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
                     L["The check file some banks want before they'll cash your checks."],
                     Keywords: "checks fraud"),
             ]),
-            new(L["Accounting"], L["For whoever keeps the books."],
+            new("accounting", L["Accounting"], L["For whoever keeps the books."],
             [
                 new("/accounts", L["Your chart of accounts"], L["The accounts every amount is filed under."], Keywords: "accounts chart"),
                 new("/segments", L["Classes, locations and tags"],
@@ -214,7 +217,7 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
                 new("/journal/recurring", L["Recurring journal entries"], L["Entries that post on a schedule, like monthly rent or depreciation."], Keywords: "schedule automatic"),
                 new("/reports/budgets", L["Budgets"], L["Monthly amounts to compare the profit and loss against."], Keywords: "budget plan"),
             ]),
-            new(L["People and security"], null,
+            new("people", L["People and security"], null,
             [
                 new("/settings/users", L["Users and invitations"],
                     L["Who can sign in and what each person may do; invite someone by email."],
@@ -249,7 +252,7 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
                 new("/account/password", L["Your password and sessions"], L["Change your password and see where you're signed in."], Keywords: "password sessions sign out"),
                 new("/account/two-factor", L["Your two-factor sign-in"], L["Ask for a code from an authenticator app as well as your password."], Keywords: "2fa authenticator"),
             ]),
-            new(L["Your data"], null,
+            new("data", L["Your data"], null,
             [
                 new("/backup", L["Backups"],
                     L["Copies of your company file: download one now, schedule them, or restore one."],
@@ -260,7 +263,7 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
                 new("/import/open-documents", L["Import unpaid invoices and bills"], L["What's owed when starting fresh, from a CSV."], Keywords: "csv import open invoices bills opening"),
                 new("/audit", L["Audit log"], L["Every change, who made it and when."], Keywords: "history changes who"),
             ]),
-            new(L["Connections"], L["For linking OpenBook to other programs."],
+            new("connections", L["Connections"], L["For linking OpenBook to other programs."],
             [
                 new("/settings/document-reading", L["Document reading"],
                     L["How the document inbox reads scanned bills and orders: on this server, or by Claude for better results."],
@@ -303,11 +306,11 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
             new("/mileage", L["Mileage rates"], L["The per-mile rate for each year (the IRS business rates are filled in)."], Keywords: "irs mileage"),
         };
         if (nonprofit)
-            sections.Insert(1, new(L["Nonprofit"], null, nonprofitEntries));
+            sections.Insert(1, new("nonprofit", L["Nonprofit"], null, nonprofitEntries));
         if (services)
-            sections.Insert(1, new(L["Time and billing"], null, servicesEntries));
+            sections.Insert(1, new("time", L["Time and billing"], null, servicesEntries));
         var others = (nonprofit ? [] : nonprofitEntries).Concat(services ? [] : servicesEntries).ToList();
-        sections.Add(new(L["For other kinds of business"], L["Settings for areas your menu doesn't lead with."], others));
+        sections.Add(new("other", L["For other kinds of business"], L["Settings for areas your menu doesn't lead with."], others));
         return sections;
     }
 
