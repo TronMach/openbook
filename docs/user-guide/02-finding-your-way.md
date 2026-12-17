@@ -5,6 +5,7 @@
 Every page has the same bar across the top:
 
 - **The menu**: Home, Accounts, Banking, Sales, Purchases, Inventory, Projects, Journal, Reports and Dashboard (the order depends on your edition, below), then **Settings**. Each has a small picture beside its name (a bank for **Banking**, a box for **Inventory**, a chart for **Reports**), the same picture wherever that area appears, so you can spot it at a glance.
+- **Go to…** opens a box where you type part of the name of any page, report, setting, customer, vendor, product or document and go straight to it (see [Go to anything](#go-to-anything)). **Ctrl + K** opens the same box on any page.
 - **Search** finds customers, vendors, products, accounts and transactions.
 - **Help** opens a short menu: **The guide for this page** (the chapter of this guide about the page you're on, see [Help inside OpenBook](#help-inside-openbook)), **The whole user guide** and **Keyboard shortcuts**.
 - **Your username** opens a menu of your own things: who you're signed in as and your role, **Password and sessions**, **Two-factor sign-in**, **Passkeys**, **Offline capture on your phone**, **Language and region**, **Theme** (automatic, light or dark), **Switch to simple view** (a menu bar by task and a home page that walks through each step; see [The simple view](28-simple-view.md)), **Customize the top bar** (see below), **Show the menu as drop-downs**, **Hide the menu pictures** (names only; **Show the menu pictures** brings them back, and the choice is remembered wherever you sign in), and **Sign out**.
@@ -76,6 +77,19 @@ An edition never hides anything: a page left out of your edition's menu still wo
 ## Search
 
 Type in the search box and press Enter. Search looks through names, document numbers, references, memos and amounts, so you can find an invoice by its number, a check by the amount written on it ("1,250.00" or "1250"), or a customer by part of their name. Capital letters don't matter. It shows up to 20 results of each kind, newest first; type more of the number or name to narrow it. It finds invoices, estimates, sales orders, sales receipts, credit memos, payments, deposits, bills, purchase orders, vendor credits, bill payments, bank transactions, gifts, pledges and grants, and journal entries, including those brought in from another program and opening balances.
+
+## Go to anything
+
+Select **Go to…** in the top bar, or press **Ctrl + K** (**Cmd + K** on a Mac) on any page, and type part of a name: "aging", "sales tax", "email", "passkeys", a customer's name or an invoice number. The box lists what matches as you type, in two groups:
+
+- **Pages, reports and settings**: every page in the menus, every report, every setting on the **Settings** page (also by the words its description uses, so "logo" finds **Invoice and form designs**), your own pages under your username, and the chapters of this guide. Each one says where it lives, such as "Reports: Accountant" or "Settings: Sales and getting paid".
+- **Customers, vendors, products and documents**: what [Search](#search) finds for the same text.
+
+The best match comes first: a name that starts with what you typed comes before one that only contains it. Capital letters, accents and the slash in names like "A/R" don't matter, and each word can be the start of a word in the name, so `tri bal` finds **Trial balance**.
+
+Select a match to open it. From the keyboard, **Enter** opens the first match, **Down** and **Up** move through them, and **Esc** (or **Close**) closes the box. **See every match on a page** at the bottom shows more of them on the **Go to anything** page. Only what you're allowed to open is listed.
+
+The **Go to…** button is large on purpose, so it's easy to reach with a mouse, a touch screen or an eye tracker. If your browser has scripts turned off, it opens the **Go to anything** page, which works the same way.
 
 ## Unfinished documents (drafts)
 
