@@ -5,7 +5,8 @@
 .DESCRIPTION
     For 1 to 4 parts and 1 to 5 batches, from tools/test-times.json (or -TimesFile): every listed class is in exactly one
     batch's list and selected by exactly that batch's filter, a class the file doesn't list is selected by the
-    catch-all batch alone, and the same times give the same plan twice. A resumed run's plan (finished classes left
+    catch-all batch alone, the classes that must share a batch (Get-TestGroup: the browser tests) share one, and the same
+    times give the same plan twice. A resumed run's plan (finished classes left
     out, an unlisted failed class added) is checked the same way. Exits 1 on the first problem; CI runs it.
 #>
 param([string]$TimesFile = (Join-Path $PSScriptRoot 'test-times.json'))
@@ -47,6 +48,11 @@ foreach ($parts in 1..4) {
         $again = @(New-TestPlan -Times $times -Parts $parts -Batches $batches)
         if (($plan | ConvertTo-Json -Depth 4) -ne ($again | ConvertTo-Json -Depth 4)) { $problems += "${label}: the same times gave another plan" }
         if (@($plan | ForEach-Object Part | Sort-Object -Unique).Count -ne $parts) { $problems += "${label}: a part has no batch" }
+        # Classes of one group (the browser tests) in one batch, or each batch with any of them starts their apps.
+        foreach ($group in @($known | Group-Object { Get-TestGroup $_ } | Where-Object Count -gt 1)) {
+            $holding = @($plan | Where-Object { $classes = $_.Classes; @($group.Group | Where-Object { $classes -contains $_ }).Count -gt 0 })
+            if ($holding.Count -ne 1) { $problems += "${label}: the $($group.Count) classes of $($group.Name) are in $($holding.Count) batches" }
+        }
 
         # A resumed part: its finished classes left out, an unlisted class that failed added, the catch-all still due.
         $part = $plan | Where-Object CatchAll | Select-Object -First 1
