@@ -91,6 +91,8 @@ Second round: `tools/test-times.json` refreshed from that run's SQLite parts (13
 
 Third round: the browser group counts twice, and PostgreSQL gets its own times (`tools/test-times.postgres.json`, from that run's PostgreSQL parts).
 
+Result, the third run (2026-12-17, no job waiting for a runner): **22.5 minutes**, green at the first try. SQLite parts 19.5–22 minutes, PostgreSQL 17–22, Linux 12–16, Docker 5, Release build 6. The second run had passed too, after one re-run of `FormFlowTests`' invoice-number test (the known flaky one; it passed on the re-run). What's left on this plan: T3's other fixtures and T7–T11, each a minute or two; refresh both times files from the class times a run prints when the parts drift apart.
+
 ## Stage 2 — cuts and merges
 
 **T7.** `ReleaseSampleTests`: in ordinary runs keep the oldest release and the newest two; run all of them in the release workflow. Saves 2–3 min per suite now, and more with each release.
@@ -107,7 +109,7 @@ Third round: the browser group counts twice, and PostgreSQL gets its own times (
 
 Every service-level test (sales, ledger and triggers, reporting, imports, banking, nonprofit, channels, inventory), `BooksCheckTests`, `AccessRulesTests`, `FuzzFindingsTests`, the `SecondAudit*` and `MediumFindings` regression tests, `PageSmokeTests` (its sweeps found the 2026-11-03 bugs), and `AccessibilityTests` once, on SQLite.
 
-## Expected result
+## Expected result (from the plan; see Stage 1 as built for what happened)
 
 CI from about 38 min to roughly 20–25 min; local full runs about a third faster, mostly from T2.
 
