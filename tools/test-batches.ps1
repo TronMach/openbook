@@ -10,6 +10,10 @@
     lightest part, whose filter names the classes it must not run rather than those it must, so a new class is never
     left out. Every class shorter than a second counts as one, so the quick ones spread out too.
 
+    The browser test classes (namespace OpenBook.Integration.Tests.Browser) go as one, to one batch: they share an
+    xUnit collection, so they run one at a time whatever batch they're in, and each batch with any of them starts that
+    collection's apps (the accessibility crawl's year of made-up history among them) and a browser for itself.
+
     Get-BatchFilter turns a batch into a dotnet test filter on fully qualified names (a class's name followed by a
     dot, so FooTests never matches FooTestsMore).
 #>
@@ -34,12 +38,25 @@ function New-TestPlan {
         [bool]$CatchAll = $true
     )
     $skipSet = New-StringSet $Skip
-    $entries = New-Object 'System.Collections.Generic.List[object]'
+    # Classes that must share a batch go as one entry (Get-TestGroup), its time the sum of theirs.
+    $groups = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
+    $add = {
+        param([string]$Class, [double]$Seconds)
+        $group = Get-TestGroup $Class
+        if (-not $groups.ContainsKey($group)) { $groups[$group] = [pscustomobject]@{ Name = $group; Seconds = 0.0; Members = (New-Object 'System.Collections.Generic.List[string]') } }
+        $groups[$group].Seconds += $Seconds
+        $groups[$group].Members.Add($Class)
+    }
     foreach ($key in $Times.Keys) {
-        if (-not $skipSet.Contains($key)) { $entries.Add([pscustomobject]@{ Name = [string]$key; Seconds = [Math]::Max(1.0, [double]$Times[$key]) }) }
+        if (-not $skipSet.Contains($key)) { & $add ([string]$key) ([Math]::Max(1.0, [double]$Times[$key])) }
     }
     foreach ($key in $Extra) {
-        if (-not $Times.ContainsKey($key) -and -not $skipSet.Contains($key)) { $entries.Add([pscustomobject]@{ Name = $key; Seconds = 1.0 }) }
+        if (-not $Times.ContainsKey($key) -and -not $skipSet.Contains($key)) { & $add $key 1.0 }
+    }
+    $entries = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($entry in $groups.Values) {
+        $entry.Members.Sort([StringComparer]::Ordinal)
+        $entries.Add($entry)
     }
     $entries.Sort([Comparison[object]] {
         param($a, $b)
@@ -71,7 +88,7 @@ function New-TestPlan {
             $lightest = 0
             for ($b = 1; $b -lt $count; $b++) { if ($load[$b] -lt $load[$lightest]) { $lightest = $b } }
             $load[$lightest] += $entry.Seconds
-            $lists[$lightest].Add($entry.Name)
+            foreach ($member in $entry.Members) { $lists[$lightest].Add($member) }
         }
         $catchAllBatch = -1
         if ($hasCatchAll) {
@@ -89,6 +106,12 @@ function New-TestPlan {
         }
     }
     return $plan
+}
+
+# The entry a class goes in when parts and batches are made: the browser test classes all go in one (see above).
+function Get-TestGroup([string]$Class) {
+    if ($Class.StartsWith('OpenBook.Integration.Tests.Browser.', [StringComparison]::Ordinal)) { return 'OpenBook.Integration.Tests.Browser.*' }
+    return $Class
 }
 
 function Get-BatchFilter {
