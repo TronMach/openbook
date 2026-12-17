@@ -2609,6 +2609,9 @@
   <data name="For payouts posted before a state's tax agency was set up (or before their orders came in): the tax each one put in the channel's tax account moves to the agency of the state it was shipped to, by an entry on the date chosen. The bank isn't touched; voiding a payout takes its move back too." xml:space="preserve">
     <value>For payouts posted before a state's tax agency was set up (or before their orders came in): the tax each one put in the channel's tax account moves to the agency of the state it was shipped to, by an entry on the date chosen. The bank isn't touched; voiding a payout takes its move back too.</value>
   </data>
+  <data name="For people whose computer can't make a passkey. They need two-factor sign-in turned on, and passkeys they add from there still wait for an admin. Only with Any device chosen." xml:space="preserve">
+    <value>For people whose computer can't make a passkey. They need two-factor sign-in turned on, and passkeys they add from there still wait for an admin. Only with Any device chosen.</value>
+  </data>
   <data name="For sales order" xml:space="preserve">
     <value>For sales order</value>
   </data>
@@ -2665,6 +2668,12 @@
   </data>
   <data name="From Account Info" xml:space="preserve">
     <value>From Account Info</value>
+  </data>
+  <data name="From the internet a two-factor code also works: sign out and sign in again with your password and the code from your authenticator app. Two-factor sign-in can only be turned on from inside the office or an approved device." xml:space="preserve">
+    <value>From the internet a two-factor code also works: sign out and sign in again with your password and the code from your authenticator app. Two-factor sign-in can only be turned on from inside the office or an approved device.</value>
+  </data>
+  <data name="From the internet, also accept a password with a two-factor code" xml:space="preserve">
+    <value>From the internet, also accept a password with a two-factor code</value>
   </data>
   <data name="From warehouse" xml:space="preserve">
     <value>From warehouse</value>
@@ -7141,6 +7150,9 @@
   </data>
   <data name="Through the address for your own people from the internet, an approved device is always needed, whatever you choose here." xml:space="preserve">
     <value>Through the address for your own people from the internet, an approved device is always needed, whatever you choose here.</value>
+  </data>
+  <data name="Through the address for your own people from the internet, an approved device or a two-factor code is needed, whatever you choose here." xml:space="preserve">
+    <value>Through the address for your own people from the internet, an approved device or a two-factor code is needed, whatever you choose here.</value>
   </data>
   <data name="Tick" xml:space="preserve">
     <value>Tick</value>

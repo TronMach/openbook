@@ -171,6 +171,7 @@ public sealed class SingleSignOnService(
         s.SsoOnly,
         DeviceRule = s.DeviceRule.ToString(),
         s.TrustedNetworks,
+        s.OutsideTwoFactor,
     });
 
     private async Task<User> AcceptInviteAsync(UserInvite invite, string login, DateTimeOffset now, CancellationToken ct)

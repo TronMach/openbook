@@ -107,18 +107,22 @@ public static class WebSecurity
     /// Signed in with this passkey: always a new session on it, so a browser held to the passkeys page that then signs in
     /// with an approved passkey counts as on that device. Its old session ends.
     /// </param>
-    public static async Task SignInAsync(HttpContext http, AuthenticatedUser user, bool mustSetUpTwoFactor = false, Guid? passkeyId = null)
+    /// <param name="withTwoFactor">
+    /// It passed the two-factor step: likewise always a new session, which keeps that for the door for the internet.
+    /// </param>
+    public static async Task SignInAsync(HttpContext http, AuthenticatedUser user, bool mustSetUpTwoFactor = false, Guid? passkeyId = null, bool withTwoFactor = false)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(user);
         var auth = http.RequestServices.GetRequiredService<AuthService>();
         var ct = http.RequestAborted;
         Guid? current = AuthService.SessionIdOf(http.User) is { } id && http.User.FindFirstValue(ClaimTypes.NameIdentifier) == user.Id.ToString() ? id : null;
-        if (current is { } old && passkeyId is not null)
+        var fresh = passkeyId is not null || withTwoFactor;
+        if (current is { } old && fresh)
             await auth.EndSessionAsync(user.Id, old, audit: false, ct);
-        var sessionId = current is { } kept && passkeyId is null && await auth.RenewSessionAsync(kept, user, ct)
+        var sessionId = current is { } kept && !fresh && await auth.RenewSessionAsync(kept, user, ct)
             ? kept
-            : await auth.StartSessionAsync(user, UserAgents.Describe(http.Request.Headers.UserAgent), http.Connection.RemoteIpAddress?.ToString(), passkeyId, ct);
+            : await auth.StartSessionAsync(user, UserAgents.Describe(http.Request.Headers.UserAgent), http.Connection.RemoteIpAddress?.ToString(), passkeyId, withTwoFactor, ct);
         Claim[] setup = mustSetUpTwoFactor ? [new Claim(TwoFactorSetupClaim, "required")] : [];
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
             [.. Claims(user), new Claim(AuthService.SessionClaim, sessionId.ToString()), .. setup], CookieAuthenticationDefaults.AuthenticationScheme));
@@ -138,7 +142,7 @@ public static class WebSecurity
     {
         ArgumentNullException.ThrowIfNull(result);
         http.RequestServices.GetRequiredService<TwoFactorCookies>().EndPending(http);
-        await SignInAsync(http, result.User!, result.MustSetUpTwoFactor, result.PasskeyId);
+        await SignInAsync(http, result.User!, result.MustSetUpTwoFactor, result.PasskeyId, result.WithTwoFactor);
         var back = SafeReturnUrl(returnUrl);
         return result.MustSetUpTwoFactor ? "/account/two-factor?required=true" : back;
     }

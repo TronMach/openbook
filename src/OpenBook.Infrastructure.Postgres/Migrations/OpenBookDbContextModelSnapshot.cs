@@ -2081,6 +2081,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<bool>("OutsideTwoFactor")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ProtectedSsoClientSecret")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
@@ -2374,6 +2377,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("WithTwoFactor")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 

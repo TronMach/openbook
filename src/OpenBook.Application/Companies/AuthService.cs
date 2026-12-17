@@ -35,6 +35,7 @@ public sealed record AuthenticatedUser(Guid Id, string Username, string Security
 /// <param name="MustSetUpTwoFactor">Signed in, but two-factor sign-in is required for the role and not set up yet: the session may only set it up.</param>
 /// <param name="TwoFactorSince">With <see cref="SignInStatus.TwoFactorRequired"/>: when it was turned on, for checking a remembered browser.</param>
 /// <param name="PasskeyId">Signed in with this passkey: the session keeps it, so the device rule can tell an approved device.</param>
+/// <param name="WithTwoFactor">Passed the two-factor step: the session keeps it, for the door for the internet (<see cref="SignInSettings.OutsideTwoFactor"/>).</param>
 public sealed record SignInResult(
     SignInStatus Status,
     AuthenticatedUser? User = null,
@@ -43,7 +44,8 @@ public sealed record SignInResult(
     DateTimeOffset? TwoFactorSince = null,
     bool UsedRecoveryCode = false,
     int RecoveryCodesLeft = 0,
-    Guid? PasskeyId = null);
+    Guid? PasskeyId = null,
+    bool WithTwoFactor = false);
 
 /// <summary>Local username/password sign-in with lockout after repeated failures.</summary>
 public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, SignInThrottle throttle, IClock clock, SecurityNotices? notices = null)
@@ -197,10 +199,12 @@ public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, Sig
 
     /// <summary>A new session for a browser that just signed in.</summary>
     /// <param name="passkeyId">The passkey it signed in with, if any.</param>
-    public async Task<Guid> StartSessionAsync(AuthenticatedUser user, string? device, string? address, Guid? passkeyId = null, CancellationToken ct = default)
+    /// <param name="withTwoFactor">It passed the two-factor step.</param>
+    public async Task<Guid> StartSessionAsync(AuthenticatedUser user, string? device, string? address, Guid? passkeyId = null, bool withTwoFactor = false,
+        CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var session = UserSession.Start(user.Id, user.SecurityStamp, device, address, clock.UtcNow, passkeyId);
+        var session = UserSession.Start(user.Id, user.SecurityStamp, device, address, clock.UtcNow, passkeyId, withTwoFactor);
         // A sign-in from a device the user has never signed in from is worth a line in the audit log (and a webhook, for alerts);
         // their very first sign-in isn't news.
         var devices = await store.ListSessionDevicesAsync(user.Id, ct);

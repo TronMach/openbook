@@ -20,7 +20,7 @@ internal sealed class SetupForm : Form
     private readonly FlowLayoutPanel _body = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Dock = DockStyle.Fill };
     private readonly Button _back = new() { Text = "< &Back", AutoSize = true };
     private readonly Button _next = new() { Text = "&Next >", AutoSize = true };
-    private readonly Button _close = new() { Text = "&Close", AutoSize = true, DialogResult = DialogResult.Cancel };
+    private readonly Button _close = new() { Text = "&Close", AutoSize = true };
     private readonly CheckBox _customers = new()
     {
         Text = "Customers also open invoice links, the customer portal, or pay online from OpenBook",
@@ -107,6 +107,8 @@ internal sealed class SetupForm : Form
         buttons.Controls.AddRange([_close, _next, _back]);
         _back.Click += (_, _) => Go(_step - 1);
         _next.Click += (_, _) => Go(_step + 1);
+        // Run by Application.Run, not ShowDialog: a button's DialogResult wouldn't close the window (found 2026-12-16).
+        _close.Click += (_, _) => Close();
         CancelButton = _close;
 
         base.Controls.Add(page);
@@ -615,6 +617,7 @@ internal sealed class SetupForm : Form
             Say("2. Now approve it from inside the office: open OpenBook at its usual address, sign in as an administrator, and go to Settings → Sign-in and two-factor → Trusted devices. Check that the name, the address and the time are yours, then press Approve.");
             Say("3. Back at the new address, reload the page. You're in, and from now on that device signs you in without a password.");
             Row(Button("Open the new address", () => { Commands.Open(staff + "/account/passkeys"); return Task.CompletedTask; }));
+            Say("No passkey on that computer? Turn on two-factor sign-in for yourself in the office, then tick \"From the internet, also accept a password with a two-factor code\" under Trusted devices. The new address then takes your password and the code from your authenticator app.");
             Heading("Then each person who works away from the office");
             Say($"They open {staff}, sign in, and add a passkey on each device they use. Approve only what you know is theirs: ask them, by phone or in person, before pressing Approve. If nobody you know added it, remove it there and reset that person's password.");
         }
