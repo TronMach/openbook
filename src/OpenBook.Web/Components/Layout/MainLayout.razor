@@ -10,7 +10,9 @@
     <Authorized>
         <header class="topbar">
             <a class="brand" href="/">OpenBook</a>
-            <nav aria-label="@L["Main menu"]">
+            @{ var barStyle = !_simple && _menu == MenuStyle.Bar; }
+            @* data-bar: shortcuts.js keeps the bar style on one line, moving the last pages that don't fit into More ▾. *@
+            <nav aria-label="@L["Main menu"]" data-bar="@(barStyle ? "" : null)">
                 @* The simple view's menus are in the bar below; here the nav only keeps the space. *@
                 @if (!_simple && _menu == MenuStyle.DropDowns)
                 {
@@ -20,7 +22,7 @@
                 {
                     @foreach (var href in Editions.Menu(_edition, _settlements, _dispatch).Where(context.User.CanReach))
                     {
-                        @MenuLink(href)
+                        @MenuLink(href, entry: href != "/")
                     }
                 }
                 else if (!_simple)
@@ -31,6 +33,18 @@
                     {
                         @BarLink(entry)
                     }
+                }
+                @if (barStyle)
+                {
+                    @* Filled by shortcuts.js with the pages that don't fit; hidden while they all do, and without script. *@
+                    <details class="menu bar-more" data-bar-more hidden>
+                        <summary title="@L["The pages on your top bar that don't fit on the screen"]">@L["More"] ▾</summary>
+                        <div class="menu-list">
+                            <div class="bar-more-pages" data-bar-more-pages></div>
+                            <hr />
+                            <a href="/account/top-bar">@L["Customize the top bar"]</a>
+                        </div>
+                    </details>
                 }
                 @if (!_simple)
                 {
@@ -247,34 +261,35 @@ else
 
     // A page on the person's own bar: its picture, then their name for it, else its usual name.
     private RenderFragment BarLink(OpenBook.Application.Companies.BarEntry entry) =>
-        @<NavLink href="@entry.Path" class="area-link" Match="@(entry.Path.Contains('?') ? NavLinkMatch.All : NavLinkMatch.Prefix)">@if (_icons) { @AreaIcons.Svg(AreaIcons.ForPage(entry.Path)) }<span>@(entry.Name ?? Catalog.Label(entry.Path, _edition) ?? PageCatalog.Humanize(entry.Path))</span></NavLink>;
+        @<NavLink href="@entry.Path" class="area-link bar-entry" Match="@(entry.Path.Contains('?') ? NavLinkMatch.All : NavLinkMatch.Prefix)">@if (_icons) { @AreaIcons.Svg(AreaIcons.ForPage(entry.Path)) }<span>@(entry.Name ?? Catalog.Label(entry.Path, _edition) ?? PageCatalog.Humanize(entry.Path))</span></NavLink>;
 
     // Each label is written out so the string catalog finds it.
-    private RenderFragment MenuLink(string href) => href switch
+    private RenderFragment MenuLink(string href, bool entry = false) => href switch
     {
         "/" => Area("/", L["Home"], NavLinkMatch.All),
-        "/accounts" => Area("/accounts", L["Accounts"]),
-        "/banking" => Area("/banking", L["Banking"]),
-        "/sales" => Area("/sales", L["Sales"]),
-        "/purchases" => Area("/purchases", L["Purchases"]),
-        "/inventory" => Area("/inventory", L["Inventory"]),
-        "/projects" => Area("/projects", L["Projects"]),
-        "/time" => Area("/time", L["Time"]),
-        "/nonprofit" => Area("/nonprofit", L["Nonprofit"]),
-        "/settlements" => Area("/settlements", L["Settlements"]),
-        "/dispatch" => Area("/dispatch", L["Dispatch"]),
+        "/accounts" => Area("/accounts", L["Accounts"], entry: entry),
+        "/banking" => Area("/banking", L["Banking"], entry: entry),
+        "/sales" => Area("/sales", L["Sales"], entry: entry),
+        "/purchases" => Area("/purchases", L["Purchases"], entry: entry),
+        "/inventory" => Area("/inventory", L["Inventory"], entry: entry),
+        "/projects" => Area("/projects", L["Projects"], entry: entry),
+        "/time" => Area("/time", L["Time"], entry: entry),
+        "/nonprofit" => Area("/nonprofit", L["Nonprofit"], entry: entry),
+        "/settlements" => Area("/settlements", L["Settlements"], entry: entry),
+        "/dispatch" => Area("/dispatch", L["Dispatch"], entry: entry),
         "/customers" => _edition switch
         {
-            Edition.Nonprofit => Area("/customers", L["Donors"]),
-            Edition.ProfessionalServices => Area("/customers", L["Clients"]),
-            _ => Area("/customers", L["Customers"]),
+            Edition.Nonprofit => Area("/customers", L["Donors"], entry: entry),
+            Edition.ProfessionalServices => Area("/customers", L["Clients"], entry: entry),
+            _ => Area("/customers", L["Customers"], entry: entry),
         },
-        "/journal" => Area("/journal", L["Journal"]),
-        "/reports" => Area("/reports", L["Reports"]),
-        _ => Area("/dashboard", L["Dashboard"]),
+        "/journal" => Area("/journal", L["Journal"], entry: entry),
+        "/reports" => Area("/reports", L["Reports"], entry: entry),
+        _ => Area("/dashboard", L["Dashboard"], entry: entry),
     };
 
     // An area's link in the top bar: its picture (unless the person turned them off), then its name.
-    private RenderFragment Area(string href, string label, NavLinkMatch match = NavLinkMatch.Prefix) =>
-        @<NavLink href="@href" class="area-link" Match="match">@if (_icons) { @AreaIcons.Svg(AreaIcons.For(href)) }<span>@label</span></NavLink>;
+    // entry: one of the pages between Home and Settings, which may move into More ▾ and which g then 1 to 9 count.
+    private RenderFragment Area(string href, string label, NavLinkMatch match = NavLinkMatch.Prefix, bool entry = false) =>
+        @<NavLink href="@href" class="@(entry ? "area-link bar-entry" : "area-link")" Match="match">@if (_icons) { @AreaIcons.Svg(AreaIcons.For(href)) }<span>@label</span></NavLink>;
 }
