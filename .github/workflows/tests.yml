@@ -4,11 +4,15 @@
 # databases but isn't a superuser, as locally). Windows, like the release workflow, whose test
 # step has passed there on every release. Failed tests are listed on the run's summary page and their trx files kept.
 # The server edition runs on Linux, so the SQLite suite runs there too (without the browser tests, which the Windows jobs
-# run), and the Docker image is built and started on SQLite and on PostgreSQL until its health check answers.
+# run; in two parts at once since 2026-12-17), and the Docker image is built and started on SQLite and on PostgreSQL until
+# its health check answers.
 # The Release build job also checks every package's licence (tools/check-licences.ps1), so a Dependabot update can't
 # bring in one OpenBook can't use.
 # Since 2026-12-01 the Windows suites run as three parts each, every part with its own checkpoint, so "Re-run failed
 # jobs" repeats only a failed part and carries on inside it (run-tests.ps1 -ResumeFrom).
+# Since 2026-12-17 the test jobs build without the code analysers (RunAnalyzers=false, about a third of a build): the
+# Release build job runs them over the whole solution, and its warnings stop the run as before. Each test job prints its
+# classes' times at the end, for refreshing tools/test-times.json (docs/dev/testing.md).
 # Four checks are required on master, so every pull request must report them: "SQLite (all tests, Release build)" and
 # "PostgreSQL (integration tests)" (each passing only when its parts did), "Linux (SQLite tests)" and "Docker image". A
 # pull request runs this workflow whatever it changes, and the jobs skip (which counts as passing) when it changes only
@@ -91,7 +95,9 @@ jobs:
 
       - name: Every test class in exactly one part and batch
         shell: pwsh
-        run: ./tools/check-test-batches.ps1
+        run: |
+          ./tools/check-test-batches.ps1
+          ./tools/check-test-batches.ps1 -TimesFile tools/test-times.postgres.json
 
   # The whole suite took 83 to 85 minutes in one job by 2026-12-01, so it runs as three parts at once (run-tests.ps1
   # -Part n -Parts 3, classes split by tools/test-times.json), each building for itself: a build takes a few minutes,
@@ -102,12 +108,14 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: windows-latest
-    # About 55 test-minutes a part at 2 at once, plus the build: 35 to 40 minutes expected.
+    # About 20 to 25 minutes a part with the build (2026-12-17).
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         part: [1, 2, 3]
+    env:
+      RunAnalyzers: 'false'
     steps:
       - uses: actions/checkout@v7
 
@@ -126,10 +134,16 @@ jobs:
           path: ${{ runner.temp }}/earlier
 
       # -HangTimeout: a test running longer than 15 minutes is stopped and named; its batch doesn't finish, so a re-run
-      # runs it again.
+      # runs it again. 3 tests at once on the runner's 4 processors (the Linux job's number; locally a quarter of the
+      # processors), and 2 batches, as each one sets the template databases up again.
       - name: Test
         shell: pwsh
-        run: ./tools/run-tests.ps1 -Part ${{ matrix.part }} -Parts 3 -HangTimeout 15m -Results "$env:RUNNER_TEMP/test-results" -ResumeFrom "$env:RUNNER_TEMP/earlier"
+        run: ./tools/run-tests.ps1 -Part ${{ matrix.part }} -Parts 3 -Threads 3 -Batches 2 -HangTimeout 15m -Results "$env:RUNNER_TEMP/test-results" -ResumeFrom "$env:RUNNER_TEMP/earlier"
+
+      - name: Class times
+        if: always()
+        shell: pwsh
+        run: ./tools/ci-class-times.ps1 "$env:RUNNER_TEMP/test-results"
 
       # Kept whatever happened, a time limit included: then the step is cancelled (failure() is false, cancelled() true)
       # and these steps still run (tried 2026-12-01).
@@ -172,13 +186,21 @@ jobs:
           echo "Release build and licences: $RELEASE. The three SQLite parts: $PARTS."
           test "$RELEASE" = success && test "$PARTS" = success
 
-  linux:
-    name: Linux (SQLite tests)
+  # The SQLite suite without the browser tests, in two parts at once (one took 22 to 29 minutes by 2026-12-17), split by
+  # tools/test-times.json as the Windows parts are, without checkpoints: a re-run repeats the part.
+  linux-parts:
+    name: Linux part ${{ matrix.part }} of 2
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
-    # 90: 35 to 49 minutes on 2026-12-01, and one run was stopped at 60 with no test failed.
-    timeout-minutes: 90
+    # 90 for the whole suite in one job: 35 to 49 minutes on 2026-12-01, and one run was stopped at 60 with no test failed.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    env:
+      RunAnalyzers: 'false'
     steps:
       - uses: actions/checkout@v7
 
@@ -193,8 +215,21 @@ jobs:
       - name: Build
         run: dotnet build tests/OpenBook.Integration.Tests -nologo -v q && dotnet build tests/OpenBook.Domain.Tests -nologo -v q
 
+      # The browser tests are left out of the split (they don't run here), so they go to the catch-all part and skip.
+      - name: This part's test classes
+        id: plan
+        shell: pwsh
+        run: |
+          . ./tools/test-batches.ps1
+          $times = Read-TestTimes tools/test-times.json
+          foreach ($class in @($times.Keys)) { if ((Get-TestGroup $class) -ne $class) { $times.Remove($class) } }
+          $batch = New-TestPlan -Times $times -Parts 2 -Batches 1 | Where-Object Part -eq ${{ matrix.part }}
+          Write-Host "Part ${{ matrix.part }}: $($batch.Classes.Count) classes, about $([Math]::Round($batch.Seconds / 60)) test-minutes$(if ($batch.CatchAll) { ', and any class the times file doesn''t list' })."
+          "filter=$(Get-BatchFilter -Batch $batch -Known ([string[]]@($times.Keys)))" >> $env:GITHUB_OUTPUT
+
       # A test running longer than 15 minutes is stopped and named (in the log and the blame sequence file kept below).
       - name: Test (Domain)
+        if: matrix.part == 1
         run: dotnet test tests/OpenBook.Domain.Tests --no-build -nologo --blame-hang-timeout 15m --blame-hang-dump-type none --logger "trx;LogFilePrefix=linux" --results-directory "$RUNNER_TEMP/test-results"
 
       - name: Test (Integration)
@@ -202,7 +237,13 @@ jobs:
           OPENBOOK_TEST_BROWSER: '0'
           OPENBOOK_TEST_TIMES: ${{ github.workspace }}/tools/test-times.json
           OPENBOOK_TEST_MONITOR: ${{ runner.temp }}/test-monitor/
-        run: dotnet test tests/OpenBook.Integration.Tests --no-build -nologo --blame-hang-timeout 15m --blame-hang-dump-type none --logger "trx;LogFilePrefix=linux" --logger "console;verbosity=minimal" --results-directory "$RUNNER_TEMP/test-results" -- xUnit.MaxParallelThreads=3
+          FILTER: ${{ steps.plan.outputs.filter }}
+        run: dotnet test tests/OpenBook.Integration.Tests --no-build -nologo --filter "$FILTER" --blame-hang-timeout 15m --blame-hang-dump-type none --logger "trx;LogFilePrefix=linux" --logger "console;verbosity=minimal" --results-directory "$RUNNER_TEMP/test-results" -- xUnit.MaxParallelThreads=3
+
+      - name: Class times
+        if: always()
+        shell: pwsh
+        run: ./tools/ci-class-times.ps1 "$env:RUNNER_TEMP/test-results"
 
       # The test host's monitor (HostMonitor: memory, GC pauses, thread pool, swap and stolen time, slow requests), kept
       # from every run so a slow one can be compared with an ordinary one.
@@ -210,7 +251,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: linux-test-monitor-attempt${{ github.run_attempt }}
+          name: linux-part${{ matrix.part }}-test-monitor-attempt${{ github.run_attempt }}
           path: ${{ runner.temp }}/test-monitor/
           if-no-files-found: ignore
           retention-days: 14
@@ -219,11 +260,26 @@ jobs:
         if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
-          name: linux-test-results-attempt${{ github.run_attempt }}
+          name: linux-part${{ matrix.part }}-test-results-attempt${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/test-results/*.trx
             ${{ runner.temp }}/test-results/**/Sequence_*.xml
           retention-days: 14
+
+  # The check master requires, under its old name (see the SQLite one).
+  linux:
+    name: Linux (SQLite tests)
+    needs: [changes, linux-parts]
+    if: ${{ always() && needs.changes.outputs.docs_only != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Both parts passed?
+        env:
+          PARTS: ${{ needs.linux-parts.result }}
+        run: |
+          echo "The two Linux parts: $PARTS."
+          test "$PARTS" = success
 
   container:
     name: Docker image
@@ -261,6 +317,8 @@ jobs:
       fail-fast: false
       matrix:
         part: [1, 2, 3]
+    env:
+      RunAnalyzers: 'false'
     steps:
       - uses: actions/checkout@v7
 
@@ -286,7 +344,12 @@ jobs:
 
       - name: Test
         shell: pwsh
-        run: ./tools/run-tests.ps1 -Postgres -Part ${{ matrix.part }} -Parts 3 -HangTimeout 15m -Results "$env:RUNNER_TEMP/test-results" -ResumeFrom "$env:RUNNER_TEMP/earlier"
+        run: ./tools/run-tests.ps1 -Postgres -Part ${{ matrix.part }} -Parts 3 -Batches 2 -HangTimeout 15m -Results "$env:RUNNER_TEMP/test-results" -ResumeFrom "$env:RUNNER_TEMP/earlier"
+
+      - name: Class times
+        if: always()
+        shell: pwsh
+        run: ./tools/ci-class-times.ps1 "$env:RUNNER_TEMP/test-results"
 
       - name: Keep the checkpoint
         if: always()
