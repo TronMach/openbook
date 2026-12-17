@@ -220,6 +220,7 @@ builder.Services.Configure<FormOptions>(o =>
 builder.Services.AddScoped<OpenBook.Web.Components.LineFieldCache>();
 builder.Services.AddScoped<OpenBook.Web.Components.RenderTurn>();
 builder.Services.AddScoped<OpenBook.Web.Components.SettingsCatalog>();
+builder.Services.AddScoped<OpenBook.Web.Components.GoToAnything.GoToFinder>();
 
 var app = builder.Build();
 app.UseOpenBookTrustedProxies();
@@ -300,6 +301,7 @@ app.MapGet("/healthz", async (OpenBook.Infrastructure.Persistence.OpenBookDbCont
     await db.Database.CanConnectAsync(ct) ? Results.Ok("ok") : Results.StatusCode(StatusCodes.Status503ServiceUnavailable)).AllowAnonymous();
 app.MapOpenBookApi();
 app.MapAccountEndpoints();
+app.MapGoToEndpoints();
 app.MapNexusEndpoints();
 app.MapMicrosoftMailEndpoints();
 app.MapPasskeyEndpoints();

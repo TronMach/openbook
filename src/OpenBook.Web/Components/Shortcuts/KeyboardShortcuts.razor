@@ -101,12 +101,19 @@ else
     [
         new("anywhere", L["Anywhere"], L["Single keys work when you aren't typing in a box."],
         [
-            new("/", L["Jump to search"], L["Jump to search"]),
+            new("/", L["Jump to search"]),
             new("?", L["Show the keyboard shortcuts"], L["Show the keyboard shortcuts"]),
             new("g ?", L["Open the user guide at the chapter for this page"]),
             new("Ctrl+Enter", L["Save the form you're typing in"], L["Save the form you're typing in"]),
             new("Esc", L["Close an open menu or a full-screen preview"]),
         ], ["shortcuts.js", "forms.js"]),
+        new("goto", L["Go to anything"], L["The Go to button in the top bar opens the same box."],
+        [
+            new("Ctrl+K", L["Find any page, report, setting or record and go to it"], L["Go to any page, setting or record"]),
+            new("Down|Up", L["Move through the matches"]),
+            new("Enter", L["Open the first match, or the one you moved to"]),
+            new("Esc", L["Close the box"]),
+        ], ["goto.js"]),
         new("go", L["Go to"], null,
         [
             new("g h", L["Home"]),
