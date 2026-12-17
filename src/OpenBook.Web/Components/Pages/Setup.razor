@@ -1,4 +1,4 @@
-@page "/setup"
+﻿@page "/setup"
 @attribute [AllowAnonymous]
 @using System.ComponentModel.DataAnnotations
 @using System.Security.Claims
@@ -13,6 +13,7 @@
 @inject ItemService Items
 @inject NavigationManager Navigation
 @inject SetupCode Code
+@inject OpenBook.Web.Hosting.CompanySwitch Companies
 
 <PageTitle>Set up your company · OpenBook</PageTitle>
 
@@ -444,6 +445,7 @@
 
             State.MarkSetUp();
             Code.Used();
+            Companies.Companies?.Renamed(Input.CompanyName);
             await WebSecurity.SignInAsync(HttpContext, new AuthenticatedUser(owner.Id, owner.Username, owner.SecurityStamp, owner.Role));
             if (upload is not null)
             {

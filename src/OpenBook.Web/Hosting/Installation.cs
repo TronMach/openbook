@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace OpenBook.Web.Hosting;
 
@@ -32,20 +32,39 @@ public sealed class Installation
 
     public const int DefaultPort = 5180;
 
-    private Installation(InstallKind kind, string? dataFolder, string? appFolder, int port, bool openBrowser)
+    private Installation(InstallKind kind, string? dataFolder, string? appFolder, int port, bool openBrowser, string? companyFolder = null)
     {
         Kind = kind;
         DataFolder = dataFolder;
         AppFolder = appFolder;
         Port = port;
         OpenBrowser = openBrowser;
+        CompanyFolder = companyFolder ?? dataFolder;
     }
+
+    /// <summary>
+    /// The same install with another of its companies open (<see cref="CompanyList"/>): its company file and backups are in
+    /// <paramref name="companyFolder"/>; settings, keys, logs, the lock and <see cref="RunningFile"/> stay the install's.
+    /// </summary>
+    public Installation ForCompany(string companyFolder)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(companyFolder);
+        if (DataFolder is null)
+            throw new InvalidOperationException("Only OpenBook Desktop and Server for Windows keep several companies.");
+        return new Installation(Kind, DataFolder, AppFolder, Port, OpenBrowser, Path.GetFullPath(companyFolder, DataFolder));
+    }
+
+    /// <summary>The same install on another port (Desktop keeps the port it got when it opens another company).</summary>
+    public Installation OnPort(int port) => new(Kind, DataFolder, AppFolder, port, OpenBrowser, CompanyFolder);
 
     public InstallKind Kind { get; }
     public bool IsDesktop => Kind == InstallKind.Desktop;
     public bool IsWindowsServer => Kind == InstallKind.WindowsServer;
 
-    /// <summary>Desktop: the folder in Documents holding the company file and its backups. Windows Server: its one folder.</summary>
+    /// <summary>
+    /// Desktop: the folder in Documents holding the first company's file and backups, and the others' folders
+    /// (<see cref="CompanyFolder"/>). Windows Server: its one folder.
+    /// </summary>
     public string? DataFolder { get; }
 
     /// <summary>The folder for keys, logs and <see cref="RunningFile"/>: in the user's local app data on Desktop, the same as <see cref="DataFolder"/> on Windows Server.</summary>
@@ -73,8 +92,17 @@ public sealed class Installation
         }
     }
 
-    public string? CompanyFile => DataFolder is null ? null : Path.Combine(DataFolder, "openbook.db");
-    public string? BackupFolder => DataFolder is null ? null : Path.Combine(DataFolder, "Backups");
+    /// <summary>
+    /// The open company's folder: <see cref="DataFolder"/> for the first company, <c>Companies\{name}</c> inside it for the
+    /// others (<see cref="CompanyList"/>).
+    /// </summary>
+    public string? CompanyFolder { get; }
+
+    /// <summary>True when the company open is one of several kept in <see cref="DataFolder"/>, not just the one file.</summary>
+    public bool KeepsCompanies => DataFolder is not null;
+
+    public string? CompanyFile => CompanyFolder is null ? null : Path.Combine(CompanyFolder, "openbook.db");
+    public string? BackupFolder => CompanyFolder is null ? null : Path.Combine(CompanyFolder, "Backups");
     public string? KeysFolder => AppFolder is null ? null : Path.Combine(AppFolder, "keys");
     public string? LogFolder => AppFolder is null ? null : Path.Combine(AppFolder, "logs");
 

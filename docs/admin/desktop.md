@@ -12,7 +12,7 @@ Installing a newer version over it keeps everything; it stops a running OpenBook
 
 ## Moving to a new computer
 
-Copy `Documents\OpenBook` and `%LOCALAPPDATA%\OpenBook\keys`. Without the keys folder the books are safe, but saved passwords, bank connections, ACH numbers and two-factor sign-in have to be set up again.
+Copy `Documents\OpenBook` (with its `Companies` folder and `companies.json`, when there are several companies) and `%LOCALAPPDATA%\OpenBook\keys`. Without the keys folder the books are safe, but saved passwords, bank connections, ACH numbers and two-factor sign-in have to be set up again.
 
 ## Updates
 
@@ -29,6 +29,7 @@ If an update stops partway and OpenBook won't start, your books are safe in Docu
 | What | Where |
 |---|---|
 | Company file | `Documents\OpenBook\openbook.db` |
+| Other companies (Settings > Companies), each with its own `openbook.db` and `Backups` | `Documents\OpenBook\Companies\<name>`, listed in `Documents\OpenBook\companies.json` |
 | Daily backups (on from the start, 14 kept) | `Documents\OpenBook\Backups` |
 | Data Protection keys (stored passwords, two-factor sign-in) | `%LOCALAPPDATA%\OpenBook\keys` |
 | Logs, add-ins | `%LOCALAPPDATA%\OpenBook\logs`, `%LOCALAPPDATA%\OpenBook\plugins` |
@@ -38,6 +39,8 @@ If an update stops partway and OpenBook won't start, your books are safe in Docu
 To keep the company file somewhere else, set the environment variable `OpenBook__Desktop__DataFolder` to a folder; the port can be changed with `OpenBook__Desktop__Port`. There are no database or address settings on the pages.
 
 The program folder's `openbook.install.json` makes every run of it a desktop one, commands included. From a command prompt in the program folder:
+
+Every command works on the company that was open last; add `--company "<name>"` for another one.
 
 - `OpenBook.Web.exe reset-password <username>`: a forgotten password when the tray icon isn't there (OpenBook quit first is safest; otherwise the tray's **Reset password…** does the same). Add `--restore-admin` to make them an active admin, when nobody else can.
 - `OpenBook.Web.exe encrypt-database` with `OpenBook__EncryptionKey` set: encrypt the company file. Quit OpenBook first (Settings > System > Quit OpenBook) and keep a backup; it refuses while OpenBook is running. `decrypt-database` undoes it. The original stays beside the file as a `.bak` until you delete it.

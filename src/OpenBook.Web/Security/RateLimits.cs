@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Threading.RateLimiting;
 
 namespace OpenBook.Web.Security;
@@ -20,9 +20,9 @@ public static class RateLimits
     public const int DefaultLinksPerMinute = 120;
 
     // The setup page takes the setup code until a company exists.
-    private static readonly string[] SignInPaths = ["/login", "/invite/", "/setup"];
+    private static readonly string[] SignInPaths = ["/login", "/invite/", "/setup", "/companies/arrive"];
 
-    private static readonly string[] LinkPaths = ["/portal/", "/pay/", "/invite/", "/capture/device-status/", "/hooks/", "/view/", "/give", "/reach"];
+    private static readonly string[] LinkPaths = ["/portal/", "/pay/", "/invite/", "/capture/device-status/", "/hooks/", "/view/", "/give", "/reach", "/companies/arrived"];
 
     public static IServiceCollection AddOpenBookRateLimits(this IServiceCollection services, IConfiguration configuration)
     {

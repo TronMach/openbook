@@ -164,6 +164,9 @@
   <data name="1 check was uploaded and read. Check it below." xml:space="preserve">
     <value>1 check was uploaded and read. Check it below.</value>
   </data>
+  <data name="1 company" xml:space="preserve">
+    <value>1 company</value>
+  </data>
   <data name="1 connection" xml:space="preserve">
     <value>1 connection</value>
   </data>
@@ -283,6 +286,9 @@
   </data>
   <data name="A name on the top bar can be at most {0} characters." xml:space="preserve">
     <value>A name on the top bar can be at most {0} characters.</value>
+  </data>
+  <data name="A new company gets its own folder, with its own Backups folder, under {0}. It opens empty, ready to set up, or from a backup of another company file." xml:space="preserve">
+    <value>A new company gets its own folder, with its own Backups folder, under {0}. It opens empty, ready to set up, or from a backup of another company file.</value>
   </data>
   <data name="A new document you leave before saving is kept here, and so is one you save as a draft. Continue it to finish it; it disappears once it's saved. Drafts aren't in the books or reports and take no number until they're saved." xml:space="preserve">
     <value>A new document you leave before saving is kept here, and so is one you save as a draft. Continue it to finish it; it disappears once it's saved. Drafts aren't in the books or reports and take no number until they're saved.</value>
@@ -674,6 +680,9 @@
   <data name="also sign out my other sessions" xml:space="preserve">
     <value>also sign out my other sessions</value>
   </data>
+  <data name="Also signed in now: {0}. Opening another company closes this one for them too, and they sign in there if it has their user names." xml:space="preserve">
+    <value>Also signed in now: {0}. Opening another company closes this one for them too, and they sign in there if it has their user names.</value>
+  </data>
   <data name="Also under Set up on:" xml:space="preserve">
     <value>Also under Set up on:</value>
   </data>
@@ -730,6 +739,9 @@
   </data>
   <data name="an unnamed payer" xml:space="preserve">
     <value>an unnamed payer</value>
+  </data>
+  <data name="Another company is already being opened. Wait a moment and reload this page." xml:space="preserve">
+    <value>Another company is already being opened. Wait a moment and reload this page.</value>
   </data>
   <data name="Any device" xml:space="preserve">
     <value>Any device</value>
@@ -790,6 +802,15 @@
   </data>
   <data name="approved devices only, except on the trusted networks" xml:space="preserve">
     <value>approved devices only, except on the trusted networks</value>
+  </data>
+  <data name="Archive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="Archive {0}? It's hidden from this list, and nothing is deleted." xml:space="preserve">
+    <value>Archive {0}? It's hidden from this list, and nothing is deleted.</value>
+  </data>
+  <data name="Archived companies" xml:space="preserve">
+    <value>Archived companies</value>
   </data>
   <data name="Area" xml:space="preserve">
     <value>Area</value>
@@ -935,8 +956,14 @@
   <data name="Back to {0}" xml:space="preserve">
     <value>Back to {0}</value>
   </data>
+  <data name="Back up and open" xml:space="preserve">
+    <value>Back up and open</value>
+  </data>
   <data name="Back Up Company" xml:space="preserve">
     <value>Back Up Company</value>
+  </data>
+  <data name="Back up this company and start the new one" xml:space="preserve">
+    <value>Back up this company and start the new one</value>
   </data>
   <data name="Back up to {0}" xml:space="preserve">
     <value>Back up to {0}</value>
@@ -1666,6 +1693,9 @@
   </data>
   <data name="Commodity" xml:space="preserve">
     <value>Commodity</value>
+  </data>
+  <data name="Companies" xml:space="preserve">
+    <value>Companies</value>
   </data>
   <data name="Company" xml:space="preserve">
     <value>Company</value>
@@ -2783,6 +2813,9 @@
   <data name="Give the category's name, or choose to take them out of their category." xml:space="preserve">
     <value>Give the category's name, or choose to take them out of their category.</value>
   </data>
+  <data name="Give the new company a name." xml:space="preserve">
+    <value>Give the new company a name.</value>
+  </data>
   <data name="Give the new price." xml:space="preserve">
     <value>Give the new price.</value>
   </data>
@@ -2893,6 +2926,9 @@
   </data>
   <data name="Help" xml:space="preserve">
     <value>Help</value>
+  </data>
+  <data name="Hidden from the list above. Their files and backups are where they were." xml:space="preserve">
+    <value>Hidden from the list above. Their files and backups are where they were.</value>
   </data>
   <data name="Hide inactive" xml:space="preserve">
     <value>Hide inactive</value>
@@ -3302,6 +3338,9 @@
   <data name="Keep {link}: it opens the document. &quot;Reply STOP to opt out.&quot; goes under every text." xml:space="preserve">
     <value>Keep {link}: it opens the document. "Reply STOP to opt out." goes under every text.</value>
   </data>
+  <data name="Kept in" xml:space="preserve">
+    <value>Kept in</value>
+  </data>
   <data name="Kept in the invoice's history and the audit log." xml:space="preserve">
     <value>Kept in the invoice's history and the audit log.</value>
   </data>
@@ -3349,6 +3388,9 @@
   </data>
   <data name="Last changed" xml:space="preserve">
     <value>Last changed</value>
+  </data>
+  <data name="Last opened" xml:space="preserve">
+    <value>Last opened</value>
   </data>
   <data name="Last quarter" xml:space="preserve">
     <value>Last quarter</value>
@@ -3899,6 +3941,9 @@
   <data name="No commissions are waiting through {0}." xml:space="preserve">
     <value>No commissions are waiting through {0}.</value>
   </data>
+  <data name="no companies" xml:space="preserve">
+    <value>no companies</value>
+  </data>
   <data name="No custom fields" xml:space="preserve">
     <value>No custom fields</value>
   </data>
@@ -4349,6 +4394,9 @@
   <data name="Once the server is connected, your own people open OpenBook at its Tailscale address, in the office too." xml:space="preserve">
     <value>Once the server is connected, your own people open OpenBook at its Tailscale address, in the office too.</value>
   </data>
+  <data name="One company is open at a time. Opening another backs up this one first, closes it, and opens the other at the same address. Each company has its own users, settings and backups." xml:space="preserve">
+    <value>One company is open at a time. Opening another backs up this one first, closes it, and opens the other at the same address. Each company has its own users, settings and backups.</value>
+  </data>
   <data name="One line per receipt. Saving hands the claim in for approval; attach the receipts on the claim's page afterwards." xml:space="preserve">
     <value>One line per receipt. Saving hands the claim in for approval; attach the receipts on the claim's page afterwards.</value>
   </data>
@@ -4427,6 +4475,12 @@
   <data name="Open" xml:space="preserve">
     <value>Open</value>
   </data>
+  <data name="Open another company" xml:space="preserve">
+    <value>Open another company</value>
+  </data>
+  <data name="Open another company, start a new one, or archive one you no longer use." xml:space="preserve">
+    <value>Open another company, start a new one, or archive one you no longer use.</value>
+  </data>
   <data name="Open anyway" xml:space="preserve">
     <value>Open anyway</value>
   </data>
@@ -4450,6 +4504,9 @@
   </data>
   <data name="Open loads only" xml:space="preserve">
     <value>Open loads only</value>
+  </data>
+  <data name="Open now" xml:space="preserve">
+    <value>Open now</value>
   </data>
   <data name="open now by {0}" xml:space="preserve">
     <value>open now by {0}</value>
@@ -4510,6 +4567,9 @@
   </data>
   <data name="Open your authenticator app and add an account by scanning this code." xml:space="preserve">
     <value>Open your authenticator app and add an account by scanning this code.</value>
+  </data>
+  <data name="Open {0} without a backup" xml:space="preserve">
+    <value>Open {0} without a backup</value>
   </data>
   <data name="Open {0}, sign in with your password and add a passkey: your device's fingerprint, face or PIN. It then waits for approval." xml:space="preserve">
     <value>Open {0}, sign in with your password and add a passkey: your device's fingerprint, face or PIN. It then waits for approval.</value>
@@ -6257,6 +6317,9 @@
   <data name="Show" xml:space="preserve">
     <value>Show</value>
   </data>
+  <data name="Show again" xml:space="preserve">
+    <value>Show again</value>
+  </data>
   <data name="Show all" xml:space="preserve">
     <value>Show all</value>
   </data>
@@ -6389,6 +6452,9 @@
   <data name="Standard (day-to-day work)" xml:space="preserve">
     <value>Standard (day-to-day work)</value>
   </data>
+  <data name="Start a new company" xml:space="preserve">
+    <value>Start a new company</value>
+  </data>
   <data name="Start a new invoice" xml:space="preserve">
     <value>Start a new invoice</value>
   </data>
@@ -6400,6 +6466,9 @@
   </data>
   <data name="Start fresh" xml:space="preserve">
     <value>Start fresh</value>
+  </data>
+  <data name="Start from a backup (optional)" xml:space="preserve">
+    <value>Start from a backup (optional)</value>
   </data>
   <data name="Start from another year's list" xml:space="preserve">
     <value>Start from another year's list</value>
@@ -6647,8 +6716,14 @@
   <data name="That claim doesn't exist." xml:space="preserve">
     <value>That claim doesn't exist.</value>
   </data>
+  <data name="That company isn't in the list any more." xml:space="preserve">
+    <value>That company isn't in the list any more.</value>
+  </data>
   <data name="That device already has a passkey for you." xml:space="preserve">
     <value>That device already has a passkey for you.</value>
+  </data>
+  <data name="That didn't work." xml:space="preserve">
+    <value>That didn't work.</value>
   </data>
   <data name="That file isn't a top bar saved by OpenBook. Choose the file that Export to a file made." xml:space="preserve">
     <value>That file isn't a top bar saved by OpenBook. Choose the file that Export to a file made.</value>
@@ -6658,6 +6733,9 @@
   </data>
   <data name="That load doesn't exist." xml:space="preserve">
     <value>That load doesn't exist.</value>
+  </data>
+  <data name="That name is too long." xml:space="preserve">
+    <value>That name is too long.</value>
   </data>
   <data name="That owner-operator doesn't exist." xml:space="preserve">
     <value>That owner-operator doesn't exist.</value>
@@ -6670,6 +6748,9 @@
   </data>
   <data name="That passkey can't sign in here. Sign in with your password; under Passkeys you can add it again." xml:space="preserve">
     <value>That passkey can't sign in here. Sign in with your password; under Passkeys you can add it again.</value>
+  </data>
+  <data name="That password is incorrect. Repeated failures lock the account for a few minutes." xml:space="preserve">
+    <value>That password is incorrect. Repeated failures lock the account for a few minutes.</value>
   </data>
   <data name="That password or code isn't right." xml:space="preserve">
     <value>That password or code isn't right.</value>
@@ -6740,6 +6821,9 @@
   <data name="The back of the check" xml:space="preserve">
     <value>The back of the check</value>
   </data>
+  <data name="The backup didn't work" xml:space="preserve">
+    <value>The backup didn't work</value>
+  </data>
   <data name="The bank account, card or cash account the money came from." xml:space="preserve">
     <value>The bank account, card or cash account the money came from.</value>
   </data>
@@ -6793,6 +6877,12 @@
   </data>
   <data name="The code's account" xml:space="preserve">
     <value>The code's account</value>
+  </data>
+  <data name="The company is archived. Its file and backups stay where they were; show it again under Archived companies." xml:space="preserve">
+    <value>The company is archived. Its file and backups stay where they were; show it again under Archived companies.</value>
+  </data>
+  <data name="The company that's open can't be archived. Open another company first." xml:space="preserve">
+    <value>The company that's open can't be archived. Open another company first.</value>
   </data>
   <data name="the customer" xml:space="preserve">
     <value>the customer</value>
@@ -6892,6 +6982,9 @@
   </data>
   <data name="The name on the check is this customer's." xml:space="preserve">
     <value>The name on the check is this customer's.</value>
+  </data>
+  <data name="The new company's folder couldn't be made. The log on the System page says why." xml:space="preserve">
+    <value>The new company's folder couldn't be made. The log on the System page says why.</value>
   </data>
   <data name="The ninth page" xml:space="preserve">
     <value>The ninth page</value>
@@ -7235,6 +7328,9 @@
   <data name="This money is already counted on the owner's 1099 (paid to them as an expense), so taking it back doesn't count again" xml:space="preserve">
     <value>This money is already counted on the owner's 1099 (paid to them as an expense), so taking it back doesn't count again</value>
   </data>
+  <data name="This OpenBook server keeps one company. For another company, run another OpenBook server with its own database. OpenBook Desktop and OpenBook Server for Windows keep several companies and switch between them here." xml:space="preserve">
+    <value>This OpenBook server keeps one company. For another company, run another OpenBook server with its own database. OpenBook Desktop and OpenBook Server for Windows keep several companies and switch between them here.</value>
+  </data>
   <data name="This page is out of date" xml:space="preserve">
     <value>This page is out of date</value>
   </data>
@@ -7576,6 +7672,9 @@
   </data>
   <data name="Up to {0}" xml:space="preserve">
     <value>Up to {0}</value>
+  </data>
+  <data name="Up to {0} MB. Its users come with it: sign in with one of them." xml:space="preserve">
+    <value>Up to {0} MB. Its users come with it: sign in with one of them.</value>
   </data>
   <data name="Upload a scan or photo of each check a customer or donor sent you. OpenBook reads the payer, the check number, the date, the amount in figures and in words, the memo, the bank and the numbers along the bottom, and you check them before receiving the payment." xml:space="preserve">
     <value>Upload a scan or photo of each check a customer or donor sent you. OpenBook reads the payer, the check number, the date, the amount in figures and in words, the memo, the bank and the numbers along the bottom, and you check them before receiving the payment.</value>
@@ -8033,6 +8132,9 @@
   <data name="You can bring it back on the shortcuts page" xml:space="preserve">
     <value>You can bring it back on the shortcuts page</value>
   </data>
+  <data name="You can fix the backup first (Settings &gt; Backups), or open {0} anyway, without a fresh backup of this company." xml:space="preserve">
+    <value>You can fix the backup first (Settings &gt; Backups), or open {0} anyway, without a fresh backup of this company.</value>
+  </data>
   <data name="You can save it now and finish later; it can't be posted until the lines add up to the net paid and what's carried forward." xml:space="preserve">
     <value>You can save it now and finish later; it can't be posted until the lines add up to the net paid and what's carried forward.</value>
   </data>
@@ -8072,6 +8174,9 @@
   <data name="You'll pay on the card processor's secure page and come back here." xml:space="preserve">
     <value>You'll pay on the card processor's secure page and come back here.</value>
   </data>
+  <data name="You're signed in there too when that company has a user with your user name and this password." xml:space="preserve">
+    <value>You're signed in there too when that company has a user with your user name and this password.</value>
+  </data>
   <data name="You're using OpenBook at its Tailscale address. Good: that's the one to use from now on." xml:space="preserve">
     <value>You're using OpenBook at its Tailscale address. Good: that's the one to use from now on.</value>
   </data>
@@ -8110,6 +8215,9 @@
   </data>
   <data name="Your chart of accounts" xml:space="preserve">
     <value>Your chart of accounts</value>
+  </data>
+  <data name="Your companies" xml:space="preserve">
+    <value>Your companies</value>
   </data>
   <data name="Your company's name and contact details (printed on invoices and other forms), how its books are kept, and what the menu leads with. Saving changes nothing already entered." xml:space="preserve">
     <value>Your company's name and contact details (printed on invoices and other forms), how its books are kept, and what the menu leads with. Saving changes nothing already entered.</value>
@@ -8255,6 +8363,9 @@
   <data name="{0} checks were uploaded and read. Check each one below." xml:space="preserve">
     <value>{0} checks were uploaded and read. Check each one below.</value>
   </data>
+  <data name="{0} companies" xml:space="preserve">
+    <value>{0} companies</value>
+  </data>
   <data name="{0} connections" xml:space="preserve">
     <value>{0} connections</value>
   </data>
@@ -8312,6 +8423,9 @@
   <data name="{0} is on a private or local network, so customers elsewhere can't open it. That's right for an address only your own people use over a VPN; customers' links need an address that a tunnel or proxy gives the public port." xml:space="preserve">
     <value>{0} is on a private or local network, so customers elsewhere can't open it. That's right for an address only your own people use over a VPN; customers' links need an address that a tunnel or proxy gives the public port.</value>
   </data>
+  <data name="{0} is open now. Sign in with your user name and password for this company." xml:space="preserve">
+    <value>{0} is open now. Sign in with your user name and password for this company.</value>
+  </data>
   <data name="{0} isn't a web address OpenBook can open: it should look like https://books.example.com." xml:space="preserve">
     <value>{0} isn't a web address OpenBook can open: it should look like https://books.example.com.</value>
   </data>
@@ -8353,6 +8467,9 @@
   </data>
   <data name="{0} open invoices are for exactly this amount; the oldest is suggested." xml:space="preserve">
     <value>{0} open invoices are for exactly this amount; the oldest is suggested.</value>
+  </data>
+  <data name="{0} open · {1}" xml:space="preserve">
+    <value>{0} open · {1}</value>
   </data>
   <data name="{0} open · {1} on open invoices" xml:space="preserve">
     <value>{0} open · {1} on open invoices</value>
@@ -8416,6 +8533,9 @@
   </data>
   <data name="{0} was already entered as received on {1}" xml:space="preserve">
     <value>{0} was already entered as received on {1}</value>
+  </data>
+  <data name="{0} wasn't opened, because the backup of {1} before closing it didn't work: {2}" xml:space="preserve">
+    <value>{0} wasn't opened, because the backup of {1} before closing it didn't work: {2}</value>
   </data>
   <data name="{0} webhooks" xml:space="preserve">
     <value>{0} webhooks</value>
