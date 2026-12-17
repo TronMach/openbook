@@ -209,7 +209,7 @@ The sizes these use are in `ROADMAP.md` (Token usage estimate).
 | | L7 Security | 10–20 M | |
 | | L8 Migration | 25–45 M | |
 | | L9 Platform | 30–60 M | |
-| | L10 Payroll (full), on hold, not in subtotal | (80–150 M) | |
+| | L10 Payroll (full), on hold, not in subtotal; replanned 2026-12-17 at 50–85 M for P1–P7 (`payroll-plan.md`) | (80–150 M) | |
 | | L11 Industry editions | 60–150 M | |
 | | L13 Desktop and Server editions | 15–30 M | |
 | | L14 Simple view | 25–45 M | |
