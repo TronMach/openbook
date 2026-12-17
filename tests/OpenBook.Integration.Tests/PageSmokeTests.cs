@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components.Endpoints;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -218,7 +218,7 @@ public sealed partial class PageSmokeTests(EmptyCompanyApp app) : IClassFixture<
     {
         // Minimal APIs check the token only when a form is bound: a post that takes nothing from its form takes IFormCollection all the same.
         string[] checkedByHand = ["logout", "account/sessions/{id:guid}/end"];
-        string[] anonymous = ["hooks/stripe", "hooks/paypal", "hooks/square", "portal/{token}/invoices/{id:guid}/pay"];
+        string[] anonymous = ["hooks/stripe", "hooks/paypal", "hooks/square", "portal/{token}/invoices/{id:guid}/pay", "companies/arrive"];
         var open = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => !e.RoutePattern.RawText!.TrimStart('/').StartsWith("api/", StringComparison.Ordinal)
                         && e.Metadata.GetMetadata<ComponentTypeMetadata>() is null
@@ -248,6 +248,8 @@ public sealed partial class PageSmokeTests(EmptyCompanyApp app) : IClassFixture<
             "login", "login/two-factor", "login/passkey", "login/sso", "login/sso/done",
             // Setting up a new server (the setup code), accepting an invitation (its token), the connection check.
             "setup", "invite/{token}", "reach",
+            // Coming back after switching companies (the one-use switch token; the closed company's cookie means nothing here).
+            "companies/arrived", "companies/arrive",
             // Customers' links (their tokens), payment and giving pages, and the providers' signed webhooks.
             "hooks/stripe", "hooks/paypal", "hooks/square",
             // A lost capture device asks whether to wipe itself.
@@ -275,8 +277,8 @@ public sealed partial class PageSmokeTests(EmptyCompanyApp app) : IClassFixture<
     public void Every_form_that_changes_something_checks_the_antiforgery_token()
     {
         // The API takes API keys and refuses cross-site writes signed in by cookie (AccessMiddleware); webhooks are signed;
-        // logout and ending a session check the token themselves; the portal's pay button only opens the provider's page.
-        string[] checkedElsewhere = ["logout", "account/sessions/{id:guid}/end", "hooks/stripe", "hooks/paypal", "hooks/square"];
+        // logout and ending a session check the token themselves; arriving after a company switch takes its one-use switch token; the portal's pay button only opens the provider's page.
+        string[] checkedElsewhere = ["logout", "account/sessions/{id:guid}/end", "hooks/stripe", "hooks/paypal", "hooks/square", "companies/arrive"];
         string[] otherPrefixes = ["api", "_blazor", "portal", "pay", "give", "view"];
         var missing = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.IHttpMethodMetadata>()?.HttpMethods is { } methods

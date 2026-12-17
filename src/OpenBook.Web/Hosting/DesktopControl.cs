@@ -1,4 +1,4 @@
-using System.IO.Pipes;
+﻿using System.IO.Pipes;
 using System.Security.Claims;
 using System.Text;
 using OpenBook.Application;
@@ -11,7 +11,7 @@ namespace OpenBook.Web.Hosting;
 /// Quitting OpenBook Desktop: a backup to the schedule's destination first (so closing always leaves a fresh copy), then
 /// the server stops. Used by Settings > System's Quit button and by the tray icon through <see cref="DesktopControlService"/>.
 /// </summary>
-public sealed class DesktopQuit(IServiceScopeFactory scopes, SetupState setup, IHostApplicationLifetime lifetime)
+public sealed class DesktopQuit(IServiceScopeFactory scopes, SetupState setup, IHostApplicationLifetime lifetime, Installation installation)
 {
     private static readonly ClaimsPrincipal SystemPrincipal = new(new ClaimsIdentity(
         [new Claim(ClaimTypes.Name, RecurringPostingService.Actor)], authenticationType: "system"));
@@ -23,7 +23,12 @@ public sealed class DesktopQuit(IServiceScopeFactory scopes, SetupState setup, I
         if (!await setup.CheckAsync(scope.ServiceProvider.GetRequiredService<CompanySetupService>(), ct))
             return null;
         scope.ServiceProvider.GetRequiredService<CircuitUser>().Principal = SystemPrincipal;
-        return await scope.ServiceProvider.GetRequiredService<ScheduledBackupService>().RunBeforeQuitAsync(ct);
+        var backups = scope.ServiceProvider.GetRequiredService<ScheduledBackupService>();
+        // A company set up a moment ago has no schedule until the backup job's first minute: give it its folder now, so
+        // quitting or switching straight after setup still leaves a copy.
+        if (installation.BackupFolder is { } folder)
+            await backups.SetUpDefaultAsync(folder, ct);
+        return await backups.RunBeforeQuitAsync(ct);
     }
 
     public void Stop() => lifetime.StopApplication();
@@ -86,7 +91,8 @@ public sealed class DesktopPasswordReset(IServiceScopeFactory scopes, SetupState
 /// <c>failed {reason}</c> (<see cref="DesktopPasswordReset"/>).
 /// </summary>
 internal sealed partial class DesktopControlService(
-    Installation installation, DesktopQuit quit, UpdateService updates, DesktopPasswordReset passwords, ILogger<DesktopControlService> logger) : BackgroundService
+    Installation installation, DesktopQuit quit, UpdateService updates, DesktopPasswordReset passwords, CompanySwitch companies,
+    ILogger<DesktopControlService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -158,6 +164,17 @@ internal sealed partial class DesktopControlService(
                     LogReset(who);
                 await writer.WriteLineAsync(problem is null ? "ok" : $"failed {OneLine(problem)}");
                 break;
+            case "companies":
+                // Each company the list shows as its id and name, the open one's id marked with a star.
+                var list = companies.Companies;
+                await writer.WriteLineAsync(string.Join('\t', ["companies", .. list is null ? [] : list.Shown.SelectMany(c =>
+                    new[] { (c.Id == list.Open.Id ? "*" : "") + c.Id, OneLine(c.DisplayName).Replace('\t', ' ') })]));
+                break;
+            case "open":
+                var id = (await reader.ReadLineAsync(ct))?.Trim() ?? "";
+                var anyway = (await reader.ReadLineAsync(ct))?.Trim() == "anyway";
+                await writer.WriteLineAsync(await OpenCompanyAsync(id, anyway, ct));
+                break;
             default:
                 await writer.WriteLineAsync("unknown");
                 break;
@@ -165,6 +182,32 @@ internal sealed partial class DesktopControlService(
     }
 
     private static string OneLine(string? text) => (text ?? "unknown error").ReplaceLineEndings(" ");
+
+    // Companies on the tray icon (L19): the one picked opens once this one is backed up, in a new browser tab. Only the
+    // Windows user running OpenBook reaches the pipe, who could open either company's file anyway.
+    private async Task<string> OpenCompanyAsync(string id, bool anyway, CancellationToken ct)
+    {
+        if (companies.Companies?.Find(id) is not { Archived: false } target)
+            return "unknown";
+        if (target.Id == companies.Companies.Open.Id)
+            return "same";
+        if (companies.Switching)
+            return "busy";
+        var backup = await quit.BackUpAsync(ct);
+        if (backup is { Succeeded: false } && !anyway)
+            return $"failed {OneLine(backup.Error)}";
+        LogOpen(target.Id);
+        _ = Task.Run(async () =>
+        {
+            // After the answer has gone down the pipe.
+            await Task.Delay(200, CancellationToken.None);
+            companies.Open(target, openBrowser: true);
+        }, CancellationToken.None);
+        return "opening";
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Company {Company} opened from the tray icon.")]
+    private partial void LogOpen(string company);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Quit from the tray icon.")]
     private partial void LogQuit();

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -71,9 +71,14 @@ public static class DesktopHost
 
     public static readonly IReadOnlyList<string> LocalHosts = ["localhost", "127.0.0.1", "[::1]"];
 
-    /// <summary>Records the address once listening, opens the browser, and removes the record when stopping.</summary>
-    public static void OnStarted(WebApplication app, Installation installation)
+    /// <summary>
+    /// Records the address once listening, opens the browser, and removes the record when stopping, unless it's only to
+    /// open another company (<paramref name="companies"/>): the address stays the same, and so does the tray icon.
+    /// </summary>
+    /// <param name="openBrowser">False when another company opens: the browser that asked for it is already waiting there.</param>
+    public static void OnStarted(WebApplication app, Installation installation, CompanySwitch companies, bool openBrowser = true)
     {
+        ArgumentNullException.ThrowIfNull(companies);
         var lifetime = app.Lifetime;
         lifetime.ApplicationStarted.Register(() =>
         {
@@ -84,10 +89,13 @@ public static class DesktopHost
             Directory.CreateDirectory(installation.AppFolder!);
             File.WriteAllText(installation.RunningFile!, JsonSerializer.Serialize(new Running(url, ControlPipe(installation))));
             Console.WriteLine($"OpenBook Desktop is running at {url}. Quit it from the tray icon or Settings > System.");
-            Open(installation, url);
+            if (openBrowser)
+                Open(installation, url);
         });
         lifetime.ApplicationStopping.Register(() =>
         {
+            if (companies.Switching)
+                return;
             try
             {
                 File.Delete(installation.RunningFile!);
