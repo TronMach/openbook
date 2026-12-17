@@ -1,0 +1,74 @@
+@page "/go"
+@using OpenBook.Web.Components.GoToAnything
+@inject GoToFinder Finder
+
+@* Go to anything as a page: where the top bar's Go to button leads without script, and where the box's
+   "See every match" goes. It shows more matches than the box. *@
+<PageTitle>@L["Go to anything"] · OpenBook</PageTitle>
+
+<div class="wide goto-page">
+    <h1>@L["Go to anything"]</h1>
+    <form method="get" action="/go" data-enhance="false" role="search" aria-label="@L["Go to anything"]" class="goto-page-form">
+        <label for="goto-page-q">@L["Type part of the name of a page, report, setting, customer, vendor, product or document"]</label>
+        <div class="inline-actions">
+            <input id="goto-page-q" name="q" type="search" value="@Q" autocomplete="off" autofocus maxlength="@GoToFinder.MaxQueryLength" />
+            <button type="submit">@L["Find"]</button>
+        </div>
+    </form>
+
+    @if (_found is null)
+    {
+        <p class="muted">@L["For example \"aging\", \"sales tax\", \"email\", a customer's name or an invoice number. Press Ctrl + K on any page to open this as a box."]</p>
+    }
+    else if (_found.Places.Count == 0 && _found.Records.Count == 0)
+    {
+        <div class="card"><p>@L["Nothing matches \"{0}\". Try a shorter word, or another name for it.", _found.Query]</p></div>
+    }
+    else
+    {
+        @if (_found.Places.Count > 0)
+        {
+            <section aria-labelledby="goto-places">
+                <h2 id="goto-places">@L["Pages, reports and settings"]</h2>
+                <ul class="goto-results">
+                    @foreach (var place in _found.Places)
+                    {
+                        <li><a href="@place.Href"><span class="goto-label">@place.Label</span><span class="goto-where">@place.Where</span></a></li>
+                    }
+                </ul>
+            </section>
+        }
+        @if (_found.Records.Count > 0)
+        {
+            <section aria-labelledby="goto-records">
+                <h2 id="goto-records">@L["Customers, vendors, products and documents"]</h2>
+                <ul class="goto-results">
+                    @foreach (var record in _found.Records)
+                    {
+                        <li><a href="@record.Href"><span class="goto-label">@record.Label</span><span class="goto-where">@record.Where</span></a></li>
+                    }
+                </ul>
+            </section>
+        }
+        @if (_found.MoreRecords)
+        {
+            <p><a href="/search?q=@Uri.EscapeDataString(_found.Query)">@L["See every record that matches \"{0}\" in Search", _found.Query]</a></p>
+        }
+    }
+</div>
+
+@code {
+    private GoToResults? _found;
+
+    [SupplyParameterFromQuery]
+    private string? Q { get; set; }
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(Q))
+            _found = await Finder.FindAsync(HttpContext.User, Q, maxPlaces: 30, maxRecords: 40, HttpContext.RequestAborted);
+    }
+}

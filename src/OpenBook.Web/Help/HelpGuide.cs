@@ -262,6 +262,7 @@ public static class HelpTopics
         ("/capture", "26-offline-cli-api"),
         ("/print", "27-printed-forms"),
         ("/search", "02-finding-your-way"),
+        ("/go", "02-finding-your-way"),
         ("/shortcuts", "02-finding-your-way"),
         ("/drafts", "02-finding-your-way"),
     ];
