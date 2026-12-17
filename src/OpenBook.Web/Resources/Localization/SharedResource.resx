@@ -6806,6 +6806,9 @@
   <data name="The day it reached you; the check's own date is in the memo." xml:space="preserve">
     <value>The day it reached you; the check's own date is in the memo.</value>
   </data>
+  <data name="The disk OpenBook keeps the company file on is full, so OpenBook couldn't save. Ask your administrator to free up space there, then try again; if it was a save, check whether it went through first." xml:space="preserve">
+    <value>The disk OpenBook keeps the company file on is full, so OpenBook couldn't save. Ask your administrator to free up space there, then try again; if it was a save, check whether it went through first.</value>
+  </data>
   <data name="The eighth page" xml:space="preserve">
     <value>The eighth page</value>
   </data>

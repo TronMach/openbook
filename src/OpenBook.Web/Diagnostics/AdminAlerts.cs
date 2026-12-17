@@ -24,7 +24,7 @@ public sealed class AdminAlerts(IConfiguration configuration)
     public static readonly TimeSpan Quiet = TimeSpan.FromHours(24);
 
     /// <summary>Jobs that alert at their first failure; the rest at their second in a row.</summary>
-    private static readonly HashSet<string> AtOnce = new(StringComparer.Ordinal) { "Scheduled backups" };
+    private static readonly HashSet<string> AtOnce = new(StringComparer.Ordinal) { "Scheduled backups", "Disk space" };
 
     /// <summary>Jobs that never alert: being offline now and then is normal for them.</summary>
     private static readonly HashSet<string> Never = new(StringComparer.Ordinal) { "Update check" };

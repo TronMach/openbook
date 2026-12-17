@@ -33,6 +33,8 @@ public sealed class JobStatus(AdminAlerts? alerts = null)
     public static string Describe(Exception ex)
     {
         ArgumentNullException.ThrowIfNull(ex);
-        return $"{ex.GetType().Name}: {ex.Message}";
+        return OpenBook.Infrastructure.Persistence.StorageErrors.IsDiskFull(ex)
+            ? $"The disk is full, so nothing could be saved ({ex.GetType().Name}: {ex.Message})"
+            : $"{ex.GetType().Name}: {ex.Message}";
     }
 }

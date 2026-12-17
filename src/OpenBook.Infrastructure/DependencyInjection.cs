@@ -153,18 +153,55 @@ public static class DependencyInjection
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OpenBookDbContext>();
+        var storage = scope.ServiceProvider.GetService<OpenBookStorage>();
         try
         {
-            if (scope.ServiceProvider.GetService<OpenBookStorage>() is { Provider: DatabaseProvider.Sqlite } storage)
+            if (storage is { Provider: DatabaseProvider.Sqlite })
                 await SqliteBackupService.PrepareToMigrateAsync(db, storage, ct);
+            await RefuseNewerAsync(db, storage, ct);
             await db.Database.MigrateAsync(ct);
         }
-        catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 26)
+        catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 26 && storage is { Encrypted: true })
         {
-            // SQLITE_NOTADB: encrypted with another key, or no key given.
-            throw new Domain.Common.DomainException("company.file_unreadable", "The company file can't be opened: it's encrypted and OpenBook:EncryptionKey is missing or wrong, or it isn't a company file. The file hasn't been changed.");
+            // SQLITE_NOTADB with a key: encrypted with another key, or not a company file.
+            throw new Domain.Common.DomainException("company.file_unreadable", "The company file can't be opened: it's encrypted and OpenBook:EncryptionKey is wrong, or it isn't a company file. The file hasn't been changed.");
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode is 11 or 26)
+        {
+            // SQLITE_CORRUPT, or SQLITE_NOTADB without a key: its first page is damaged, or it's encrypted and the key is missing.
+            // Let go of the file, so a restore (or a copy of it) can be made while this process is still around.
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            throw new Domain.Common.DomainException("company.file_damaged",
+                $"The company file {CompanyFile(storage)} is damaged{(ex.SqliteErrorCode == 26 ? " (or encrypted, and OpenBook:EncryptionKey isn't set)" : "")}, so OpenBook didn't open it, and hasn't changed it. "
+                + $"With OpenBook stopped, put back your newest backup with the restore-backup command; the copies OpenBook made itself are in {storage?.BackupDirectory}. The command keeps the damaged file there too.");
+        }
+        catch (Exception ex) when (ex is not Domain.Common.DomainException && Persistence.StorageErrors.IsDiskFull(ex))
+        {
+            throw new Domain.Common.DomainException("company.disk_full",
+                "The disk with the company's data is full, so OpenBook couldn't open or update it. Free up space on it and start OpenBook again. Nothing was changed: an update that stops partway is undone.");
         }
     }
+
+    /// <summary>
+    /// A database a newer OpenBook has updated would be misread, and could be damaged, by this one, which knows nothing of
+    /// what changed. Going back a version means going back to the data from before the update too.
+    /// </summary>
+    private static async Task RefuseNewerAsync(OpenBookDbContext db, OpenBookStorage? storage, CancellationToken ct)
+    {
+        var known = db.Database.GetMigrations().ToHashSet(StringComparer.Ordinal);
+        var newer = (await db.Database.GetAppliedMigrationsAsync(ct)).Where(m => !known.Contains(m)).ToList();
+        if (newer.Count == 0)
+            return;
+        var goBack = storage is { Provider: DatabaseProvider.Sqlite }
+            ? $"the newest pre-upgrade-… copy in {storage.BackupDirectory}, with the restore-backup command"
+            : "the backup you took before that update, with pg_restore";
+        throw new Domain.Common.DomainException("company.newer_version",
+            $"These books were updated by a newer version of OpenBook than this one, which would misread them, so it didn't open them. Nothing was changed. "
+            + $"Install the newer version again. To go back to this version anyway, put back the books from before that update: {goBack}. (The newer version's changes: {string.Join(", ", newer.Order(StringComparer.Ordinal))}.)");
+    }
+
+    private static string CompanyFile(OpenBookStorage? storage) =>
+        storage is null ? "" : new SqliteConnectionStringBuilder(storage.ConnectionString).DataSource;
 
     /// <summary>The key goes in as the connection's Password, which Microsoft.Data.Sqlite applies with PRAGMA key on open.</summary>
     public static string WithKey(string connectionString, string? encryptionKey) =>

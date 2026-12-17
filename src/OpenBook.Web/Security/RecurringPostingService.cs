@@ -48,6 +48,13 @@ internal sealed partial class RecurringPostingService(
             return;
 
         var today = CompanyTime.Today;
+
+        // Room on the disk for saves, the next backup and an update's copy (Diagnostics.DiskSpace); alerts at once.
+        await StepAsync("Disk space", services =>
+        {
+            Diagnostics.DiskSpace.Check(services.GetRequiredService<OpenBook.Infrastructure.Persistence.OpenBookStorage>());
+            return Task.FromResult(true);
+        }, ct);
         await StepAsync("Access end dates", async services =>
         {
             foreach (var username in await services.GetRequiredService<UserService>().EndExpiredAccessAsync(today, ct))
