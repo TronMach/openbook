@@ -126,7 +126,7 @@ public sealed class TwoFactorService(ICompanyStore store, IClock clock, ICurrent
         user.RecordSuccessfulLogin(now);
         await store.SaveChangesAsync(ct);
         return new SignInResult(SignInStatus.Succeeded, await store.AuthenticatedAsync(user, ct), TwoFactorSince: user.TwoFactorEnabledAt,
-            UsedRecoveryCode: usedRecovery, RecoveryCodesLeft: user.RecoveryCodesLeft);
+            UsedRecoveryCode: usedRecovery, RecoveryCodesLeft: user.RecoveryCodesLeft, WithTwoFactor: true);
     }
 
     /// <summary>
@@ -142,7 +142,7 @@ public sealed class TwoFactorService(ICompanyStore store, IClock clock, ICurrent
             return new SignInResult(SignInStatus.InvalidCredentials);
         user.RecordSuccessfulLogin(now);
         await store.SaveChangesAsync(ct);
-        return new SignInResult(SignInStatus.Succeeded, await store.AuthenticatedAsync(user, ct));
+        return new SignInResult(SignInStatus.Succeeded, await store.AuthenticatedAsync(user, ct), WithTwoFactor: true);
     }
 
     public async Task<SignInSettings> SettingsAsync(CancellationToken ct = default) =>

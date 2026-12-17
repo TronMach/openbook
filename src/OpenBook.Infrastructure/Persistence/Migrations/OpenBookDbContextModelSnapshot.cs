@@ -2074,6 +2074,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("OutsideTwoFactor")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("ProtectedSsoClientSecret")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
@@ -2367,6 +2370,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("WithTwoFactor")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 

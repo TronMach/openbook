@@ -22,14 +22,15 @@ public sealed record SignInSettingsRequest(UserRole? TwoFactorRequiredFrom);
 
 /// <param name="HasClientSecret">The secret itself is never returned.</param>
 /// <param name="DeviceRule">Where only approved devices may sign in. Read here; chosen only on the settings page, whose guard needs the admin's own browser session.</param>
+/// <param name="OutsideTwoFactor">At the address for the internet, a password with a two-factor code counts as well as an approved device.</param>
 public sealed record SignInSettingsResponse(
     UserRole? TwoFactorRequiredFrom, bool SsoEnabled = false, SsoProvider SsoProvider = SsoProvider.Microsoft, string? SsoTenant = null, string? SsoAuthority = null,
     string? SsoClientId = null, bool HasClientSecret = false, string? SsoButtonLabel = null, bool SsoOnly = false,
-    DeviceRule DeviceRule = DeviceRule.AnyDevice, string? TrustedNetworks = null)
+    DeviceRule DeviceRule = DeviceRule.AnyDevice, string? TrustedNetworks = null, bool OutsideTwoFactor = false)
 {
     public static SignInSettingsResponse From(SignInSettings s) => new(
         s.TwoFactorRequiredFrom, s.SsoEnabled, s.SsoProvider, s.SsoTenant, s.SsoAuthority, s.SsoClientId, s.ProtectedSsoClientSecret is not null, s.SsoButtonLabel, s.SsoOnly,
-        s.DeviceRule, s.TrustedNetworks);
+        s.DeviceRule, s.TrustedNetworks, s.OutsideTwoFactor);
 }
 
 /// <summary>A passkey as the trusted devices list shows it (never its key).</summary>

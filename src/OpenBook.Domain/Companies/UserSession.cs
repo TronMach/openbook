@@ -37,8 +37,16 @@ public sealed class UserSession
     /// <summary>The passkey the browser signed in with; null for a password, single sign-on or invitation (2026-11-29).</summary>
     public Guid? PasskeyId { get; private set; }
 
+    /// <summary>
+    /// It signed in with a password and a two-factor code (or a browser remembered after one), so the door for the
+    /// internet can let it in where <see cref="SignInSettings.OutsideTwoFactor"/> allows (2026-12-17).
+    /// </summary>
+    public bool WithTwoFactor { get; private set; }
+
     /// <param name="passkeyId">The passkey it signed in with, if any.</param>
-    public static UserSession Start(Guid userId, string securityStamp, string? device, string? address, DateTimeOffset now, Guid? passkeyId = null) => new()
+    /// <param name="withTwoFactor">It passed the two-factor step.</param>
+    public static UserSession Start(Guid userId, string securityStamp, string? device, string? address, DateTimeOffset now, Guid? passkeyId = null,
+        bool withTwoFactor = false) => new()
     {
         Id = Guid.CreateVersion7(),
         UserId = userId,
@@ -48,6 +56,7 @@ public sealed class UserSession
         CreatedAt = now.ToUniversalTime(),
         LastSeenAt = now.ToUniversalTime(),
         PasskeyId = passkeyId,
+        WithTwoFactor = withTwoFactor,
     };
 
     public bool IsCurrent(User user, DateTimeOffset now)
