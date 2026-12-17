@@ -110,6 +110,15 @@ internal sealed class SqliteBackupService(
             {
                 await CopyAsync(storage.ConnectionString, FileConnectionString(safetyCopy, readOnly: false), ct);
             }
+            catch (SqliteException ex) when (ex.SqliteErrorCode is SqliteCorrupt or SqliteNotADatabase && LiveFile(storage.ConnectionString) is { } live)
+            {
+                // The company file itself is damaged (the reason for restoring, often), so it can't be copied the usual way:
+                // it's kept byte for byte instead, and the backup goes into a new file in its place.
+                SqliteConnection.ClearAllPools();
+                File.Delete(safetyCopy);
+                safetyCopy = Path.Combine(storage.BackupDirectory, $"pre-restore-{clock.UtcNow:yyyyMMdd-HHmmss-fff}-unreadable.openbook.db");
+                MoveAside(live, safetyCopy);
+            }
             catch (Exception ex) when (ex is DbException or IOException)
             {
                 // A full disk: half a copy is no use, and it's taking the room.
@@ -143,6 +152,26 @@ internal sealed class SqliteBackupService(
             foreach (var file in new[] { work, work + "-wal", work + "-shm" })
                 File.Delete(file);
         }
+    }
+
+    private const int SqliteCorrupt = 11;
+    private const int SqliteNotADatabase = 26;
+
+    /// <summary>
+    /// Moves a company file that can't be opened, with the journal or write-ahead log that belongs to it, to
+    /// <paramref name="keptAs"/>. Nothing has it open: OpenBook is stopped, or couldn't open it either.
+    /// </summary>
+    private static void MoveAside(string live, string keptAs)
+    {
+        File.Copy(live, keptAs);
+        foreach (var companion in new[] { "-journal", "-wal" })
+        {
+            if (File.Exists(live + companion))
+                File.Copy(live + companion, keptAs + companion);
+        }
+
+        foreach (var file in new[] { live + "-journal", live + "-wal", live + "-shm", live })
+            File.Delete(file);
     }
 
     private const int PreUpgradeCopiesKept = 3;
@@ -183,10 +212,50 @@ internal sealed class SqliteBackupService(
         if (!upgrading)
             return;
         Directory.CreateDirectory(storage.BackupDirectory);
+
+        // Half a copy left by a start that was stopped or ran out of room: never a backup, and it takes the room.
+        foreach (var stale in Directory.GetFiles(storage.BackupDirectory, "pre-upgrade-*" + PartSuffix + "*"))
+            File.Delete(stale);
+
+        // Made under another name and renamed when whole, so a file called pre-upgrade-… is always a complete copy.
         var copy = Path.Combine(storage.BackupDirectory, $"pre-upgrade-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}.openbook.db");
-        await CopyAsync(storage.ConnectionString, FileConnectionString(copy, readOnly: false, connection.Password), ct);
+        var part = copy + PartSuffix;
+        try
+        {
+            await CopyAsync(storage.ConnectionString, FileConnectionString(part, readOnly: false, connection.Password), ct);
+            File.Move(part, copy, overwrite: true);
+        }
+        catch (Exception ex) when (ex is DbException or IOException or UnauthorizedAccessException)
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var file in new[] { part, part + "-journal", part + "-wal", part + "-shm" })
+                File.Delete(file);
+
+            // A damaged company file is said as such by the caller.
+            if (ex is SqliteException { SqliteErrorCode: SqliteCorrupt or SqliteNotADatabase })
+                throw;
+            var size = File.Exists(connection.DataSource) ? new FileInfo(connection.DataSource).Length : 0;
+            throw new DomainException("company.pre_upgrade_copy_failed", StorageErrors.IsDiskFull(ex)
+                ? $"This version of OpenBook needs to update the company file, and it first makes a copy of it in {storage.BackupDirectory}, but there isn't room on that disk (the copy needs about {Megabytes(size)} MB). So it hasn't updated it, and the company file hasn't been changed. Free up space there and start OpenBook again."
+                : $"This version of OpenBook needs to update the company file, and it first makes a copy of it in {storage.BackupDirectory}, but the copy couldn't be made: {ex.Message} So it hasn't updated it, and the company file hasn't been changed.");
+        }
+
         foreach (var old in Directory.GetFiles(storage.BackupDirectory, "pre-upgrade-*.openbook.db").OrderDescending(StringComparer.Ordinal).Skip(PreUpgradeCopiesKept))
             File.Delete(old);
+    }
+
+    private const string PartSuffix = ".part";
+
+    private static long Megabytes(long bytes) => Math.Max(1, (bytes + (1 << 20) - 1) >> 20);
+
+    /// <summary>The company file's path, or null when it's in memory (tests) or not there.</summary>
+    private static string? LiveFile(string connectionString)
+    {
+        var connection = new SqliteConnectionStringBuilder(connectionString);
+        if (string.IsNullOrEmpty(connection.DataSource) || connection.Mode == SqliteOpenMode.Memory || connection.DataSource == ":memory:"
+            || connection.DataSource.Contains("mode=memory", StringComparison.OrdinalIgnoreCase))
+            return null;
+        return File.Exists(connection.DataSource) ? Path.GetFullPath(connection.DataSource) : null;
     }
 
     /// <summary>

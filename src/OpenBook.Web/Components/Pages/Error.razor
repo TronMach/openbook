@@ -1,11 +1,20 @@
 ﻿@page "/Error"
 @attribute [AllowAnonymous]
 @using System.Diagnostics
+@using Microsoft.AspNetCore.Diagnostics
+@using OpenBook.Infrastructure.Persistence
 
 <PageTitle>@L["Something went wrong"]</PageTitle>
 
 <h1>@L["Something went wrong"]</h1>
-<p>@L["OpenBook couldn't finish that. Go back and try again; if it was a save, check whether it went through first."]</p>
+@if (DiskFull)
+{
+    <p>@L["The disk OpenBook keeps the company file on is full, so OpenBook couldn't save. Ask your administrator to free up space there, then try again; if it was a save, check whether it went through first."]</p>
+}
+else
+{
+    <p>@L["OpenBook couldn't finish that. Go back and try again; if it was a save, check whether it went through first."]</p>
+}
 <p><a class="button" href="/">@L["Go to the home page"]</a></p>
 
 @if (ShowRequestId)
@@ -20,6 +29,12 @@
     private string? RequestId { get; set; }
     private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
 
-    protected override void OnInitialized() =>
+    // A full disk says so, rather than "try again", which can't work until someone frees up space.
+    private bool DiskFull { get; set; }
+
+    protected override void OnInitialized()
+    {
         RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+        DiskFull = StorageErrors.IsDiskFull(HttpContext?.Features.Get<IExceptionHandlerFeature>()?.Error);
+    }
 }

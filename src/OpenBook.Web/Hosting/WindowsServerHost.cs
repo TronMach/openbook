@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using OpenBook.Application;
 using OpenBook.Application.Companies;
+using OpenBook.Domain.Common;
 using OpenBook.Infrastructure;
 using OpenBook.Web.Security;
 
@@ -282,6 +283,12 @@ public static partial class WindowsServerHost
             {
                 await PrepareDatabaseAsync(services, cancellationToken);
             }
+            catch (DomainException ex)
+            {
+                // The reason is the whole message (a damaged or newer company file, no room for the copy before an update).
+                LogRefused(ex.Message);
+                throw;
+            }
             catch (Exception ex)
             {
                 LogFailed(ex);
@@ -301,5 +308,8 @@ public static partial class WindowsServerHost
 
         [LoggerMessage(Level = LogLevel.Critical, Message = "OpenBook couldn't open or update the company file, so it stopped.")]
         private partial void LogFailed(Exception error);
+
+        [LoggerMessage(Level = LogLevel.Critical, Message = "OpenBook stopped: {Reason}")]
+        private partial void LogRefused(string reason);
     }
 }

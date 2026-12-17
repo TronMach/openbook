@@ -172,7 +172,13 @@ Windows **Settings → Apps → OpenBook Server**. The service, the firewall rul
 
 ## If it doesn't start
 
-The newest file in `C:\ProgramData\OpenBook\logs` says why. Without one, look in Windows **Event Viewer → Windows Logs → Application**. Most often another program uses its port: change it as above.
+The newest file in `C:\ProgramData\OpenBook\logs` says why: look for the line that starts `OpenBook stopped:`. Without one, look in Windows **Event Viewer → Windows Logs → Application**. Most often another program uses its port: change it as above. The other reasons, and what to do:
+
+- **The company file is damaged** (after a power cut or a failing disk, say). OpenBook doesn't open it and doesn't change it. Put back your newest backup: `net stop OpenBook`, then from a command prompt opened with **Run as administrator**, in `C:\Program Files\OpenBook Server`, `OpenBook.Web.exe restore-backup "C:\ProgramData\OpenBook\Backups\<newest file>"`, then `net start OpenBook`. The damaged file is kept in `Backups` as `pre-restore-…-unreadable.openbook.db`. Anything entered after that backup was made has to be entered again.
+- **The books were updated by a newer version**: someone went back to an older installer after an update. Run the newer installer again. To stay on the older version, put back the books from before the update, the newest `pre-upgrade-…` file in `Backups`, with `restore-backup` as above; anything entered since the update is then lost.
+- **There isn't room for the copy before an update.** Nothing was changed. Free up space on the drive with `C:\ProgramData\OpenBook` (the message says how much the copy needs), then `net start OpenBook`.
+
+A full disk while OpenBook runs stops every save: people see "The disk OpenBook keeps the company file on is full", and the scheduled backup fails. OpenBook emails the admins each day while the drive has less than 1 GB free, or less than twice the company file when that's bigger.
 
 ## Testing the installer
 

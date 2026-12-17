@@ -251,6 +251,15 @@ Nothing is changed when a check fails; the message says what differed. `move.tar
 
 **OpenTelemetry.** Give an OTLP endpoint (`OpenBook__Telemetry__OtlpEndpoint=http://collector:4317`, or the standard `OTEL_EXPORTER_OTLP_ENDPOINT` with the other `OTEL_*` settings) and OpenBook sends traces and metrics to it: page and API requests, the calls it makes to other services, the .NET runtime, and its own `openbook.job.runs`, `openbook.job.duration` and `openbook.alerts`, with a span for each background job run. Without an endpoint nothing is collected or sent. Paths are sent with record ids, tokens and anything else that could identify a record replaced by `{id}`, and query values redacted, so a customer's portal link or an invitation never reaches the collector. Of the calls OpenBook makes only the other server's address is sent, and error texts have email addresses, network addresses and tokens taken out.
 
+## When something goes wrong
+
+If OpenBook won't start, `docker compose logs openbook` shows why, in a line that starts `OpenBook stopped:` or in the last lines before it stopped.
+
+- **The disk is full.** Saves stop and people see "The disk OpenBook keeps the company file on is full". Free up space (`docker system prune` removes old images; the database and backups take the rest). OpenBook emails the admins each day while the disk with the company file or the backups has less than 1 GB free, or less than twice the company file when that's bigger, so this should come as a warning first.
+- **An update went wrong.** The update is undone if it stops partway (a crash or a restart mid-update leaves the database as it was), so starting it again is the first thing to try. To go back to the version before, check out its tag and `docker compose up -d`, then restore the backup you took before updating: an older version would misread books that a newer one has updated (versions from this one on refuse to open them) ([Backups with pg_dump](#backups-with-pg_dump)).
+- **A SQLite company file is damaged** (the `docker run` set-up without PostgreSQL). OpenBook doesn't open it and doesn't change it. With the container stopped, put back the newest backup: `docker run --rm -v openbook-data:/data ghcr.io/tronmach/openbook:<version> restore-backup /data/backups/<newest file>` (any `--option=value` goes before the file name). The damaged file is kept in `/data/backups` as `pre-restore-…-unreadable.openbook.db`. Before an update changes a SQLite file, OpenBook copies it to `/data/backups/pre-upgrade-…` (the last three are kept); if there isn't room for that copy, it stops without changing anything and says how much room it needs.
+- **Lost keys or passwords**: [Other tasks](#other-tasks) for passwords and two-factor; without the Data Protection keys, stored passwords for connections have to be entered again ([Data Protection keys](#data-protection-keys)).
+
 ## Settings worth knowing
 
 Set these as environment variables, with `__` in place of `:`.
