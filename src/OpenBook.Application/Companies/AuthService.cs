@@ -36,6 +36,7 @@ public sealed record AuthenticatedUser(Guid Id, string Username, string Security
 /// <param name="TwoFactorSince">With <see cref="SignInStatus.TwoFactorRequired"/>: when it was turned on, for checking a remembered browser.</param>
 /// <param name="PasskeyId">Signed in with this passkey: the session keeps it, so the device rule can tell an approved device.</param>
 /// <param name="WithTwoFactor">Passed the two-factor step: the session keeps it, for the door for the internet (<see cref="SignInSettings.OutsideTwoFactor"/>).</param>
+/// <param name="Refusal">A refused passkey: which check refused it, for the log (<see cref="PasskeyRefusedException.Reason"/>).</param>
 public sealed record SignInResult(
     SignInStatus Status,
     AuthenticatedUser? User = null,
@@ -45,7 +46,8 @@ public sealed record SignInResult(
     bool UsedRecoveryCode = false,
     int RecoveryCodesLeft = 0,
     Guid? PasskeyId = null,
-    bool WithTwoFactor = false);
+    bool WithTwoFactor = false,
+    string? Refusal = null);
 
 /// <summary>Local username/password sign-in with lockout after repeated failures.</summary>
 public sealed class AuthService(ICompanyStore store, IPasswordHasher hasher, SignInThrottle throttle, IClock clock, SecurityNotices? notices = null)
