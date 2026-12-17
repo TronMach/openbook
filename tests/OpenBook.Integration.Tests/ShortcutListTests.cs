@@ -29,6 +29,10 @@ public sealed partial class ShortcutListTests
     [GeneratedRegex(@"([A-Za-z0-9?/]+)\s*:")]
     private static partial Regex MapKeys();
 
+    /// <summary>A digit range tested after g: <c>pending === 'g' &amp;&amp; /^[1-9]$/.test(e.key)</c>.</summary>
+    [GeneratedRegex(@"pending === '([gn])' && /\^\[(\d)-(\d)\]\$/\.test\(e\.key\)")]
+    private static partial Regex DigitRanges();
+
     private static readonly Dictionary<string, string> Spelled = new(StringComparer.Ordinal)
     {
         ["ArrowUp"] = "Up", ["ArrowDown"] = "Down", ["ArrowLeft"] = "Left", ["ArrowRight"] = "Right", ["Escape"] = "Esc",
@@ -60,6 +64,15 @@ public sealed partial class ShortcutListTests
                     missing.Add($"{script}: {key}");
             }
 
+            foreach (Match range in DigitRanges().Matches(code))
+            {
+                for (var digit = range.Groups[2].Value[0]; digit <= range.Groups[3].Value[0]; digit++)
+                {
+                    if (!listed.Any(s => s.Keys == $"{range.Groups[1].Value} {digit}"))
+                        missing.Add($"{script}: {range.Groups[1].Value} then {digit}");
+                }
+            }
+
             foreach (Match map in PairMaps().Matches(code))
             {
                 var first = map.Groups[1].Value == "go" ? "g" : "n";
@@ -72,6 +85,8 @@ public sealed partial class ShortcutListTests
         }
 
         Assert.Empty(missing);
+        // The top bar's g then 1 to 9 (2026-12-17) is read as a range, so the check above must have found it.
+        Assert.Matches(DigitRanges(), File.ReadAllText(Path.Combine(Root(), "src", "OpenBook.Web", "wwwroot", "shortcuts.js")));
     }
 
     [Fact]
