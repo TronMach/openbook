@@ -764,6 +764,7 @@ public sealed class ReportCatalog(IServiceProvider services, ICompanyStore compa
         Domain.Sales.Retainer.RefundSource => "Retainer refund",
         Domain.Inventory.AssemblyBuild.Source => "Assembly build",
         Domain.Inventory.LandedCost.Source => "Landed cost",
+        Inventory.InventoryService.ShortfallSource => "Cost correction",
         Domain.Assets.DepreciationRun.Source => "Depreciation",
         Domain.Nonprofit.RestrictionRelease.Source => "Release from restriction",
         Domain.Nonprofit.AllocationRun.Source => "Cost allocation",

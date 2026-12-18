@@ -66,6 +66,7 @@ public sealed class InventoryAdjustmentService(
         var histories = new Dictionary<Guid, List<InventoryMovement>>();
         var postings = new List<JournalLineDraft>();
         var corrections = new List<JournalLineDraft>();
+        var later = new List<(DateOnly Date, JournalLineDraft Line)>();
         var movements = new List<Func<string, Guid, DateTimeOffset, InventoryMovement>>();
         foreach (var draft in command.Lines)
         {
@@ -105,6 +106,7 @@ public sealed class InventoryAdjustmentService(
                     .Select(r => InventoryService.PlannedReceipt(item, command.Date, r.Quantity, r.Cost, place, r.Lot)).ToList(), command.Date);
                 movements.AddRange(stock.Movements);
                 corrections.AddRange(stock.Postings);
+                later.AddRange(stock.Later);
                 lots = LotText.Format(received, item.Tracking);
             }
             else
@@ -143,7 +145,7 @@ public sealed class InventoryAdjustmentService(
         var entry = await engine.StageAsync(new PostJournalEntryCommand(command.Date, postings, command.Memo ?? memo, InventoryAdjustment.Source, id), ct);
 
         var adjustment = InventoryAdjustment.Create(id, command.Date, adjustmentAccount.Id, lines, entry.Id, clock.UtcNow, command.Reference, command.Memo);
-        inventory.Apply(new InventoryPlan(postings, movements), EntityType, id);
+        await inventory.ApplyAsync(new InventoryPlan(postings, movements) { Later = later }, EntityType, id, ct);
         store.Add(adjustment);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Created, EntityType, id, null, Snapshot(adjustment)));
         await store.SaveChangesAsync(ct);
@@ -249,7 +251,7 @@ public sealed class InventoryAdjustmentService(
         var held = await engine.ListAllAsync(new JournalEntryFilter(Source: InventoryAdjustment.AlreadyHeldSource, SourceId: id), ct);
         foreach (var entry in held.Where(e => e.Status == JournalEntryStatus.Posted && e.Kind == JournalEntryKind.Standard))
             await engine.StageVoidAsync(entry.Id, reason, fromDocument: true, ct);
-        inventory.Apply(plan, EntityType, id);
+        await inventory.ApplyAsync(plan, EntityType, id, ct);
         adjustment.Void();
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Voided, EntityType, id, before, Snapshot(adjustment)));
         await store.SaveChangesAsync(ct);

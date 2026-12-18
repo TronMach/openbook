@@ -178,6 +178,26 @@ public sealed class BooksCheckService(
             Add($"Assembly build of {b.Date:MMM d, yyyy}", "assembly_build", b.Id, Domain.Inventory.AssemblyBuild.Source, b.JournalEntryId, b.Status == DocumentStatus.Posted);
         foreach (var l in await stock.ListLandedCostsAsync(ct))
             Add($"Landed cost of {l.Date:MMM d, yyyy}", "landed_cost", l.Id, Domain.Inventory.LandedCost.Source, l.JournalEntryId, l.Status == DocumentStatus.Posted);
+
+        // A cost correction for a sale filled by stock dated before it stands while that fill (a cover on the sale's date
+        // from the receiving document) does. It counts as that document's: the entry's source id is the document's.
+        var (fills, _) = await ledger.ListEntriesAsync(new JournalEntryFilter(Take: int.MaxValue, Source: InventoryService.ShortfallSource), ct);
+        var corrections = fills.Where(e => e.Status == JournalEntryStatus.Posted && e.Kind == JournalEntryKind.Standard && e.SourceId is not null).ToList();
+        if (corrections.Count > 0)
+        {
+            var movements = await stock.ListMovementsAsync(null, ct);
+            var undone = movements.Where(m => m.ReversalOf is not null).Select(m => m.ReversalOf!.Value).ToHashSet();
+            var covers = movements.Where(m => !m.IsReceipt && m.Quantity > 0m && m.ReversalOf is null && !undone.Contains(m.Id))
+                .Select(m => (m.SourceId, m.Date)).ToHashSet();
+            var types = movements.GroupBy(m => m.SourceId).ToDictionary(g => g.Key, g => g.First().SourceType);
+            foreach (var e in corrections)
+            {
+                var sourceId = e.SourceId!.Value;
+                Add($"Cost correction of {e.Date:MMM d, yyyy} for stock sold before it was in stock", types.GetValueOrDefault(sourceId, "journal_entry"),
+                    sourceId, InventoryService.ShortfallSource, e.Id, covers.Contains((sourceId, e.Date)));
+            }
+        }
+
         foreach (var r in await assets.ListRunsAsync(ct))
             Add($"Depreciation through {r.Date:MMM d, yyyy}", "depreciation_run", r.Id, Domain.Assets.DepreciationRun.Source, r.JournalEntryId, r.Status == DocumentStatus.Posted);
         foreach (var a in await assets.ListAssetsAsync(ct))

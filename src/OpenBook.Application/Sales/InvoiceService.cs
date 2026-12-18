@@ -210,7 +210,7 @@ public sealed class InvoiceService(
         var entry = await engine.StageAsync(
             new PostJournalEntryCommand(command.Date, [.. SalesLine.Postings(receivables.Id, lines, memo, built.PaidInFull), .. stock.Postings], memo, Invoice.Source, id,
                 LocationId: command.LocationId, TagIds: command.TagIds), ct);
-        inventory.Apply(stock, InventorySources.Invoice, id);
+        await inventory.ApplyAsync(stock, InventorySources.Invoice, id, ct);
 
         var terms = customer.Terms;
         var invoice = Invoice.Create(
@@ -334,13 +334,13 @@ public sealed class InvoiceService(
             : null;
         await engine.StageVoidAsync(invoice.JournalEntryId, $"Invoice changed: {command.Reason.Trim()}", fromDocument: true, ct);
         if (back is not null)
-            inventory.Apply(back, InventorySources.Invoice, invoice.Id);
+            await inventory.ApplyAsync(back, InventorySources.Invoice, invoice.Id, ct);
         var stock = keptStock ?? await inventory.PlanSaleAsync(lines, command.Date, warehouseId, ct);
         var memo = $"Invoice {number} · {customer.DisplayName}";
         var entry = await engine.StageAsync(
             new PostJournalEntryCommand(command.Date, [.. SalesLine.Postings(invoice.ReceivableAccountId, lines, memo, built.PaidInFull), .. stock.Postings], memo, Invoice.Source, invoice.Id,
                 LocationId: command.LocationId, TagIds: tagIds), ct);
-        inventory.Apply(stock, InventorySources.Invoice, invoice.Id);
+        await inventory.ApplyAsync(stock, InventorySources.Invoice, invoice.Id, ct);
 
         invoice.Change(number, command.Date, dueDate, lines, entry.Id, command.Memo, taxCodeId, exemption, built.PaidInFull);
         invoice.SetLocation(command.LocationId);
@@ -465,7 +465,7 @@ public sealed class InvoiceService(
         var stock = await inventory.PlanReversalAsync(InventorySources.Invoice, invoice.Id, invoice.Date, $"invoice {invoice.Number}", ct);
         var before = Snapshot(invoice);
         await engine.StageVoidAsync(invoice.JournalEntryId, reason, fromDocument: true, ct);
-        inventory.Apply(stock, InventorySources.Invoice, invoice.Id);
+        await inventory.ApplyAsync(stock, InventorySources.Invoice, invoice.Id, ct);
         invoice.Void();
         store.Add(Audit(AuditAction.Voided, invoice, before));
 
