@@ -64,6 +64,7 @@ This guide is for the people who use OpenBook day to day. It explains what each 
 ## Moving in and extending
 
 24. [Moving in from QuickBooks and other programs](24-moving-in.md): starting fresh or importing the history from QuickBooks (including company files, with the export helper), GnuCash, Xero, Wave or FreshBooks; transaction CSV imports.
+36. [Where to find your export](36-where-to-find-your-export.md): which report to download from Shopify, Amazon, eBay, Etsy, PayPal, Stripe and Square to bring an online business's sales into OpenBook, with links to each site's own help, and marketplace sales tax.
 25. [Custom fields, notes and attachments](25-custom-fields-notes-attachments.md): your own fields on records and documents, notes, files.
 26. [Offline capture, the command line, the API and add-ins](26-offline-cli-api.md): the phone capture page, API keys, webhooks, the `openbook` command, add-ins.
 27. [Printed forms: designs, fonts and printing](27-printed-forms.md): invoice and form designs with logos, layout and columns (custom fields included), ready-made designs, printing with another design, fonts, printing in batches and the print-later queue.

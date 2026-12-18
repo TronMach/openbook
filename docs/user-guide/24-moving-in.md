@@ -11,6 +11,8 @@ Either way, pick a start date at a period end (a month, quarter or ideally a yea
 
 Importing accounts, journal entries and whole companies needs the accountant role; customers, vendors and items need the standard role.
 
+If you sell through Shopify, Amazon, eBay, Etsy, PayPal, Stripe or Square, your sales and fees come in from each site's payout report: [Where to find your export](36-where-to-find-your-export.md) says which report to download from each site.
+
 ## Starting fresh
 
 1. **Lists**: import your chart of accounts ([chapter 3](03-chart-of-accounts.md#importing-a-chart-from-a-csv-file)), customers, vendors and products from CSV files exported from your old program. Each list page has an **Import CSV** button.

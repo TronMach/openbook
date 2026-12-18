@@ -362,8 +362,11 @@ public static class ChannelReports
         var net = columns.Find("net", "netamount");
         if (gross is null && net is null)
             throw Missing("amount (or gross, or net)");
-        var payout = columns.Find("payoutid", "payout", "transfer", "settlementid", "automatictransferid");
-        var payoutDate = columns.Find("payoutdate", "availableon", "availableonutc", "depositdate");
+        // Stripe's itemized payout reconciliation report names its payout automatic_payout_id (automatic_transfer_id before)
+        // and gives each row the day it became available as well as the payout's own date, which wins.
+        var payout = columns.Find("payoutid", "payout", "transfer", "settlementid", "automaticpayoutid", "automatictransferid");
+        var payoutDate = columns.Find("payoutdate") ?? columns.Find("automaticpayouteffectiveat", "automaticpayouteffectiveatutc")
+            ?? columns.Find("availableon", "availableonutc", "depositdate");
         var reference = columns.Find("order", "ordernumber", "orderid", "source", "reference", "id", "transactionid");
         var description = columns.Find("description", "title", "memo");
         var region = columns.Find("state", "province", "region", "shippingstate", "shiptostate");
