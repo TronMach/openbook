@@ -11,7 +11,11 @@ namespace OpenBook.Web.Hosting;
 /// <param name="Folder">Inside <see cref="Installation.DataFolder"/>; empty for the first company, which is the data folder itself.</param>
 /// <param name="Archived">Hidden from the list (never deleted): its folder stays as it was.</param>
 /// <param name="LastOpened">When it was last opened, for the list.</param>
-public sealed record CompanyEntry(string Id, string? Name, string Folder, bool Archived = false, DateTimeOffset? LastOpened = null)
+/// <param name="OutgoingPaused">
+/// Started from a backup: its emails, card charges, syncs and webhooks wait (<see cref="OutgoingWork"/>) until an admin turns
+/// its connections on, so a copy of the books doesn't act for the original.
+/// </param>
+public sealed record CompanyEntry(string Id, string? Name, string Folder, bool Archived = false, DateTimeOffset? LastOpened = null, bool OutgoingPaused = false)
 {
     [JsonIgnore]
     public string DisplayName => string.IsNullOrWhiteSpace(Name) ? (Id == CompanyList.FirstId ? "Your first company" : Id) : Name;
@@ -165,6 +169,18 @@ public sealed class CompanyList
             var entry = Required(id);
             _open = id;
             Replace(entry with { Name = string.IsNullOrWhiteSpace(name) ? entry.Name : name.Trim(), Archived = false, LastOpened = at });
+        }
+    }
+
+    /// <summary>
+    /// Pauses a company's outgoing work (a company just started from a backup), or turns it back on (its admin, from the banner).
+    /// </summary>
+    public CompanyEntry SetOutgoingPaused(string id, bool paused)
+    {
+        lock (_lock)
+        {
+            var entry = Required(id);
+            return entry.OutgoingPaused == paused ? entry : Replace(entry with { OutgoingPaused = paused });
         }
     }
 

@@ -60,9 +60,14 @@ public sealed class NoteService(INoteStore store, IAttachmentStore records, IClo
         }
     }
 
-    public async Task<Note> RemoveAsync(Guid id, CancellationToken ct = default)
+    public Task<Note> RemoveAsync(Guid id, CancellationToken ct = default) => RemoveAsync(id, null, ct);
+
+    /// <param name="id">The note.</param>
+    /// <param name="mayReach">Whether the person may reach records of this entity type (a note follows its record's area); one they can't reads as missing.</param>
+    /// <param name="ct">Cancels the removal.</param>
+    public async Task<Note> RemoveAsync(Guid id, Func<string, bool>? mayReach, CancellationToken ct = default)
     {
-        var note = await store.GetAsync(id, ct) is { } found && await records.InReachAsync(found.EntityType, found.EntityId, ct)
+        var note = await store.GetAsync(id, ct) is { } found && mayReach?.Invoke(found.EntityType) != false && await records.InReachAsync(found.EntityType, found.EntityId, ct)
             ? found : throw new EntityNotFoundException("note", id);
         store.Remove(note);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.NoteRemoved, note.EntityType, note.EntityId,

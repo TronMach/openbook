@@ -279,6 +279,7 @@ public sealed class OnlineRefundService(
     {
         await using var scope = scopes.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ClosedPeriodOverride>().Password = closedPeriod.Password;
+        await scope.ServiceProvider.GetRequiredService<CustomerAccess>().ApplyAsync(ct); // the same reach as the request
         await using var transaction = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().BeginAsync(ct);
         await scope.ServiceProvider.GetRequiredService<OnlineRefundService>().PostAsync(refund, null, ct);
     }

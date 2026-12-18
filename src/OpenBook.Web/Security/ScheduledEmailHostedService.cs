@@ -10,7 +10,7 @@ namespace OpenBook.Web.Security;
 /// invoice no longer owes are closed on the same beat, so a customer can't be charged for long by an old link.
 /// </summary>
 internal sealed partial class ScheduledEmailHostedService(
-    IServiceScopeFactory scopes, OpenBook.Application.IJobLeases leases, SetupState setup, Diagnostics.JobStatus status, ILogger<ScheduledEmailHostedService> logger) : BackgroundService
+    IServiceScopeFactory scopes, OpenBook.Application.IJobLeases leases, SetupState setup, Diagnostics.JobStatus status, Hosting.OutgoingWork outgoing, ILogger<ScheduledEmailHostedService> logger) : BackgroundService
 {
     private static readonly TimeSpan Period = TimeSpan.FromMinutes(1);
 
@@ -19,13 +19,15 @@ internal sealed partial class ScheduledEmailHostedService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Period);
+        using var beat = new Hosting.JobBeat(Period, outgoing);
         do
         {
+            // A company started from a backup: nothing goes out until an admin turns its connections on.
+            await outgoing.WaitUntilOnAsync("Scheduled emails and payment link closing", logger, stoppingToken);
             await SendDueAsync(stoppingToken);
             await CloseOutdatedLinksAsync(stoppingToken);
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
+        while (await beat.NextAsync(stoppingToken));
     }
 
     private async Task SendDueAsync(CancellationToken ct)

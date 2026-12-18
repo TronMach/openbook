@@ -16,6 +16,9 @@ public interface IInventoryStore
 
     Task<IReadOnlyList<InventoryMovement>> ListMovementsForSourceAsync(string sourceType, Guid sourceId, CancellationToken ct);
 
+    /// <summary>Movements dated in the range from documents of these source types (unsaved ones too), for reports of a period.</summary>
+    Task<IReadOnlyList<InventoryMovement>> ListMovementsDatedAsync(DateOnly fromDate, DateOnly toDate, IReadOnlyCollection<string> sourceTypes, CancellationToken ct);
+
     /// <summary>Whether the item has ever moved stock.</summary>
     Task<bool> HasMovementsAsync(Guid itemId, CancellationToken ct);
 

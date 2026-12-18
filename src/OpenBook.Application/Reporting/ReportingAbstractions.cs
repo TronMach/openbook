@@ -6,6 +6,15 @@ namespace OpenBook.Application.Reporting;
 /// <summary>Budgets and saved reports. Changes become visible only after <see cref="SaveChangesAsync"/>.</summary>
 public interface IReportingStore
 {
+    /// <summary>
+    /// The customer, vendor, expense payee or carrier of each document named by (journal source, document id), read
+    /// as those few columns of only those documents, so a report of a period names its ledger lines without loading
+    /// every document ever recorded. A document the store doesn't know (a journal entry, a source with no customer or
+    /// vendor) or that the customer filter hides is left out; one that is there but has no customer (a sales receipt
+    /// with none) is in with nulls. An expense is a spend bank transaction.
+    /// </summary>
+    Task<IReadOnlyDictionary<(string Source, Guid Id), DocumentParty>> PartiesOfAsync(IEnumerable<(string Source, Guid Id)> documents, CancellationToken ct);
+
     /// <summary>With their lines, untracked.</summary>
     Task<IReadOnlyList<Budget>> ListBudgetsAsync(CancellationToken ct);
 
@@ -51,3 +60,6 @@ public interface IReportingStore
 
     Task SaveChangesAsync(CancellationToken ct);
 }
+
+/// <summary>Who a document is for: its customer (or donor, funder), its vendor, an expense's payee, a settlement's carrier.</summary>
+public sealed record DocumentParty(Guid? CustomerId, Guid? VendorId, string? Payee = null, Guid? CarrierId = null);

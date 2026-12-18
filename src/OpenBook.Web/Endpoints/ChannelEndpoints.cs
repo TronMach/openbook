@@ -228,6 +228,8 @@ public static class ChannelEndpoints
                 await using var scope = scopes.CreateAsyncScope();
                 try
                 {
+                    // A scope of its own, which the request's customer filter doesn't reach: as posting one batch, so limit it.
+                    await scope.ServiceProvider.GetRequiredService<OpenBook.Application.Sales.CustomerAccess>().ApplyAsync(ct);
                     await scope.ServiceProvider.GetRequiredService<ChannelOrderService>().PostAsync(batchId, ct);
                     posted++;
                 }

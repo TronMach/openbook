@@ -448,6 +448,14 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
 
     public Task<int> CountFailedScheduledEmailsAsync(CancellationToken ct) => db.ScheduledEmails.CountAsync(e => e.Status == ScheduledEmailStatus.Failed, ct);
 
+    public async Task<IReadOnlyList<SalesOrder>> ListSalesOrdersDatedAsync(DateOnly fromDate, DateOnly toDate, CancellationToken ct) =>
+        (await db.SalesOrders.AsNoTracking().Where(o => o.Date >= fromDate && o.Date <= toDate).ToListAsync(ct))
+            .OrderByDescending(o => o.Date).ThenByDescending(o => o.CreatedAt).ToList();
+
+    public async Task<IReadOnlyList<Invoice>> ListInvoicesOfSalesOrdersAsync(IReadOnlyCollection<Guid> salesOrderIds, CancellationToken ct) =>
+        salesOrderIds.Count == 0 ? [] : await db.Invoices.AsNoTracking()
+            .Where(i => i.SalesOrderId != null && salesOrderIds.Contains(i.SalesOrderId.Value)).ToListAsync(ct);
+
     public async Task<IReadOnlyList<SalesOrder>> ListSalesOrdersAsync(Guid? customerId, CancellationToken ct) =>
         (await db.SalesOrders.AsNoTracking().Where(o => customerId == null || o.CustomerId == customerId).ToListAsync(ct))
             .OrderByDescending(o => o.Date)

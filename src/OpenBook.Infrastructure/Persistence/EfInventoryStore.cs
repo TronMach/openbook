@@ -29,6 +29,13 @@ internal sealed class EfInventoryStore(OpenBookDbContext db) : IInventoryStore
         return [.. saved, .. Pending().Where(m => m.SourceType == sourceType && m.SourceId == sourceId)];
     }
 
+    public async Task<IReadOnlyList<InventoryMovement>> ListMovementsDatedAsync(DateOnly fromDate, DateOnly toDate, IReadOnlyCollection<string> sourceTypes, CancellationToken ct)
+    {
+        var saved = await db.InventoryMovements.AsNoTracking()
+            .Where(m => m.Date >= fromDate && m.Date <= toDate && sourceTypes.Contains(m.SourceType)).ToListAsync(ct);
+        return [.. saved, .. Pending().Where(m => m.Date >= fromDate && m.Date <= toDate && sourceTypes.Contains(m.SourceType))];
+    }
+
     public Task<bool> HasMovementsAsync(Guid itemId, CancellationToken ct) => db.InventoryMovements.AnyAsync(m => m.ItemId == itemId, ct);
 
     public async Task<IReadOnlyList<InventoryAdjustment>> ListAdjustmentsAsync(CancellationToken ct) =>

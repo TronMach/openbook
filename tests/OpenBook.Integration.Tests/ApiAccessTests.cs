@@ -475,6 +475,7 @@ public sealed class AccessRulesTests
     [InlineData("/settings/companies", "GET", UserRole.Admin)]
     [InlineData("/settings/companies/open", "POST", UserRole.Admin)]
     [InlineData("/settings/companies/new", "POST", UserRole.Admin)]
+    [InlineData("/settings/companies/connections-on", "POST", UserRole.Admin)]
     [InlineData("/settings/users/0190a7a2-0000-7000-8000-000000000000", "POST", UserRole.Admin)]
     [InlineData("/api/users/invites", "POST", UserRole.Admin)]
     [InlineData("/api/users/0190a7a2-0000-7000-8000-000000000000/details", "PUT", UserRole.Admin)]

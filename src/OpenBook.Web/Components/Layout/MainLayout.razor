@@ -171,6 +171,7 @@
         </AuthorizeView>
         <main class="page" id="main" tabindex="-1">
             <ClosingPasswordBox />
+            <ConnectionsPausedBanner />
             @if (SetUpFrom is { } area)
             {
                 <p class="setup-return"><a class="button secondary" href="@area">← @L["Back to {0}", AreaName(area)]</a></p>
@@ -183,6 +184,7 @@ else
 {
     <main class="page" id="main" tabindex="-1">
         <ClosingPasswordBox />
+        <ConnectionsPausedBanner />
     @if (SetUpFrom is { } area)
     {
         <p class="setup-return"><a class="button secondary" href="@area">← @L["Back to {0}", AreaName(area)]</a></p>
