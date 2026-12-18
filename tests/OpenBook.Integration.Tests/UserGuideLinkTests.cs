@@ -13,11 +13,11 @@ public sealed partial class UserGuideLinkTests
     [Fact]
     public void Links_between_chapters_find_the_chapter_and_its_heading()
     {
-        var headings = Directory.GetFiles(Guide, "*.md").ToDictionary(Path.GetFileName, Headings, StringComparer.Ordinal);
+        var headings = Directory.GetFiles(Guide, "*.md").ToDictionary(f => Path.GetFileName(f), f => Headings(f), StringComparer.Ordinal);
         var broken = new List<string>();
         foreach (var (file, _) in headings)
         {
-            foreach (Match link in MarkdownLink().Matches(File.ReadAllText(Path.Combine(Guide, file!))))
+            foreach (Match link in MarkdownLink().Matches(File.ReadAllText(Path.Combine(Guide, file))))
             {
                 var url = link.Groups[1].Value;
                 if (url.Contains("://", StringComparison.Ordinal) || url.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
@@ -25,7 +25,7 @@ public sealed partial class UserGuideLinkTests
                 var hash = url.IndexOf('#', StringComparison.Ordinal);
                 var target = hash < 0 ? url : url[..hash];
                 if (target.Length == 0)
-                    target = file!;
+                    target = file;
                 if (target.Contains('/', StringComparison.Ordinal) || !target.EndsWith(".md", StringComparison.Ordinal))
                     continue; // outside the guide: the app sends those to GitHub
                 if (!headings.TryGetValue(target, out var there))
