@@ -21,6 +21,12 @@ public static class OutsidePort
 {
     public const string Key = "OpenBook:OutsidePort";
 
+    /// <summary>
+    /// The web name the outside port is published at, for a tunnel made by hand (several separated by commas). The one the
+    /// Cloudflare helper made (<c>outside.json</c>) counts without it.
+    /// </summary>
+    public const string WebNameKey = "OpenBook:OutsideWebName";
+
     private static readonly string[] Closed = ["/setup", "/healthz", "/api/openapi"];
 
     /// <summary>The port, or null when there's none.</summary>
@@ -43,6 +49,30 @@ public static class OutsidePort
     public static bool CameFromOutside(this HttpContext http) => http?.Items.ContainsKey(Marker) == true;
 
     private const string Marker = "openbook:outside-port";
+
+    /// <summary>
+    /// Whether <paramref name="site"/> is a web name the outside port is published at (<see cref="WebNameKey"/>, or the
+    /// address the Cloudflare helper made for OpenBook's own people). A passkey's site comes from the Host header, which
+    /// whoever sends the request chooses, so on the ordinary port a passkey for one of these names can't be taken as made
+    /// on a device in the office (<see cref="PasskeyEndpoints"/>). Never true on Desktop, which has no outside port.
+    /// </summary>
+    public static bool IsWebName(HttpContext http, string site)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        var services = http.RequestServices;
+        var installation = services.GetRequiredService<Hosting.Installation>();
+        if (installation.IsDesktop || string.IsNullOrWhiteSpace(site))
+            return false;
+        var names = (services.GetRequiredService<IConfiguration>()[WebNameKey] ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (Hosting.Outside.OutsideState.Read(installation)?.Cloudflare is { } link)
+            names.AddRange(new[] { link.StaffHost, link.Host }.OfType<string>());
+        return names.Any(n => string.Equals(Name(n), Name(site), StringComparison.OrdinalIgnoreCase));
+
+        // "https://books.example.com/" or "books.example.com." as typed: the host alone.
+        static string Name(string name) =>
+            (Uri.TryCreate(name, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.Host : name).Trim().TrimEnd('.');
+    }
 
     /// <summary>Marks what comes in on the port for the middleware after it, and answers "not found" for what isn't there.</summary>
     internal sealed class Gate(RequestDelegate next, IConfiguration configuration, Hosting.Installation installation)
