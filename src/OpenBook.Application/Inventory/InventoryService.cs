@@ -14,6 +14,16 @@ namespace OpenBook.Application.Inventory;
 internal sealed record InventoryPlan(IReadOnlyList<JournalLineDraft> Postings, IReadOnlyList<Func<string, Guid, DateTimeOffset, InventoryMovement>> Movements)
 {
     public static readonly InventoryPlan None = new([], []);
+
+    /// <summary>
+    /// Cost corrections dated after the document: stock that filled a sale dated later than it corrects that sale's cost
+    /// on the sale's date (<see cref="InventoryService.Receive"/>). <see cref="InventoryService.ApplyAsync"/> posts one
+    /// entry per date.
+    /// </summary>
+    public IReadOnlyList<(DateOnly Date, JournalLineDraft Line)> Later { get; init; } = [];
+
+    /// <summary>Those entries, standing from before, that a reversal voids with the document.</summary>
+    public IReadOnlyList<Guid> Voids { get; init; } = [];
 }
 
 /// <summary>A build worked out: its plan (postings and movements), the components it uses, and the receipts it makes (already given ids).</summary>
@@ -42,7 +52,8 @@ public sealed record ExpiringLot(Item Item, string Lot, DateOnly ExpiresOn, deci
 /// Items that may be sold short (<see cref="Item.CanSellShort"/>) take what's beyond the stock as a shortfall layer at an
 /// estimated cost; whatever comes in next fills it first (<see cref="Receive"/>) and corrects cost of goods sold.
 /// </summary>
-public sealed class InventoryService(IInventoryStore store, ISalesStore sales, ICompanyStore companies, IClock clock, ICurrentUser user)
+public sealed class InventoryService(
+    IInventoryStore store, ISalesStore sales, ICompanyStore companies, IClock clock, ICurrentUser user, ILedgerStore ledger, Ledger.PostingEngine engine)
 {
     /// <summary>A placeholder source for movements simulated while planning several takes of the same item.</summary>
     internal const string Planned = "planned";
@@ -52,6 +63,15 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
     /// those lines of a bill as posted (cost of goods sold is recognized when stock is sold, as for invoices).
     /// </summary>
     public const string ShortfallMemo = "Sold before it was in stock: ";
+
+    /// <summary>
+    /// The entry that corrects the cost of a sale on its own date, when stock dated before the sale filled it after the
+    /// sale was entered. Its source id is the receiving document's stock source id (the one its movements carry).
+    /// </summary>
+    public const string ShortfallSource = "inventory.shortfall";
+
+    /// <summary>The memo of a <see cref="ShortfallSource"/> entry.</summary>
+    public const string ShortfallEntryMemo = "Cost correction for stock sold before it was in stock";
 
     /// <summary>The estimated unit cost for selling <paramref name="item"/> short, or null when it may not be.</summary>
     internal async Task<decimal?> ShortfallCostAsync(Item item, IReadOnlyList<InventoryMovement> history, CancellationToken ct) =>
@@ -209,6 +229,7 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
             return InventoryPlan.None;
 
         var postings = new List<JournalLineDraft>();
+        var later = new List<(DateOnly Date, JournalLineDraft Line)>();
         var movements = new List<Func<string, Guid, DateTimeOffset, InventoryMovement>>();
         // One history per item for the whole sale: a component is taken by a build and by its own line, or by two builds.
         var histories = new Dictionary<Guid, List<InventoryMovement>>();
@@ -234,6 +255,7 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
                     var build = await PlanBuildAsync(item, await ComponentsAsync(item, ct), shortfall, date, warehouseId, [], ct, fill: false, histories);
                     postings.AddRange(build.Plan.Postings);
                     movements.AddRange(build.Plan.Movements);
+                    later.AddRange(build.Plan.Later);
                     history.AddRange(build.Outputs);
                 }
             }
@@ -274,7 +296,7 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
             movements.AddRange(takes.Select(t => (Func<string, Guid, DateTimeOffset, InventoryMovement>)((type, id, at) => InventoryMovement.Issue(t, item.Id, date, type, id, at))));
         }
 
-        return new InventoryPlan(postings, movements);
+        return new InventoryPlan(postings, movements) { Later = later };
     }
 
     /// <summary>
@@ -288,6 +310,7 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
     {
         var parts = await StockPartsAsync(lines, ct);
         var postings = new List<JournalLineDraft>();
+        var later = new List<(DateOnly Date, JournalLineDraft Line)>();
 
         // Written off (L17 W5): credited but not back in stock, so the cost the sale took moves to shrinkage; no stock moves.
         var writtenOff = lines.Where(l => l.WriteOff && l.ItemId is not null && l.BaseQuantity != 0m).ToList();
@@ -356,9 +379,10 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
             var received = Receive(item, history, Split(receipts, cost).Select(r => PlannedReceipt(item, date, r.Quantity, r.Cost, place, r.Lot)).ToList(), date);
             postings.AddRange(received.Postings);
             movements.AddRange(received.Movements);
+            later.AddRange(received.Later);
         }
 
-        return new InventoryPlan(postings, movements);
+        return new InventoryPlan(postings, movements) { Later = later };
     }
 
     /// <summary>
@@ -458,6 +482,7 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
         var items = await sales.GetItemsAsync(ids, ct);
         var result = new List<BillLineDraft>(drafts.Count);
         var postings = new List<JournalLineDraft>();
+        var later = new List<(DateOnly Date, JournalLineDraft Line)>();
         var movements = new List<Func<string, Guid, DateTimeOffset, InventoryMovement>>();
         var histories = new Dictionary<Guid, List<InventoryMovement>>();
         var place = new StockPlace(warehouseId, null);
@@ -504,9 +529,10 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
             var received = Receive(item, history, Split(receipts, draft.Amount).Select(r => PlannedReceipt(item, date, r.Quantity, r.Cost, place, r.Lot)).ToList(), date);
             postings.AddRange(received.Postings);
             movements.AddRange(received.Movements);
+            later.AddRange(received.Later);
         }
 
-        return (result, new InventoryPlan(postings, movements));
+        return (result, new InventoryPlan(postings, movements) { Later = later });
     }
 
     /// <summary>
@@ -544,9 +570,18 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
             }
         }
 
+        // Fills of sales dated after the document corrected their cost in entries of their own: those go too. Looked up
+        // only when the document filled something.
+        IReadOnlyList<Guid> voids = [];
+        if (open.Any(m => !m.IsReceipt && m.Quantity > 0m))
+        {
+            var (entries, _) = await ledger.ListEntriesAsync(new JournalEntryFilter(Take: int.MaxValue, Source: ShortfallSource, SourceId: sourceId), ct);
+            voids = entries.Where(e => e.Kind == JournalEntryKind.Standard && e.Status == JournalEntryStatus.Posted).Select(e => e.Id).ToList();
+        }
+
         return new InventoryPlan([], open.Select(m => (Func<string, Guid, DateTimeOffset, InventoryMovement>)((_, _, at) =>
             // A fill dated later than its document (Receive) is undone on its own day, or the days between would hold value with no units.
-            m.Reverse(m.Date > date ? m.Date : date, at))).ToList());
+            m.Reverse(m.Date > date ? m.Date : date, at))).ToList()) { Voids = voids };
     }
 
     /// <summary>
@@ -561,6 +596,7 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
     {
         var lines = new List<(Guid ItemId, decimal Quantity, decimal Cost, string? Lots)>();
         var postings = new List<JournalLineDraft>();
+        var later = new List<(DateOnly Date, JournalLineDraft Line)>();
         var movements = new List<Func<string, Guid, DateTimeOffset, InventoryMovement>>();
         foreach (var c in assembly.Components)
         {
@@ -591,13 +627,14 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
             var received = Receive(assembly, (await store.ListMovementsAsync(assembly.Id, ct)).ToList(), outputs, date);
             postings.AddRange(received.Postings);
             movements.AddRange(received.Movements);
+            later.AddRange(received.Later);
         }
         else
         {
             movements.AddRange(outputs.Select(o => (Func<string, Guid, DateTimeOffset, InventoryMovement>)((type, id, at) => o.ForSource(type, id, at))));
         }
 
-        return new BuildPlan(new InventoryPlan(postings, movements), lines, outputs);
+        return new BuildPlan(new InventoryPlan(postings, movements) { Later = later }, lines, outputs);
     }
 
     /// <summary>The item's movements, with what this plan has already taken of it.</summary>
@@ -624,12 +661,22 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
         return components;
     }
 
-    /// <summary>Adds the plan's movements for the document. Call only after its entry has been staged.</summary>
-    internal void Apply(InventoryPlan plan, string sourceType, Guid sourceId)
+    /// <summary>
+    /// Adds the plan's movements for the document, voids the cost corrections its reversal undoes and posts those dated
+    /// after it (<see cref="ShortfallSource"/>, one entry per date). Call only after its entry has been staged.
+    /// </summary>
+    internal async Task ApplyAsync(InventoryPlan plan, string sourceType, Guid sourceId, CancellationToken ct)
     {
         var at = clock.UtcNow;
         foreach (var make in plan.Movements)
             store.Add(make(sourceType, sourceId, at));
+        foreach (var entryId in plan.Voids)
+            await engine.StageVoidAsync(entryId, "Its stock was voided or changed.", fromDocument: true, ct);
+        foreach (var day in plan.Later.GroupBy(l => l.Date).OrderBy(g => g.Key))
+        {
+            await engine.StageAsync(new Ledger.PostJournalEntryCommand(day.Key, day.Select(l => l.Line).ToList(), ShortfallEntryMemo,
+                ShortfallSource, sourceId), ct);
+        }
     }
 
     /// <summary>
@@ -652,7 +699,9 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
     /// Stock coming in: the receipts (made with <see cref="PlannedReceipt"/>) plus, when the item has been sold short,
     /// the fills of its shortfalls, oldest first and in the same warehouse first. Each fill brings the shortfall back up
     /// at its estimated cost and takes the same quantity out of the new receipt at what it really cost; the difference
-    /// goes to cost of goods sold (Dr cost, Cr inventory asset, or the other way round) in the receiving document's entry.
+    /// goes to cost of goods sold (Dr cost, Cr inventory asset, or the other way round) on the day of the fill: in the
+    /// receiving document's entry, or, for a sale dated after the document, in <see cref="InventoryPlan.Later"/>, so the
+    /// inventory account and the stock's value agree on every date between the two.
     /// Adds everything to <paramref name="history"/>.
     /// </summary>
     internal static InventoryPlan Receive(Item item, List<InventoryMovement> history, IReadOnlyList<InventoryMovement> receipts, DateOnly date)
@@ -668,7 +717,7 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
         if (gaps.Count == 0)
             return new InventoryPlan(postings, movements);
 
-        var difference = 0m;
+        var differences = new Dictionary<DateOnly, decimal>();
         foreach (var receipt in receipts)
         {
             // Oldest first, those in the receipt's own warehouse before the others.
@@ -696,23 +745,32 @@ public sealed class InventoryService(IInventoryStore store, ISalesStore sales, I
                 var layerId = gap.LayerId;
                 movements.Add((type, id, at) => InventoryMovement.Cover(layerId, item.Id, filledOn, quantity, estimated, place, type, id, at));
                 movements.Add((type, id, at) => InventoryMovement.Issue(take, item.Id, filledOn, type, id, at));
-                difference += actual - estimated;
+                // The correction goes on the same day as the fill: in the document's entry, or on the later sale's date.
+                differences[filledOn] = differences.GetValueOrDefault(filledOn) + actual - estimated;
             }
         }
 
+        postings.AddRange(Correction(item, differences.GetValueOrDefault(date)));
+        var later = differences.Where(d => d.Key != date).OrderBy(d => d.Key)
+            .SelectMany(d => Correction(item, d.Value).Select(line => (d.Key, line)))
+            .ToList();
+        return new InventoryPlan(postings, movements) { Later = later };
+    }
+
+    /// <summary>The cost of goods sold correction for a fill: Dr cost, Cr inventory asset, or the other way round.</summary>
+    private static IEnumerable<JournalLineDraft> Correction(Item item, decimal difference)
+    {
         var memo = ShortfallMemo + item.Name;
         if (difference > 0m)
         {
-            postings.Add(JournalLineDraft.Dr(item.CostAccountId!.Value, difference, memo));
-            postings.Add(JournalLineDraft.Cr(item.InventoryAssetAccountId!.Value, difference, memo));
+            yield return JournalLineDraft.Dr(item.CostAccountId!.Value, difference, memo);
+            yield return JournalLineDraft.Cr(item.InventoryAssetAccountId!.Value, difference, memo);
         }
         else if (difference < 0m)
         {
-            postings.Add(JournalLineDraft.Dr(item.InventoryAssetAccountId!.Value, -difference, memo));
-            postings.Add(JournalLineDraft.Cr(item.CostAccountId!.Value, -difference, memo));
+            yield return JournalLineDraft.Dr(item.InventoryAssetAccountId!.Value, -difference, memo);
+            yield return JournalLineDraft.Cr(item.CostAccountId!.Value, -difference, memo);
         }
-
-        return new InventoryPlan(postings, movements);
     }
 
     /// <summary>Lots named for a receipt of a tracked item: required.</summary>

@@ -167,7 +167,7 @@ public sealed class CreditService(
         var entry = await engine.StageAsync(
             new PostJournalEntryCommand(command.Date, [.. CreditMemo.Postings(receivables.Id, lines, memo), .. stock.Postings], memo, CreditMemo.Source, id,
                 LocationId: command.LocationId, TagIds: command.TagIds), ct);
-        inventory.Apply(stock, InventorySources.CreditMemo, id);
+        await inventory.ApplyAsync(stock, InventorySources.CreditMemo, id, ct);
 
         var credit = CreditMemo.Create(id, number, customer.Id, receivables.Id, command.Date, lines, entry.Id, clock.UtcNow, command.Memo, taxCodeId, exemption);
         credit.SetLocation(command.LocationId);
@@ -246,13 +246,13 @@ public sealed class CreditService(
 
         var back = await inventory.PlanReversalAsync(InventorySources.CreditMemo, credit.Id, credit.Date, $"credit memo {credit.Number}", ct);
         await engine.StageVoidAsync(credit.JournalEntryId, $"Credit memo changed: {command.Reason.Trim()}", fromDocument: true, ct);
-        inventory.Apply(back, InventorySources.CreditMemo, credit.Id);
+        await inventory.ApplyAsync(back, InventorySources.CreditMemo, credit.Id, ct);
         var stock = await inventory.PlanReturnAsync(lines, command.Date, warehouseId, ct, ShrinkageAsync);
         var memo = $"Credit memo {number} · {customer.DisplayName}";
         var entry = await engine.StageAsync(
             new PostJournalEntryCommand(command.Date, [.. CreditMemo.Postings(credit.ReceivableAccountId, lines, memo), .. stock.Postings], memo, CreditMemo.Source, credit.Id,
                 LocationId: command.LocationId, TagIds: tagIds), ct);
-        inventory.Apply(stock, InventorySources.CreditMemo, credit.Id);
+        await inventory.ApplyAsync(stock, InventorySources.CreditMemo, credit.Id, ct);
 
         credit.Change(number, command.Date, lines, entry.Id, command.Memo, taxCodeId, exemption);
         credit.SetLocation(command.LocationId);
@@ -290,7 +290,7 @@ public sealed class CreditService(
         var stock = await inventory.PlanReversalAsync(InventorySources.CreditMemo, credit.Id, credit.Date, $"credit memo {credit.Number}", ct);
         var before = Snapshot(credit);
         await engine.StageVoidAsync(credit.JournalEntryId, reason, fromDocument: true, ct);
-        inventory.Apply(stock, InventorySources.CreditMemo, credit.Id);
+        await inventory.ApplyAsync(stock, InventorySources.CreditMemo, credit.Id, ct);
         credit.Void();
         store.Add(Audit(AuditAction.Voided, CreditMemoType, credit.Id, before, Snapshot(credit)));
         // The goods it took back are waiting on the return authorization again.

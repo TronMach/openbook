@@ -138,7 +138,7 @@ public sealed class BillService(
         var entry = await engine.StageAsync(new PostJournalEntryCommand(command.Date,
             [.. Bill.Postings(payables.Id, lines, memo), .. stock.Postings, .. useTax?.Postings ?? []], memo, Bill.Source, id,
             LocationId: command.LocationId, TagIds: command.TagIds), ct);
-        inventory.Apply(stock, InventorySources.Bill, id);
+        await inventory.ApplyAsync(stock, InventorySources.Bill, id, ct);
         var owed = useTaxes.Apply(useTax, null, UseTaxDocument.Bill, id, command.Date, entry);
 
         var bill = Bill.Create(id, vendor.Id, payables.Id, command.Date, command.DueDate ?? vendor.DueDateFor(command.Date),
@@ -227,7 +227,7 @@ public sealed class BillService(
         // Stock it brought in goes back first, so the new receipt (and its serial numbers) sees it gone.
         var back = await inventory.PlanReversalAsync(InventorySources.Bill, bill.Id, bill.Date, "this bill", ct);
         await engine.StageVoidAsync(bill.JournalEntryId, $"Bill changed: {command.Reason.Trim()}", fromDocument: true, ct);
-        inventory.Apply(back, InventorySources.Bill, bill.Id);
+        await inventory.ApplyAsync(back, InventorySources.Bill, bill.Id, ct);
         var (drafts, stock) = await inventory.PlanPurchaseAsync(command.Lines, command.Date, warehouseId, ct, oldLines.Select(l => l.ItemId).OfType<Guid>().ToHashSet());
         var lines = Bill.LinesFrom(drafts);
         var chart = await accounts.GetChartAsync(ct);
@@ -251,7 +251,7 @@ public sealed class BillService(
         var entry = await engine.StageAsync(new PostJournalEntryCommand(command.Date,
             [.. Bill.Postings(bill.PayableAccountId, lines, memo), .. stock.Postings, .. useTax?.Postings ?? []], memo, Bill.Source, bill.Id,
             LocationId: command.LocationId, TagIds: tagIds), ct);
-        inventory.Apply(stock, InventorySources.Bill, bill.Id);
+        await inventory.ApplyAsync(stock, InventorySources.Bill, bill.Id, ct);
         var owed = useTaxes.Apply(useTax, taxedBefore, UseTaxDocument.Bill, bill.Id, command.Date, entry);
 
         var dueDate = command.DueDate ?? command.Date.AddDays(bill.DueDate.DayNumber - bill.Date.DayNumber);
@@ -344,7 +344,7 @@ public sealed class BillService(
         await Sales.BillableExpenseService.ReleaseAsync(sales, Domain.Sales.BillableSource.Bill, bill.Id, clock, user, ct);
         var before = Snapshot(bill);
         await engine.StageVoidAsync(bill.JournalEntryId, reason, fromDocument: true, ct);
-        inventory.Apply(stock, InventorySources.Bill, bill.Id);
+        await inventory.ApplyAsync(stock, InventorySources.Bill, bill.Id, ct);
         await useTaxes.VoidAsync(bill.Id, ct);
         bill.Void();
         store.Add(Audit(AuditAction.Voided, bill, before));

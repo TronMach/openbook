@@ -354,7 +354,7 @@ public sealed class ChannelOrderService(
         {
             var lines = place.Select((s, i) => SalesLine.Create(i + 1, new SalesLineDraft(s.ItemId, null, s.Quantity, 0m), items.GetValueOrDefault(s.ItemId))).ToList();
             var part = await inventory.PlanSaleAsync(lines, batch.Date, await warehouses.CheckAsync(place.Key, ct), ct);
-            plan = new InventoryPlan([.. plan.Postings, .. part.Postings], [.. plan.Movements, .. part.Movements]);
+            plan = new InventoryPlan([.. plan.Postings, .. part.Postings], [.. plan.Movements, .. part.Movements]) { Later = [.. plan.Later, .. part.Later] };
         }
         Guid? entryId = null;
         if (plan.Postings.Count > 0)
@@ -364,7 +364,7 @@ public sealed class ChannelOrderService(
             entryId = entry.Id;
         }
 
-        inventory.Apply(plan, InventorySources.ChannelOrders, batch.Id);
+        await inventory.ApplyAsync(plan, InventorySources.ChannelOrders, batch.Id, ct);
         batch.Posted(entryId);
         store.Add(Audit(AuditAction.Updated, batch, channel, before));
         await store.SaveChangesAsync(ct);
@@ -384,7 +384,7 @@ public sealed class ChannelOrderService(
         var stock = await inventory.PlanReversalAsync(InventorySources.ChannelOrders, batch.Id, batch.Date, $"{channel.Name} orders of {batch.Date:MMM d}", ct);
         if (batch.JournalEntryId is { } entryId)
             await engine.StageVoidAsync(entryId, reason, fromDocument: true, ct);
-        inventory.Apply(stock, InventorySources.ChannelOrders, batch.Id);
+        await inventory.ApplyAsync(stock, InventorySources.ChannelOrders, batch.Id, ct);
         batch.Unpost();
         store.Add(Audit(AuditAction.Voided, batch, channel, before));
         await store.SaveChangesAsync(ct);
@@ -450,7 +450,7 @@ public sealed class ChannelOrderService(
         Guid? entryId = null;
         if (plan.Postings.Count > 0)
             entryId = (await engine.StageAsync(new PostJournalEntryCommand(date, channel.Classed(plan.Postings), $"{channel.Name} returns", ChannelReturn.Source, id, LocationId: channel.LocationId), ct)).Id;
-        inventory.Apply(plan, InventorySources.ChannelReturn, id);
+        await inventory.ApplyAsync(plan, InventorySources.ChannelReturn, id, ct);
         var channelReturn = ChannelReturn.Create(id, channel.Id, batch.Id, date, wanted, memo, entryId, clock.UtcNow);
         store.Add(channelReturn);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Created, ReturnEntity, id, null, ReturnSnapshot(channelReturn)));
@@ -585,7 +585,7 @@ public sealed class ChannelOrderService(
         var stock = await inventory.PlanReversalAsync(InventorySources.ChannelReturn, id, channelReturn.Date, "the channel return", ct);
         if (channelReturn.JournalEntryId is { } entryId)
             await engine.StageVoidAsync(entryId, reason, fromDocument: true, ct);
-        inventory.Apply(stock, InventorySources.ChannelReturn, id);
+        await inventory.ApplyAsync(stock, InventorySources.ChannelReturn, id, ct);
         channelReturn.Void();
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Voided, ReturnEntity, id, before, ReturnSnapshot(channelReturn)));
         await store.SaveChangesAsync(ct);

@@ -173,7 +173,7 @@ public sealed class LandedCostService(
         var landedId = Guid.CreateVersion7();
         var entry = await engine.StageAsync(new PostJournalEntryCommand(command.Date, postings, command.Memo ?? "Landed cost", LandedCost.Source, landedId), ct);
         var landed = LandedCost.Create(landedId, command.Date, from.Id, command.Amount, command.Method, lines, entry.Id, clock.UtcNow, command.Memo);
-        inventory.Apply(new InventoryPlan(postings, movements), EntityType, landedId);
+        await inventory.ApplyAsync(new InventoryPlan(postings, movements), EntityType, landedId, ct);
         store.Add(landed);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Created, EntityType, landedId, null, Snapshot(landed)));
         await store.SaveChangesAsync(ct);
@@ -207,7 +207,7 @@ public sealed class LandedCostService(
         var plan = await inventory.PlanReversalAsync(EntityType, id, landed.Date, "this landed cost", ct);
         var before = Snapshot(landed);
         await engine.StageVoidAsync(landed.JournalEntryId, reason, fromDocument: true, ct);
-        inventory.Apply(plan, EntityType, id);
+        await inventory.ApplyAsync(plan, EntityType, id, ct);
         landed.Void();
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Voided, EntityType, id, before, Snapshot(landed)));
         await store.SaveChangesAsync(ct);
