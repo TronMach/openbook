@@ -96,7 +96,7 @@ public sealed record BuilderOptions(
 /// </summary>
 public sealed class ReportBuilder(
     ReportLedger ledger, AccountService accounts, ISalesStore sales, IPurchasesStore purchases, Segments.SegmentService segments, ICompanyStore companies,
-    CustomFields.CustomFieldService customFields, Nonprofit.INonprofitStore nonprofit, Settlements.ISettlementStore settlements)
+    CustomFields.CustomFieldService customFields, Settlements.ISettlementStore settlements, IReportingStore reporting)
 {
     public const int MaxRows = 5000;
 
@@ -121,7 +121,8 @@ public sealed class ReportBuilder(
         ArgumentNullException.ThrowIfNull(options);
         var company = await companies.GetRequiredCompanyAsync(ct);
         var chart = await accounts.GetChartAsync(ct);
-        var names = await NamesAsync(ct);
+        var periodLines = await ledger.LinesAsync(basis, from, to, filter, ct);
+        var names = await NamesAsync(periodLines, ct);
         var classes = (await segments.ListAsync(Domain.Segments.SegmentKind.Class, ct: ct)).ToDictionary(s => s.Segment.Id, s => s.FullName);
         var locations = (await segments.ListAsync(Domain.Segments.SegmentKind.Location, ct: ct)).ToDictionary(s => s.Segment.Id, s => s.FullName);
 
@@ -145,7 +146,7 @@ public sealed class ReportBuilder(
             : null;
         var types = options.Types is { Count: > 0 } t ? t.ToHashSet(StringComparer.OrdinalIgnoreCase) : null;
 
-        var lines = (await ledger.LinesAsync(basis, from, to, filter, ct))
+        var lines = periodLines
             .Where(l => accountSet is null || accountSet.Contains(l.AccountId))
             .Where(l => options.AccountClass is not { } c || chart.Find(l.AccountId)?.Type.ClassOf() == c)
             .Where(l => types is null || types.Contains(ReportCatalog.DocumentType(l.Source)))
@@ -260,92 +261,40 @@ public sealed class ReportBuilder(
     private static string? Name(LedgerLine line, IReadOnlyDictionary<(string, Guid), (string Name, Guid? PartyId)> names) =>
         line.SourceId is { } id && names.TryGetValue((line.Source, id), out var name) ? name.Name : null;
 
-    /// <summary>The customer or vendor of each document (name and id; an expense without a vendor has its payee), keyed by source and document id.</summary>
-    private async Task<IReadOnlyDictionary<(string, Guid), (string Name, Guid? PartyId)>> NamesAsync(CancellationToken ct)
+    /// <summary>
+    /// The customer or vendor of each document of these lines (name and id; an expense without a vendor has its payee),
+    /// keyed by source and document id. Reads only those documents' parties, not every document ever (S1-1).
+    /// </summary>
+    private async Task<IReadOnlyDictionary<(string, Guid), (string Name, Guid? PartyId)>> NamesAsync(IReadOnlyList<LedgerLine> lines, CancellationToken ct)
     {
         var customers = CustomerTree.FullNames(await sales.ListCustomersAsync(ct));
         var vendors = (await purchases.ListVendorsAsync(ct)).ToDictionary(v => v.Id, v => v.DisplayName);
-        var names = new Dictionary<(string, Guid), (string Name, Guid? PartyId)>();
-        void Customer(string source, Guid id, Guid? customerId)
-        {
-            if (customerId is { } c && customers.TryGetValue(c, out var n))
-                names[(source, id)] = (n, c);
-        }
-
-        void Vendor(string source, Guid id, Guid? vendorId)
-        {
-            if (vendorId is { } v && vendors.TryGetValue(v, out var n))
-                names[(source, id)] = (n, v);
-        }
-
-        foreach (var i in await sales.ListInvoicesAsync(null, ct))
-            Customer(Invoice.Source, i.Id, i.CustomerId);
-        foreach (var r in await sales.ListReceiptsAsync(ct))
-            Customer(SalesReceipt.Source, r.Id, r.CustomerId);
-        foreach (var c in await sales.ListCreditMemosAsync(null, ct))
-            Customer(CreditMemo.Source, c.Id, c.CustomerId);
-        foreach (var p in await sales.ListPaymentsAsync(null, ct))
-            Customer(CustomerPayment.Source, p.Id, p.CustomerId);
-        foreach (var r in await sales.ListRefundsAsync(null, ct))
-            Customer(CustomerRefund.Source, r.Id, r.CustomerId);
-        foreach (var w in await sales.ListWriteOffsAsync(null, ct))
-            Customer(BadDebtWriteOff.Source, w.Id, w.CustomerId);
-        foreach (var r in await sales.ListRetainersAsync(null, ct))
-        {
-            Customer(Retainer.Source, r.Id, r.CustomerId);
-            Customer(Retainer.ApplicationSource, r.Id, r.CustomerId);
-            Customer(Retainer.RefundSource, r.Id, r.CustomerId);
-        }
-
-        foreach (var d in await nonprofit.ListDonationsAsync(ct))
-        {
-            Customer(Domain.Nonprofit.Donation.Source, d.Id, d.DonorId);
-            Customer(Domain.Nonprofit.Donation.ReturnSource, d.Id, d.DonorId);
-        }
-        foreach (var p in await nonprofit.ListPledgesAsync(ct))
-        {
-            Customer(Domain.Nonprofit.Pledge.Source, p.Id, p.DonorId);
-            Customer(Domain.Nonprofit.Pledge.CancelSource, p.Id, p.DonorId);
-        }
-
-        foreach (var g in await nonprofit.ListGrantsAsync(ct))
-        {
-            Customer(Domain.Nonprofit.Grant.AwardSource, g.Id, g.FunderId);
-            Customer(Domain.Nonprofit.Grant.ReceiptSource, g.Id, g.FunderId);
-            Customer(Domain.Nonprofit.Grant.RecognitionSource, g.Id, g.FunderId);
-            Customer(Domain.Nonprofit.Grant.AdjustmentSource, g.Id, g.FunderId);
-        }
-
-        foreach (var b in await purchases.ListBillsAsync(null, ct))
-            Vendor(Bill.Source, b.Id, b.VendorId);
-        foreach (var c in await purchases.ListVendorCreditsAsync(null, ct))
-            Vendor(VendorCredit.Source, c.Id, c.VendorId);
-        foreach (var p in await purchases.ListPaymentsAsync(null, ct))
-            Vendor(BillPayment.Source, p.Id, p.VendorId);
-        foreach (var r in await purchases.ListVendorRefundsAsync(null, ct))
-            Vendor(VendorRefund.Source, r.Id, r.VendorId);
-        foreach (var d in await purchases.ListVendorDepositsAsync(null, ct))
-        {
-            Vendor(VendorDeposit.Source, d.Id, d.VendorId);
-            Vendor(VendorDeposit.RefundSource, d.Id, d.VendorId);
-        }
-
-        foreach (var e in await purchases.ListExpensesAsync(null, ct))
-        {
-            if (e.VendorId is not null)
-                Vendor(BankTransaction.SpendSource, e.Id, e.VendorId);
-            else if (e.Payee is { } payee)
-                names[(BankTransaction.SpendSource, e.Id)] = (payee, null);
-        }
-
+        var parties = await reporting.PartiesOfAsync(ActivityReports.DocumentsOf(lines), ct);
         // A settlement's name is the carrier's vendor record, or the carrier's own name without one.
-        var carriers = (await settlements.ListCarriersAsync(ct)).ToDictionary(c => c.Id);
-        foreach (var s in await settlements.ListSettlementsAsync(null, ct))
+        var carriers = parties.Values.Any(p => p.CarrierId is not null)
+            ? (await settlements.ListCarriersAsync(ct)).ToDictionary(c => c.Id)
+            : new Dictionary<Guid, Domain.Settlements.Carrier>();
+        var names = new Dictionary<(string, Guid), (string Name, Guid? PartyId)>();
+        foreach (var ((source, id), party) in parties)
         {
-            if (!carriers.TryGetValue(s.CarrierId, out var carrier))
-                continue;
-            names[(Domain.Settlements.Settlement.Source, s.Id)] = (carrier.Name, null);
-            Vendor(Domain.Settlements.Settlement.Source, s.Id, carrier.VendorId);
+            if (party.CarrierId is { } carrierId)
+            {
+                if (!carriers.TryGetValue(carrierId, out var carrier))
+                    continue;
+                names[(source, id)] = carrier.VendorId is { } v && vendors.TryGetValue(v, out var vendorName) ? (vendorName, v) : (carrier.Name, null);
+            }
+            else if (party.CustomerId is { } c)
+            {
+                if (customers.TryGetValue(c, out var n))
+                    names[(source, id)] = (n, c);
+            }
+            else if (party.VendorId is { } v)
+            {
+                if (vendors.TryGetValue(v, out var n))
+                    names[(source, id)] = (n, v);
+            }
+            else if (source == BankTransaction.SpendSource && party.Payee is { } payee)
+                names[(source, id)] = (payee, null);
         }
 
         return names;
