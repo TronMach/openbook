@@ -206,7 +206,7 @@ public sealed class PurchaseOrderService(
             var stock = await inventory.PlanReversalAsync(InventorySources.PurchaseReceipt, stockId, first.Date, $"delivery {receiptNumber}", ct);
             if (first.JournalEntryId is { } entryId)
                 await engine.StageVoidAsync(entryId, $"Delivery {receiptNumber} of PO {order.Number} taken back", fromDocument: true, ct);
-            inventory.Apply(stock, InventorySources.PurchaseReceipt, stockId);
+            await inventory.ApplyAsync(stock, InventorySources.PurchaseReceipt, stockId, ct);
         }
 
         order.VoidReceipt(receiptNumber);
@@ -443,7 +443,7 @@ public sealed class PurchaseOrderService(
             entryId = (await engine.StageAsync(new PostJournalEntryCommand(date, postings, memo, ReceiptSource, stockId, LocationId: order.LocationId), ct)).Id;
         }
 
-        inventory.Apply(plan, InventorySources.PurchaseReceipt, stockId);
+        await inventory.ApplyAsync(plan, InventorySources.PurchaseReceipt, stockId, ct);
         order.MarkInStock(number, stockId, entryId, values);
     }
 

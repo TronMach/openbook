@@ -120,7 +120,7 @@ public sealed class VendorCreditService(
             command.Date, [.. VendorCredit.Postings(payables.Id, lines, memo), .. stock.Postings, .. useTax?.Postings ?? []], memo, VendorCredit.Source, id,
             LocationId: command.LocationId, TagIds: command.TagIds), ct);
         var owed = useTaxes.Apply(useTax, null, UseTaxDocument.VendorCredit, id, command.Date, entry);
-        inventory.Apply(stock, OpenBook.Domain.Inventory.InventorySources.VendorCredit, id);
+        await inventory.ApplyAsync(stock, OpenBook.Domain.Inventory.InventorySources.VendorCredit, id, ct);
 
         var credit = VendorCredit.Create(id, vendor.Id, payables.Id, command.Date, lines, entry.Id, clock.UtcNow, reference, command.Memo);
         credit.SetLocation(command.LocationId);
@@ -218,7 +218,7 @@ public sealed class VendorCreditService(
         var stock = await inventory.PlanReversalAsync(OpenBook.Domain.Inventory.InventorySources.VendorCredit, credit.Id, credit.Date, "this vendor credit", ct);
         var before = Snapshot(credit);
         await engine.StageVoidAsync(credit.JournalEntryId, reason, fromDocument: true, ct);
-        inventory.Apply(stock, OpenBook.Domain.Inventory.InventorySources.VendorCredit, credit.Id);
+        await inventory.ApplyAsync(stock, OpenBook.Domain.Inventory.InventorySources.VendorCredit, credit.Id, ct);
         await useTaxes.VoidAsync(credit.Id, ct);
         credit.Void();
         store.Add(Audit(AuditAction.Voided, EntityType, credit.Id, before, Snapshot(credit)));

@@ -114,7 +114,7 @@ public sealed class SalesReceiptService(
         var entry = await engine.StageAsync(
             new PostJournalEntryCommand(command.Date, [.. SalesLine.Postings(deposit.Id, lines, memo, built.PaidInFull), .. stock.Postings], memo, SalesReceipt.Source, id,
                 LocationId: command.LocationId, TagIds: command.TagIds), ct);
-        inventory.Apply(stock, InventorySources.SalesReceipt, id);
+        await inventory.ApplyAsync(stock, InventorySources.SalesReceipt, id, ct);
 
         var receipt = SalesReceipt.Create(id, number, customer?.Id, command.Date, deposit.Id, lines, entry.Id, clock.UtcNow, command.Reference, command.Memo, taxCodeId, exemption, built.PaidInFull);
         receipt.SetMethod(command.Method);
@@ -205,13 +205,13 @@ public sealed class SalesReceiptService(
             : null;
         await engine.StageVoidAsync(receipt.JournalEntryId, $"Sales receipt changed: {command.Reason.Trim()}", fromDocument: true, keepFeedLines: true, ct);
         if (back is not null)
-            inventory.Apply(back, InventorySources.SalesReceipt, receipt.Id);
+            await inventory.ApplyAsync(back, InventorySources.SalesReceipt, receipt.Id, ct);
         var stock = keptStock ?? await inventory.PlanSaleAsync(lines, command.Date, warehouseId, ct);
         var memo = customer is null ? $"Sales receipt {number}" : $"Sales receipt {number} · {customer.DisplayName}";
         var entry = await engine.StageAsync(
             new PostJournalEntryCommand(command.Date, [.. SalesLine.Postings(depositAccountId, lines, memo, built.PaidInFull), .. stock.Postings], memo, SalesReceipt.Source, receipt.Id,
                 LocationId: command.LocationId, TagIds: tagIds), ct);
-        inventory.Apply(stock, InventorySources.SalesReceipt, receipt.Id);
+        await inventory.ApplyAsync(stock, InventorySources.SalesReceipt, receipt.Id, ct);
 
         receipt.Change(number, customer?.Id, command.Date, depositAccountId, lines, entry.Id,
             command.Reference ?? receipt.Reference, command.Memo, taxCodeId, exemption, built.PaidInFull);
@@ -246,7 +246,7 @@ public sealed class SalesReceiptService(
         var stock = await inventory.PlanReversalAsync(InventorySources.SalesReceipt, receipt.Id, receipt.Date, $"sales receipt {receipt.Number}", ct);
         var before = Snapshot(receipt);
         await engine.StageVoidAsync(receipt.JournalEntryId, reason, fromDocument: true, ct);
-        inventory.Apply(stock, InventorySources.SalesReceipt, receipt.Id);
+        await inventory.ApplyAsync(stock, InventorySources.SalesReceipt, receipt.Id, ct);
         receipt.Void();
         store.Add(Audit(AuditAction.Voided, receipt, before));
         await store.SaveChangesAsync(ct);
