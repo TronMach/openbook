@@ -43,12 +43,16 @@ public sealed class PrintService(
     private static readonly TimeSpan RecentlyPrinted = TimeSpan.FromDays(30);
 
     /// <summary>Waiting documents, oldest first.</summary>
-    public async Task<IReadOnlyList<PrintQueueEntry>> QueueAsync(CancellationToken ct = default) =>
-        await EntriesAsync((await ItemsAsync(ct)).Where(i => i.IsWaiting).OrderBy(i => i.AddedAt), ct);
+    /// <param name="orders">Whether to include purchase orders: printing is with sales, and orders need Purchases too.</param>
+    /// <param name="ct">Cancels the read.</param>
+    public async Task<IReadOnlyList<PrintQueueEntry>> QueueAsync(bool orders = true, CancellationToken ct = default) =>
+        await EntriesAsync((await ItemsAsync(ct)).Where(i => i.IsWaiting && (orders || i.Document != FormDocuments.PurchaseOrder)).OrderBy(i => i.AddedAt), ct);
 
     /// <summary>Printed in the last 30 days, newest first, so a batch that came out wrong can be put back.</summary>
-    public async Task<IReadOnlyList<PrintQueueEntry>> PrintedAsync(CancellationToken ct = default) =>
-        await EntriesAsync((await ItemsAsync(ct)).Where(i => !i.IsWaiting).OrderByDescending(i => i.PrintedAt), ct);
+    /// <param name="orders">Whether to include purchase orders (as for <see cref="QueueAsync"/>).</param>
+    /// <param name="ct">Cancels the read.</param>
+    public async Task<IReadOnlyList<PrintQueueEntry>> PrintedAsync(bool orders = true, CancellationToken ct = default) =>
+        await EntriesAsync((await ItemsAsync(ct)).Where(i => !i.IsWaiting && (orders || i.Document != FormDocuments.PurchaseOrder)).OrderByDescending(i => i.PrintedAt), ct);
 
     public async Task<bool> IsWaitingAsync(FormDocuments document, Guid id, CancellationToken ct = default) =>
         (await ItemsAsync(ct)).Any(i => i.IsWaiting && i.Document == document && i.DocumentId == id);

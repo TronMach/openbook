@@ -228,4 +228,24 @@ public sealed partial class SalespersonAccessGapsTests(SalespersonGapsFixture fi
         Assert.Equal(0, await In(sp => sp.GetRequiredService<OpenBookDbContext>().Set<Domain.Notes.Note>().CountAsync(n => n.EntityId == entry && n.Text == "added by clerk")));
         Assert.Equal(1, await In(sp => sp.GetRequiredService<OpenBookDbContext>().Set<Domain.Notes.Note>().CountAsync(n => n.Id == entryNote.Id)));
     }
+
+    [Fact]
+    public async Task The_print_queue_shows_purchase_orders_only_to_people_with_purchases()
+    {
+        var (order, vendor) = await In(async sp =>
+        {
+            var db = sp.GetRequiredService<OpenBookDbContext>();
+            var po = await db.PurchaseOrders.AsNoTracking().FirstAsync();
+            var v = await db.Vendors.AsNoTracking().SingleAsync(x => x.Id == po.VendorId);
+            return (po, v.DisplayName);
+        });
+        await In(sp => sp.GetRequiredService<OpenBook.Application.Forms.PrintService>().AddAsync(FormDocuments.PurchaseOrder, order.Id));
+        await UserWithSetAsync("seller", new() { ["sales"] = UserRole.Standard });
+        var seller = await SignInAsync("seller");
+        Assert.DoesNotContain(vendor, Regex.Unescape(await seller.GetStringAsync("/api/print/queue")), StringComparison.Ordinal);
+        Assert.DoesNotContain(vendor, WebUtility.HtmlDecode(await seller.GetStringAsync("/print")), StringComparison.Ordinal);
+        await UserWithSetAsync("buyer", new() { ["sales"] = UserRole.Standard, ["purchases"] = UserRole.ViewOnly });
+        var buyer = await SignInAsync("buyer");
+        Assert.Contains(vendor, Regex.Unescape(await buyer.GetStringAsync("/api/print/queue")), StringComparison.Ordinal);
+    }
 }
