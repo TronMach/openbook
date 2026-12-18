@@ -167,6 +167,19 @@ public sealed class ReportLedger(
             .ToDictionary(g => g.Key, g => g.Sum(l => l.Amount));
     }
 
+    /// <summary>
+    /// The period's amounts for figures that need only each account's sum by date (the profit and loss, close books'
+    /// net income per year): on the accrual basis without a segment filter, one line per account and day that the
+    /// database adds up from the period's lines alone (S1-3); otherwise the period's lines. Sums by account and date are
+    /// exactly those of <see cref="LinesAsync(ReportBasis, DateOnly?, DateOnly, SegmentFilter?, CancellationToken)"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<LedgerLine>> PeriodTotalsAsync(ReportBasis basis, DateOnly from, DateOnly to, SegmentFilter? filter = null, CancellationToken ct = default)
+    {
+        if (basis == ReportBasis.Accrual && (filter is null || filter.IsEmpty))
+            return from > to ? [] : [.. (await ledger.GetAccrualDailyTotalsAsync(from, to, ct)).Select(d => BroughtForward(d.Date, d.AccountId, d.Amount, null, null))];
+        return await LinesAsync(basis, from, to, filter, ct);
+    }
+
     private static LedgerLine BroughtForward(DateOnly date, Guid accountId, decimal amount, Guid? classId, Guid? locationId) =>
         new(Guid.Empty, Guid.Empty, 0, date, accountId, amount, null, "Brought forward", BroughtForwardSource, null, EntryBasis.Both, classId, locationId);
 
