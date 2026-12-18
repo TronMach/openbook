@@ -281,6 +281,9 @@ public sealed class InvoiceService(
         if (invoice.Status == DocumentStatus.Voided)
             throw new DomainException("invoice.voided", $"Invoice {invoice.Number} is voided, so it can't be changed.");
         var customer = await store.GetCustomerAsync(invoice.CustomerId, ct) ?? throw new EntityNotFoundException("customer", invoice.CustomerId);
+        if (command.Date > invoice.Date && await EarliestWriteOffOrRetainerAsync(invoice, ct) is { } settledOn && command.Date > settledOn)
+            throw new DomainException("invoice.after_settlement",
+                $"Invoice {invoice.Number} has a write-off or retainer applied on {settledOn:yyyy-MM-dd}, so its date can't move past that. Void the write-off or retainer application first.");
 
         var number = Invoice.NormalizeNumber(command.Number ?? invoice.Number);
         if (!string.Equals(number, invoice.Number, StringComparison.OrdinalIgnoreCase)
@@ -407,6 +410,20 @@ public sealed class InvoiceService(
     }
 
     /// <summary>The dates payments came in (and back) and retainers were applied to the invoice: what cash basis counts it on.</summary>
+    /// <summary>
+    /// The earliest live write-off or retainer application on the invoice. Neither can be dated before the invoice
+    /// (<c>writeoff.before_invoice</c>, <c>retainer.before_invoice</c>), and A/R aging doesn't count them as credit the
+    /// way it does payments and credit memos applied ahead of a later-dated invoice, so the invoice can't move past them.
+    /// </summary>
+    private async Task<DateOnly?> EarliestWriteOffOrRetainerAsync(Invoice invoice, CancellationToken ct)
+    {
+        var writeOffs = (await store.ListWriteOffsAsync(invoice.CustomerId, ct))
+            .Where(w => w.InvoiceId == invoice.Id && w.Status == DocumentStatus.Posted).Select(w => w.Date);
+        var retainers = (await store.ListRetainersAsync(null, ct)).Where(r => r.Status == DocumentStatus.Posted)
+            .SelectMany(r => r.Applications.Where(a => a.InvoiceId == invoice.Id && !a.IsVoided).Select(a => a.AppliedOn));
+        return writeOffs.Concat(retainers).Select(d => (DateOnly?)d).Min();
+    }
+
     private async Task<IEnumerable<DateOnly>> SettlementDatesAsync(Invoice invoice, CancellationToken ct)
     {
         var posted = (await store.ListPaymentsForInvoiceAsync(invoice.Id, ct)).Where(p => p.Status == DocumentStatus.Posted).ToList();

@@ -144,6 +144,7 @@ How the PDF looks (layout, logo, font, footer, and which customers or documents 
 
 - The customer can't change: to bill someone else, void the invoice and enter a new one.
 - If part of the invoice is paid, credited or written off, the new total can't be less than that.
+- If part of the invoice is written off or paid from a retainer, its date can't move later than that write-off or retainer. Void the write-off or the retainer's application first.
 - Lines billed from a sales order or estimate, and billable expenses, time and mileage, stay as they are (void the invoice to bill them again).
 - Changing an invoice dated in a closed period needs the closing date password. So does changing which income an invoice paid in a closed period counts as, because cash-basis reports spread payments over the invoice's lines.
 

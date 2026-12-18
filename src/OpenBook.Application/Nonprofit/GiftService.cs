@@ -391,6 +391,9 @@ public sealed class GiftService(
         var leaving = samePurpose ? Math.Max(0m, contributed - (command.Amount - newExchange)) : contributed;
         if (leaving > 0m)
             await nonprofit.EnsureNotReleasedAsync(donation.IncomeAccountId, donation.ClassId, leaving, donation.Date, ct);
+        // A later date leaves the old purpose without the whole gift until then.
+        if (command.Date > donation.Date)
+            await nonprofit.EnsureHeldUntilAsync(donation.IncomeAccountId, donation.ClassId, contributed, donation.Date, command.Date, ct);
         var exchangeId = await ExchangeAccountAsync(chart, command.ExchangeAccountId, command.GoodsValue, false, ct, keep: donation.ExchangeAccountId);
 
         var before = Snapshot(donation);

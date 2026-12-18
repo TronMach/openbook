@@ -228,13 +228,19 @@ public sealed class ReturnService(
             drafts.Add(new SalesLineDraft(feeItem.Id, $"Restocking fee {percent}%", 1m, -fee));
         }
 
+        // Tax goes back as the invoice charged it: the rates and exemption it had, not those on the day the goods came back.
+        // Lines aren't matched to the invoice's (FromLines empty), so each keeps the return's own price and account.
+        TaxAsCharged? charged = null;
+        if (authorization.InvoiceId is { } invoiceId && await store.GetInvoiceAsync(invoiceId, ct) is { Status: DocumentStatus.Posted } invoice)
+            charged = new TaxAsCharged(invoice.TaxCodeId, invoice.TaxExemption, invoice.CustomerId, invoice.Lines, []);
+
         var completes = progress.Remaining.All(r => r.Value - sources.Where(s => s.LineNumber == r.Key).Sum(s => s.Quantity) == 0m);
         var memo = TextCleaning.Cut($"Return {authorization.Number}" + (authorization.CustomerReference is { } theirs ? $" (your ref. {theirs})" : "") + $": {authorization.Reason}"
             + (authorization.Memo is { } note ? $"\n{note}" : ""), 1000);
         return await credits.CreateCreditMemoAsync(
             new CreateCreditMemoCommand(authorization.CustomerId, command.Date, drafts, command.Number, memo,
                 TaxCodeId: authorization.TaxCodeId ?? Guid.Empty, LocationId: authorization.LocationId, WarehouseId: authorization.WarehouseId),
-            new CreditFromReturn(authorization.Id, sources, completes), ct);
+            new CreditFromReturn(authorization.Id, sources, completes, charged), ct);
     }
 
     private async Task FillAsync(ReturnAuthorization authorization, SaveReturnCommand command, CancellationToken ct)
