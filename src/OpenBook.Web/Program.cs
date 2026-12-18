@@ -11,6 +11,10 @@ using OpenBook.Web.Security;
 if (args is [HealthCheckCommand.Name, ..])
     return await HealthCheckCommand.RunAsync(args);
 
+// Measuring how a shared Google Drive folder behaves between two computers (the Drive check-out plan, M0): no app needed.
+if (args is [ShareProbeCommand.Name, ..])
+    return await ShareProbeCommand.RunAsync(args);
+
 // What the Windows installer runs (administrators only): they set up the service rather than use the app.
 if (args is [WindowsServerCommands.Install or WindowsServerCommands.Remove or WindowsServerCommands.Stop, ..])
     return await WindowsServerCommands.RunAsync(args);
