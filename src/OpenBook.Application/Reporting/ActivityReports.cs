@@ -96,14 +96,24 @@ public sealed class ActivityReports(
             "Income and other income accounts, after discounts and before sales tax; the total matches those sections of the profit and loss.");
     }
 
+    /// <summary>The posted invoices, sales receipts and credit memos dated in the period (read once, for the period only).</summary>
+    private sealed record PeriodSales(IReadOnlyList<Invoice> Invoices, IReadOnlyList<SalesReceipt> Receipts, IReadOnlyList<CreditMemo> CreditMemos);
+
+    private async Task<PeriodSales> PeriodSalesAsync(DateOnly from, DateOnly to, CancellationToken ct) => new(
+        [.. (await sales.ListInvoicesDatedAsync(from, to, ct)).Where(i => i.Status == DocumentStatus.Posted)],
+        [.. (await sales.ListReceiptsDatedAsync(from, to, ct)).Where(r => r.Status == DocumentStatus.Posted)],
+        [.. (await sales.ListCreditMemosDatedAsync(from, to, ct)).Where(c => c.Status == DocumentStatus.Posted)]);
+
     /// <summary>Item lines of invoices and sales receipts, less credit memos, dated in the period (accrual).</summary>
-    private async Task<(Dictionary<Guid, (decimal Quantity, decimal Amount)> ByItem, decimal Discounts)> SoldByItemAsync(DateOnly from, DateOnly to, CancellationToken ct)
+    private async Task<(Dictionary<Guid, (decimal Quantity, decimal Amount)> ByItem, decimal Discounts)> SoldByItemAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
+        await SoldByItemAsync(await PeriodSalesAsync(from, to, ct), ct);
+
+    private async Task<(Dictionary<Guid, (decimal Quantity, decimal Amount)> ByItem, decimal Discounts)> SoldByItemAsync(PeriodSales period, CancellationToken ct)
     {
-        bool Counts(DocumentStatus status, DateOnly date) => status == DocumentStatus.Posted && date >= from && date <= to;
         var documents = new List<(IReadOnlyList<SalesLine> Lines, decimal Sign)>();
-        documents.AddRange((await sales.ListInvoicesAsync(null, ct)).Where(i => Counts(i.Status, i.Date)).Select(i => (i.Lines, 1m)));
-        documents.AddRange((await sales.ListReceiptsAsync(ct)).Where(r => Counts(r.Status, r.Date)).Select(r => (r.Lines, 1m)));
-        documents.AddRange((await sales.ListCreditMemosAsync(null, ct)).Where(c => Counts(c.Status, c.Date)).Select(c => (c.Lines, -1m)));
+        documents.AddRange(period.Invoices.Select(i => (i.Lines, 1m)));
+        documents.AddRange(period.Receipts.Select(r => (r.Lines, 1m)));
+        documents.AddRange(period.CreditMemos.Select(c => (c.Lines, -1m)));
 
         // Gift cards and retainage hold money: they aren't sold.
         var holding = await SalesTax.SalesFigures.HoldingAccountsAsync(accounts, ct);
@@ -133,7 +143,8 @@ public sealed class ActivityReports(
     public async Task<ReportTable> ProfitByProductAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
     {
         var company = await companies.GetRequiredCompanyAsync(ct);
-        var (byItem, _) = await SoldByItemAsync(from, to, ct);
+        var period = await PeriodSalesAsync(from, to, ct);
+        var (byItem, _) = await SoldByItemAsync(period, ct);
         var channel = await channelOrders.SoldAsync(from, to, ct);
         foreach (var line in channel.Where(c => c.ItemId is not null))
         {
@@ -142,8 +153,7 @@ public sealed class ActivityReports(
         }
 
         string[] sold_ = [InventorySources.Invoice, InventorySources.SalesReceipt, InventorySources.CreditMemo, InventorySources.ChannelOrders, InventorySources.ChannelReturn];
-        var costs = (await inventory.ListMovementsAsync(null, ct))
-            .Where(m => m.Date >= from && m.Date <= to && sold_.Contains(m.SourceType))
+        var costs = (await inventory.ListMovementsDatedAsync(from, to, sold_, ct))
             .GroupBy(m => m.ItemId).ToDictionary(g => g.Key, g => -g.Sum(m => m.Cost));
         var items = (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Id);
 
@@ -154,11 +164,11 @@ public sealed class ActivityReports(
             foreach (var line in lines.Where(l => l.DropShip && l.ItemId is not null))
                 costs[line.ItemId!.Value] = costs.GetValueOrDefault(line.ItemId.Value) + sign * dropShip.Cost(line, salesOrderId, items);
         }
-        foreach (var invoice in (await sales.ListInvoicesDatedAsync(from, to, ct)).Where(i => i.Status == DocumentStatus.Posted))
+        foreach (var invoice in period.Invoices)
             AddDropShip(invoice.Lines, invoice.SalesOrderId, 1m);
-        foreach (var receipt in (await sales.ListReceiptsDatedAsync(from, to, ct)).Where(r => r.Status == DocumentStatus.Posted))
+        foreach (var receipt in period.Receipts)
             AddDropShip(receipt.Lines, null, 1m);
-        foreach (var credit in (await sales.ListCreditMemosDatedAsync(from, to, ct)).Where(c => c.Status == DocumentStatus.Posted))
+        foreach (var credit in period.CreditMemos)
             AddDropShip(credit.Lines, null, -1m);
         var rows = byItem.Keys.Union(costs.Keys)
             .Select(id => (Item: items[id], Sold: byItem.GetValueOrDefault(id), Cost: costs.GetValueOrDefault(id)))
@@ -256,11 +266,15 @@ public sealed class ActivityReports(
         var chart = await accounts.GetChartAsync(ct);
         var prepaid = (await sales.ListItemsAsync(ct)).Where(i => chart.Find(i.IncomeAccountId)?.Type == AccountType.OtherCurrentLiability).ToDictionary(i => i.Id);
         var customers = (await sales.ListCustomersAsync(ct)).ToDictionary(c => c.Id, c => c.DisplayName);
-        bool Counts(DocumentStatus status, DateOnly date) => status == DocumentStatus.Posted && date <= asOf;
         var documents = new List<(IReadOnlyList<SalesLine> Lines, Guid? CustomerId, decimal Sign)>();
-        documents.AddRange((await sales.ListInvoicesAsync(null, ct)).Where(i => Counts(i.Status, i.Date)).Select(i => (i.Lines, (Guid?)i.CustomerId, 1m)));
-        documents.AddRange((await sales.ListReceiptsAsync(ct)).Where(r => Counts(r.Status, r.Date)).Select(r => (r.Lines, r.CustomerId, 1m)));
-        documents.AddRange((await sales.ListCreditMemosAsync(null, ct)).Where(c => Counts(c.Status, c.Date)).Select(c => (c.Lines, (Guid?)c.CustomerId, -1m)));
+        // No prepaid item, no card: then there's nothing to read (S1-2). Otherwise only documents dated up to the day.
+        if (prepaid.Count > 0)
+        {
+            var period = await PeriodSalesAsync(DateOnly.MinValue, asOf, ct);
+            documents.AddRange(period.Invoices.Select(i => (i.Lines, (Guid?)i.CustomerId, 1m)));
+            documents.AddRange(period.Receipts.Select(r => (r.Lines, r.CustomerId, 1m)));
+            documents.AddRange(period.CreditMemos.Select(c => (c.Lines, (Guid?)c.CustomerId, -1m)));
+        }
 
         const string NoNumber = "No card number";
         var cards = new Dictionary<(Guid Item, string Card), (decimal Sold, decimal Redeemed, Guid? SoldTo)>();
