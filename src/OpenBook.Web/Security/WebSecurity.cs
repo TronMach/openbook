@@ -62,6 +62,8 @@ public static class WebSecurity
         services.AddSingleton<PasskeyChallenges>();
         services.AddSingleton<OpenBook.Application.Forms.ISecretProtector, DataProtectionSecretProtector>();
         services.AddSingleton<SetupState>();
+        // Paused for a company started from a backup until an admin turns its connections on (Program sets it).
+        services.TryAddSingleton<Hosting.OutgoingWork>();
         services.AddHostedService<JobLeaseRelease>();
         services.AddHostedService<RecurringPostingService>();
         services.AddHostedService<ScheduledBackupHostedService>();

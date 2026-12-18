@@ -58,7 +58,8 @@ public sealed class StatementReports(ReportLedger ledger, AccountService account
         var reportBasis = basis ?? company.DefaultReportBasis;
         var chart = await accounts.GetChartAsync(ct);
         var periods = Comparisons.Columns(from, to, comparison);
-        var lines = await ledger.LinesAsync(reportBasis, periods.Min(p => p.From), periods.Max(p => p.To), filter, ct);
+        // Only sums by account and date are needed: on accrual the database adds them up (S1-3).
+        var lines = await ledger.PeriodTotalsAsync(reportBasis, periods.Min(p => p.From), periods.Max(p => p.To), filter, ct);
         var segments = await ledger.DescribeAsync(filter, ct);
 
         var amounts = periods.Select(p => FinancialReports.Sum(lines.Where(l => l.Date >= p.From && l.Date <= p.To))).ToList();

@@ -54,10 +54,13 @@ public static partial class CompanyRun
     }
 
     /// <summary>
-    /// A company started from a backup (Settings > Companies): puts the backup in place as its file before it opens. Returns a
-    /// problem to show when the backup can't be used (the company then opens empty, ready to set up).
+    /// A company started from a backup (Settings > Companies): puts the backup in place as its file before it opens, and
+    /// pauses its outgoing work (<see cref="OutgoingWork"/>) until an admin turns its connections on, since it's a copy of
+    /// another company's books. Returns a problem to show when the backup can't be used (the company then opens empty,
+    /// ready to set up).
     /// </summary>
-    public static async Task<string?> RestoreAsync(IServiceProvider services, CompanySwitch companies, CancellationToken ct)
+    /// <param name="companyId">The company being opened.</param>
+    public static async Task<string?> RestoreAsync(IServiceProvider services, CompanySwitch companies, string? companyId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(companies);
@@ -67,6 +70,9 @@ public static partial class CompanyRun
         {
             using var scope = services.CreateScope();
             await scope.ServiceProvider.GetRequiredService<IBackupService>().RestoreAsync(backup, Path.GetFileName(backup), ct);
+            // Kept in the list, so it stays paused when the company is opened again later.
+            if (companyId is not null)
+                companies.Companies?.SetOutgoingPaused(companyId, true);
             return null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -80,6 +86,15 @@ public static partial class CompanyRun
         {
             TryDelete(backup);
         }
+    }
+
+    /// <summary>Pauses the opening company's outgoing work when its entry says so (started from a backup, not turned on yet).</summary>
+    public static void PauseOutgoingIfAsked(IServiceProvider services, CompanySwitch companies, string? companyId)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(companies);
+        if (companyId is not null && companies.Companies?.All.FirstOrDefault(c => c.Id == companyId) is { OutgoingPaused: true })
+            services.GetRequiredService<OutgoingWork>().Pause();
     }
 
     /// <summary>The port the company is answering on (Desktop), so the next company answers at the same address.</summary>

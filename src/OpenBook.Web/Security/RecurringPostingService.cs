@@ -15,7 +15,7 @@ namespace OpenBook.Web.Security;
 /// the actor "system".
 /// </summary>
 internal sealed partial class RecurringPostingService(
-    IServiceScopeFactory scopes, OpenBook.Application.IJobLeases leases, SetupState setup, Diagnostics.JobStatus status, Diagnostics.BooksCheckStatus checks, ILogger<RecurringPostingService> logger) : BackgroundService
+    IServiceScopeFactory scopes, OpenBook.Application.IJobLeases leases, SetupState setup, Diagnostics.JobStatus status, Hosting.OutgoingWork outgoing, Diagnostics.BooksCheckStatus checks, ILogger<RecurringPostingService> logger) : BackgroundService
 {
     public const string Actor = "system";
     private static readonly TimeSpan Period = TimeSpan.FromHours(1);
@@ -25,17 +25,21 @@ internal sealed partial class RecurringPostingService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Period);
+        using var beat = new Hosting.JobBeat(Period, outgoing);
         do
         {
             await RunOnceAsync(stoppingToken);
+            // Connections turned on while this run skipped the outgoing parts: run again now rather than in an hour.
+            while (_pausedThisRun && !outgoing.Paused && !stoppingToken.IsCancellationRequested)
+                await RunOnceAsync(stoppingToken);
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
+        while (await beat.NextAsync(stoppingToken));
     }
 
     /// <summary>One hour's work; a part that fails is recorded (System page, admin alerts) and the rest still runs.</summary>
     internal async Task RunOnceAsync(CancellationToken ct)
     {
+        _pausedThisRun = false;
         if (!await StepAsync("Checking setup", async services =>
         {
             if (!await setup.CheckAsync(services.GetRequiredService<CompanySetupService>(), ct))
@@ -48,6 +52,11 @@ internal sealed partial class RecurringPostingService(
             return;
 
         var today = CompanyTime.Today;
+        // Read once, so connections turned on part-way through can't run late fees and reminders while this run has
+        // already skipped the recurring invoices and card payments before them.
+        _pausedThisRun = outgoing.Paused;
+        if (_pausedThisRun)
+            LogOutgoingPaused();
 
         // Room on the disk for saves, the next backup and an update's copy (Diagnostics.DiskSpace); alerts at once.
         await StepAsync("Disk space", services =>
@@ -82,7 +91,7 @@ internal sealed partial class RecurringPostingService(
             return true;
         }, ct);
 
-        await StepAsync("Recurring invoices", async services =>
+        await OutgoingStepAsync("Recurring invoices", async services =>
         {
             var failures = new List<string>();
             foreach (var result in await services.GetRequiredService<RecurringInvoiceService>().CreateDueAsync(today, automaticOnly: true, ct))
@@ -126,7 +135,7 @@ internal sealed partial class RecurringPostingService(
             return true;
         }, ct);
 
-        await StepAsync("Recurring gifts", async services =>
+        await OutgoingStepAsync("Recurring gifts", async services =>
         {
             var failures = new List<string>();
             foreach (var result in await services.GetRequiredService<OpenBook.Application.Nonprofit.RecurringGiftService>().CreateDueAsync(today, automaticOnly: true, ct: ct))
@@ -139,7 +148,7 @@ internal sealed partial class RecurringPostingService(
         }, ct);
 
         // Before late fees and reminders: an invoice paid now needs neither.
-        await StepAsync("Automatic card payments", async services =>
+        await OutgoingStepAsync("Automatic card payments", async services =>
         {
             var run = await services.GetRequiredService<AutomaticPaymentService>().RunAsync(ct);
             if (run.Charged.Count + run.Declined > 0)
@@ -148,7 +157,7 @@ internal sealed partial class RecurringPostingService(
             return true;
         }, ct);
 
-        await StepAsync("Late fees", async services =>
+        await OutgoingStepAsync("Late fees", async services =>
         {
             if ((await services.GetRequiredService<CollectionService>().GetAsync(ct)).LateFeesAutomatic)
             {
@@ -159,7 +168,7 @@ internal sealed partial class RecurringPostingService(
             return true;
         }, ct);
 
-        await StepAsync("Reminders", async services =>
+        await OutgoingStepAsync("Reminders", async services =>
         {
             if ((await services.GetRequiredService<CollectionService>().GetAsync(ct)).RemindersEnabled)
             {
@@ -172,7 +181,7 @@ internal sealed partial class RecurringPostingService(
             return true;
         }, ct);
 
-        await StepAsync("Scheduled reports", async services =>
+        await OutgoingStepAsync("Scheduled reports", async services =>
         {
             var failures = new List<string>();
             foreach (var run in await services.GetRequiredService<OpenBook.Application.Reporting.ReportSubscriptionService>().SendDueAsync(ct))
@@ -240,6 +249,16 @@ internal sealed partial class RecurringPostingService(
     /// saved again by the next part, and any failure is logged rather than stopping the other parts or the app.
     /// </summary>
     /// <returns>The step's answer; false when it failed.</returns>
+    /// <summary>
+    /// A part that charges cards or emails customers or others: skipped while the company's connections are paused (started
+    /// from a backup, <see cref="Hosting.OutgoingWork"/>); it catches up when they're turned on.
+    /// </summary>
+    private Task<bool> OutgoingStepAsync(string what, Func<IServiceProvider, Task<bool>> step, CancellationToken ct) =>
+        _pausedThisRun ? Task.FromResult(false) : StepAsync(what, step, ct);
+
+    /// <summary>Whether this run found the company's connections paused (read once at its start).</summary>
+    private bool _pausedThisRun;
+
     private async Task<bool> StepAsync(string what, Func<IServiceProvider, Task<bool>> step, CancellationToken ct)
     {
         var started = DateTimeOffset.UtcNow;
@@ -265,6 +284,9 @@ internal sealed partial class RecurringPostingService(
             return false;
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Automatic card payments, recurring invoices and gifts, late fees, reminders and scheduled reports skipped: this company was started from a backup, and an admin hasn't turned its connections on.")]
+    private partial void LogOutgoingPaused();
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Emailed report '{Report}' to {Recipients}.")]
     private partial void LogReportSent(string report, string recipients);

@@ -53,6 +53,12 @@ public sealed partial class WindowsServerTests : IAsyncLifetime
 
     private WebApplicationFactory<Program> Server()
     {
+        // A server stopped just before lets go of the folder only when its entry point runs on to Program's finally, which
+        // disposing its factory doesn't wait for (CI on 0.30.0, audit R4-3). One started meanwhile would find it "already
+        // running" and exit without building a host.
+        var install = Install();
+        for (var waited = 0; WindowsServerHost.IsRunning(install) && waited < 600; waited++)
+            Thread.Sleep(100);
         var app = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseSetting("OpenBook:Install", "WindowsServer");
@@ -366,6 +372,19 @@ public sealed partial class WindowsServerTests : IAsyncLifetime
         await server.DisposeAsync();
         SqliteConnection.ClearAllPools();
         Assert.Equal("kept secret", Server().Services.GetRequiredService<ISecretProtector>().Unprotect(secret));
+    }
+
+    [Fact]
+    public async Task A_server_started_right_after_another_stops_gets_the_folder()
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            var app = Server();
+            Assert.True(WindowsServerHost.IsRunning(Install()));
+            _apps.Remove(app);
+            await app.DisposeAsync();
+            SqliteConnection.ClearAllPools();
+        }
     }
 
     [Fact]

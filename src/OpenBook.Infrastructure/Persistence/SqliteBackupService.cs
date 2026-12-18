@@ -106,18 +106,28 @@ internal sealed class SqliteBackupService(
             await ValidateAsync(workConnection, known, storage.Encrypted, ct);
 
             var safetyCopy = Path.Combine(storage.BackupDirectory, $"pre-restore-{clock.UtcNow:yyyyMMdd-HHmmss-fff}.openbook.db");
+            string? unreadable = null;
             try
             {
                 await CopyAsync(storage.ConnectionString, FileConnectionString(safetyCopy, readOnly: false), ct);
             }
             catch (SqliteException ex) when (ex.SqliteErrorCode is SqliteCorrupt or SqliteNotADatabase && LiveFile(storage.ConnectionString) is { } live)
             {
-                // The company file itself is damaged (the reason for restoring, often), so it can't be copied the usual way:
-                // it's kept byte for byte instead, and the backup goes into a new file in its place.
                 SqliteConnection.ClearAllPools();
                 File.Delete(safetyCopy);
+                // Without the key an encrypted company file can't be told from a damaged one by SQLite: it's replaced only
+                // when it plainly isn't encrypted.
+                if (ex.SqliteErrorCode == SqliteNotADatabase && !storage.Encrypted && !LooksUnencrypted(live))
+                {
+                    throw new DomainException("backup.company_file_encrypted",
+                        $"The company file {live} can't be read without a key: it looks encrypted. Give OpenBook:EncryptionKey, as OpenBook itself has it, and run the restore again.");
+                }
+
+                // The company file itself is damaged (the reason for restoring, often), so it can't be copied the usual way:
+                // it's kept byte for byte instead, and the backup goes into a new file in its place.
                 safetyCopy = Path.Combine(storage.BackupDirectory, $"pre-restore-{clock.UtcNow:yyyyMMdd-HHmmss-fff}-unreadable.openbook.db");
-                MoveAside(live, safetyCopy);
+                KeepCopy(live, safetyCopy);
+                unreadable = live;
             }
             catch (Exception ex) when (ex is DbException or IOException)
             {
@@ -128,7 +138,10 @@ internal sealed class SqliteBackupService(
             }
 
             // From here it finishes even if the browser goes away.
-            await CopyAsync(workConnection, storage.ConnectionString, CancellationToken.None);
+            if (unreadable is null)
+                await CopyAsync(workConnection, storage.ConnectionString, CancellationToken.None);
+            else
+                await ReplaceAsync(unreadable, safetyCopy, workConnection);
             SqliteConnection.ClearAllPools();
 
             await using var db = new OpenBookDbContext(dbOptions);
@@ -157,21 +170,100 @@ internal sealed class SqliteBackupService(
     private const int SqliteCorrupt = 11;
     private const int SqliteNotADatabase = 26;
 
+    private static readonly string[] Companions = ["-journal", "-wal", "-shm"];
+
     /// <summary>
-    /// Moves a company file that can't be opened, with the journal or write-ahead log that belongs to it, to
-    /// <paramref name="keptAs"/>. Nothing has it open: OpenBook is stopped, or couldn't open it either.
+    /// Copies a company file that can't be opened, with the journal or write-ahead log that belongs to it, to
+    /// <paramref name="keptAs"/>, byte for byte. Nothing has it open: OpenBook is stopped, or couldn't open it either. A
+    /// copy that doesn't finish (a full disk) is deleted.
     /// </summary>
-    private static void MoveAside(string live, string keptAs)
+    private static void KeepCopy(string live, string keptAs)
     {
-        File.Copy(live, keptAs);
-        foreach (var companion in new[] { "-journal", "-wal" })
+        try
         {
-            if (File.Exists(live + companion))
-                File.Copy(live + companion, keptAs + companion);
+            File.Copy(live, keptAs);
+            foreach (var companion in new[] { "-journal", "-wal" })
+            {
+                if (File.Exists(live + companion))
+                    File.Copy(live + companion, keptAs + companion);
+            }
+        }
+        catch (IOException)
+        {
+            foreach (var file in new[] { keptAs, keptAs + "-journal", keptAs + "-wal" })
+                File.Delete(file);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Puts the restored books in place of a company file that can't be opened (kept at <paramref name="keptAs"/>): written
+    /// whole to a file beside it first, which then takes its place, so a copy that fails (a full disk) leaves the damaged
+    /// file where it was, and the kept copy is deleted again.
+    /// </summary>
+    private async Task ReplaceAsync(string live, string keptAs, string workConnection)
+    {
+        var next = live + ".restoring";
+        var touched = false;
+        try
+        {
+            foreach (var file in Companions.Select(c => next + c).Prepend(next))
+                File.Delete(file);
+            await CopyAsync(workConnection, FileConnectionString(next, readOnly: false), CancellationToken.None);
+            SqliteConnection.ClearAllPools();
+            // The old file's journal or log would be played into the new one.
+            touched = true;
+            foreach (var companion in Companions)
+                File.Delete(live + companion);
+            File.Move(next, live, overwrite: true);
+        }
+        catch (Exception ex) when (ex is DbException or IOException)
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var file in Companions.Select(c => next + c).Prepend(next))
+                File.Delete(file);
+            // Not even its log touched: the damaged file is as it was, and its copy only takes room.
+            if (!touched)
+            {
+                foreach (var file in new[] { keptAs, keptAs + "-journal", keptAs + "-wal" })
+                    File.Delete(file);
+                throw;
+            }
+
+            throw new DomainException("backup.restore_incomplete",
+                $"The backup couldn't be put in place of the damaged company file: {ex.Message} The damaged file, as it was, is kept at {keptAs}.");
+        }
+    }
+
+    /// <summary>
+    /// Whether a company file SQLite can't open without a key is plainly not encrypted: its header is SQLite's, or the
+    /// tables' definitions can be read in it (an encrypted file holds no readable text). A damaged plain file keeps one or
+    /// the other; an encrypted one has neither.
+    /// </summary>
+    internal static bool LooksUnencrypted(string file)
+    {
+        ReadOnlySpan<byte> header = "SQLite format 3\0"u8;
+        ReadOnlySpan<byte> table = "CREATE TABLE"u8;
+        using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var buffer = new byte[1024 * 1024 + table.Length];
+        var held = 0;
+        for (long read = 0; read < 256L * 1024 * 1024;)
+        {
+            var got = stream.Read(buffer, held, buffer.Length - held);
+            if (got == 0)
+                return false;
+            if (read == 0 && held + got >= header.Length && buffer.AsSpan(0, header.Length).SequenceEqual(header))
+                return true;
+            var span = buffer.AsSpan(0, held + got);
+            if (span.IndexOf(table) >= 0)
+                return true;
+            read += got;
+            // The last few bytes go round again, so a definition across two reads is still found.
+            held = Math.Min(table.Length - 1, span.Length);
+            span[^held..].CopyTo(buffer);
         }
 
-        foreach (var file in new[] { live + "-journal", live + "-wal", live + "-shm", live })
-            File.Delete(file);
+        return false;
     }
 
     private const int PreUpgradeCopiesKept = 3;

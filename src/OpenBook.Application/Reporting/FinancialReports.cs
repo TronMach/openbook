@@ -12,7 +12,7 @@ public sealed class FinancialReports(ReportLedger ledger, AccountService account
     {
         var reportBasis = basis ?? (await companies.GetRequiredCompanyAsync(ct)).DefaultReportBasis;
         var chart = await accounts.GetChartAsync(ct);
-        return BuildProfitAndLoss(from, to, reportBasis, chart, Sum(await ledger.LinesAsync(reportBasis, from, to, ct)));
+        return BuildProfitAndLoss(from, to, reportBasis, chart, Sum(await ledger.PeriodTotalsAsync(reportBasis, from, to, ct: ct)));
     }
 
     /// <param name="amounts">Debit-positive amount per account.</param>

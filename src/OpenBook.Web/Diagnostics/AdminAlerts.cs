@@ -213,14 +213,19 @@ public sealed class AdminAlerts(IConfiguration configuration)
     }
 }
 
-/// <summary>Sends the queued admin alerts every half minute.</summary>
-public sealed partial class AdminAlertSender(AdminAlerts alerts, IServiceProvider services, ILogger<AdminAlertSender> logger) : BackgroundService
+/// <summary>
+/// Sends the queued admin alerts every half minute. While the company's connections are paused (started from a backup,
+/// <see cref="Hosting.OutgoingWork"/>) they stay queued, since its email settings are still the original company's.
+/// </summary>
+public sealed partial class AdminAlertSender(AdminAlerts alerts, Hosting.OutgoingWork outgoing, IServiceProvider services, ILogger<AdminAlertSender> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
+            if (outgoing.Paused)
+                continue;
             try
             {
                 await alerts.SendPendingAsync(services, stoppingToken);

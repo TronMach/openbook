@@ -10,7 +10,7 @@ namespace OpenBook.Web.Security;
 /// and the admin alerts.
 /// </summary>
 internal sealed partial class BillsMailboxHostedService(
-    IServiceScopeFactory scopes, OpenBook.Application.IJobLeases leases, SetupState setup, Diagnostics.JobStatus status, ILogger<BillsMailboxHostedService> logger) : BackgroundService
+    IServiceScopeFactory scopes, OpenBook.Application.IJobLeases leases, SetupState setup, Diagnostics.JobStatus status, Hosting.OutgoingWork outgoing, ILogger<BillsMailboxHostedService> logger) : BackgroundService
 {
     private static readonly TimeSpan Period = TimeSpan.FromMinutes(10);
 
@@ -19,12 +19,14 @@ internal sealed partial class BillsMailboxHostedService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Period);
+        using var beat = new Hosting.JobBeat(Period, outgoing);
         do
         {
+            // A company started from a backup: nothing goes out until an admin turns its connections on.
+            await outgoing.WaitUntilOnAsync("Bills mailbox", logger, stoppingToken);
             await RunOnceAsync(stoppingToken);
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
+        while (await beat.NextAsync(stoppingToken));
     }
 
     internal async Task RunOnceAsync(CancellationToken ct)

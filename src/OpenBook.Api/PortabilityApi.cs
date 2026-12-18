@@ -93,17 +93,20 @@ internal static class PortabilityApi
             return Results.File(stream, "application/zip", file.FileName);
         });
 
+        // A note is read, added and removed with its record, as its files are read: the record's area, not only "data".
         var notes = api.MapGroup("/notes");
-        notes.MapGet("/{entityType}/{entityId:guid}", async (string entityType, Guid entityId, NoteService s, CancellationToken ct) =>
-            await s.ListAsync(entityType, entityId, ct));
-        notes.MapPost("/", async (AddNoteRequest r, NoteService s, CancellationToken ct) =>
+        notes.MapGet("/{entityType}/{entityId:guid}", async (string entityType, Guid entityId, System.Security.Claims.ClaimsPrincipal user, NoteService s, CancellationToken ct) =>
+            !Application.Companies.AuthClaims.MayReadRecord(user, entityType) ? Results.Forbid() : Results.Ok(await s.ListAsync(entityType, entityId, ct)));
+        notes.MapPost("/", async (AddNoteRequest r, System.Security.Claims.ClaimsPrincipal user, NoteService s, CancellationToken ct) =>
         {
+            if (!Application.Companies.AuthClaims.MayReadRecord(user, r.EntityType))
+                return Results.Forbid();
             Note note = await s.AddAsync(r.EntityType, r.EntityId, r.Text, ct);
             return Results.Created($"/api/notes/{note.EntityType}/{note.EntityId}", note);
         });
-        notes.MapDelete("/{id:guid}", async (Guid id, NoteService s, CancellationToken ct) =>
+        notes.MapDelete("/{id:guid}", async (Guid id, System.Security.Claims.ClaimsPrincipal user, NoteService s, CancellationToken ct) =>
         {
-            await s.RemoveAsync(id, ct);
+            await s.RemoveAsync(id, type => Application.Companies.AuthClaims.MayReadRecord(user, type), ct);
             return Results.NoContent();
         });
     }

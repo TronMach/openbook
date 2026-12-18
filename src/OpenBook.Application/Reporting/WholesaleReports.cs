@@ -211,9 +211,9 @@ public sealed class WholesaleReports(
         var company = await companies.GetRequiredCompanyAsync(ct);
         var items = (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Id);
         var names = await customers.FullNamesAsync(ct);
-        var orders = (await sales.ListSalesOrdersAsync(null, ct)).Where(o => o.Date >= from && o.Date <= to && o.Status != SalesOrderStatus.Cancelled).ToList();
+        var orders = (await sales.ListSalesOrdersDatedAsync(from, to, ct)).Where(o => o.Status != SalesOrderStatus.Cancelled).ToList();
         var ids = orders.Select(o => o.Id).ToHashSet();
-        var shipments = (await sales.ListInvoicesAsync(null, ct))
+        var shipments = (await sales.ListInvoicesOfSalesOrdersAsync(ids, ct))
             .Where(i => i.Status == DocumentStatus.Posted && i.SalesOrderId is { } so && ids.Contains(so))
             .GroupBy(i => i.SalesOrderId!.Value)
             .ToDictionary(g => g.Key, g => g.OrderBy(i => i.Date).ThenBy(i => i.CreatedAt).ToList());

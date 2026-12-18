@@ -149,9 +149,9 @@ public sealed class PricingReports(PricingService pricing, ISalesStore sales, IC
     {
         var company = await companies.GetRequiredCompanyAsync(ct);
         var customers = (await sales.ListCustomersAsync(ct)).ToDictionary(c => c.Id);
-        var invoices = (await sales.ListInvoicesAsync(null, ct)).Where(i => i.Status == DocumentStatus.Posted && i.Date >= from && i.Date <= to)
+        var invoices = (await sales.ListInvoicesDatedAsync(from, to, ct)).Where(i => i.Status == DocumentStatus.Posted)
             .SelectMany(i => i.Lines.Select(l => (Kind: "invoice", i.Id, Label: $"Invoice {i.Number}", i.Date, CustomerId: (Guid?)i.CustomerId, Line: l)));
-        var receipts = (await sales.ListReceiptsAsync(ct)).Where(r => r.Status == DocumentStatus.Posted && r.Date >= from && r.Date <= to)
+        var receipts = (await sales.ListReceiptsDatedAsync(from, to, ct)).Where(r => r.Status == DocumentStatus.Posted)
             .SelectMany(r => r.Lines.Select(l => (Kind: "sales_receipt", r.Id, Label: $"Sales receipt {r.Number}", r.Date, r.CustomerId, Line: l)));
         var lines = invoices.Concat(receipts)
             .Where(x => x.Line.DiscountedFromList)
