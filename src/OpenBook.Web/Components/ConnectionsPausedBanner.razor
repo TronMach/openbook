@@ -1,0 +1,64 @@
+@* A company started from a backup (Settings > Companies): admins see on every page that its outgoing work waits
+   (OutgoingWork), and can turn it on with their password. *@
+@using OpenBook.Web.Endpoints
+@inject OpenBook.Web.Hosting.OutgoingWork Outgoing
+@inject NavigationManager Navigation
+
+@if (_admin && Outgoing.Paused)
+{
+    <div class="alert notice connections-paused" role="status">
+        <p>@L["This company was started from a backup, so its connections are paused: no emails, card charges, bank syncs or webhooks go out. Manual actions such as Send or Charge still do."]</p>
+        @if (Said == "wrong-password")
+        {
+            <p class="error" role="alert">@L["That password is incorrect. Repeated failures lock the account for a few minutes."]</p>
+        }
+        <details open="@(Said == "wrong-password")">
+            <summary>@L["Turn connections on"]</summary>
+            <p class="hint">@L["Do this once this company is the one to keep using, or once its payment, bank and email settings are its own. What's due then goes out at once: scheduled emails, automatic card payments, recurring invoices, reminders, late fees, scheduled reports, syncs and webhooks."]</p>
+            <PostForm Action="@CompanyEndpoints.ConnectionsOnPath">
+                <AntiforgeryToken />
+                <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+                <div class="field">
+                    <label for="connections-on-password">@L["Your password"]</label>
+                    <input id="connections-on-password" name="password" type="password" autocomplete="current-password" required />
+                </div>
+                <div class="actions"><button type="submit">@L["Turn connections on"]</button></div>
+            </PostForm>
+        </details>
+    </div>
+}
+else if (_admin && Said == "on")
+{
+    <div class="alert notice" role="status">@L["Connections are on. Emails, card payments, syncs and webhooks that were due are going out now."]</div>
+}
+
+@code {
+    private bool _admin;
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    // What the form came back with: "on", or "wrong-password".
+    private string? Said => Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Navigation.Uri).Query).TryGetValue("connections", out var value)
+        ? value.ToString()
+        : null;
+
+    // This page, without what the form added, to come back to.
+    private string ReturnUrl
+    {
+        get
+        {
+            var uri = new Uri(Navigation.Uri);
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).Where(q => q.Key != "connections")
+                .Select(q => $"{Uri.EscapeDataString(q.Key)}={Uri.EscapeDataString(q.Value.ToString())}");
+            var rest = string.Join('&', query);
+            return "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0] + (rest.Length == 0 ? "" : "?" + rest);
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthState is null)
+            return;
+        _admin = (await AuthState).User.CanReach(CompanyEndpoints.ConnectionsOnPath);
+    }
+}

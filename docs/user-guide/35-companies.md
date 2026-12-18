@@ -24,8 +24,16 @@ Open **Settings → Companies** (under **Your data**). On OpenBook Desktop, righ
 
 - **Your companies** lists each company with the folder it's **Kept in** and when it was **Last opened**. The company that's open is marked **Open now**.
 - **Open another company**: choose the **Company**, type **Your password** (the one you signed in with) and select **Back up and open**.
-- **Start a new company**: type the **Company name**, type **Your password** and select **Back up this company and start the new one**. The new company opens empty, at **Set up your company**. To start from a backup instead, choose the file under **Start from a backup (optional)**: the new company opens with everything in it, its users included, so sign in with one of that company's users.
+- **Start a new company**: type the **Company name**, type **Your password** and select **Back up this company and start the new one**. The new company opens empty, at **Set up your company**. To start from a backup instead, choose the file under **Start from a backup (optional)**: the new company opens with everything in it, its users included, so sign in with one of that company's users. Its connections start out paused (see **A company started from a backup** below).
 - **Archive** hides a company you no longer use from the list. Nothing is deleted: its file and backups stay where they were. Archived companies are listed under **Archived companies**, where **Show again** brings one back. The company that's open can't be archived.
+
+### A company started from a backup
+
+A company started from a backup is a copy of another company's books: the same customers and their saved cards, the same online payment, bank, sales channel and email settings, the same bills mailbox and webhooks. So that the copy doesn't act for the original, its connections start out paused. Every page says so to administrators: **This company was started from a backup, so its connections are paused: no emails, card charges, bank syncs or webhooks go out. Manual actions such as Send or Charge still do.**
+
+While its connections are paused, the company doesn't send scheduled or recurring emails, reminders, late fees or scheduled reports, doesn't charge saved cards automatically or close payment links at the provider, doesn't update bank feeds or sales channels, doesn't read the bills mailbox and doesn't send webhooks. Recurring journal entries, bills and expenses are still entered.
+
+When this company is the one you'll keep using (or once you've given it payment, bank and email settings of its own), select **Turn connections on** on the notice, type **Your password** and select **Turn connections on**. What's due then goes out at once. Turning connections on is recorded in the audit log.
 
 If the backup before switching doesn't work (the backup folder is missing, or the drive is full), the company stays open and the page says why under **The backup didn't work**. Fix the backup first (**Settings → Backups**), or type your password and select **Open** followed by the company's name and **without a backup** to open it anyway.
 

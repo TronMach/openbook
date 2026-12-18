@@ -4,15 +4,17 @@ namespace OpenBook.Web.Security;
 
 /// <summary>Sends webhook deliveries every few seconds: new audit records become deliveries, then due ones are posted.</summary>
 internal sealed partial class WebhookDispatchService(
-    IServiceScopeFactory scopes, OpenBook.Application.IJobLeases leases, Diagnostics.JobStatus status, ILogger<WebhookDispatchService> logger) : BackgroundService
+    IServiceScopeFactory scopes, OpenBook.Application.IJobLeases leases, Diagnostics.JobStatus status, Hosting.OutgoingWork outgoing, ILogger<WebhookDispatchService> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Interval);
+        using var beat = new Hosting.JobBeat(Interval, outgoing);
         do
         {
+            // A company started from a backup: nothing goes out until an admin turns its connections on.
+            await outgoing.WaitUntilOnAsync("Webhooks", logger, stoppingToken);
             var started = DateTimeOffset.UtcNow;
             string? error = null;
             try
@@ -33,7 +35,7 @@ internal sealed partial class WebhookDispatchService(
 
             status.Record("Webhooks", started, DateTimeOffset.UtcNow - started, error);
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
+        while (await beat.NextAsync(stoppingToken));
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Webhook dispatch failed; retrying shortly.")]

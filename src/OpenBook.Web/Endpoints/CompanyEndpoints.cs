@@ -1,8 +1,11 @@
 ﻿using System.Net;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
+using OpenBook.Application;
 using OpenBook.Application.Companies;
+using OpenBook.Domain.Auditing;
 using OpenBook.Domain.Companies;
 using OpenBook.Web.Hosting;
 using OpenBook.Web.Security;
@@ -24,6 +27,9 @@ public static class CompanyEndpoints
 
     /// <summary>The opening page posts its token here once the company answers: signed in, or sent to sign in or set up.</summary>
     public const string ArrivePath = "/companies/arrive";
+
+    /// <summary>Turns on the connections of a company started from a backup (admins, with their password; the banner's form).</summary>
+    public const string ConnectionsOnPath = Page + "/connections-on";
 
     /// <summary>Who counts as still signed in elsewhere: seen within this long.</summary>
     public static readonly TimeSpan RecentlySeen = TimeSpan.FromMinutes(15);
@@ -107,6 +113,27 @@ public static class CompanyEndpoints
             }
 
             return Results.Redirect(archive ? Page + "?archived=true" : Page);
+        }).RequireAuthorization();
+
+        // A company started from a backup waits to send anything (OutgoingWork) until an admin says it's the one to act.
+        app.MapPost(ConnectionsOnPath, async (IFormCollection form, HttpContext http, OutgoingWork outgoing, CompanySwitch companies, AuthService auth,
+            ICompanyStore store, IClock clock, ICurrentUser user, CancellationToken ct) =>
+        {
+            var back = WebSecurity.SafeReturnUrl(form["returnUrl"]);
+            if (!outgoing.Paused)
+                return Results.Redirect(back);
+            if (!await auth.VerifyPasswordAsync(http.User.GetUserId(), form["password"].ToString(), ct))
+                return Results.Redirect(WithQuery(back, "connections=wrong-password"));
+
+            var company = await store.GetRequiredCompanyAsync(ct);
+            store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, "company", company.Id,
+                JsonSerializer.Serialize(new { ConnectionsPaused = true }), JsonSerializer.Serialize(new { ConnectionsPaused = false })));
+            await store.SaveChangesAsync(ct);
+            if (companies.Companies is { } list)
+                list.SetOutgoingPaused(list.Open.Id, false);
+            // The jobs that waited run now (JobBeat), not at their next tick.
+            outgoing.Resume();
+            return Results.Redirect(WithQuery(back, "connections=on"));
         }).RequireAuthorization();
 
         // Anonymous: the browser comes back from a company that has closed, whose sign-in this one doesn't know.
@@ -235,6 +262,8 @@ public static class CompanyEndpoints
 
         return [.. others.Order(StringComparer.CurrentCultureIgnoreCase)];
     }
+
+    private static string WithQuery(string path, string query) => path + (path.Contains('?', StringComparison.Ordinal) ? "&" : "?") + query;
 
     private static IResult Back(string error, string? id = null) =>
         Results.Redirect($"{Page}?error={Uri.EscapeDataString(error)}" + (id is null ? "" : $"&id={Uri.EscapeDataString(id)}"));
