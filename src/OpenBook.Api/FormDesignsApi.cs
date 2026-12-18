@@ -187,8 +187,11 @@ internal static class FormDesignsApi
 
         // The print queue, and printing a batch as one PDF (queued documents in it are marked printed).
         var print = api.MapGroup("/print");
-        print.MapGet("/queue", async (PrintService s, CancellationToken ct) => (await s.QueueAsync(ct)).Select(PrintQueueResponse.From));
-        print.MapGet("/printed", async (PrintService s, CancellationToken ct) => (await s.PrintedAsync(ct)).Select(PrintQueueResponse.From));
+        // Printing is with sales; purchase orders in the queue show only to those who reach Purchases too.
+        print.MapGet("/queue", async (System.Security.Claims.ClaimsPrincipal user, PrintService s, CancellationToken ct) =>
+            (await s.QueueAsync(Application.Companies.AuthClaims.MayRead(user, "purchases"), ct)).Select(PrintQueueResponse.From));
+        print.MapGet("/printed", async (System.Security.Claims.ClaimsPrincipal user, PrintService s, CancellationToken ct) =>
+            (await s.PrintedAsync(Application.Companies.AuthClaims.MayRead(user, "purchases"), ct)).Select(PrintQueueResponse.From));
         print.MapPost("/queue", async (PrintDocumentRequest r, PrintService s, CancellationToken ct) =>
         {
             var item = await s.AddAsync(r.Document, r.Id, ct);

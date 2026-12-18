@@ -225,10 +225,10 @@
             _kind = kind;
         _to = To ?? _today;
         _from = From ?? _today.AddDays(-7);
-        _queue = await Print.QueueAsync();
-        _printed = await Print.PrintedAsync();
-        // Printing belongs with sales; purchase orders need that area too.
+        // Printing belongs with sales; purchase orders need that area too, in the queue as in the documents to print.
         var orders = OpenBook.Application.Companies.AuthClaims.LevelIn(Http!.User, "purchases") is not null;
+        _queue = await Print.QueueAsync(orders);
+        _printed = await Print.PrintedAsync(orders);
         _documents = _kind == FormDocuments.PurchaseOrder && !orders ? [] : await Print.DocumentsAsync(_kind, _from, _to);
         _balances = await Customers.StatementListAsync(_today);
     }
