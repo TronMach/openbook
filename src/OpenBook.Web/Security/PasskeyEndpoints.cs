@@ -90,6 +90,10 @@ public static partial class PasskeyEndpoints
                 // Where an approved device is needed and this session isn't on one, an admin approves the new passkey first.
                 var session = http.User.GetSessionId();
                 var approved = session is { } id && await devices.ApprovesOwnPasskeysAsync(id, http.Connection.RemoteIpAddress, http.CameFromOutside(), ct);
+                // A passkey for the outside port's web name, made on the ordinary port: the name is only the Host header,
+                // which a script chooses, so it waits for an admin as one added at the outside port does.
+                if (approved && !http.CameFromOutside() && OutsidePort.IsWebName(http, site))
+                    approved = false;
                 var made = new NewPasskey(form["clientData"], form["authenticatorData"], form["publicKey"], algorithm, form["attestationObject"]);
                 var added = await passkeys.AddAsync(user, form["password"].ToString(), form["name"], made, challenge, origin, site, approved, session, ct);
                 if (!approved)
