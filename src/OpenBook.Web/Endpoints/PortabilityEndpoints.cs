@@ -14,13 +14,15 @@ public static class PortabilityEndpoints
     public static IEndpointRouteBuilder MapPortabilityEndpoints(this IEndpointRouteBuilder app)
     {
         // Bound as the whole form, so the antiforgery token is validated automatically.
-        app.MapPost("/notes", async (IFormCollection form, NoteService notes, CancellationToken ct) =>
+        app.MapPost("/notes", async (IFormCollection form, HttpContext http, NoteService notes, CancellationToken ct) =>
         {
             var back = WebSecurity.SafeReturnUrl(form["returnUrl"]);
             try
             {
                 if (!Guid.TryParse(form["entityId"], out var entityId))
                     throw new DomainException("note.entity_required", "The note isn't attached to a record.");
+                if (!OpenBook.Application.Companies.AuthClaims.MayReadRecord(http.User, form["entityType"].ToString()))
+                    throw new DomainException("note.no_access", "Your access doesn't cover this record, so you can't add notes to it.");
                 await notes.AddAsync(form["entityType"].ToString(), entityId, form["text"], ct);
                 return Results.Redirect($"{back}#notes");
             }
@@ -30,9 +32,9 @@ public static class PortabilityEndpoints
             }
         }).RequireAuthorization();
 
-        app.MapPost("/notes/{id:guid}/delete", async (Guid id, IFormCollection form, NoteService notes, CancellationToken ct) =>
+        app.MapPost("/notes/{id:guid}/delete", async (Guid id, IFormCollection form, HttpContext http, NoteService notes, CancellationToken ct) =>
         {
-            await notes.RemoveAsync(id, ct);
+            await notes.RemoveAsync(id, type => OpenBook.Application.Companies.AuthClaims.MayReadRecord(http.User, type), ct);
             return Results.Redirect($"{WebSecurity.SafeReturnUrl(form["returnUrl"])}#notes");
         }).RequireAuthorization();
 

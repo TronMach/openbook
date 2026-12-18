@@ -200,4 +200,32 @@ public sealed partial class SalespersonAccessGapsTests(SalespersonGapsFixture fi
 
         Assert.Contains(ProjectService.AnotherCustomer, Regex.Unescape(await rep.GetStringAsync($"/api/projects/{foreign.Id}")), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Notes_follow_the_area_of_their_record_as_files_do()
+    {
+        var (bill, entry, invoice) = await In(async sp =>
+        {
+            var db = sp.GetRequiredService<OpenBookDbContext>();
+            return (await db.Bills.Select(b => b.Id).FirstAsync(), await db.JournalEntries.Select(j => j.Id).FirstAsync(), await db.Invoices.Select(i => i.Id).FirstAsync());
+        });
+        await In(sp => sp.GetRequiredService<NoteService>().AddAsync("bill", bill, "Bill note"));
+        var entryNote = await In(sp => sp.GetRequiredService<NoteService>().AddAsync("journal_entry", entry, "Entry note"));
+        await In(sp => sp.GetRequiredService<NoteService>().AddAsync("invoice", invoice, "Invoice note"));
+        await UserWithSetAsync("clerk", new() { ["sales"] = UserRole.Standard, ["data"] = UserRole.Standard });
+        var clerk = await SignInAsync("clerk");
+        Assert.Equal(HttpStatusCode.Forbidden, (await clerk.GetAsync($"/api/attachments?entityType=bill&entityId={bill}")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await clerk.GetAsync($"/api/notes/bill/{bill}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await clerk.GetAsync($"/api/notes/journal_entry/{entry}")).StatusCode);
+        Assert.Contains("Invoice note", await clerk.GetStringAsync($"/api/notes/invoice/{invoice}"), StringComparison.Ordinal);
+        using (var add = await clerk.PostAsync("/api/notes", Json($"{{\"entityType\":\"journal_entry\",\"entityId\":\"{entry}\",\"text\":\"added by clerk\"}}")))
+            Assert.Equal(HttpStatusCode.Forbidden, add.StatusCode);
+        using (var add = await clerk.PostAsync("/api/notes", Json($"{{\"entityType\":\"invoice\",\"entityId\":\"{invoice}\",\"text\":\"added by clerk\"}}")))
+            Assert.Equal(HttpStatusCode.Created, add.StatusCode);
+        using (var remove = await clerk.DeleteAsync($"/api/notes/{entryNote.Id}"))
+            Assert.Equal(HttpStatusCode.NotFound, remove.StatusCode);
+        Assert.Equal(0, await In(sp => sp.GetRequiredService<OpenBookDbContext>().Set<Domain.Notes.Note>().CountAsync(n => n.EntityId == entry && n.Text == "added by clerk")));
+        Assert.Equal(1, await In(sp => sp.GetRequiredService<OpenBookDbContext>().Set<Domain.Notes.Note>().CountAsync(n => n.Id == entryNote.Id)));
+    }
 }
