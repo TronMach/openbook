@@ -195,9 +195,12 @@ public sealed class ProjectImportService(
             var label = string.Join(" · ", new[] { F(dateColumn), F(person), F(client), F(hoursColumn) }.Where(t => !string.IsNullOrEmpty(t)));
             var hasDate = StatementValues.TryParseDate(F(dateColumn), order, out var date);
             var hasHours = StatementValues.TryParseAmount(F(hoursColumn), out var hours);
+            var who = F(person);
+            var workerId = Guid.Empty;
             var error = !hasDate ? "The date can't be read."
                 : !hasHours ? "The hours can't be read."
-                : !people.ContainsKey(F(person) ?? "") ? $"There's no person \"{F(person)}\". Import people first."
+                : string.IsNullOrEmpty(who) ? "The person is missing."
+                : !people.TryGetValue(who, out workerId) ? $"There's no person \"{who}\". Import people first."
                 : F(client) is { Length: > 0 } c && !clients.ContainsKey(c) ? $"There's no customer \"{c}\"."
                 : F(service) is { Length: > 0 } s && !items.ContainsKey(s) ? $"There's no service \"{s}\"."
                 : null;
@@ -215,7 +218,6 @@ public sealed class ProjectImportService(
                 continue;
             }
 
-            var workerId = people[F(person)!];
             Guid? customerId = F(client) is { Length: > 0 } name ? clients[name] : null;
             Guid? itemId = F(service) is { Length: > 0 } what ? items[what] : null;
             var key = (workerId, date, customerId, hours);
