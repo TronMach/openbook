@@ -21,14 +21,19 @@ public sealed class ProjectService(IProjectStore store, ISalesStore sales, Custo
 {
     public const string EntityType = "project";
 
+    /// <summary>
+    /// What stands for a project's customer when the person is limited to their own customers and this one isn't theirs:
+    /// projects aren't under the customer filter (L22), but another customer's name is never shown.
+    /// </summary>
+    public const string AnotherCustomer = "Another customer";
+
     public async Task<IReadOnlyList<ProjectSummary>> ListAsync(bool includeClosed = true, CancellationToken ct = default)
     {
-        var all = await sales.ListCustomersAsync(ct);
-        var byId = all.ToDictionary(c => c.Id);
-        var names = CustomerTree.FullNames(all);
+        var lookup = await NamesAsync(ct);
         return (await store.ListProjectsAsync(ct))
             .Where(p => includeClosed || p.IsOpen)
-            .Select(p => new ProjectSummary(p, byId[p.CustomerId], names[p.CustomerId]))
+            .Select(p => Summary(p, lookup))
+            .OfType<ProjectSummary>()
             .OrderBy(s => s.FullName, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
@@ -37,9 +42,21 @@ public sealed class ProjectService(IProjectStore store, ISalesStore sales, Custo
     {
         if (await store.GetProjectAsync(id, ct) is not { } project)
             return null;
-        var all = await sales.ListCustomersAsync(ct);
-        return new ProjectSummary(project, all.Single(c => c.Id == project.CustomerId), CustomerTree.FullNames(all)[project.CustomerId]);
+        return Summary(project, await NamesAsync(ct));
     }
+
+    // Every customer, read past the customer filter only to find each project's own (a limited person's lists leave the
+    // rest out), and the names this person may see.
+    private async Task<(Dictionary<Guid, Customer> All, IReadOnlyDictionary<Guid, string> Names)> NamesAsync(CancellationToken ct)
+    {
+        var all = (await sales.ListAllCustomersAsync(ct)).ToDictionary(c => c.Id);
+        var reachable = await sales.ListCustomersAsync(ct);
+        return (all, reachable.Count == all.Count ? CustomerTree.FullNames(all.Values.ToList()) : CustomerTree.FullNames(reachable));
+    }
+
+    private static ProjectSummary? Summary(Project project, (Dictionary<Guid, Customer> All, IReadOnlyDictionary<Guid, string> Names) lookup) =>
+        lookup.All.GetValueOrDefault(project.CustomerId) is not { } customer ? null
+            : new ProjectSummary(project, customer, lookup.Names.GetValueOrDefault(project.CustomerId) ?? AnotherCustomer);
 
     public Task<Project?> ForCustomerAsync(Guid customerId, CancellationToken ct = default) => store.GetProjectForCustomerAsync(customerId, ct);
 

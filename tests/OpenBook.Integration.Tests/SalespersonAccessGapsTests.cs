@@ -177,4 +177,27 @@ public sealed partial class SalespersonAccessGapsTests(SalespersonGapsFixture fi
         Assert.Equal(OpenBook.Domain.Capture.CaptureStatus.Entered, retried.Status);
         Assert.Equal(1, await In(sp => sp.GetRequiredService<OpenBookDbContext>().Invoices.AsNoTracking().CountAsync(i => i.CustomerId == other.Id && i.Total == 12.34m)));
     }
+
+    [Fact]
+    public async Task Projects_open_for_an_own_customers_person_without_naming_other_customers()
+    {
+        var (rep, _, _, _) = await RepAsync("projrep");
+        var (projects, names) = await In(async sp =>
+        {
+            var db = sp.GetRequiredService<OpenBookDbContext>();
+            return (await db.Set<Project>().AsNoTracking().ToListAsync(), await db.Customers.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.DisplayName));
+        });
+        var reach = await In(sp => sp.GetRequiredService<OpenBookDbContext>().Customers.AsNoTracking().Where(c => c.ResponsibleWorkerId != null).Select(c => c.Id).ToListAsync());
+        var foreign = projects.First(p => !reach.Contains(p.CustomerId) && names[p.CustomerId].Length >= 5);
+        var hidden = names[foreign.CustomerId];
+        foreach (var path in new[] { "/projects", $"/projects/{foreign.Id}", "/api/projects", $"/api/projects/{foreign.Id}", $"/api/projects/{foreign.Id}/figures" })
+        {
+            using var r = await rep.GetAsync(path);
+            var text = WebUtility.HtmlDecode(Regex.Unescape(await r.Content.ReadAsStringAsync()));
+            Assert.True(r.StatusCode == HttpStatusCode.OK, $"{path}: {(int)r.StatusCode}");
+            Assert.DoesNotContain(hidden, text, StringComparison.Ordinal);
+        }
+
+        Assert.Contains(ProjectService.AnotherCustomer, Regex.Unescape(await rep.GetStringAsync($"/api/projects/{foreign.Id}")), StringComparison.Ordinal);
+    }
 }
