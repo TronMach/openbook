@@ -29,6 +29,9 @@ internal sealed partial class RecurringPostingService(
         do
         {
             await RunOnceAsync(stoppingToken);
+            // Connections turned on while this run skipped the outgoing parts: run again now rather than in an hour.
+            while (_pausedThisRun && !outgoing.Paused && !stoppingToken.IsCancellationRequested)
+                await RunOnceAsync(stoppingToken);
         }
         while (await beat.NextAsync(stoppingToken));
     }
@@ -36,6 +39,7 @@ internal sealed partial class RecurringPostingService(
     /// <summary>One hour's work; a part that fails is recorded (System page, admin alerts) and the rest still runs.</summary>
     internal async Task RunOnceAsync(CancellationToken ct)
     {
+        _pausedThisRun = false;
         if (!await StepAsync("Checking setup", async services =>
         {
             if (!await setup.CheckAsync(services.GetRequiredService<CompanySetupService>(), ct))
@@ -48,7 +52,10 @@ internal sealed partial class RecurringPostingService(
             return;
 
         var today = CompanyTime.Today;
-        if (outgoing.Paused)
+        // Read once, so connections turned on part-way through can't run late fees and reminders while this run has
+        // already skipped the recurring invoices and card payments before them.
+        _pausedThisRun = outgoing.Paused;
+        if (_pausedThisRun)
             LogOutgoingPaused();
 
         // Room on the disk for saves, the next backup and an update's copy (Diagnostics.DiskSpace); alerts at once.
@@ -247,7 +254,10 @@ internal sealed partial class RecurringPostingService(
     /// from a backup, <see cref="Hosting.OutgoingWork"/>); it catches up when they're turned on.
     /// </summary>
     private Task<bool> OutgoingStepAsync(string what, Func<IServiceProvider, Task<bool>> step, CancellationToken ct) =>
-        outgoing.Paused ? Task.FromResult(false) : StepAsync(what, step, ct);
+        _pausedThisRun ? Task.FromResult(false) : StepAsync(what, step, ct);
+
+    /// <summary>Whether this run found the company's connections paused (read once at its start).</summary>
+    private bool _pausedThisRun;
 
     private async Task<bool> StepAsync(string what, Func<IServiceProvider, Task<bool>> step, CancellationToken ct)
     {
