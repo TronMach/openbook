@@ -104,7 +104,7 @@
 
         <div class="card">
             <h2>@L["Import a payout report"]</h2>
-            <p class="muted">@ChannelLabels.ReportHelp(_channel.Kind)</p>
+            <p class="muted">@ChannelLabels.ReportHelp(_channel.Kind) <HelpLink Chapter="@ChannelLabels.ExportGuide" Section="@ChannelLabels.ExportGuideSection(_channel.Kind)" Text="@L["Where to find it"]" /></p>
             <PostForm Action="@($"/sales/channels/{_channel.Id}/import")" enctype="multipart/form-data" data-enhance="false">
                 <AntiforgeryToken />
                 <div class="field">
@@ -295,7 +295,7 @@
     private static string OrderHelp(ChannelKind kind) => kind switch
     {
         ChannelKind.Amazon => "Seller Central › Reports › Fulfillment or Order Reports › All Orders (tab-separated).",
-        ChannelKind.Ebay => "Seller Hub › Orders › Download report (CSV).",
+        ChannelKind.Ebay => "Seller Hub › Reports › Downloads › Download report, source Orders (CSV).",
         ChannelKind.Etsy => "Shop Manager › Settings › Options › Download Data › Orders, \"Order Items\" (CSV).",
         ChannelKind.Shopify => "Orders › Export (CSV), or connect the store to fetch them.",
         _ => "any CSV with order id, date, SKU, quantity and price columns (shipping, tax and ship-to state if you have them).",
