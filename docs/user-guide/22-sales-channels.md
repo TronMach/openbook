@@ -28,13 +28,13 @@ Each channel has **settings** for where things go. Leave them on the defaults un
 
 ### Importing a payout report
 
-On the channel's page, **Import a payout report**. The page says where to download the report for each channel:
+On the channel's page, **Import a payout report**. The page says where to download the report for each channel, and [Where to find your export](36-where-to-find-your-export.md) has the same steps with links to each site's own help:
 
 - **Amazon**: Seller Central › Reports › Payments › All statements › the settlement's flat file (V2).
 - **eBay**: Seller Hub › Payments › Reports › Transaction report (CSV).
-- **Etsy**: Shop Manager › Finances › Payment account › the monthly CSV.
-- **PayPal**: Activity › Statements › Activity download, CSV, completed payments. Withdrawals to your bank are left out.
-- **Shopify**: Finances › Payouts › Export transactions (CSV), with the payout ID column.
+- **Etsy**: Shop Manager › Finances › Monthly statements › the month's CSV.
+- **PayPal**: History › download › Custom, CSV, completed payments. Withdrawals to your bank are left out.
+- **Shopify**: Finance › Payouts › a payout › Export payout transactions (CSV), with the payout ID column.
 - **Stripe**: Balance › Payouts › Export, or Reports › Payout reconciliation (CSV).
 - **Other (CSV)**: any file with a date, a type (sale, refund, fee, shipping, tax…) and an amount (or gross and fee) column; a payout ID column groups rows into payouts.
 
@@ -63,7 +63,7 @@ When the money reaches your bank, match the bank line to the posted payout in th
 
 Payouts carry the money; they don't say which products were sold. If you track inventory, bring in **orders** too, so stock and cost of goods sold stay right. Revenue still comes from the payouts.
 
-- **Import orders**: an orders report from the channel (Amazon All Orders, eBay, Etsy, Shopify exports, or a general CSV). Cancelled orders are left out; orders already seen are skipped.
+- **Import orders**: an orders report from the channel (Amazon All Orders, eBay, Etsy, Shopify exports, or a general CSV; [where to find each](36-where-to-find-your-export.md)). Cancelled orders are left out; orders already seen are skipped.
 - **Shopify** live connections fetch orders with the payouts.
 
 Each import makes an order batch. Before it can be posted, every **SKU** must be mapped to one of your items, or marked as not stocked: **Map SKUs to items** on the channel's page lists them. A SKU that equals an item's barcode or name is matched by itself. Choose an item (or **Not stocked**) on each row you want to change and click **Save the mapping** once. For many SKUs, **Download SKUs (CSV)**, fill in the **Item** column with each product's name or barcode (or `Not stocked`) and upload it under **Map SKUs in a spreadsheet**: rows left blank stay as they are, and a name that isn't one of your items stops the whole file, so nothing changes.
