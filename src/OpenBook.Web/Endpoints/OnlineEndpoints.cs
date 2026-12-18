@@ -20,6 +20,13 @@ public static class OnlineEndpoints
     /// <summary>The most a provider's webhook call may send: their events are a few kilobytes, and the body is read before its signature is checked.</summary>
     public const long MaxWebhookBytes = 1024 * 1024;
 
+    /// <summary>What a paused company (started from a backup) tells a payment provider about when to call again.</summary>
+    public const int PausedRetryAfterSeconds = 600;
+
+    private static readonly Action<ILogger, string, Exception?> HookPaused =
+        LoggerMessage.Define<string>(LogLevel.Warning, new EventId(2, "WebhookPaused"),
+            "A {Provider} webhook was answered 503: this company was started from a backup and its connections are paused.");
+
     private static readonly Action<ILogger, string, string, string, Exception?> HookRefused =
         LoggerMessage.Define<string, string, string>(LogLevel.Warning, new EventId(1, "PaymentWebhookRefused"), "A {Provider} webhook was refused ({Code}): {Reason}");
 
@@ -353,6 +360,16 @@ public static class OnlineEndpoints
     private static async Task<IResult> Hook(string provider, HttpRequest request, OnlinePaymentActor actor, ILoggerFactory logs,
         Func<string, Task<WebhookOutcome>> handle, CancellationToken ct)
     {
+        // A company started from a backup has the original's signing secrets: until an admin turns its connections on, it
+        // answers "come back later", so the provider keeps the event for whichever company it's for (the original, once open).
+        if (request.HttpContext.RequestServices.GetRequiredService<Hosting.OutgoingWork>().Paused)
+        {
+            HookPaused(logs.CreateLogger("OpenBook.OnlinePayments"), provider, null);
+            request.HttpContext.Response.Headers.RetryAfter = PausedRetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            // With a body, or the status code pages would draw "not found" in its place.
+            return Results.Json(new { code = "webhook.paused" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
         using var reader = new StreamReader(request.Body);
         var payload = await reader.ReadToEndAsync(ct);
         actor.Use();
