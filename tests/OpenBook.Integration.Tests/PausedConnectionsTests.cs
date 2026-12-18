@@ -24,9 +24,9 @@ using OpenBook.Web.Security;
 namespace OpenBook.Integration.Tests;
 
 /// <summary>
-/// A company started from a backup (audit R1-02, 2026-12-18): it's a copy of another company's books, with its saved
-/// cards, payment keys and connections, so until an admin turns its connections on it charges no cards and sends no emails;
-/// then what's due goes at once.
+/// A company started from a backup (audit R1-01, R1-02, 2026-12-18): it's a copy of another company's books, with its saved
+/// cards, payment keys and webhook secrets, so until an admin turns its connections on it charges no cards, sends no
+/// emails and turns payment providers' calls away with 503 (they come again, for the original); then what's due goes at once.
 /// </summary>
 public sealed partial class PausedConnectionsTests : IAsyncLifetime
 {
@@ -186,6 +186,58 @@ public sealed partial class PausedConnectionsTests : IAsyncLifetime
         var after = await owner.GetStringAsync("/sales?connections=on");
         Assert.DoesNotContain(Banner, after, StringComparison.Ordinal);
         Assert.Contains("Connections are on.", after, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_paused_copy_turns_the_originals_payment_events_away_so_the_provider_brings_them_again()
+    {
+        // The original: the same keys and signing secret (the copy is its backup), and a link made after the backup.
+        var original = new LedgerDatabase();
+        await original.InitializeAsync();
+        try
+        {
+            var undeposited = await original.CreateAccount("Undeposited Funds", AccountType.OtherCurrentAsset, "1200");
+            var income = await original.CreateAccount("Service Revenue", AccountType.Income, "4000");
+            var item = await original.InScope(sp => sp.GetRequiredService<ItemService>().CreateAsync(new ItemDetails("Consulting", ItemType.Service, income.Id, 100m)));
+            var acme = await original.InScope(sp => sp.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails("Acme Corp", Email: "ap@acme.test")));
+            await original.InScope(sp => sp.GetRequiredService<OnlinePaymentService>().SaveSettingsAsync(new OnlinePaymentSettingsCommand(
+                true, undeposited.Id, PublicUrl, FakeStripe.SecretKey, WebhookSecret)));
+            var invoice = await original.InScope(sp => sp.GetRequiredService<InvoiceService>().CreateAsync(
+                new CreateInvoiceCommand(acme.Id, new DateOnly(2026, 1, 10), [new SalesLineDraft(item.Id, null, 3m, 100m)])));
+            var link = await original.InScope(sp => sp.GetRequiredService<OnlinePaymentService>().LinkForInvoiceAsync(invoice.Id));
+            original.Stripe.Pay(link.SessionId);
+            var paid = original.Stripe.Event("checkout.session.completed", link.SessionId);
+
+            // Stripe calls while the copy is the company open: it answers "later", without handling the event.
+            using var client = _app.CreateClient();
+            using var copy = await client.SendAsync(Signed(paid, DateTimeOffset.UtcNow));
+            Assert.True(copy.StatusCode == HttpStatusCode.ServiceUnavailable, $"{copy.StatusCode}: {await copy.Content.ReadAsStringAsync()}");
+            Assert.Equal(TimeSpan.FromSeconds(OpenBook.Web.Endpoints.OnlineEndpoints.PausedRetryAfterSeconds), copy.Headers.RetryAfter?.Delta);
+            foreach (var hook in new[] { "/hooks/square", "/hooks/paypal" })
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PostAsync(hook, new StringContent("{}"))).StatusCode);
+
+            // Stripe tries again once the original is open: recorded there.
+            Assert.Equal(WebhookOutcome.Handled, await original.InScope(sp => sp.GetRequiredService<OnlinePaymentService>().HandleWebhookAsync(
+                paid, StripeSignature.Sign(paid, WebhookSecret, original.Clock.UtcNow))));
+            Assert.False((await original.InScope(sp => sp.GetRequiredService<InvoiceService>().GetAsync(invoice.Id)))!.IsOpen);
+
+            // With its connections on, the company answers as any company does: an event that isn't its own is passed over.
+            _outgoing.Resume();
+            using var on = await client.SendAsync(Signed(paid, DateTimeOffset.UtcNow));
+            Assert.Equal(HttpStatusCode.OK, on.StatusCode);
+            Assert.Contains("Ignored", await on.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            await original.DisposeAsync();
+        }
+
+        static HttpRequestMessage Signed(string payload, DateTimeOffset at)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/hooks/stripe") { Content = new StringContent(payload) };
+            request.Headers.TryAddWithoutValidation("Stripe-Signature", StripeSignature.Sign(payload, WebhookSecret, at));
+            return request;
+        }
     }
 }
 
