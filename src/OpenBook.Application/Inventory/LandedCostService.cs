@@ -134,8 +134,10 @@ public sealed class LandedCostService(
 
             // Stock from the layer that went into assemblies carries its share into them; the rest is on hand or gone.
             var reversed = history.Where(m => m.ReversalOf is not null).Select(m => m.ReversalOf!.Value).ToHashSet();
-            var built = history
+            var intoAssemblies = history
                 .Where(m => m.LayerId == receipt.Id && m.Quantity < 0m && m.SourceType == InventorySources.AssemblyBuild && m.ReversalOf is null && !reversed.Contains(m.Id))
+                .ToList();
+            var built = intoAssemblies
                 .GroupBy(m => m.SourceId)
                 .Select(g => (BuildId: g.Key, Quantity: -g.Sum(m => m.Quantity)))
                 .ToList();
@@ -147,8 +149,14 @@ public sealed class LandedCostService(
                 await CarryIntoBuildAsync(buildId, part, billOf[receipt.Id], command.Date, lines, postings, movements, ct);
             }
 
+            // The rest goes on the stock on hand on the cost's date (not built into assemblies since: they have their share),
+            // so a back-dated cost doesn't reach cost of goods sold before the sales it's for. What was sold since carries
+            // it out with the rest of the layer; only a layer that's all gone now sends it to cost of goods sold.
+            var onHandThen = history.Where(m => m.LayerId == receipt.Id && m.Date <= command.Date).Sum(m => m.Quantity)
+                + intoAssemblies.Where(m => m.Date > command.Date).Sum(m => m.Quantity);
+            var carried = layer.RemainingQuantity > 0m ? Math.Max(0m, onHandThen) : 0m;
             // Each part rounds on its own; whatever comes last can't take more than is left of the share.
-            var toStock = Math.Min(Portion(share, Math.Max(0m, layer.RemainingQuantity), receipt.Quantity), share - intoBuilds);
+            var toStock = Math.Min(Portion(share, carried, receipt.Quantity), share - intoBuilds);
             lines.Add((billOf[receipt.Id], receipt.Id, item.Id, share - intoBuilds, toStock));
             if (toStock != 0m)
             {

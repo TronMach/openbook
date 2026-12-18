@@ -265,8 +265,9 @@ public static class Fifo
 
     /// <summary>
     /// Takes <paramref name="quantity"/> from the oldest stock received on or before <paramref name="date"/> that the
-    /// filter allows (a warehouse, a bin, a lot). Cost comes from each slice's layer in proportion; the last of a layer
-    /// takes exactly what's left of it, so layer costs are always used up in full.
+    /// filter allows (a warehouse, a bin, a lot). Cost comes from each slice's layer in proportion, leaving out cost added
+    /// to the layer after the date; the last of a layer takes exactly what's left of it, so layer costs are always used
+    /// up in full.
     /// </summary>
     public static IReadOnlyList<FifoTake> Take(IReadOnlyList<InventoryMovement> movements, decimal quantity, DateOnly date, string itemName, StockFilter filter)
     {
@@ -289,6 +290,9 @@ public static class Fifo
                 $"There {(available == 1m ? "is" : "are")} only {available:0.####} of {itemName} in stock{where} on {date:yyyy-MM-dd}{note}; this needs {quantity:0.####}. {NotEnoughStockNext}");
         }
 
+        // Cost added to a layer after the date (a landed cost, a revaluation) wasn't part of it yet: a part of the layer is
+        // costed without it, so it stays with the rest. Taking the last of a layer still takes all that's left.
+        var addedLater = movements.Where(m => m.Quantity == 0m && m.Date > date).GroupBy(m => m.LayerId).ToDictionary(g => g.Key, g => g.Sum(m => m.Cost));
         var takes = new List<FifoTake>();
         var left = quantity;
         foreach (var slice in open)
@@ -297,7 +301,10 @@ public static class Fifo
                 break;
             var take = Math.Min(left, slice.Quantity);
             var (layerQuantity, layerCost) = remaining[slice.LayerId];
-            var cost = take == layerQuantity ? layerCost : decimal.Round(layerCost * take / layerQuantity, 2, MidpointRounding.AwayFromZero);
+            var onTheDate = layerCost - addedLater.GetValueOrDefault(slice.LayerId);
+            var cost = take == layerQuantity
+                ? layerCost
+                : Math.Clamp(decimal.Round(onTheDate * take / layerQuantity, 2, MidpointRounding.AwayFromZero), Math.Min(0m, layerCost), Math.Max(0m, layerCost));
             remaining[slice.LayerId] = (layerQuantity - take, layerCost - cost);
             takes.Add(new FifoTake(slice.LayerId, take, cost, slice.Place, slice.Lot));
             left -= take;
