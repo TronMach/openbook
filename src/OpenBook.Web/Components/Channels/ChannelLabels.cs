@@ -20,7 +20,7 @@ public static class ChannelLabels
         ChannelKind.Etsy => "Shop Manager › Finances › Monthly statements › download the month's CSV.",
         ChannelKind.PayPal => "History › download › Custom, CSV, completed payments. Withdrawals to your bank are left out.",
         ChannelKind.Shopify => "Finance › Payouts › a payout › Export payout transactions (CSV), with the payout ID column. Or connect the store below, and payouts come in by themselves.",
-        ChannelKind.Stripe => "Balance › Payouts › Export, or Reports › Payout reconciliation (CSV) with the transfer column. Or connect the account below, and payouts come in by themselves.",
+        ChannelKind.Stripe => "Balance › Payouts › Export, or Reports › Payout reconciliation › Itemized (CSV). Or connect the account below, and payouts come in by themselves.",
         _ => "Any CSV with a date, a type (sale, refund, fee, shipping, tax…) and an amount (or gross and fee) column; a payout id column groups rows into payouts.",
     };
 
