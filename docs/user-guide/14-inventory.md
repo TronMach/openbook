@@ -174,7 +174,7 @@ Freight, duty and customs charges are part of what stock cost you. **Inventory â
 4. **Spread by** the goods' **value**, **quantity**, **weight** or **volume** (the last two use each product's weight or volume per unit, from its page; every product on the bills needs one).
 5. **Post landed cost**.
 
-The part for stock still on hand raises its cost; the part for stock already sold goes to cost of goods sold.
+The part for stock on hand on the landed cost's date raises its cost; the part for stock already sold by then goes to cost of goods sold. A sale dated before a landed cost isn't charged any of it. If stock that was on hand then has since been sold, the cost stays with what's left of that delivery and goes to cost of goods sold as it sells.
 
 ## Barcode labels
 

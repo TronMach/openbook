@@ -378,7 +378,20 @@ public sealed class CustomField
             throw Invalid($"{Name} can't be more than {high.ToString("0.####", CultureInfo.CurrentCulture)}.");
     }
 
-    private static string Digits(string text) => text.Replace(",", "", StringComparison.Ordinal).Replace(" ", "", StringComparison.Ordinal);
+    /// <summary>
+    /// A number as typed, made ready for an invariant parse. Values are stored with a decimal point, and forms show them
+    /// that way, so a number without a comma is read as stored. In a region that writes a decimal comma ("12,50",
+    /// "1.250,50"), a comma is the decimal separator and dots group thousands; elsewhere commas group thousands.
+    /// </summary>
+    private static string Digits(string text)
+    {
+        var format = CultureInfo.CurrentCulture.NumberFormat;
+        text = text.Replace(" ", "", StringComparison.Ordinal).Replace("\u00A0", "", StringComparison.Ordinal).Replace("\u202F", "", StringComparison.Ordinal);
+        if (format.NumberDecimalSeparator == "," && text.Contains(',', StringComparison.Ordinal))
+            return text.Replace(".", "", StringComparison.Ordinal).Replace("'", "", StringComparison.Ordinal).Replace("\u2019", "", StringComparison.Ordinal).Replace(',', '.');
+        text = text.Replace(",", "", StringComparison.Ordinal);
+        return format.NumberGroupSeparator is { Length: > 0 } group && group != "." ? text.Replace(group, "", StringComparison.Ordinal) : text;
+    }
 
     private DomainException Invalid(string message) => new("customfield.value_invalid", message.StartsWith(Name, StringComparison.Ordinal) ? message : $"{Name}: {message}");
 }

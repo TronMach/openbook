@@ -202,6 +202,27 @@ public sealed class NonprofitService(
     }
 
     /// <summary>
+    /// Refuses moving restricted income (a gift) to a later date when the purpose would fall below zero in between: from
+    /// <paramref name="from"/> until the day before <paramref name="until"/> the purpose goes without
+    /// <paramref name="amount"/>, so it must hold at least that on each of those days (checked on the first and on every
+    /// day something posts to the purpose, the only days its balance can drop).
+    /// </summary>
+    public async Task EnsureHeldUntilAsync(Guid incomeAccountId, Guid? classId, decimal amount, DateOnly from, DateOnly until, CancellationToken ct = default)
+    {
+        if (amount <= 0m || until <= from || !(await accounts.GetChartAsync(ct)).Get(incomeAccountId).DonorRestricted)
+            return;
+        var days = (await ledger.LinesAsync(ReportBasis.Accrual, from, until.AddDays(-1), ct))
+            .Where(l => l.ClassId == classId).Select(l => l.Date).Append(from).Distinct().Order();
+        foreach (var day in days)
+        {
+            var held = (await PurposesAsync(day, ct)).FirstOrDefault(p => p.ClassId == classId)?.Balance ?? 0m;
+            if (held < amount)
+                throw new DomainException("gift.released",
+                    $"Only {held:N2} of this purpose is still restricted on {day:yyyy-MM-dd}; the rest has been released. Keep the gift's date, or void that release first.");
+        }
+    }
+
+    /// <summary>
     /// Releases restricted money for a purpose: Dr "Released From Restricted", Cr "Released To Unrestricted", both on
     /// the class. Refused beyond what the purpose holds on the date.
     /// </summary>

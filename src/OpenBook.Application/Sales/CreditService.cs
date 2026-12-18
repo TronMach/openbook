@@ -51,7 +51,9 @@ public sealed record ChangeCreditMemoCommand(
     Guid? SalesRepId = null);
 
 /// <summary>A credit memo made when a return authorization's goods come back (L17 W5).</summary>
-internal sealed record CreditFromReturn(Guid ReturnAuthorizationId, IReadOnlyList<ReturnSourceLine> Lines, bool Completes);
+/// <param name="Charged">The tax the returned goods' invoice charged, which the credit gives back whatever the rates and
+/// exemption are on the day they come back; null for a return with no invoice.</param>
+internal sealed record CreditFromReturn(Guid ReturnAuthorizationId, IReadOnlyList<ReturnSourceLine> Lines, bool Completes, TaxAsCharged? Charged = null);
 
 public enum CreditKind
 {
@@ -142,7 +144,9 @@ public sealed class CreditService(
                 ? $"Credit memo number {n} is already used."
                 : $"Number {n} is already used by an invoice."));
 
-        var (lines, taxCodeId, exemption) = await lineBuilder.BuildAsync(command.Lines ?? [], customer, command.TaxCodeId, command.Date, command.TaxAmount, ct);
+        var (lines, taxCodeId, exemption) = fromReturn?.Charged is { } charged
+            ? await lineBuilder.BuildCorrectionAsync(command.Lines ?? [], customer, command.TaxCodeId, command.Date, charged, command.TaxAmount, false, ct)
+            : await lineBuilder.BuildAsync(command.Lines ?? [], customer, command.TaxCodeId, command.Date, command.TaxAmount, ct);
         var receivables = await salesAccounts.GetOrCreateReceivablesAsync(ct);
         var warehouseId = await warehouses.CheckAsync(command.WarehouseId, ct);
         var salesRepId = await salesReps.ForNewAsync(command.SalesRepId, customer.Id, ct);

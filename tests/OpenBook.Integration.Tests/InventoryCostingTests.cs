@@ -211,7 +211,7 @@ public sealed class InventoryCostingTests : IAsyncLifetime
         Assert.Contains(gadget.Id, candidateItems);
         var duty = await Run(sp => sp.GetRequiredService<LandedCostService>().CreateAsync(
             new CreateLandedCostCommand(Feb1, 8m, [bill.Id], LandedCostMethod.ByValue, _freight.Id, ItemIds: [gadget.Id])));
-        Assert.Equal((8m, 8m * 4m / 5m), Share(duty, gadget)); // 4 of the 5 gadgets still on hand
+        Assert.Equal((8m, 8m), Share(duty, gadget)); // all 5 gadgets were on hand on Feb 1 (the one sold Feb 2 goes later); the 4 left carry it
         Assert.DoesNotContain(duty.Lines, l => l.ItemId == widget.Id);
         Assert.Equal("landed_cost.no_chosen_items", await Refused(() => Run(sp => sp.GetRequiredService<LandedCostService>().CreateAsync(
             new CreateLandedCostCommand(Feb1, 5m, [bill.Id], ItemIds: [Guid.NewGuid()])))));

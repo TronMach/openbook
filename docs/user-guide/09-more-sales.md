@@ -109,7 +109,7 @@ Returned goods come back into stock at what they cost when sold. When they won't
 
 A *return authorization* (RA) is your agreement that a customer may send goods back: which goods, how many, why, and what they'll be credited. It posts nothing; the credit memo is made when the goods arrive. Returns are numbered RA-1001, RA-1002 and so on.
 
-- **From an invoice**: on the invoice choose **Return goods**. Each product line shows how many were sold and how many can still come back (less what the invoice's other returns cover); enter how many are **Coming back**. They're credited at the invoice's prices, units and tax code.
+- **From an invoice**: on the invoice choose **Return goods**. Each product line shows how many were sold and how many can still come back (less what the invoice's other returns cover); enter how many are **Coming back**. They're credited at the invoice's prices, units and tax code, and the tax given back is what the invoice charged, even if the rate or the customer's exemption has changed since.
 - **On its own**: **Sales → Returns → New return**, choose the customer and up to five items per save; leave **Price** blank to credit the customer's own price.
 - Fill in the **Reason** (required), **Their reference** (their return or PO number), a **Restocking fee (%)** you keep back from the credit, and a **Message to the customer**. With more than one warehouse, **Back into warehouse** says where the goods go.
 - **Print** the return for the customer to put in the box: it asks them to write the return number on the outside.
