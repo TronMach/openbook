@@ -611,4 +611,9 @@ internal static class Seeds
         """;
 
     public const string TrustedNetworks = "192.168.1.0/24\n10.0.0.5, 172.16.0.0/12; fd00::/8\n2001:db8::1/64 100.64.0.0/10";
+
+    /// <summary>A note and a large file's manifest from <c>share-probe</c>, read from a folder another computer writes.</summary>
+    public const string ShareProbeNote = """{"name":"B","seq":12,"writtenUtc":"2026-12-17T23:59:01.25+00:00","deleted":[{"seq":7,"utc":"2026-12-17T23:59:01.3+00:00"}]}""";
+
+    public const string ShareProbeManifest = """{"name":"B","seq":3,"size":1048576,"sha256":"00ff","renamedUtc":"2026-12-17T23:59:01Z"}""";
 }

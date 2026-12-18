@@ -247,6 +247,12 @@ public sealed class FuzzTests
         },
         new("gift-history", b => OpenBook.Application.Nonprofit.GiftHistoryService.Read(Text(b),
             new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase) { ["Pat Lee"] = Guid.NewGuid() }, DateTimeOffset.UnixEpoch), Seeds.GiftHistory),
+        new("share-probe", b =>
+        {
+            // Files the other computer's probe wrote: read or turned down, never thrown (OpenBook.Web share-probe).
+            OpenBook.Web.Cli.ShareProbe.Parse<OpenBook.Web.Cli.ShareProbe.Note>(b, out _, out _);
+            OpenBook.Web.Cli.ShareProbe.Parse<OpenBook.Web.Cli.ShareProbe.BigManifest>(b, out _, out _);
+        }, Seeds.ShareProbeNote, Seeds.ShareProbeManifest),
         new("audit-requests", b => OpenBook.Application.Reporting.AuditRequestService.Read(2025, Text(b), ["Trial balance"], DateTimeOffset.UnixEpoch), Seeds.AuditRequests),
     ];
 

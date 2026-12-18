@@ -155,11 +155,13 @@ docker compose stop openbook >/dev/null
 mkdir -p copied && tar -C copied -xf backups/keys.tar && chown -R "$(id -u):$(id -g)" copied && chmod 600 copied/keys/*.xml
 docker compose cp copied/keys/. openbook:/data/keys
 docker compose start openbook >/dev/null
+# grep -c reads to the end: grep -q stops at the match, and under pipefail the logs command, cut off, fails the check.
+refused() { docker compose logs openbook 2>&1 | grep -c "OpenBook can't read the key" >/dev/null; }
 for i in $(seq 1 30); do
-    docker compose logs openbook | grep -q "OpenBook can't read the key" && break
+    refused && break
     sleep 2
 done
-docker compose logs openbook | grep -q "OpenBook can't read the key" || { docker compose logs --tail 40 openbook; die "OpenBook didn't refuse a key it can't read."; }
+refused || { docker compose logs --tail 40 openbook; die "OpenBook didn't refuse a key it can't read."; }
 echo "OpenBook refused to start and said why."
 docker compose run --rm --no-deps --user root --cap-add CHOWN --entrypoint chown openbook -R app:app /data/keys
 docker compose restart openbook >/dev/null

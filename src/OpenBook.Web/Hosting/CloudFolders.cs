@@ -99,6 +99,10 @@ public sealed class CloudFolders(Installation install, IConfiguration configurat
         return found;
     }
 
+    /// <summary>Whether a drive is Google Drive for desktop's own drive letter, as the search above decides (<c>share-probe --drives</c> shows it).</summary>
+    internal static bool IsGoogleDriveDrive(DriveType type, bool ready, string format) =>
+        type == DriveType.Fixed && ready && format.Contains("Google", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Google Drive for desktop shows Drive as its own drive letter (usually G:) holding <c>My Drive</c>; in mirroring mode, and
     /// the older Backup and Sync, it's a folder in the user's folder.
@@ -110,7 +114,7 @@ public sealed class CloudFolders(Installation install, IConfiguration configurat
             string? myDrive = null;
             try
             {
-                if (drive.DriveType == DriveType.Fixed && drive.IsReady && drive.DriveFormat.Contains("Google", StringComparison.OrdinalIgnoreCase))
+                if (drive.IsReady && IsGoogleDriveDrive(drive.DriveType, true, drive.DriveFormat))
                     myDrive = System.IO.Path.Combine(drive.RootDirectory.FullName, "My Drive");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
