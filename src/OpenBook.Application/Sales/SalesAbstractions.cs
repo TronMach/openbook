@@ -267,6 +267,12 @@ public interface ISalesStore
     /// <summary>Untracked, with lines, newest first.</summary>
     Task<IReadOnlyList<SalesOrder>> ListSalesOrdersAsync(Guid? customerId, CancellationToken ct);
 
+    /// <summary>Sales orders dated in the range, whatever their status, untracked, with lines, newest first.</summary>
+    Task<IReadOnlyList<SalesOrder>> ListSalesOrdersDatedAsync(DateOnly fromDate, DateOnly toDate, CancellationToken ct);
+
+    /// <summary>The invoices made from these sales orders, whenever dated and whatever their status, untracked, with lines.</summary>
+    Task<IReadOnlyList<Invoice>> ListInvoicesOfSalesOrdersAsync(IReadOnlyCollection<Guid> salesOrderIds, CancellationToken ct);
+
     Task<IReadOnlyList<SalesOrder>> ListOpenSalesOrdersAsync(CancellationToken ct);
 
     Task<int> CountFailedScheduledEmailsAsync(CancellationToken ct);
