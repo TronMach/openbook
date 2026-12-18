@@ -63,6 +63,13 @@ public sealed class ChannelTests : IAsyncLifetime
         "2026-03-03,refund,#1000,paid,2026-03-04,778,-20.00,0.00,-20.00\n" +
         "2026-03-05,charge,#1002,paid,2026-03-07,779,50.00,1.75,48.25\n";
 
+    // Stripe's itemized payout reconciliation report (Reports › Payout reconciliation › Itemized), its default columns.
+    private const string StripeItemized =
+        "automatic_payout_id,automatic_payout_effective_at,balance_transaction_id,created,available_on,currency,gross,fee,net,reporting_category,description\n" +
+        "po_1,2026-03-06 00:00:00,txn_1,2026-03-02 14:05:00,2026-03-04 00:00:00,usd,100.00,3.20,96.80,charge,Invoice 1001\n" +
+        "po_1,2026-03-06 00:00:00,txn_2,2026-03-03 09:00:00,2026-03-05 00:00:00,usd,-20.00,0.00,-20.00,refund,Refund 1000\n" +
+        "po_2,2026-03-09 00:00:00,txn_3,2026-03-05 10:00:00,2026-03-07 00:00:00,usd,50.00,1.75,48.25,charge,Invoice 1002\n";
+
     public async Task InitializeAsync()
     {
         await _db.InitializeAsync();
@@ -180,6 +187,19 @@ public sealed class ChannelTests : IAsyncLifetime
         Assert.Equal((76.80m, new DateOnly(2026, 3, 4)), (shopify[0].Net, shopify[0].Date));
 
         Assert.Equal("channel.wrong_report", Assert.Throws<DomainException>(() => ChannelReports.Read(ChannelKind.Amazon, Shopify)).Code);
+    }
+
+    [Fact]
+    public void Stripe_itemized_payout_reconciliation_splits_by_payout_on_the_payout_date()
+    {
+        var payouts = ChannelReports.Read(ChannelKind.Stripe, StripeItemized).Payouts;
+        Assert.Equal(["po_1", "po_2"], payouts.Select(p => p.ExternalId));
+        var first = payouts[0];
+        Assert.Equal((76.80m, new DateOnly(2026, 3, 6)), (first.Net, first.Date));
+        Assert.Equal(100m, Total(first, ChannelLineType.Sale));
+        Assert.Equal(-20m, Total(first, ChannelLineType.Refund));
+        Assert.Equal(-3.20m, Total(first, ChannelLineType.Fee));
+        Assert.Equal((48.25m, new DateOnly(2026, 3, 9)), (payouts[1].Net, payouts[1].Date));
     }
 
     [Fact]
