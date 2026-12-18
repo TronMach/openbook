@@ -248,6 +248,7 @@ public sealed class CaptureService(ICaptureStore store, AuthService auth, IServi
         bool May(params CaptureKind[] kinds) => mayEnter is null || kinds.Any(mayEnter);
         await using var scope = scopes.CreateAsyncScope();
         var sp = scope.ServiceProvider;
+        await sp.GetRequiredService<CustomerAccess>().ApplyAsync(ct); // a scope of its own: the lists name only the customers this person reaches
         var today = CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone);
         var workers = await sp.GetRequiredService<WorkerService>().ListAsync(ct: ct);
         var me = await sp.GetRequiredService<WorkerService>().ForCurrentUserAsync(ct);
@@ -389,13 +390,19 @@ public sealed class CaptureService(ICaptureStore store, AuthService auth, IServi
             throw new DomainException("capture.no_access", $"Your access doesn't cover this ({AreaOf(kind)}). Ask an admin, or dismiss it.");
     }
 
+    private const string OutOfReachCode = "capture.customer_out_of_reach";
+
+    // A draft is entered in a scope of its own, which the request's customer filter doesn't reach: limit it here, so
+    // someone limited to their own customers enters only for those (a retry by someone else uses that person's reach).
     private static async Task EnterAsync(IServiceProvider sp, CaptureDraft draft, CancellationToken ct)
     {
+        await sp.GetRequiredService<CustomerAccess>().ApplyAsync(ct);
         switch (draft.Kind)
         {
             case CaptureKind.Time:
             {
                 var t = Read<TimePayload>(draft);
+                await EnsureInReachAsync(sp, t.CustomerId, ct);
                 var entry = await sp.GetRequiredService<TimeService>().CreateAsync(new TimeEntryDetails(
                     t.WorkerId, t.Date, t.Hours, t.CustomerId, t.ItemId, t.Billable, t.Rate, t.Notes), ct);
                 draft.Entered(TimeService.EntityType, entry.Id);
@@ -405,6 +412,7 @@ public sealed class CaptureService(ICaptureStore store, AuthService auth, IServi
             case CaptureKind.Mileage:
             {
                 var m = Read<MileagePayload>(draft);
+                await EnsureInReachAsync(sp, m.CustomerId, ct);
                 var trip = await sp.GetRequiredService<MileageService>().CreateAsync(new MileageDetails(
                     m.Date, m.Miles, m.Purpose ?? "", m.WorkerId, m.Vehicle, m.FromPlace, m.ToPlace, m.CustomerId, m.Billable, m.BillRate ?? 0m), ct);
                 draft.Entered(MileageService.EntityType, trip.Id);
@@ -438,6 +446,7 @@ public sealed class CaptureService(ICaptureStore store, AuthService auth, IServi
             case CaptureKind.Invoice:
             {
                 var s = Read<SalePayload>(draft);
+                await EnsureInReachAsync(sp, s.CustomerId, ct);
                 var invoice = await sp.GetRequiredService<InvoiceService>().CreateAsync(
                     new CreateInvoiceCommand(s.CustomerId, s.Date, s.Drafts(), Memo: s.Memo), ct);
                 draft.Entered("invoice", invoice.Id);
@@ -447,6 +456,7 @@ public sealed class CaptureService(ICaptureStore store, AuthService auth, IServi
             case CaptureKind.Estimate:
             {
                 var s = Read<SalePayload>(draft);
+                await EnsureInReachAsync(sp, s.CustomerId, ct);
                 var estimate = await sp.GetRequiredService<EstimateService>().CreateAsync(
                     new SaveEstimateCommand(s.CustomerId, s.Date, s.Drafts(), Memo: s.Memo), ct);
                 draft.Entered("estimate", estimate.Id);
@@ -485,6 +495,13 @@ public sealed class CaptureService(ICaptureStore store, AuthService auth, IServi
         if (draft.Status == CaptureStatus.Entered && (draft.Error is null || draft.Kind == CaptureKind.Check)
             && System.Text.Json.Nodes.JsonNode.Parse(draft.Payload) is System.Text.Json.Nodes.JsonObject json && (json.Remove("photo") | json.Remove("back")))
             draft.Compact(json.ToJsonString());
+    }
+
+    // A plain refusal, not "not found": both a sync and a retry then keep the draft as needing attention.
+    private static async Task EnsureInReachAsync(IServiceProvider sp, Guid? customerId, CancellationToken ct)
+    {
+        if (customerId is { } id && !await sp.GetRequiredService<ICustomerFilter>().InReachAsync("customer", id, ct))
+            throw new DomainException(OutOfReachCode, "This customer isn't one of yours now. Ask the office to enter it, or dismiss it.");
     }
 
     private static T Read<T>(CaptureDraft draft)
