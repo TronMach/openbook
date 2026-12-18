@@ -25,8 +25,21 @@ public sealed class ActivityReports(
     PayablesService payables,
     Channels.ChannelOrderService channelOrders,
     IInventoryStore inventory,
-    ICustomerFilter customerFilter)
+    ICustomerFilter customerFilter,
+    IReportingStore reporting)
 {
+    /// <summary>The sources whose documents name the customer on sales by customer.</summary>
+    private static readonly HashSet<string> CustomerSources =
+        [Invoice.Source, SalesReceipt.Source, CreditMemo.Source, CustomerPayment.Source, CustomerRefund.Source, Retainer.ApplicationSource];
+
+    /// <summary>The sources whose documents name the vendor on expenses by vendor.</summary>
+    private static readonly HashSet<string> VendorSources =
+        [Bill.Source, VendorCredit.Source, BillPayment.Source, VendorRefund.Source, BankTransaction.SpendSource, Domain.Settlements.Settlement.Source];
+
+    /// <summary>The documents of these lines from the given sources, to look up their customer or vendor.</summary>
+    internal static IEnumerable<(string Source, Guid Id)> DocumentsOf(IEnumerable<LedgerLine> lines, IReadOnlySet<string>? sources = null) =>
+        lines.Where(l => l.SourceId is not null && (sources is null || sources.Contains(l.Source))).Select(l => (l.Source, l.SourceId!.Value)).Distinct();
+
     /// <summary>
     /// Income from the ledger (so it ties to the profit and loss, on either basis) credited to each customer
     /// through their invoices, receipts, credit memos, payments and refunds. Income posted any other way, such as
@@ -41,20 +54,9 @@ public sealed class ActivityReports(
             .Where(l => chart.Find(l.AccountId)?.Type.ClassOf() == AccountClass.Income)
             .ToList();
 
-        var owners = new Dictionary<(string, Guid), Guid?>();
-        foreach (var i in await sales.ListInvoicesAsync(null, ct))
-            owners[(Invoice.Source, i.Id)] = i.CustomerId;
-        foreach (var r in await sales.ListReceiptsAsync(ct))
-            owners[(SalesReceipt.Source, r.Id)] = r.CustomerId;
-        foreach (var c in await sales.ListCreditMemosAsync(null, ct))
-            owners[(CreditMemo.Source, c.Id)] = c.CustomerId;
-        foreach (var p in await sales.ListPaymentsAsync(null, ct))
-            owners[(CustomerPayment.Source, p.Id)] = p.CustomerId;
-        foreach (var r in await sales.ListRefundsAsync(null, ct))
-            owners[(CustomerRefund.Source, r.Id)] = r.CustomerId;
-        foreach (var r in await sales.ListRetainersAsync(null, ct))
-            owners[(Retainer.ApplicationSource, r.Id)] = r.CustomerId;
-
+        // Only the period's documents, and only who they're for (S1-1): not every document ever, with its lines.
+        var owners = (await reporting.PartiesOfAsync(DocumentsOf(lines, CustomerSources), ct))
+            .ToDictionary(kv => kv.Key, kv => kv.Value.CustomerId);
         var customers = (await sales.ListCustomersAsync(ct)).ToDictionary(c => c.Id);
         var byCustomer = new Dictionary<Guid, decimal>();
         decimal noCustomer = 0m, other = 0m;
@@ -348,21 +350,10 @@ public sealed class ActivityReports(
             .Where(l => chart.Find(l.AccountId)?.Type.ClassOf() == AccountClass.Expense)
             .ToList();
 
-        var owners = new Dictionary<(string, Guid), Guid?>();
-        foreach (var b in await purchases.ListBillsAsync(null, ct))
-            owners[(Bill.Source, b.Id)] = b.VendorId;
-        foreach (var c in await purchases.ListVendorCreditsAsync(null, ct))
-            owners[(VendorCredit.Source, c.Id)] = c.VendorId;
-        foreach (var p in await purchases.ListPaymentsAsync(null, ct))
-            owners[(BillPayment.Source, p.Id)] = p.VendorId;
-        foreach (var r in await purchases.ListVendorRefundsAsync(null, ct))
-            owners[(VendorRefund.Source, r.Id)] = r.VendorId;
-        foreach (var e in await purchases.ListExpensesAsync(null, ct))
-            owners[(BankTransaction.SpendSource, e.Id)] = e.VendorId;
+        // Only the period's documents, and only who they're for (S1-1): not every document ever, with its lines.
         var carriers = (await settlements.ListCarriersAsync(ct)).ToDictionary(c => c.Id, c => c.VendorId);
-        foreach (var s in await settlements.ListSettlementsAsync(null, ct))
-            owners[(Domain.Settlements.Settlement.Source, s.Id)] = carriers.GetValueOrDefault(s.CarrierId);
-
+        var owners = (await reporting.PartiesOfAsync(DocumentsOf(lines, VendorSources), ct))
+            .ToDictionary(kv => kv.Key, kv => kv.Value.CarrierId is { } carrier ? carriers.GetValueOrDefault(carrier) : kv.Value.VendorId);
         var vendors = (await purchases.ListVendorsAsync(ct)).ToDictionary(v => v.Id);
         var byVendor = new Dictionary<Guid, decimal>();
         var noVendor = 0m;
