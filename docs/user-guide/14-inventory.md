@@ -61,7 +61,7 @@ When a sale (or an assembly build) needs more than you have:
 
 - The sale goes through, and **on hand** goes below zero, for example −3.
 - The missing units are costed at the item's **purchase cost** (or, without one, what its latest stock cost, else its average), so the sale still shows its cost of goods sold.
-- The next stock that comes in (a bill, a return on a credit memo, a quantity adjustment or a build) fills the shortfall first. If the real cost differs from the estimate, the difference goes to cost of goods sold on that document's date, and the line says "Sold before it was in stock". On cash basis these corrections count as posted, like the cost lines of sales.
+- The next stock that comes in (a bill, a return on a credit memo, a quantity adjustment or a build) fills the shortfall first. If the real cost differs from the estimate, the difference goes to cost of goods sold, and the line says "Sold before it was in stock". It goes on that document's date, or on the sale's date when the document is dated before the sale: then it's a separate journal entry, "Cost correction for stock sold before it was in stock", that follows the document if you change or void it. On cash basis these corrections count as posted, like the cost lines of sales.
 
 If the stock is already in the books with a later date (a sale entered late, dated before the bill), the sale uses it, at what it cost: there's no estimate to correct. On hand can show below zero on a past date until that bill's date.
 

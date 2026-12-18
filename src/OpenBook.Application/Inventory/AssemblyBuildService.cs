@@ -178,7 +178,7 @@ public sealed class AssemblyBuildService(
         var entry = await engine.StageAsync(new PostJournalEntryCommand(command.Date, plan.Plan.Postings, memo, AssemblyBuild.Source, buildId), ct);
         var build = AssemblyBuild.Create(buildId, command.Date, assembly.Id, command.Quantity, plan.Lines, entry.Id, clock.UtcNow, command.Reference, command.Memo,
             warehouseId, LotText.Format(outputLots, assembly.Tracking));
-        inventory.Apply(plan.Plan, EntityType, buildId);
+        await inventory.ApplyAsync(plan.Plan, EntityType, buildId, ct);
         store.Add(build);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Created, EntityType, buildId, null, Snapshot(build)));
         return build;
@@ -193,7 +193,7 @@ public sealed class AssemblyBuildService(
         var plan = await inventory.PlanReversalAsync(EntityType, id, build.Date, "this build", ct);
         var before = Snapshot(build);
         await engine.StageVoidAsync(build.JournalEntryId, reason, fromDocument: true, ct);
-        inventory.Apply(plan, EntityType, id);
+        await inventory.ApplyAsync(plan, EntityType, id, ct);
         build.Void();
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Voided, EntityType, id, before, Snapshot(build)));
         await store.SaveChangesAsync(ct);
