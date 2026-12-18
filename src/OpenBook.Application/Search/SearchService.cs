@@ -69,7 +69,8 @@ public sealed class SearchService(
     IBankingStore banking,
     ILedgerStore ledger,
     CustomFields.CustomFieldService customFields, Nonprofit.INonprofitStore nonprofit,
-    Channels.IChannelOrderStore channelOrders, Channels.IChannelStore channels, Settlements.ISettlementStore settlements)
+    Channels.IChannelOrderStore channelOrders, Channels.IChannelStore channels, Settlements.ISettlementStore settlements,
+    CustomerAccess access)
 {
     public const int MaxPerKind = 20;
 
@@ -110,10 +111,13 @@ public sealed class SearchService(
             .Where(v => Text(v.DisplayName, v.CompanyName, v.Email, v.Phone, v.AccountNumber) || Field(v.Id))
             .OrderBy(v => v.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .Select(v => new SearchHit(SearchKind.Vendor, v.Id, v.DisplayName, v.Email ?? v.CompanyName)));
+        // Where the person's permission set hides items' own prices (L22 S4), an item is neither shown with its price nor
+        // found by it, or typing amounts would tell the price.
+        var hideListPrice = await access.HideListPriceAsync(ct);
         AddAll((await sales.ListItemsAsync(ct))
-            .Where(i => Text(i.Name, i.Description) || Money(i.Rate) || Field(i.Id))
+            .Where(i => Text(i.Name, i.Description) || (!hideListPrice && Money(i.Rate)) || Field(i.Id))
             .OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(i => new SearchHit(SearchKind.Item, i.Id, i.Name, i.Description, Amount: i.Rate)));
+            .Select(i => new SearchHit(SearchKind.Item, i.Id, i.Name, i.Description, Amount: hideListPrice ? null : i.Rate)));
         AddAll(chart.Ordered()
             .Where(x => Text(chart.FullName(x.Account.Id), x.Account.Number, x.Account.Description))
             .Select(x => new SearchHit(SearchKind.Account, x.Account.Id, chart.FullName(x.Account.Id), x.Account.Number)));
