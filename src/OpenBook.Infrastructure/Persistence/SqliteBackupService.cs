@@ -112,10 +112,18 @@ internal sealed class SqliteBackupService(
             }
             catch (SqliteException ex) when (ex.SqliteErrorCode is SqliteCorrupt or SqliteNotADatabase && LiveFile(storage.ConnectionString) is { } live)
             {
-                // The company file itself is damaged (the reason for restoring, often), so it can't be copied the usual way:
-                // it's kept byte for byte instead, and the backup goes into a new file in its place.
                 SqliteConnection.ClearAllPools();
                 File.Delete(safetyCopy);
+                // Without the key an encrypted company file can't be told from a damaged one by SQLite: it's replaced only
+                // when it plainly isn't encrypted.
+                if (ex.SqliteErrorCode == SqliteNotADatabase && !storage.Encrypted && !LooksUnencrypted(live))
+                {
+                    throw new DomainException("backup.company_file_encrypted",
+                        $"The company file {live} can't be read without a key: it looks encrypted. Give OpenBook:EncryptionKey, as OpenBook itself has it, and run the restore again.");
+                }
+
+                // The company file itself is damaged (the reason for restoring, often), so it can't be copied the usual way:
+                // it's kept byte for byte instead, and the backup goes into a new file in its place.
                 safetyCopy = Path.Combine(storage.BackupDirectory, $"pre-restore-{clock.UtcNow:yyyyMMdd-HHmmss-fff}-unreadable.openbook.db");
                 MoveAside(live, safetyCopy);
             }
@@ -172,6 +180,37 @@ internal sealed class SqliteBackupService(
 
         foreach (var file in new[] { live + "-journal", live + "-wal", live + "-shm", live })
             File.Delete(file);
+    }
+
+    /// <summary>
+    /// Whether a company file SQLite can't open without a key is plainly not encrypted: its header is SQLite's, or the
+    /// tables' definitions can be read in it (an encrypted file holds no readable text). A damaged plain file keeps one or
+    /// the other; an encrypted one has neither.
+    /// </summary>
+    internal static bool LooksUnencrypted(string file)
+    {
+        ReadOnlySpan<byte> header = "SQLite format 3\0"u8;
+        ReadOnlySpan<byte> table = "CREATE TABLE"u8;
+        using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var buffer = new byte[1024 * 1024 + table.Length];
+        var held = 0;
+        for (long read = 0; read < 256L * 1024 * 1024;)
+        {
+            var got = stream.Read(buffer, held, buffer.Length - held);
+            if (got == 0)
+                return false;
+            if (read == 0 && held + got >= header.Length && buffer.AsSpan(0, header.Length).SequenceEqual(header))
+                return true;
+            var span = buffer.AsSpan(0, held + got);
+            if (span.IndexOf(table) >= 0)
+                return true;
+            read += got;
+            // The last few bytes go round again, so a definition across two reads is still found.
+            held = Math.Min(table.Length - 1, span.Length);
+            span[^held..].CopyTo(buffer);
+        }
+
+        return false;
     }
 
     private const int PreUpgradeCopiesKept = 3;
