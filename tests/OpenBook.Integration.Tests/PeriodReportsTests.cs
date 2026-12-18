@@ -43,6 +43,8 @@ public sealed class PeriodReportsTests : IAsyncLifetime
         nameof(IPurchasesStore.ListVendorRefundsAsync), nameof(IPurchasesStore.ListExpensesAsync), nameof(IPurchasesStore.ListVendorDepositsAsync),
     ];
 
+    private static readonly int[] Years = [2027, 2026, 2025, 2024];
+
     private readonly LedgerDatabase _db = new();
     private Account _checking = null!;
     private Account _rent = null!;
@@ -199,6 +201,47 @@ public sealed class PeriodReportsTests : IAsyncLifetime
         var (fill, fillSales, _, _) = await Watched<WholesaleReports, ReportTable>(r => r.FillRateAsync(Jan1, Dec31));
         Assert.Equal(new object?[] { "Bolt", 1, 3m, 3m, 3m, 100m, 1, 100m }, Row(fill, "Bolt"));
         Assert.Empty(fillSales.Intersect(WholeHistorySales));
+    }
+
+    /// <summary>The year's net income the long way: every line of the period, summed in memory.</summary>
+    private Task<decimal> NetIncomeFromLines(DateOnly from, DateOnly to, ReportBasis basis) =>
+        _db.InScope(async sp =>
+        {
+            var chart = await sp.GetRequiredService<AccountService>().GetChartAsync();
+            var lines = await sp.GetRequiredService<ReportLedger>().LinesAsync(basis, from, to, CancellationToken.None);
+            return -lines.Where(l => !chart.Get(l.AccountId).Type.IsBalanceSheet()).Sum(l => l.Amount);
+        });
+
+    [Theory]
+    [InlineData(ReportBasis.Accrual)]
+    [InlineData(ReportBasis.Cash)]
+    public async Task Profit_and_loss_and_close_books_add_up_the_period_in_the_database_on_accrual(ReportBasis basis)
+    {
+        var (statement, table, years, calls) = await _db.InScope(async sp =>
+        {
+            var (store, calls) = Recording.Wrap(sp.GetRequiredService<ILedgerStore>());
+            var ledger = ActivatorUtilities.CreateInstance<ReportLedger>(sp, store);
+            var financial = ActivatorUtilities.CreateInstance<FinancialReports>(sp, ledger);
+            var statement = await financial.ProfitAndLossAsync(Jan1, Dec31, basis);
+            var table = await ActivatorUtilities.CreateInstance<StatementReports>(sp, ledger).ProfitAndLossAsync(Jan1, Dec31, basis);
+            var years = basis == ReportBasis.Accrual
+                ? await ActivatorUtilities.CreateInstance<OpenBook.Application.Ledger.CloseBooksService>(sp, financial, store).FiscalYearsAsync(new DateOnly(2027, 12, 31))
+                : [];
+            return (statement, table, years, calls);
+        });
+
+        var expected = await NetIncomeFromLines(Jan1, Dec31, basis);
+        Assert.NotEqual(0m, expected);
+        Assert.Equal(expected, statement.NetIncome);
+        Assert.Equal(expected, table.Find("Net income"));
+        Assert.Equal(220m, statement.Income.Total);
+        foreach (var year in years)
+            Assert.Equal(await NetIncomeFromLines(year.Start, year.End, ReportBasis.Accrual), year.NetIncome);
+        if (basis == ReportBasis.Accrual)
+        {
+            Assert.Equal(Years, years.Select(y => y.Start.Year));
+            Assert.DoesNotContain(nameof(ILedgerStore.GetLinesAsync), calls);
+        }
     }
 }
 
