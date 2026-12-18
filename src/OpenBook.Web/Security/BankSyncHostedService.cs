@@ -11,7 +11,7 @@ namespace OpenBook.Web.Security;
 /// auto-add rules) as actor "system"; failures are kept on the connection for its page, and logged.
 /// </summary>
 internal sealed partial class BankSyncHostedService(
-    IServiceScopeFactory scopes, OpenBook.Application.IJobLeases leases, SetupState setup, Diagnostics.JobStatus status, ILogger<BankSyncHostedService> logger) : BackgroundService
+    IServiceScopeFactory scopes, OpenBook.Application.IJobLeases leases, SetupState setup, Diagnostics.JobStatus status, Hosting.OutgoingWork outgoing, ILogger<BankSyncHostedService> logger) : BackgroundService
 {
     private static readonly TimeSpan Period = TimeSpan.FromMinutes(30);
 
@@ -21,12 +21,14 @@ internal sealed partial class BankSyncHostedService(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // Once at start too: a desktop open for a short while still fetches what's due.
-        using var timer = new PeriodicTimer(Period);
+        using var beat = new Hosting.JobBeat(Period, outgoing);
         do
         {
+            // A company started from a backup: nothing goes out until an admin turns its connections on.
+            await outgoing.WaitUntilOnAsync("Bank feeds", logger, stoppingToken);
             await SyncDueAsync(stoppingToken);
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
+        while (await beat.NextAsync(stoppingToken));
     }
 
     private async Task SyncDueAsync(CancellationToken ct)

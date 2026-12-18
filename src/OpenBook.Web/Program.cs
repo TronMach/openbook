@@ -320,7 +320,9 @@ async Task<int> ServeAsync(CancellationToken stopping)
             try
             {
                 // A company started from a backup (Settings > Companies): the backup becomes its file before it opens.
-                problem = await OpenBook.Web.Hosting.CompanyRun.RestoreAsync(app.Services, companies, stopping) ?? problem;
+                problem = await OpenBook.Web.Hosting.CompanyRun.RestoreAsync(app.Services, companies, opening?.Id, stopping) ?? problem;
+                // Before its jobs start: a company started from a backup sends nothing until an admin turns its connections on.
+                OpenBook.Web.Hosting.CompanyRun.PauseOutgoingIfAsked(app.Services, companies, opening?.Id);
                 opened = await OpenBook.Web.Hosting.WindowsServerHost.PrepareDatabaseAsync(app.Services, stopping);
             }
             catch (Exception ex) when (previous is not null && opening?.Id != previous.Id && ex is not OperationCanceledException)

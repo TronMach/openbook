@@ -68,6 +68,8 @@ public static class AccessRules
         ("/api/settings/sign-in", UserRole.Admin, UserRole.Admin),
         ("/settings/plugins", UserRole.Admin, UserRole.Admin),
         ("/settings/system", UserRole.Admin, UserRole.Admin),
+        // A company started from a backup: turning its connections on lets it charge cards and email customers.
+        ("/settings/companies/connections-on", UserRole.Admin, UserRole.Admin),
         // Several companies (L19): opening another closes this one for everyone.
         ("/settings/companies", UserRole.Admin, UserRole.Admin),
         ("/api/users", UserRole.Admin, UserRole.Admin),
