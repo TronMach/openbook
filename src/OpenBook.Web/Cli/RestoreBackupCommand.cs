@@ -55,7 +55,8 @@ public static class RestoreBackupCommand
         }
         catch (DomainException ex)
         {
-            Console.Error.WriteLine($"Nothing was changed: {ex.Message}");
+            // Only a restore stopped halfway over a damaged file says itself what's where.
+            Console.Error.WriteLine(ex.Code == "backup.restore_incomplete" ? ex.Message : $"Nothing was changed: {ex.Message}");
             return 1;
         }
     }

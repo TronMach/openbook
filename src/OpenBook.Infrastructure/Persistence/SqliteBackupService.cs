@@ -106,6 +106,7 @@ internal sealed class SqliteBackupService(
             await ValidateAsync(workConnection, known, storage.Encrypted, ct);
 
             var safetyCopy = Path.Combine(storage.BackupDirectory, $"pre-restore-{clock.UtcNow:yyyyMMdd-HHmmss-fff}.openbook.db");
+            string? unreadable = null;
             try
             {
                 await CopyAsync(storage.ConnectionString, FileConnectionString(safetyCopy, readOnly: false), ct);
@@ -125,7 +126,8 @@ internal sealed class SqliteBackupService(
                 // The company file itself is damaged (the reason for restoring, often), so it can't be copied the usual way:
                 // it's kept byte for byte instead, and the backup goes into a new file in its place.
                 safetyCopy = Path.Combine(storage.BackupDirectory, $"pre-restore-{clock.UtcNow:yyyyMMdd-HHmmss-fff}-unreadable.openbook.db");
-                MoveAside(live, safetyCopy);
+                KeepCopy(live, safetyCopy);
+                unreadable = live;
             }
             catch (Exception ex) when (ex is DbException or IOException)
             {
@@ -136,7 +138,10 @@ internal sealed class SqliteBackupService(
             }
 
             // From here it finishes even if the browser goes away.
-            await CopyAsync(workConnection, storage.ConnectionString, CancellationToken.None);
+            if (unreadable is null)
+                await CopyAsync(workConnection, storage.ConnectionString, CancellationToken.None);
+            else
+                await ReplaceAsync(unreadable, safetyCopy, workConnection);
             SqliteConnection.ClearAllPools();
 
             await using var db = new OpenBookDbContext(dbOptions);
@@ -165,21 +170,69 @@ internal sealed class SqliteBackupService(
     private const int SqliteCorrupt = 11;
     private const int SqliteNotADatabase = 26;
 
-    /// <summary>
-    /// Moves a company file that can't be opened, with the journal or write-ahead log that belongs to it, to
-    /// <paramref name="keptAs"/>. Nothing has it open: OpenBook is stopped, or couldn't open it either.
-    /// </summary>
-    private static void MoveAside(string live, string keptAs)
-    {
-        File.Copy(live, keptAs);
-        foreach (var companion in new[] { "-journal", "-wal" })
-        {
-            if (File.Exists(live + companion))
-                File.Copy(live + companion, keptAs + companion);
-        }
+    private static readonly string[] Companions = ["-journal", "-wal", "-shm"];
 
-        foreach (var file in new[] { live + "-journal", live + "-wal", live + "-shm", live })
-            File.Delete(file);
+    /// <summary>
+    /// Copies a company file that can't be opened, with the journal or write-ahead log that belongs to it, to
+    /// <paramref name="keptAs"/>, byte for byte. Nothing has it open: OpenBook is stopped, or couldn't open it either. A
+    /// copy that doesn't finish (a full disk) is deleted.
+    /// </summary>
+    private static void KeepCopy(string live, string keptAs)
+    {
+        try
+        {
+            File.Copy(live, keptAs);
+            foreach (var companion in new[] { "-journal", "-wal" })
+            {
+                if (File.Exists(live + companion))
+                    File.Copy(live + companion, keptAs + companion);
+            }
+        }
+        catch (IOException)
+        {
+            foreach (var file in new[] { keptAs, keptAs + "-journal", keptAs + "-wal" })
+                File.Delete(file);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Puts the restored books in place of a company file that can't be opened (kept at <paramref name="keptAs"/>): written
+    /// whole to a file beside it first, which then takes its place, so a copy that fails (a full disk) leaves the damaged
+    /// file where it was, and the kept copy is deleted again.
+    /// </summary>
+    private async Task ReplaceAsync(string live, string keptAs, string workConnection)
+    {
+        var next = live + ".restoring";
+        var touched = false;
+        try
+        {
+            foreach (var file in Companions.Select(c => next + c).Prepend(next))
+                File.Delete(file);
+            await CopyAsync(workConnection, FileConnectionString(next, readOnly: false), CancellationToken.None);
+            SqliteConnection.ClearAllPools();
+            // The old file's journal or log would be played into the new one.
+            touched = true;
+            foreach (var companion in Companions)
+                File.Delete(live + companion);
+            File.Move(next, live, overwrite: true);
+        }
+        catch (Exception ex) when (ex is DbException or IOException)
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var file in Companions.Select(c => next + c).Prepend(next))
+                File.Delete(file);
+            // Not even its log touched: the damaged file is as it was, and its copy only takes room.
+            if (!touched)
+            {
+                foreach (var file in new[] { keptAs, keptAs + "-journal", keptAs + "-wal" })
+                    File.Delete(file);
+                throw;
+            }
+
+            throw new DomainException("backup.restore_incomplete",
+                $"The backup couldn't be put in place of the damaged company file: {ex.Message} The damaged file, as it was, is kept at {keptAs}.");
+        }
     }
 
     /// <summary>
