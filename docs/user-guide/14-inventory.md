@@ -124,6 +124,22 @@ Change it in a spreadsheet, add rows for new items (leave their Item ID blank, a
 - A blank cell keeps the type, active, price, purchase cost, taxable, accounts, cost method and tracking, and clears everything else (description, category, barcode, vendor, reorder settings, quantity breaks, level prices, custom fields).
 - A changed **On hand** becomes one inventory adjustment dated **Stock changes dated**, against **Inventory Shrinkage** or, for starting stock, **Opening Balance Equity**, by what the cell was changed by: 10 changed to 12 adds two. A blank On hand leaves stock alone. Items with lot or serial numbers are adjusted lot by lot instead.
 - Price rules aren't in the file: they cover many items and live under **Pricing**.
+- A column OpenBook doesn't have is listed under **Columns OpenBook doesn't have**: tick it to make an item custom field (text) of that name and fill it in from the file. Making custom fields needs the accountant role.
+- Preferred vendors that aren't in OpenBook are listed under **Preferred vendors not in OpenBook**; tick **Add these … vendor(s)** to add them by name, or add them under Vendors first.
+- An account your chart doesn't have is listed under **Accounts your chart doesn't have**: choose the account that takes its place. Inventory Asset and Cost of Goods Sold are added on first use, so they need no choice.
+- A new item's **On hand** below zero comes in as 0, since stock can't start below zero; the page lists those items.
+
+### From QuickBooks Desktop
+
+The items spreadsheet also takes QuickBooks Desktop's item list as it comes. In QuickBooks, open **Lists → Item List**, then **Excel → Export all items**, and save it as a CSV file or a workbook. Choose it under **Bring it back**; the page says **Read as a QuickBooks item list**.
+
+- **Active Status** (Active or Not-active), **Sales Tax Code** (Tax or Non) as **Taxable**, **Account** as the income account, **COGS Account**, **Asset Account**, **Quantity On Hand**, **Cost**, **Price**, **Preferred Vendor** and **Reorder Pt (Min)** are read as their OpenBook fields.
+- Inventory parts come in as inventory products, non-inventory parts as non-inventory products, and Other Charge items (delivery, fuel surcharges) as services.
+- Sales tax items and groups, subtotals, discounts, payments and fixed assets are **Left out**: sales tax is set up under **Sales tax** (chapter 12).
+- Your QuickBooks custom fields (such as **Pack Size**), **MPN** and **Purchase Description** are offered as new custom fields, all ticked to start with. **Tax Agency** and **Accumulated Depreciation** aren't brought in.
+- QuickBooks lets stock go below zero; those items come in with 0 on hand and are listed. For the stock that does come in, choose **Opening Balance Equity (starting stock)** under **Count stock changes in**, as for any starting stock.
+- A new company's chart usually calls QuickBooks' **Sales** account something else, such as **Product Sales**: choose it under **Accounts your chart doesn't have**.
+- Importing the same list again later changes only what changed in QuickBooks.
 
 ## Selling
 

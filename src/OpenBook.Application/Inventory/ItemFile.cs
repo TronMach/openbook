@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Text;
 using OpenBook.Application.Accounts;
+using OpenBook.Application.Companies;
 using OpenBook.Application.CustomFields;
 using OpenBook.Application.Import;
 using OpenBook.Application.Pricing;
@@ -9,9 +11,11 @@ using OpenBook.Application.Reporting;
 using OpenBook.Application.Sales;
 using OpenBook.Domain.Accounts;
 using OpenBook.Domain.Common;
+using OpenBook.Domain.Companies;
 using OpenBook.Domain.CustomFields;
 using OpenBook.Domain.Inventory;
 using OpenBook.Domain.Pricing;
+using OpenBook.Domain.Purchases;
 using OpenBook.Domain.Sales;
 
 namespace OpenBook.Application.Inventory;
@@ -22,10 +26,35 @@ public enum ItemFileRowStatus
     Changed,
     Unchanged,
     Error,
+    /// <summary>A row that isn't a product or service (a QuickBooks sales tax item, subtotal, payment...): left out, with why in the message.</summary>
+    Skipped,
 }
 
 /// <param name="Changes">What the row changes, as people read it ("Price: 10.00 → 12.00").</param>
-public sealed record ItemFileRow(int Line, string? Item, ItemFileRowStatus Status, IReadOnlyList<string> Changes, string? Message);
+public sealed record ItemFileRow(int Line, string? Item, ItemFileRowStatus Status, IReadOnlyList<string> Changes, string? Message)
+{
+    /// <summary>How the row was read, where it isn't plain (below-zero stock brought in as 0, a QuickBooks type taken as another).</summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
+}
+
+/// <summary>A column the file has that nothing in OpenBook takes, which the import can make an item custom field (text) for.</summary>
+/// <param name="Column">The header, as the file has it: what <see cref="ItemFileOptions.NewFields"/> names.</param>
+/// <param name="Name">The field's name (the header without a "Field: " in front).</param>
+/// <param name="Filled">How many rows have something in it.</param>
+/// <param name="Chosen">Whether this import makes it.</param>
+public sealed record ItemFileNewField(string Column, string Name, int Filled, string? Sample, bool Chosen);
+
+/// <summary>An account the file names that the chart doesn't have; <see cref="ItemFileOptions.Accounts"/> says which account takes its place.</summary>
+/// <param name="Key">What <see cref="ItemFileOptions.Accounts"/> is keyed by: the kind, a colon and the name.</param>
+/// <param name="Kind">"income", "inventory asset" or "cost".</param>
+/// <param name="Choices">Accounts that can take its place (for stock accounts, <see cref="Guid.Empty"/> is the usual one, made on first use).</param>
+/// <param name="Suggested">The likeliest choice, for a page to start with.</param>
+public sealed record ItemFileMissingAccount(string Key, string Name, string Kind, IReadOnlyList<ItemFileAccountChoice> Choices, Guid? Suggested, Guid? Chosen);
+
+public sealed record ItemFileAccountChoice(Guid Id, string Name);
+
+/// <summary>A row whose On hand was below zero: it comes in as 0, since stock can't start below zero.</summary>
+public sealed record ItemFileBelowZero(int Line, string? Item, decimal Quantity);
 
 /// <param name="Problem">A refusal the rows themselves pass but the import as a whole hit (found by trying it).</param>
 /// <param name="ProblemCode">The refusal's code, so a page can ask for the closing date password.</param>
@@ -35,13 +64,40 @@ public sealed record ItemFilePlan(IReadOnlyList<ItemFileRow> Rows, int StockChan
     public int ChangedCount => Rows.Count(r => r.Status == ItemFileRowStatus.Changed);
     public int UnchangedCount => Rows.Count(r => r.Status == ItemFileRowStatus.Unchanged);
     public int ErrorCount => Rows.Count(r => r.Status == ItemFileRowStatus.Error);
+    public int SkippedCount => Rows.Count(r => r.Status == ItemFileRowStatus.Skipped);
     public bool CanImport => ErrorCount == 0 && Problem is null && NewCount + ChangedCount > 0;
+
+    /// <summary>Whether the file was read as a QuickBooks Desktop item list (its column names, and columns OpenBook doesn't have as custom fields).</summary>
+    public bool QuickBooks { get; init; }
+
+    /// <summary>Columns nothing takes, which can become item custom fields.</summary>
+    public IReadOnlyList<ItemFileNewField> NewFields { get; init; } = [];
+
+    /// <summary>Columns left out, each with why ("Tax Agency: a QuickBooks sales tax setting").</summary>
+    public IReadOnlyList<string> IgnoredColumns { get; init; } = [];
+
+    /// <summary>Preferred vendors the file names that aren't in OpenBook (made when <see cref="ItemFileOptions.AddMissingVendors"/>).</summary>
+    public IReadOnlyList<string> MissingVendors { get; init; } = [];
+
+    public IReadOnlyList<ItemFileMissingAccount> MissingAccounts { get; init; } = [];
+
+    public IReadOnlyList<ItemFileBelowZero> BelowZero { get; init; } = [];
 }
 
 /// <param name="Date">The date of the stock adjustment made for changed quantities.</param>
 /// <param name="WarehouseId">Whose stock the On hand column is: null for the default warehouse.</param>
 /// <param name="AdjustmentAccountId">Where stock changes are counted: null for "Inventory Shrinkage", <see cref="Guid.Empty"/> for Opening Balance Equity.</param>
-public sealed record ItemFileOptions(DateOnly Date, Guid? WarehouseId = null, Guid? AdjustmentAccountId = null);
+public sealed record ItemFileOptions(DateOnly Date, Guid? WarehouseId = null, Guid? AdjustmentAccountId = null)
+{
+    /// <summary>Headers of columns to make item custom fields (text) for, from <see cref="ItemFilePlan.NewFields"/>.</summary>
+    public IReadOnlyCollection<string> NewFields { get; init; } = [];
+
+    /// <summary>Make the preferred vendors that aren't in OpenBook (by name only); otherwise their rows are refused.</summary>
+    public bool AddMissingVendors { get; init; }
+
+    /// <summary>Which account takes the place of each of <see cref="ItemFilePlan.MissingAccounts"/>, by its key.</summary>
+    public IReadOnlyDictionary<string, Guid> Accounts { get; init; } = new Dictionary<string, Guid>();
+}
 
 /// <summary>
 /// Products and services as one spreadsheet that goes out and comes back: details, pricing (price, cost, quantity
@@ -50,6 +106,10 @@ public sealed record ItemFileOptions(DateOnly Date, Guid? WarehouseId = null, Gu
 /// a blank cell keeps the type, active, prices, taxable, accounts, cost method and tracking, and clears everything else
 /// (a blank On hand leaves stock alone). A changed On hand becomes one stock adjustment, like a physical count. All or
 /// nothing, in one transaction; the preview tries the whole import and rolls it back.
+/// It also reads a QuickBooks Desktop item list as QuickBooks exports it (<see cref="QuickBooksLayout"/>): its column names,
+/// "Not-active" and Tax/Non, Other Charge as a service, sales tax and other non-product rows skipped, below-zero stock
+/// brought in as 0, and its other columns (Pack Size, MPN...) offered as new item custom fields. Any file can have
+/// missing preferred vendors made and missing accounts stood in for (<see cref="ItemFileOptions"/>).
 /// </summary>
 public sealed class ItemFileService(
     ISalesStore sales,
@@ -62,6 +122,7 @@ public sealed class ItemFileService(
     InventoryAdjustmentService adjustments,
     WarehouseService warehouses,
     AccountService accounts,
+    VendorService vendors,
     IUnitOfWork unitOfWork)
 {
     public const int MaxRows = 5000;
@@ -174,27 +235,45 @@ public sealed class ItemFileService(
 
     private async Task ApplyAsync(Plan plan, ItemFileOptions options, CancellationToken ct)
     {
+        // What the rows refer to by stand-in ids until it's made: vendors first, then custom fields.
+        var made = new Dictionary<Guid, Guid>();
+        foreach (var (name, standIn) in plan.NewVendors)
+            made[standIn] = (await vendors.CreateAsync(new VendorDetails(name), ct)).Id;
+        foreach (var field in plan.NewFields)
+            made[field.Id] = (await fields.CreateAsync(CustomFieldTarget.Item, new CustomFieldDetails(field.Name, CustomFieldType.Text), ct)).Id;
+
         var ids = new Dictionary<RowPlan, Guid>();
+        // Made inactive after the stock adjustment, so an inactive item's starting stock still comes in.
+        var deactivate = new List<(RowPlan Row, Guid Id)>();
         foreach (var row in plan.Rows.Where(r => r.Status is ItemFileRowStatus.New or ItemFileRowStatus.Changed))
         {
             try
             {
+                var details = row.Details!;
+                if (details.PreferredVendorId is { } vendorId && made.TryGetValue(vendorId, out var madeVendor))
+                    details = details with { PreferredVendorId = madeVendor };
                 Item item;
                 if (row.Existing is null)
-                    item = await items.CreateAsync(row.Details!, ct);
+                    item = await items.CreateAsync(details, ct);
                 else
                 {
                     item = row.Existing;
                     if (row.DetailsChanged)
-                        item = await items.UpdateAsync(item.Id, row.Details!, ct);
+                        item = await items.UpdateAsync(item.Id, details, ct);
                 }
 
                 if (row.Active is { } active && active != item.IsActive)
-                    await items.SetActiveAsync(item.Id, active, ct);
+                {
+                    if (active)
+                        await items.SetActiveAsync(item.Id, active, ct);
+                    else
+                        deactivate.Add((row, item.Id));
+                }
+
                 if (row.Breaks is { } breaks && !SameBreaks(item.QuantityBreaks, breaks))
                     await pricing.SetQuantityBreaksAsync(item.Id, breaks, ct);
                 if (row.FieldChanges.Count > 0)
-                    await fields.SaveAsync("item", item.Id, row.FieldChanges, ct);
+                    await fields.SaveAsync("item", item.Id, row.FieldChanges.ToDictionary(kv => made.GetValueOrDefault(kv.Key, kv.Key), kv => kv.Value), ct);
                 ids[row] = item.Id;
             }
             catch (DomainException ex)
@@ -240,6 +319,18 @@ public sealed class ItemFileService(
             await adjustments.CreateAsync(new CreateInventoryAdjustmentCommand(
                 options.Date, changes, options.AdjustmentAccountId, AdjustmentReference, "On hand changed in the items spreadsheet"), ct);
         }
+
+        foreach (var (row, id) in deactivate)
+        {
+            try
+            {
+                await items.SetActiveAsync(id, false, ct);
+            }
+            catch (DomainException ex)
+            {
+                throw new DomainException(ex.Code, $"Line {row.Line} ({row.Name}): {ex.Message}");
+            }
+        }
     }
 
     private sealed class RowPlan
@@ -259,14 +350,36 @@ public sealed class ItemFileService(
         public Dictionary<Guid, string?> FieldChanges { get; } = [];
         public decimal? Counted { get; set; }
         public decimal OnHand { get; set; }
+        public List<string> Notes { get; } = [];
     }
 
-    private sealed record Plan(List<RowPlan> Rows, IReadOnlyList<PriceLevel> Levels)
+    private sealed class Plan(List<RowPlan> rows, IReadOnlyList<PriceLevel> levels)
     {
+        public List<RowPlan> Rows { get; } = rows;
+        public IReadOnlyList<PriceLevel> Levels { get; } = levels;
+        public bool QuickBooks { get; init; }
+        /// <summary>Vendors to make, by name, with the stand-in id the rows use until then.</summary>
+        public IReadOnlyDictionary<string, Guid> NewVendors { get; init; } = new Dictionary<string, Guid>();
+        /// <summary>Custom fields to make; rows use these (unsaved) fields' ids until then.</summary>
+        public IReadOnlyList<CustomField> NewFields { get; init; } = [];
+        public IReadOnlyList<ItemFileNewField> OfferedFields { get; init; } = [];
+        public IReadOnlyList<string> IgnoredColumns { get; init; } = [];
+        public IReadOnlyList<string> MissingVendors { get; init; } = [];
+        public IReadOnlyList<ItemFileMissingAccount> MissingAccounts { get; init; } = [];
+        public IReadOnlyList<ItemFileBelowZero> BelowZero { get; init; } = [];
+
         public ItemFilePlan Result() => new(
-            Rows.Select(r => new ItemFileRow(r.Line, r.Name, r.Status, r.Changes, r.Message)).ToList(),
+            Rows.Select(r => new ItemFileRow(r.Line, r.Name, r.Status, r.Changes, r.Message) { Notes = r.Notes }).ToList(),
             Rows.Count(r => r.Status is ItemFileRowStatus.New or ItemFileRowStatus.Changed && r.Counted is { } c && c != r.OnHand),
-            null);
+            null)
+        {
+            QuickBooks = QuickBooks,
+            NewFields = OfferedFields,
+            IgnoredColumns = IgnoredColumns,
+            MissingVendors = MissingVendors,
+            MissingAccounts = MissingAccounts,
+            BelowZero = BelowZero,
+        };
     }
 
     private sealed record Context(
@@ -276,7 +389,8 @@ public sealed class ItemFileService(
         IReadOnlyList<PriceLevel> Levels,
         IReadOnlyList<CustomField> Fields,
         IReadOnlyDictionary<Guid, Dictionary<Guid, string>> Values,
-        IReadOnlyDictionary<Guid, decimal> OnHand);
+        IReadOnlyDictionary<Guid, decimal> OnHand,
+        IReadOnlyList<CustomField> InactiveFields);
 
     private async Task<Context> LoadAsync(Guid? warehouseId, CancellationToken ct)
     {
@@ -284,11 +398,13 @@ public sealed class ItemFileService(
         var all = (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Id);
         var onHand = (await inventory.StockByPlaceAsync(null, null, ct)).Where(s => s.Place.WarehouseId == place.WarehouseId)
             .GroupBy(s => s.Item.Id).ToDictionary(g => g.Key, g => g.Sum(s => s.Quantity));
-        var itemFields = (await fields.ListAsync(CustomFieldTarget.Item, activeOnly: true, ct)).ToList();
+        var allItemFields = await fields.ListAsync(CustomFieldTarget.Item, activeOnly: false, ct);
+        var itemFields = allItemFields.Where(f => f.IsActive).ToList();
         var values = (await fields.ValuesByRecordAsync(["item"], ct))
             .ToDictionary(kv => kv.Key, kv => kv.Value.Where(e => e.Value is not null).ToDictionary(e => e.Field.Id, e => e.Value!));
         var levels = (await pricing.ListLevelsAsync(includeInactive: false, ct)).Where(l => l.Kind == PriceLevelKind.PerItem).ToList();
-        return new Context(all, await accounts.GetChartAsync(ct), (await purchases.ListVendorsAsync(ct)).ToDictionary(v => v.Id), levels, itemFields, values, onHand);
+        return new Context(all, await accounts.GetChartAsync(ct), (await purchases.ListVendorsAsync(ct)).ToDictionary(v => v.Id), levels, itemFields, values, onHand,
+            allItemFields.Where(f => !f.IsActive).ToList());
     }
 
     private async Task<Plan> PlanAsync(string csv, ItemFileOptions options, CancellationToken ct)
@@ -301,38 +417,149 @@ public sealed class ItemFileService(
 
         var context = await LoadAsync(options.WarehouseId, ct);
         var cols = new CsvColumns(records[0]);
-        int? Col(params string[] names) => cols.Find([.. names.Select(Csv.Normalize)]);
-        var idCol = Col(IdHeader, "id");
-        var nameCol = Col("Item", "Name", "Product", "Item name")
+        var quickBooks = QuickBooksLayout.Is(cols);
+        var used = new HashSet<int>();
+        int? Col(params string[] names)
+        {
+            var column = cols.Find([.. names.Select(Csv.Normalize)]);
+            if (column is { } c)
+                used.Add(c);
+            return column;
+        }
+
+        // What only OpenBook's own file has: in a QuickBooks list, a column with such a name is one of its custom fields.
+        int? Ours(params string[] names) => quickBooks ? null : Col(names);
+        int? Either(string[] ours, string[] quickBooksNames) => Col(quickBooks ? quickBooksNames : ours);
+
+        var idCol = Ours(IdHeader, "id");
+        var nameCol = Either(["Item", "Name", "Product", "Item name"], ["Item", "Item name"])
             ?? throw new DomainException("import.no_name_column", "The file needs an Item column with each item's name.");
         var typeCol = Col("Type", "Item type");
-        var activeCol = Col("Active", "Is active");
+        var activeCol = Col("Active", "Is active", "Active status");
         var descriptionCol = Col("Description", "Sales description");
-        var categoryCol = Col("Category");
-        var barcodeCol = Col("Barcode", "UPC", "SKU");
-        var priceCol = Col("Price", "Rate", "Sales price");
+        var categoryCol = Ours("Category");
+        var barcodeCol = Either(["Barcode", "UPC", "SKU"], ["Barcode"]);
+        var priceCol = Either(["Price", "Rate", "Sales price"], ["Price", "Sales price"]);
         var costCol = Col("Purchase cost", "Cost", "Unit cost");
-        var taxableCol = Col("Taxable");
-        var incomeCol = Col("Income account");
+        var taxableCol = Col("Taxable", "Sales tax code");
+        var incomeCol = Either(["Income account"], ["Income account", "Account"]);
         var assetCol = Col("Inventory asset account", "Asset account");
         var costAccountCol = Col("Cost account", "COGS account", "Cost of goods sold account");
-        var methodCol = Col("Cost method", "Costing");
-        var trackingCol = Col("Tracking");
-        var vendorCol = Col("Preferred vendor", "Vendor");
-        var pointCol = Col("Reorder point");
-        var reorderQtyCol = Col("Reorder quantity");
-        var leadCol = Col("Lead time days", "Lead time");
-        var weightCol = Col("Weight", "Weight per unit");
-        var volumeCol = Col("Volume", "Volume per unit");
-        var unitCol = Col("Unit", "U/M", "Unit of measure");
-        var packCol = Col("Pack", "Purchase unit");
-        var packSizeCol = Col("Pack size", "Units per pack");
-        var wholePacksCol = Col("Whole packs only");
-        var minimumCol = Col("Minimum order");
-        var breaksCol = Col("Quantity breaks");
-        var onHandCol = Col("On hand", "Quantity on hand", "Qty on hand", "Quantity");
-        var levelCols = context.Levels.Select(l => (Level: l, Column: Col(LevelPrefix + l.Name))).Where(x => x.Column is not null).ToList();
-        var fieldCols = context.Fields.Select(f => (Field: f, Column: Col(FieldPrefix + f.Name) ?? (Clashes(f) ? null : Col(f.Name)))).Where(x => x.Column is not null).ToList();
+        var methodCol = Ours("Cost method", "Costing");
+        var trackingCol = Ours("Tracking");
+        var vendorCol = Either(["Preferred vendor", "Vendor"], ["Preferred vendor"]);
+        var pointCol = Col("Reorder point", "Reorder pt (min)", "Reorder pt");
+        var reorderQtyCol = Ours("Reorder quantity");
+        var leadCol = Ours("Lead time days", "Lead time");
+        var weightCol = Ours("Weight", "Weight per unit");
+        var volumeCol = Ours("Volume", "Volume per unit");
+        var unitCol = Ours("Unit", "U/M", "Unit of measure");
+        var packCol = Ours("Pack", "Purchase unit");
+        var packSizeCol = Ours("Pack size", "Units per pack");
+        var wholePacksCol = Ours("Whole packs only");
+        var minimumCol = Ours("Minimum order");
+        var breaksCol = Ours("Quantity breaks");
+        var onHandCol = Either(["On hand", "Quantity on hand", "Qty on hand", "Quantity"], ["Quantity on hand", "On hand"]);
+        var levelCols = quickBooks ? [] : context.Levels.Select(l => (Level: l, Column: Col(LevelPrefix + l.Name))).Where(x => x.Column is not null).ToList();
+
+        // A custom field takes "Field: <name>", or its own name where no built-in column already took that column.
+        int? Unused(string header)
+        {
+            var normalized = Csv.Normalize(header);
+            for (var i = 0; i < cols.Count; i++)
+            {
+                if (!used.Contains(i) && Csv.Normalize(cols.HeaderAt(i)) == normalized)
+                {
+                    used.Add(i);
+                    return i;
+                }
+            }
+
+            return null;
+        }
+
+        var fieldCols = context.Fields.Select(f => (Field: f, Column: Col(FieldPrefix + f.Name) ?? Unused(f.Name))).Where(x => x.Column is not null).ToList();
+
+        // Every other column with a header: a custom field to make, or left out with why.
+        var offered = new List<ItemFileNewField>();
+        var newFields = new List<CustomField>();
+        var ignored = new List<string>();
+        var dataRows = records.Skip(1).Where(r => !r.Fields.All(string.IsNullOrWhiteSpace)).ToList();
+        var taken = new HashSet<string>(context.Fields.Select(f => Csv.Normalize(f.Name)));
+        for (var i = 0; i < cols.Count; i++)
+        {
+            var header = cols.HeaderAt(i).Trim();
+            if (used.Contains(i) || header.Length == 0)
+                continue;
+            var normalized = Csv.Normalize(header);
+            if (quickBooks && QuickBooksLayout.Unused.TryGetValue(normalized, out var why))
+            {
+                ignored.Add($"{header}: {why}");
+                continue;
+            }
+
+            if (normalized.StartsWith(Csv.Normalize(LevelPrefix), StringComparison.Ordinal))
+            {
+                ignored.Add($"{header}: there's no active per-item price level with that name");
+                continue;
+            }
+
+            var name = header.StartsWith(FieldPrefix, StringComparison.OrdinalIgnoreCase) ? header[FieldPrefix.Length..].Trim() : header;
+            var filled = dataRows.Count(r => Cell(r, i) is not null);
+            if (name.Length == 0 || filled == 0)
+            {
+                ignored.Add($"{header}: empty");
+                continue;
+            }
+
+            if (name.Length > CustomField.MaxNameLength)
+            {
+                ignored.Add($"{header}: too long for a custom field's name");
+                continue;
+            }
+
+            if (context.InactiveFields.Any(f => Csv.Normalize(f.Name) == Csv.Normalize(name)))
+            {
+                ignored.Add($"{header}: the item custom field with this name is inactive; make it active to bring this column in");
+                continue;
+            }
+
+            if (!taken.Add(Csv.Normalize(name)))
+            {
+                ignored.Add($"{header}: another column already goes to {name}");
+                continue;
+            }
+
+            var chosen = options.NewFields.Contains(header, StringComparer.OrdinalIgnoreCase);
+            offered.Add(new ItemFileNewField(header, name, filled, dataRows.Select(r => Cell(r, i)).FirstOrDefault(v => v is not null), chosen));
+            if (chosen)
+            {
+                // Not saved: it stands in for the field the import makes, so the rows can be read and checked as text.
+                var field = CustomField.Create(CustomFieldTarget.Item, new CustomFieldDetails(name, CustomFieldType.Text), DateTimeOffset.UnixEpoch);
+                newFields.Add(field);
+                fieldCols.Add((field, i));
+            }
+        }
+
+        var missingVendors = new List<string>();
+        var newVendors = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+        var missingAccounts = new Dictionary<string, ItemFileMissingAccount>(StringComparer.OrdinalIgnoreCase);
+        var belowZero = new List<ItemFileBelowZero>();
+
+        // Every vendor and account the file names that isn't here is listed, though a row may be refused for something else first.
+        foreach (var record in dataRows)
+        {
+            if (Cell(record, typeCol) is { } kindText && QuickBooksLayout.Skips(kindText) is not null)
+                continue;
+            Try(() => Cell(record, vendorCol) is { } text ? VendorFor(text) : Guid.Empty);
+            Try(() => Cell(record, incomeCol) is { } text ? AccountFor(text, Kinds.Income) : null);
+            var tracked = Cell(record, typeCol) is not { } typeName || Try(() => Item.IsTracked(ParseType(typeName)));
+            if (tracked)
+            {
+                Try(() => Cell(record, assetCol) is { } text ? AccountFor(text, Kinds.Asset) : null);
+                Try(() => Cell(record, costAccountCol) is { } text ? AccountFor(text, Kinds.Cost) : null);
+            }
+        }
 
         var byName = context.Items.Values.ToDictionary(i => i.Name, StringComparer.OrdinalIgnoreCase);
         var moved = new Dictionary<Guid, bool>();
@@ -367,25 +594,35 @@ public sealed class ItemFileService(
             rows.Add(row);
             try
             {
+                var typeText = F(typeCol);
+                if (typeText is not null && QuickBooksLayout.Skips(typeText) is { } skipped)
+                {
+                    row.Status = ItemFileRowStatus.Skipped;
+                    row.Message = skipped;
+                    continue;
+                }
+
                 if (name is null)
                     throw new DomainException("import.name_missing", "Give the item's name.");
                 if (existing is not null && !targets.Add(existing.Id))
                     throw new DomainException("import.duplicate_row", $"{existing.Name} appears more than once in the file.");
 
                 var before = existing?.Details();
-                var type = F(typeCol) is { } typeText ? ParseType(typeText) : before?.Type ?? ItemType.Service;
+                var type = typeText is not null ? ParseType(typeText) : before?.Type ?? ItemType.Service;
+                if (typeText is not null && Csv.Normalize(typeText) == "othercharge")
+                    row.Notes.Add("A QuickBooks Other Charge: it comes in as a service.");
                 var tracked = Item.IsTracked(type);
                 var details = new ItemDetails(
                     name,
                     type,
-                    F(incomeCol) is { } incomeText ? FindAccount(context.Chart, incomeText, "income").Id
+                    F(incomeCol) is { } incomeText ? AccountFor(incomeText, Kinds.Income)!.Value
                         : before?.IncomeAccountId ?? throw new DomainException("import.no_income_account", "A new item needs an income account."),
                     F(priceCol) is { } p ? Rate(p, "price") : before?.Rate ?? 0m,
                     Present(descriptionCol) ? F(descriptionCol) : before?.Description,
                     F(taxableCol) is { } tx ? YesNo(tx, "Taxable") : before?.Taxable ?? true,
                     PurchaseCost: F(costCol) is { } c ? Rate(c, "purchase cost") : before?.PurchaseCost ?? 0m,
                     Barcode: Present(barcodeCol) ? F(barcodeCol) : before?.Barcode,
-                    PreferredVendorId: Present(vendorCol) ? F(vendorCol) is { } vendorText ? (Guid?)FindVendor(context, vendorText) : null : before?.PreferredVendorId,
+                    PreferredVendorId: Present(vendorCol) ? F(vendorCol) is { } vendorText ? (Guid?)VendorFor(vendorText) : null : before?.PreferredVendorId,
                     Category: Present(categoryCol) ? F(categoryCol) ?? string.Empty : before?.Category,
                     // A blank cell in a present column clears the measure (0); an absent column keeps it.
                     Weight: Present(weightCol) ? F(weightCol) is { } w ? Rate(w, "weight") : 0m : null,
@@ -402,8 +639,8 @@ public sealed class ItemFileService(
                 {
                     details = details with
                     {
-                        InventoryAssetAccountId = F(assetCol) is { } assetText ? FindAccount(context.Chart, assetText, "inventory asset").Id : before?.InventoryAssetAccountId,
-                        CostAccountId = F(costAccountCol) is { } costText ? FindAccount(context.Chart, costText, "cost").Id : before?.CostAccountId,
+                        InventoryAssetAccountId = (F(assetCol) is { } assetText ? AccountFor(assetText, Kinds.Asset) : null) ?? before?.InventoryAssetAccountId,
+                        CostAccountId = (F(costAccountCol) is { } costText ? AccountFor(costText, Kinds.Cost) : null) ?? before?.CostAccountId,
                         CostMethod = F(methodCol) is { } method ? ParseMethod(method) : before?.CostMethod ?? InventoryCostMethod.Fifo,
                         Tracking = F(trackingCol) is { } tracking ? ParseTracking(tracking) : before?.Tracking ?? ItemTracking.None,
                         ReorderPoint = Present(pointCol) ? F(pointCol) is { } point ? (decimal?)Rate(point, "reorder point") : null : before?.ReorderPoint,
@@ -444,12 +681,12 @@ public sealed class ItemFileService(
                 if (before is null)
                     row.Changes.Add("New item");
                 else
-                    Describe(row.Changes, context, before, details);
+                    Describe(row.Changes, context, before, details, VendorName);
                 row.DetailsChanged = before is not null && row.Changes.Count > 0;
 
                 if (F(activeCol) is { } activeText)
                 {
-                    var active = YesNo(activeText, "Active");
+                    var active = ParseActive(activeText);
                     if (existing is null ? !active : active != existing.IsActive)
                         row.Changes.Add(active ? "Made active" : "Made inactive");
                     row.Active = active;
@@ -492,9 +729,17 @@ public sealed class ItemFileService(
                 {
                     var counted = Rate(onHandText, "quantity on hand");
                     var held = existing is null ? 0m : context.OnHand.GetValueOrDefault(existing.Id);
-                    // What was sold short comes back as it went out.
-                    if (counted < 0m && counted != held)
+                    // What was sold short comes back as it went out. Another count below zero is refused for an item here,
+                    // as a count would be; for a new item, or any in a QuickBooks list (which lets stock go below zero), it
+                    // comes in as 0, since stock here can't start below zero.
+                    if (counted < 0m && counted != held && existing is not null && !quickBooks)
                         throw new DomainException("count.quantity_invalid", "The quantity on hand can't be below zero.");
+                    if (counted < 0m && counted != held)
+                    {
+                        belowZero.Add(new ItemFileBelowZero(record.Line, row.Name, counted));
+                        row.Notes.Add($"On hand is {counted:0.####} in the file, below zero, so it comes in as 0.");
+                        counted = 0m;
+                    }
                     if (!tracked)
                     {
                         if (counted != 0m)
@@ -517,12 +762,125 @@ public sealed class ItemFileService(
                 row.Status = ItemFileRowStatus.Error;
                 row.Message = ex.Message;
                 row.Changes.Clear();
+                row.Notes.Clear();
             }
         }
 
-        return new Plan(rows, context.Levels);
+        return new Plan(rows, context.Levels)
+        {
+            QuickBooks = quickBooks,
+            NewVendors = newVendors,
+            NewFields = newFields,
+            OfferedFields = offered,
+            IgnoredColumns = ignored,
+            MissingVendors = missingVendors,
+            MissingAccounts = [.. missingAccounts.Values],
+            BelowZero = belowZero,
+        };
 
         bool Present(int? column) => column is not null;
+
+        static T? Try<T>(Func<T> work)
+        {
+            try
+            {
+                return work();
+            }
+            catch (DomainException)
+            {
+                return default;
+            }
+        }
+
+        string? VendorName(Guid? id) => id is not { } v ? null
+            : context.Vendors.GetValueOrDefault(v)?.DisplayName ?? newVendors.FirstOrDefault(kv => kv.Value == v).Key;
+
+        // A preferred vendor by name; one not in OpenBook is made on import when the options say so.
+        Guid VendorFor(string text)
+        {
+            if (context.Vendors.Values.FirstOrDefault(v => string.Equals(v.DisplayName, text, StringComparison.OrdinalIgnoreCase)) is { } vendor)
+                return vendor.Id;
+            if (!missingVendors.Contains(text, StringComparer.OrdinalIgnoreCase))
+                missingVendors.Add(text);
+            if (!options.AddMissingVendors)
+                throw new DomainException("import.unknown_vendor", $"There's no vendor named '{text}'. Add the vendor first, or have the import add it.");
+            if (!newVendors.TryGetValue(text, out var standIn))
+                newVendors[text] = standIn = Guid.NewGuid();
+            return standIn;
+        }
+
+        // An account by full name or number; else the one chosen to stand in for it; else, for a stock account with the
+        // usual name, null (that account is made on first use); else it's listed as missing and the row refused.
+        Guid? AccountFor(string text, (string Kind, Action<Account> Fits, string? Usual) kind)
+        {
+            // QuickBooks can hold an account of the wrong kind on an item (an income account as its asset account): that's
+            // stood in for like one that isn't there.
+            var found = FindAccount(context.Chart, text);
+            if (found is not null && Fits(found, kind))
+                return found.Id;
+            var key = $"{kind.Kind}:{text.Trim()}";
+            var choices = AccountChoices(context.Chart, kind);
+            // The usual stock account (Guid.Empty) stays a choice once it's been made.
+            if (options.Accounts.TryGetValue(key, out var chosen) && (choices.Any(c => c.Id == chosen) || (chosen == Guid.Empty && kind.Usual is not null)))
+            {
+                Remember(key, text, kind.Kind, choices, chosen);
+                return chosen == Guid.Empty ? null : chosen;
+            }
+
+            if (kind.Usual is { } usual && string.Equals(text.Trim(), usual, StringComparison.OrdinalIgnoreCase))
+                return null;
+            Remember(key, text, kind.Kind, choices, null);
+            throw new DomainException("import.unknown_account", found is null
+                ? $"There's no {kind.Kind} account '{text}'. Choose the account that takes its place, or use an account's full name or number."
+                : $"'{text}' isn't an account an item can use as its {kind.Kind} account. Choose the account that takes its place.");
+        }
+
+        void Remember(string key, string text, string kind, IReadOnlyList<ItemFileAccountChoice> choices, Guid? chosen)
+        {
+            if (!missingAccounts.ContainsKey(key))
+                missingAccounts[key] = new ItemFileMissingAccount(key, text.Trim(), kind, choices, Suggest(text, choices), chosen);
+        }
+    }
+
+    /// <summary>The kinds of account a row names: what fits, and the usual stock account made on first use.</summary>
+    private static class Kinds
+    {
+        public static readonly (string Kind, Action<Account> Fits, string? Usual) Income = ("income", a => Item.EnsureIncomeAccount(a), null);
+        public static readonly (string Kind, Action<Account> Fits, string? Usual) Asset = ("inventory asset", Item.EnsureInventoryAssetAccount, InventoryAccounts.AssetName);
+        public static readonly (string Kind, Action<Account> Fits, string? Usual) Cost = ("cost", Item.EnsureCostAccount, InventoryAccounts.CostName);
+    }
+
+    private static bool Fits(Account account, (string Kind, Action<Account> Fits, string? Usual) kind)
+    {
+        try
+        {
+            kind.Fits(account);
+            return true;
+        }
+        catch (DomainException)
+        {
+            return false;
+        }
+    }
+
+    private static List<ItemFileAccountChoice> AccountChoices(ChartOfAccounts chart, (string Kind, Action<Account> Fits, string? Usual) kind)
+    {
+        var choices = new List<ItemFileAccountChoice>();
+        if (kind.Usual is { } usual && chart.All.All(a => !string.Equals(a.Name, usual, StringComparison.OrdinalIgnoreCase)))
+            choices.Add(new ItemFileAccountChoice(Guid.Empty, $"{usual} (added on first use)"));
+        choices.AddRange(chart.Ordered(includeInactive: false).Select(x => x.Account).Where(a => Fits(a, kind))
+            .Select(a => new ItemFileAccountChoice(a.Id, chart.FullName(a.Id))));
+
+        return choices;
+    }
+
+    /// <summary>The likeliest stand-in: one whose name holds the missing name ("Product Sales" for "Sales") or the other way round, else the first.</summary>
+    private static Guid? Suggest(string text, IReadOnlyList<ItemFileAccountChoice> choices)
+    {
+        var name = text.Trim();
+        return (choices.FirstOrDefault(c => c.Id != Guid.Empty && c.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
+            ?? choices.FirstOrDefault(c => c.Id != Guid.Empty && name.Contains(c.Name, StringComparison.OrdinalIgnoreCase))
+            ?? (choices.Count > 0 ? choices[0] : null))?.Id;
     }
 
     /// <summary>What <see cref="ItemService"/> would refuse about the details alone, with stand-ins for stock accounts made on import.</summary>
@@ -542,7 +900,7 @@ public sealed class ItemFileService(
             : details);
     }
 
-    private static void Describe(List<string> changes, Context context, ItemDetails before, ItemDetails after)
+    private static void Describe(List<string> changes, Context context, ItemDetails before, ItemDetails after, Func<Guid?, string?> vendorName)
     {
         void Add(string label, string? old, string? now)
         {
@@ -551,7 +909,6 @@ public sealed class ItemFileService(
         }
 
         string? Account(Guid? id) => id is { } a ? AccountText(context.Chart, a) : null;
-        string? Vendor(Guid? id) => id is { } v ? context.Vendors.GetValueOrDefault(v)?.DisplayName : null;
 
         Add("Name", before.Name, Item.NormalizeName(after.Name));
         Add("Type", TypeText(before.Type), TypeText(after.Type));
@@ -562,7 +919,7 @@ public sealed class ItemFileService(
         Add("Purchase cost", Number(before.PurchaseCost), Number(after.PurchaseCost));
         Add("Taxable", before.Taxable ? "Yes" : "No", after.Taxable ? "Yes" : "No");
         Add("Income account", Account(before.IncomeAccountId), Account(after.IncomeAccountId));
-        Add("Preferred vendor", Vendor(before.PreferredVendorId), Vendor(after.PreferredVendorId));
+        Add("Preferred vendor", vendorName(before.PreferredVendorId), vendorName(after.PreferredVendorId));
         if (Item.IsTracked(after.Type))
         {
             if (after.InventoryAssetAccountId is not null)
@@ -630,6 +987,8 @@ public sealed class ItemFileService(
         "assembly" or "inventoryassembly" => ItemType.Assembly,
         "inventoryproduct" => ItemType.Inventory,
         "noninventoryproduct" => ItemType.NonInventory,
+        // QuickBooks: a charge such as delivery or a fuel surcharge, kept in no stock.
+        "othercharge" => ItemType.Service,
         _ => ItemImportService.ParseType(text),
     };
 
@@ -729,14 +1088,50 @@ public sealed class ItemFileService(
 
     private static string AccountText(ChartOfAccounts chart, Guid id) => chart.Find(id) is { } a ? chart.FullName(a.Id) : string.Empty;
 
-    private static Account FindAccount(ChartOfAccounts chart, string text, string what) =>
+    private static Account? FindAccount(ChartOfAccounts chart, string text) =>
         chart.FindByFullName(text)
-        ?? chart.All.FirstOrDefault(a => a.Number is not null && string.Equals(a.Number, text, StringComparison.OrdinalIgnoreCase))
-        ?? throw new DomainException("import.unknown_account", $"There's no {what} account '{text}'. Use the account's full name or number.");
+        ?? chart.All.FirstOrDefault(a => a.Number is not null && string.Equals(a.Number, text, StringComparison.OrdinalIgnoreCase));
 
-    private static Guid FindVendor(Context context, string text) =>
-        context.Vendors.Values.FirstOrDefault(v => string.Equals(v.DisplayName, text, StringComparison.OrdinalIgnoreCase))?.Id
-        ?? throw new DomainException("import.unknown_vendor", $"There's no vendor named '{text}'.");
+    private static bool ParseActive(string text) => Csv.Normalize(text) switch
+    {
+        "active" => true,
+        "notactive" or "inactive" => false,
+        _ => YesNo(text, "Active"),
+    };
+}
+
+/// <summary>
+/// How a QuickBooks Desktop item list reads (Lists &gt; Item List &gt; Excel &gt; Export all items): a file with an
+/// "Active Status" column, or "Sales Tax Code" with "Account". Only QuickBooks' own column names are read as built-in
+/// fields; its other columns are its custom fields (and MPN, which OpenBook doesn't have), offered as new ones.
+/// </summary>
+public static class QuickBooksLayout
+{
+    /// <summary>QuickBooks columns with no place on an OpenBook item, by normalized header, with why.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Unused = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["accumulateddepreciation"] = "for QuickBooks fixed asset items",
+        ["taxagency"] = "a QuickBooks sales tax setting; sales tax agencies are set up under Sales tax",
+        ["umset"] = "QuickBooks units of measure don't come across; set units on each item",
+        ["um"] = "QuickBooks units of measure don't come across; set units on each item",
+    };
+
+    public static bool Is(CsvColumns columns)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        return columns.Find("activestatus") is not null || (columns.Find("salestaxcode") is not null && columns.Find("account") is not null);
+    }
+
+    /// <summary>Why a row of this type isn't brought in as a product or service, or null when it is.</summary>
+    public static string? Skips(string type) => Csv.Normalize(type) switch
+    {
+        "salestaxitem" or "salestaxgroup" => "A QuickBooks sales tax item. Sales tax is set up under Sales tax, so it isn't a product here.",
+        "subtotal" => "A QuickBooks subtotal item. OpenBook's forms add up their own subtotals.",
+        "discount" => "A QuickBooks discount item. It isn't brought in as a product.",
+        "payment" => "A QuickBooks payment item. Payments are recorded under Receive payment, not as a product.",
+        "fixedasset" => "A QuickBooks fixed asset item. Fixed assets go under Fixed assets, not products.",
+        _ => null,
+    };
 }
 
 /// <summary>How the item file goes over the wire.</summary>
@@ -746,4 +1141,11 @@ public static class ItemFiles
 
     /// <summary>UTF-8 with a byte order mark, so a spreadsheet opens names with accents as written.</summary>
     public static byte[] Bytes(string csv) => [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(csv)];
+
+    /// <summary>Whether the user may have an import make item custom fields: what Settings, Custom fields needs (accountant, in Imports and data).</summary>
+    public static bool MayAddFields(ClaimsPrincipal user) =>
+        AuthClaims.MayWrite(user, "data") && AuthClaims.LevelIn(user, "data") >= UserRole.Accountant;
+
+    /// <summary>Whether the user may have an import make vendors: entering records under purchases.</summary>
+    public static bool MayAddVendors(ClaimsPrincipal user) => AuthClaims.MayWrite(user, "purchases");
 }

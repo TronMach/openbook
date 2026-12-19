@@ -74,12 +74,23 @@ internal static class InventoryApi
         // the body is the CSV; dryRun=true previews; changed quantities become one adjustment dated `date`.
         inventory.MapGet("/items/file", async (Guid? warehouseId, ItemFileService s, CancellationToken ct) =>
             Results.File(ItemFiles.Bytes(await s.ExportAsync(warehouseId, ct)), "text/csv", "items.csv"));
-        inventory.MapPost("/items/file", async (HttpRequest request, bool? dryRun, DateOnly? date, Guid? warehouseId, Guid? adjustmentAccountId, ItemFileService s, CancellationToken ct) =>
+        // addField (repeatable) makes an item custom field for a column nothing takes (accountants, as in Settings); addVendors
+        // makes the preferred vendors that aren't in OpenBook yet.
+        inventory.MapPost("/items/file", async (HttpRequest request, bool? dryRun, DateOnly? date, Guid? warehouseId, Guid? adjustmentAccountId,
+            string[]? addField, bool? addVendors, ItemFileService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
         {
             if (request.ContentLength > ItemFiles.MaxBytes)
                 throw new DomainException("import.too_large", "Files can be at most 5 MB. Split it into smaller files.");
+            if (addField is { Length: > 0 } && !ItemFiles.MayAddFields(user))
+                throw new DomainException("import.fields_not_allowed", "Making custom fields needs accountant access to imports and data.");
+            if (addVendors == true && !ItemFiles.MayAddVendors(user))
+                throw new DomainException("import.vendors_not_allowed", "Adding vendors needs access to enter purchases.");
             var csv = await OpenBook.Application.Import.TextFiles.ReadAsync(request.Body, ct);
-            var options = new ItemFileOptions(date ?? CompanyTime.Today, warehouseId, adjustmentAccountId);
+            var options = new ItemFileOptions(date ?? CompanyTime.Today, warehouseId, adjustmentAccountId)
+            {
+                NewFields = addField ?? [],
+                AddMissingVendors = addVendors == true,
+            };
             return dryRun == true ? await s.PreviewAsync(csv, options, ct) : await s.ImportAsync(csv, options, ct);
         }).Accepts<string>("text/csv");
 
