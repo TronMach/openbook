@@ -23,7 +23,8 @@ public sealed record UpdateCompanySettingsCommand(
     string? TaxId = null,
     bool? UsesSettlements = null,
     bool? PaysOwnerOperators = null,
-    bool? ReservesStockForOrders = null);
+    bool? ReservesStockForOrders = null,
+    bool? UsesPayroll = null);
 
 /// <summary>Company details and book settings, edited after setup. Home currency is fixed.</summary>
 public sealed class CompanySettingsService(ICompanyStore store, IClock clock, ICurrentUser user)
@@ -47,6 +48,8 @@ public sealed class CompanySettingsService(ICompanyStore store, IClock clock, IC
             company.SetPaysOwnerOperators(owners);
         if (command.ReservesStockForOrders is { } reserves)
             company.SetReservesStockForOrders(reserves);
+        if (command.UsesPayroll is { } payroll)
+            company.SetUsesPayroll(payroll);
         if (command.Edition is { } edition)
         {
             // Choosing the trucking edition brings its settlements into the menus; they can be taken out again.
@@ -100,5 +103,6 @@ public sealed class CompanySettingsService(ICompanyStore store, IClock clock, IC
         c.UsesSettlements,
         c.PaysOwnerOperators,
         c.ReservesStockForOrders,
+        c.UsesPayroll,
     });
 }

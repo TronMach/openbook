@@ -1,0 +1,34 @@
+using Microsoft.EntityFrameworkCore;
+using OpenBook.Application.Payroll;
+using OpenBook.Domain.Auditing;
+using OpenBook.Domain.Payroll;
+
+namespace OpenBook.Infrastructure.Persistence;
+
+internal sealed class EfPayrollStore(OpenBookDbContext db) : IPayrollStore
+{
+    public async Task<IReadOnlyList<Employee>> ListEmployeesAsync(CancellationToken ct) => await db.Employees.ToListAsync(ct);
+
+    public Task<Employee?> GetEmployeeAsync(Guid id, CancellationToken ct) => db.Employees.SingleOrDefaultAsync(e => e.Id == id, ct);
+
+    // SQLite can't order by a DateTimeOffset: the pay date orders here, the rest in memory.
+    public async Task<IReadOnlyList<Paycheck>> ListPaychecksAsync(Guid? employeeId, CancellationToken ct) =>
+        (await db.Paychecks.Where(p => employeeId == null || p.EmployeeId == employeeId).ToListAsync(ct))
+            .OrderByDescending(p => p.PayDate).ThenByDescending(p => p.Number).ThenByDescending(p => p.CreatedAt.UtcTicks).ToList();
+
+    public Task<Paycheck?> GetPaycheckAsync(Guid id, CancellationToken ct) => db.Paychecks.SingleOrDefaultAsync(p => p.Id == id, ct);
+
+    public async Task<int> LastPaycheckNumberAsync(CancellationToken ct) => await db.Paychecks.MaxAsync(p => (int?)p.Number, ct) ?? 0;
+
+    public Task<PayrollSettings?> GetSettingsAsync(CancellationToken ct) => db.PayrollSettings.FirstOrDefaultAsync(ct);
+
+    public void Add(Employee employee) => db.Employees.Add(employee);
+
+    public void Add(Paycheck paycheck) => db.Paychecks.Add(paycheck);
+
+    public void Add(PayrollSettings settings) => db.PayrollSettings.Add(settings);
+
+    public void Add(AuditRecord record) => db.AuditRecords.Add(record);
+
+    public Task SaveChangesAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+}

@@ -1,0 +1,139 @@
+@page "/payroll"
+@inject PayrollService Payroll
+
+<PageTitle>@L["Payroll"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Payroll"]</h1>
+        @if (_on)
+        {
+            <ActionLink Class="button" Href="/payroll/paychecks/new">@L["New paycheck"]</ActionLink>
+            <ActionLink Class="button secondary" Href="/payroll/employees">@L["Employees"]</ActionLink>
+            <ActionLink Class="button secondary" Href="/payroll/paychecks">@L["Paychecks"]</ActionLink>
+            <ActionLink Class="button secondary" Href="/payroll/settings">@L["Payroll settings"]</ActionLink>
+        }
+    </div>
+
+    @if (!_on)
+    {
+        <section class="card" aria-labelledby="payroll-off-title">
+            <h2 id="payroll-off-title">@L["Payroll is turned off"]</h2>
+            <p>@L["Turn it on to keep employees in OpenBook and work out their paychecks. Here's what it does and doesn't do:"]</p>
+            <ul>
+                <li>@L["It calculates federal income tax (IRS Publication 15-T), Social Security, Medicare, FUTA, and Georgia income tax and unemployment, and shows the math behind every amount."]</li>
+                <li>@L["It posts each approved paycheck to your books: wages and your payroll taxes as expenses, the taxes you owe as liabilities, and the net pay out of the bank account you choose."]</li>
+                <li>@L["It doesn't pay anyone, deposit taxes or file returns. You pay your employees, deposit the taxes (EFTPS, the Georgia Tax Center) and file the 941, 940, G-7 and DOL-4 yourself."]</li>
+                <li>@L["For now it calculates Georgia only. Employees who work in another state can be paid with their state's amounts typed in."]</li>
+                <li>@L["Calculated paychecks are a preview in this first year: check them against your current payroll service or a pay register before you rely on them."]</li>
+            </ul>
+            <p>@L["Only accountants and admins see payroll. It stays off for everyone else whatever you choose here. The user guide's Payroll chapter has the details."]</p>
+            <PostForm Action="/payroll/turn-on">
+                <AntiforgeryToken />
+                <div class="actions"><button type="submit">@L["Turn on payroll"]</button></div>
+            </PostForm>
+        </section>
+    }
+    else
+    {
+        <div class="alert notice" role="note">
+            @L["Preview: compare calculated paychecks with your current payroll service before you pay anyone from them. OpenBook calculates; you deposit the taxes and file the returns."]
+        </div>
+        @if (On is not null)
+        {
+            <div class="alert success" role="status">@L["Payroll is on. Add your employees, then make their first paychecks."]</div>
+        }
+
+        @if (_drafts.Count > 0)
+        {
+            <section class="card" aria-labelledby="drafts-title">
+                <h2 id="drafts-title">@L["Drafts waiting to be approved"]</h2>
+                <table class="data">
+                    <thead><tr><th>@L["Employee"]</th><th>@L["Pay date"]</th><th class="num">@L["Gross"]</th><th class="num">@L["Net"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var d in _drafts)
+                        {
+                            <tr>
+                                <td><a href="/payroll/paychecks/@d.Paycheck.Id">@d.EmployeeName</a></td>
+                                <td>@d.Paycheck.PayDate.ToString("d")</td>
+                                <td class="num">@d.Paycheck.Gross.ToString("N2")</td>
+                                <td class="num">@d.Paycheck.Net.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        }
+
+        <section class="card" aria-labelledby="year-title">
+            <h2 id="year-title">@L["{0} so far", _year]</h2>
+            @if (_people.Count == 0)
+            {
+                <p>@L["No employees yet."] <ActionLink Href="/payroll/employees/new">@L["Add an employee"]</ActionLink></p>
+            }
+            else
+            {
+                <table class="data">
+                    <thead>
+                        <tr>
+                            <th>@L["Employee"]</th><th class="num">@L["Paychecks"]</th><th class="num">@L["Gross"]</th><th class="num">@L["Federal income tax"]</th>
+                            <th class="num">@L["Social Security"]</th><th class="num">@L["Medicare"]</th><th class="num">@L["Georgia income tax"]</th><th class="num">@L["Net"]</th>
+                            <th><span class="visually-hidden">@L["Pay"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var y in _people)
+                        {
+                            <tr class="@(y.Employee.IsActive ? "" : "muted")">
+                                <td><a href="/payroll/employees/@y.Employee.Id">@y.Employee.SortName</a></td>
+                                <td class="num">@y.Paychecks</td>
+                                <td class="num">@y.Gross.ToString("N2")</td>
+                                <td class="num">@y.FederalIncomeTax.ToString("N2")</td>
+                                <td class="num">@y.SocialSecurity.ToString("N2")</td>
+                                <td class="num">@y.Medicare.ToString("N2")</td>
+                                <td class="num">@y.GeorgiaIncomeTax.ToString("N2")</td>
+                                <td class="num">@y.Net.ToString("N2")</td>
+                                <td>@if (y.Employee.IsActive) { <ActionLink Href="@($"/payroll/paychecks/new?employee={y.Employee.Id}")">@L["Pay"]</ActionLink> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row">@L["Total"]</th>
+                            <td class="num">@_people.Sum(y => y.Paychecks)</td>
+                            <td class="num">@_people.Sum(y => y.Gross).ToString("N2")</td>
+                            <td class="num">@_people.Sum(y => y.FederalIncomeTax).ToString("N2")</td>
+                            <td class="num">@_people.Sum(y => y.SocialSecurity).ToString("N2")</td>
+                            <td class="num">@_people.Sum(y => y.Medicare).ToString("N2")</td>
+                            <td class="num">@_people.Sum(y => y.GeorgiaIncomeTax).ToString("N2")</td>
+                            <td class="num">@_people.Sum(y => y.Net).ToString("N2")</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            }
+            <p class="hint">@L["What you owe the IRS and Georgia builds up in the payable accounts payroll made on your chart of accounts (Federal Withholding Payable, FICA Payable and the others). When you deposit a tax, write a check or record an expense from the bank to that account."]</p>
+            <p class="hint">@L["Tax tables in this version: federal through {0}, from IRS Publication 15-T; Georgia {1}, from the Department of Revenue's Employer's Tax Guide.", PayrollTables.LastFederalYear, PayrollTables.Georgia.Max(t => t.Year)]</p>
+        </section>
+    }
+</div>
+
+@code {
+    private bool _on;
+    private int _year;
+    private IReadOnlyList<EmployeeYear> _people = [];
+    private IReadOnlyList<PaycheckView> _drafts = [];
+
+    [SupplyParameterFromQuery]
+    public string? On { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _on = await Payroll.IsOnAsync();
+        if (!_on)
+            return;
+        _year = CompanyTime.Today.Year;
+        _people = await Payroll.YearAsync(_year);
+        _drafts = [.. (await Payroll.ListPaychecksAsync()).Where(p => p.Paycheck.Status == PaycheckStatus.Draft)];
+    }
+}

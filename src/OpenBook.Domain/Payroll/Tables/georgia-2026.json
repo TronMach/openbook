@@ -1,0 +1,23 @@
+{
+  "jurisdiction": "georgia",
+  "year": 2026,
+  "source": "Georgia Department of Revenue, 2026 Employer's Tax Guide (updated June 2026), percentage method and Tables A-F; HB 463 (signed May 11, 2026) set the 4.99% rate. Steps as in the National Finance Center's Georgia bulletin for 2026. SUTA wage base from the Georgia Department of Labor.",
+  "url": "https://dor.georgia.gov/document/document/2026-employers-tax-guide-updated-june-2026/download",
+  "checkedOn": "2026-12-19",
+  "sutaWageBase": 9500,
+  "sutaAssessmentPercent": 0.06,
+  "entries": [
+    {
+      "effectiveFrom": "2026-05-11",
+      "percent": 4.99,
+      "allowance": 5000,
+      "standardDeduction": {
+        "single": 15000,
+        "headOfHousehold": 15000,
+        "marriedSeparate": 15000,
+        "marriedJointBothWorking": 15000,
+        "marriedJointOneIncome": 30000
+      }
+    }
+  ]
+}

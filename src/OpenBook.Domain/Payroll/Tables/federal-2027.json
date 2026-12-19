@@ -1,0 +1,33 @@
+{
+  "jurisdiction": "federal",
+  "year": 2027,
+  "source": "IRS Publication 15-T (2027), Federal Income Tax Withholding Methods: section 1, Worksheet 1A and the 2027 Annual Percentage Method Tables; Social Security wage base from the SSA's October 2026 announcement",
+  "url": "https://www.irs.gov/pub/irs-prior/p15t--2027.pdf",
+  "checkedOn": "2026-12-19",
+  "deductionMarriedJointly": 12900,
+  "deductionOther": 8600,
+  "allowance": 4300,
+  "supplementalPercent": 22,
+  "supplementalOverMillionPercent": 37,
+  "socialSecurityPercent": 6.2,
+  "socialSecurityWageBase": 192300,
+  "medicarePercent": 1.45,
+  "additionalMedicarePercent": 0.9,
+  "additionalMedicareThreshold": 200000,
+  "futaPercent": 0.6,
+  "futaWageBase": 7000,
+  "schedules": {
+    "marriedJointly": {
+      "standard": [[0, 0, 0], [20300, 0, 10], [45900, 2560, 12], [124350, 11974, 22], [238550, 37098, 24], [436950, 84714, 32], [549400, 120698, 35], [813950, 213290.50, 37]],
+      "step2": [[0, 0, 0], [16600, 0, 10], [29400, 1280, 12], [68625, 5987, 22], [125725, 18549, 24], [224925, 42357, 32], [281150, 60349, 35], [413425, 106645.25, 37]]
+    },
+    "single": {
+      "standard": [[0, 0, 0], [8000, 0, 10], [20800, 1280, 12], [60025, 5987, 22], [117125, 18549, 24], [216325, 42357, 32], [272550, 60349, 35], [669375, 199237.75, 37]],
+      "step2": [[0, 0, 0], [8300, 0, 10], [14700, 640, 12], [34313, 2993.50, 22], [62863, 9274.50, 24], [112463, 21178.50, 32], [140575, 30174.50, 35], [338988, 99618.88, 37]]
+    },
+    "headOfHousehold": {
+      "standard": [[0, 0, 0], [16325, 0, 10], [34575, 1825, 12], [85975, 7993, 22], [125425, 16672, 24], [224625, 40480, 32], [280875, 58480, 35], [677675, 197360, 37]],
+      "step2": [[0, 0, 0], [12463, 0, 10], [21588, 912.50, 12], [47288, 3996.50, 22], [67013, 8336, 24], [116613, 20240, 32], [144738, 29240, 35], [343138, 98680, 37]]
+    }
+  }
+}

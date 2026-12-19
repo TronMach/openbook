@@ -168,7 +168,7 @@ else if (Imported is { } imported)
     {
         _catalog = new PageCatalog(L);
         var view = _view = await Views.CurrentAsync(HttpContext.RequestAborted);
-        _entries = view.Bar ?? [.. Editions.Menu(view.Edition, view.Settlements, view.Dispatch)
+        _entries = view.Bar ?? [.. Editions.Menu(view.Edition, view.Settlements, view.Dispatch, view.Payroll)
             .Where(p => !TopBar.Fixed.Contains(p)).Select(p => new BarEntry(p, null))];
         _onBar = _entries.Select(e => e.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -181,9 +181,9 @@ else if (Imported is { } imported)
                 _groups.Add(new PageGroup(AreaIcons.Pin, title, shown));
         }
 
-        Add(L["Areas"], Editions.Menu(view.Edition, view.Settlements, view.Dispatch)
+        Add(L["Areas"], Editions.Menu(view.Edition, view.Settlements, view.Dispatch, view.Payroll)
             .Select(p => new PageLink(p, _catalog.AreaLabel(p, view.Edition) ?? PageCatalog.Humanize(p))));
-        foreach (var group in _catalog.Groups(view.Edition, view.Settlements, view.Dispatch))
+        foreach (var group in _catalog.Groups(view.Edition, view.Settlements, view.Dispatch, view.Payroll))
             Add(group.Title, group.Links.OfType<PageLink>());
         foreach (var reports in Reports.All.GroupBy(r => r.Group))
             Add(L["Reports: {0}", reports.Key], reports.Select(r => new PageLink(r.Path, r.Title)));

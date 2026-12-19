@@ -1,0 +1,274 @@
+using OpenBook.Domain.Common;
+
+namespace OpenBook.Domain.Payroll;
+
+public enum PaycheckStatus
+{
+    /// <summary>Worked out but not posted: can be changed, recalculated or discarded.</summary>
+    Draft,
+
+    /// <summary>Posted to the books (or, from before OpenBook, kept for the year's totals only).</summary>
+    Approved,
+
+    /// <summary>Reversed on its own date, or a draft discarded.</summary>
+    Voided,
+}
+
+/// <summary>One line of a paycheck. <see cref="Calculated"/> is what OpenBook worked out, kept beside a typed <see cref="Amount"/> that overrides it.</summary>
+public sealed class PaycheckLine
+{
+    private PaycheckLine() { }
+
+    internal PaycheckLine(PayLineKind kind, decimal amount, decimal? calculated, decimal? hours, decimal? rate)
+    {
+        (Id, Kind, Amount, Calculated, Hours, Rate) = (Guid.CreateVersion7(), kind, amount, calculated, hours, rate);
+    }
+
+    /// <summary>A draft's lines are replaced whole each time it's worked out, so each has its own id.</summary>
+    public Guid Id { get; private set; }
+
+    public PayLineKind Kind { get; private set; }
+    public decimal Amount { get; private set; }
+    public decimal? Calculated { get; private set; }
+    public decimal? Hours { get; private set; }
+    public decimal? Rate { get; private set; }
+
+    /// <summary>Typed over a calculated amount.</summary>
+    public bool Overridden => Calculated is { } calculated && calculated != Amount;
+}
+
+/// <summary>
+/// One employee's pay for one period (L10 P1/P2). A draft holds its earnings and the taxes worked out from them (any
+/// of which can be typed over, the calculated figure kept beside it); approving posts one journal entry through the
+/// posting engine and gives it the next number. A paycheck from before OpenBook (<see cref="IsHistory"/>) carries the
+/// year's figures for the wage bases and the later forms but posts nothing, since those wages are already in the books.
+/// Voided, never deleted: a posted one by a same-date reversal.
+/// </summary>
+public sealed class Paycheck
+{
+    public const string Source = "payroll.paycheck";
+    public const int MaxMemoLength = 200;
+
+    private readonly List<PaycheckLine> _lines = [];
+
+    private Paycheck()
+    {
+        CreatedBy = string.Empty;
+    }
+
+    public Guid Id { get; private set; }
+
+    /// <summary>0 until approved.</summary>
+    public int Number { get; private set; }
+
+    public Guid EmployeeId { get; private set; }
+    public DateOnly PeriodStart { get; private set; }
+    public DateOnly PeriodEnd { get; private set; }
+    public DateOnly PayDate { get; private set; }
+    public PaycheckStatus Status { get; private set; }
+    public bool IsHistory { get; private set; }
+    public IReadOnlyList<PaycheckLine> Lines => _lines;
+
+    public decimal FederalIncomeWages { get; private set; }
+    public decimal SocialSecurityWages { get; private set; }
+    public decimal MedicareWages { get; private set; }
+    public decimal FutaWages { get; private set; }
+    public decimal GeorgiaIncomeWages { get; private set; }
+    public decimal GeorgiaSutaWages { get; private set; }
+
+    /// <summary>The worksheet lines behind the amounts, as JSON, for "Show the math"; null when typed.</summary>
+    public string? Steps { get; private set; }
+
+    /// <summary>The tables used, or null when typed.</summary>
+    public string? TablesUsed { get; private set; }
+
+    /// <summary>What the calculation warned about, one a line.</summary>
+    public string? Warnings { get; private set; }
+
+    public Guid? BankAccountId { get; private set; }
+    public string? CheckNumber { get; private set; }
+    public Guid? JournalEntryId { get; private set; }
+    public string? Memo { get; private set; }
+    public string? VoidReason { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+    public string CreatedBy { get; private set; }
+    public DateTimeOffset? ApprovedAt { get; private set; }
+    public string? ApprovedBy { get; private set; }
+
+    public decimal Gross => _lines.Where(l => PayLineKinds.IsEarning(l.Kind)).Sum(l => l.Amount);
+
+    public decimal EmployeeTaxes => _lines.Where(l => PayLineKinds.IsEmployeeTax(l.Kind)).Sum(l => l.Amount);
+
+    public decimal EmployerTaxes => _lines.Where(l => PayLineKinds.IsEmployerTax(l.Kind)).Sum(l => l.Amount);
+
+    public decimal Net => Gross - EmployeeTaxes;
+
+    public decimal Amount(PayLineKind kind) => _lines.Where(l => l.Kind == kind).Sum(l => l.Amount);
+
+    /// <summary>Counted in the year's totals: approved, posted or from before OpenBook.</summary>
+    public bool Counts => Status == PaycheckStatus.Approved;
+
+    public bool AnyOverridden => _lines.Any(l => l.Overridden);
+
+    public static Paycheck Create(Guid employeeId, DateOnly periodStart, DateOnly periodEnd, DateOnly payDate, bool isHistory, string? memo, DateTimeOffset now, string actor)
+    {
+        if (employeeId == Guid.Empty)
+            throw new DomainException("paycheck.employee_required", "Choose the employee.");
+        var paycheck = new Paycheck
+        {
+            Id = Guid.CreateVersion7(),
+            EmployeeId = employeeId,
+            IsHistory = isHistory,
+            Status = PaycheckStatus.Draft,
+            CreatedAt = now.ToUniversalTime(),
+            CreatedBy = actor,
+        };
+        paycheck.SetPeriod(periodStart, periodEnd, payDate, memo);
+        return paycheck;
+    }
+
+    public void SetPeriod(DateOnly periodStart, DateOnly periodEnd, DateOnly payDate, string? memo)
+    {
+        EnsureDraft();
+        if (periodEnd < periodStart)
+            throw new DomainException("paycheck.period", "The pay period ends before it starts.");
+        // A paycheck from before OpenBook may sum up several (a quarter's or the year's pay so far), within one year.
+        if (IsHistory ? periodStart.Year != periodEnd.Year : periodEnd.DayNumber - periodStart.DayNumber > 31)
+            throw new DomainException("paycheck.period_long", IsHistory ? "A paycheck from before OpenBook covers part of one year." : "A pay period is a month at most.");
+        if (payDate < periodStart)
+            throw new DomainException("paycheck.pay_date", "The pay date is before the pay period starts.");
+        (PeriodStart, PeriodEnd, PayDate) = (periodStart, periodEnd, payDate);
+        Memo = Text.Optional(memo, MaxMemoLength, "paycheck.memo_too_long", "Memo");
+    }
+
+    /// <summary>
+    /// Earnings and the calculated taxes. A tax in <paramref name="typed"/> keeps the typed amount, the calculated one
+    /// beside it; a tax the calculation left out but that was typed is kept as typed.
+    /// </summary>
+    public void Calculated(IReadOnlyList<(PayLineKind Kind, decimal Amount, decimal? Hours, decimal? Rate)> earnings, PayResult result,
+        IReadOnlyDictionary<PayLineKind, decimal> typed, string steps)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(typed);
+        EnsureDraft();
+        _lines.Clear();
+        foreach (var e in earnings.Where(e => e.Amount != 0m))
+            _lines.Add(new PaycheckLine(e.Kind, Cents(e.Amount, PayLineKinds.Label(e.Kind)), null, e.Hours, e.Rate));
+        foreach (var kind in Enum.GetValues<PayLineKind>().Where(k => !PayLineKinds.IsEarning(k)))
+        {
+            var calculated = result.Amount(kind);
+            var amount = typed.TryGetValue(kind, out var t) ? Cents(t, PayLineKinds.Label(kind)) : calculated;
+            if (amount != 0m || calculated != 0m)
+                _lines.Add(new PaycheckLine(kind, amount, calculated, null, null));
+        }
+
+        SetTaxable(result.Taxable);
+        (Steps, TablesUsed) = (steps, result.TablesUsed);
+        Warnings = result.Warnings.Count == 0 ? null : string.Join('\n', result.Warnings);
+        EnsureNet();
+    }
+
+    /// <summary>Every line typed (a paycheck from before OpenBook, or one OpenBook can't calculate), with the wages each tax was on.</summary>
+    public void Typed(IReadOnlyList<(PayLineKind Kind, decimal Amount, decimal? Hours, decimal? Rate)> lines, TaxableWages taxable)
+    {
+        ArgumentNullException.ThrowIfNull(taxable);
+        EnsureDraft();
+        _lines.Clear();
+        foreach (var l in lines.Where(l => l.Amount != 0m))
+            _lines.Add(new PaycheckLine(l.Kind, Cents(l.Amount, PayLineKinds.Label(l.Kind)), null, l.Hours, l.Rate));
+        SetTaxable(taxable);
+        (Steps, TablesUsed, Warnings) = (null, null, null);
+        EnsureNet();
+    }
+
+    /// <summary>Approved and posted: the entry the posting engine staged, and how the net pay leaves.</summary>
+    public void Approve(int number, Guid? journalEntryId, Guid? bankAccountId, string? checkNumber, DateTimeOffset now, string actor)
+    {
+        EnsureDraft();
+        if (Gross <= 0m)
+            throw new DomainException("paycheck.nothing", "This paycheck has no pay on it.");
+        if (!IsHistory && (journalEntryId is null || bankAccountId is null))
+            throw new DomainException("paycheck.bank_required", "Choose the bank account the pay comes out of.");
+        Number = number > 0 ? number : throw new DomainException("paycheck.number", "A paycheck number is more than zero.");
+        (JournalEntryId, BankAccountId) = (journalEntryId, bankAccountId);
+        CheckNumber = Text.Optional(checkNumber, 20, "paycheck.check_number_too_long", "Check number");
+        (Status, ApprovedAt, ApprovedBy) = (PaycheckStatus.Approved, now.ToUniversalTime(), actor);
+    }
+
+    public void Void(string reason)
+    {
+        if (Status == PaycheckStatus.Voided)
+            throw new DomainException("paycheck.voided", "This paycheck is already voided.");
+        Status = PaycheckStatus.Voided;
+        VoidReason = Text.Optional(reason, 200, "paycheck.void_reason_too_long", "Reason") ?? (JournalEntryId is null ? "Discarded" : "Voided");
+    }
+
+    private void SetTaxable(TaxableWages t)
+    {
+        foreach (var value in new[] { t.FederalIncome, t.SocialSecurity, t.Medicare, t.Futa, t.GeorgiaIncome, t.GeorgiaSuta })
+            Cents(value, "Taxable wages");
+        (FederalIncomeWages, SocialSecurityWages, MedicareWages, FutaWages, GeorgiaIncomeWages, GeorgiaSutaWages) =
+            (t.FederalIncome, t.SocialSecurity, t.Medicare, t.Futa, t.GeorgiaIncome, t.GeorgiaSuta);
+    }
+
+    private void EnsureNet()
+    {
+        if (Net < 0m)
+            throw new DomainException("paycheck.net_negative", $"Taxes of {EmployeeTaxes:N2} are more than the gross pay of {Gross:N2}.");
+    }
+
+    private void EnsureDraft()
+    {
+        if (Status != PaycheckStatus.Draft)
+            throw new DomainException("paycheck.not_draft", "Only a draft paycheck can be changed. Void it and make a new one.");
+    }
+
+    private static decimal Cents(decimal amount, string what) =>
+        amount >= 0m && amount <= Money.MaxAmount && decimal.Round(amount, 2) == amount
+            ? amount
+            : throw new DomainException("paycheck.amount", $"{what}: enter zero or more, in cents.");
+}
+
+/// <summary>
+/// Payroll's settings (one row): the company's Georgia unemployment rate and the accounts paychecks post to, made the
+/// first time they're needed. The switch that turns payroll on is <c>Company.UsesPayroll</c>.
+/// </summary>
+public sealed class PayrollSettings
+{
+    /// <summary>A new Georgia employer's rate (2.64%), until the company types its own from the DOL-626 notice.</summary>
+    public const decimal NewEmployerSutaPercent = 2.64m;
+
+    private PayrollSettings() { }
+
+    public Guid Id { get; private set; }
+
+    /// <summary>The company's Georgia unemployment rate, in percent, from its yearly DOL-626 notice.</summary>
+    public decimal SutaPercent { get; private set; }
+
+    /// <summary>The year <see cref="SutaPercent"/> was set for, so January can remind someone to update it.</summary>
+    public int? SutaYear { get; private set; }
+
+    public Guid? WagesAccountId { get; private set; }
+    public Guid? EmployerTaxesAccountId { get; private set; }
+    public Guid? FederalWithholdingAccountId { get; private set; }
+    public Guid? FicaAccountId { get; private set; }
+    public Guid? FutaAccountId { get; private set; }
+    public Guid? GeorgiaWithholdingAccountId { get; private set; }
+    public Guid? GeorgiaSutaAccountId { get; private set; }
+
+    public static PayrollSettings Create() => new() { Id = Guid.CreateVersion7(), SutaPercent = NewEmployerSutaPercent };
+
+    public void SetSuta(decimal percent, int? year)
+    {
+        SutaPercent = percent is >= 0m and <= 15m && decimal.Round(percent, 4) == percent
+            ? percent : throw new DomainException("payroll.suta_rate", "Georgia's unemployment rate is a percent between 0 and 15, with up to four decimals.");
+        SutaYear = year is null or (>= 2000 and <= 2100) ? year : throw new DomainException("payroll.suta_year", "Enter the year the rate is for.");
+    }
+
+    public void SetAccounts(Guid wages, Guid employerTaxes, Guid federal, Guid fica, Guid futa, Guid georgia, Guid georgiaSuta) =>
+        (WagesAccountId, EmployerTaxesAccountId, FederalWithholdingAccountId, FicaAccountId, FutaAccountId, GeorgiaWithholdingAccountId, GeorgiaSutaAccountId) =
+            (wages, employerTaxes, federal, fica, futa, georgia, georgiaSuta);
+
+    public bool HasAccounts => WagesAccountId is not null && EmployerTaxesAccountId is not null && FederalWithholdingAccountId is not null && FicaAccountId is not null
+        && FutaAccountId is not null && GeorgiaWithholdingAccountId is not null && GeorgiaSutaAccountId is not null;
+}
