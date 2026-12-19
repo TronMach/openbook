@@ -1,0 +1,342 @@
+using OpenBook.Domain.Common;
+using OpenBook.Domain.Payroll;
+
+namespace OpenBook.Domain.Tests;
+
+/// <summary>
+/// Payroll's tax math (L10 P2) against answers the IRS and the Georgia Department of Revenue computed themselves:
+/// rows of Pub 15-T's wage bracket tables and of the Georgia guide's Tables A and B, which match the percentage method
+/// at the middle of each federal band (rounded to the dollar) and the top of each Georgia band (to the cent). Then
+/// hand-worked Worksheet 1A cases, the wage bases crossed mid-check, and properties over a year of paychecks.
+/// </summary>
+public class PayCalculatorTests
+{
+    private static readonly DateOnly In2027 = new(2027, 3, 5);
+    private static readonly DateOnly In2026 = new(2026, 9, 4);
+
+    private static PayResult Pay(decimal regular, PayFrequency frequency = PayFrequency.Weekly, FederalSetup? w4 = null, GeorgiaSetup? g4 = null, DateOnly? date = null,
+        YearToDate? ytd = null, decimal bonus = 0m, decimal suta = 2.64m, bool georgia = true) =>
+        PayCalculator.Calculate(new PayInput(frequency, date ?? In2027,
+            bonus > 0m ? [(PayLineKind.Regular, regular), (PayLineKind.Bonus, bonus)] : [(PayLineKind.Regular, regular)],
+            w4 ?? new FederalSetup(W4Version.From2020), georgia ? g4 ?? GeorgiaSetup.None : null, ytd ?? YearToDate.Zero, suta));
+
+    private static decimal Federal(DateOnly date, decimal wages, FederalFilingStatus status, bool step2, PayFrequency frequency = PayFrequency.Weekly) =>
+        PayCalculator.Worksheet1AExact(PayrollTables.FederalFor(date), new FederalSetup(W4Version.From2020, status, step2), wages, (int)frequency);
+
+    [Fact]
+    public void Every_table_has_its_source_and_rows_that_follow_on()
+    {
+        Assert.Contains(PayrollTables.Federal, t => t.Year == 2026);
+        Assert.Contains(PayrollTables.Federal, t => t.Year == 2027);
+        Assert.Contains(PayrollTables.Georgia, t => t.Year == 2026);
+        foreach (var table in PayrollTables.Federal)
+        {
+            Assert.StartsWith("https://www.irs.gov/", table.Url, StringComparison.Ordinal);
+            Assert.Contains("15-T", table.Source, StringComparison.Ordinal);
+            foreach (var schedule in table.Schedules.Values.SelectMany(s => new[] { s.Standard, s.Step2 }))
+            {
+                Assert.Equal(8, schedule.Count);
+                Assert.Equal(0m, schedule[0].From);
+                for (var i = 1; i < schedule.Count; i++)
+                {
+                    Assert.True(schedule[i].From > schedule[i - 1].From);
+                    Assert.True(schedule[i].Percent > schedule[i - 1].Percent);
+                    // Column C is the tax at the row's start: the row before's base plus its rate on the band. The Step 2
+                    // schedules round their halved bands to the dollar, so allow half a dollar at the row before's rate.
+                    var expected = schedule[i - 1].Base + (schedule[i].From - schedule[i - 1].From) * schedule[i - 1].Percent / 100m;
+                    Assert.True(Math.Abs(expected - schedule[i].Base) <= 0.5m * schedule[i - 1].Percent / 100m + 0.005m,
+                        $"{table.Year}: row at {schedule[i].From} has base {schedule[i].Base}, expected {expected}.");
+                }
+            }
+        }
+    }
+
+    // Pub 15-T (2027) section 2, Weekly payroll period, Forms W-4 from 2020 or later: band, then MFJ standard, MFJ Step 2,
+    // head of household standard, HOH Step 2, single standard ("alone"), single Step 2.
+    [Theory]
+    [InlineData(500, 510, 0, 19, 3, 28, 19, 39)]
+    [InlineData(750, 760, 12, 47, 28, 58, 47, 78)]
+    [InlineData(1200, 1210, 58, 101, 80, 142, 101, 177)]
+    [InlineData(1500, 1510, 94, 156, 116, 212, 156, 249)]
+    [InlineData(1920, 1930, 145, 248, 177, 313, 248, 350)]
+    public void Weekly_2027_matches_the_IRS_wage_bracket_table(int from, int to, int mfj, int mfj2, int hoh, int hoh2, int alone, int alone2)
+    {
+        var middle = (from + to) / 2m;
+        decimal Rounded(FederalFilingStatus status, bool step2) => decimal.Round(Federal(In2027, middle, status, step2), 0, MidpointRounding.AwayFromZero);
+        Assert.Equal(mfj, Rounded(FederalFilingStatus.MarriedJointly, false));
+        Assert.Equal(mfj2, Rounded(FederalFilingStatus.MarriedJointly, true));
+        Assert.Equal(hoh, Rounded(FederalFilingStatus.HeadOfHousehold, false));
+        Assert.Equal(hoh2, Rounded(FederalFilingStatus.HeadOfHousehold, true));
+        Assert.Equal(alone, Rounded(FederalFilingStatus.SingleOrSeparate, false));
+        Assert.Equal(alone2, Rounded(FederalFilingStatus.SingleOrSeparate, true));
+    }
+
+    // Pub 15-T (2026) section 2, Weekly, same columns.
+    [Theory]
+    [InlineData(495, 505, 0, 19, 4, 29, 19, 39)]
+    [InlineData(1195, 1205, 60, 102, 81, 145, 102, 180)]
+    public void Weekly_2026_matches_the_IRS_wage_bracket_table(int from, int to, int mfj, int mfj2, int hoh, int hoh2, int alone, int alone2)
+    {
+        var middle = (from + to) / 2m;
+        decimal Rounded(FederalFilingStatus status, bool step2) => decimal.Round(Federal(In2026, middle, status, step2), 0, MidpointRounding.AwayFromZero);
+        Assert.Equal(mfj, Rounded(FederalFilingStatus.MarriedJointly, false));
+        Assert.Equal(mfj2, Rounded(FederalFilingStatus.MarriedJointly, true));
+        Assert.Equal(hoh, Rounded(FederalFilingStatus.HeadOfHousehold, false));
+        Assert.Equal(hoh2, Rounded(FederalFilingStatus.HeadOfHousehold, true));
+        Assert.Equal(alone, Rounded(FederalFilingStatus.SingleOrSeparate, false));
+        Assert.Equal(alone2, Rounded(FederalFilingStatus.SingleOrSeparate, true));
+    }
+
+    // The 2027 weekly rows the payroll plan checked by hand on 2026-12-17 (docs/dev/payroll-plan.md, Verified test data 1).
+    [Theory]
+    [InlineData(320, FederalFilingStatus.SingleOrSeparate, 1)]
+    [InlineData(330, FederalFilingStatus.SingleOrSeparate, 2)]
+    [InlineData(990, FederalFilingStatus.SingleOrSeparate, 76)]
+    [InlineData(1000, FederalFilingStatus.SingleOrSeparate, 77)]
+    [InlineData(1100, FederalFilingStatus.SingleOrSeparate, 89)]
+    [InlineData(1000, FederalFilingStatus.MarriedJointly, 37)]
+    public void Weekly_2027_rows_checked_by_hand_in_the_plan(int from, FederalFilingStatus status, int expected) =>
+        Assert.Equal(expected, decimal.Round(Federal(In2027, from + 5m, status, false), 0, MidpointRounding.AwayFromZero));
+
+    // Georgia 2026 Employer's Tax Guide (June 2026), Table A, single, weekly: top of the band and the amount for 0, 1, 2 allowances.
+    [Theory]
+    [InlineData(510, 11.05, 6.26, 1.46)]
+    [InlineData(525, 11.80, 7.01, 2.21)]
+    [InlineData(540, 12.55, 7.75, 2.96)]
+    [InlineData(555, 13.30, 8.50, 3.70)]
+    [InlineData(570, 14.05, 9.25, 4.45)]
+    public void Georgia_single_weekly_matches_Table_A(int top, decimal none, decimal one, decimal two)
+    {
+        var (_, rates, _) = PayrollTables.GeorgiaFor(In2026);
+        decimal Tax(int allowances) => PayCalculator.GeorgiaIncomeTax(rates!, new GeorgiaSetup(true, GeorgiaFilingStatus.SingleFiler, AdditionalAllowances: allowances), top, 0m, 52);
+        Assert.Equal(none, Tax(0));
+        Assert.Equal(one, Tax(1));
+        Assert.Equal(two, Tax(2));
+    }
+
+    // The plan's further Table A checks (0 allowances), and Table B "married filing separate or joint, both working", weekly.
+    [Theory]
+    [InlineData(584, GeorgiaFilingStatus.SingleFiler, 0, 14.75)]
+    [InlineData(653, GeorgiaFilingStatus.SingleFiler, 0, 18.19)]
+    [InlineData(907, GeorgiaFilingStatus.MarriedJointBothWorking, 0, 30.87)]
+    [InlineData(907, GeorgiaFilingStatus.MarriedJointBothWorking, 2, 21.27)]
+    [InlineData(907, GeorgiaFilingStatus.MarriedSeparate, 2, 21.27)]
+    public void Georgia_weekly_matches_the_guide(int top, GeorgiaFilingStatus status, int allowances, decimal expected)
+    {
+        var (_, rates, _) = PayrollTables.GeorgiaFor(In2026);
+        Assert.Equal(expected, PayCalculator.GeorgiaIncomeTax(rates!, new GeorgiaSetup(true, status, DependentAllowances: allowances), top, 0m, 52));
+    }
+
+    [Fact]
+    public void Georgia_married_one_income_uses_the_larger_standard_deduction()
+    {
+        // ($1,000 × 26 − $30,000) is below zero: nothing withheld; with both working, ($26,000 − $15,000) × 4.99% ÷ 26 = $21.11.
+        var (_, rates, _) = PayrollTables.GeorgiaFor(In2026);
+        Assert.Equal(0m, PayCalculator.GeorgiaIncomeTax(rates!, new GeorgiaSetup(true, GeorgiaFilingStatus.MarriedJointOneIncome), 1000m, 0m, 26));
+        Assert.Equal(21.11m, PayCalculator.GeorgiaIncomeTax(rates!, new GeorgiaSetup(true, GeorgiaFilingStatus.MarriedJointBothWorking), 1000m, 0m, 26));
+    }
+
+    // Worksheet 1A worked by hand from the 2027 tables (each case writes out the lines it rests on).
+    [Fact]
+    public void Worksheet_1A_with_credits_and_extra_withholding()
+    {
+        // Single, biweekly $3,000: 1c 78,000 − 1g 8,600 = 69,400; row 60,025: 5,987 + 22% × 9,375 = 8,049.50; ÷ 26 = 309.5962;
+        // step 3 $2,000 ÷ 26 = 76.9231; 232.6731 + step 4(c) $20 = $252.67.
+        var w4 = new FederalSetup(W4Version.From2020, FederalFilingStatus.SingleOrSeparate, Step3Credits: 2000m, ExtraPerPeriod: 20m);
+        Assert.Equal(252.67m, Pay(3000m, PayFrequency.Biweekly, w4).Amount(PayLineKind.FederalIncomeTax));
+    }
+
+    [Fact]
+    public void Worksheet_1A_with_other_income_and_deductions()
+    {
+        // Married filing jointly, semimonthly $4,000: 1c 96,000 + 4(a) 10,000 = 106,000; − (4(b) 5,000 + 12,900) = 88,100;
+        // row 45,900: 2,560 + 12% × 42,200 = 7,624; ÷ 24 = $317.67.
+        var w4 = new FederalSetup(W4Version.From2020, FederalFilingStatus.MarriedJointly, Step4aOtherIncome: 10000m, Step4bDeductions: 5000m);
+        Assert.Equal(317.67m, Pay(4000m, PayFrequency.Semimonthly, w4).Amount(PayLineKind.FederalIncomeTax));
+    }
+
+    [Fact]
+    public void Worksheet_1A_with_the_step_2_box()
+    {
+        // Head of household, Step 2 ticked, monthly $6,000: 1c 72,000, 1g 0; Step 2 row 67,013: 8,336 + 24% × 4,987 = 9,532.88; ÷ 12 = $794.41.
+        var w4 = new FederalSetup(W4Version.From2020, FederalFilingStatus.HeadOfHousehold, Step2: true);
+        Assert.Equal(794.41m, Pay(6000m, PayFrequency.Monthly, w4).Amount(PayLineKind.FederalIncomeTax));
+    }
+
+    [Fact]
+    public void A_2019_or_earlier_W4_uses_allowances_and_the_standard_schedule()
+    {
+        // Married, 2 allowances, weekly $1,005: 52,260 − 2 × 4,300 = 43,660; MFJ row 20,300: 10% × 23,360 = 2,336; ÷ 52 = 44.923;
+        // + $5 additional = $49.92.
+        var w4 = new FederalSetup(W4Version.Before2020, FederalFilingStatus.MarriedJointly, Allowances: 2, ExtraPerPeriod: 5m);
+        Assert.Equal(49.92m, Pay(1005m, w4: w4).Amount(PayLineKind.FederalIncomeTax));
+    }
+
+    [Fact]
+    public void No_W4_on_file_withholds_as_single_with_no_adjustments()
+    {
+        var none = Pay(1005m, w4: FederalSetup.None).Amount(PayLineKind.FederalIncomeTax);
+        var single = Pay(1005m, w4: new FederalSetup(W4Version.From2020)).Amount(PayLineKind.FederalIncomeTax);
+        Assert.Equal(single, none);
+        Assert.Equal(77.37m, none);
+    }
+
+    [Fact]
+    public void Exempt_withholds_no_income_tax_but_still_Social_Security_and_Medicare()
+    {
+        var result = Pay(1000m, w4: new FederalSetup(W4Version.From2020, Exempt: true), g4: new GeorgiaSetup(true, Exempt: true));
+        Assert.Equal(0m, result.Amount(PayLineKind.FederalIncomeTax));
+        Assert.Equal(0m, result.Amount(PayLineKind.GeorgiaIncomeTax));
+        Assert.Equal(62m, result.Amount(PayLineKind.SocialSecurity));
+        Assert.Equal(14.50m, result.Amount(PayLineKind.Medicare));
+    }
+
+    [Fact]
+    public void Social_Security_stops_at_the_wage_base_and_Additional_Medicare_starts_at_200000()
+    {
+        // 2027 base $192,300: with $190,000 earlier, $2,300 of a $5,000 check is taxed: $142.60. Medicare wages pass $200,000
+        // by $0 here; then a check taking them from $198,000 to $203,000 has $3,000 over: $27.00.
+        var crossing = Pay(5000m, ytd: new YearToDate(SocialSecurityWages: 190000m, MedicareWages: 190000m, FutaWages: 7000m, GeorgiaSutaWages: 9500m));
+        Assert.Equal(142.60m, crossing.Amount(PayLineKind.SocialSecurity));
+        Assert.Equal(142.60m, crossing.Amount(PayLineKind.EmployerSocialSecurity));
+        Assert.Equal(2300m, crossing.Taxable.SocialSecurity);
+        Assert.Equal(0m, crossing.Amount(PayLineKind.AdditionalMedicare));
+        Assert.Equal(0m, crossing.Amount(PayLineKind.Futa));
+        Assert.Equal(0m, crossing.Amount(PayLineKind.GeorgiaSuta));
+        Assert.Contains(crossing.Warnings, w => w.Contains("wage base", StringComparison.Ordinal));
+
+        var additional = Pay(5000m, ytd: new YearToDate(SocialSecurityWages: 198000m, MedicareWages: 198000m));
+        Assert.Equal(27m, additional.Amount(PayLineKind.AdditionalMedicare));
+        Assert.Equal(72.50m, additional.Amount(PayLineKind.Medicare));
+        Assert.Equal(72.50m, additional.Amount(PayLineKind.EmployerMedicare));
+
+        var past = Pay(5000m, ytd: new YearToDate(SocialSecurityWages: 192300m, MedicareWages: 250000m));
+        Assert.Equal(0m, past.Amount(PayLineKind.SocialSecurity));
+        Assert.Equal(45m, past.Amount(PayLineKind.AdditionalMedicare));
+    }
+
+    [Fact]
+    public void FUTA_and_Georgia_unemployment_stop_at_their_wage_bases()
+    {
+        // FUTA: $500 left of $7,000 × 0.6% = $3.00. Georgia: $500 left of $9,500 × 2.64% = $13.20, assessment 0.06% = $0.30.
+        var result = Pay(1000m, ytd: new YearToDate(FutaWages: 6500m, GeorgiaSutaWages: 9000m));
+        Assert.Equal(3m, result.Amount(PayLineKind.Futa));
+        Assert.Equal(13.20m, result.Amount(PayLineKind.GeorgiaSuta));
+        Assert.Equal(0.30m, result.Amount(PayLineKind.GeorgiaSutaAssessment));
+        Assert.Equal(500m, result.Taxable.Futa);
+        Assert.Equal(500m, result.Taxable.GeorgiaSuta);
+    }
+
+    [Fact]
+    public void A_bonus_goes_at_the_flat_22_percent_once_income_tax_is_withheld_from_regular_pay()
+    {
+        var regularOnly = Pay(1005m).Amount(PayLineKind.FederalIncomeTax);
+        var withBonus = Pay(1005m, bonus: 500m);
+        Assert.Equal(regularOnly + 110m, withBonus.Amount(PayLineKind.FederalIncomeTax));
+        Assert.Equal(1505m, withBonus.Gross);
+        // Georgia: the regular pay's amount plus 4.99% of the bonus ($24.95).
+        Assert.Equal(Pay(1005m).Amount(PayLineKind.GeorgiaIncomeTax) + 24.95m, withBonus.Amount(PayLineKind.GeorgiaIncomeTax));
+    }
+
+    [Fact]
+    public void A_bonus_alone_with_nothing_withheld_this_year_is_added_to_regular_wages()
+    {
+        // No regular pay and nothing withheld yet: the aggregate method, $1,000 as a week's wages.
+        var aggregate = PayCalculator.Calculate(new PayInput(PayFrequency.Weekly, In2027, [(PayLineKind.Bonus, 1000m)],
+            new FederalSetup(W4Version.From2020), null, YearToDate.Zero, 0m));
+        Assert.Equal(decimal.Round(Federal(In2027, 1000m, FederalFilingStatus.SingleOrSeparate, false), 2), aggregate.Amount(PayLineKind.FederalIncomeTax));
+
+        var flat = PayCalculator.Calculate(new PayInput(PayFrequency.Weekly, In2027, [(PayLineKind.Bonus, 1000m)],
+            new FederalSetup(W4Version.From2020), null, new YearToDate(FederalIncomeTaxWithheld: 500m), 0m));
+        Assert.Equal(220m, flat.Amount(PayLineKind.FederalIncomeTax));
+    }
+
+    [Fact]
+    public void Supplemental_wages_over_a_million_in_the_year_go_at_37_percent()
+    {
+        var result = PayCalculator.Calculate(new PayInput(PayFrequency.Monthly, In2027, [(PayLineKind.Bonus, 100000m)],
+            new FederalSetup(W4Version.From2020), null, new YearToDate(SupplementalWages: 950000m, FederalIncomeTaxWithheld: 1m), 0m));
+        // $50,000 × 22% + $50,000 × 37% = $29,500.
+        Assert.Equal(29500m, result.Amount(PayLineKind.FederalIncomeTax));
+    }
+
+    [Fact]
+    public void Pay_dates_past_the_tables_are_refused_and_Georgia_before_its_2026_table_is_left_to_type()
+    {
+        var ex = Assert.Throws<DomainException>(() => Pay(1000m, date: new DateOnly(2028, 1, 7)));
+        Assert.Equal("payroll.no_federal_table", ex.Code);
+        Assert.Contains("through 2027", ex.Message, StringComparison.Ordinal);
+
+        var early = Pay(1000m, date: new DateOnly(2026, 2, 6));
+        Assert.Equal(0m, early.Amount(PayLineKind.GeorgiaIncomeTax));
+        Assert.Contains(early.Warnings, w => w.Contains("Georgia", StringComparison.Ordinal));
+        Assert.True(early.Amount(PayLineKind.FederalIncomeTax) > 0m);
+    }
+
+    [Fact]
+    public void A_year_without_Georgia_tables_uses_the_last_one_with_a_warning()
+    {
+        var result = Pay(1000m, date: In2027);
+        Assert.Contains(result.Warnings, w => w.Contains("2026 rate", StringComparison.Ordinal));
+        Assert.True(result.Amount(PayLineKind.GeorgiaIncomeTax) > 0m);
+        Assert.Contains("Georgia 2026", result.TablesUsed, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_employee_outside_Georgia_gets_no_Georgia_lines()
+    {
+        var result = Pay(1000m, georgia: false);
+        Assert.DoesNotContain(result.Lines, l => l.Kind is PayLineKind.GeorgiaIncomeTax or PayLineKind.GeorgiaSuta or PayLineKind.GeorgiaSutaAssessment);
+        Assert.Equal(0m, result.Taxable.GeorgiaIncome);
+    }
+
+    [Fact]
+    public void Show_the_math_lists_each_worksheet_line()
+    {
+        var result = Pay(1005m);
+        var lines = result.Steps.Where(s => s.Tax == "Federal income tax").Select(s => s.Line).ToList();
+        Assert.Equal(["1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h", "1i", "2a", "2b", "2c", "2d", "2e", "2f", "2g", "2h", "3a", "3b", "3c", "4a", "4b"], lines);
+        Assert.Equal(result.Amount(PayLineKind.FederalIncomeTax), result.Steps.Single(s => s.Line == "4b").Amount);
+    }
+
+    [Fact]
+    public void A_year_of_paychecks_keeps_every_cap_and_adds_up()
+    {
+        // $9,000 a week for 52 weeks (2027): $468,000 crosses the Social Security base, Additional Medicare, FUTA and SUTA.
+        var ytd = YearToDate.Zero;
+        decimal ss = 0m, futa = 0m, suta = 0m, additional = 0m, gross = 0m;
+        for (var week = 0; week < 52; week++)
+        {
+            var result = Pay(9000m, date: new DateOnly(2027, 1, 1).AddDays(7 * week), ytd: ytd);
+            Assert.All(result.Lines, l => Assert.True(l.Amount >= 0m, $"{l.Kind} is negative"));
+            Assert.Equal(result.Gross - result.Lines.Where(l => PayLineKinds.IsEmployeeTax(l.Kind)).Sum(l => l.Amount), result.Net);
+            Assert.Equal(result.Amount(PayLineKind.SocialSecurity), result.Amount(PayLineKind.EmployerSocialSecurity));
+            ss += result.Taxable.SocialSecurity;
+            futa += result.Taxable.Futa;
+            suta += result.Taxable.GeorgiaSuta;
+            additional += result.Amount(PayLineKind.AdditionalMedicare);
+            gross += result.Gross;
+            ytd = ytd with
+            {
+                SocialSecurityWages = ytd.SocialSecurityWages + result.Taxable.SocialSecurity,
+                MedicareWages = ytd.MedicareWages + result.Taxable.Medicare,
+                FutaWages = ytd.FutaWages + result.Taxable.Futa,
+                GeorgiaSutaWages = ytd.GeorgiaSutaWages + result.Taxable.GeorgiaSuta,
+                FederalIncomeTaxWithheld = ytd.FederalIncomeTaxWithheld + result.Amount(PayLineKind.FederalIncomeTax),
+            };
+        }
+
+        Assert.Equal(468000m, gross);
+        Assert.Equal(192300m, ss);
+        Assert.Equal(7000m, futa);
+        Assert.Equal(9500m, suta);
+        Assert.Equal(decimal.Round((468000m - 200000m) * 0.009m, 2), additional);
+    }
+
+    [Fact]
+    public void Earnings_must_be_cents_and_not_below_zero()
+    {
+        Assert.Equal("payroll.earning_amount", Assert.Throws<DomainException>(() => Pay(-1m)).Code);
+        Assert.Equal("payroll.earning_amount", Assert.Throws<DomainException>(() => Pay(10.001m)).Code);
+    }
+}

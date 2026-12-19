@@ -1,0 +1,282 @@
+@page "/payroll/employees/new"
+@page "/payroll/employees/{Id:guid}"
+@inject PayrollService Payroll
+
+<PageTitle>@(_employee?.Name ?? L["New employee"]) · OpenBook</PageTitle>
+
+<div class="card">
+    <div class="toolbar">
+        <h1>@(_employee?.Name ?? L["New employee"])</h1>
+        <ActionLink Class="button secondary" Href="/payroll/employees">@L["All employees"]</ActionLink>
+        @if (_employee is not null)
+        {
+            @if (_employee.IsActive)
+            {
+                <ActionLink Class="button" Href="@($"/payroll/paychecks/new?employee={_employee.Id}")">@L["New paycheck"]</ActionLink>
+            }
+            <ActionLink Class="button secondary" Href="@($"/audit?entityId={_employee.Id}")">@L["History"]</ActionLink>
+        }
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (Saved is not null)
+    {
+        <div class="alert success" role="status">@L["Saved."]</div>
+    }
+
+    @if (!_on)
+    {
+        <p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn it on"]</ActionLink></p>
+    }
+    else if (Id is not null && _employee is null)
+    {
+        <p>@L["That employee doesn't exist."] <a href="/payroll/employees">@L["All employees"]</a></p>
+    }
+    else
+    {
+        <PostForm Action="@(_employee is null ? "/payroll/employees" : $"/payroll/employees/{_employee.Id}")">
+            <AntiforgeryToken />
+            <fieldset>
+                <legend>@L["Employee"]</legend>
+                <div class="row">
+                    <div class="field">
+                        <label for="emp-first">@L["First name"]</label>
+                        <input id="emp-first" name="firstName" maxlength="@Employee.MaxNameLength" required value="@_employee?.FirstName" />
+                    </div>
+                    <div class="field">
+                        <label for="emp-last">@L["Last name"]</label>
+                        <input id="emp-last" name="lastName" maxlength="@Employee.MaxNameLength" required value="@_employee?.LastName" />
+                    </div>
+                    <div class="field">
+                        <label for="emp-ssn">@L["Social Security number"]</label>
+                        <input id="emp-ssn" name="ssn" autocomplete="off" inputmode="numeric" maxlength="11" placeholder="@(_employee?.SsnLast4 is { } last ? $"•••-••-{last}" : "123-45-6789")" />
+                        <span class="hint">@(_employee?.SsnLast4 is not null ? L["Kept encrypted and shown as its last four. Leave blank to keep the one on file."] : L["Kept encrypted and shown as its last four. Needed for the W-2."])</span>
+                    </div>
+                    <div class="field">
+                        <label for="emp-birth">@L["Date of birth"]</label>
+                        <input id="emp-birth" name="birthDate" type="date" value="@_employee?.BirthDate?.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="field">
+                        <label for="emp-hire">@L["Hire date"]</label>
+                        <input id="emp-hire" name="hireDate" type="date" required value="@((_employee?.HireDate ?? CompanyTime.Today).ToString("yyyy-MM-dd"))" />
+                    </div>
+                    <div class="field">
+                        <label for="emp-end">@L["Last day"]</label>
+                        <input id="emp-end" name="endDate" type="date" value="@_employee?.EndDate?.ToString("yyyy-MM-dd")" />
+                        <span class="hint">@L["Set it when someone leaves: they drop off new paychecks but keep their history."]</span>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="emp-address">@L["Home address"]</label>
+                    <textarea id="emp-address" name="address" rows="2" maxlength="300">@_employee?.Address</textarea>
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>@L["Pay"]</legend>
+                <div class="row">
+                    <div class="field">
+                        <label for="emp-pay-type">@L["Paid by"]</label>
+                        <select id="emp-pay-type" name="payType">
+                            <option value="Hourly" selected="@(_employee?.PayType != PayType.Salary)">@L["The hour"]</option>
+                            <option value="Salary" selected="@(_employee?.PayType == PayType.Salary)">@L["Salary"]</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="emp-rate">@L["Rate"]</label>
+                        <input id="emp-rate" name="rate" inputmode="decimal" required value="@_employee?.Rate.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" />
+                        <span class="hint">@L["Dollars an hour, or a salary's dollars a year."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="emp-frequency">@L["Paid"]</label>
+                        <select id="emp-frequency" name="frequency">
+                            @foreach (var f in new[] { PayFrequency.Weekly, PayFrequency.Biweekly, PayFrequency.Semimonthly, PayFrequency.Monthly })
+                            {
+                                <option value="@f" selected="@((_employee?.Frequency ?? PayFrequency.Biweekly) == f)">@PayrollLabels.Frequency(L, f)</option>
+                            }
+                        </select>
+                        <span class="hint">@L["Georgia generally expects pay at least twice a month."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="emp-hours">@L["Usual hours a pay period"]</label>
+                        <input id="emp-hours" name="defaultHours" inputmode="decimal" value="@_employee?.DefaultHours?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" />
+                        <span class="hint">@L["Hourly only: filled in on each new paycheck."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="emp-state">@L["Works in (state)"]</label>
+                        <input id="emp-state" name="workState" maxlength="2" required value="@(_employee?.WorkState ?? "GA")" />
+                        <span class="hint">@L["Georgia is calculated. In another state, type that state's amounts on each paycheck."]</span>
+                    </div>
+                    <div class="field checkbox">
+                        <label><input type="checkbox" name="overtimeExempt" value="true" checked="@(_employee?.OvertimeExempt == true)" /> @L["Exempt from overtime"]</label>
+                        <span class="hint">@L["Most salaried managers and professionals are; anyone who isn't gets half again for hours over 40 in a workweek."]</span>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="emp-memo">@L["Note"]</label>
+                    <input id="emp-memo" name="memo" maxlength="500" value="@_employee?.Memo" />
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>@L["Federal Form W-4"]</legend>
+                <div class="field checkbox">
+                    <label><input type="checkbox" name="hasW4" value="true" checked="@(_employee?.HasW4 ?? true)" /> @L["A W-4 is on file"]</label>
+                    <span class="hint">@L["Without one, federal tax is withheld as single with no adjustments."]</span>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="w4-received">@L["Received on"]</label>
+                        <input id="w4-received" name="w4ReceivedOn" type="date" value="@_employee?.W4ReceivedOn?.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="field">
+                        <label for="w4-version">@L["Which form"]</label>
+                        <select id="w4-version" name="w4Version">
+                            <option value="From2020" selected="@(_employee?.W4Version != W4Version.Before2020)">@L["2020 or later"]</option>
+                            <option value="Before2020" selected="@(_employee?.W4Version == W4Version.Before2020)">@L["2019 or earlier (allowances)"]</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="w4-status">@L["Filing status (step 1c)"]</label>
+                        <select id="w4-status" name="w4Status">
+                            @foreach (var s in Enum.GetValues<FederalFilingStatus>())
+                            {
+                                <option value="@s" selected="@(_employee?.FederalStatus == s)">@PayrollLabels.FederalStatus(L, s)</option>
+                            }
+                        </select>
+                        <span class="hint">@L["On a 2019-or-earlier W-4, \"married\" is married filing jointly; \"married, but withhold at the higher single rate\" is single."]</span>
+                    </div>
+                    <div class="field checkbox">
+                        <label><input type="checkbox" name="w4Step2" value="true" checked="@(_employee?.W4Step2 == true)" /> @L["Step 2(c) ticked: multiple jobs or spouse works"]</label>
+                    </div>
+                    <div class="field">
+                        <label for="w4-step3">@L["Step 3: dependents and other credits (a year)"]</label>
+                        <input id="w4-step3" name="w4Step3" inputmode="decimal" value="@Amount(_employee?.W4Step3Credits)" />
+                    </div>
+                    <div class="field">
+                        <label for="w4-step4a">@L["Step 4(a): other income (a year)"]</label>
+                        <input id="w4-step4a" name="w4Step4a" inputmode="decimal" value="@Amount(_employee?.W4Step4aOtherIncome)" />
+                    </div>
+                    <div class="field">
+                        <label for="w4-step4b">@L["Step 4(b): deductions (a year)"]</label>
+                        <input id="w4-step4b" name="w4Step4b" inputmode="decimal" value="@Amount(_employee?.W4Step4bDeductions)" />
+                    </div>
+                    <div class="field">
+                        <label for="w4-extra">@L["Step 4(c): extra withholding each paycheck"]</label>
+                        <input id="w4-extra" name="w4Extra" inputmode="decimal" value="@Amount(_employee?.W4ExtraPerPeriod)" />
+                        <span class="hint">@L["On a 2019-or-earlier W-4, the additional amount on line 6."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="w4-allowances">@L["Allowances (2019 or earlier only)"]</label>
+                        <input id="w4-allowances" name="w4Allowances" type="number" min="0" max="99" value="@(_employee?.W4Allowances ?? 0)" />
+                    </div>
+                    <div class="field checkbox">
+                        <label><input type="checkbox" name="w4Exempt" value="true" checked="@(_employee?.FederalExempt == true)" /> @L["Claims exemption from withholding"]</label>
+                        <span class="hint">@L["Exemption ends each February 15 unless a new W-4 comes in. Social Security and Medicare are still withheld."]</span>
+                    </div>
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>@L["Georgia Form G-4"]</legend>
+                <div class="field checkbox">
+                    <label><input type="checkbox" name="hasG4" value="true" checked="@(_employee?.HasG4 ?? true)" /> @L["A G-4 is on file"]</label>
+                    <span class="hint">@L["Without one, Georgia tax is withheld as single with no allowances."]</span>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="g4-received">@L["Received on"]</label>
+                        <input id="g4-received" name="g4ReceivedOn" type="date" value="@_employee?.G4ReceivedOn?.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="field">
+                        <label for="g4-status">@L["Filing status (line 3)"]</label>
+                        <select id="g4-status" name="g4Status">
+                            @foreach (var s in Enum.GetValues<GeorgiaFilingStatus>())
+                            {
+                                <option value="@s" selected="@(_employee?.GeorgiaStatus == s)">@PayrollLabels.GeorgiaStatus(L, s)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="g4-dependents">@L["Dependent allowances (line 4)"]</label>
+                        <input id="g4-dependents" name="g4Dependents" type="number" min="0" max="99" value="@(_employee?.GeorgiaDependentAllowances ?? 0)" />
+                    </div>
+                    <div class="field">
+                        <label for="g4-additional">@L["Additional allowances (line 5)"]</label>
+                        <input id="g4-additional" name="g4Additional" type="number" min="0" max="99" value="@(_employee?.GeorgiaAdditionalAllowances ?? 0)" />
+                        <span class="hint">@L["More than 14 allowances, or exempt: send a copy of the G-4 to the Department of Revenue."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="g4-extra">@L["Extra Georgia withholding each paycheck"]</label>
+                        <input id="g4-extra" name="g4Extra" inputmode="decimal" value="@Amount(_employee?.GeorgiaExtraPerPeriod)" />
+                    </div>
+                    <div class="field checkbox">
+                        <label><input type="checkbox" name="g4Exempt" value="true" checked="@(_employee?.GeorgiaExempt == true)" /> @L["Claims exemption from Georgia withholding"]</label>
+                    </div>
+                </div>
+            </fieldset>
+
+            <div class="actions"><button type="submit">@L["Save"]</button></div>
+        </PostForm>
+
+        @if (_employee is not null)
+        {
+            <section class="card" aria-labelledby="checks-title">
+                <h2 id="checks-title">@L["Paychecks"]</h2>
+                @if (_paychecks.Count == 0)
+                {
+                    <p>@L["No paychecks yet."]</p>
+                }
+                else
+                {
+                    <table class="data">
+                        <thead><tr><th>@L["Pay date"]</th><th>@L["Number"]</th><th>@L["Status"]</th><th class="num">@L["Gross"]</th><th class="num">@L["Net"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var p in _paychecks)
+                            {
+                                <tr class="@(p.Status == PaycheckStatus.Voided ? "muted" : "")">
+                                    <td><a href="/payroll/paychecks/@p.Id">@p.PayDate.ToString("d")</a></td>
+                                    <td>@(p.Number > 0 ? p.Number.ToString(System.Globalization.CultureInfo.CurrentCulture) : "")</td>
+                                    <td>@PayrollLabels.Status(L, p)</td>
+                                    <td class="num">@p.Gross.ToString("N2")</td>
+                                    <td class="num">@p.Net.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private bool _on;
+    private Employee? _employee;
+    private IReadOnlyList<Paycheck> _paychecks = [];
+
+    [Parameter]
+    public Guid? Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _on = await Payroll.IsOnAsync();
+        if (Id is { } id)
+        {
+            _employee = await Payroll.GetEmployeeAsync(id);
+            if (_employee is not null)
+                _paychecks = [.. (await Payroll.ListPaychecksAsync(id)).Select(v => v.Paycheck)];
+        }
+    }
+
+    private static string? Amount(decimal? value) => value is { } v && v != 0m ? v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : null;
+}

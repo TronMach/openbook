@@ -341,7 +341,7 @@ public static class AccountEndpoints
     private static IResult BackToBackupPage(string errorCode) => Results.Redirect($"/backup?error={Uri.EscapeDataString(errorCode)}");
 
     // The edition's usual bar, which a person's first change to theirs starts from.
-    private static IReadOnlyList<string> UsualBar(ViewState view) => Editions.Menu(view.Edition, view.Settlements, view.Dispatch);
+    private static IReadOnlyList<string> UsualBar(ViewState view) => Editions.Menu(view.Edition, view.Settlements, view.Dispatch, view.Payroll);
 
     // Makes a change to the person's top bar and goes back to the page they were on; a refused change goes to the
     // Customize the top bar page, which says why.

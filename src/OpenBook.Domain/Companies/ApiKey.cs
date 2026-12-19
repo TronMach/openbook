@@ -112,6 +112,7 @@ public static class ApiScopes
         ["channels"] = ("Sales channels and payouts", ["/api/channels"]),
         ["settlements"] = ("Trucking: carrier settlements, owner-operators and dispatch", ["/api/settlements", "/api/dispatch"]),
         ["assets"] = ("Fixed assets and loans", ["/api/assets"]),
+        ["payroll"] = ("Payroll: employees and paychecks", ["/api/payroll"]),
         ["nonprofit"] = ("Nonprofit: gifts, pledges, grants and donor restrictions", ["/api/nonprofit"]),
         ["reports"] = ("Reports, budgets and the accountant's tools", ["/api/reports", "/api/saved-reports", "/api/budgets", "/api/accountant"]),
         ["capture"] = ("Offline capture (what a device enters also needs that area)", ["/api/capture"]),

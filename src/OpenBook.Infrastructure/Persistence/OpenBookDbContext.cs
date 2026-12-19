@@ -84,6 +84,9 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<OpenBook.Domain.Settlements.OwnerCharge> OwnerCharges => Set<OpenBook.Domain.Settlements.OwnerCharge>();
     public DbSet<OpenBook.Domain.Settlements.TruckReceipt> TruckReceipts => Set<OpenBook.Domain.Settlements.TruckReceipt>();
     public DbSet<OpenBook.Domain.Settlements.OwnerSettlement> OwnerSettlements => Set<OpenBook.Domain.Settlements.OwnerSettlement>();
+    public DbSet<OpenBook.Domain.Payroll.Employee> Employees => Set<OpenBook.Domain.Payroll.Employee>();
+    public DbSet<OpenBook.Domain.Payroll.Paycheck> Paychecks => Set<OpenBook.Domain.Payroll.Paycheck>();
+    public DbSet<OpenBook.Domain.Payroll.PayrollSettings> PayrollSettings => Set<OpenBook.Domain.Payroll.PayrollSettings>();
     public DbSet<OpenBook.Domain.Settlements.ReserveInterestRun> ReserveInterestRuns => Set<OpenBook.Domain.Settlements.ReserveInterestRun>();
     public DbSet<OpenBook.Domain.Settlements.Load> Loads => Set<OpenBook.Domain.Settlements.Load>();
     public DbSet<OpenBook.Domain.Nonprofit.RestrictionRelease> RestrictionReleases => Set<OpenBook.Domain.Nonprofit.RestrictionRelease>();
@@ -288,6 +291,8 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
         typeof(Domain.Channels.ChannelPayout), typeof(Domain.Channels.ChannelOrderBatch),
         typeof(Domain.Settlements.Carrier), typeof(Domain.Settlements.Settlement),
         typeof(Domain.Settlements.OwnerOperator), typeof(Domain.Settlements.Truck), typeof(Domain.Settlements.OwnerCharge), typeof(Domain.Settlements.OwnerSettlement), typeof(Domain.Settlements.ReserveInterestRun), typeof(Domain.Settlements.Load),
+        // Payroll (L10): two accountants may open the same employee or draft paycheck.
+        typeof(Domain.Payroll.Employee), typeof(Domain.Payroll.Paycheck),
         typeof(Item), typeof(Customer), typeof(Vendor), typeof(BankTransaction), typeof(BankDeposit),
         // Settings pages note the version when they open and check it when they save (2026-11-14).
         typeof(Company), typeof(EmailSettings), typeof(SignInSettings), typeof(OnlinePaymentSettings), typeof(OpenBook.Domain.Documents.DocumentReadingSettings), typeof(OpenBook.Domain.Documents.BillsMailbox),
@@ -1758,6 +1763,102 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasOne<OpenBook.Domain.Settlements.Truck>().WithMany().HasForeignKey(c => c.TruckId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(c => c.PaidFromAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<JournalEntry>().WithMany().HasForeignKey(c => c.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Payroll (L10 P1): employees are ended, never deleted; paychecks are voided, never deleted.
+        modelBuilder.Entity<OpenBook.Domain.Payroll.Employee>(b =>
+        {
+            b.ToTable("Employees");
+            b.HasKey(e => e.Id);
+            b.Property(e => e.FirstName).HasMaxLength(OpenBook.Domain.Payroll.Employee.MaxNameLength);
+            b.Property(e => e.LastName).HasMaxLength(OpenBook.Domain.Payroll.Employee.MaxNameLength);
+            b.Property(e => e.Address).HasMaxLength(300);
+            b.Property(e => e.Memo).HasMaxLength(500);
+            b.Property(e => e.ProtectedSsn).HasMaxLength(1000);
+            b.Property(e => e.SsnLast4).HasMaxLength(4);
+            b.Property(e => e.WorkState).HasMaxLength(2);
+            b.Property(e => e.PayType).HasConversion<string>().HasMaxLength(20);
+            b.Property(e => e.Frequency).HasConversion<string>().HasMaxLength(20);
+            b.Property(e => e.Rate).HasColumnName("RateTenThousandths").HasConversion(TenThousandths);
+            b.Property(e => e.DefaultHours).HasColumnName("DefaultHoursTenThousandths").HasConversion(NullableTenThousandths);
+            b.Property(e => e.W4Version).HasConversion<string>().HasMaxLength(20);
+            b.Property(e => e.FederalStatus).HasConversion<string>().HasMaxLength(30);
+            b.Property(e => e.W4Step3Credits).HasColumnName("W4Step3CreditsMinor").HasConversion(MinorUnits);
+            b.Property(e => e.W4Step4aOtherIncome).HasColumnName("W4Step4aOtherIncomeMinor").HasConversion(MinorUnits);
+            b.Property(e => e.W4Step4bDeductions).HasColumnName("W4Step4bDeductionsMinor").HasConversion(MinorUnits);
+            b.Property(e => e.W4ExtraPerPeriod).HasColumnName("W4ExtraPerPeriodMinor").HasConversion(MinorUnits);
+            b.Property(e => e.GeorgiaStatus).HasConversion<string>().HasMaxLength(30);
+            b.Property(e => e.GeorgiaExtraPerPeriod).HasColumnName("GeorgiaExtraPerPeriodMinor").HasConversion(MinorUnits);
+            b.Ignore(e => e.Name);
+            b.Ignore(e => e.SortName);
+            b.Ignore(e => e.IsActive);
+            b.Ignore(e => e.WorksInGeorgia);
+            b.Ignore(e => e.Federal);
+            b.Ignore(e => e.Georgia);
+            b.Ignore(e => e.SalaryPerPeriod);
+            b.Ignore(e => e.HourlyRate);
+            b.HasOne<OpenBook.Domain.Segments.Segment>().WithMany().HasForeignKey(e => e.ClassId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<OpenBook.Domain.Payroll.Paycheck>(b =>
+        {
+            b.ToTable("Paychecks");
+            b.HasKey(p => p.Id);
+            // Drafts are all 0 until approved, so the number is unique only once given.
+            b.HasIndex(p => p.Number);
+            b.HasIndex(p => new { p.EmployeeId, p.PayDate });
+            b.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(p => p.Memo).HasMaxLength(OpenBook.Domain.Payroll.Paycheck.MaxMemoLength);
+            b.Property(p => p.VoidReason).HasMaxLength(200);
+            b.Property(p => p.CheckNumber).HasMaxLength(20);
+            b.Property(p => p.TablesUsed).HasMaxLength(300);
+            b.Property(p => p.Warnings).HasMaxLength(4000);
+            b.Property(p => p.CreatedBy).HasMaxLength(100);
+            b.Property(p => p.ApprovedBy).HasMaxLength(100);
+            b.Property(p => p.FederalIncomeWages).HasColumnName("FederalIncomeWagesMinor").HasConversion(MinorUnits);
+            b.Property(p => p.SocialSecurityWages).HasColumnName("SocialSecurityWagesMinor").HasConversion(MinorUnits);
+            b.Property(p => p.MedicareWages).HasColumnName("MedicareWagesMinor").HasConversion(MinorUnits);
+            b.Property(p => p.FutaWages).HasColumnName("FutaWagesMinor").HasConversion(MinorUnits);
+            b.Property(p => p.GeorgiaIncomeWages).HasColumnName("GeorgiaIncomeWagesMinor").HasConversion(MinorUnits);
+            b.Property(p => p.GeorgiaSutaWages).HasColumnName("GeorgiaSutaWagesMinor").HasConversion(MinorUnits);
+            b.Ignore(p => p.Gross);
+            b.Ignore(p => p.EmployeeTaxes);
+            b.Ignore(p => p.EmployerTaxes);
+            b.Ignore(p => p.Net);
+            b.Ignore(p => p.Counts);
+            b.Ignore(p => p.AnyOverridden);
+            b.HasOne<OpenBook.Domain.Payroll.Employee>().WithMany().HasForeignKey(p => p.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(p => p.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<JournalEntry>().WithMany().HasForeignKey(p => p.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
+            b.OwnsMany(p => p.Lines, l =>
+            {
+                l.ToTable("PaycheckLines");
+                l.WithOwner().HasForeignKey("PaycheckId");
+                l.HasKey(x => x.Id);
+                l.Property(x => x.Id).ValueGeneratedNever();
+                l.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
+                l.Property(x => x.Amount).HasColumnName("AmountMinor").HasConversion(MinorUnits);
+                l.Property(x => x.Calculated).HasColumnName("CalculatedMinor").HasConversion(NullableMinorUnits);
+                l.Property(x => x.Hours).HasColumnName("HoursTenThousandths").HasConversion(NullableTenThousandths);
+                l.Property(x => x.Rate).HasColumnName("RateTenThousandths").HasConversion(NullableTenThousandths);
+                l.Ignore(x => x.Overridden);
+            });
+            b.Navigation(p => p.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<OpenBook.Domain.Payroll.PayrollSettings>(b =>
+        {
+            b.ToTable("PayrollSettings");
+            b.HasKey(s => s.Id);
+            b.Property(s => s.SutaPercent).HasColumnName("SutaPercentTenThousandths").HasConversion(TenThousandths);
+            b.Ignore(s => s.HasAccounts);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.WagesAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.EmployerTaxesAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.FederalWithholdingAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.FicaAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.FutaAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.GeorgiaWithholdingAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.GeorgiaSutaAccountId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<OpenBook.Domain.Settlements.OwnerSettlement>(b =>

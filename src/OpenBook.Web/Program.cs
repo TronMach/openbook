@@ -409,6 +409,7 @@ async Task<int> ServeAsync(CancellationToken stopping)
             app.MapReportEndpoints();
             app.MapPricingEndpoints();
             app.MapTerritoryEndpoints();
+            app.MapPayrollEndpoints();
             app.MapSegmentEndpoints();
             app.MapCollectionEndpoints();
             app.MapSalesFlowEndpoints();

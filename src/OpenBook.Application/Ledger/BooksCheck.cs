@@ -61,6 +61,7 @@ public sealed class BooksCheckService(
     Channels.IChannelOrderStore channelOrders,
     Settlements.ISettlementStore settlements,
     Settlements.IOwnerStore owners,
+    Payroll.IPayrollStore payroll,
     Auditing.AuditChainService auditChain)
 {
     /// <summary>Most findings listed per check; the summary still counts them all.</summary>
@@ -277,6 +278,9 @@ public sealed class BooksCheckService(
             Add($"Owner settlement {s.Number}", "owner_settlement", s.Id, Domain.Settlements.OwnerSettlement.Source, s.JournalEntryId, s.Stands);
         foreach (var r in await owners.ListInterestRunsAsync(ct))
             Add($"Interest on owner reserves for {r.Date:MMMM yyyy}", "reserve_interest", r.Id, Domain.Settlements.ReserveInterestRun.Source, r.JournalEntryId, !r.IsVoided);
+        // A paycheck's entry is voided with it; drafts and paychecks from before OpenBook have none.
+        foreach (var p in await payroll.ListPaychecksAsync(null, ct))
+            Add($"Paycheck {p.Number} of {p.PayDate:MMM d, yyyy}", "paycheck", p.Id, Domain.Payroll.Paycheck.Source, p.JournalEntryId, p.Status == Domain.Payroll.PaycheckStatus.Approved);
 
         foreach (var b in await channelOrders.ListBatchesAsync(null, ct))
         {

@@ -10,10 +10,11 @@ namespace OpenBook.Application.Companies;
 /// <param name="Icons">Whether the menus show each area's picture beside its name (the default).</param>
 /// <param name="Settlements">Whether the menus list carrier settlements (<see cref="Company.UsesSettlements"/>).</param>
 /// <param name="Dispatch">Whether the menus list dispatch and owner-operator settlements (<see cref="Company.PaysOwnerOperators"/>).</param>
+/// <param name="Payroll">Whether the menus list payroll (<see cref="Company.UsesPayroll"/>); only accountants and admins reach it.</param>
 /// <param name="ShortcutsCard">Whether the home page shows the "Work faster with the keyboard" card (the default).</param>
 /// <param name="Bar">The person's own top bar between Home and Settings; null while they follow the edition's.</param>
 public sealed record ViewState(ViewMode Mode, Edition Edition, bool OwnChoice, MenuStyle Menu = MenuStyle.Bar, bool Icons = true, bool Settlements = false, bool Dispatch = false,
-    bool ShortcutsCard = true, IReadOnlyList<BarEntry>? Bar = null);
+    bool ShortcutsCard = true, IReadOnlyList<BarEntry>? Bar = null, bool Payroll = false);
 
 /// <summary>A page on a person's own top bar: where it goes, and their own name for it (null: its usual name).</summary>
 public sealed record BarEntry(string Path, string? Name);
@@ -29,7 +30,7 @@ public sealed class ViewModeService(ICompanyStore store, ICurrentUser user)
         var own = await store.GetViewPreferenceAsync(user.Actor, ct);
         return new ViewState(own?.Mode ?? company.DefaultViewMode, company.Edition, own?.Mode is not null, own?.Menu ?? MenuStyle.Bar,
             own?.HideIcons != true, company.UsesSettlements, company.PaysOwnerOperators, own?.HideShortcutsCard != true,
-            own?.OwnBar == true ? [.. own.Pins.Select(p => new BarEntry(p.Path, p.Name))] : null);
+            own?.OwnBar == true ? [.. own.Pins.Select(p => new BarEntry(p.Path, p.Name))] : null, company.UsesPayroll);
     }
 
     /// <summary>Puts a page at the end of the person's top bar (the first change starts from <paramref name="usual"/>).</summary>

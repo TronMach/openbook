@@ -1,0 +1,29 @@
+@using OpenBook.Domain.Payroll
+@* Taxes typed over the calculation (field names typed:Kind); blank leaves OpenBook's amount. *@
+<div class="row wrap">
+    @foreach (var kind in Kinds)
+    {
+        var id = $"typed-{kind}";
+        <div class="field">
+            <label for="@id">@PayrollLabels.Line(L, kind)</label>
+            <input id="@id" name="typed:@kind" inputmode="decimal" value="@(Values?.GetValueOrDefault(kind) is { } v ? v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : null)" />
+            @if (Calculated?.GetValueOrDefault(kind) is { } c)
+            {
+                <span class="hint">@L["Calculated: {0}", c.ToString("N2")]</span>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PayLineKind> Kinds { get; set; } = [];
+
+    /// <summary>Amounts typed so far, filled into the fields.</summary>
+    [Parameter]
+    public IReadOnlyDictionary<PayLineKind, decimal>? Values { get; set; }
+
+    /// <summary>What OpenBook worked out, shown under each field.</summary>
+    [Parameter]
+    public IReadOnlyDictionary<PayLineKind, decimal>? Calculated { get; set; }
+}

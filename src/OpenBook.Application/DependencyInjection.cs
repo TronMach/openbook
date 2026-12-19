@@ -121,6 +121,7 @@ public static class DependencyInjection
         services.AddScoped<CustomerService>();
         services.AddScoped<CustomerAccess>();
         services.AddScoped<TerritoryService>();
+        services.AddScoped<OpenBook.Application.Payroll.PayrollService>();
         services.AddScoped<CustomerItemService>();
         services.AddScoped<OpenBook.Application.Purchases.DropShipService>();
         services.AddScoped<ReturnService>();

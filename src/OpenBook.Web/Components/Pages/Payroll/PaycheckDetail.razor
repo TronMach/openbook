@@ -1,0 +1,271 @@
+@page "/payroll/paychecks/{Id:guid}"
+@inject PayrollService Payroll
+@inject AccountService Accounts
+
+<PageTitle>@Title · OpenBook</PageTitle>
+
+<div class="card">
+    <div class="toolbar">
+        <h1>@Title</h1>
+        <ActionLink Class="button secondary" Href="/payroll/paychecks">@L["All paychecks"]</ActionLink>
+        @if (_view is not null)
+        {
+            <ActionLink Class="button secondary" Href="@($"/payroll/employees/{_view.Paycheck.EmployeeId}")">@_view.EmployeeName</ActionLink>
+            @if (_view.Paycheck.JournalEntryId is { } entry)
+            {
+                <ActionLink Class="button secondary" Href="@($"/journal/{entry}")">@L["Journal entry"]</ActionLink>
+            }
+            <ActionLink Class="button secondary" Href="@($"/audit?entityId={_view.Paycheck.Id}")">@L["History"]</ActionLink>
+        }
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (Approved is not null)
+    {
+        <div class="alert success" role="status">@(_view?.Paycheck.IsHistory == true ? L["Saved for the year's totals. Nothing was posted."] : L["Approved and posted. Pay the employee, then deposit the taxes when they're due."])</div>
+    }
+    else if (Voided is not null)
+    {
+        <div class="alert success" role="status">@L["Voided."]</div>
+    }
+    else if (Saved is not null)
+    {
+        <div class="alert success" role="status">@L["Worked out again."]</div>
+    }
+
+    @if (_view is null)
+    {
+        <p>@L["That paycheck doesn't exist."] <a href="/payroll/paychecks">@L["All paychecks"]</a></p>
+    }
+    else
+    {
+        var p = _view.Paycheck;
+        <dl class="facts">
+            <dt>@L["Status"]</dt><dd>@PayrollLabels.Status(L, p)@(p.VoidReason is { } reason ? $": {reason}" : "")</dd>
+            <dt>@L["Pay period"]</dt><dd>@L["{0} to {1}", p.PeriodStart.ToString("d"), p.PeriodEnd.ToString("d")]</dd>
+            <dt>@L["Pay date"]</dt><dd>@p.PayDate.ToString("d")</dd>
+            @if (p.CheckNumber is { } check)
+            {
+                <dt>@L["Check number"]</dt><dd>@check</dd>
+            }
+            @if (p.Memo is { } memo)
+            {
+                <dt>@L["Memo"]</dt><dd>@memo</dd>
+            }
+        </dl>
+
+        @if (!p.IsHistory && p.Status == PaycheckStatus.Draft)
+        {
+            <div class="alert notice" role="note">@L["Preview: check these amounts against your current payroll service before you pay from them."]</div>
+        }
+        @if (p.Warnings is { } warnings)
+        {
+            <div class="alert notice" role="note">
+                <ul>
+                    @foreach (var w in warnings.Split('\n'))
+                    {
+                        <li>@w</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <table class="data">
+            <thead><tr><th>@L["Line"]</th><th class="num">@L["Hours"]</th><th class="num">@L["Amount"]</th><th>@L["Calculated"]</th></tr></thead>
+            <tbody>
+                @foreach (var line in p.Lines.Where(l => PayLineKinds.IsEarning(l.Kind)))
+                {
+                    <tr>
+                        <td>@PayrollLabels.Line(L, line.Kind)@(line.Rate is { } rate ? $" @ {rate:N2}" : "")</td>
+                        <td class="num">@line.Hours?.ToString("0.##")</td>
+                        <td class="num">@line.Amount.ToString("N2")</td>
+                        <td></td>
+                    </tr>
+                }
+                <tr><th scope="row">@L["Gross pay"]</th><td></td><td class="num">@p.Gross.ToString("N2")</td><td></td></tr>
+                @foreach (var line in p.Lines.Where(l => PayLineKinds.IsEmployeeTax(l.Kind)))
+                {
+                    @Row(line)
+                }
+                <tr><th scope="row">@L["Net pay"]</th><td></td><td class="num">@p.Net.ToString("N2")</td><td></td></tr>
+            </tbody>
+        </table>
+
+        <h2>@L["Your payroll taxes"]</h2>
+        <p class="muted">@L["The employer's share: a cost to the business, not taken from the paycheck."]</p>
+        <table class="data">
+            <thead><tr><th>@L["Line"]</th><th class="num">@L["Amount"]</th><th>@L["Calculated"]</th></tr></thead>
+            <tbody>
+                @foreach (var line in p.Lines.Where(l => PayLineKinds.IsEmployerTax(l.Kind)))
+                {
+                    <tr>
+                        <td>@PayrollLabels.Line(L, line.Kind)</td>
+                        <td class="num">@line.Amount.ToString("N2")</td>
+                        <td>@Calculated(line)</td>
+                    </tr>
+                }
+                <tr><th scope="row">@L["Total"]</th><td class="num">@p.EmployerTaxes.ToString("N2")</td><td></td></tr>
+            </tbody>
+        </table>
+
+        <details class="more-options" id="math">
+            <summary>@L["Show the math"]</summary>
+            @if (_steps.Count == 0)
+            {
+                <p>@L["This paycheck's amounts were typed, not calculated."]</p>
+            }
+            else
+            {
+                <p class="hint">@L["Tables used: {0}.", p.TablesUsed ?? ""] @L["Wages taxed: federal income {0}, Social Security {1}, Medicare {2}, FUTA {3}, Georgia income {4}, Georgia unemployment {5}.", p.FederalIncomeWages.ToString("N2"), p.SocialSecurityWages.ToString("N2"), p.MedicareWages.ToString("N2"), p.FutaWages.ToString("N2"), p.GeorgiaIncomeWages.ToString("N2"), p.GeorgiaSutaWages.ToString("N2")]</p>
+                @foreach (var group in _steps.GroupBy(s => s.Tax))
+                {
+                    <h3>@group.Key</h3>
+                    <table class="data">
+                        <thead><tr><th>@L["Line"]</th><th>@L["What"]</th><th class="num">@L["Amount"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in group)
+                            {
+                                <tr><td>@s.Line</td><td>@s.Text</td><td class="num">@s.Amount?.ToString("#,##0.####")</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            }
+        </details>
+
+        @if (p.Status == PaycheckStatus.Draft)
+        {
+            <section class="card" id="approve" aria-labelledby="approve-title">
+                <h2 id="approve-title">@(p.IsHistory ? L["Keep for the year's totals"] : L["Approve and post"])</h2>
+                <PostForm Action="@($"/payroll/paychecks/{p.Id}/approve")">
+                    <AntiforgeryToken />
+                    @if (!p.IsHistory && _banks.Count == 0)
+                    {
+                        <p>@L["There's no bank account to pay from yet."] <ActionLink Href="/accounts/new">@L["Add a bank account"]</ActionLink></p>
+                    }
+                    else if (!p.IsHistory)
+                    {
+                        <div class="row">
+                            <div class="field">
+                                <label for="approve-bank">@L["Paid from"]</label>
+                                <select id="approve-bank" name="bankAccountId" required>
+                                    @foreach (var bank in _banks)
+                                    {
+                                        <option value="@bank.Id">@bank.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="approve-check">@L["Check number"]</label>
+                                <input id="approve-check" name="checkNumber" maxlength="20" />
+                                <span class="hint">@L["Optional: the number of the check you wrote, if you paid by check."]</span>
+                            </div>
+                        </div>
+                        <p class="hint">@L["Posting debits wages and your payroll taxes, credits each tax owed to its payable account, and takes the net pay out of this bank account."]</p>
+                    }
+                    else
+                    {
+                        <p class="hint">@L["Nothing is posted: this paycheck only counts toward the year's totals and wage limits."]</p>
+                    }
+                    <div class="actions"><button type="submit">@(p.IsHistory ? L["Keep it"] : L["Approve and post"])</button></div>
+                </PostForm>
+            </section>
+
+            <section class="card" id="change" aria-labelledby="change-title">
+                <h2 id="change-title">@L["Change and work it out again"]</h2>
+                @if (_employee is not null)
+                {
+                    <PostForm Action="@($"/payroll/paychecks/{p.Id}")">
+                        <AntiforgeryToken />
+                        <PaycheckFields Employee="_employee" PeriodStart="p.PeriodStart" PeriodEnd="p.PeriodEnd" PayDate="p.PayDate"
+                                        RegularHours="@p.Lines.FirstOrDefault(l => l.Kind == PayLineKind.Regular)?.Hours"
+                                        OvertimeHours="@p.Lines.FirstOrDefault(l => l.Kind == PayLineKind.Overtime)?.Hours"
+                                        Salary="@(p.Lines.Any(l => l.Kind == PayLineKind.Salary) ? p.Amount(PayLineKind.Salary) : null)"
+                                        Bonus="p.Amount(PayLineKind.Bonus)" Commission="p.Amount(PayLineKind.Commission)" Memo="@p.Memo" />
+                        <h3>@L["Type over a tax"]</h3>
+                        <p class="hint">@L["Leave a field blank to use OpenBook's amount. A typed amount stays typed when the paycheck is worked out again, and the calculated one is kept beside it."]</p>
+                        <TypedTaxes Kinds="OpenBook.Web.Endpoints.PayrollEndpoints.TypedKinds" Values="_typed" Calculated="_calculated" />
+                        <div class="actions"><button type="submit">@L["Work it out again"]</button></div>
+                    </PostForm>
+                }
+            </section>
+
+            <PostForm Action="@($"/payroll/paychecks/{p.Id}/void")">
+                <AntiforgeryToken />
+                <input type="hidden" name="reason" value="Discarded" />
+                <button type="submit" class="secondary" data-confirm="@L["Discard this draft paycheck?"]">@L["Discard draft"]</button>
+            </PostForm>
+        }
+        else if (p.Status == PaycheckStatus.Approved)
+        {
+            <section class="card" aria-labelledby="void-title">
+                <h2 id="void-title">@L["Void"]</h2>
+                <p class="hint">@L["Only void a paycheck that wasn't cashed, in a quarter you haven't filed: its entry is reversed on the same date. If the taxes were already deposited, they count toward the next deposit. A cashed paycheck is put right on the next one instead."]</p>
+                <PostForm Action="@($"/payroll/paychecks/{p.Id}/void")" class="row">
+                    <AntiforgeryToken />
+                    <div class="field">
+                        <label for="void-reason">@L["Reason"]</label>
+                        <input id="void-reason" name="reason" maxlength="200" required />
+                    </div>
+                    <div class="actions"><button type="submit" class="danger" data-confirm="@L["Void this paycheck?"]">@L["Void paycheck"]</button></div>
+                </PostForm>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private PaycheckView? _view;
+    private Employee? _employee;
+    private IReadOnlyList<PayStep> _steps = [];
+    private IReadOnlyList<Account> _banks = [];
+    private Dictionary<PayLineKind, decimal> _typed = [];
+    private Dictionary<PayLineKind, decimal> _calculated = [];
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Approved { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Voided { get; set; }
+
+    private string Title => _view is null ? L["Paycheck"]
+        : _view.Paycheck.Number > 0 ? L["Paycheck {0} for {1}", _view.Paycheck.Number, _view.EmployeeName]
+        : L["Paycheck for {0}", _view.EmployeeName];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _view = await Payroll.GetPaycheckAsync(Id);
+        if (_view is null)
+            return;
+        var p = _view.Paycheck;
+        _employee = await Payroll.GetEmployeeAsync(p.EmployeeId);
+        _steps = PayrollService.StepsOf(p);
+        _typed = p.Lines.Where(l => l.Overridden || (p.IsHistory && !PayLineKinds.IsEarning(l.Kind))).ToDictionary(l => l.Kind, l => l.Amount);
+        _calculated = p.Lines.Where(l => l.Calculated is not null).ToDictionary(l => l.Kind, l => l.Calculated!.Value);
+        if (p.Status == PaycheckStatus.Draft && !p.IsHistory)
+            _banks = [.. (await Accounts.GetChartAsync()).Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type == AccountType.Bank)];
+    }
+
+    private RenderFragment Row(PaycheckLine line) =>
+        @<tr>
+            <td>@PayrollLabels.Line(L, line.Kind)</td>
+            <td></td>
+            <td class="num">−@line.Amount.ToString("N2")</td>
+            <td>@Calculated(line)</td>
+        </tr>;
+
+    private string? Calculated(PaycheckLine line) =>
+        line.Overridden ? L["Typed over {0}", line.Calculated!.Value.ToString("N2")].Value : null;
+}

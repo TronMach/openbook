@@ -203,6 +203,7 @@ public static class HelpTopics
         ("/reports/settlement", "33-trucking-settlements"),
         ("/reports/truck-fixed-costs", "33-trucking-settlements"),
         ("/dispatch", "34-dispatch-and-owner-operators"),
+        ("/payroll", "37-payroll"),
         ("/sales/collections", "10-collections"),
         ("/sales/write-offs", "10-collections"),
         ("/sales/commissions", "09-more-sales"),
