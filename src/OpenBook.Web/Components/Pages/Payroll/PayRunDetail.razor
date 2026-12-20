@@ -96,7 +96,7 @@
                 <table class="data" id="run-paychecks">
                     <thead>
                         <tr>
-                            <th>@L["Employee"]</th><th>@L["Hours from"]</th><th class="num">@L["Regular hours"]</th><th class="num">@L["Overtime hours"]</th>
+                            <th>@L["Employee"]</th><th>@L["Hours from"]</th><th>@L["Paid by"]</th><th class="num">@L["Regular hours"]</th><th class="num">@L["Overtime hours"]</th>
                             <th class="num">@L["Gross"]</th><th class="num">@L["Employee taxes"]</th><th class="num">@L["Net"]</th><th class="num">@L["Your payroll taxes"]</th>
                             <th><span class="visually-hidden">@L["Actions"]</span></th>
                         </tr>
@@ -117,21 +117,26 @@
                                     {
                                         <span class="muted"> · @L["Voided"]</span>
                                     }
-                                    @if (p.Status == PaycheckStatus.Approved && p.ByDirectDeposit
-                                         || p.Status == PaycheckStatus.Draft && _plans.TryGetValue(p.Id, out var plan) && plan.PaidBy == PaidBy.DirectDeposit)
-                                    {
-                                        <span class="badge">@L["Direct deposit"]</span>
-                                    }
-                                    else if (p.Status == PaycheckStatus.Draft && _plans.TryGetValue(p.Id, out var why) && why.Why is not null)
-                                    {
-                                        <span class="badge" title="@why.Why">@L["Check"]</span>
-                                    }
                                     @if (p.Warnings is not null || p.AnyOverridden)
                                     {
                                         <span class="badge" title="@p.Warnings">@(p.AnyOverridden ? L["Amounts typed"] : L["See notes"])</span>
                                     }
                                 </td>
                                 <td>@(p.FromTimeSheets ? L["Approved time sheets"] : p.Lines.Any(l => l.Kind == PayLineKind.Salary) ? L["Salary"] : L["Typed"])</td>
+                                <td>
+                                    @if (p.Status == PaycheckStatus.Draft && _plans.TryGetValue(p.Id, out var plan))
+                                    {
+                                        @(plan.PaidBy == PaidBy.DirectDeposit ? L["Direct deposit"] : L["Check"])
+                                        @if (plan.Why is not null)
+                                        {
+                                            <div class="muted">@plan.Why</div>
+                                        }
+                                    }
+                                    else if (p.Status == PaycheckStatus.Approved)
+                                    {
+                                        @(p.ByDirectDeposit ? L["Direct deposit"] : L["Check"])
+                                    }
+                                </td>
                                 <td class="num">@(regular == 0m ? "" : regular.ToString("0.##"))</td>
                                 <td class="num">@(overtime == 0m ? "" : overtime.ToString("0.##"))</td>
                                 <td class="num">@p.Gross.ToString("N2")</td>
@@ -158,7 +163,7 @@
                     </tbody>
                     <tfoot>
                         <tr>
-                            <th scope="row" colspan="4">@L["Total"]</th>
+                            <th scope="row" colspan="5">@L["Total"]</th>
                             <td class="num">@_view.Gross.ToString("N2")</td>
                             <td class="num">@_view.EmployeeTaxes.ToString("N2")</td>
                             <td class="num">@_view.Net.ToString("N2")</td>
