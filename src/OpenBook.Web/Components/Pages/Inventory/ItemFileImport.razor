@@ -48,6 +48,11 @@
             single stock adjustment, like a count (increases at the purchase cost). Price rules aren't in the file. You see every change first, and nothing changes
             unless every row is good.
         </p>
+        <p>
+            A QuickBooks Desktop item list comes in as QuickBooks exports it (<strong>Lists</strong>, <strong>Item List</strong>, <strong>Excel</strong>,
+            <strong>Export all items</strong>): sales tax items are left out, Other Charge items come in as services, stock below zero comes in as 0,
+            and columns OpenBook doesn't have, such as your own custom fields, can become item custom fields.
+        </p>
         <div class="row">
             <div class="field">
                 <label for="date">Stock changes dated</label>
@@ -85,10 +90,104 @@
             <span><span class="badge ok">@_preview.ChangedCount</span> changed</span>
             <span><span class="badge">@_preview.UnchangedCount</span> unchanged</span>
             <span><span class="badge @(_preview.ErrorCount > 0 ? "warn" : null)">@_preview.ErrorCount</span> with errors</span>
+            @if (_preview.SkippedCount > 0)
+            {
+                <span><span class="badge">@_preview.SkippedCount</span> left out</span>
+            }
         </div>
+        @if (_preview.QuickBooks)
+        {
+            <p class="muted">Read as a QuickBooks item list.</p>
+        }
         @if (_preview.Problem is not null)
         {
             <div class="alert error" role="alert">@_preview.Problem</div>
+        }
+        @if (_preview.MissingAccounts.Count > 0)
+        {
+            <div class="card">
+                <h3>Accounts your chart doesn't have</h3>
+                <p>Choose the account that takes each one's place.</p>
+                @foreach (var missing in _preview.MissingAccounts)
+                {
+                    var key = missing.Key;
+                    <div class="field">
+                        <label for="@($"account-{key}")">@missing.Name (@missing.Kind)</label>
+                        <select id="@($"account-{key}")" value="@(_accounts.TryGetValue(key, out var picked) ? picked.ToString() : "")"
+                                @onchange="e => ChooseAccountAsync(key, e.Value?.ToString())" disabled="@_busy">
+                            <option value="">Choose an account</option>
+                            @foreach (var choice in missing.Choices)
+                            {
+                                <option value="@choice.Id">@choice.Name</option>
+                            }
+                        </select>
+                    </div>
+                }
+            </div>
+        }
+        @if (_preview.NewFields.Count > 0)
+        {
+            <div class="card">
+                <h3>Columns OpenBook doesn't have</h3>
+                @if (_canAddFields)
+                {
+                    <p>Each one ticked becomes an item custom field holding text, filled in from the file.</p>
+                }
+                else
+                {
+                    <p>Making custom fields needs the accountant role, so these columns are left out. An accountant or admin can import the file to bring them in.</p>
+                }
+                @foreach (var field in _preview.NewFields)
+                {
+                    var column = field.Column;
+                    <label class="check">
+                        <input type="checkbox" checked="@field.Chosen" disabled="@(_busy || !_canAddFields)" @onchange="e => ChooseFieldAsync(column, e.Value is true)" />
+                        <span>Make a <strong>@field.Name</strong> field (@field.Filled row(s)@(field.Sample is null ? "" : $", such as {field.Sample}"))</span>
+                    </label>
+                }
+            </div>
+        }
+        @if (_preview.MissingVendors.Count > 0)
+        {
+            <div class="card">
+                <h3>Preferred vendors not in OpenBook</h3>
+                <p>@string.Join(", ", _preview.MissingVendors)</p>
+                @if (_canAddVendors)
+                {
+                    <label class="check">
+                        <input type="checkbox" checked="@_addVendors" disabled="@_busy" @onchange="e => ChooseVendorsAsync(e.Value is true)" />
+                        <span>Add these @_preview.MissingVendors.Count vendor(s), by name, so the items can name them</span>
+                    </label>
+                }
+                else
+                {
+                    <p>Adding vendors needs access to purchases. Add them under Vendors first, then check the file again.</p>
+                }
+            </div>
+        }
+        @if (_preview.BelowZero.Count > 0)
+        {
+            <details class="card">
+                <summary>@_preview.BelowZero.Count item(s) are below zero in the file and come in with 0 on hand</summary>
+                <ul>
+                    @foreach (var item in _preview.BelowZero)
+                    {
+                        <li>Line @item.Line, @item.Item: @item.Quantity.ToString("0.####", System.Globalization.CultureInfo.CurrentCulture)</li>
+                    }
+                </ul>
+            </details>
+        }
+        @if (_preview.IgnoredColumns.Count > 0)
+        {
+            <details class="card">
+                <summary>@_preview.IgnoredColumns.Count column(s) aren't brought in</summary>
+                <ul>
+                    @foreach (var column in _preview.IgnoredColumns)
+                    {
+                        <li>@column</li>
+                    }
+                </ul>
+            </details>
         }
         <label class="check">
             <input type="checkbox" @bind="_showUnchanged" />
@@ -107,7 +206,7 @@
                             <td>
                                 @if (row.Message is not null)
                                 {
-                                    <span class="out-of-balance">@row.Message</span>
+                                    <span class="@(row.Status == ItemFileRowStatus.Error ? "out-of-balance" : "muted")">@row.Message</span>
                                 }
                                 else if (row.Changes.Count > 0)
                                 {
@@ -117,6 +216,10 @@
                                             <li>@change</li>
                                         }
                                     </ul>
+                                }
+                                @foreach (var note in row.Notes)
+                                {
+                                    <div class="muted">@note</div>
                                 }
                             </td>
                         </tr>
@@ -136,7 +239,14 @@
 </div>
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
     private IReadOnlyList<Warehouse> _warehouses = [];
+    private bool _canAddFields;
+    private bool _canAddVendors;
+    private bool _addVendors;
+    private readonly HashSet<string> _newFields = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Guid> _accounts = new(StringComparer.OrdinalIgnoreCase);
     private Guid? _warehouseId;
     private DateOnly _date = CompanyTime.Today;
     private string _account = "shrinkage";
@@ -153,18 +263,30 @@
     {
         _warehouses = await Ops.RunAsync<WarehouseService, IReadOnlyList<Warehouse>>(s => s.ListAsync());
         _warehouseId = _warehouses.FirstOrDefault(w => w.IsDefault)?.Id;
+        if (AuthState is not null)
+        {
+            var user = (await AuthState).User;
+            _canAddFields = ItemFiles.MayAddFields(user);
+            _canAddVendors = ItemFiles.MayAddVendors(user);
+        }
     }
 
     private string DownloadUrl => "/inventory/items.csv" + (_warehouses.FirstOrDefault(w => w.Id == _warehouseId) is { IsDefault: false } w ? $"?warehouseId={w.Id}" : "");
 
     private ItemFileOptions Options => new(_date, _warehouses.FirstOrDefault(w => w.Id == _warehouseId) is { IsDefault: false } w ? w.Id : null,
-        _account == "opening" ? Guid.Empty : null);
+        _account == "opening" ? Guid.Empty : null)
+    {
+        NewFields = _canAddFields ? [.. _newFields] : [],
+        AddMissingVendors = _canAddVendors && _addVendors,
+        Accounts = new Dictionary<string, Guid>(_accounts, StringComparer.OrdinalIgnoreCase),
+    };
 
     private static string StatusText(ItemFileRowStatus status) => status switch
     {
         ItemFileRowStatus.New => "New",
         ItemFileRowStatus.Changed => "Changed",
         ItemFileRowStatus.Error => "Error",
+        ItemFileRowStatus.Skipped => "Left out",
         _ => "Unchanged",
     };
 
@@ -180,7 +302,27 @@
         {
             await using var stream = e.File.OpenReadStream(ItemFiles.MaxBytes);
             _csv = await OpenBook.Application.Import.ExcelFiles.ReadAsync(stream);
+            _newFields.Clear();
+            _accounts.Clear();
+            _addVendors = _canAddVendors;
             await PreviewAsync();
+            // A first look starts from the likeliest answers: every new column made a field and each missing account's
+            // likeliest stand-in; then the file is checked again with them, and every choice can still be changed.
+            var again = false;
+            if (_canAddFields && _preview!.NewFields.Count > 0)
+            {
+                _newFields.UnionWith(_preview.NewFields.Select(f => f.Column));
+                again = true;
+            }
+
+            foreach (var missing in _preview!.MissingAccounts.Where(m => m.Suggested is not null))
+            {
+                _accounts[missing.Key] = missing.Suggested!.Value;
+                again = true;
+            }
+
+            if (again)
+                await PreviewAsync();
         }
         catch (Exception ex) when (ex is DomainException or IOException)
         {
@@ -198,6 +340,30 @@
         var (csv, options) = (_csv!, Options);
         _preview = await Ops.RunAsync<ItemFileService, ItemFilePlan>(s => s.PreviewAsync(csv, options), _closingPassword);
         _needsClosingPassword |= ClosedPeriod.NeedsPassword(_preview.ProblemCode);
+    }
+
+    private Task ChooseFieldAsync(string column, bool chosen)
+    {
+        if (chosen)
+            _newFields.Add(column);
+        else
+            _newFields.Remove(column);
+        return CheckAgainAsync();
+    }
+
+    private Task ChooseVendorsAsync(bool add)
+    {
+        _addVendors = add;
+        return CheckAgainAsync();
+    }
+
+    private Task ChooseAccountAsync(string key, string? value)
+    {
+        if (Guid.TryParse(value, out var id))
+            _accounts[key] = id;
+        else
+            _accounts.Remove(key);
+        return CheckAgainAsync();
     }
 
     private async Task CheckAgainAsync()
