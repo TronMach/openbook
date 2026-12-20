@@ -93,6 +93,7 @@ public static class DependencyInjection
         services.AddScoped<OpenBook.Application.Settlements.ISettlementStore, EfSettlementStore>();
         services.AddScoped<OpenBook.Application.Settlements.IOwnerStore, EfOwnerStore>();
         services.AddScoped<OpenBook.Application.Payroll.IPayrollStore, EfPayrollStore>();
+        services.AddSingleton<OpenBook.Application.Payroll.IPayrollFormFiller, OpenBook.Infrastructure.Forms.PayrollFormFiller>();
         services.AddScoped<OpenBook.Application.Settlements.ITruckReceiptStore, EfTruckReceiptStore>();
         services.AddScoped<OpenBook.Application.Accounts.IPartnerStore, EfPartnerStore>();
         services.AddScoped<OpenBook.Application.Channels.IChannelOrderStore, EfChannelOrderStore>();

@@ -88,6 +88,8 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<OpenBook.Domain.Payroll.Paycheck> Paychecks => Set<OpenBook.Domain.Payroll.Paycheck>();
     public DbSet<OpenBook.Domain.Payroll.PayrollSettings> PayrollSettings => Set<OpenBook.Domain.Payroll.PayrollSettings>();
     public DbSet<OpenBook.Domain.Payroll.PayRun> PayRuns => Set<OpenBook.Domain.Payroll.PayRun>();
+    public DbSet<OpenBook.Domain.Payroll.PayrollPayment> PayrollPayments => Set<OpenBook.Domain.Payroll.PayrollPayment>();
+    public DbSet<OpenBook.Domain.Payroll.PayrollFiling> PayrollFilings => Set<OpenBook.Domain.Payroll.PayrollFiling>();
     public DbSet<OpenBook.Domain.Settlements.ReserveInterestRun> ReserveInterestRuns => Set<OpenBook.Domain.Settlements.ReserveInterestRun>();
     public DbSet<OpenBook.Domain.Settlements.Load> Loads => Set<OpenBook.Domain.Settlements.Load>();
     public DbSet<OpenBook.Domain.Nonprofit.RestrictionRelease> RestrictionReleases => Set<OpenBook.Domain.Nonprofit.RestrictionRelease>();
@@ -1798,6 +1800,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Ignore(e => e.Georgia);
             b.Ignore(e => e.SalaryPerPeriod);
             b.Ignore(e => e.HourlyRate);
+            b.Ignore(e => e.NewHireDue);
             b.Property(e => e.Email).HasMaxLength(320);
             b.HasOne<OpenBook.Domain.Segments.Segment>().WithMany().HasForeignKey(e => e.ClassId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<OpenBook.Domain.Projects.Worker>().WithMany().HasForeignKey(e => e.WorkerId).OnDelete(DeleteBehavior.Restrict);
@@ -1875,6 +1878,10 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasKey(s => s.Id);
             b.Property(s => s.SutaPercent).HasColumnName("SutaPercentTenThousandths").HasConversion(TenThousandths);
             b.Property(s => s.WorkweekStart).HasConversion<string>().HasMaxLength(10);
+            b.Property(s => s.FederalSchedule).HasConversion<string>().HasMaxLength(20);
+            b.Property(s => s.GeorgiaPayer).HasConversion<string>().HasMaxLength(20);
+            b.Property(s => s.GeorgiaWithholdingId).HasMaxLength(20);
+            b.Property(s => s.GeorgiaDolAccount).HasMaxLength(20);
             b.Ignore(s => s.HasAccounts);
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.WagesAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.EmployerTaxesAccountId).OnDelete(DeleteBehavior.Restrict);
@@ -1883,6 +1890,39 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.FutaAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.GeorgiaWithholdingAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.GeorgiaSutaAccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Payroll (L10 P4a): taxes paid to an agency for a deposit period (voided, never deleted), and notes that a quarter's
+        // return was filed (removable, like sales tax filings).
+        modelBuilder.Entity<OpenBook.Domain.Payroll.PayrollPayment>(b =>
+        {
+            b.ToTable("PayrollPayments");
+            b.HasKey(p => p.Id);
+            b.Property(p => p.Id).ValueGeneratedNever();
+            b.Property(p => p.Agency).HasConversion<string>().HasMaxLength(20);
+            b.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(p => p.Amount).HasColumnName("AmountMinor").HasConversion(MinorUnits);
+            b.Property(p => p.Reference).HasMaxLength(OpenBook.Domain.Payroll.PayrollPayment.MaxReferenceLength);
+            b.Property(p => p.Memo).HasMaxLength(500);
+            b.Property(p => p.VoidReason).HasMaxLength(200);
+            b.Property(p => p.CreatedBy).HasMaxLength(100);
+            b.Ignore(p => p.Counts);
+            b.HasIndex(p => new { p.Agency, p.PeriodEnd });
+            b.HasOne<Account>().WithMany().HasForeignKey(p => p.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<JournalEntry>().WithMany().HasForeignKey(p => p.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<OpenBook.Domain.Payroll.PayrollFiling>(b =>
+        {
+            b.ToTable("PayrollFilings");
+            b.HasKey(f => f.Id);
+            b.Property(f => f.Id).ValueGeneratedNever();
+            b.Property(f => f.Form).HasConversion<string>().HasMaxLength(20);
+            b.Property(f => f.AmountReported).HasColumnName("AmountReportedMinor").HasConversion(MinorUnits);
+            b.Property(f => f.Reference).HasMaxLength(100);
+            b.Property(f => f.FiledBy).HasMaxLength(100);
+            b.Ignore(f => f.Label);
+            b.HasIndex(f => new { f.Year, f.Quarter, f.Form }).IsUnique();
         });
 
         modelBuilder.Entity<OpenBook.Domain.Settlements.OwnerSettlement>(b =>

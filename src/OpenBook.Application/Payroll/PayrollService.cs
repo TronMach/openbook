@@ -36,6 +36,22 @@ public interface IPayrollStore
     /// <summary>Tracked, with their lines.</summary>
     Task<IReadOnlyList<Paycheck>> ListRunPaychecksAsync(Guid runId, CancellationToken ct);
 
+    /// <summary>Tracked, every payment to every agency, voided ones too.</summary>
+    Task<IReadOnlyList<PayrollPayment>> ListPaymentsAsync(CancellationToken ct);
+
+    Task<PayrollPayment?> GetPaymentAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Tracked, every quarter's filing notes.</summary>
+    Task<IReadOnlyList<PayrollFiling>> ListFilingsAsync(CancellationToken ct);
+
+    Task<PayrollFiling?> GetFilingAsync(Guid id, CancellationToken ct);
+
+    void Add(PayrollPayment payment);
+
+    void Add(PayrollFiling filing);
+
+    void Remove(PayrollFiling filing);
+
     void Add(Employee employee);
 
     void Add(PayRun run);
@@ -285,6 +301,7 @@ public sealed class PayrollService(
                 throw new DomainException("account.inactive", $"'{bank.Name}' is inactive.");
         }
 
+        await PayrollQuarterService.EnsureQuarterOpenAsync(store, probe.PayDate, ct);
         await using var turn = await unitOfWork.BeginTurnAsync(ct);
         var paycheck = await store.GetPaycheckAsync(id, ct) ?? throw new EntityNotFoundException(PaycheckEntity, id);
         var employee = await store.GetEmployeeAsync(paycheck.EmployeeId, ct) ?? throw new EntityNotFoundException(EmployeeEntity, paycheck.EmployeeId);
@@ -315,6 +332,8 @@ public sealed class PayrollService(
     {
         var paycheck = await store.GetPaycheckAsync(id, ct) ?? throw new EntityNotFoundException(PaycheckEntity, id);
         var name = (await store.GetEmployeeAsync(paycheck.EmployeeId, ct))?.Name ?? "";
+        if (paycheck.Status == PaycheckStatus.Approved)
+            await PayrollQuarterService.EnsureQuarterOpenAsync(store, paycheck.PayDate, ct);
         await using var transaction = await unitOfWork.BeginAsync(ct);
         var before = Snapshot(paycheck, name);
         var wasApproved = paycheck.Status == PaycheckStatus.Approved;

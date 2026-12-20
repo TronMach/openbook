@@ -31,6 +31,21 @@ internal sealed class EfPayrollStore(OpenBookDbContext db) : IPayrollStore
     public async Task<IReadOnlyList<Paycheck>> ListRunPaychecksAsync(Guid runId, CancellationToken ct) =>
         await db.Paychecks.Where(p => p.PayRunId == runId).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<PayrollPayment>> ListPaymentsAsync(CancellationToken ct) =>
+        (await db.PayrollPayments.ToListAsync(ct)).OrderByDescending(p => p.Date).ThenByDescending(p => p.CreatedAt.UtcTicks).ToList();
+
+    public Task<PayrollPayment?> GetPaymentAsync(Guid id, CancellationToken ct) => db.PayrollPayments.SingleOrDefaultAsync(p => p.Id == id, ct);
+
+    public async Task<IReadOnlyList<PayrollFiling>> ListFilingsAsync(CancellationToken ct) => await db.PayrollFilings.ToListAsync(ct);
+
+    public Task<PayrollFiling?> GetFilingAsync(Guid id, CancellationToken ct) => db.PayrollFilings.SingleOrDefaultAsync(f => f.Id == id, ct);
+
+    public void Add(PayrollPayment payment) => db.PayrollPayments.Add(payment);
+
+    public void Add(PayrollFiling filing) => db.PayrollFilings.Add(filing);
+
+    public void Remove(PayrollFiling filing) => db.PayrollFilings.Remove(filing);
+
     public void Add(Employee employee) => db.Employees.Add(employee);
 
     public void Add(PayRun run) => db.PayRuns.Add(run);

@@ -1,0 +1,250 @@
+@page "/payroll/liabilities"
+@inject PayrollService Payroll
+@inject PayrollQuarterService Quarters
+@inject AccountService Accounts
+
+<PageTitle>@L["Pay liabilities"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Pay liabilities"]</h1>
+        <ActionLink Class="button secondary" Href="/payroll/quarters">@L["Quarterly returns"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/payroll">@L["Payroll"]</ActionLink>
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (Saved is not null)
+    {
+        <div class="alert success" role="status">@L["Payment recorded."]</div>
+    }
+    else if (Voided is not null)
+    {
+        <div class="alert success" role="status">@L["Payment voided."]</div>
+    }
+
+    @if (!_on)
+    {
+        <p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn it on"]</ActionLink></p>
+    }
+    else
+    {
+        <p class="muted">@L["What approved paychecks owe each agency, and when it's due by your deposit schedules (Payroll settings). OpenBook doesn't pay: deposit through EFTPS, the Georgia Tax Center or the DOL's Employer Portal, then record the payment here so it's posted and counted on the returns."]</p>
+        @foreach (var warning in _liabilities.Warnings)
+        {
+            <div class="alert notice" role="note">@warning</div>
+        }
+
+        @foreach (var agency in _liabilities.Agencies)
+        {
+            var shown = agency.Deposits.Where(d => !d.IsPaid || d.Deposit.Due >= _today.AddDays(-90)).ToList();
+            <section class="card" aria-labelledby="@($"agency-{agency.Agency}")">
+                <h2 id="@($"agency-{agency.Agency}")">@PayrollQuarterService.AgencyLabel(agency.Agency) <span class="muted">@L["{0} owed", agency.Owed.ToString("N2")]</span></h2>
+                @if (shown.Count == 0)
+                {
+                    <p>@L["Nothing owed."]</p>
+                }
+                else
+                {
+                    <table class="data">
+                        <thead>
+                            <tr>
+                                <th>@L["Paydays"]</th>
+                                <th>@L["Due"]</th>
+                                <th class="num">@L["Taxes"]</th>
+                                <th class="num">@L["Paid"]</th>
+                                <th class="num">@L["Left to pay"]</th>
+                                <th><span class="visually-hidden">@L["Actions"]</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var line in shown)
+                            {
+                                var d = line.Deposit;
+                                <tr class="@(line.IsLate(_today) ? "urgent" : line.IsPaid ? "muted" : null)">
+                                    <td>@Period(d.PeriodStart, d.PeriodEnd)@(d.Kind == DepositKind.NextDay ? L[" ($100,000 day: next business day)"] : "")</td>
+                                    <td>
+                                        @d.Due.ToString("d")
+                                        @if (d.Carried)
+                                        {
+                                            <span class="hint">@L["or sooner, once the year's unpaid FUTA passes $500"]</span>
+                                        }
+                                        @if (line.IsLate(_today))
+                                        {
+                                            <span class="badge">@L["Late"]</span>
+                                        }
+                                    </td>
+                                    <td class="num">@d.Amount.ToString("N2")</td>
+                                    <td class="num">@line.Paid.ToString("N2")</td>
+                                    <td class="num">@line.Owed.ToString("N2")</td>
+                                    <td>
+                                        @if (!line.IsPaid)
+                                        {
+                                            <a href="@($"/payroll/liabilities?agency={agency.Agency}&from={d.PeriodStart:yyyy-MM-dd}&to={d.PeriodEnd:yyyy-MM-dd}&amount={line.Owed.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}#record")">@L["Record payment"]</a>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                @if (agency.Unapplied > 0m)
+                {
+                    <p class="hint">@L["{0} paid that isn't matched to taxes owed yet: it counts toward the next deposit.", agency.Unapplied.ToString("N2")]</p>
+                }
+            </section>
+        }
+
+        <section class="card" id="record" aria-labelledby="record-title">
+            <h2 id="record-title">@L["Record a payment"]</h2>
+            <PostForm Action="/payroll/payments">
+                <AntiforgeryToken />
+                <div class="row">
+                    <div class="field">
+                        <label for="pay-agency">@L["Paid to"]</label>
+                        <select id="pay-agency" name="agency">
+                            @foreach (var a in Enum.GetValues<PayrollAgency>())
+                            {
+                                <option value="@a" selected="@(_agency == a)">@PayrollQuarterService.AgencyLabel(a)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="pay-from">@L["For paydays from"]</label>
+                        <input id="pay-from" name="periodStart" type="date" required value="@From" />
+                    </div>
+                    <div class="field">
+                        <label for="pay-to">@L["To"]</label>
+                        <input id="pay-to" name="periodEnd" type="date" required value="@To" />
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="pay-date">@L["Paid on"]</label>
+                        <input id="pay-date" name="date" type="date" required value="@_today.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="field">
+                        <label for="pay-amount">@L["Amount"]</label>
+                        <input id="pay-amount" name="amount" inputmode="decimal" required value="@Amount" />
+                    </div>
+                    <div class="field">
+                        <label for="pay-bank">@L["Paid from"]</label>
+                        <select id="pay-bank" name="bankAccountId">
+                            @foreach (var bank in _banks)
+                            {
+                                <option value="@bank.Id">@bank.Name</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="pay-reference">@L["Confirmation number"]</label>
+                        <input id="pay-reference" name="reference" maxlength="@PayrollPayment.MaxReferenceLength" />
+                    </div>
+                    <div class="field">
+                        <label for="pay-memo">@L["Memo"]</label>
+                        <input id="pay-memo" name="memo" maxlength="500" />
+                    </div>
+                </div>
+                <div class="field checkbox">
+                    <label><input type="checkbox" name="outside" value="true" /> @L["Paid by a previous payroll service for paychecks from before OpenBook (posts nothing, counts on the returns)"]</label>
+                </div>
+                <div class="actions"><button type="submit">@L["Record payment"]</button></div>
+            </PostForm>
+            <p class="hint">@L["A 941 payment is split between Federal Withholding Payable and FICA Payable as the paydays' taxes were."]</p>
+        </section>
+
+        <section class="card" id="payments" aria-labelledby="payments-title">
+            <h2 id="payments-title">@L["Payments"]</h2>
+            @if (_liabilities.Payments.Count == 0)
+            {
+                <p>@L["No payments recorded yet."]</p>
+            }
+            else
+            {
+                <table class="data">
+                    <thead>
+                        <tr>
+                            <th>@L["Paid on"]</th>
+                            <th>@L["Paid to"]</th>
+                            <th>@L["Paydays"]</th>
+                            <th class="num">@L["Amount"]</th>
+                            <th>@L["Confirmation number"]</th>
+                            <th><span class="visually-hidden">@L["Actions"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in _liabilities.Payments)
+                        {
+                            <tr class="@(p.Counts ? null : "muted")">
+                                <td>@p.Date.ToString("d")</td>
+                                <td>@PayrollQuarterService.AgencyShort(p.Agency)@(p.Outside ? L[" (previous service)"] : "")</td>
+                                <td>@Period(p.PeriodStart, p.PeriodEnd)</td>
+                                <td class="num">@p.Amount.ToString("N2")</td>
+                                <td>@p.Reference</td>
+                                <td>
+                                    @if (p.Counts)
+                                    {
+                                        <PostForm Action="@($"/payroll/payments/{p.Id}/void")">
+                                            <AntiforgeryToken />
+                                            <button type="submit" class="link" data-confirm="@L["Void this payment? Its entry is reversed and the taxes show as owed again."]">@L["Void"]</button>
+                                        </PostForm>
+                                    }
+                                    else
+                                    {
+                                        @L["Voided"]
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private bool _on;
+    private DateOnly _today;
+    private PayrollLiabilities _liabilities = new([], [], []);
+    private IReadOnlyList<Account> _banks = [];
+    private PayrollAgency _agency;
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Voided { get; set; }
+
+    [SupplyParameterFromQuery(Name = "agency")]
+    public string? AgencyText { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? From { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? To { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Amount { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _today = CompanyTime.Today;
+        _on = await Payroll.IsOnAsync();
+        if (!_on)
+            return;
+        _agency = Enum.TryParse<PayrollAgency>(AgencyText, out var agency) ? agency : PayrollAgency.Irs941;
+        _liabilities = await Quarters.LiabilitiesAsync();
+        _banks = [.. (await Accounts.GetChartAsync()).Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type == AccountType.Bank)];
+    }
+
+    private static string Period(DateOnly start, DateOnly end) => start == end ? start.ToString("d") : $"{start:d} – {end:d}";
+}

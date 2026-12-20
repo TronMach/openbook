@@ -169,6 +169,23 @@
         var returns = await Get<OpenBook.Application.SalesTax.SalesTaxPaymentService>().ReturnsDueAsync(today);
         Add(returns.Count, L["Sales tax returns to file"], "/sales-tax",
             returns.Count > 0 ? L["Next: {0}, due {1}", returns[0].Agency.Name, Labels.Date(returns[0].DueOn)].Value : null, urgent: returns.Any(r => r.DueOn < today));
+        // Payroll (L10 P4a): taxes coming due, quarterly returns to file and new hires to report; only for those who can open payroll.
+        if (Company.UsesPayroll && User.CanReach("/payroll/liabilities"))
+        {
+            var quarters = Get<OpenBook.Application.Payroll.PayrollQuarterService>();
+            var deposits = await quarters.DepositsDueAsync(today);
+            Add(deposits.Count, L["Payroll taxes to pay"], "/payroll/liabilities",
+                deposits.Count > 0 ? L["Next: {0} to {1}, due {2}", deposits[0].Owed.ToString("N2"), OpenBook.Application.Payroll.PayrollQuarterService.AgencyShort(deposits[0].Deposit.Agency), Labels.Date(deposits[0].Deposit.Due)].Value : null,
+                urgent: deposits.Any(d => d.IsLate(today)));
+            var payrollReturns = await quarters.ReturnsDueAsync(today);
+            Add(payrollReturns.Count, L["Payroll returns to file"], "/payroll/quarters",
+                payrollReturns.Count > 0 ? L["Next: {0} for quarter {1} of {2}, due {3}", OpenBook.Domain.Payroll.PayrollFiling.FormLabel(payrollReturns[0].Form), payrollReturns[0].Quarter, payrollReturns[0].Year, Labels.Date(payrollReturns[0].Due)].Value : null,
+                urgent: payrollReturns.Any(r => r.Due < today));
+            var hires = await quarters.NewHiresAsync(today);
+            Add(hires.Count, L["New hires to report to Georgia"], hires.Count == 1 ? $"/payroll/employees/{hires[0].Id}#new-hire" : "/payroll/employees",
+                hires.Count > 0 ? L["Within 10 days of hiring. Next: {0}, by {1}", hires[0].Name, Labels.Date(hires[0].NewHireDue)].Value : null, urgent: hires.Any(e => e.NewHireDue < today));
+        }
+
         var unregistered = await Get<OpenBook.Application.SalesTax.NexusService>().UnregisteredAsync(today);
         Add(unregistered.Count, L["States past their sales tax threshold"], "/reports/sales-by-state",
             unregistered.Count > 0 ? L["{0}: no tax agency set up there. Check whether to register.", string.Join(", ", unregistered.Select(s => s.Region))].Value : null, urgent: true);
