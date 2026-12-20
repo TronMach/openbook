@@ -95,9 +95,9 @@ public sealed class GoToFinder(
             list.Add(new Candidate(new GoToPlace(href, label, where), $"{where} {extra}", penalty));
         }
 
-        foreach (var area in Editions.Menu(view.Edition, view.Settlements, view.Dispatch).Append("/settings"))
+        foreach (var area in Editions.Menu(view.Edition, view.Settlements, view.Dispatch, view.Payroll).Append("/settings"))
             Add(area, catalog.AreaLabel(area, view.Edition) ?? PageCatalog.Humanize(area), L["Area"]);
-        foreach (var group in catalog.Groups(view.Edition, view.Settlements, view.Dispatch))
+        foreach (var group in catalog.Groups(view.Edition, view.Settlements, view.Dispatch, view.Payroll))
         {
             foreach (var link in group.Links.OfType<PageLink>())
                 Add(link.Href, link.Label, group.Title);
@@ -127,7 +127,7 @@ public sealed class GoToFinder(
         // Pages only another edition's menus list still open; they come after the person's own.
         foreach (var edition in Enum.GetValues<Edition>().Where(e => e != view.Edition))
         {
-            foreach (var group in catalog.Groups(edition, settlements: true, dispatch: true))
+            foreach (var group in catalog.Groups(edition, settlements: true, dispatch: true, payroll: true))
             {
                 foreach (var link in group.Links.OfType<PageLink>())
                     Add(link.Href, link.Label, group.Title, penalty: 15);

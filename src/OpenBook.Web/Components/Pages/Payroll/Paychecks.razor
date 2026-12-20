@@ -1,0 +1,50 @@
+@page "/payroll/paychecks"
+@inject PayrollService Payroll
+
+<PageTitle>@L["Paychecks"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Paychecks"]</h1>
+        <ActionLink Class="button" Href="/payroll/paychecks/new">@L["New paycheck"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/payroll">@L["Payroll"]</ActionLink>
+    </div>
+
+    @if (_paychecks.Count == 0)
+    {
+        <p>@L["No paychecks yet."]</p>
+    }
+    else
+    {
+        <table class="data">
+            <thead>
+                <tr>
+                    <th>@L["Pay date"]</th><th>@L["Number"]</th><th>@L["Employee"]</th><th>@L["Status"]</th><th class="num">@L["Gross"]</th>
+                    <th class="num">@L["Employee taxes"]</th><th class="num">@L["Net"]</th><th class="num">@L["Your payroll taxes"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var v in _paychecks)
+                {
+                    var p = v.Paycheck;
+                    <tr class="@(p.Status == PaycheckStatus.Voided ? "muted" : "")">
+                        <td><a href="/payroll/paychecks/@p.Id">@p.PayDate.ToString("d")</a></td>
+                        <td>@(p.Number > 0 ? p.Number.ToString(System.Globalization.CultureInfo.CurrentCulture) : "")</td>
+                        <td>@v.EmployeeName</td>
+                        <td>@PayrollLabels.Status(L, p)@(p.AnyOverridden ? " " + L["(amounts typed)"] : "")</td>
+                        <td class="num">@p.Gross.ToString("N2")</td>
+                        <td class="num">@p.EmployeeTaxes.ToString("N2")</td>
+                        <td class="num">@p.Net.ToString("N2")</td>
+                        <td class="num">@p.EmployerTaxes.ToString("N2")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<PaycheckView> _paychecks = [];
+
+    protected override async Task OnInitializedAsync() => _paychecks = await Payroll.ListPaychecksAsync();
+}

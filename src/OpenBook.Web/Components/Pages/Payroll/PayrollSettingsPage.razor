@@ -1,0 +1,108 @@
+@page "/payroll/settings"
+@inject PayrollService Payroll
+@inject AccountService Accounts
+
+<PageTitle>@L["Payroll settings"] · OpenBook</PageTitle>
+
+<div class="card">
+    <div class="toolbar">
+        <h1>@L["Payroll settings"]</h1>
+        <ActionLink Class="button secondary" Href="/payroll">@L["Payroll"]</ActionLink>
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (Saved is not null)
+    {
+        <div class="alert success" role="status">@L["Saved."]</div>
+    }
+
+    @if (!_on)
+    {
+        <p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn it on"]</ActionLink></p>
+    }
+    else
+    {
+        <section aria-labelledby="suta-title">
+            <h2 id="suta-title">@L["Georgia unemployment rate"]</h2>
+            <p class="muted">@L["The Georgia Department of Labor sends your rate each year on the DOL-626 notice. New employers start at {0}%. The 0.06% administrative assessment is added on its own line.", PayrollSettings.NewEmployerSutaPercent]</p>
+            <PostForm Action="/payroll/settings" class="row">
+                <AntiforgeryToken />
+                <div class="field">
+                    <label for="suta-percent">@L["Rate (percent)"]</label>
+                    <input id="suta-percent" name="sutaPercent" inputmode="decimal" required value="@_settings.SutaPercent.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" />
+                </div>
+                <div class="field">
+                    <label for="suta-year">@L["For the year"]</label>
+                    <input id="suta-year" name="sutaYear" type="number" min="2000" max="2100" value="@(_settings.SutaYear ?? CompanyTime.Today.Year)" />
+                </div>
+                <div class="actions"><button type="submit">@L["Save"]</button></div>
+            </PostForm>
+        </section>
+
+        <section aria-labelledby="accounts-title">
+            <h2 id="accounts-title">@L["Accounts"]</h2>
+            @if (!_settings.HasAccounts)
+            {
+                <p>@L["Payroll makes its accounts when the first paycheck is approved, or uses yours if they have these names: Salaries and Wages, Payroll Taxes, Federal Withholding Payable, FICA Payable, Federal Unemployment Payable, Georgia Withholding Payable and Georgia Unemployment Payable."]</p>
+            }
+            else
+            {
+                <ul>
+                    @foreach (var id in new[] { _settings.WagesAccountId, _settings.EmployerTaxesAccountId, _settings.FederalWithholdingAccountId, _settings.FicaAccountId, _settings.FutaAccountId, _settings.GeorgiaWithholdingAccountId, _settings.GeorgiaSutaAccountId })
+                    {
+                        if (id is { } accountId && _chart?.Find(accountId) is { } account)
+                        {
+                            <li><a href="/accounts/@account.Id">@account.Name</a></li>
+                        }
+                    }
+                </ul>
+            }
+        </section>
+
+        <section aria-labelledby="tables-title">
+            <h2 id="tables-title">@L["Tax tables in this version"]</h2>
+            <ul>
+                @foreach (var t in PayrollTables.Federal)
+                {
+                    <li>@L["Federal {0}: {1}, checked {2}.", t.Year, t.Source, t.CheckedOn.ToString("d")]</li>
+                }
+                @foreach (var t in PayrollTables.Georgia)
+                {
+                    <li>@L["Georgia {0}: {1}, checked {2}.", t.Year, t.Source, t.CheckedOn.ToString("d")]</li>
+                }
+            </ul>
+            <p class="hint">@L["Paychecks dated in a year without federal tables can't be calculated: update OpenBook, or type the amounts. When Georgia's tables for a new year aren't in this version yet, the last year's are used with a warning on each paycheck."]</p>
+        </section>
+
+        <section aria-labelledby="off-title">
+            <h2 id="off-title">@L["Turn off payroll"]</h2>
+            <p class="hint">@L["Takes Payroll out of the menu and stops new paychecks. Employees and paychecks stay as they are, and turning it on again brings them back."]</p>
+            <PostForm Action="/payroll/turn-off">
+                <AntiforgeryToken />
+                <button type="submit" class="secondary" data-confirm="@L["Turn off payroll?"]">@L["Turn off payroll"]</button>
+            </PostForm>
+        </section>
+    }
+</div>
+
+@code {
+    private bool _on;
+    private PayrollSettings _settings = PayrollSettings.Create();
+    private ChartOfAccounts? _chart;
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _on = await Payroll.IsOnAsync();
+        _settings = await Payroll.GetSettingsAsync();
+        _chart = await Accounts.GetChartAsync();
+    }
+}

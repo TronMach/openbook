@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Companies\CommonPasswords.txt" LogicalName="OpenBook.Domain.Companies.CommonPasswords.txt" />
+    <EmbeddedResource Include="Payroll\Tables\*.json" LogicalName="OpenBook.Domain.Payroll.Tables.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

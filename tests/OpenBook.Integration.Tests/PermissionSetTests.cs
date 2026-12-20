@@ -57,7 +57,7 @@ public sealed class PermissionSetTests : IAsyncLifetime
         Assert.Equal("permission_set.level_invalid", (await Assert.ThrowsAsync<DomainException>(() =>
             Run(sp => sp.GetRequiredService<PermissionSetService>().CreateAsync("Boss", null, new Dictionary<string, UserRole> { ["sales"] = UserRole.Admin })))).Code);
         Assert.Equal("permission_set.area_invalid", (await Assert.ThrowsAsync<DomainException>(() =>
-            Run(sp => sp.GetRequiredService<PermissionSetService>().CreateAsync("Odd", null, new Dictionary<string, UserRole> { ["payroll"] = UserRole.ViewOnly })))).Code);
+            Run(sp => sp.GetRequiredService<PermissionSetService>().CreateAsync("Odd", null, new Dictionary<string, UserRole> { ["boats"] = UserRole.ViewOnly })))).Code);
         Assert.Equal("permission_set.in_use", (await Assert.ThrowsAsync<DomainException>(() =>
             Run(sp => sp.GetRequiredService<PermissionSetService>().SetActiveAsync(set.Id, false)))).Code);
 

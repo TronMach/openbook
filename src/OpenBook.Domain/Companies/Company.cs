@@ -214,6 +214,14 @@ public sealed class Company
     public void SetPaysOwnerOperators(bool pays) => PaysOwnerOperators = pays;
 
     /// <summary>
+    /// Whether payroll is turned on (L10): the Payroll area is in the menus for accountants and admins, and paychecks can
+    /// be made. Off until someone turns it on, on Desktop and Server alike.
+    /// </summary>
+    public bool UsesPayroll { get; private set; }
+
+    public void SetUsesPayroll(bool uses) => UsesPayroll = uses;
+
+    /// <summary>
     /// Whether sales may take more stock than is on hand, for items that follow the company (<see cref="Sales.Item.SellShort"/>):
     /// for businesses that don't keep exact counts. Off by default.
     /// </summary>

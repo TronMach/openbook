@@ -1,0 +1,33 @@
+{
+  "jurisdiction": "federal",
+  "year": 2026,
+  "source": "IRS Publication 15-T (2026), Federal Income Tax Withholding Methods: section 1, Worksheet 1A and the 2026 Annual Percentage Method Tables; Social Security wage base from the SSA's 2026 contribution and benefit base",
+  "url": "https://www.irs.gov/pub/irs-prior/p15t--2026.pdf",
+  "checkedOn": "2026-12-19",
+  "deductionMarriedJointly": 12900,
+  "deductionOther": 8600,
+  "allowance": 4300,
+  "supplementalPercent": 22,
+  "supplementalOverMillionPercent": 37,
+  "socialSecurityPercent": 6.2,
+  "socialSecurityWageBase": 184500,
+  "medicarePercent": 1.45,
+  "additionalMedicarePercent": 0.9,
+  "additionalMedicareThreshold": 200000,
+  "futaPercent": 0.6,
+  "futaWageBase": 7000,
+  "schedules": {
+    "marriedJointly": {
+      "standard": [[0, 0, 0], [19300, 0, 10], [44100, 2480, 12], [120100, 11600, 22], [230700, 35932, 24], [422850, 82048, 32], [531750, 116896, 35], [788000, 206583.50, 37]],
+      "step2": [[0, 0, 0], [16100, 0, 10], [28500, 1240, 12], [66500, 5800, 22], [121800, 17966, 24], [217875, 41024, 32], [272325, 58448, 35], [400450, 103291.75, 37]]
+    },
+    "single": {
+      "standard": [[0, 0, 0], [7500, 0, 10], [19900, 1240, 12], [57900, 5800, 22], [113200, 17966, 24], [209275, 41024, 32], [263725, 58448, 35], [648100, 192979.25, 37]],
+      "step2": [[0, 0, 0], [8050, 0, 10], [14250, 620, 12], [33250, 2900, 22], [60900, 8983, 24], [108938, 20512, 32], [136163, 29224, 35], [328350, 96489.63, 37]]
+    },
+    "headOfHousehold": {
+      "standard": [[0, 0, 0], [15550, 0, 10], [33250, 1770, 12], [83000, 7740, 22], [121250, 16155, 24], [217300, 39207, 32], [271750, 56631, 35], [656150, 191171, 37]],
+      "step2": [[0, 0, 0], [12075, 0, 10], [20925, 885, 12], [45800, 3870, 22], [64925, 8077.50, 24], [112950, 19603.50, 32], [140175, 28315.50, 35], [332375, 95585.50, 37]]
+    }
+  }
+}

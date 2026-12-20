@@ -56,7 +56,8 @@ public static class Editions
     /// <summary>The main menu's links, in order (paths; the layout knows each one's label).</summary>
     /// <param name="settlements">Whether the company is paid by carrier settlements, which any edition's menu then has.</param>
     /// <param name="dispatch">Whether the company pays owner-operators and dispatches loads, which any edition's menu then has.</param>
-    public static IReadOnlyList<string> Menu(Edition edition, bool settlements = false, bool dispatch = false)
+    /// <param name="payroll">Whether payroll is turned on, which puts Payroll after Banking (before Reports when there's no Banking).</param>
+    public static IReadOnlyList<string> Menu(Edition edition, bool settlements = false, bool dispatch = false, bool payroll = false)
     {
         var menu = Usual(edition);
         if (settlements)
@@ -64,6 +65,14 @@ public static class Editions
             // First after Home in the trucking edition, where settlements are the sales; after Sales elsewhere.
             var after = edition == Edition.Trucking ? "/" : "/sales";
             menu = [.. menu.SelectMany(href => href == after ? [href, "/settlements"] : (IEnumerable<string>)[href])];
+        }
+
+        if (payroll)
+        {
+            var after = menu.Contains("/banking") ? "/banking" : menu.Contains("/reports") ? "/reports" : menu[^1];
+            menu = after == "/reports"
+                ? [.. menu.SelectMany(href => href == after ? ["/payroll", href] : (IEnumerable<string>)[href])]
+                : [.. menu.SelectMany(href => href == after ? [href, "/payroll"] : (IEnumerable<string>)[href])];
         }
 
         // A carrier's loads come before its sales: they're what's invoiced.
