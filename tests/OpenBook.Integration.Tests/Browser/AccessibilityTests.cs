@@ -250,7 +250,15 @@ public sealed partial class AccessibilityTests(DemoBrowserApp app)
         public string Report(int pages, IEnumerable<string> unreached)
         {
             var text = new StringBuilder();
-            text.AppendLine(CultureInfo.InvariantCulture, $"{pages} pages checked; {_rules.Count} rule(s) failed.");
+            // The first line is all a test run's summary shows, so it names each rule with its first page and element.
+            text.Append(CultureInfo.InvariantCulture, $"{pages} pages checked; {_rules.Count} rule(s) failed");
+            foreach (var (rule, (_, onPages)) in _rules)
+            {
+                var (path, elements) = onPages.First();
+                text.Append(CultureInfo.InvariantCulture, $" | {rule} on {onPages.Count} page(s), first {path}: {elements.FirstOrDefault()?.ReplaceLineEndings(" ")}");
+            }
+
+            text.AppendLine(".");
             foreach (var (rule, (help, onPages)) in _rules)
             {
                 text.AppendLine().AppendLine(CultureInfo.InvariantCulture, $"{rule}: {help} ({onPages.Count} page(s))");
