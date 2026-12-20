@@ -16,11 +16,11 @@
                 @* The simple view's menus are in the bar below; here the nav only keeps the space. *@
                 @if (!_simple && _menu == MenuStyle.DropDowns)
                 {
-                    <FullMenu User="context.User" Edition="_edition" Settlements="_settlements" Dispatch="_dispatch" Icons="_icons" />
+                    <FullMenu User="context.User" Edition="_edition" Settlements="_settlements" Dispatch="_dispatch" Payroll="_payroll" Icons="_icons" />
                 }
                 else if (!_simple && _bar is null)
                 {
-                    @foreach (var href in Editions.Menu(_edition, _settlements, _dispatch).Where(context.User.CanReach))
+                    @foreach (var href in Editions.Menu(_edition, _settlements, _dispatch, _payroll).Where(context.User.CanReach))
                     {
                         @MenuLink(href, entry: href != "/")
                     }
@@ -203,6 +203,7 @@ else
     private Edition _edition;
     private bool _settlements;
     private bool _dispatch;
+    private bool _payroll;
     private bool _simple;
     private MenuStyle _menu;
     private bool _icons = true;
@@ -240,6 +241,7 @@ else
         _edition = view.Edition;
         _settlements = view.Settlements;
         _dispatch = view.Dispatch;
+        _payroll = view.Payroll;
         _simple = view.Mode == ViewMode.Simple;
         _menu = view.Menu;
         _icons = view.Icons;
@@ -258,7 +260,7 @@ else
 
     // Whether a page is on the person's top bar as it's drawn now (their own, else the edition's usual one).
     private bool OnBar(string path) => _bar is null
-        ? Editions.Menu(_edition, _settlements, _dispatch).Contains(path, StringComparer.OrdinalIgnoreCase)
+        ? Editions.Menu(_edition, _settlements, _dispatch, _payroll).Contains(path, StringComparer.OrdinalIgnoreCase)
         : _bar.Any(e => string.Equals(e.Path, path, StringComparison.OrdinalIgnoreCase));
 
     // A page on the person's own bar: its picture, then their name for it, else its usual name.
@@ -279,6 +281,7 @@ else
         "/nonprofit" => Area("/nonprofit", L["Nonprofit"], entry: entry),
         "/settlements" => Area("/settlements", L["Settlements"], entry: entry),
         "/dispatch" => Area("/dispatch", L["Dispatch"], entry: entry),
+        "/payroll" => Area("/payroll", L["Payroll"], entry: entry),
         "/customers" => _edition switch
         {
             Edition.Nonprofit => Area("/customers", L["Donors"], entry: entry),

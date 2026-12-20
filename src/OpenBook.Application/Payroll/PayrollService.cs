@@ -1,0 +1,489 @@
+using System.Text.Json;
+using OpenBook.Application.Accounts;
+using OpenBook.Application.Companies;
+using OpenBook.Application.Forms;
+using OpenBook.Application.Ledger;
+using OpenBook.Domain.Accounts;
+using OpenBook.Domain.Auditing;
+using OpenBook.Domain.Common;
+using OpenBook.Domain.Ledger;
+using OpenBook.Domain.Payroll;
+
+namespace OpenBook.Application.Payroll;
+
+public interface IPayrollStore
+{
+    /// <summary>Tracked.</summary>
+    Task<IReadOnlyList<Employee>> ListEmployeesAsync(CancellationToken ct);
+
+    Task<Employee?> GetEmployeeAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Tracked, with their lines, newest pay date first; every employee's when <paramref name="employeeId"/> is null.</summary>
+    Task<IReadOnlyList<Paycheck>> ListPaychecksAsync(Guid? employeeId, CancellationToken ct);
+
+    Task<Paycheck?> GetPaycheckAsync(Guid id, CancellationToken ct);
+
+    /// <summary>The highest paycheck number, 0 before the first.</summary>
+    Task<int> LastPaycheckNumberAsync(CancellationToken ct);
+
+    Task<PayrollSettings?> GetSettingsAsync(CancellationToken ct);
+
+    void Add(Employee employee);
+
+    void Add(Paycheck paycheck);
+
+    void Add(PayrollSettings settings);
+
+    void Add(AuditRecord record);
+
+    Task SaveChangesAsync(CancellationToken ct);
+}
+
+/// <summary>What a paycheck form sends: the period, the hours and extra pay, and any amounts typed over the calculated ones.</summary>
+/// <param name="SalaryAmount">This check's salary when it isn't the usual share (a first or last check); null for the usual.</param>
+/// <param name="Typed">Taxes typed over the calculation. A paycheck from before OpenBook types every tax it withheld.</param>
+/// <param name="IsHistory">From before OpenBook: counted in the year's totals, posts nothing.</param>
+public sealed record PaycheckDraft(
+    Guid EmployeeId, DateOnly PeriodStart, DateOnly PeriodEnd, DateOnly PayDate, decimal? RegularHours = null, decimal? OvertimeHours = null,
+    decimal? SalaryAmount = null, decimal Bonus = 0m, decimal Commission = 0m, IReadOnlyDictionary<PayLineKind, decimal>? Typed = null, bool IsHistory = false,
+    string? Memo = null);
+
+/// <summary>A paycheck with its employee's name, for lists and the paycheck page.</summary>
+public sealed record PaycheckView(Paycheck Paycheck, string EmployeeName);
+
+/// <summary>An employee's year so far, from their approved paychecks.</summary>
+public sealed record EmployeeYear(Employee Employee, int Year, int Paychecks, decimal Gross, decimal FederalIncomeTax, decimal SocialSecurity, decimal Medicare,
+    decimal GeorgiaIncomeTax, decimal Net);
+
+/// <summary>
+/// Payroll (L10 P1 and P2): employees, and paychecks calculated for federal and Georgia taxes, typed, or carried over from
+/// before OpenBook. Approving posts one journal entry per paycheck through the posting engine (wages and the employer's
+/// taxes as expenses, every tax owed as a liability, net pay out of the bank). OpenBook calculates and records; the
+/// business deposits the taxes and files the returns. Everything here refuses to run until payroll is turned on.
+/// </summary>
+public sealed class PayrollService(
+    IPayrollStore store, ICompanyStore companies, AccountService accounts, PostingEngine engine, ISecretProtector protector,
+    IUnitOfWork unitOfWork, IClock clock, ICurrentUser user)
+{
+    public const string EmployeeEntity = "employee";
+    public const string PaycheckEntity = "paycheck";
+    public const string SettingsEntity = "payroll_settings";
+
+    /// <summary>The accounts payroll makes when it first needs them: names, type, and the names it takes as already being one.</summary>
+    internal static readonly (string Name, AccountType Type, string[] Also, string Description)[] AccountNames =
+    [
+        ("Salaries and Wages", AccountType.Expense, ["Wages", "Payroll Expense", "Payroll Expenses"], "Gross pay on paychecks."),
+        ("Payroll Taxes", AccountType.Expense, ["Employer Payroll Taxes", "Payroll Taxes and Benefits"], "The employer's own Social Security, Medicare, FUTA and Georgia unemployment."),
+        ("Federal Withholding Payable", AccountType.OtherCurrentLiability, [], "Federal income tax withheld from paychecks, owed to the IRS with Form 941."),
+        ("FICA Payable", AccountType.OtherCurrentLiability, [], "Social Security and Medicare, the employee's and the employer's, owed to the IRS with Form 941."),
+        ("Federal Unemployment Payable", AccountType.OtherCurrentLiability, [], "FUTA owed to the IRS with Form 940."),
+        ("Georgia Withholding Payable", AccountType.OtherCurrentLiability, [], "Georgia income tax withheld, owed to the Department of Revenue with Form G-7."),
+        ("Georgia Unemployment Payable", AccountType.OtherCurrentLiability, [], "Georgia unemployment and the administrative assessment, owed to the Department of Labor with the DOL-4."),
+    ];
+
+    public async Task<bool> IsOnAsync(CancellationToken ct = default) => (await companies.GetCompanyAsync(ct))?.UsesPayroll == true;
+
+    /// <summary>Turns payroll on or off. Off hides it and stops new paychecks; nothing made is changed.</summary>
+    public async Task SetOnAsync(bool on, CancellationToken ct = default)
+    {
+        var company = await companies.GetRequiredCompanyAsync(ct);
+        if (company.UsesPayroll == on)
+            return;
+        company.SetUsesPayroll(on);
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, "company", company.Id,
+            JsonSerializer.Serialize(new { UsesPayroll = !on }), JsonSerializer.Serialize(new { UsesPayroll = on })));
+        await store.SaveChangesAsync(ct);
+    }
+
+    public async Task<PayrollSettings> GetSettingsAsync(CancellationToken ct = default) =>
+        await store.GetSettingsAsync(ct) ?? PayrollSettings.Create();
+
+    public async Task<PayrollSettings> SetSutaAsync(decimal percent, int? year, CancellationToken ct = default)
+    {
+        await EnsureOnAsync(ct);
+        var settings = await store.GetSettingsAsync(ct);
+        if (settings is null)
+        {
+            settings = PayrollSettings.Create();
+            store.Add(settings);
+        }
+
+        var before = settings.SutaPercent;
+        settings.SetSuta(percent, year);
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, SettingsEntity, settings.Id,
+            JsonSerializer.Serialize(new { SutaPercent = before }), JsonSerializer.Serialize(new { settings.SutaPercent, settings.SutaYear })));
+        await store.SaveChangesAsync(ct);
+        return settings;
+    }
+
+    // Employees.
+
+    public async Task<IReadOnlyList<Employee>> ListEmployeesAsync(CancellationToken ct = default) =>
+        [.. (await store.ListEmployeesAsync(ct)).OrderBy(e => e.IsActive ? 0 : 1).ThenBy(e => e.LastName, StringComparer.OrdinalIgnoreCase).ThenBy(e => e.FirstName, StringComparer.OrdinalIgnoreCase)];
+
+    public Task<Employee?> GetEmployeeAsync(Guid id, CancellationToken ct = default) => store.GetEmployeeAsync(id, ct);
+
+    /// <param name="ssn">The full number; null or blank leaves it empty.</param>
+    public async Task<Employee> CreateEmployeeAsync(EmployeeDetails details, string? ssn, W4Details? w4, G4Details? g4, CancellationToken ct = default)
+    {
+        await EnsureOnAsync(ct);
+        var employee = Employee.Create(details);
+        employee.SetSsn(ssn, protector.Protect);
+        employee.SetW4(w4);
+        employee.SetG4(g4);
+        store.Add(employee);
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Created, EmployeeEntity, employee.Id, null, Snapshot(employee)));
+        await store.SaveChangesAsync(ct);
+        return employee;
+    }
+
+    /// <param name="ssn">A new number; null or blank keeps the one on file.</param>
+    public async Task<Employee> UpdateEmployeeAsync(Guid id, EmployeeDetails details, string? ssn, W4Details? w4, G4Details? g4, CancellationToken ct = default)
+    {
+        await EnsureOnAsync(ct);
+        var employee = await store.GetEmployeeAsync(id, ct) ?? throw new EntityNotFoundException(EmployeeEntity, id);
+        var before = Snapshot(employee);
+        employee.Update(details);
+        if (!string.IsNullOrWhiteSpace(ssn))
+            employee.SetSsn(ssn, protector.Protect);
+        employee.SetW4(w4);
+        employee.SetG4(g4);
+        var after = Snapshot(employee);
+        if (after != before)
+        {
+            store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, EmployeeEntity, employee.Id, before, after));
+            await store.SaveChangesAsync(ct);
+        }
+
+        return employee;
+    }
+
+    /// <summary>The full number, for an accountant who needs it for a form; null when none is on file or it can't be read here.</summary>
+    public string? RevealSsn(Employee employee)
+    {
+        ArgumentNullException.ThrowIfNull(employee);
+        return employee.ProtectedSsn is { } stored ? protector.Unprotect(stored) : null;
+    }
+
+    // Paychecks.
+
+    public async Task<IReadOnlyList<PaycheckView>> ListPaychecksAsync(Guid? employeeId = null, CancellationToken ct = default)
+    {
+        var names = (await store.ListEmployeesAsync(ct)).ToDictionary(e => e.Id, e => e.Name);
+        return [.. (await store.ListPaychecksAsync(employeeId, ct)).Select(p => new PaycheckView(p, names.GetValueOrDefault(p.EmployeeId) ?? "?"))];
+    }
+
+    public async Task<PaycheckView?> GetPaycheckAsync(Guid id, CancellationToken ct = default) =>
+        await store.GetPaycheckAsync(id, ct) is not { } paycheck ? null
+            : new PaycheckView(paycheck, (await store.GetEmployeeAsync(paycheck.EmployeeId, ct))?.Name ?? "?");
+
+    /// <summary>Each employee's totals for the year, from approved paychecks (from before OpenBook too).</summary>
+    public async Task<IReadOnlyList<EmployeeYear>> YearAsync(int year, CancellationToken ct = default)
+    {
+        var checks = (await store.ListPaychecksAsync(null, ct)).Where(p => p.Counts && p.PayDate.Year == year).ToList();
+        return [.. (await ListEmployeesAsync(ct)).Select(e =>
+        {
+            var mine = checks.Where(p => p.EmployeeId == e.Id).ToList();
+            return new EmployeeYear(e, year, mine.Count, mine.Sum(p => p.Gross), mine.Sum(p => p.Amount(PayLineKind.FederalIncomeTax)),
+                mine.Sum(p => p.Amount(PayLineKind.SocialSecurity)), mine.Sum(p => p.Amount(PayLineKind.Medicare) + p.Amount(PayLineKind.AdditionalMedicare)),
+                mine.Sum(p => p.Amount(PayLineKind.GeorgiaIncomeTax)), mine.Sum(p => p.Net));
+        }).Where(y => y.Paychecks > 0 || y.Employee.IsActive)];
+    }
+
+    /// <summary>A new draft paycheck, worked out from the employee's setup and their year so far.</summary>
+    public async Task<Paycheck> CreateDraftAsync(PaycheckDraft draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        await EnsureOnAsync(ct);
+        var employee = await store.GetEmployeeAsync(draft.EmployeeId, ct) ?? throw new EntityNotFoundException(EmployeeEntity, draft.EmployeeId);
+        if (draft.PayDate < employee.HireDate.AddDays(-31) || employee.EndDate is { } end && draft.PeriodStart > end)
+            throw new DomainException("paycheck.not_employed", $"{employee.Name} wasn't employed in that pay period.");
+        var paycheck = Paycheck.Create(employee.Id, draft.PeriodStart, draft.PeriodEnd, draft.PayDate, draft.IsHistory, draft.Memo, clock.UtcNow, user.Actor);
+        await FillAsync(paycheck, employee, draft, ct);
+        store.Add(paycheck);
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Created, PaycheckEntity, paycheck.Id, null, Snapshot(paycheck, employee.Name)));
+        await store.SaveChangesAsync(ct);
+        return paycheck;
+    }
+
+    /// <summary>Changes a draft and works it out again (amounts typed over the calculation stay typed).</summary>
+    public async Task<Paycheck> UpdateDraftAsync(Guid id, PaycheckDraft draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        await EnsureOnAsync(ct);
+        var paycheck = await store.GetPaycheckAsync(id, ct) ?? throw new EntityNotFoundException(PaycheckEntity, id);
+        var employee = await store.GetEmployeeAsync(paycheck.EmployeeId, ct) ?? throw new EntityNotFoundException(EmployeeEntity, paycheck.EmployeeId);
+        var before = Snapshot(paycheck, employee.Name);
+        paycheck.SetPeriod(draft.PeriodStart, draft.PeriodEnd, draft.PayDate, draft.Memo);
+        await FillAsync(paycheck, employee, draft, ct);
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, PaycheckEntity, paycheck.Id, before, Snapshot(paycheck, employee.Name)));
+        await store.SaveChangesAsync(ct);
+        return paycheck;
+    }
+
+    /// <summary>
+    /// Approves a draft: gives it the next number and posts its entry (nothing for one from before OpenBook). The net pay
+    /// comes out of <paramref name="bankAccountId"/>; <paramref name="checkNumber"/> is the printed check's, if any.
+    /// </summary>
+    public async Task<Paycheck> ApproveAsync(Guid id, Guid? bankAccountId, string? checkNumber, CancellationToken ct = default)
+    {
+        await EnsureOnAsync(ct);
+        var probe = await store.GetPaycheckAsync(id, ct) ?? throw new EntityNotFoundException(PaycheckEntity, id);
+        // The accounts are made before the turn: making one saves at once.
+        var settings = probe.IsHistory ? null : await EnsureAccountsAsync(ct);
+        Account? bank = null;
+        if (!probe.IsHistory)
+        {
+            var chart = await accounts.GetChartAsync(ct);
+            bank = bankAccountId is { } b ? chart.Find(b) : null;
+            if (bank is null || bank.Type != AccountType.Bank)
+                throw new DomainException("paycheck.bank_required", "Choose the bank account the pay comes out of.");
+            if (!bank.IsActive)
+                throw new DomainException("account.inactive", $"'{bank.Name}' is inactive.");
+        }
+
+        await using var turn = await unitOfWork.BeginTurnAsync(ct);
+        var paycheck = await store.GetPaycheckAsync(id, ct) ?? throw new EntityNotFoundException(PaycheckEntity, id);
+        var employee = await store.GetEmployeeAsync(paycheck.EmployeeId, ct) ?? throw new EntityNotFoundException(EmployeeEntity, paycheck.EmployeeId);
+        if (paycheck.Status != PaycheckStatus.Draft)
+            throw new DomainException("paycheck.not_draft", "This paycheck isn't a draft any more.");
+        var before = Snapshot(paycheck, employee.Name);
+        var number = await store.LastPaycheckNumberAsync(ct) + 1;
+        Guid? entryId = null;
+        if (!paycheck.IsHistory)
+        {
+            var memo = $"Paycheck {number} for {employee.Name}, {paycheck.PeriodStart:MMM d} to {paycheck.PeriodEnd:MMM d, yyyy}";
+            var entry = await engine.StageAsync(new PostJournalEntryCommand(paycheck.PayDate, Postings(paycheck, settings!, bank!.Id, employee.ClassId),
+                JournalEntry.Fit(memo), Paycheck.Source, paycheck.Id), ct);
+            entryId = entry.Id;
+        }
+
+        paycheck.Approve(number, entryId, bank?.Id, checkNumber, clock.UtcNow, user.Actor);
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, PaycheckEntity, paycheck.Id, before, Snapshot(paycheck, employee.Name)));
+        await store.SaveChangesAsync(ct);
+        await turn.CommitAsync(ct);
+        return paycheck;
+    }
+
+    /// <summary>Voids a paycheck on its own date (its entry reversed), or discards a draft.</summary>
+    public async Task<Paycheck> VoidAsync(Guid id, string? reason, CancellationToken ct = default)
+    {
+        var paycheck = await store.GetPaycheckAsync(id, ct) ?? throw new EntityNotFoundException(PaycheckEntity, id);
+        var name = (await store.GetEmployeeAsync(paycheck.EmployeeId, ct))?.Name ?? "";
+        await using var transaction = await unitOfWork.BeginAsync(ct);
+        var before = Snapshot(paycheck, name);
+        paycheck.Void(reason ?? "");
+        if (paycheck.JournalEntryId is { } entryId)
+            await engine.StageVoidAsync(entryId, paycheck.VoidReason ?? "Paycheck voided", fromDocument: true, ct);
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Voided, PaycheckEntity, paycheck.Id, before, Snapshot(paycheck, name)));
+        await store.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return paycheck;
+    }
+
+    /// <summary>The worksheet lines behind a calculated paycheck, for "Show the math".</summary>
+    public static IReadOnlyList<PayStep> StepsOf(Paycheck paycheck)
+    {
+        ArgumentNullException.ThrowIfNull(paycheck);
+        return paycheck.Steps is { } json ? JsonSerializer.Deserialize<List<PayStep>>(json) ?? [] : [];
+    }
+
+    /// <summary>The employee's figures from their other approved paychecks dated in the same year.</summary>
+    internal async Task<YearToDate> YearToDateAsync(Guid employeeId, DateOnly payDate, Guid excluding, CancellationToken ct)
+    {
+        var others = (await store.ListPaychecksAsync(employeeId, ct)).Where(p => p.Counts && p.Id != excluding && p.PayDate.Year == payDate.Year).ToList();
+        return new YearToDate(
+            others.Sum(p => p.SocialSecurityWages), others.Sum(p => p.MedicareWages), others.Sum(p => p.FutaWages), others.Sum(p => p.GeorgiaSutaWages),
+            others.Sum(p => p.Lines.Where(l => PayLineKinds.IsSupplemental(l.Kind)).Sum(l => l.Amount)), others.Sum(p => p.Amount(PayLineKind.FederalIncomeTax)));
+    }
+
+    private async Task FillAsync(Paycheck paycheck, Employee employee, PaycheckDraft draft, CancellationToken ct)
+    {
+        var (earnings, warnings) = Earnings(employee, draft);
+        var typed = new Dictionary<PayLineKind, decimal>(draft.Typed ?? new Dictionary<PayLineKind, decimal>());
+        // A paycheck from before OpenBook withheld what its old service says: a tax left blank was none.
+        if (draft.IsHistory)
+        {
+            foreach (var kind in Enum.GetValues<PayLineKind>().Where(PayLineKinds.IsEmployeeTax))
+                typed.TryAdd(kind, 0m);
+        }
+
+        if (typed.Keys.Any(PayLineKinds.IsEarning))
+            throw new DomainException("paycheck.typed_earning", "Earnings come from the hours and amounts, not typed over.");
+        var settings = await GetSettingsAsync(ct);
+        var ytd = await YearToDateAsync(employee.Id, draft.PayDate, paycheck.Id, ct);
+        try
+        {
+            var result = PayCalculator.Calculate(new PayInput(employee.Frequency, draft.PayDate, [.. earnings.Select(e => (e.Kind, e.Amount))],
+                employee.Federal, employee.Georgia, ytd, settings.SutaPercent));
+            if (warnings.Count > 0)
+                result = result with { Warnings = [.. result.Warnings, .. warnings] };
+            paycheck.Calculated(earnings, result, typed, JsonSerializer.Serialize(result.Steps));
+        }
+        catch (DomainException ex) when (ex.Code == "payroll.no_federal_table" && draft.IsHistory)
+        {
+            // A paycheck from a year OpenBook has no tables for is typed whole; every wage is taken as taxable.
+            var gross = earnings.Sum(e => e.Amount);
+            paycheck.Typed([.. earnings, .. typed.Select(t => (t.Key, t.Value, (decimal?)null, (decimal?)null))],
+                new TaxableWages(gross, gross, gross, gross, employee.WorksInGeorgia ? gross : 0m, employee.WorksInGeorgia ? gross : 0m));
+        }
+    }
+
+    /// <summary>
+    /// The paycheck's earnings from its hours and extra pay. Overtime is half again the FLSA regular rate: on a weekly
+    /// check, the week's bonus and commission raise that rate (spread over every hour worked); on a check covering
+    /// several workweeks that has to be worked out by week, so it's a warning.
+    /// </summary>
+    internal static (List<(PayLineKind Kind, decimal Amount, decimal? Hours, decimal? Rate)> Lines, List<string> Warnings) Earnings(Employee employee, PaycheckDraft draft)
+    {
+        var lines = new List<(PayLineKind, decimal, decimal?, decimal?)>();
+        var warnings = new List<string>();
+        static decimal Hours(decimal? hours, string what) =>
+            hours is null ? 0m : hours is >= 0m and <= 400m && decimal.Round(hours.Value, 2) == hours ? hours.Value
+                : throw new DomainException("paycheck.hours", $"{what} are between 0 and 400, to two decimals.");
+        static decimal Money2(decimal value, string what) =>
+            value >= 0m && value <= Money.MaxAmount && decimal.Round(value, 2) == value ? value : throw new DomainException("paycheck.amount", $"{what}: enter zero or more, in cents.");
+        var regularHours = Hours(draft.RegularHours, "Regular hours");
+        var overtimeHours = Hours(draft.OvertimeHours, "Overtime hours");
+        var bonus = Money2(draft.Bonus, "Bonus");
+        var commission = Money2(draft.Commission, "Commission");
+        if (overtimeHours > 0m && employee.OvertimeExempt)
+            throw new DomainException("paycheck.overtime_exempt", $"{employee.Name} is exempt from overtime, so this paycheck can't have overtime hours.");
+        var rate = employee.HourlyRate;
+        if (employee.PayType == PayType.Hourly)
+        {
+            if (regularHours > 0m)
+                lines.Add((PayLineKind.Regular, Round(regularHours * rate), regularHours, rate));
+        }
+        else
+        {
+            var salary = draft.SalaryAmount is { } typed ? Money2(typed, "Salary") : employee.SalaryPerPeriod;
+            if (salary > 0m)
+                lines.Add((PayLineKind.Salary, salary, regularHours > 0m ? regularHours : null, null));
+        }
+
+        if (overtimeHours > 0m)
+        {
+            var overtimeRate = rate * 1.5m;
+            var amount = overtimeHours * overtimeRate;
+            if (bonus + commission > 0m)
+            {
+                if (employee.Frequency == PayFrequency.Weekly && regularHours + overtimeHours > 0m)
+                    amount += overtimeHours * 0.5m * (bonus + commission) / (regularHours + overtimeHours);
+                else
+                    warnings.Add("A bonus or commission on a paycheck covering more than one workweek raises the overtime rate for the weeks it was earned in. Work out each week's overtime and type it in if it differs.");
+            }
+
+            lines.Add((PayLineKind.Overtime, Round(amount), overtimeHours, decimal.Round(overtimeRate, 4)));
+        }
+
+        if (bonus > 0m)
+            lines.Add((PayLineKind.Bonus, bonus, null, null));
+        if (commission > 0m)
+            lines.Add((PayLineKind.Commission, commission, null, null));
+        if (lines.Count == 0)
+            throw new DomainException("paycheck.nothing", "Enter the hours worked or the pay for this paycheck.");
+        return (lines, warnings);
+    }
+
+    /// <summary>Debits for the wages and the employer's taxes; credits for each tax owed and the net pay out of the bank.</summary>
+    internal static List<JournalLineDraft> Postings(Paycheck p, PayrollSettings s, Guid bankAccountId, Guid? classId)
+    {
+        var lines = new List<JournalLineDraft>();
+        void Dr(Guid? account, decimal amount, string memo)
+        {
+            if (amount != 0m)
+                lines.Add(JournalLineDraft.Dr(account!.Value, amount, memo, classId));
+        }
+
+        void Cr(Guid? account, decimal amount, string memo)
+        {
+            if (amount != 0m)
+                lines.Add(JournalLineDraft.Cr(account!.Value, amount, memo));
+        }
+
+        Dr(s.WagesAccountId, p.Gross, "Gross pay");
+        Dr(s.EmployerTaxesAccountId, p.EmployerTaxes, "Employer payroll taxes");
+        Cr(s.FederalWithholdingAccountId, p.Amount(PayLineKind.FederalIncomeTax), "Federal income tax withheld");
+        Cr(s.FicaAccountId, p.Amount(PayLineKind.SocialSecurity) + p.Amount(PayLineKind.Medicare) + p.Amount(PayLineKind.AdditionalMedicare)
+            + p.Amount(PayLineKind.EmployerSocialSecurity) + p.Amount(PayLineKind.EmployerMedicare), "Social Security and Medicare");
+        Cr(s.FutaAccountId, p.Amount(PayLineKind.Futa), "FUTA");
+        Cr(s.GeorgiaWithholdingAccountId, p.Amount(PayLineKind.GeorgiaIncomeTax), "Georgia income tax withheld");
+        Cr(s.GeorgiaSutaAccountId, p.Amount(PayLineKind.GeorgiaSuta) + p.Amount(PayLineKind.GeorgiaSutaAssessment), "Georgia unemployment");
+        Cr(bankAccountId, p.Net, "Net pay");
+        return lines;
+    }
+
+    /// <summary>Finds or makes payroll's accounts and remembers them; each one made saves at once, so this runs before any transaction.</summary>
+    private async Task<PayrollSettings> EnsureAccountsAsync(CancellationToken ct)
+    {
+        var settings = await store.GetSettingsAsync(ct);
+        var chart = await accounts.GetChartAsync(ct);
+        if (settings is { HasAccounts: true } && new[] { settings.WagesAccountId, settings.EmployerTaxesAccountId, settings.FederalWithholdingAccountId, settings.FicaAccountId,
+                settings.FutaAccountId, settings.GeorgiaWithholdingAccountId, settings.GeorgiaSutaAccountId }.All(id => chart.Find(id!.Value) is { IsActive: true }))
+            return settings;
+
+        var ids = new List<Guid>();
+        foreach (var (name, type, also, description) in AccountNames)
+        {
+            var found = chart.Ordered(includeInactive: false).Select(x => x.Account)
+                .FirstOrDefault(a => a.Type == type && (string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase) || also.Contains(a.Name, StringComparer.OrdinalIgnoreCase)))
+                ?? await accounts.CreateUsualAsync(new CreateAccountCommand(name, type, Description: description), ct);
+            ids.Add(found.Id);
+            chart = await accounts.GetChartAsync(ct);
+        }
+
+        if (settings is null)
+        {
+            settings = PayrollSettings.Create();
+            store.Add(settings);
+        }
+
+        settings.SetAccounts(ids[0], ids[1], ids[2], ids[3], ids[4], ids[5], ids[6]);
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, SettingsEntity, settings.Id, null,
+            JsonSerializer.Serialize(new { Accounts = AccountNames.Select(a => a.Name).ToList() })));
+        await store.SaveChangesAsync(ct);
+        return settings;
+    }
+
+    private async Task EnsureOnAsync(CancellationToken ct)
+    {
+        if (!await IsOnAsync(ct))
+            throw new DomainException("payroll.off", "Payroll is turned off. Turn it on from Payroll in the menu first.");
+    }
+
+    private static decimal Round(decimal amount) => decimal.Round(amount, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>Pay, schedule and tax setup: never the Social Security number, which stays out of the audit log and webhooks.</summary>
+    internal static string Snapshot(Employee e) => JsonSerializer.Serialize(new
+    {
+        e.Name,
+        e.HireDate,
+        e.EndDate,
+        e.WorkState,
+        PayType = e.PayType.ToString(),
+        e.Rate,
+        Frequency = e.Frequency.ToString(),
+        e.OvertimeExempt,
+        SsnOnFile = e.ProtectedSsn is not null,
+        W4 = e.HasW4 ? $"{e.W4Version} {e.FederalStatus}{(e.W4Step2 ? " step 2" : "")}{(e.FederalExempt ? " exempt" : "")}" : null,
+        G4 = e.HasG4 ? $"{e.GeorgiaStatus} {e.GeorgiaDependentAllowances}+{e.GeorgiaAdditionalAllowances}{(e.GeorgiaExempt ? " exempt" : "")}" : null,
+    });
+
+    internal static string Snapshot(Paycheck p, string employee) => JsonSerializer.Serialize(new
+    {
+        Employee = employee,
+        p.Number,
+        p.PayDate,
+        p.PeriodStart,
+        p.PeriodEnd,
+        Status = p.Status.ToString(),
+        p.IsHistory,
+        p.Gross,
+        p.Net,
+        Lines = p.Lines.Select(l => $"{l.Kind}: {l.Amount:0.00}{(l.Overridden ? $" (calculated {l.Calculated:0.00})" : "")}").ToList(),
+        p.CheckNumber,
+        p.JournalEntryId,
+        p.VoidReason,
+    });
+}

@@ -1,0 +1,127 @@
+using System.Text.Json;
+using OpenBook.Domain.Common;
+
+namespace OpenBook.Domain.Payroll;
+
+/// <summary>A row of an annual percentage method schedule: wages of at least <see cref="From"/> owe <see cref="Base"/> plus <see cref="Percent"/> of the excess.</summary>
+public sealed record WithholdingRow(decimal From, decimal Base, decimal Percent);
+
+/// <summary>One filing status's two schedules (Pub 15-T, Worksheet 1A step 2).</summary>
+public sealed record WithholdingSchedules(IReadOnlyList<WithholdingRow> Standard, IReadOnlyList<WithholdingRow> Step2);
+
+/// <summary>
+/// A year's federal figures, typed from IRS Publication 15-T and the SSA's wage base (each file names its source).
+/// Amounts are yearly; rates are percents.
+/// </summary>
+public sealed record FederalTable(
+    int Year, string Source, string Url, DateOnly CheckedOn,
+    decimal DeductionMarriedJointly, decimal DeductionOther, decimal Allowance,
+    decimal SupplementalPercent, decimal SupplementalOverMillionPercent,
+    decimal SocialSecurityPercent, decimal SocialSecurityWageBase, decimal MedicarePercent,
+    decimal AdditionalMedicarePercent, decimal AdditionalMedicareThreshold,
+    decimal FutaPercent, decimal FutaWageBase,
+    IReadOnlyDictionary<FederalFilingStatus, WithholdingSchedules> Schedules);
+
+/// <summary>Georgia's percentage method from one date on (a year can have several: HB 463 changed the rate on May 11, 2026).</summary>
+public sealed record GeorgiaRates(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, IReadOnlyDictionary<GeorgiaFilingStatus, decimal> StandardDeduction);
+
+/// <summary>A year's Georgia figures, typed from the Department of Revenue's Employer's Tax Guide.</summary>
+public sealed record GeorgiaTable(int Year, string Source, string Url, DateOnly CheckedOn, decimal SutaWageBase, decimal SutaAssessmentPercent, IReadOnlyList<GeorgiaRates> Entries);
+
+/// <summary>
+/// The tax tables that ship with OpenBook: one JSON file per jurisdiction and year in <c>Payroll/Tables</c>, embedded in
+/// the build. No federal table for a pay date's year means no calculation (amounts can still be typed); a missing
+/// Georgia year falls back to the latest one, with a warning, since Georgia's guide has come out late before.
+/// </summary>
+public static class PayrollTables
+{
+    private static readonly Lazy<(IReadOnlyList<FederalTable> Federal, IReadOnlyList<GeorgiaTable> Georgia)> Loaded = new(Load);
+
+    public static IReadOnlyList<FederalTable> Federal => Loaded.Value.Federal;
+
+    public static IReadOnlyList<GeorgiaTable> Georgia => Loaded.Value.Georgia;
+
+    /// <summary>The last year OpenBook has federal tables for.</summary>
+    public static int LastFederalYear => Federal.Max(t => t.Year);
+
+    public static FederalTable FederalFor(DateOnly payDate) =>
+        Federal.FirstOrDefault(t => t.Year == payDate.Year)
+        ?? throw new DomainException("payroll.no_federal_table",
+            payDate.Year > LastFederalYear
+                ? $"This version of OpenBook has federal tax tables through {LastFederalYear}. Update OpenBook to calculate paychecks dated in {payDate.Year}, or type the amounts."
+                : $"OpenBook has no federal tax tables for {payDate.Year}. Type this paycheck's amounts instead.");
+
+    /// <summary>Georgia's rates for a pay date, and a warning when they're last year's; null rates when none apply yet.</summary>
+    public static (GeorgiaTable? Table, GeorgiaRates? Rates, string? Warning) GeorgiaFor(DateOnly payDate)
+    {
+        var table = Georgia.Where(t => t.Year <= payDate.Year).OrderByDescending(t => t.Year).FirstOrDefault();
+        var rates = table?.Entries.Where(e => e.EffectiveFrom <= payDate).OrderByDescending(e => e.EffectiveFrom).FirstOrDefault();
+        if (table is null || rates is null)
+            return (null, null, $"OpenBook has no Georgia tax table for {payDate:MMM d, yyyy}, so Georgia withholding wasn't calculated. Type it in.");
+        var warning = table.Year < payDate.Year
+            ? $"Georgia hasn't published its {payDate.Year} tables in this version of OpenBook, so the {table.Year} rate ({rates.Percent}%) is used. Check the Department of Revenue's guide."
+            : null;
+        return (table, rates, warning);
+    }
+
+    private static (IReadOnlyList<FederalTable>, IReadOnlyList<GeorgiaTable>) Load()
+    {
+        var assembly = typeof(PayrollTables).Assembly;
+        var federal = new List<FederalTable>();
+        var georgia = new List<GeorgiaTable>();
+        foreach (var name in assembly.GetManifestResourceNames().Where(n => n.StartsWith("OpenBook.Domain.Payroll.Tables.", StringComparison.Ordinal)).Order(StringComparer.Ordinal))
+        {
+            using var stream = assembly.GetManifestResourceStream(name)!;
+            if (name.Contains(".federal-", StringComparison.Ordinal))
+                federal.Add(ReadFederal(JsonSerializer.Deserialize<FederalFile>(stream, Json)!));
+            else if (name.Contains(".georgia-", StringComparison.Ordinal))
+                georgia.Add(ReadGeorgia(JsonSerializer.Deserialize<GeorgiaFile>(stream, Json)!));
+        }
+
+        return ([.. federal.OrderBy(t => t.Year)], [.. georgia.OrderBy(t => t.Year)]);
+    }
+
+    private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip };
+
+    private static FederalTable ReadFederal(FederalFile f)
+    {
+        WithholdingSchedules Pair(SchedulePair p) => new(Rows(p.Standard), Rows(p.Step2));
+        static IReadOnlyList<WithholdingRow> Rows(decimal[][] rows) => [.. rows.Select(r => new WithholdingRow(r[0], r[1], r[2]))];
+        return new FederalTable(f.Year, f.Source, f.Url, f.CheckedOn, f.DeductionMarriedJointly, f.DeductionOther, f.Allowance,
+            f.SupplementalPercent, f.SupplementalOverMillionPercent, f.SocialSecurityPercent, f.SocialSecurityWageBase, f.MedicarePercent,
+            f.AdditionalMedicarePercent, f.AdditionalMedicareThreshold, f.FutaPercent, f.FutaWageBase,
+            new Dictionary<FederalFilingStatus, WithholdingSchedules>
+            {
+                [FederalFilingStatus.MarriedJointly] = Pair(f.Schedules.MarriedJointly),
+                [FederalFilingStatus.SingleOrSeparate] = Pair(f.Schedules.Single),
+                [FederalFilingStatus.HeadOfHousehold] = Pair(f.Schedules.HeadOfHousehold),
+            });
+    }
+
+    private static GeorgiaTable ReadGeorgia(GeorgiaFile f) =>
+        new(f.Year, f.Source, f.Url, f.CheckedOn, f.SutaWageBase, f.SutaAssessmentPercent,
+            [.. f.Entries.Select(e => new GeorgiaRates(e.EffectiveFrom, e.Percent, e.Allowance, new Dictionary<GeorgiaFilingStatus, decimal>
+            {
+                [GeorgiaFilingStatus.SingleFiler] = e.StandardDeduction.Single,
+                [GeorgiaFilingStatus.HeadOfHousehold] = e.StandardDeduction.HeadOfHousehold,
+                [GeorgiaFilingStatus.MarriedSeparate] = e.StandardDeduction.MarriedSeparate,
+                [GeorgiaFilingStatus.MarriedJointBothWorking] = e.StandardDeduction.MarriedJointBothWorking,
+                [GeorgiaFilingStatus.MarriedJointOneIncome] = e.StandardDeduction.MarriedJointOneIncome,
+            })).OrderBy(e => e.EffectiveFrom)]);
+
+    private sealed record SchedulePair(decimal[][] Standard, decimal[][] Step2);
+
+    private sealed record FederalSchedules(SchedulePair MarriedJointly, SchedulePair Single, SchedulePair HeadOfHousehold);
+
+    private sealed record FederalFile(
+        int Year, string Source, string Url, DateOnly CheckedOn, decimal DeductionMarriedJointly, decimal DeductionOther, decimal Allowance,
+        decimal SupplementalPercent, decimal SupplementalOverMillionPercent, decimal SocialSecurityPercent, decimal SocialSecurityWageBase,
+        decimal MedicarePercent, decimal AdditionalMedicarePercent, decimal AdditionalMedicareThreshold, decimal FutaPercent, decimal FutaWageBase,
+        FederalSchedules Schedules);
+
+    private sealed record Deductions(decimal Single, decimal HeadOfHousehold, decimal MarriedSeparate, decimal MarriedJointBothWorking, decimal MarriedJointOneIncome);
+
+    private sealed record GeorgiaEntry(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, Deductions StandardDeduction);
+
+    private sealed record GeorgiaFile(int Year, string Source, string Url, DateOnly CheckedOn, decimal SutaWageBase, decimal SutaAssessmentPercent, GeorgiaEntry[] Entries);
+}

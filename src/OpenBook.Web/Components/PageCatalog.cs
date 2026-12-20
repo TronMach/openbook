@@ -31,6 +31,7 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
         "/nonprofit" => L["Nonprofit"],
         "/settlements" => L["Settlements"],
         "/dispatch" => L["Dispatch"],
+        "/payroll" => L["Payroll"],
         "/customers" => edition switch
         {
             Edition.Nonprofit => L["Donors"],
@@ -113,6 +114,14 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
             ("/dispatch/charges", L["Charges and advances"]),
             ("/dispatch/charges/import", L["Import fuel and tolls"]),
             ("/dispatch/interest", L["Interest on reserves"])),
+        "/payroll" => Group(AreaIcons.People, L["Payroll"],
+            ("/payroll", L["Payroll overview"]),
+            ("/payroll/paychecks/new", L["New paycheck"]),
+            ("/payroll/employees", L["Employees"]),
+            ("/payroll/employees/new", L["New employee"]),
+            null,
+            ("/payroll/paychecks", L["Paychecks"]),
+            ("/payroll/settings", L["Payroll settings"])),
         "/purchases" => Group(AreaIcons.Store, L["Purchases"],
             ("/vendors", L["Vendors"]),
             ("/purchases", L["Purchases overview"]),
@@ -214,8 +223,8 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
         ("/items/center", L["Item Center"]));
 
     /// <summary>Every group of pages for the edition: its menu's drop-downs, then the centers.</summary>
-    public IReadOnlyList<PageGroup> Groups(Edition edition, bool settlements = false, bool dispatch = false) =>
-        [.. Editions.Menu(edition, settlements, dispatch).Select(href => MenuGroup(href, edition)).OfType<PageGroup>(), Centers(edition)];
+    public IReadOnlyList<PageGroup> Groups(Edition edition, bool settlements = false, bool dispatch = false, bool payroll = false) =>
+        [.. Editions.Menu(edition, settlements, dispatch, payroll).Select(href => MenuGroup(href, edition)).OfType<PageGroup>(), Centers(edition)];
 
     /// <summary>
     /// A page's usual name: an area's name on the bar, else its name in the edition's drop-downs or the centers,
@@ -232,7 +241,7 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
             _labelsFor = edition;
             _labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var e in Enum.GetValues<Edition>().OrderBy(e => e == edition ? 0 : 1))
-                foreach (var link in Groups(e, true, true).SelectMany(g => g.Links).OfType<PageLink>())
+                foreach (var link in Groups(e, true, true, true).SelectMany(g => g.Links).OfType<PageLink>())
                     _labels.TryAdd(link.Href, link.Label);
         }
 

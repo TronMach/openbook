@@ -257,6 +257,16 @@ internal static class EveryRecordKind
         var territory = await In<TerritoryService, Territory>(s => s.CreateAsync("North"));
         await Do<TerritoryService>(s => s.SetCustomerTerritoryAsync(customer.Id, territory.Id));
         await Do<TerritoryService>(s => s.SetCoveredAsync(worker.Id, [territory.Id]));
+        // Payroll (L10), turned on, with an employee, an approved paycheck and a draft, for their pages (dated in 2027, which the tables cover).
+        await Do<OpenBook.Application.Payroll.PayrollService>(s => s.SetOnAsync(true));
+        var employee = await In<OpenBook.Application.Payroll.PayrollService, OpenBook.Domain.Payroll.Employee>(s => s.CreateEmployeeAsync(
+            new OpenBook.Domain.Payroll.EmployeeDetails("Avery", "Payton", null, new DateOnly(2025, 6, 2), null, OpenBook.Domain.Payroll.PayType.Hourly, 25m,
+                OpenBook.Domain.Payroll.PayFrequency.Weekly, DefaultHours: 40m), "123-45-6789", null, null));
+        var paycheck = await In<OpenBook.Application.Payroll.PayrollService, OpenBook.Domain.Payroll.Paycheck>(s => s.CreateDraftAsync(
+            new OpenBook.Application.Payroll.PaycheckDraft(employee.Id, new DateOnly(2027, 1, 9), new DateOnly(2027, 1, 15), new DateOnly(2027, 1, 15), 40m)));
+        await Do<OpenBook.Application.Payroll.PayrollService>(s => s.ApproveAsync(paycheck.Id, checking, "1001"));
+        await Do<OpenBook.Application.Payroll.PayrollService>(s => s.CreateDraftAsync(
+            new OpenBook.Application.Payroll.PaycheckDraft(employee.Id, new DateOnly(2027, 1, 16), new DateOnly(2027, 1, 22), new DateOnly(2027, 1, 22), 40m)));
         await Do<CustomFieldService>(s => s.CreateAsync(CustomFieldTarget.Customer, new CustomFieldDetails("Pack size", CustomFieldType.Text)));
         await Do<PermissionSetService>(s => s.CreateAsync("Sales clerk", null, new Dictionary<string, UserRole> { ["sales"] = UserRole.Standard }));
         await Do<WebhookService>(s => s.CreateAsync("https://example.com/hook", null, null));

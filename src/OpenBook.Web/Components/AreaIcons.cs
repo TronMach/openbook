@@ -42,6 +42,7 @@ public static class AreaIcons
         "/nonprofit" => Gift,
         "/settlements" => Truck,
         "/dispatch" => Truck,
+        "/payroll" => People,
         "/accounts" => Ledger,
         "/journal" => Pencil,
         "/reports" => Chart,
@@ -61,7 +62,7 @@ public static class AreaIcons
         {
             "/" when path == "/" => Home,
             "/customers" or "/sales" or "/purchases" or "/banking" or "/inventory" or "/projects" or "/time" or "/nonprofit"
-                or "/settlements" or "/dispatch" or "/accounts" or "/journal" or "/reports" or "/dashboard" or "/settings" => For(first),
+                or "/settlements" or "/dispatch" or "/payroll" or "/accounts" or "/journal" or "/reports" or "/dashboard" or "/settings" => For(first),
             "/vendors" or "/documents" => Store,
             "/items" or "/pricing" => Box,
             "/print" or "/sales-tax" => Invoice,

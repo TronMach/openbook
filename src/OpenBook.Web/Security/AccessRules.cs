@@ -111,6 +111,9 @@ public static class AccessRules
         ("/api/banking/connections", UserRole.Accountant, UserRole.Accountant),
         ("/pricing/rounding", UserRole.Accountant, UserRole.Accountant),
         ("/sales/collections/settings", UserRole.Accountant, UserRole.Accountant),
+        // Payroll (L10): what each person is paid and their Social Security number, for accountants and admins only.
+        ("/payroll", UserRole.Accountant, UserRole.Accountant),
+        ("/api/payroll", UserRole.Accountant, UserRole.Accountant),
         // What people are paid.
         ("/sales/commissions", UserRole.Accountant, UserRole.Accountant),
         ("/api/sales/commissions", UserRole.Accountant, UserRole.Accountant),
@@ -283,6 +286,7 @@ public static class AccessRules
         ("/projects", "projects"),
         ("/time", "projects"),
         ("/mileage", "projects"),
+        ("/payroll", "payroll"),
         ("/assets", "assets"),
         ("/loans", "assets"),
         ("/nonprofit", "nonprofit"),
