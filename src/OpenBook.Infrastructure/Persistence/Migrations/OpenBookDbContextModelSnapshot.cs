@@ -4540,6 +4540,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("DefaultHoursTenThousandths");
 
+                    b.Property<DateOnly?>("ElectronicW2ConsentOn")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Email")
                         .HasMaxLength(320)
                         .HasColumnType("TEXT");
@@ -4990,6 +4993,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("BsoUserId")
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("EmployerTaxesAccountId")
                         .HasColumnType("TEXT");
 
@@ -5026,12 +5033,29 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("KindOfEmployer")
+                        .IsRequired()
+                        .HasMaxLength(1)
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("SutaPercent")
                         .HasColumnType("INTEGER")
                         .HasColumnName("SutaPercentTenThousandths");
 
                     b.Property<int?>("SutaYear")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("W2ContactEmail")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("W2ContactName")
+                        .HasMaxLength(27)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("W2ContactPhone")
+                        .HasMaxLength(15)
+                        .HasColumnType("TEXT");
 
                     b.Property<Guid?>("WagesAccountId")
                         .HasColumnType("TEXT");

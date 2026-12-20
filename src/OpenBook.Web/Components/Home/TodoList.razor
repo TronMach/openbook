@@ -179,7 +179,9 @@
                 urgent: deposits.Any(d => d.IsLate(today)));
             var payrollReturns = await quarters.ReturnsDueAsync(today);
             Add(payrollReturns.Count, L["Payroll returns to file"], "/payroll/quarters",
-                payrollReturns.Count > 0 ? L["Next: {0} for quarter {1} of {2}, due {3}", OpenBook.Domain.Payroll.PayrollFiling.FormLabel(payrollReturns[0].Form), payrollReturns[0].Quarter, payrollReturns[0].Year, Labels.Date(payrollReturns[0].Due)].Value : null,
+                payrollReturns.Count == 0 ? null
+                : payrollReturns[0].Quarter == 0 ? L["Next: {0} for {1}, due {2}", OpenBook.Domain.Payroll.PayrollFiling.FormLabel(payrollReturns[0].Form), payrollReturns[0].Year, Labels.Date(payrollReturns[0].Due)].Value
+                : L["Next: {0} for quarter {1} of {2}, due {3}", OpenBook.Domain.Payroll.PayrollFiling.FormLabel(payrollReturns[0].Form), payrollReturns[0].Quarter, payrollReturns[0].Year, Labels.Date(payrollReturns[0].Due)].Value,
                 urgent: payrollReturns.Any(r => r.Due < today));
             var hires = await quarters.NewHiresAsync(today);
             Add(hires.Count, L["New hires to report to Georgia"], hires.Count == 1 ? $"/payroll/employees/{hires[0].Id}#new-hire" : "/payroll/employees",

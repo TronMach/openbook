@@ -122,7 +122,7 @@
             {
                 <p class="hint">@L["The IRS's own fillable form, filled in. Check it, answer Parts 3 and 4, sign it and file it (by mail, or through a filing service). OpenBook doesn't file it."]</p>
             }
-            <FilingBox Report="r" Form="PayrollForm.Form941" Today="_today" />
+            <FilingBox Filing="r.Filed(PayrollForm.Form941)" Form="PayrollForm.Form941" Ended="r.Ended(_today)" Page="@($"/payroll/quarters/{Year}/{Quarter}")" />
         </section>
 
         <section class="card" id="g7" aria-labelledby="g7-title">
@@ -156,7 +156,7 @@
                 </table>
             }
             <p class="hint">@L["Type these into the G-7 in the Georgia Tax Center. A G-7 is filed every quarter, even when nothing was withheld."]</p>
-            <FilingBox Report="r" Form="PayrollForm.GeorgiaG7" Today="_today" />
+            <FilingBox Filing="r.Filed(PayrollForm.GeorgiaG7)" Form="PayrollForm.GeorgiaG7" Ended="r.Ended(_today)" Page="@($"/payroll/quarters/{Year}/{Quarter}")" />
         </section>
 
         <section class="card" id="dol4" aria-labelledby="dol4-title">
@@ -205,7 +205,7 @@
                 </div>
                 <p class="hint">@L["The wage file is in the layout the Department of Labor's Employer Portal takes for uploads: Social Security number, last name, first name, middle initial, wages and whether the employee was under 18. It holds full Social Security numbers, so keep it safe and delete it once it's uploaded. The DOL-4 itself is filed in the Employer Portal."]</p>
             }
-            <FilingBox Report="r" Form="PayrollForm.GeorgiaDol4" Today="_today" />
+            <FilingBox Filing="r.Filed(PayrollForm.GeorgiaDol4)" Form="PayrollForm.GeorgiaDol4" Ended="r.Ended(_today)" Page="@($"/payroll/quarters/{Year}/{Quarter}")" />
         </section>
     }
 </div>

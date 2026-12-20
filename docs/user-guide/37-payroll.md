@@ -2,7 +2,7 @@
 
 Payroll keeps your employees in OpenBook and works out each paycheck: federal income tax, Social Security, Medicare, federal unemployment (FUTA), and Georgia income tax and unemployment. Each paycheck you approve is posted to your books. OpenBook calculates and records; **you** pay your employees, deposit the taxes and file the returns.
 
-> **Payroll is a preview.** Check every calculated paycheck against your current payroll service, or against a pay register you trust, before you pay anyone from it. OpenBook fills the quarterly returns (941 with Schedule B, Georgia G-7 and DOL-4); the year-end forms (940, W-2) and direct deposit come in later steps.
+> **Payroll is a preview.** Check every calculated paycheck against your current payroll service, or against a pay register you trust, before you pay anyone from it. OpenBook fills the quarterly returns (941 with Schedule B, Georgia G-7 and DOL-4) and the year-end forms (W-2s, the W-2 file, 940 and Georgia G-1003); direct deposit and deductions come in later steps.
 
 ## What it does and doesn't do
 
@@ -10,7 +10,8 @@ Payroll keeps your employees in OpenBook and works out each paycheck: federal in
 - It shows the math behind every amount, line by line, on each paycheck.
 - It posts each approved paycheck: wages and your payroll taxes as expenses, each tax you owe as a liability, and the net pay out of the bank account you choose.
 - It shows what you owe each agency and when it's due, and fills the quarterly returns: Form 941 (the IRS's own form, filled in), Schedule B, and the Georgia G-7 and DOL-4 figures.
-- It doesn't pay anyone, move money, deposit taxes or file anything. You pay your employees, deposit the taxes (EFTPS for the IRS, the Georgia Tax Center and the Department of Labor's Employer Portal for Georgia) and file the 941, 940, G-7 and DOL-4 yourself.
+- At year end it fills the employees' W-2s and Form 940 on the IRS's own forms, writes the W-2 file for the Social Security Administration and the Georgia Tax Center, and the G-1003.
+- It doesn't pay anyone, move money, deposit taxes or file anything. You pay your employees, deposit the taxes (EFTPS for the IRS, the Georgia Tax Center and the Department of Labor's Employer Portal for Georgia) and file the 941, 940, G-7, DOL-4, W-2s and G-1003 yourself.
 - It calculates Georgia only. For an employee who works in another state, type that state's amounts on each paycheck.
 - Not handled yet: deductions and benefits (401(k), health premiums, garnishments), tips, nonresident aliens, employees who live in one state and work in another, and corrections to a quarter you've already filed.
 
@@ -212,6 +213,44 @@ The DOL-4 section shows each employee's gross wages for the quarter, the part ov
 ### Marking a return filed
 
 Once a quarter has ended and you've filed a return, fill in **Filed on** and the confirmation number and choose **Mark as filed**. It then stops showing as a return to file, and a 941 marked filed closes the quarter's paychecks (see [Voiding](#voiding)). **Remove the filing note** undoes a note made by mistake.
+
+## Year end
+
+**Payroll → Quarterly returns** also lists each year with paychecks under **Year end**. Open a year to see its W-2s, W-3, Form 940 and Georgia G-1003, worked out from the year's approved paychecks, those from before OpenBook included. They're all due January 31 after the year, or the next business day (February 1, 2027 for 2026). The page also warns when the W-3 doesn't match the year's four 941s, or a 941's paychecks changed after it was marked filed.
+
+### W-2s and W-3
+
+The page lists each employee's W-2: wages (box 1), federal income tax (2), Social Security wages and tax (3 and 4), Medicare wages and tax (5 and 6, Additional Medicare included) and Georgia wages and tax (16 and 17), with the W-3's totals below. Boxes OpenBook doesn't keep data for yet (tips, dependent care, retirement plans, box 12 codes, box 14) are left empty. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail.
+
+### Employees' copies
+
+**Employees' W-2 copies (PDF)** fills the IRS's own Form W-2 for the year: Copies B, C and 2 with the instructions on their backs, two employees to a sheet, ready to print and cut in half. **W-2 (PDF)** beside an employee prints just theirs. The Social Security number shows only its last four digits, as the IRS allows on employees' copies. Copy A, the one for the Social Security Administration, isn't printed: the IRS's download of it can't be filed, so it goes in the W-2 file instead.
+
+Employees get their W-2 on paper unless they agreed to get it electronically. The IRS asks for that agreement to be given electronically (by email, say), in a way that shows they can open the form, and for them to be told they can ask for paper instead. When an employee agrees, note the day on their page under **Electronic W-2**. Once the year is over, **Email W-2s to those who agreed** emails each of them their copies as a PDF to the address on their page; everyone else is listed as getting theirs on paper.
+
+### The W-2 file
+
+**W-2 file (EFW2)** downloads one file in the Social Security Administration's EFW2 layout for the year, with Georgia's state records in it. To file it:
+
+1. Sign in to the SSA's Business Services Online and check the file in AccuWage Online first.
+2. Upload it in Business Services Online (Report Wages to Social Security).
+3. In the Georgia Tax Center, upload the G-1003 file (below) and then the same W-2 file with **W2 (EFW-2 Format)**.
+
+The file needs the company's EIN and address, each employee's Social Security number and address (city, state and ZIP on the last line), and under **The file's details** your Business Services Online user ID, the kind of employer (most businesses are "None of these"), and a contact the SSA and Georgia can write to about the file. Georgia's records need your Georgia withholding number in **Payroll settings**, as seven digits and two letters. The page lists whatever is missing. The file holds full Social Security numbers: keep it safe and delete it once it's uploaded. OpenBook records each download in the audit log.
+
+When you file 10 or more information returns in a year (W-2s and 1099s together), the IRS requires them to be filed electronically; the W-2 file does that. With fewer, you can also key them into Business Services Online by hand from this page.
+
+### Form 940
+
+The 940 section shows the year's FUTA return line by line: the state (line 1a), total payments to employees (3), payments that weren't FUTA wages for employees under the $7,000 wage base (4), payments over the wage base (5), taxable FUTA wages (7), the tax at 0.6% (8 and 12), your recorded FUTA deposits (13) and any balance due or overpayment, and the tax by quarter (Part 5) when it's over $500. **Form 940 (PDF)** opens the IRS's own fillable form filled in, with the payment voucher when there's a balance due. Before you file it, tick on line 4 why any payments were exempt, fill in lines 9 and 10 if they apply to you (they don't for a Georgia employer that paid its DOL-4s on time), answer Parts 6 and 7, and sign it. OpenBook doesn't file it.
+
+### Georgia G-1003
+
+The G-1003 section shows the number of W-2s with Georgia wages, the Georgia wages and the Georgia tax withheld. **G-1003 upload file (CSV)** downloads the one line the Georgia Tax Center's **G1003 CSV File Upload-Jan** takes. Upload it, then the W-2 file. An upload can't be mixed with another way of filing.
+
+### Marking the year's returns filed
+
+Once the year is over and you've filed, mark the W-2s, Form 940 and G-1003 filed on the year's page, as for a quarter's returns. They then stop showing as returns to file on the home page and **Payroll**.
 
 ## New hires
 

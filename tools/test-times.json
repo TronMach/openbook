@@ -134,6 +134,7 @@
   "OpenBook.Integration.Tests.PayablesFlowTests": 1,
   "OpenBook.Integration.Tests.PaymentChangeTests": 1,
   "OpenBook.Integration.Tests.PaymentReturnTests": 1,
+  "OpenBook.Integration.Tests.PayrollYearTests": 35,
   "OpenBook.Integration.Tests.PermissionSetTests": 0,
   "OpenBook.Integration.Tests.PlaidTests": 2,
   "OpenBook.Integration.Tests.PluginApiTests": 0,
