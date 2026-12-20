@@ -340,9 +340,9 @@ public sealed partial class PayrollQuarterService(
 
         var warnings = new List<string>();
         if (employer.Ein.Length != 9)
-            warnings.Add("The company's EIN isn't set (Settings, Company): the 941 needs it.");
+            warnings.Add("The company's EIN isn't set (Settings, Company details): the 941 needs it.");
         if (!employer.HasAddress)
-            warnings.Add("OpenBook couldn't read a street, city, two-letter state and ZIP code from the company's address (Settings, Company). Put the city, state and ZIP on the address's last line, like Atlanta, GA 30303.");
+            warnings.Add("OpenBook couldn't read a street, city, two-letter state and ZIP code from the company's address (Settings, Company details). Put the city, state and ZIP on the address's last line, like Atlanta, GA 30303.");
         if (checks.Any(c => c.InGeorgia) && string.IsNullOrWhiteSpace(settings.GeorgiaWithholdingId))
             warnings.Add("Add your Georgia withholding number in Payroll settings: it goes on the G-7.");
         if (checks.Any(c => c.InGeorgia) && settings.SutaYear is { } sutaYear && sutaYear != year)

@@ -1,6 +1,6 @@
 # Payroll for OpenBook (L10 revived, planned 2026-12-17)
 
-A plan, not code. L10 has been "on hold indefinitely" since 2026-10-25 (`ROADMAP.md`); the user asked on 2026-12-17 to research and plan it again, and made the choices the same day (see **Decisions** at the end). Nothing is built yet. Each step is its own pull request with its tests, the user guide chapter it changes and its area notes; move each step's rules into `docs/dev/payroll.md` as it's built.
+A plan, not code. L10 has been "on hold indefinitely" since 2026-10-25 (`ROADMAP.md`); the user asked on 2026-12-17 to research and plan it again, and made the choices the same day (see **Decisions** at the end). Built so far: P1 + P2 (first part), P3 and P4a; see `payroll.md`. Each step is its own pull request with its tests, the user guide chapter it changes and its area notes; move each step's rules into `docs/dev/payroll.md` as it's built.
 
 Sizes follow `ROADMAP.md`: S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
@@ -177,6 +177,8 @@ P1 and P2 go out together as one step (decided 2026-12-17), so the first release
 - Time sheets that fed a run are locked like billed time.
 
 ### P4a Quarterly forms and due dates (L)
+
+Built 2026-12-20 (rules in `payroll.md`, **Quarters (P4a)**; build plan and the sources checked in the project's `openbook-audit/payroll-step3-plan.md`). The pay liabilities page from P1 was built with it, since line 13 and the calendar need payments.
 
 OpenBook fills, the user files. No e-filing. Needs P1's taxable wages, not P2's calculation, so it also works for typed or imported checks.
 

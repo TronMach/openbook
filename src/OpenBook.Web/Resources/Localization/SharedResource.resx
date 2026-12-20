@@ -3116,8 +3116,8 @@
   <data name="Georgia withholding number" xml:space="preserve">
     <value>Georgia withholding number</value>
   </data>
-  <data name="Georgia withholding number: {0}. Paid {1}." xml:space="preserve">
-    <value>Georgia withholding number: {0}. Paid {1}.</value>
+  <data name="Georgia withholding number: {0}." xml:space="preserve">
+    <value>Georgia withholding number: {0}.</value>
   </data>
   <data name="Georgia withholding paid" xml:space="preserve">
     <value>Georgia withholding paid</value>
@@ -4180,9 +4180,6 @@
   </data>
   <data name="Monthly" xml:space="preserve">
     <value>Monthly</value>
-  </data>
-  <data name="monthly" xml:space="preserve">
-    <value>monthly</value>
   </data>
   <data name="Monthly (by the 15th of the next month)" xml:space="preserve">
     <value>Monthly (by the 15th of the next month)</value>
@@ -5408,6 +5405,9 @@
   <data name="Paid into {0}" xml:space="preserve">
     <value>Paid into {0}</value>
   </data>
+  <data name="Paid monthly." xml:space="preserve">
+    <value>Paid monthly.</value>
+  </data>
   <data name="Paid on" xml:space="preserve">
     <value>Paid on</value>
   </data>
@@ -5419,6 +5419,12 @@
   </data>
   <data name="Paid on, when the file doesn't say" xml:space="preserve">
     <value>Paid on, when the file doesn't say</value>
+  </data>
+  <data name="Paid quarterly." xml:space="preserve">
+    <value>Paid quarterly.</value>
+  </data>
+  <data name="Paid semiweekly." xml:space="preserve">
+    <value>Paid semiweekly.</value>
   </data>
   <data name="Paid so far" xml:space="preserve">
     <value>Paid so far</value>
@@ -5974,9 +5980,6 @@
   </data>
   <data name="Quarter {0} of {1}" xml:space="preserve">
     <value>Quarter {0} of {1}</value>
-  </data>
-  <data name="quarterly" xml:space="preserve">
-    <value>quarterly</value>
   </data>
   <data name="Quarterly (with the G-7)" xml:space="preserve">
     <value>Quarterly (with the G-7)</value>
@@ -6940,9 +6943,6 @@
   </data>
   <data name="See your drafts" xml:space="preserve">
     <value>See your drafts</value>
-  </data>
-  <data name="semiweekly" xml:space="preserve">
-    <value>semiweekly</value>
   </data>
   <data name="Semiweekly (Wednesday or Friday after payday)" xml:space="preserve">
     <value>Semiweekly (Wednesday or Friday after payday)</value>
