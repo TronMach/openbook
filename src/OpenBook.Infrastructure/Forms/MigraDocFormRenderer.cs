@@ -203,6 +203,56 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
         return Pdf(document);
     }
 
+    /// <summary>Pay stubs, each on its own page: the paycheck's earnings and taxes beside the year to date, then the net pay.</summary>
+    public byte[] Render(IReadOnlyList<PayStubForm> stubs)
+    {
+        ArgumentNullException.ThrowIfNull(stubs);
+        if (stubs.Count == 0)
+            throw new ArgumentException("No pay stubs to render.", nameof(stubs));
+        var look = Look.For(stubs[0].Style);
+        var (document, section) = NewDocument(look, stubs[0].Style.Footer, perSection: true);
+        ColumnAlign[] aligns = [ColumnAlign.Left, ColumnAlign.Right, ColumnAlign.Right, ColumnAlign.Right, ColumnAlign.Right];
+        for (var i = 0; i < stubs.Count; i++)
+        {
+            var stub = stubs[i];
+            if (i > 0)
+                section = AddSection(document, look, stub.Style.Footer, perSection: true);
+            var facts = new List<(string, string)> { ("Pay date", D(stub.PayDate)), ("Pay period", $"{D(stub.PeriodStart)} – {D(stub.PeriodEnd)}") };
+            if (stub.CheckNumber is { } check)
+                facts.Add(("Check", check));
+            facts.Add(("Net pay", Money(stub.Net, stub.Currency)));
+            Header(section, look, stub.Company, $"PAY STUB {stub.Number.ToString(CultureInfo.InvariantCulture)}", facts);
+            BillTo(section, look, stub.SsnLast4 is { } last4 ? stub.Employee with { Phone = $"SSN XXX-XX-{last4}" } : stub.Employee, "EMPLOYEE");
+
+            var table = Table(section, look, [3.2, 0.9, 1.0, 1.2, 1.3]);
+            Heading(table, look, [("Earnings", aligns[0]), ("Hours", aligns[1]), ("Rate", aligns[2]), ("This check", aligns[3]), ("Year to date", aligns[4])]);
+            var stripe = 0;
+            foreach (var line in stub.Earnings)
+                Body(table, look, aligns, stripe++, line.Description, Hours(line.Hours), line.Rate is { } rate ? rate.ToString("#,##0.00##", CultureInfo.CurrentCulture) : "",
+                    Amount(line.Current), Amount(line.YearToDate));
+            Body(table, look, aligns, 0, "Gross pay", "", "", Amount(stub.Gross), Amount(stub.GrossYearToDate)).Format.Font.Bold = true;
+
+            section.AddParagraph().Format.SpaceAfter = 6;
+            ColumnAlign[] three = [ColumnAlign.Left, ColumnAlign.Right, ColumnAlign.Right];
+            var taxes = Table(section, look, [5.1, 1.2, 1.3]);
+            Heading(taxes, look, [("Taxes withheld", three[0]), ("This check", three[1]), ("Year to date", three[2])]);
+            stripe = 0;
+            foreach (var line in stub.Taxes)
+                Body(taxes, look, three, stripe++, line.Description, Amount(line.Current), Amount(line.YearToDate));
+            Body(taxes, look, three, 0, "Total taxes", Amount(stub.Taxes.Sum(t => t.Current)), Amount(stub.Taxes.Sum(t => t.YearToDate))).Format.Font.Italic = true;
+            Body(taxes, look, three, 0, "Net pay", Money(stub.Net, stub.Currency), Money(stub.NetYearToDate, stub.Currency)).Format.Font.Bold = true;
+            // Kept on one page with its heading.
+            taxes.Rows[0].KeepWith = taxes.Rows.Count - 1;
+
+            if (!string.IsNullOrWhiteSpace(stub.Message))
+                section.AddParagraph(stub.Message).Format.SpaceBefore = 14;
+        }
+
+        return Pdf(document);
+    }
+
+    private static string Hours(decimal? hours) => hours is { } h ? h.ToString("#,##0.##", CultureInfo.CurrentCulture) : "";
+
     /// <summary>
     /// Standard voucher checks (Letter, check in the top third, two stubs below). The stock is pre-printed with
     /// the bank details, MICR line and signature line, so only the variable parts are printed, at fixed spots.
@@ -257,6 +307,12 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
                     var head = f.AddParagraph();
                     head.Format.Font.Bold = true;
                     head.AddText(string.Join(" · ", new[] { check.Payee.Name, D(check.Date), check.Number is { } n ? $"Check {n}" : null }.Where(x => !string.IsNullOrEmpty(x))));
+                    if (check.PayStub is { } pay)
+                    {
+                        PayStubOnCheck(f, pay);
+                        return;
+                    }
+
                     var table = f.AddTable();
                     table.AddColumn(Unit.FromInch(5.5));
                     table.AddColumn(Unit.FromInch(2.0));
@@ -280,6 +336,39 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
         }
 
         return Pdf(document);
+    }
+
+    /// <summary>A paycheck's stub on the check stock: pay period, each earning and tax beside the year to date, and the net.</summary>
+    private static void PayStubOnCheck(TextFrame frame, PayStubForm stub)
+    {
+        var period = frame.AddParagraph($"Pay period {D(stub.PeriodStart)} – {D(stub.PeriodEnd)}{(stub.SsnLast4 is { } last4 ? $" · SSN XXX-XX-{last4}" : "")}");
+        period.Format.Font.Size = 8;
+        period.Format.SpaceAfter = 2;
+        var table = frame.AddTable();
+        foreach (var width in new[] { 3.3, 0.8, 0.9, 1.2, 1.3 })
+            table.AddColumn(Unit.FromInch(width));
+        (table.TopPadding, table.BottomPadding) = (Unit.FromPoint(1), Unit.FromPoint(1));
+        table.Format.Font.Size = 8;
+        void Add(string description, string hours, string rate, string current, string year, bool bold = false, bool rule = false)
+        {
+            var row = table.AddRow();
+            if (rule)
+                row.Borders.Top.Width = 0.75;
+            row.Format.Font.Bold = bold;
+            row.Cells[0].AddParagraph(description);
+            Right(row.Cells[1].AddParagraph(hours));
+            Right(row.Cells[2].AddParagraph(rate));
+            Right(row.Cells[3].AddParagraph(current));
+            Right(row.Cells[4].AddParagraph(year));
+        }
+
+        Add("Earnings", "Hours", "Rate", "This check", "Year to date", bold: true);
+        foreach (var line in stub.Earnings)
+            Add(line.Description, Hours(line.Hours), line.Rate is { } rate ? rate.ToString("#,##0.00##", CultureInfo.CurrentCulture) : "", Amount(line.Current), Amount(line.YearToDate));
+        Add("Gross pay", "", "", Amount(stub.Gross), Amount(stub.GrossYearToDate), bold: true, rule: true);
+        foreach (var line in stub.Taxes)
+            Add(line.Description, "", "", $"−{Amount(line.Current)}", Amount(line.YearToDate));
+        Add("Net pay", "", "", Amount(stub.Net), Amount(stub.NetYearToDate), bold: true, rule: true);
     }
 
     private static void Frame(Section section, double left, double top, double width, double height, Action<TextFrame> fill)

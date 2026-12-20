@@ -267,6 +267,12 @@ internal static class EveryRecordKind
         await Do<OpenBook.Application.Payroll.PayrollService>(s => s.ApproveAsync(paycheck.Id, checking, "1001"));
         await Do<OpenBook.Application.Payroll.PayrollService>(s => s.CreateDraftAsync(
             new OpenBook.Application.Payroll.PaycheckDraft(employee.Id, new DateOnly(2027, 1, 16), new DateOnly(2027, 1, 22), new DateOnly(2027, 1, 22), 40m)));
+        // Pay runs (L10 P3): one approved, with its stubs and checks to print, and one waiting for approval.
+        var run = await In<OpenBook.Application.Payroll.PayRunService, OpenBook.Domain.Payroll.PayRun>(s => s.StartAsync(new OpenBook.Application.Payroll.PayRunCommand(
+            OpenBook.Domain.Payroll.PayFrequency.Weekly, new DateOnly(2027, 1, 23), new DateOnly(2027, 1, 29), new DateOnly(2027, 1, 29))));
+        await Do<OpenBook.Application.Payroll.PayRunService>(s => s.ApproveAllAsync(run.Id, checking));
+        await Do<OpenBook.Application.Payroll.PayRunService>(s => s.StartAsync(new OpenBook.Application.Payroll.PayRunCommand(
+            OpenBook.Domain.Payroll.PayFrequency.Weekly, new DateOnly(2027, 1, 30), new DateOnly(2027, 2, 5), new DateOnly(2027, 2, 5))));
         await Do<CustomFieldService>(s => s.CreateAsync(CustomFieldTarget.Customer, new CustomFieldDetails("Pack size", CustomFieldType.Text)));
         await Do<PermissionSetService>(s => s.CreateAsync("Sales clerk", null, new Dictionary<string, UserRole> { ["sales"] = UserRole.Standard }));
         await Do<WebhookService>(s => s.CreateAsync("https://example.com/hook", null, null));

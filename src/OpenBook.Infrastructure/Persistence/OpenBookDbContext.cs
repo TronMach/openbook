@@ -87,6 +87,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<OpenBook.Domain.Payroll.Employee> Employees => Set<OpenBook.Domain.Payroll.Employee>();
     public DbSet<OpenBook.Domain.Payroll.Paycheck> Paychecks => Set<OpenBook.Domain.Payroll.Paycheck>();
     public DbSet<OpenBook.Domain.Payroll.PayrollSettings> PayrollSettings => Set<OpenBook.Domain.Payroll.PayrollSettings>();
+    public DbSet<OpenBook.Domain.Payroll.PayRun> PayRuns => Set<OpenBook.Domain.Payroll.PayRun>();
     public DbSet<OpenBook.Domain.Settlements.ReserveInterestRun> ReserveInterestRuns => Set<OpenBook.Domain.Settlements.ReserveInterestRun>();
     public DbSet<OpenBook.Domain.Settlements.Load> Loads => Set<OpenBook.Domain.Settlements.Load>();
     public DbSet<OpenBook.Domain.Nonprofit.RestrictionRelease> RestrictionReleases => Set<OpenBook.Domain.Nonprofit.RestrictionRelease>();
@@ -291,8 +292,8 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
         typeof(Domain.Channels.ChannelPayout), typeof(Domain.Channels.ChannelOrderBatch),
         typeof(Domain.Settlements.Carrier), typeof(Domain.Settlements.Settlement),
         typeof(Domain.Settlements.OwnerOperator), typeof(Domain.Settlements.Truck), typeof(Domain.Settlements.OwnerCharge), typeof(Domain.Settlements.OwnerSettlement), typeof(Domain.Settlements.ReserveInterestRun), typeof(Domain.Settlements.Load),
-        // Payroll (L10): two accountants may open the same employee or draft paycheck.
-        typeof(Domain.Payroll.Employee), typeof(Domain.Payroll.Paycheck),
+        // Payroll (L10): two accountants may open the same employee, draft paycheck or pay run.
+        typeof(Domain.Payroll.Employee), typeof(Domain.Payroll.Paycheck), typeof(Domain.Payroll.PayRun),
         typeof(Item), typeof(Customer), typeof(Vendor), typeof(BankTransaction), typeof(BankDeposit),
         // Settings pages note the version when they open and check it when they save (2026-11-14).
         typeof(Company), typeof(EmailSettings), typeof(SignInSettings), typeof(OnlinePaymentSettings), typeof(OpenBook.Domain.Documents.DocumentReadingSettings), typeof(OpenBook.Domain.Documents.BillsMailbox),
@@ -1797,7 +1798,25 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Ignore(e => e.Georgia);
             b.Ignore(e => e.SalaryPerPeriod);
             b.Ignore(e => e.HourlyRate);
+            b.Property(e => e.Email).HasMaxLength(320);
             b.HasOne<OpenBook.Domain.Segments.Segment>().WithMany().HasForeignKey(e => e.ClassId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<OpenBook.Domain.Projects.Worker>().WithMany().HasForeignKey(e => e.WorkerId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Payroll (L10 P3): a payday for one pay schedule; its paychecks point at it.
+        modelBuilder.Entity<OpenBook.Domain.Payroll.PayRun>(b =>
+        {
+            b.ToTable("PayRuns");
+            b.HasKey(r => r.Id);
+            b.Property(r => r.Id).ValueGeneratedNever();
+            b.Property(r => r.Frequency).HasConversion<string>().HasMaxLength(20);
+            b.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(r => r.Notes).HasMaxLength(OpenBook.Domain.Payroll.PayRun.MaxNotesLength);
+            b.Property(r => r.Memo).HasMaxLength(OpenBook.Domain.Payroll.Paycheck.MaxMemoLength);
+            b.Property(r => r.CreatedBy).HasMaxLength(100);
+            b.Property(r => r.ApprovedBy).HasMaxLength(100);
+            b.HasIndex(r => new { r.Frequency, r.PeriodEnd });
+            b.HasOne<Account>().WithMany().HasForeignKey(r => r.BankAccountId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<OpenBook.Domain.Payroll.Paycheck>(b =>
@@ -1811,6 +1830,10 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(p => p.Memo).HasMaxLength(OpenBook.Domain.Payroll.Paycheck.MaxMemoLength);
             b.Property(p => p.VoidReason).HasMaxLength(200);
             b.Property(p => p.CheckNumber).HasMaxLength(20);
+            b.Property(p => p.TimeSheetIds).HasMaxLength(2000);
+            b.Ignore(p => p.TimeSheets);
+            b.HasIndex(p => p.PayRunId);
+            b.HasOne<OpenBook.Domain.Payroll.PayRun>().WithMany().HasForeignKey(p => p.PayRunId).OnDelete(DeleteBehavior.Restrict);
             b.Property(p => p.TablesUsed).HasMaxLength(300);
             b.Property(p => p.Warnings).HasMaxLength(4000);
             b.Property(p => p.CreatedBy).HasMaxLength(100);
@@ -1851,6 +1874,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.ToTable("PayrollSettings");
             b.HasKey(s => s.Id);
             b.Property(s => s.SutaPercent).HasColumnName("SutaPercentTenThousandths").HasConversion(TenThousandths);
+            b.Property(s => s.WorkweekStart).HasConversion<string>().HasMaxLength(10);
             b.Ignore(s => s.HasAccounts);
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.WagesAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.EmployerTaxesAccountId).OnDelete(DeleteBehavior.Restrict);

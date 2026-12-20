@@ -1,0 +1,56 @@
+@page "/payroll/runs"
+@inject PayRunService Runs
+
+<PageTitle>@L["Pay runs"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Pay runs"]</h1>
+        <ActionLink Class="button" Href="/payroll/runs/new">@L["Run payroll"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/payroll">@L["Payroll"]</ActionLink>
+    </div>
+
+    @if (Discarded is not null)
+    {
+        <div class="alert success" role="status">@L["The pay run and its draft paychecks were discarded."]</div>
+    }
+
+    @if (_runs.Count == 0)
+    {
+        <p>@L["No pay runs yet. A pay run works out everyone's paycheck for one pay period at once, from their salaries and approved time sheets."]</p>
+    }
+    else
+    {
+        <table class="data">
+            <thead>
+                <tr>
+                    <th>@L["Pay date"]</th><th>@L["Pay period"]</th><th>@L["Schedule"]</th><th>@L["Status"]</th><th class="num">@L["Paychecks"]</th>
+                    <th class="num">@L["Gross"]</th><th class="num">@L["Net"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var v in _runs)
+                {
+                    <tr>
+                        <td><a href="/payroll/runs/@v.Run.Id">@v.Run.PayDate.ToString("d")</a></td>
+                        <td>@L["{0} to {1}", v.Run.PeriodStart.ToString("d"), v.Run.PeriodEnd.ToString("d")]</td>
+                        <td>@PayrollLabels.Frequency(L, v.Run.Frequency)</td>
+                        <td>@PayrollLabels.RunStatus(L, v.Run.Status)</td>
+                        <td class="num">@v.Paychecks.Count(p => p.Paycheck.Status != PaycheckStatus.Voided)</td>
+                        <td class="num">@v.Gross.ToString("N2")</td>
+                        <td class="num">@v.Net.ToString("N2")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<PayRunView> _runs = [];
+
+    [SupplyParameterFromQuery]
+    public string? Discarded { get; set; }
+
+    protected override async Task OnInitializedAsync() => _runs = await Runs.ListAsync();
+}

@@ -85,6 +85,18 @@ public sealed class Paycheck
     /// <summary>What the calculation warned about, one a line.</summary>
     public string? Warnings { get; private set; }
 
+    /// <summary>The pay run it was worked out on; null for a paycheck made on its own.</summary>
+    public Guid? PayRunId { get; private set; }
+
+    /// <summary>Its hours came from approved time sheets (<see cref="TimeSheetIds"/>), which stay locked while it's approved.</summary>
+    public bool FromTimeSheets { get; private set; }
+
+    /// <summary>The time sheets its hours came from, comma-separated; null when none.</summary>
+    public string? TimeSheetIds { get; private set; }
+
+    /// <summary>When its check was last printed.</summary>
+    public DateTimeOffset? PrintedAt { get; private set; }
+
     public Guid? BankAccountId { get; private set; }
     public string? CheckNumber { get; private set; }
     public Guid? JournalEntryId { get; private set; }
@@ -110,7 +122,8 @@ public sealed class Paycheck
 
     public bool AnyOverridden => _lines.Any(l => l.Overridden);
 
-    public static Paycheck Create(Guid employeeId, DateOnly periodStart, DateOnly periodEnd, DateOnly payDate, bool isHistory, string? memo, DateTimeOffset now, string actor)
+    public static Paycheck Create(Guid employeeId, DateOnly periodStart, DateOnly periodEnd, DateOnly payDate, bool isHistory, string? memo, DateTimeOffset now, string actor,
+        Guid? payRunId = null)
     {
         if (employeeId == Guid.Empty)
             throw new DomainException("paycheck.employee_required", "Choose the employee.");
@@ -119,6 +132,7 @@ public sealed class Paycheck
             Id = Guid.CreateVersion7(),
             EmployeeId = employeeId,
             IsHistory = isHistory,
+            PayRunId = isHistory ? null : payRunId,
             Status = PaycheckStatus.Draft,
             CreatedAt = now.ToUniversalTime(),
             CreatedBy = actor,
@@ -179,6 +193,28 @@ public sealed class Paycheck
         SetTaxable(taxable);
         (Steps, TablesUsed, Warnings) = (null, null, null);
         EnsureNet();
+    }
+
+    /// <summary>Where the hours came from: approved time sheets (locked once it's approved), or typed.</summary>
+    public void HoursFrom(IReadOnlyCollection<Guid>? timeSheets)
+    {
+        EnsureDraft();
+        FromTimeSheets = timeSheets is not null;
+        TimeSheetIds = timeSheets is { Count: > 0 } ? string.Join(',', timeSheets.Order()) : null;
+    }
+
+    /// <summary>The time sheets its hours came from.</summary>
+    public IReadOnlyList<Guid> TimeSheets =>
+        TimeSheetIds is { } ids ? [.. ids.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Guid.Parse)] : [];
+
+    /// <summary>The check was printed, with this number when it had none.</summary>
+    public void Printed(string? number, DateTimeOffset now)
+    {
+        if (Status != PaycheckStatus.Approved || IsHistory)
+            throw new DomainException("paycheck.not_printable", "Only an approved paycheck that was posted can be printed as a check.");
+        if (CheckNumber is null && number is not null)
+            CheckNumber = Text.Optional(number, 20, "paycheck.check_number_too_long", "Check number");
+        PrintedAt = now.ToUniversalTime();
     }
 
     /// <summary>Approved and posted: the entry the posting engine staged, and how the net pay leaves.</summary>
@@ -256,7 +292,13 @@ public sealed class PayrollSettings
     public Guid? GeorgiaWithholdingAccountId { get; private set; }
     public Guid? GeorgiaSutaAccountId { get; private set; }
 
-    public static PayrollSettings Create() => new() { Id = Guid.CreateVersion7(), SutaPercent = NewEmployerSutaPercent };
+    /// <summary>The day the FLSA workweek starts on, for overtime over 40 hours a week. Monday until set, like time sheets.</summary>
+    public DayOfWeek WorkweekStart { get; private set; } = DayOfWeek.Monday;
+
+    public static PayrollSettings Create() => new() { Id = Guid.CreateVersion7(), SutaPercent = NewEmployerSutaPercent, WorkweekStart = DayOfWeek.Monday };
+
+    public void SetWorkweek(DayOfWeek start) =>
+        WorkweekStart = Enum.IsDefined(start) ? start : throw new DomainException("payroll.workweek", "Choose the day the workweek starts on.");
 
     public void SetSuta(decimal percent, int? year)
     {

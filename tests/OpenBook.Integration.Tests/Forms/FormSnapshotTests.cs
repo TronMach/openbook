@@ -115,6 +115,27 @@ public sealed class FormSnapshotTests
     }
 
     [Fact]
+    public void A_pay_stub_prints_as_saved()
+    {
+        using var region = new Region("en-US");
+        var (_, style) = Design("minimal", FormParts.None, null);
+        var stub = new PayStubForm(Company, new FormParty("Dana Reyes", "12 Peach St\nMacon, GA 31201"), "6789", 14, "1042", Date.AddDays(-13), Date, Date.AddDays(4),
+            [
+                new PayStubLine("Regular pay", 80m, 25m, 2000m, 10000m),
+                new PayStubLine("Overtime", 5m, 37.5m, 187.50m, 412.50m),
+                new PayStubLine("Bonus", null, null, 0m, 500m),
+            ],
+            [
+                new PayStubLine("Federal income tax", null, null, 198m, 1010m),
+                new PayStubLine("Social Security", null, null, 135.63m, 674.58m),
+                new PayStubLine("Medicare", null, null, 31.72m, 157.77m),
+                new PayStubLine("Georgia income tax", null, null, 89.40m, 441.20m),
+            ],
+            2187.50m, 10912.50m, 1732.75m, 8628.95m, "USD", style);
+        Matches("minimal-pay-stub", Renderer.Render([stub]));
+    }
+
+    [Fact]
     public void A_deposit_slip_prints_as_saved()
     {
         using var region = new Region("en-US");

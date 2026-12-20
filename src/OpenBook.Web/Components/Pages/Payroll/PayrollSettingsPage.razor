@@ -42,6 +42,24 @@
             </PostForm>
         </section>
 
+        <section aria-labelledby="workweek-title">
+            <h2 id="workweek-title">@L["Workweek for overtime"]</h2>
+            <p class="muted">@L["Hours over 40 in a workweek are overtime, whatever the pay period. A workweek is seven days in a row starting on the same day each week; choose yours. Time sheets run Monday to Sunday."]</p>
+            <PostForm Action="/payroll/settings" class="row">
+                <AntiforgeryToken />
+                <div class="field">
+                    <label for="workweek-start">@L["Starts on"]</label>
+                    <select id="workweek-start" name="workweekStart">
+                        @foreach (var day in new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday })
+                        {
+                            <option value="@day" selected="@(_settings.WorkweekStart == day)">@System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day)</option>
+                        }
+                    </select>
+                </div>
+                <div class="actions"><button type="submit">@L["Save"]</button></div>
+            </PostForm>
+        </section>
+
         <section aria-labelledby="accounts-title">
             <h2 id="accounts-title">@L["Accounts"]</h2>
             @if (!_settings.HasAccounts)
