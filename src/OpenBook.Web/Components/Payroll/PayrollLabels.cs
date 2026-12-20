@@ -50,6 +50,13 @@ public static class PayrollLabels
         _ => L["Single"],
     };
 
+    public static string RunStatus(IStringLocalizer<SharedResource> L, PayRunStatus status) => status switch
+    {
+        PayRunStatus.Draft => L["Waiting for approval"],
+        PayRunStatus.Approved => L["Approved"],
+        _ => L["Discarded"],
+    };
+
     public static string Status(IStringLocalizer<SharedResource> L, Paycheck paycheck) => paycheck.Status switch
     {
         PaycheckStatus.Draft => L["Draft"],

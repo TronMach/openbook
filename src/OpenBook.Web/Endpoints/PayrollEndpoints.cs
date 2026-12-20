@@ -1,4 +1,6 @@
 using System.Globalization;
+using Microsoft.Net.Http.Headers;
+using OpenBook.Application.Forms;
 using OpenBook.Application.Payroll;
 using OpenBook.Domain.Common;
 using OpenBook.Domain.Payroll;
@@ -25,11 +27,18 @@ public static class PayrollEndpoints
             return Results.Redirect("/payroll");
         }).RequireAuthorization();
 
-        // Fields: sutaPercent, sutaYear.
+        // Fields: sutaPercent, sutaYear, workweekStart.
         app.MapPost("/payroll/settings", async (IFormCollection form, PayrollService payroll, CancellationToken ct) =>
         {
             try
             {
+                // The workweek has a form of its own.
+                if (!form.ContainsKey("sutaPercent") && form.ContainsKey("workweekStart"))
+                {
+                    await payroll.SetWorkweekAsync(Enum.TryParse<DayOfWeek>(form["workweekStart"], out var workweek) ? workweek : (DayOfWeek)(-1), ct);
+                    return Results.Redirect("/payroll/settings?saved=1");
+                }
+
                 var percent = FormNumbers.Number(form["sutaPercent"]) ?? throw new DomainException("payroll.suta_rate", "Enter Georgia's unemployment rate from your DOL-626 notice.");
                 await payroll.SetSutaAsync(percent, int.TryParse(form["sutaYear"], out var year) ? year : null, ct);
                 return Results.Redirect("/payroll/settings?saved=1");
@@ -86,7 +95,8 @@ public static class PayrollEndpoints
             {
                 var existing = await payroll.GetPaycheckAsync(id, ct) ?? throw new EntityNotFoundException(PayrollService.PaycheckEntity, id);
                 await payroll.UpdateDraftAsync(id, Draft(form, existing.Paycheck.EmployeeId) with { IsHistory = existing.Paycheck.IsHistory }, ct);
-                return Results.Redirect($"/payroll/paychecks/{id}?saved=1");
+                // A pay run's paycheck goes back to the run's review screen.
+                return Results.Redirect(existing.Paycheck.PayRunId is { } run ? $"/payroll/runs/{run}?saved=1" : $"/payroll/paychecks/{id}?saved=1");
             }
             catch (DomainException ex)
             {
@@ -122,7 +132,172 @@ public static class PayrollEndpoints
             }
         }).RequireAuthorization();
 
+        MapRuns(app);
+        MapStubs(app);
         return app;
+    }
+
+    /// <summary>Pay runs (L10 P3): start, work out again, discard and approve all; posts redirect to the run.</summary>
+    private static void MapRuns(IEndpointRouteBuilder app)
+    {
+        // Fields: frequency, periodStart, periodEnd, payDate, memo.
+        app.MapPost("/payroll/runs", async (IFormCollection form, PayRunService runs, CancellationToken ct) =>
+        {
+            var frequency = Enum.TryParse<PayFrequency>(form["frequency"], out var f) && Enum.IsDefined(f) ? f : (PayFrequency?)null;
+            try
+            {
+                var run = await runs.StartAsync(new PayRunCommand(
+                    frequency ?? throw new DomainException("payrun.frequency", "Choose the pay schedule."),
+                    Date(form["periodStart"]) ?? throw new DomainException("payrun.period", "Enter the pay period's first day."),
+                    Date(form["periodEnd"]) ?? throw new DomainException("payrun.period", "Enter the pay period's last day."),
+                    Date(form["payDate"]) ?? throw new DomainException("payrun.pay_date", "Enter the pay date."),
+                    form["memo"]), ct);
+                return Results.Redirect($"/payroll/runs/{run.Id}");
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/payroll/runs/new{(frequency is { } chosen ? $"?schedule={chosen}" : "")}", ex.Message);
+            }
+        }).RequireAuthorization();
+
+        app.MapPost("/payroll/runs/{id:guid}/refresh", async (Guid id, IFormCollection _, PayRunService runs, CancellationToken ct) =>
+        {
+            try
+            {
+                await runs.RefreshAsync(id, ct);
+                return Results.Redirect($"/payroll/runs/{id}?saved=1");
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/payroll/runs/{id}", ex.Message);
+            }
+        }).RequireAuthorization();
+
+        // Fields: paycheckId.
+        app.MapPost("/payroll/runs/{id:guid}/remove", async (Guid id, IFormCollection form, PayRunService runs, CancellationToken ct) =>
+        {
+            try
+            {
+                await runs.RemoveLineAsync(id, Guid.TryParse(form["paycheckId"], out var paycheck) ? paycheck : Guid.Empty, ct);
+                return Results.Redirect($"/payroll/runs/{id}?removed=1");
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/payroll/runs/{id}", ex.Message);
+            }
+        }).RequireAuthorization();
+
+        app.MapPost("/payroll/runs/{id:guid}/discard", async (Guid id, IFormCollection _, PayRunService runs, CancellationToken ct) =>
+        {
+            try
+            {
+                await runs.DiscardAsync(id, ct);
+                return Results.Redirect("/payroll/runs?discarded=1");
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/payroll/runs/{id}", ex.Message);
+            }
+        }).RequireAuthorization();
+
+        // Fields: bankAccountId.
+        app.MapPost("/payroll/runs/{id:guid}/approve", async (Guid id, IFormCollection form, PayRunService runs, CancellationToken ct) =>
+        {
+            try
+            {
+                await runs.ApproveAllAsync(id, Guid.TryParse(form["bankAccountId"], out var bank) ? bank : null, ct);
+                return Results.Redirect($"/payroll/runs/{id}?approved=1");
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/payroll/runs/{id}", ex.Message, "#approve");
+            }
+        }).RequireAuthorization();
+    }
+
+    /// <summary>Checks and pay stubs: printed as PDFs, and stubs emailed only when someone presses Email.</summary>
+    private static void MapStubs(IEndpointRouteBuilder app)
+    {
+        // Fields: firstNumber. Every approved paycheck on the run, by employee.
+        app.MapPost("/payroll/runs/{id:guid}/checks", async (Guid id, IFormCollection form, HttpContext http, PayStubs stubs, CancellationToken ct) =>
+        {
+            try
+            {
+                var paychecks = (await stubs.ApprovedOnAsync(id, ct)).Where(p => !p.IsHistory).Select(p => p.Id).ToList();
+                return Pdf(http, await stubs.PrintChecksAsync(paychecks, form["firstNumber"], ct));
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/payroll/runs/{id}", ex.Message);
+            }
+        }).RequireAuthorization();
+
+        // Fields: firstNumber.
+        app.MapPost("/payroll/paychecks/{id:guid}/check", async (Guid id, IFormCollection form, HttpContext http, PayStubs stubs, CancellationToken ct) =>
+        {
+            try
+            {
+                return Pdf(http, await stubs.PrintChecksAsync([id], form["firstNumber"], ct));
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/payroll/paychecks/{id}", ex.Message);
+            }
+        }).RequireAuthorization();
+
+        app.MapGet("/payroll/paychecks/{id:guid}/stub", async (Guid id, HttpContext http, PayStubs stubs, CancellationToken ct) =>
+        {
+            try
+            {
+                var stub = await stubs.RenderAsync(id, ct);
+                return Pdf(http, new PrintedPaychecks(stub.FileName, stub.Pdf, 1));
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/payroll/paychecks/{id}", ex.Message);
+            }
+        }).RequireAuthorization();
+
+        app.MapGet("/payroll/runs/{id:guid}/stubs", async (Guid id, HttpContext http, PayStubs stubs, CancellationToken ct) =>
+        {
+            try
+            {
+                var printed = await stubs.RenderRunAsync(id, ct);
+                return Pdf(http, new PrintedPaychecks(printed.FileName, printed.Pdf, 0));
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/payroll/runs/{id}", ex.Message);
+            }
+        }).RequireAuthorization();
+
+        // Emails each employee on the run with an address their stub, with the usual message; only on this press.
+        app.MapPost("/payroll/runs/{id:guid}/email", async (Guid id, IFormCollection _, PayStubs stubs, EmailService email, CancellationToken ct) =>
+        {
+            try
+            {
+                var sources = (await stubs.ApprovedOnAsync(id, ct)).Where(p => !p.IsHistory).Select(p => new EmailSource(Domain.Email.EmailKind.PayStub, p.Id)).ToList();
+                var result = await email.SendEachAsync(sources, ct);
+                var summary = new List<string> { $"sent={result.Sent.Count}" };
+                if (result.NoEmail.Count > 0)
+                    summary.Add($"noEmail={Uri.EscapeDataString(string.Join(", ", result.NoEmail))}");
+                if (result.Failed.Count > 0)
+                    summary.Add($"failed={Uri.EscapeDataString(string.Join("; ", result.Failed.Select(f => $"{f.Name}: {f.Reason}")))}");
+                if (result.AlreadySent is { Count: > 0 } already)
+                    summary.Add($"already={Uri.EscapeDataString(string.Join(", ", already))}");
+                return Results.Redirect($"/payroll/runs/{id}?{string.Join('&', summary)}#stubs");
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/payroll/runs/{id}", ex.Message, "#stubs");
+            }
+        }).RequireAuthorization();
+    }
+
+    private static IResult Pdf(HttpContext http, PrintedPaychecks printed)
+    {
+        http.Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("inline") { FileNameStar = printed.FileName }.ToString();
+        return Results.File(printed.Pdf, "application/pdf");
     }
 
     /// <summary>The taxes a paycheck form can type over the calculation, by field name <c>typed:Kind</c>.</summary>
@@ -157,7 +332,8 @@ public static class PayrollEndpoints
         FormNumbers.Number(form["rate"]) ?? throw new DomainException("employee.rate", "Enter the rate of pay."),
         Enum.TryParse<PayFrequency>(form["frequency"], out var frequency) && Enum.IsDefined(frequency) ? frequency : throw new DomainException("employee.frequency", "Choose how often the employee is paid."),
         form["overtimeExempt"] == "true", FormNumbers.Number(form["defaultHours"]), form["workState"].ToString(), Date(form["birthDate"]),
-        Guid.TryParse(form["classId"], out var classId) ? classId : null, form["memo"]);
+        Guid.TryParse(form["classId"], out var classId) ? classId : null, form["memo"],
+        Guid.TryParse(form["workerId"], out var workerId) ? workerId : null, form["email"]);
 
     private static W4Details? W4(IFormCollection form) => form["hasW4"] != "true" ? null : new W4Details(
         Date(form["w4ReceivedOn"]),

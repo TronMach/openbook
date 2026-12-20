@@ -22,7 +22,18 @@ internal sealed class EfPayrollStore(OpenBookDbContext db) : IPayrollStore
 
     public Task<PayrollSettings?> GetSettingsAsync(CancellationToken ct) => db.PayrollSettings.FirstOrDefaultAsync(ct);
 
+    // SQLite can't order by a DateTimeOffset: the period orders here.
+    public async Task<IReadOnlyList<PayRun>> ListRunsAsync(CancellationToken ct) =>
+        await db.PayRuns.OrderByDescending(r => r.PeriodEnd).ThenByDescending(r => r.PeriodStart).ToListAsync(ct);
+
+    public Task<PayRun?> GetRunAsync(Guid id, CancellationToken ct) => db.PayRuns.SingleOrDefaultAsync(r => r.Id == id, ct);
+
+    public async Task<IReadOnlyList<Paycheck>> ListRunPaychecksAsync(Guid runId, CancellationToken ct) =>
+        await db.Paychecks.Where(p => p.PayRunId == runId).ToListAsync(ct);
+
     public void Add(Employee employee) => db.Employees.Add(employee);
+
+    public void Add(PayRun run) => db.PayRuns.Add(run);
 
     public void Add(Paycheck paycheck) => db.Paychecks.Add(paycheck);
 

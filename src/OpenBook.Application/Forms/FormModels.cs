@@ -120,6 +120,7 @@ public sealed record StatementForm(
 
 /// <summary>One check: the check itself plus two stubs (yours and the payee's), voucher style.</summary>
 /// <param name="StubLines">What it pays for, e.g. each bill a bill payment covers.</param>
+/// <param name="PayStub">A paycheck's: the stubs show its pay, taxes and year to date in place of <paramref name="StubLines"/>.</param>
 public sealed record CheckForm(
     FormParty Company,
     string BankAccountName,
@@ -129,7 +130,8 @@ public sealed record CheckForm(
     decimal Amount,
     string AmountInWords,
     string? Memo,
-    IReadOnlyList<(string Description, decimal Amount)> StubLines)
+    IReadOnlyList<(string Description, decimal Amount)> StubLines,
+    PayStubForm? PayStub = null)
 {
     private const int StubFits = 10;
 
@@ -209,6 +211,33 @@ public sealed record DepositSlipForm(
     FormStyle Style,
     string? Message = null);
 
+/// <summary>A line of a pay stub: earnings with their hours and rate, or a tax taken out; this check's amount and the year's.</summary>
+public sealed record PayStubLine(string Description, decimal? Hours, decimal? Rate, decimal Current, decimal YearToDate);
+
+/// <summary>
+/// An employee's pay stub (L10 P3): this paycheck's earnings and taxes beside the year to date, and the net pay. Printed
+/// on its own page, or on a paycheck's two check stubs.
+/// </summary>
+/// <param name="SsnLast4">Shown as XXX-XX-1234; null when none is on file.</param>
+public sealed record PayStubForm(
+    FormParty Company,
+    FormParty Employee,
+    string? SsnLast4,
+    int Number,
+    string? CheckNumber,
+    DateOnly PeriodStart,
+    DateOnly PeriodEnd,
+    DateOnly PayDate,
+    IReadOnlyList<PayStubLine> Earnings,
+    IReadOnlyList<PayStubLine> Taxes,
+    decimal Gross,
+    decimal GrossYearToDate,
+    decimal Net,
+    decimal NetYearToDate,
+    string Currency,
+    FormStyle Style,
+    string? Message = null);
+
 /// <summary>Renders forms to PDF. Implemented with MigraDoc in Infrastructure.</summary>
 public interface IFormRenderer
 {
@@ -224,6 +253,9 @@ public interface IFormRenderer
     byte[] Render(OwnerStatementForm form);
 
     byte[] Render(DepositSlipForm form);
+
+    /// <summary>Pay stubs, each on its own page, in one PDF (to print a run's).</summary>
+    byte[] Render(IReadOnlyList<PayStubForm> stubs);
 
     /// <summary>Several PDFs as one, their pages in order.</summary>
     byte[] Combine(IReadOnlyList<byte[]> pdfs);

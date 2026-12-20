@@ -1,6 +1,7 @@
 @page "/sales/email/{Kind}/{Id:guid}"
 @page "/purchases/orders/{Id:guid}/email"
 @page "/dispatch/settlements/{Id:guid}/email"
+@page "/payroll/paychecks/{Id:guid}/email"
 @page "/nonprofit/gifts/{Id:guid}/email"
 @page "/nonprofit/pledges/{Id:guid}/email"
 @page "/nonprofit/statements/{Year:int}/{Id:guid}/email"
@@ -220,6 +221,13 @@
         {
             (_source, _what, _recipient, _backLink, _pdfLink) = (new EmailSource(EmailKind.OwnerSettlement, id), "settlement statement", "the owner-operator",
                 $"/dispatch/settlements/{id}", $"/dispatch/settlements/{id}/pdf");
+            return true;
+        }
+
+        if (path.StartsWith("/payroll/paychecks/", StringComparison.OrdinalIgnoreCase))
+        {
+            (_source, _what, _recipient, _backLink, _pdfLink) = (new EmailSource(EmailKind.PayStub, id), "pay stub", "the employee",
+                $"/payroll/paychecks/{id}", $"/payroll/paychecks/{id}/stub");
             return true;
         }
 

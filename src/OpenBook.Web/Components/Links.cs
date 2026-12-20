@@ -168,6 +168,7 @@ public static class Links
         "territory" => $"/sales/territories/{id}",
         "employee" => $"/payroll/employees/{id}",
         "paycheck" => $"/payroll/paychecks/{id}",
+        "pay_run" => $"/payroll/runs/{id}",
         "payroll_settings" => "/payroll/settings",
         "price_rule" => $"/pricing/rules/{id}",
         "segment" => $"/segments/{id}",
