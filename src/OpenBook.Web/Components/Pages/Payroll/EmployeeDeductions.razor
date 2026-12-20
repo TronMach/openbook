@@ -1,0 +1,209 @@
+@page "/payroll/employees/{Id:guid}/deductions"
+@inject PayrollService Payroll
+@inject PayrollBenefitService Benefits
+
+<PageTitle>@L["Deductions and tips"] · @(_employee?.Name ?? "") · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Deductions and tips"]@(_employee is null ? "" : $": {_employee.Name}")</h1>
+        @if (_employee is not null)
+        {
+            <ActionLink Class="button secondary" Href="@($"/payroll/employees/{_employee.Id}")">@L["Employee"]</ActionLink>
+        }
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (Saved is not null)
+    {
+        <div class="alert success" role="status">@L["Saved."]</div>
+    }
+
+    @if (!_on)
+    {
+        <p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn it on"]</ActionLink></p>
+    }
+    else if (_employee is null)
+    {
+        <p>@L["That employee doesn't exist."]</p>
+    }
+    else
+    {
+        <p class="muted">@L["Each paycheck takes the deductions and contributions running on its pay date. Retirement deferrals come out before income tax; cafeteria plan premiums and HSA contributions before every tax; the rest after taxes. Paychecks already worked out keep their amounts until you work them out again."]</p>
+
+        <section class="card" aria-labelledby="benefits-title">
+            <h2 id="benefits-title">@L["Deductions and contributions"]</h2>
+            @if (_benefits.Count == 0)
+            {
+                <p>@L["None yet."]</p>
+            }
+            else
+            {
+                <table class="data">
+                    <thead>
+                        <tr>
+                            <th>@L["Kind"]</th>
+                            <th>@L["Amount"]</th>
+                            <th>@L["For"]</th>
+                            <th>@L["Runs"]</th>
+                            <th><span class="visually-hidden">@L["Actions"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var b in _benefits)
+                        {
+                            <tr>
+                                <td>@PayrollLabels.Line(L, b.Kind)@(b.HsaFamily ? L[" (family)"] : "")</td>
+                                <td>@PayrollLabels.Method(L, b)</td>
+                                <td>@b.Description</td>
+                                <td>@Runs(b)</td>
+                                <td>
+                                    <div class="inline-actions">
+                                        <a href="@($"/payroll/employees/{_employee.Id}/deductions?edit={b.Id}#benefit-form")">@L["Change"]</a>
+                                        <PostForm Action="@($"/payroll/deductions/{b.Id}/remove")">
+                                            <AntiforgeryToken />
+                                            <button type="submit" class="link" data-confirm="@L["Remove this deduction? Paychecks it was already on keep their amounts. To stop it from a date and keep it on record, change its last day instead."]">@L["Remove"]</button>
+                                        </PostForm>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </section>
+
+        <section class="card" id="benefit-form" aria-labelledby="benefit-form-title">
+            <h2 id="benefit-form-title">@(_editing is null ? L["Add a deduction or contribution"] : L["Change {0}", PayrollLabels.Line(L, _editing.Kind)])</h2>
+            <PostForm Action="@($"/payroll/employees/{_employee.Id}/deductions")">
+                <AntiforgeryToken />
+                @if (_editing is not null)
+                {
+                    <input type="hidden" name="benefitId" value="@_editing.Id" />
+                    <input type="hidden" name="kind" value="@_editing.Kind" />
+                }
+                <div class="row">
+                    <div class="field">
+                        <label for="b-kind">@L["Kind"]</label>
+                        <select id="b-kind" name="kind" disabled="@(_editing is not null)">
+                            <optgroup label="@L["Taken from pay"]">
+                                @foreach (var kind in Kinds.Where(PayLineKinds.IsDeduction))
+                                {
+                                    <option value="@kind" selected="@(_editing?.Kind == kind)">@PayrollLabels.Line(L, kind)</option>
+                                }
+                            </optgroup>
+                            <optgroup label="@L["Paid by you"]">
+                                @foreach (var kind in Kinds.Where(PayLineKinds.IsEmployerContribution))
+                                {
+                                    <option value="@kind" selected="@(_editing?.Kind == kind)">@PayrollLabels.Line(L, kind)</option>
+                                }
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="b-method">@L["Worked out as"]</label>
+                        <select id="b-method" name="method">
+                            <option value="Amount" selected="@((_editing?.Method ?? BenefitMethod.Amount) == BenefitMethod.Amount)">@L["The same amount each paycheck"]</option>
+                            <option value="PercentOfPay" selected="@(_editing?.Method == BenefitMethod.PercentOfPay)">@L["A percent of pay (401(k), 403(b), other deductions, your retirement contribution)"]</option>
+                            <option value="MatchOfDeferral" selected="@(_editing?.Method == BenefitMethod.MatchOfDeferral)">@L["A match of the employee's deferrals (your retirement contribution)"]</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="b-value">@L["Amount or percent"]</label>
+                        <input id="b-value" name="value" inputmode="decimal" required value="@_editing?.Value.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" />
+                        <span class="hint">@L["For a match, the percent of deferrals matched (100 matches them dollar for dollar)."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="b-up-to">@L["Match up to (% of pay)"]</label>
+                        <input id="b-up-to" name="matchUpTo" inputmode="decimal" value="@_editing?.MatchUpToPercent?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" />
+                        <span class="hint">@L["For a match only: deferrals up to this percent of pay are matched."]</span>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="b-description">@L["What it's for"]</label>
+                    <input id="b-description" name="description" maxlength="@EmployeeBenefit.MaxDescriptionLength" value="@_editing?.Description" />
+                    <span class="hint">@L["The plan or insurer. For a garnishment, the order's number and who the money goes to (required)."]</span>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="b-starts">@L["First pay date"]</label>
+                        <input id="b-starts" name="startsOn" type="date" value="@_editing?.StartsOn?.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="field">
+                        <label for="b-ends">@L["Last pay date"]</label>
+                        <input id="b-ends" name="endsOn" type="date" value="@_editing?.EndsOn?.ToString("yyyy-MM-dd")" />
+                        <span class="hint">@L["Blank runs until you end it."]</span>
+                    </div>
+                </div>
+                <div class="field checkbox">
+                    <label><input type="checkbox" name="hsaFamily" value="true" checked="@(_editing?.HsaFamily ?? false)" /> @L["HSA for family coverage (a higher yearly limit than self-only)"]</label>
+                </div>
+                <div class="actions">
+                    <button type="submit">@(_editing is null ? L["Add"] : L["Save"])</button>
+                    @if (_editing is not null)
+                    {
+                        <a class="button secondary" href="@($"/payroll/employees/{_employee.Id}/deductions")">@L["Cancel"]</a>
+                    }
+                </div>
+            </PostForm>
+            <p class="hint">@L["OpenBook warns when a year's 401(k) and 403(b) deferrals or HSA contributions pass the IRS limits (with the catch-up the employee's birth date allows), and when a garnishment is more than a quarter of the pay left after taxes. It doesn't change the amounts: the plan, the employee or the order decides."]</p>
+        </section>
+
+        <section class="card" id="tips" aria-labelledby="tips-title">
+            <h2 id="tips-title">@L["Tips"]</h2>
+            <p>@L["Type the tips each pay period on the paycheck: cash tips the employee reported to you, and card tips you pay out. From 2026 the W-2 shows all reported tips (box 12 TP) and needs the employee's tipped occupation code (box 14b) from the IRS list."] <a href="https://www.irs.gov/TippedOccupations" target="_blank" rel="noopener">@L["IRS tipped occupation codes"]</a></p>
+            <PostForm Action="@($"/payroll/employees/{_employee.Id}/tip-occupation")" class="row">
+                <AntiforgeryToken />
+                <div class="field">
+                    <label for="tip-code">@L["Tipped occupation code"]</label>
+                    <input id="tip-code" name="code" inputmode="numeric" maxlength="3" value="@_employee.TipOccupationCode" />
+                    <span class="hint">@L["Three digits; 000 when the work isn't on the list. Blank when they don't get tips."]</span>
+                </div>
+                <div class="actions"><button type="submit">@L["Save code"]</button></div>
+            </PostForm>
+        </section>
+    }
+</div>
+
+@code {
+    private static readonly PayLineKind[] Kinds = [.. Enum.GetValues<PayLineKind>().Where(PayLineKinds.IsBenefit)];
+    private bool _on;
+    private Employee? _employee;
+    private IReadOnlyList<EmployeeBenefit> _benefits = [];
+    private EmployeeBenefit? _editing;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Edit { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _on = await Payroll.IsOnAsync();
+        _employee = await Payroll.GetEmployeeAsync(Id);
+        if (_employee is null)
+            return;
+        _benefits = await Benefits.ListAsync(Id);
+        _editing = Guid.TryParse(Edit, out var edit) ? _benefits.FirstOrDefault(b => b.Id == edit) : null;
+    }
+
+    private string Runs(EmployeeBenefit b) => (b.StartsOn, b.EndsOn) switch
+    {
+        ({ } s, { } e) => L["{0} to {1}", s.ToString("d"), e.ToString("d")],
+        ({ } s, null) => L["From {0}", s.ToString("d")],
+        (null, { } e) => L["Until {0}", e.ToString("d")],
+        _ => L["Every paycheck"],
+    };
+}

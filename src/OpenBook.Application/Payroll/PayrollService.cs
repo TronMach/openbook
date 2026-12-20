@@ -55,6 +55,15 @@ public interface IPayrollStore
 
     void Remove(EmployeeBankAccount account);
 
+    /// <summary>Employees' deductions and employer contributions (L10 P6); every employee's when <paramref name="employeeId"/> is null.</summary>
+    Task<IReadOnlyList<EmployeeBenefit>> ListBenefitsAsync(Guid? employeeId, CancellationToken ct);
+
+    Task<EmployeeBenefit?> GetBenefitAsync(Guid id, CancellationToken ct);
+
+    void Add(EmployeeBenefit benefit);
+
+    void Remove(EmployeeBenefit benefit);
+
     /// <summary>Untracked, payroll's bank files (pay and prenotes), newest first.</summary>
     Task<IReadOnlyList<Domain.Purchases.AchBatch>> ListBankFilesAsync(CancellationToken ct);
 
@@ -84,10 +93,13 @@ public interface IPayrollStore
 /// <param name="SalaryAmount">This check's salary when it isn't the usual share (a first or last check); null for the usual.</param>
 /// <param name="Typed">Taxes typed over the calculation. A paycheck from before OpenBook types every tax it withheld.</param>
 /// <param name="IsHistory">From before OpenBook: counted in the year's totals, posts nothing.</param>
+/// <param name="CashTips">Cash tips the employee reported for the period: taxed, not paid again.</param>
+/// <param name="ChargedTips">Tips added to customers' card payments, paid on this paycheck.</param>
+/// <remarks>A deduction or employer contribution in <see cref="Typed"/> replaces the employee's usual amount of that kind on this paycheck.</remarks>
 public sealed record PaycheckDraft(
     Guid EmployeeId, DateOnly PeriodStart, DateOnly PeriodEnd, DateOnly PayDate, decimal? RegularHours = null, decimal? OvertimeHours = null,
     decimal? SalaryAmount = null, decimal Bonus = 0m, decimal Commission = 0m, IReadOnlyDictionary<PayLineKind, decimal>? Typed = null, bool IsHistory = false,
-    string? Memo = null);
+    string? Memo = null, decimal CashTips = 0m, decimal ChargedTips = 0m);
 
 /// <summary>A paycheck with its employee's name, for lists and the paycheck page.</summary>
 public sealed record PaycheckView(Paycheck Paycheck, string EmployeeName);
@@ -318,6 +330,8 @@ public sealed class PayrollService(
 
         if (!probe.IsHistory && (await store.ListBankAccountsAsync(probe.EmployeeId, ct)).Count > 0)
             settings = await EnsureClearingAccountAsync(ct);
+        if (!probe.IsHistory)
+            settings = await EnsureBenefitAccountsAsync([probe], ct);
         await PayrollQuarterService.EnsureQuarterOpenAsync(store, probe.PayDate, ct);
         await using var turn = await unitOfWork.BeginTurnAsync(ct);
         var paycheck = await store.GetPaycheckAsync(id, ct) ?? throw new EntityNotFoundException(PaycheckEntity, id);
@@ -407,12 +421,14 @@ public sealed class PayrollService(
         var others = (await store.ListPaychecksAsync(employeeId, ct)).Where(p => p.Counts && p.Id != excluding && p.PayDate.Year == payDate.Year).ToList();
         return new YearToDate(
             others.Sum(p => p.SocialSecurityWages), others.Sum(p => p.MedicareWages), others.Sum(p => p.FutaWages), others.Sum(p => p.GeorgiaSutaWages),
-            others.Sum(p => p.Lines.Where(l => PayLineKinds.IsSupplemental(l.Kind)).Sum(l => l.Amount)), others.Sum(p => p.Amount(PayLineKind.FederalIncomeTax)));
+            others.Sum(p => p.Lines.Where(l => PayLineKinds.IsSupplemental(l.Kind)).Sum(l => l.Amount)), others.Sum(p => p.Amount(PayLineKind.FederalIncomeTax)),
+            others.Sum(p => p.Lines.Where(l => PayLineKinds.IsElectiveDeferral(l.Kind)).Sum(l => l.Amount)),
+            others.Sum(p => p.Lines.Where(l => PayLineKinds.IsHsa(l.Kind)).Sum(l => l.Amount)));
     }
 
     internal async Task FillAsync(Paycheck paycheck, Employee employee, PaycheckDraft draft, CancellationToken ct)
     {
-        var (earnings, warnings) = Earnings(employee, draft);
+        var (earnings, warnings, qualifiedOvertime) = Earnings(employee, draft);
         var typed = new Dictionary<PayLineKind, decimal>(draft.Typed ?? new Dictionary<PayLineKind, decimal>());
         // A paycheck from before OpenBook withheld what its old service says: a tax left blank was none.
         if (draft.IsHistory)
@@ -423,23 +439,54 @@ public sealed class PayrollService(
 
         if (typed.Keys.Any(PayLineKinds.IsEarning))
             throw new DomainException("paycheck.typed_earning", "Earnings come from the hours and amounts, not typed over.");
+        var benefits = Benefits(await store.ListBenefitsAsync(employee.Id, ct), draft.PayDate, earnings, typed);
         var settings = await GetSettingsAsync(ct);
         var ytd = await YearToDateAsync(employee.Id, draft.PayDate, paycheck.Id, ct);
         try
         {
             var result = PayCalculator.Calculate(new PayInput(employee.Frequency, draft.PayDate, [.. earnings.Select(e => (e.Kind, e.Amount))],
-                employee.Federal, employee.Georgia, ytd, settings.SutaPercent));
+                employee.Federal, employee.Georgia, ytd, settings.SutaPercent, benefits, employee.AgeAtEndOf(draft.PayDate.Year),
+                benefits.Count > 0 && (await store.ListBenefitsAsync(employee.Id, ct)).Any(b => b.HsaFamily && b.RunsOn(draft.PayDate))));
             if (warnings.Count > 0)
                 result = result with { Warnings = [.. result.Warnings, .. warnings] };
-            paycheck.Calculated(earnings, result, typed, JsonSerializer.Serialize(result.Steps));
+            paycheck.Calculated(earnings, result, typed, JsonSerializer.Serialize(result.Steps), qualifiedOvertime);
         }
         catch (DomainException ex) when (ex.Code == "payroll.no_federal_table" && draft.IsHistory)
         {
-            // A paycheck from a year OpenBook has no tables for is typed whole; every wage is taken as taxable.
+            // A paycheck from a year OpenBook has no tables for is typed whole; every wage is taken as taxable, less the deductions before tax.
             var gross = earnings.Sum(e => e.Amount);
-            paycheck.Typed([.. earnings, .. typed.Select(t => (t.Key, t.Value, (decimal?)null, (decimal?)null))],
-                new TaxableWages(gross, gross, gross, gross, employee.WorksInGeorgia ? gross : 0m, employee.WorksInGeorgia ? gross : 0m));
+            var tips = earnings.Where(e => PayLineKinds.IsTip(e.Kind)).Sum(e => e.Amount);
+            var income = gross - benefits.Where(b => PayLineKinds.BeforeIncomeTax(b.Kind)).Sum(b => b.Amount);
+            var fica = gross - benefits.Where(b => PayLineKinds.BeforeFica(b.Kind)).Sum(b => b.Amount);
+            paycheck.Typed([.. earnings, .. typed.Where(t => !PayLineKinds.IsBenefit(t.Key)).Select(t => (t.Key, t.Value, (decimal?)null, (decimal?)null)),
+                    .. benefits.Select(b => (b.Kind, b.Amount, (decimal?)null, (decimal?)null))],
+                new TaxableWages(income, fica, fica, fica, employee.WorksInGeorgia ? income : 0m, employee.WorksInGeorgia ? fica : 0m, Math.Min(tips, fica)), qualifiedOvertime);
         }
+    }
+
+    /// <summary>
+    /// The deductions and employer contributions running on the pay date, one line a kind, a typed amount replacing the
+    /// usual one. Percents are of the pay without tips; a match follows the deferrals actually taken.
+    /// </summary>
+    internal static List<BenefitLine> Benefits(IReadOnlyList<EmployeeBenefit> setups, DateOnly payDate,
+        IReadOnlyList<(PayLineKind Kind, decimal Amount, decimal? Hours, decimal? Rate)> earnings, IReadOnlyDictionary<PayLineKind, decimal> typed)
+    {
+        var pay = earnings.Where(e => !PayLineKinds.IsTip(e.Kind)).Sum(e => e.Amount);
+        var running = setups.Where(b => b.RunsOn(payDate)).ToList();
+        var lines = new List<BenefitLine>();
+        decimal Line(PayLineKind kind, decimal deferrals)
+        {
+            var planned = running.Where(b => b.Kind == kind).Sum(b => b.AmountFor(pay, deferrals));
+            var amount = typed.TryGetValue(kind, out var t) ? t : planned;
+            if (amount != 0m || planned != 0m)
+                lines.Add(new BenefitLine(kind, amount, planned));
+            return amount;
+        }
+
+        var deferred = Enum.GetValues<PayLineKind>().Where(PayLineKinds.IsElectiveDeferral).Sum(k => Line(k, 0m));
+        foreach (var kind in Enum.GetValues<PayLineKind>().Where(k => PayLineKinds.IsBenefit(k) && !PayLineKinds.IsElectiveDeferral(k)))
+            Line(kind, deferred);
+        return lines;
     }
 
     /// <summary>
@@ -447,7 +494,12 @@ public sealed class PayrollService(
     /// check, the week's bonus and commission raise that rate (spread over every hour worked); on a check covering
     /// several workweeks that has to be worked out by week, so it's a warning.
     /// </summary>
-    internal static (List<(PayLineKind Kind, decimal Amount, decimal? Hours, decimal? Rate)> Lines, List<string> Warnings) Earnings(Employee employee, PaycheckDraft draft)
+    /// <remarks>
+    /// Also gives the qualified overtime for W-2 box 12 TT: the premium the FLSA requires, half the regular rate for each
+    /// overtime hour (with a weekly check's bonus and commission in that rate, whose overtime share is all premium).
+    /// </remarks>
+    internal static (List<(PayLineKind Kind, decimal Amount, decimal? Hours, decimal? Rate)> Lines, List<string> Warnings, decimal QualifiedOvertime) Earnings(
+        Employee employee, PaycheckDraft draft)
     {
         var lines = new List<(PayLineKind, decimal, decimal?, decimal?)>();
         var warnings = new List<string>();
@@ -460,6 +512,9 @@ public sealed class PayrollService(
         var overtimeHours = Hours(draft.OvertimeHours, "Overtime hours");
         var bonus = Money2(draft.Bonus, "Bonus");
         var commission = Money2(draft.Commission, "Commission");
+        var cashTips = Money2(draft.CashTips, "Cash tips");
+        var chargedTips = Money2(draft.ChargedTips, "Card tips");
+        var qualifiedOvertime = 0m;
         if (overtimeHours > 0m && employee.OvertimeExempt)
             throw new DomainException("paycheck.overtime_exempt", $"{employee.Name} is exempt from overtime, so this paycheck can't have overtime hours.");
         var rate = employee.HourlyRate;
@@ -479,24 +534,34 @@ public sealed class PayrollService(
         {
             var overtimeRate = rate * 1.5m;
             var amount = overtimeHours * overtimeRate;
+            var premium = overtimeHours * rate * 0.5m;
             if (bonus + commission > 0m)
             {
                 if (employee.Frequency == PayFrequency.Weekly && regularHours + overtimeHours > 0m)
-                    amount += overtimeHours * 0.5m * (bonus + commission) / (regularHours + overtimeHours);
+                {
+                    var extra = overtimeHours * 0.5m * (bonus + commission) / (regularHours + overtimeHours);
+                    amount += extra;
+                    premium += extra;
+                }
                 else
                     warnings.Add("A bonus or commission on a paycheck covering more than one workweek raises the overtime rate for the weeks it was earned in. Work out each week's overtime and type it in if it differs.");
             }
 
             lines.Add((PayLineKind.Overtime, Round(amount), overtimeHours, decimal.Round(overtimeRate, 4)));
+            qualifiedOvertime = Math.Min(Round(premium), Round(amount));
         }
 
         if (bonus > 0m)
             lines.Add((PayLineKind.Bonus, bonus, null, null));
         if (commission > 0m)
             lines.Add((PayLineKind.Commission, commission, null, null));
+        if (cashTips > 0m)
+            lines.Add((PayLineKind.CashTips, cashTips, null, null));
+        if (chargedTips > 0m)
+            lines.Add((PayLineKind.ChargedTips, chargedTips, null, null));
         if (lines.Count == 0)
             throw new DomainException("paycheck.nothing", "Enter the hours worked or the pay for this paycheck.");
-        return (lines, warnings);
+        return (lines, warnings, qualifiedOvertime);
     }
 
     /// <summary>Where a paycheck's net pay is credited: Net Pay Clearing until its direct deposit file is made, else the bank.</summary>
@@ -521,16 +586,92 @@ public sealed class PayrollService(
                 lines.Add(JournalLineDraft.Cr(account!.Value, amount, memo));
         }
 
-        Dr(s.WagesAccountId, p.Gross, "Gross pay");
+        // Cash tips are wages for the taxes, but the business never paid them; card tips come out of what it holds for the staff.
+        Dr(s.WagesAccountId, p.Gross - p.Tips, "Gross pay");
+        Dr(s.AccountFor(BenefitAccount.TipsOwed), p.Amount(PayLineKind.ChargedTips), "Card tips paid out");
         Dr(s.EmployerTaxesAccountId, p.EmployerTaxes, "Employer payroll taxes");
+        Dr(s.AccountFor(BenefitAccount.BenefitsExpense), p.EmployerContributions, "Employer contributions to benefits");
         Cr(s.FederalWithholdingAccountId, p.Amount(PayLineKind.FederalIncomeTax), "Federal income tax withheld");
         Cr(s.FicaAccountId, p.Amount(PayLineKind.SocialSecurity) + p.Amount(PayLineKind.Medicare) + p.Amount(PayLineKind.AdditionalMedicare)
             + p.Amount(PayLineKind.EmployerSocialSecurity) + p.Amount(PayLineKind.EmployerMedicare), "Social Security and Medicare");
         Cr(s.FutaAccountId, p.Amount(PayLineKind.Futa), "FUTA");
         Cr(s.GeorgiaWithholdingAccountId, p.Amount(PayLineKind.GeorgiaIncomeTax), "Georgia income tax withheld");
         Cr(s.GeorgiaSutaAccountId, p.Amount(PayLineKind.GeorgiaSuta) + p.Amount(PayLineKind.GeorgiaSutaAssessment), "Georgia unemployment");
+        foreach (var group in p.Lines.Where(l => PayLineKinds.IsBenefit(l.Kind)).GroupBy(l => BenefitAccounts.PayableFor(l.Kind)).OrderBy(g => g.Key))
+            Cr(s.AccountFor(group.Key), group.Sum(l => l.Amount), BenefitMemo(group.Key));
         Cr(bankAccountId, p.Net, bankAccountId == s.NetPayClearingAccountId ? "Net pay by direct deposit" : "Net pay");
         return lines;
+    }
+
+    private static string BenefitMemo(BenefitAccount account) => account switch
+    {
+        BenefitAccount.RetirementPayable => "Retirement plan contributions",
+        BenefitAccount.HealthPayable => "Health premiums",
+        BenefitAccount.HsaPayable => "HSA contributions",
+        BenefitAccount.GarnishmentsPayable => "Garnishments withheld",
+        _ => "Other deductions",
+    };
+
+    /// <summary>The accounts deductions, employer contributions and card tips post to: names, type, the names taken as already being one, and a description.</summary>
+    internal static readonly IReadOnlyDictionary<BenefitAccount, (string Name, AccountType Type, string[] Also, string Description)> BenefitAccountNames =
+        new Dictionary<BenefitAccount, (string, AccountType, string[], string)>
+        {
+            [BenefitAccount.BenefitsExpense] = ("Employee Benefits", AccountType.Expense, ["Employee Benefit Programs", "Employee Benefits Expense"],
+                "The employer's own contributions to employees' retirement plans, HSAs and health premiums."),
+            [BenefitAccount.RetirementPayable] = ("Retirement Plan Payable", AccountType.OtherCurrentLiability, ["401(k) Payable", "401k Payable"],
+                "401(k) and 403(b) deferrals withheld and the employer's contributions, owed to the plan."),
+            [BenefitAccount.HealthPayable] = ("Health Insurance Payable", AccountType.OtherCurrentLiability, ["Health Insurance Premiums Payable"],
+                "Health premiums withheld and the employer's share, owed to the insurer."),
+            [BenefitAccount.HsaPayable] = ("HSA Contributions Payable", AccountType.OtherCurrentLiability, ["HSA Payable"],
+                "HSA contributions withheld and the employer's, owed to the HSA trustee."),
+            [BenefitAccount.GarnishmentsPayable] = ("Garnishments Payable", AccountType.OtherCurrentLiability, ["Garnishment Payable", "Wage Garnishments Payable"],
+                "Amounts withheld under garnishment orders, owed to whoever each order names."),
+            [BenefitAccount.OtherDeductionsPayable] = ("Other Payroll Deductions Payable", AccountType.OtherCurrentLiability, ["Payroll Deductions Payable"],
+                "Other deductions withheld from pay, owed to whoever they're for."),
+            [BenefitAccount.TipsOwed] = ("Tips Owed to Employees", AccountType.OtherCurrentLiability, ["Tips Payable", "Tips Owed"],
+                "Tips customers added to card payments, owed to the staff until paid on a paycheck."),
+        };
+
+    /// <summary>
+    /// Finds or makes the accounts these paychecks' deductions, contributions and card tips post to, and remembers them,
+    /// before any transaction as for the other accounts. Only the ones they need are made.
+    /// </summary>
+    internal async Task<PayrollSettings> EnsureBenefitAccountsAsync(IEnumerable<Paycheck> paychecks, CancellationToken ct)
+    {
+        var settings = await EnsureAccountsAsync(ct);
+        var needed = new HashSet<BenefitAccount>();
+        foreach (var p in paychecks)
+        {
+            foreach (var line in p.Lines.Where(l => l.Amount != 0m && (PayLineKinds.IsBenefit(l.Kind) || l.Kind == PayLineKind.ChargedTips)))
+            {
+                needed.Add(BenefitAccounts.PayableFor(line.Kind));
+                if (PayLineKinds.IsEmployerContribution(line.Kind))
+                    needed.Add(BenefitAccount.BenefitsExpense);
+            }
+        }
+
+        var chart = await accounts.GetChartAsync(ct);
+        var made = new List<string>();
+        foreach (var which in needed.Order())
+        {
+            if (settings.AccountFor(which) is { } id && chart.Find(id) is { IsActive: true })
+                continue;
+            var (name, type, also, description) = BenefitAccountNames[which];
+            var found = chart.Ordered(includeInactive: false).Select(x => x.Account)
+                .FirstOrDefault(a => a.Type == type && (string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase) || also.Contains(a.Name, StringComparer.OrdinalIgnoreCase)))
+                ?? await accounts.CreateUsualAsync(new CreateAccountCommand(name, type, Description: description), ct);
+            settings.SetAccount(which, found.Id);
+            made.Add(found.Name);
+            chart = await accounts.GetChartAsync(ct);
+        }
+
+        if (made.Count > 0)
+        {
+            store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, SettingsEntity, settings.Id, null, JsonSerializer.Serialize(new { Accounts = made })));
+            await store.SaveChangesAsync(ct);
+        }
+
+        return settings;
     }
 
     /// <summary>Finds or makes payroll's accounts and remembers them; each one made saves at once, so this runs before any transaction.</summary>

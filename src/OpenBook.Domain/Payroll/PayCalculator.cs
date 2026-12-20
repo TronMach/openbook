@@ -37,8 +37,9 @@ public enum GeorgiaFilingStatus
 }
 
 /// <summary>
-/// The lines a paycheck can have. Earnings add to gross pay; employee taxes come out of it; employer taxes are the
-/// company's own cost and don't change net pay. Deductions and benefits come in a later step (P6).
+/// The lines a paycheck can have. Earnings add to gross pay; employee taxes and deductions come out of it; employer taxes
+/// and employer contributions are the company's own cost and don't change net pay. Cash tips the employee already has
+/// are wages for the taxes but aren't paid again. Stored by name, so the order here is only how they're shown.
 /// </summary>
 public enum PayLineKind
 {
@@ -47,28 +48,108 @@ public enum PayLineKind
     Salary,
     Bonus,
     Commission,
+
+    /// <summary>Cash tips the employee kept and reported (Form 4070 or a tip report): taxed, not in the net pay.</summary>
+    CashTips,
+
+    /// <summary>Tips customers added to card payments, paid to the employee on the paycheck.</summary>
+    ChargedTips,
+
     FederalIncomeTax,
     SocialSecurity,
     Medicare,
     AdditionalMedicare,
     GeorgiaIncomeTax,
+
+    /// <summary>Traditional 401(k) deferral: before income tax, after Social Security and Medicare (W-2 box 12 D).</summary>
+    Retirement401k,
+
+    /// <summary>Traditional 403(b) deferral (box 12 E).</summary>
+    Retirement403b,
+
+    /// <summary>Roth 401(k) deferral: after every tax (box 12 AA).</summary>
+    Roth401k,
+
+    /// <summary>Roth 403(b) deferral (box 12 BB).</summary>
+    Roth403b,
+
+    /// <summary>Health, dental or vision premiums under a section 125 cafeteria plan: before every tax.</summary>
+    HealthPremium,
+
+    /// <summary>The employee's HSA contribution through a cafeteria plan: before every tax (box 12 W with the employer's).</summary>
+    HsaContribution,
+
+    /// <summary>Any other deduction after taxes (union dues, a loan repayment, a charity).</summary>
+    AfterTaxDeduction,
+
+    /// <summary>A court or agency order (child support, a creditor, a tax levy): after taxes, paid to whoever the order names.</summary>
+    Garnishment,
+
     EmployerSocialSecurity,
     EmployerMedicare,
     Futa,
     GeorgiaSuta,
     GeorgiaSutaAssessment,
+
+    /// <summary>The employer's 401(k) or 403(b) match or contribution: not wages for any tax (W-2 box 13 ticked).</summary>
+    EmployerRetirement,
+
+    /// <summary>The employer's HSA contribution: not wages (box 12 W).</summary>
+    EmployerHsa,
+
+    /// <summary>The employer's share of health premiums: not wages (box 12 DD with the employee's share, when reported).</summary>
+    EmployerHealth,
 }
 
 public static class PayLineKinds
 {
-    public static bool IsEarning(PayLineKind kind) => kind <= PayLineKind.Commission;
+    public static bool IsEarning(PayLineKind kind) => kind is >= PayLineKind.Regular and <= PayLineKind.ChargedTips;
 
     /// <summary>Bonuses and commissions are supplemental wages (Pub 15 section 7); the rest are regular wages.</summary>
     public static bool IsSupplemental(PayLineKind kind) => kind is PayLineKind.Bonus or PayLineKind.Commission;
 
+    /// <summary>Tips the employee reported: wages for every tax, Social Security tips on the W-2 (box 7) and the 941 (line 5b).</summary>
+    public static bool IsTip(PayLineKind kind) => kind is PayLineKind.CashTips or PayLineKind.ChargedTips;
+
     public static bool IsEmployeeTax(PayLineKind kind) => kind is >= PayLineKind.FederalIncomeTax and <= PayLineKind.GeorgiaIncomeTax;
 
-    public static bool IsEmployerTax(PayLineKind kind) => kind >= PayLineKind.EmployerSocialSecurity;
+    /// <summary>Taken out of the employee's pay for something other than a tax.</summary>
+    public static bool IsDeduction(PayLineKind kind) => kind is >= PayLineKind.Retirement401k and <= PayLineKind.Garnishment;
+
+    public static bool IsEmployerTax(PayLineKind kind) => kind is >= PayLineKind.EmployerSocialSecurity and <= PayLineKind.GeorgiaSutaAssessment;
+
+    /// <summary>Paid by the employer on the employee's behalf, beside the pay: not wages.</summary>
+    public static bool IsEmployerContribution(PayLineKind kind) => kind is >= PayLineKind.EmployerRetirement and <= PayLineKind.EmployerHealth;
+
+    /// <summary>What an employee's deduction setup can be: a deduction or an employer contribution.</summary>
+    public static bool IsBenefit(PayLineKind kind) => IsDeduction(kind) || IsEmployerContribution(kind);
+
+    /// <summary>
+    /// Comes out before federal and Georgia income tax (Pub 15 section 15; Georgia starts from federal wages): traditional
+    /// deferrals and the cafeteria plan's premiums and HSA contributions.
+    /// </summary>
+    public static bool BeforeIncomeTax(PayLineKind kind) =>
+        kind is PayLineKind.Retirement401k or PayLineKind.Retirement403b or PayLineKind.HealthPremium or PayLineKind.HsaContribution;
+
+    /// <summary>Comes out before Social Security, Medicare, FUTA and Georgia unemployment: only the cafeteria plan's.</summary>
+    public static bool BeforeFica(PayLineKind kind) => kind is PayLineKind.HealthPremium or PayLineKind.HsaContribution;
+
+    /// <summary>An elective deferral counted against the year's 402(g) limit, traditional and Roth together.</summary>
+    public static bool IsElectiveDeferral(PayLineKind kind) => kind is >= PayLineKind.Retirement401k and <= PayLineKind.Roth403b;
+
+    /// <summary>Counted against the year's HSA limit, the employee's and the employer's together.</summary>
+    public static bool IsHsa(PayLineKind kind) => kind is PayLineKind.HsaContribution or PayLineKind.EmployerHsa;
+
+    /// <summary>The W-2 box 12 code a line is reported under, if any (DD, which needs both shares and is optional, is worked out on the W-2).</summary>
+    public static string? Box12Code(PayLineKind kind) => kind switch
+    {
+        PayLineKind.Retirement401k => "D",
+        PayLineKind.Retirement403b => "E",
+        PayLineKind.Roth401k => "AA",
+        PayLineKind.Roth403b => "BB",
+        PayLineKind.HsaContribution or PayLineKind.EmployerHsa => "W",
+        _ => null,
+    };
 
     public static string Label(PayLineKind kind) => kind switch
     {
@@ -77,16 +158,29 @@ public static class PayLineKinds
         PayLineKind.Salary => "Salary",
         PayLineKind.Bonus => "Bonus",
         PayLineKind.Commission => "Commission",
+        PayLineKind.CashTips => "Cash tips (reported)",
+        PayLineKind.ChargedTips => "Card tips",
         PayLineKind.FederalIncomeTax => "Federal income tax",
         PayLineKind.SocialSecurity => "Social Security",
         PayLineKind.Medicare => "Medicare",
         PayLineKind.AdditionalMedicare => "Additional Medicare",
         PayLineKind.GeorgiaIncomeTax => "Georgia income tax",
+        PayLineKind.Retirement401k => "401(k)",
+        PayLineKind.Retirement403b => "403(b)",
+        PayLineKind.Roth401k => "Roth 401(k)",
+        PayLineKind.Roth403b => "Roth 403(b)",
+        PayLineKind.HealthPremium => "Health premiums (pre-tax)",
+        PayLineKind.HsaContribution => "HSA (pre-tax)",
+        PayLineKind.AfterTaxDeduction => "Other deduction",
+        PayLineKind.Garnishment => "Garnishment",
         PayLineKind.EmployerSocialSecurity => "Social Security (employer)",
         PayLineKind.EmployerMedicare => "Medicare (employer)",
         PayLineKind.Futa => "Federal unemployment (FUTA)",
         PayLineKind.GeorgiaSuta => "Georgia unemployment (SUTA)",
         PayLineKind.GeorgiaSutaAssessment => "Georgia administrative assessment",
+        PayLineKind.EmployerRetirement => "Retirement plan (employer)",
+        PayLineKind.EmployerHsa => "HSA (employer)",
+        PayLineKind.EmployerHealth => "Health premiums (employer)",
         _ => kind.ToString(),
     };
 }
@@ -114,37 +208,48 @@ public sealed record GeorgiaSetup(bool HasG4, GeorgiaFilingStatus Status = Georg
 
 /// <summary>What the employee was paid earlier in the calendar year, from their other paychecks.</summary>
 /// <param name="FederalIncomeTaxWithheld">Federal income tax already withheld: supplemental wages may go at the flat rate only once some has been.</param>
+/// <param name="ElectiveDeferrals">401(k) and 403(b) deferrals, traditional and Roth, for the 402(g) limit.</param>
+/// <param name="HsaContributions">HSA contributions, the employee's and the employer's, for the yearly limit.</param>
 public sealed record YearToDate(
     decimal SocialSecurityWages = 0m, decimal MedicareWages = 0m, decimal FutaWages = 0m, decimal GeorgiaSutaWages = 0m, decimal SupplementalWages = 0m,
-    decimal FederalIncomeTaxWithheld = 0m)
+    decimal FederalIncomeTaxWithheld = 0m, decimal ElectiveDeferrals = 0m, decimal HsaContributions = 0m)
 {
     public static YearToDate Zero { get; } = new();
 }
 
 /// <param name="Georgia">Null for an employee who doesn't work in Georgia: no Georgia lines.</param>
 /// <param name="SutaPercent">The company's Georgia unemployment rate for the year, from its DOL-626 notice.</param>
+/// <param name="Benefits">This paycheck's deductions and employer contributions, with their amounts.</param>
+/// <param name="AgeAtYearEnd">The employee's age on December 31 of the pay date's year, for the catch-up limits; null when the birth date isn't known.</param>
+/// <param name="HsaFamily">The employee's HSA is for family coverage (the higher limit).</param>
 public sealed record PayInput(
     PayFrequency Frequency, DateOnly PayDate, IReadOnlyList<(PayLineKind Kind, decimal Amount)> Earnings, FederalSetup Federal, GeorgiaSetup? Georgia,
-    YearToDate YearToDate, decimal SutaPercent);
+    YearToDate YearToDate, decimal SutaPercent, IReadOnlyList<BenefitLine>? Benefits = null, int? AgeAtYearEnd = null, bool HsaFamily = false);
 
 /// <summary>A line of the worksheet behind an amount, for "Show the math".</summary>
 public sealed record PayStep(string Tax, string Line, string Text, decimal? Amount);
 
 /// <summary>The wages each tax was worked out on, which the quarterly and year-end forms add up later.</summary>
-public sealed record TaxableWages(decimal FederalIncome, decimal SocialSecurity, decimal Medicare, decimal Futa, decimal GeorgiaIncome, decimal GeorgiaSuta)
+/// <param name="SocialSecurityTips">The part of <paramref name="SocialSecurity"/> that is tips (W-2 box 7, Form 941 line 5b).</param>
+public sealed record TaxableWages(decimal FederalIncome, decimal SocialSecurity, decimal Medicare, decimal Futa, decimal GeorgiaIncome, decimal GeorgiaSuta,
+    decimal SocialSecurityTips = 0m)
 {
     public static TaxableWages Zero { get; } = new(0m, 0m, 0m, 0m, 0m, 0m);
 }
 
 /// <param name="TablesUsed">Which tables, for the paycheck and its stub: "Federal 2027 (Pub 15-T); Georgia 2026 from May 11, 2026".</param>
+/// <param name="Planned">The employee's usual amount of each deduction and contribution, where one was typed over.</param>
+/// <param name="UncollectedSocialSecurity">Social Security on tips the pay couldn't cover (W-2 box 12 A, 941 line 9).</param>
+/// <param name="UncollectedMedicare">Medicare on tips the pay couldn't cover (box 12 B).</param>
 public sealed record PayResult(
-    IReadOnlyList<(PayLineKind Kind, decimal Amount)> Lines, TaxableWages Taxable, IReadOnlyList<PayStep> Steps, IReadOnlyList<string> Warnings, string TablesUsed)
+    IReadOnlyList<(PayLineKind Kind, decimal Amount)> Lines, TaxableWages Taxable, IReadOnlyList<PayStep> Steps, IReadOnlyList<string> Warnings, string TablesUsed,
+    IReadOnlyDictionary<PayLineKind, decimal>? Planned = null, decimal UncollectedSocialSecurity = 0m, decimal UncollectedMedicare = 0m)
 {
     public decimal Amount(PayLineKind kind) => Lines.Where(l => l.Kind == kind).Sum(l => l.Amount);
 
     public decimal Gross => Lines.Where(l => PayLineKinds.IsEarning(l.Kind)).Sum(l => l.Amount);
 
-    public decimal Net => Gross - Lines.Where(l => PayLineKinds.IsEmployeeTax(l.Kind)).Sum(l => l.Amount);
+    public decimal Net => Gross - Amount(PayLineKind.CashTips) - Lines.Where(l => PayLineKinds.IsEmployeeTax(l.Kind) || PayLineKinds.IsDeduction(l.Kind)).Sum(l => l.Amount);
 }
 
 /// <summary>
@@ -178,54 +283,84 @@ public static class PayCalculator
 
         var gross = lines.Sum(l => l.Item2);
         var supplemental = lines.Where(l => PayLineKinds.IsSupplemental(l.Item1)).Sum(l => l.Item2);
-        var regular = gross - supplemental;
+        var tips = lines.Where(l => PayLineKinds.IsTip(l.Item1)).Sum(l => l.Item2);
         var periods = (int)input.Frequency;
         if (!Enum.IsDefined(input.Frequency))
             throw new DomainException("payroll.frequency", "Unknown pay frequency.");
 
+        // Deductions and employer contributions: the ones before tax lower the wages each tax is on (Pub 15 section 15).
+        var benefits = Benefits(input.Benefits);
+        var beforeIncome = benefits.Where(b => PayLineKinds.BeforeIncomeTax(b.Kind)).Sum(b => b.Amount);
+        var beforeFica = benefits.Where(b => PayLineKinds.BeforeFica(b.Kind)).Sum(b => b.Amount);
+        if (beforeIncome > gross - tips)
+            throw new DomainException("payroll.deductions_over_pay",
+                $"Deductions before tax of {beforeIncome:N2} are more than this paycheck's pay of {gross - tips:N2}. Lower them for this paycheck.");
+        foreach (var b in benefits)
+            steps.Add(new(b.Kind == PayLineKind.Garnishment ? "Garnishment" : "Deductions", PayLineKinds.Label(b.Kind), BenefitNote(b.Kind), b.Amount));
+
+        // Wages before tax come off regular pay first, then off supplemental pay.
+        var regularPay = gross - supplemental;
+        var regular = Math.Max(0m, regularPay - beforeIncome);
+        var supplementalTaxable = supplemental - Math.Max(0m, beforeIncome - regularPay);
+        var incomeWages = regular + supplementalTaxable;
+        var ficaWages = gross - beforeFica;
+        var ficaTips = Math.Min(tips, ficaWages);
+        var ficaOther = ficaWages - ficaTips;
+
         // Federal income tax.
-        var fit = FederalIncomeTax(federal, input, regular, supplemental, periods, steps, out var fitWages);
+        var fit = FederalIncomeTax(federal, input, regular, supplementalTaxable, periods, steps);
         Add(lines, PayLineKind.FederalIncomeTax, fit);
 
-        // Social Security and Medicare (no pre-tax deductions yet: every earning is FICA wages).
+        // Social Security on wages first, then on tips, up to the wage base (W-2 boxes 3 and 7 together).
         var ytd = input.YearToDate;
-        var ssWages = Math.Min(gross, Math.Max(0m, federal.SocialSecurityWageBase - ytd.SocialSecurityWages));
+        var room = Math.Max(0m, federal.SocialSecurityWageBase - ytd.SocialSecurityWages);
+        var ssOther = Math.Min(ficaOther, room);
+        var ssTips = Math.Min(ficaTips, room - ssOther);
+        var ssWages = ssOther + ssTips;
         var ss = Percent(ssWages, federal.SocialSecurityPercent);
-        steps.Add(new("Social Security", "Wages", $"{gross:N2} this check; {ytd.SocialSecurityWages:N2} earlier this year; the {federal.Year} wage base is {federal.SocialSecurityWageBase:N2}", ssWages));
+        steps.Add(new("Social Security", "Wages", $"{ficaWages:N2} this check{(beforeFica > 0m ? $" after {beforeFica:N2} of cafeteria plan deductions" : "")}{(ficaTips > 0m ? $", {ficaTips:N2} of it tips" : "")}; {ytd.SocialSecurityWages:N2} earlier this year; the {federal.Year} wage base is {federal.SocialSecurityWageBase:N2}", ssWages));
         steps.Add(new("Social Security", "Tax", $"{ssWages:N2} × {federal.SocialSecurityPercent}%, withheld and matched by the employer", ss));
-        if (ssWages < gross)
+        if (ssWages < ficaWages)
             warnings.Add($"This check reaches the {federal.Year} Social Security wage base: only {ssWages:N2} of it is taxed for Social Security.");
         Add(lines, PayLineKind.SocialSecurity, ss);
 
-        var medicare = Percent(gross, federal.MedicarePercent);
-        steps.Add(new("Medicare", "Tax", $"{gross:N2} × {federal.MedicarePercent}%, withheld and matched by the employer", medicare));
+        var medicare = Percent(ficaWages, federal.MedicarePercent);
+        steps.Add(new("Medicare", "Tax", $"{ficaWages:N2} × {federal.MedicarePercent}%, withheld and matched by the employer", medicare));
         Add(lines, PayLineKind.Medicare, medicare);
-        var over = Math.Max(0m, ytd.MedicareWages + gross - Math.Max(federal.AdditionalMedicareThreshold, ytd.MedicareWages));
+        var over = Math.Max(0m, ytd.MedicareWages + ficaWages - Math.Max(federal.AdditionalMedicareThreshold, ytd.MedicareWages));
         var additional = Percent(over, federal.AdditionalMedicarePercent);
         if (over > 0m)
             steps.Add(new("Additional Medicare", "Tax", $"{over:N2} of wages over {federal.AdditionalMedicareThreshold:N2} this year × {federal.AdditionalMedicarePercent}% (no employer match)", additional));
         Add(lines, PayLineKind.AdditionalMedicare, additional);
 
-        // Georgia income tax.
+        // Georgia income tax, on the same wages as federal income tax (Georgia starts from federal wages).
         var gaWages = 0m;
         var georgiaNote = "";
+        GeorgiaRates? georgiaRates = null;
         if (input.Georgia is { } georgia)
         {
             var (table, rates, warning) = PayrollTables.GeorgiaFor(input.PayDate);
+            georgiaRates = rates;
             if (warning is not null)
                 warnings.Add(warning);
             if (rates is not null)
             {
-                gaWages = gross;
-                Add(lines, PayLineKind.GeorgiaIncomeTax, GeorgiaIncomeTax(rates, georgia, regular, supplemental, periods, steps));
+                gaWages = incomeWages;
+                Add(lines, PayLineKind.GeorgiaIncomeTax, GeorgiaIncomeTax(rates, georgia, regular, supplementalTaxable, periods, steps));
                 georgiaNote = $"; Georgia {table!.Year} ({rates.Percent}% from {rates.EffectiveFrom:MMM d, yyyy})";
             }
         }
 
-        // Employer taxes.
+        // The deductions come out after the taxes.
+        foreach (var b in benefits.Where(b => PayLineKinds.IsDeduction(b.Kind)))
+            Add(lines, b.Kind, b.Amount);
+        Garnishment(lines, benefits, gross - tips + Amount(lines, PayLineKind.ChargedTips), warnings);
+        Limits(federal, input, benefits, warnings);
+
+        // Employer taxes and contributions.
         Add(lines, PayLineKind.EmployerSocialSecurity, ss);
         Add(lines, PayLineKind.EmployerMedicare, medicare);
-        var futaWages = Math.Min(gross, Math.Max(0m, federal.FutaWageBase - ytd.FutaWages));
+        var futaWages = Math.Min(ficaWages, Math.Max(0m, federal.FutaWageBase - ytd.FutaWages));
         var futa = Percent(futaWages, federal.FutaPercent);
         steps.Add(new("FUTA", "Tax", $"{futaWages:N2} of the first {federal.FutaWageBase:N2} this year × {federal.FutaPercent}% (6.0% less the 5.4% credit; Georgia isn't a credit reduction state)", futa));
         Add(lines, PayLineKind.Futa, futa);
@@ -235,7 +370,7 @@ public static class PayCalculator
         {
             if (input.SutaPercent is < 0m or > 15m)
                 throw new DomainException("payroll.suta_rate", "Georgia's unemployment rate is a percent between 0 and 15.");
-            sutaWages = Math.Min(gross, Math.Max(0m, ga.SutaWageBase - ytd.GeorgiaSutaWages));
+            sutaWages = Math.Min(ficaWages, Math.Max(0m, ga.SutaWageBase - ytd.GeorgiaSutaWages));
             var suta = Percent(sutaWages, input.SutaPercent);
             var assessment = Percent(sutaWages, ga.SutaAssessmentPercent);
             steps.Add(new("Georgia SUTA", "Tax", $"{sutaWages:N2} of the first {ga.SutaWageBase:N2} this year × your rate of {input.SutaPercent}%", suta));
@@ -244,16 +379,142 @@ public static class PayCalculator
             Add(lines, PayLineKind.GeorgiaSutaAssessment, assessment);
         }
 
+        foreach (var b in benefits.Where(b => PayLineKinds.IsEmployerContribution(b.Kind)))
+            Add(lines, b.Kind, b.Amount);
+
+        // Pay too small to cover the taxes on tips (a server's): what can't be withheld (Pub 15, section 6).
+        var (uncollectedSs, uncollectedMedicare) = tips > 0m
+            ? TipShortfall(lines, steps, warnings, federal, input, georgiaRates, regularPay, beforeIncome, supplementalTaxable, tips, ssOther, ficaOther, periods)
+            : (0m, 0m);
+
         var tables = $"Federal {federal.Year} (IRS Pub 15-T){georgiaNote}";
-        return new PayResult(lines, new TaxableWages(fitWages, ssWages, gross, futaWages, gaWages, sutaWages), steps, warnings, tables);
+        var planned = benefits.Where(b => b.Planned != b.Amount).ToDictionary(b => b.Kind, b => b.Planned);
+        return new PayResult(lines, new TaxableWages(incomeWages, ssWages, ficaWages, futaWages, gaWages, sutaWages, ssTips), steps, warnings, tables,
+            planned.Count == 0 ? null : planned, uncollectedSs, uncollectedMedicare);
     }
 
+    /// <summary>
+    /// When the pay on the check (cash tips aren't on it) can't cover its taxes and deductions, Pub 15 has the employer
+    /// withhold in this order: taxes on the wages, then Social Security and Medicare on the tips, then income tax on the
+    /// tips. So income tax on the tips (federal, then Georgia) is withheld only as far as the pay goes, and what Social
+    /// Security and Medicare on the tips can't be withheld is uncollected: the employee owes it, it's reported in W-2 box
+    /// 12 A and B, and the 941 takes it off on line 9. The employer's own share is still due in full.
+    /// </summary>
+    private static (decimal SocialSecurity, decimal Medicare) TipShortfall(List<(PayLineKind, decimal)> lines, List<PayStep> steps, List<string> warnings,
+        FederalTable federal, PayInput input, GeorgiaRates? georgiaRates, decimal regularPay, decimal beforeIncome, decimal supplemental, decimal tips,
+        decimal ssOther, decimal ficaOther, int periods)
+    {
+        var pay = lines.Where(l => PayLineKinds.IsEarning(l.Item1) && l.Item1 != PayLineKind.CashTips).Sum(l => l.Item2);
+        var owed = lines.Where(l => PayLineKinds.IsEmployeeTax(l.Item1) || PayLineKinds.IsDeduction(l.Item1)).Sum(l => l.Item2);
+        var short_ = owed - pay;
+        if (short_ <= 0m)
+            return (0m, 0m);
+
+        decimal Cut(PayLineKind kind, decimal most)
+        {
+            var cut = Math.Max(0m, Math.Min(short_, most));
+            if (cut > 0m)
+            {
+                var i = lines.FindIndex(l => l.Item1 == kind);
+                lines[i] = (kind, lines[i].Item2 - cut);
+                if (lines[i].Item2 == 0m)
+                    lines.RemoveAt(i);
+                short_ -= cut;
+            }
+
+            return cut;
+        }
+
+        var regularWithoutTips = Math.Max(0m, regularPay - tips - beforeIncome);
+        var fit = Amount(lines, PayLineKind.FederalIncomeTax);
+        var fitOnTips = fit - FederalIncomeTax(federal, input, regularWithoutTips, supplemental, periods, []);
+        var notWithheld = Cut(PayLineKind.FederalIncomeTax, fitOnTips);
+        if (input.Georgia is { } georgia && georgiaRates is not null)
+            notWithheld += Cut(PayLineKind.GeorgiaIncomeTax, Amount(lines, PayLineKind.GeorgiaIncomeTax) - GeorgiaIncomeTax(georgiaRates, georgia, regularWithoutTips, supplemental, periods));
+        var ss = Cut(PayLineKind.SocialSecurity, Amount(lines, PayLineKind.SocialSecurity) - Percent(ssOther, federal.SocialSecurityPercent));
+        var medicare = Cut(PayLineKind.Medicare, Amount(lines, PayLineKind.Medicare) - Percent(ficaOther, federal.MedicarePercent));
+        if (short_ > 0m)
+            throw new DomainException("paycheck.net_negative",
+                $"Taxes on the wages and the deductions are {short_:N2} more than this paycheck's pay. Lower a deduction for this paycheck.");
+        if (notWithheld > 0m)
+            steps.Add(new("Tips", "Income tax", "The pay on this check couldn't cover the income tax on the tips: none of it was withheld beyond what the pay covers (Pub 15 section 6)", notWithheld));
+        if (ss + medicare > 0m)
+        {
+            steps.Add(new("Tips", "Uncollected", $"Social Security {ss:N2} and Medicare {medicare:N2} on the tips couldn't be withheld: W-2 box 12 A and B, Form 941 line 9", ss + medicare));
+            warnings.Add($"The pay couldn't cover Social Security and Medicare on the tips: {ss + medicare:N2} wasn't withheld. The employee owes it (W-2 box 12 A and B show it); your own share is still due. If the employee gives you the money, type the taxes in full instead.");
+        }
+
+        return (ss, medicare);
+    }
+
+    /// <summary>The paycheck's deductions and contributions, one line a kind, checked.</summary>
+    private static List<BenefitLine> Benefits(IReadOnlyList<BenefitLine>? lines)
+    {
+        var result = new List<BenefitLine>();
+        foreach (var group in (lines ?? []).GroupBy(b => b.Kind).OrderBy(g => g.Key))
+        {
+            if (!PayLineKinds.IsBenefit(group.Key))
+                throw new DomainException("payroll.not_a_benefit", $"{PayLineKinds.Label(group.Key)} isn't a deduction or an employer contribution.");
+            foreach (var b in group)
+            {
+                if (b.Amount < 0m || b.Amount > Money.MaxAmount || decimal.Round(b.Amount, 2) != b.Amount)
+                    throw new DomainException("payroll.benefit_amount", $"{PayLineKinds.Label(b.Kind)}: enter an amount of zero or more, in cents.");
+            }
+
+            var amount = group.Sum(b => b.Amount);
+            if (amount != 0m || group.Sum(b => b.Planned) != 0m)
+                result.Add(new BenefitLine(group.Key, amount, group.Sum(b => b.Planned)));
+        }
+
+        return result;
+    }
+
+    private static string BenefitNote(PayLineKind kind) => kind switch
+    {
+        PayLineKind.Retirement401k or PayLineKind.Retirement403b => "Before income tax (federal and Georgia); Social Security, Medicare and unemployment still apply",
+        PayLineKind.HealthPremium or PayLineKind.HsaContribution => "Through the cafeteria plan: before every tax",
+        PayLineKind.Roth401k or PayLineKind.Roth403b => "After every tax",
+        PayLineKind.EmployerRetirement or PayLineKind.EmployerHsa or PayLineKind.EmployerHealth => "Paid by the employer beside the pay: not wages",
+        _ => "After taxes",
+    };
+
+    /// <summary>
+    /// A garnishment over a quarter of the pay left after taxes is worth a look: federal law (the Consumer Credit
+    /// Protection Act) usually stops ordinary garnishments there, though support orders and tax levies allow more. OpenBook
+    /// takes what the order says and only warns.
+    /// </summary>
+    private static void Garnishment(List<(PayLineKind, decimal)> lines, List<BenefitLine> benefits, decimal paid, List<string> warnings)
+    {
+        var garnished = benefits.Where(b => b.Kind == PayLineKind.Garnishment).Sum(b => b.Amount);
+        if (garnished == 0m)
+            return;
+        var disposable = paid - lines.Where(l => PayLineKinds.IsEmployeeTax(l.Item1)).Sum(l => l.Item2);
+        if (garnished > Math.Max(0m, disposable) * 0.25m)
+            warnings.Add($"The garnishment of {garnished:N2} is more than a quarter of the {Math.Max(0m, disposable):N2} left after taxes. Federal law usually limits an ordinary garnishment to that; child support and tax levies can take more. Check the order.");
+    }
+
+    /// <summary>Warns when the year's deferrals or HSA contributions pass the IRS limits (the employee is the one taxed on an excess).</summary>
+    private static void Limits(FederalTable table, PayInput input, List<BenefitLine> benefits, List<string> warnings)
+    {
+        if (table.Limits is not { } limits)
+            return;
+        var deferrals = benefits.Where(b => PayLineKinds.IsElectiveDeferral(b.Kind)).Sum(b => b.Amount);
+        var deferralLimit = limits.DeferralLimit(input.AgeAtYearEnd);
+        if (deferrals > 0m && input.YearToDate.ElectiveDeferrals + deferrals > deferralLimit)
+            warnings.Add($"401(k) and 403(b) deferrals reach {input.YearToDate.ElectiveDeferrals + deferrals:N2} this year with this check, over the {table.Year} limit of {deferralLimit:N2}{(input.AgeAtYearEnd is null ? " (no birth date on file, so no catch-up is counted)" : "")}. Lower the deferral or end it for the year.");
+        var hsa = benefits.Where(b => PayLineKinds.IsHsa(b.Kind)).Sum(b => b.Amount);
+        var hsaLimit = limits.HsaLimit(input.HsaFamily, input.AgeAtYearEnd);
+        if (hsa > 0m && input.YearToDate.HsaContributions + hsa > hsaLimit)
+            warnings.Add($"HSA contributions, the employee's and yours, reach {input.YearToDate.HsaContributions + hsa:N2} this year with this check, over the {table.Year} {(input.HsaFamily ? "family" : "self-only")} limit of {hsaLimit:N2}. Lower them or end them for the year.");
+    }
+
+    private static decimal Amount(List<(PayLineKind, decimal)> lines, PayLineKind kind) => lines.Where(l => l.Item1 == kind).Sum(l => l.Item2);
+
     /// <summary>Pub 15-T Worksheet 1A, with supplemental wages at the flat rate when Pub 15 section 7 allows it.</summary>
-    private static decimal FederalIncomeTax(FederalTable table, PayInput input, decimal regular, decimal supplemental, int periods, List<PayStep> steps, out decimal taxableWages)
+    private static decimal FederalIncomeTax(FederalTable table, PayInput input, decimal regular, decimal supplemental, int periods, List<PayStep> steps)
     {
         const string Tax = "Federal income tax";
         var w4 = input.Federal;
-        taxableWages = regular + supplemental;
         if (w4.Exempt)
         {
             steps.Add(new(Tax, "Exempt", "The employee's W-4 claims exemption from withholding (it ends February 15 unless a new W-4 comes in).", 0m));

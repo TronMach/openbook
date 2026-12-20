@@ -236,7 +236,8 @@ public sealed record PayStubForm(
     decimal NetYearToDate,
     string Currency,
     FormStyle Style,
-    string? Message = null);
+    string? Message = null,
+    IReadOnlyList<PayStubLine>? Deductions = null);
 
 /// <summary>Renders forms to PDF. Implemented with MigraDoc in Infrastructure.</summary>
 public interface IFormRenderer

@@ -51,11 +51,19 @@
                         <tr><td>4</td><td colspan="3">@L["No wages were subject to Social Security or Medicare: box ticked"]</td></tr>
                     }
                     <tr><td>5a</td><td>@L["Taxable Social Security wages × 0.124"]</td><td class="num">@f.SocialSecurityWages.ToString("N2")</td><td class="num">@f.SocialSecurityTax.ToString("N2")</td></tr>
+                    @if (f.SocialSecurityTips != 0m)
+                    {
+                        <tr><td>5b</td><td>@L["Taxable Social Security tips × 0.124"]</td><td class="num">@f.SocialSecurityTips.ToString("N2")</td><td class="num">@f.SocialSecurityTipsTax.ToString("N2")</td></tr>
+                    }
                     <tr><td>5c</td><td>@L["Taxable Medicare wages × 0.029"]</td><td class="num">@f.MedicareWages.ToString("N2")</td><td class="num">@f.MedicareTax.ToString("N2")</td></tr>
                     <tr><td>5d</td><td>@L["Wages subject to Additional Medicare withholding × 0.009"]</td><td class="num">@f.AdditionalMedicareWages.ToString("N2")</td><td class="num">@f.AdditionalMedicareTax.ToString("N2")</td></tr>
                     <tr><td>5e</td><td>@L["Total Social Security and Medicare taxes"]</td><td></td><td class="num">@f.SocialSecurityAndMedicare.ToString("N2")</td></tr>
                     <tr><td>6</td><td>@L["Total taxes before adjustments"]</td><td></td><td class="num">@f.TaxesBeforeAdjustments.ToString("N2")</td></tr>
                     <tr><td>7</td><td>@L["Adjustment for fractions of cents"]</td><td></td><td class="num">@f.FractionsOfCents.ToString("N2")</td></tr>
+                    @if (f.TipsAdjustment != 0m)
+                    {
+                        <tr><td>9</td><td>@L["Adjustment for tips: tax the employees still owe"]</td><td></td><td class="num">@f.TipsAdjustment.ToString("N2")</td></tr>
+                    }
                     <tr><td>10</td><td>@L["Total taxes after adjustments"]</td><td></td><td class="num">@f.TotalTaxes.ToString("N2")</td></tr>
                     <tr><td>12</td><td>@L["Total taxes after adjustments and credits"]</td><td></td><td class="num"><strong>@f.TotalTaxes.ToString("N2")</strong></td></tr>
                     <tr><td>13</td><td>@L["Total deposits for this quarter"]</td><td></td><td class="num">@f.Deposits.ToString("N2")</td></tr>

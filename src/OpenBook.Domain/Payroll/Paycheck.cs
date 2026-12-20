@@ -76,6 +76,21 @@ public sealed class Paycheck
     public decimal GeorgiaIncomeWages { get; private set; }
     public decimal GeorgiaSutaWages { get; private set; }
 
+    /// <summary>The part of <see cref="SocialSecurityWages"/> that is tips: W-2 box 7 and Form 941 line 5b, not box 3 or line 5a.</summary>
+    public decimal SocialSecurityTips { get; private set; }
+
+    /// <summary>
+    /// The overtime premium the FLSA requires, the "half" of time and a half (on a weekly check, of the regular rate with
+    /// the week's bonus and commission): W-2 box 12 TT from 2026. The whole overtime pay stays in the wages.
+    /// </summary>
+    public decimal QualifiedOvertime { get; private set; }
+
+    /// <summary>Social Security on tips the pay couldn't cover: the employee owes it (W-2 box 12 A; Form 941 line 9).</summary>
+    public decimal UncollectedSocialSecurity { get; private set; }
+
+    /// <summary>Medicare on tips the pay couldn't cover (W-2 box 12 B; Form 941 line 9).</summary>
+    public decimal UncollectedMedicare { get; private set; }
+
     /// <summary>The worksheet lines behind the amounts, as JSON, for "Show the math"; null when typed.</summary>
     public string? Steps { get; private set; }
 
@@ -129,9 +144,21 @@ public sealed class Paycheck
 
     public decimal EmployeeTaxes => _lines.Where(l => PayLineKinds.IsEmployeeTax(l.Kind)).Sum(l => l.Amount);
 
+    /// <summary>Deductions other than taxes: retirement, premiums, HSA, garnishments and the rest.</summary>
+    public decimal Deductions => _lines.Where(l => PayLineKinds.IsDeduction(l.Kind)).Sum(l => l.Amount);
+
     public decimal EmployerTaxes => _lines.Where(l => PayLineKinds.IsEmployerTax(l.Kind)).Sum(l => l.Amount);
 
-    public decimal Net => Gross - EmployeeTaxes;
+    /// <summary>What the employer pays into the employee's plans beside the pay: not wages.</summary>
+    public decimal EmployerContributions => _lines.Where(l => PayLineKinds.IsEmployerContribution(l.Kind)).Sum(l => l.Amount);
+
+    /// <summary>Reported cash tips: in the gross for the taxes, but the employee already has them.</summary>
+    public decimal CashTips => Amount(PayLineKind.CashTips);
+
+    /// <summary>All reported tips, cash and card: W-2 box 12 TP from 2026.</summary>
+    public decimal Tips => _lines.Where(l => PayLineKinds.IsTip(l.Kind)).Sum(l => l.Amount);
+
+    public decimal Net => Gross - CashTips - EmployeeTaxes - Deductions;
 
     public decimal Amount(PayLineKind kind) => _lines.Where(l => l.Kind == kind).Sum(l => l.Amount);
 
@@ -177,8 +204,12 @@ public sealed class Paycheck
     /// Earnings and the calculated taxes. A tax in <paramref name="typed"/> keeps the typed amount, the calculated one
     /// beside it; a tax the calculation left out but that was typed is kept as typed.
     /// </summary>
+    /// <remarks>
+    /// A deduction typed over the employee's usual amount comes in already in <paramref name="result"/> (it changes the
+    /// taxable wages), with the usual amount in <see cref="PayResult.Planned"/>, which is kept as the calculated one.
+    /// </remarks>
     public void Calculated(IReadOnlyList<(PayLineKind Kind, decimal Amount, decimal? Hours, decimal? Rate)> earnings, PayResult result,
-        IReadOnlyDictionary<PayLineKind, decimal> typed, string steps)
+        IReadOnlyDictionary<PayLineKind, decimal> typed, string steps, decimal qualifiedOvertime = 0m)
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(typed);
@@ -188,20 +219,25 @@ public sealed class Paycheck
             _lines.Add(new PaycheckLine(e.Kind, Cents(e.Amount, PayLineKinds.Label(e.Kind)), null, e.Hours, e.Rate));
         foreach (var kind in Enum.GetValues<PayLineKind>().Where(k => !PayLineKinds.IsEarning(k)))
         {
-            var calculated = result.Amount(kind);
-            var amount = typed.TryGetValue(kind, out var t) ? Cents(t, PayLineKinds.Label(kind)) : calculated;
+            var calculated = result.Planned is { } planned && planned.TryGetValue(kind, out var usual) ? usual : result.Amount(kind);
+            var amount = PayLineKinds.IsBenefit(kind) ? result.Amount(kind)
+                : typed.TryGetValue(kind, out var t) ? Cents(t, PayLineKinds.Label(kind)) : calculated;
             if (amount != 0m || calculated != 0m)
-                _lines.Add(new PaycheckLine(kind, amount, calculated, null, null));
+                _lines.Add(new PaycheckLine(kind, Cents(amount, PayLineKinds.Label(kind)), calculated, null, null));
         }
 
         SetTaxable(result.Taxable);
+        QualifiedOvertime = Cents(qualifiedOvertime, "Qualified overtime");
+        // Typed taxes replace what was worked out, the uncollected part with them.
+        (UncollectedSocialSecurity, UncollectedMedicare) = (typed.ContainsKey(PayLineKind.SocialSecurity) ? 0m : result.UncollectedSocialSecurity,
+            typed.ContainsKey(PayLineKind.Medicare) ? 0m : result.UncollectedMedicare);
         (Steps, TablesUsed) = (steps, result.TablesUsed);
         Warnings = result.Warnings.Count == 0 ? null : string.Join('\n', result.Warnings);
         EnsureNet();
     }
 
     /// <summary>Every line typed (a paycheck from before OpenBook, or one OpenBook can't calculate), with the wages each tax was on.</summary>
-    public void Typed(IReadOnlyList<(PayLineKind Kind, decimal Amount, decimal? Hours, decimal? Rate)> lines, TaxableWages taxable)
+    public void Typed(IReadOnlyList<(PayLineKind Kind, decimal Amount, decimal? Hours, decimal? Rate)> lines, TaxableWages taxable, decimal qualifiedOvertime = 0m)
     {
         ArgumentNullException.ThrowIfNull(taxable);
         EnsureDraft();
@@ -209,6 +245,8 @@ public sealed class Paycheck
         foreach (var l in lines.Where(l => l.Amount != 0m))
             _lines.Add(new PaycheckLine(l.Kind, Cents(l.Amount, PayLineKinds.Label(l.Kind)), null, l.Hours, l.Rate));
         SetTaxable(taxable);
+        QualifiedOvertime = Cents(qualifiedOvertime, "Qualified overtime");
+        (UncollectedSocialSecurity, UncollectedMedicare) = (0m, 0m);
         (Steps, TablesUsed, Warnings) = (null, null, null);
         EnsureNet();
     }
@@ -294,16 +332,20 @@ public sealed class Paycheck
 
     private void SetTaxable(TaxableWages t)
     {
-        foreach (var value in new[] { t.FederalIncome, t.SocialSecurity, t.Medicare, t.Futa, t.GeorgiaIncome, t.GeorgiaSuta })
+        foreach (var value in new[] { t.FederalIncome, t.SocialSecurity, t.Medicare, t.Futa, t.GeorgiaIncome, t.GeorgiaSuta, t.SocialSecurityTips })
             Cents(value, "Taxable wages");
-        (FederalIncomeWages, SocialSecurityWages, MedicareWages, FutaWages, GeorgiaIncomeWages, GeorgiaSutaWages) =
-            (t.FederalIncome, t.SocialSecurity, t.Medicare, t.Futa, t.GeorgiaIncome, t.GeorgiaSuta);
+        if (t.SocialSecurityTips > t.SocialSecurity)
+            throw new DomainException("paycheck.tips_wages", "Social Security tips can't be more than the Social Security wages.");
+        (FederalIncomeWages, SocialSecurityWages, MedicareWages, FutaWages, GeorgiaIncomeWages, GeorgiaSutaWages, SocialSecurityTips) =
+            (t.FederalIncome, t.SocialSecurity, t.Medicare, t.Futa, t.GeorgiaIncome, t.GeorgiaSuta, t.SocialSecurityTips);
     }
 
     private void EnsureNet()
     {
         if (Net < 0m)
-            throw new DomainException("paycheck.net_negative", $"Taxes of {EmployeeTaxes:N2} are more than the gross pay of {Gross:N2}.");
+            throw new DomainException("paycheck.net_negative", CashTips > 0m
+                ? $"Taxes and deductions of {EmployeeTaxes + Deductions:N2} are more than the pay of {Gross - CashTips:N2} (the cash tips are already the employee's). Lower a typed tax or a deduction."
+                : $"Taxes and deductions of {EmployeeTaxes + Deductions:N2} are more than the gross pay of {Gross:N2}.");
     }
 
     private void EnsureDraft()
@@ -422,6 +464,78 @@ public sealed class PayrollSettings
         (WagesAccountId, EmployerTaxesAccountId, FederalWithholdingAccountId, FicaAccountId, FutaAccountId, GeorgiaWithholdingAccountId, GeorgiaSutaAccountId) =
             (wages, employerTaxes, federal, fica, futa, georgia, georgiaSuta);
 
+    /// <summary>The accounts deductions, employer contributions and card tips post to, each made the first time a paycheck needs it (L10 P6).</summary>
+    public Guid? BenefitsExpenseAccountId { get; private set; }
+
+    public Guid? RetirementPayableAccountId { get; private set; }
+    public Guid? HealthPayableAccountId { get; private set; }
+    public Guid? HsaPayableAccountId { get; private set; }
+    public Guid? GarnishmentsPayableAccountId { get; private set; }
+    public Guid? OtherDeductionsPayableAccountId { get; private set; }
+
+    /// <summary>Card tips taken from customers and owed to the staff until paid on a paycheck (an other current liability).</summary>
+    public Guid? TipsOwedAccountId { get; private set; }
+
+    /// <summary>Show the cost of health coverage on W-2s (box 12 DD): optional for an employer that filed fewer than 250 W-2s the year before.</summary>
+    public bool ReportHealthCoverage { get; private set; }
+
+    public void SetReportHealthCoverage(bool report) => ReportHealthCoverage = report;
+
+    public Guid? AccountFor(BenefitAccount which) => which switch
+    {
+        BenefitAccount.BenefitsExpense => BenefitsExpenseAccountId,
+        BenefitAccount.RetirementPayable => RetirementPayableAccountId,
+        BenefitAccount.HealthPayable => HealthPayableAccountId,
+        BenefitAccount.HsaPayable => HsaPayableAccountId,
+        BenefitAccount.GarnishmentsPayable => GarnishmentsPayableAccountId,
+        BenefitAccount.OtherDeductionsPayable => OtherDeductionsPayableAccountId,
+        BenefitAccount.TipsOwed => TipsOwedAccountId,
+        _ => throw new ArgumentOutOfRangeException(nameof(which)),
+    };
+
+    public void SetAccount(BenefitAccount which, Guid id)
+    {
+        switch (which)
+        {
+            case BenefitAccount.BenefitsExpense: BenefitsExpenseAccountId = id; break;
+            case BenefitAccount.RetirementPayable: RetirementPayableAccountId = id; break;
+            case BenefitAccount.HealthPayable: HealthPayableAccountId = id; break;
+            case BenefitAccount.HsaPayable: HsaPayableAccountId = id; break;
+            case BenefitAccount.GarnishmentsPayable: GarnishmentsPayableAccountId = id; break;
+            case BenefitAccount.OtherDeductionsPayable: OtherDeductionsPayableAccountId = id; break;
+            case BenefitAccount.TipsOwed: TipsOwedAccountId = id; break;
+            default: throw new ArgumentOutOfRangeException(nameof(which));
+        }
+    }
+
     public bool HasAccounts => WagesAccountId is not null && EmployerTaxesAccountId is not null && FederalWithholdingAccountId is not null && FicaAccountId is not null
         && FutaAccountId is not null && GeorgiaWithholdingAccountId is not null && GeorgiaSutaAccountId is not null;
 }
+
+/// <summary>The accounts payroll's deductions, employer contributions and card tips post to (L10 P6).</summary>
+public enum BenefitAccount
+{
+    BenefitsExpense,
+    RetirementPayable,
+    HealthPayable,
+    HsaPayable,
+    GarnishmentsPayable,
+    OtherDeductionsPayable,
+    TipsOwed,
+}
+
+public static class BenefitAccounts
+{
+    /// <summary>Where a deduction or employer contribution is owed (the employer's share is also an expense), or card tips are taken from.</summary>
+    public static BenefitAccount PayableFor(PayLineKind kind) => kind switch
+    {
+        PayLineKind.Retirement401k or PayLineKind.Retirement403b or PayLineKind.Roth401k or PayLineKind.Roth403b or PayLineKind.EmployerRetirement => BenefitAccount.RetirementPayable,
+        PayLineKind.HealthPremium or PayLineKind.EmployerHealth => BenefitAccount.HealthPayable,
+        PayLineKind.HsaContribution or PayLineKind.EmployerHsa => BenefitAccount.HsaPayable,
+        PayLineKind.Garnishment => BenefitAccount.GarnishmentsPayable,
+        PayLineKind.AfterTaxDeduction => BenefitAccount.OtherDeductionsPayable,
+        PayLineKind.ChargedTips => BenefitAccount.TipsOwed,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a deduction, employer contribution or card tips."),
+    };
+}
+

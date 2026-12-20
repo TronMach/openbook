@@ -140,7 +140,16 @@ public sealed class PayStubs(
             FormService.CompanyParty(company), new FormParty(employee.Name, employee.Address), employee.SsnLast4, paycheck.Number, paycheck.CheckNumber,
             paycheck.PeriodStart, paycheck.PeriodEnd, paycheck.PayDate, Lines(PayLineKinds.IsEarning), Lines(PayLineKinds.IsEmployeeTax),
             paycheck.Gross, year.Sum(p => p.Gross), paycheck.Net, year.Sum(p => p.Net), company.HomeCurrency.Code, style,
-            paycheck.IsHistory ? "From before OpenBook: kept for the year's totals." : DepositNote(paycheck));
+            paycheck.IsHistory ? "From before OpenBook: kept for the year's totals." : DepositNote(paycheck),
+            [.. Lines(PayLineKinds.IsDeduction), .. CashTipsLine(paycheck, year)]);
+    }
+
+    /// <summary>Reported cash tips are in the gross but already the employee's: a line takes them back out before the net pay.</summary>
+    private static IEnumerable<PayStubLine> CashTipsLine(Paycheck paycheck, List<Paycheck> year)
+    {
+        var total = year.Sum(p => p.CashTips);
+        if (paycheck.CashTips != 0m || total != 0m)
+            yield return new PayStubLine("Cash tips already received", null, null, paycheck.CashTips, total);
     }
 
     /// <summary>Where a direct deposit went, account by account (last four only), or null for a check.</summary>

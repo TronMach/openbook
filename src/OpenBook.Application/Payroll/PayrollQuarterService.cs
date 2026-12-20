@@ -100,7 +100,8 @@ public interface IPayrollFormFiller
 }
 
 /// <summary>One employee's W-2 as printed: the Social Security number shown (XXX-XX-1234 on the employee's copies), name and address.</summary>
-public sealed record W2Copy(W2Form W2, string SsnShown, string FirstName, string LastName, string Address);
+/// <param name="TipOccupationCode">W-2 box 14b, shown once tips are reported.</param>
+public sealed record W2Copy(W2Form W2, string SsnShown, string FirstName, string LastName, string Address, string? TipOccupationCode = null);
 
 /// <summary>
 /// Payroll's quarters (L10 P4a): what's owed to each agency and when (from the deposit schedules the business sets), the
@@ -560,7 +561,10 @@ public sealed partial class PayrollQuarterService(
             p.Amount(PayLineKind.SocialSecurity), p.Amount(PayLineKind.Medicare), p.Amount(PayLineKind.AdditionalMedicare),
             p.Amount(PayLineKind.EmployerSocialSecurity), p.Amount(PayLineKind.EmployerMedicare), p.Amount(PayLineKind.GeorgiaIncomeTax),
             p.GeorgiaSutaWages, p.Amount(PayLineKind.GeorgiaSuta), p.Amount(PayLineKind.GeorgiaSutaAssessment),
-            p.FutaWages, p.Amount(PayLineKind.Futa), p.GeorgiaIncomeWages)))];
+            p.FutaWages, p.Amount(PayLineKind.Futa), p.GeorgiaIncomeWages,
+            p.SocialSecurityTips, p.Amount(PayLineKind.HealthPremium) + p.Amount(PayLineKind.HsaContribution), p.EmployerContributions,
+            p.Lines.Where(l => PayLineKinds.IsBenefit(l.Kind)).GroupBy(l => l.Kind).ToDictionary(g => g.Key, g => g.Sum(l => l.Amount)),
+            p.Tips, p.QualifiedOvertime, p.UncollectedSocialSecurity, p.UncollectedMedicare)))];
     }
 
     private async Task<bool> IsOnAsync(CancellationToken ct) => (await companies.GetCompanyAsync(ct))?.UsesPayroll == true;
