@@ -127,7 +127,7 @@
 
         <section class="card" id="g7" aria-labelledby="g7-title">
             <h2 id="g7-title">@L["Georgia G-7"] <span class="muted">@L["due {0}", r.DueGeorgia.ToString("d")]</span></h2>
-            <p class="muted">@L["Georgia withholding number: {0}. Paid {1}.", r.Settings.GeorgiaWithholdingId ?? L["not set"].Value, PayerLabel(r.Georgia.Payer)]</p>
+            <p class="muted">@L["Georgia withholding number: {0}.", r.Settings.GeorgiaWithholdingId ?? L["not set"].Value] @PayerLabel(r.Georgia.Payer)</p>
             <table class="data">
                 <thead><tr><th>@L["Month"]</th><th class="num">@L["Tax withheld"]</th><th class="num">@L["Tax paid"]</th></tr></thead>
                 <tbody>
@@ -237,8 +237,8 @@
 
     private string PayerLabel(GeorgiaPayer payer) => payer switch
     {
-        GeorgiaPayer.Monthly => L["monthly"].Value,
-        GeorgiaPayer.Semiweekly => L["semiweekly"].Value,
-        _ => L["quarterly"].Value,
+        GeorgiaPayer.Monthly => L["Paid monthly."].Value,
+        GeorgiaPayer.Semiweekly => L["Paid semiweekly."].Value,
+        _ => L["Paid quarterly."].Value,
     };
 }
