@@ -1,9 +1,9 @@
 @using OpenBook.Application.Payroll
 @using OpenBook.Domain.Payroll
 
-@* A quarter's return: when it was marked filed (with Remove, for a note made by mistake), or the form to mark it filed
-   once the quarter has ended, with a box for a quarter a previous payroll service filed. *@
-@if (Report.Filed(Form) is { } filed)
+@* A quarter's or a year's return: when it was marked filed (with Remove, for a note made by mistake), or the form to
+   mark it filed once the quarter or year has ended, with a box for one a previous payroll service filed. *@
+@if (Filing is { } filed)
 {
     <div class="filed">
         <p>
@@ -26,23 +26,23 @@
         }
         <PostForm Action="@($"/payroll/filings/{filed.Id}/remove")">
             <AntiforgeryToken />
-            <input type="hidden" name="back" value="@($"/payroll/quarters/{Report.Year}/{Report.Quarter}")" />
+            <input type="hidden" name="back" value="@Page" />
             <button type="submit" class="link" data-confirm="@L["Remove this filing note? Only do this if it was marked by mistake."]">@L["Remove the filing note"]</button>
         </PostForm>
     </div>
 }
 else
 {
-    var ended = Report.Ended(Today);
+    var ended = Ended;
     <details class="mark-filed" open="@ended">
         <summary>@(ended ? L["Mark {0} as filed", PayrollFiling.FormLabel(Form)] : L["Filed by a previous payroll service?"])</summary>
-        <PostForm Action="@($"/payroll/quarters/{Report.Year}/{Report.Quarter}/filed")">
+        <PostForm Action="@($"{Page}/filed")">
             <AntiforgeryToken />
             <input type="hidden" name="form" value="@Form" />
             <div class="row">
                 <div class="field">
                     <label for="@($"filed-on-{Form}")">@L["Filed on"]</label>
-                    <input id="@($"filed-on-{Form}")" name="filedOn" type="date" required value="@Today.ToString("yyyy-MM-dd")" />
+                    <input id="@($"filed-on-{Form}")" name="filedOn" type="date" required value="@CompanyTime.Today.ToString("yyyy-MM-dd")" />
                 </div>
                 <div class="field">
                     <label for="@($"filed-ref-{Form}")">@L["Confirmation number"]</label>
@@ -58,12 +58,18 @@ else
 }
 
 @code {
-    [Parameter, EditorRequired]
-    public QuarterReport Report { get; set; } = default!;
+    /// <summary>The note that the return was filed, if there is one.</summary>
+    [Parameter]
+    public PayrollFiling? Filing { get; set; }
 
     [Parameter, EditorRequired]
     public PayrollForm Form { get; set; }
 
+    /// <summary>Whether the quarter or year is over, so its return can be filed.</summary>
+    [Parameter]
+    public bool Ended { get; set; }
+
+    /// <summary>The quarter's or year's page: the form posts to its /filed and Remove comes back to it.</summary>
     [Parameter, EditorRequired]
-    public DateOnly Today { get; set; }
+    public string Page { get; set; } = "";
 }

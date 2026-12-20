@@ -621,6 +621,7 @@ public sealed class EmailService(
         EmailKind.PaymentReceipt => Sales.PaymentService.EntityType,
         EmailKind.OwnerSettlement => Settlements.OwnerSettlementService.EntityType,
         EmailKind.PayStub => Payroll.PayrollService.PaycheckEntity,
+        EmailKind.W2Copy => Payroll.PayrollService.EmployeeEntity,
         _ => "customer",
     };
 

@@ -1882,6 +1882,11 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(s => s.GeorgiaPayer).HasConversion<string>().HasMaxLength(20);
             b.Property(s => s.GeorgiaWithholdingId).HasMaxLength(20);
             b.Property(s => s.GeorgiaDolAccount).HasMaxLength(20);
+            b.Property(s => s.W2ContactName).HasMaxLength(27);
+            b.Property(s => s.W2ContactPhone).HasMaxLength(15);
+            b.Property(s => s.W2ContactEmail).HasMaxLength(40);
+            b.Property(s => s.BsoUserId).HasMaxLength(8);
+            b.Property(s => s.KindOfEmployer).HasConversion(v => v.ToString(), v => string.IsNullOrEmpty(v) ? 'N' : v[0]).HasMaxLength(1);
             b.Ignore(s => s.HasAccounts);
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.WagesAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.EmployerTaxesAccountId).OnDelete(DeleteBehavior.Restrict);

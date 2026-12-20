@@ -39,6 +39,9 @@ public enum EmailKind
 
     /// <summary>To an employee: their pay stub, attached (L10 P3, 2026-12-20). Never a link.</summary>
     PayStub,
+
+    /// <summary>To an employee who agreed to an electronic W-2: their W-2, attached (L10 P4b, 2026-12-20). Never a link.</summary>
+    W2Copy,
 }
 
 /// <summary>How a customer gets their documents by email.</summary>
@@ -101,6 +104,7 @@ public static partial class EmailTemplates
         EmailKind.CardAgreement => "Automatic payment link",
         EmailKind.OwnerSettlement => "Owner settlement",
         EmailKind.PayStub => "Pay stub",
+        EmailKind.W2Copy => "W-2 copy",
         _ => kind.ToString(),
     };
 
@@ -119,6 +123,7 @@ public static partial class EmailTemplates
         EmailKind.CardAgreement => "automatic-payment",
         EmailKind.OwnerSettlement => "owner-settlement",
         EmailKind.PayStub => "pay-stub",
+        EmailKind.W2Copy => "w2-copy",
         _ => kind.ToString().ToLowerInvariant(),
     };
 
@@ -168,6 +173,7 @@ public static partial class EmailTemplates
             new("period", "The pay period", $"{Sample(new DateOnly(2026, 3, 2))} to {Sample(new DateOnly(2026, 3, 8))}"), new("net", "The net pay", "1,078.13"), Company,
         ],
         EmailKind.Form1099Copy or EmailKind.W9Request => [new("vendor", "The vendor's name", "Acme Supply"), new("year", "The tax year", "2026"), Company],
+        EmailKind.W2Copy => [new("employee", "The employee's first name", "Pat"), new("year", "The tax year", "2026"), Company],
         EmailKind.PaymentReceipt =>
         [
             Customer, new("amount", "The payment's amount", "1,250.00"), new("date", "The payment's date", Sample(new DateOnly(2026, 3, 1))),
@@ -227,6 +233,8 @@ public static partial class EmailTemplates
             "Read about it and agree here:\n{link}\n\nThe link opens your account with us, so please keep it to yourself. Nothing changes unless you agree.\n\nThank you,\n{company}"),
         EmailKind.OwnerSettlement => ("Settlement {number} from {company}",
             "Hello,\n\nYour settlement {number}, for the period through {through}, is attached: net pay {net}.\n\nPlease get in touch if anything doesn't match your records.\n\nThank you,\n{company}"),
+        EmailKind.W2Copy => ("Your {year} W-2 from {company}",
+            "Hello {employee},\n\nYour Form W-2 for {year} is attached, as you agreed to get it by email. Keep it with your tax records; you'll need it for your tax return.\n\nPlease tell us if anything on it looks wrong.\n\nThank you,\n{company}"),
         EmailKind.PayStub => ("Your pay stub from {company}",
             "Hello {employee},\n\nYour pay stub for the pay date {pay_date} ({period}) is attached.\n\nPlease tell us if anything on it looks wrong.\n\nThank you,\n{company}"),
         EmailKind.Report => ("{report}",
