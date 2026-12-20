@@ -61,7 +61,7 @@
                     }
                     @foreach (var r in _returns)
                     {
-                        <li class="@(r.Due < _today ? "urgent" : null)"><a href="@($"/payroll/quarters/{r.Year}/{r.Quarter}")">@L["File {0} for quarter {1} of {2} by {3}", PayrollFiling.FormLabel(r.Form), r.Quarter, r.Year, r.Due.ToString("d")]</a></li>
+                        <li class="@(r.Due < _today ? "urgent" : null)"><a href="@r.Page">@(r.Quarter == 0 ? L["File {0} for {1} by {2}", PayrollFiling.FormLabel(r.Form), r.Year, r.Due.ToString("d")] : L["File {0} for quarter {1} of {2} by {3}", PayrollFiling.FormLabel(r.Form), r.Quarter, r.Year, r.Due.ToString("d")])</a></li>
                     }
                     @foreach (var e in _newHires)
                     {

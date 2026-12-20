@@ -14,7 +14,8 @@ namespace OpenBook.Infrastructure.Forms;
 /// so both are taken out and every field gets its own appearance (Helvetica, black), drawn here, so each viewer and
 /// printer shows the same thing. Field names are mapped per revision; zero amounts are left blank except lines 1, 2 and
 /// 12, as the instructions ask. The signature, Part 3 and 4 answers and line 15's refund choice are left to the person
-/// filing.
+/// filing. Form 940 and the employees' W-2 copies (B, C and 2) are filled the same way; the W-2's Copy A, which the IRS's
+/// download can't be filed from, is never printed: the W-2 file goes to the SSA instead.
 /// </summary>
 public sealed class PayrollFormFiller : IPayrollFormFiller
 {
@@ -27,7 +28,157 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
 
     private const string ScheduleB = "f941sb-2024-03.pdf";
 
+    /// <summary>The 940s OpenBook has ("940 for 2026").</summary>
+    private static readonly Dictionary<int, string> Forms940 = new() { [2026] = "f940-2026.pdf" };
+
+    /// <summary>The W-2s OpenBook has, by the year printed on them (the IRS posts next year's in December; 2026's is under irs-prior).</summary>
+    private static readonly Dictionary<int, string> FormsW2 = new() { [2026] = "fw2-2026.pdf" };
+
+    /// <summary>The W-2 file's pages for the employee: Copy B, C and 2 (0-based), each followed by its back with the employee's instructions.</summary>
+    private static readonly (string Copy, int Page)[] W2EmployeeCopies = [("CopyB", 3), ("CopyC", 5), ("Copy2", 7)];
+
     public bool Has941For(int year) => Forms941.ContainsKey(year);
+
+    public bool Has940For(int year) => Forms940.ContainsKey(year);
+
+    public bool HasW2For(int year) => FormsW2.ContainsKey(year);
+
+    public byte[] Fill940(Form940 figures, PayrollEmployer employer)
+    {
+        ArgumentNullException.ThrowIfNull(figures);
+        ArgumentNullException.ThrowIfNull(employer);
+        if (!Forms940.TryGetValue(figures.Year, out var file))
+            throw new Domain.Common.DomainException("form940.no_form", $"This version of OpenBook doesn't have the IRS's Form 940 for {figures.Year}.");
+        var document = Fill(file, f => Fill940Fields(f, figures, employer));
+        using var stream = new MemoryStream();
+        document.Save(stream, closeStream: false);
+        document.Dispose();
+        return stream.ToArray();
+    }
+
+    private static void Fill940Fields(Fields f, Form940 x, PayrollEmployer e)
+    {
+        const string Entity = Page1 + "EntityArea[0].";
+        f.Text(Entity + "f1_1[0]", Part(e.Ein, 0, 2));
+        f.Text(Entity + "f1_2[0]", Part(e.Ein, 2, 7));
+        f.Text(Entity + "f1_3[0]", e.Name);
+        f.Text(Entity + "f1_4[0]", e.TradeName);
+        f.Text(Entity + "f1_5[0]", e.Street);
+        f.Text(Entity + "f1_6[0]", e.City);
+        f.Text(Entity + "f1_7[0]", e.State);
+        f.Text(Entity + "f1_8[0]", e.Zip);
+        f.Text(Page2 + "f2_1[0]", e.Name);
+        f.Text(Page2 + "f2_2[0]", Part(e.Ein, 0, 2));
+        f.Text(Page2 + "f2_3[0]", Part(e.Ein, 2, 7));
+
+        // Part 1: line 1a's two letters, or 1b.
+        if (x.MultiState)
+            f.Check(Page1 + "c1_6[0]");
+        else if (x.State is { Length: 2 } state)
+        {
+            f.Text(Page1 + "f1_12[0]", state[..1]);
+            f.Text(Page1 + "f1_13[0]", state[1..]);
+        }
+
+        // Part 2.
+        f.Amount(Page1, 14, x.TotalPayments, always: true);
+        f.Amount(Page1, 16, x.ExemptPayments);
+        f.Amount(Page1, 18, x.OverWageBase);
+        f.Amount(Page1, 20, x.Subtotal);
+        f.Amount(Page1, 22, x.TaxableWages, always: true);
+        f.Amount(Page1, 24, x.Tax, always: true);
+
+        // Part 4 (Part 3's lines 9 to 11 are left to the filer).
+        f.Amount(Page1, 32, x.Tax, always: true);
+        f.Amount(Page1, 34, x.Deposits);
+        f.Amount(Page1, 36, x.BalanceDue);
+        f.Amount(Page1, 38, x.Overpayment);
+
+        // Part 5, when line 12 is over $500.
+        if (x.HasPart5)
+        {
+            for (var q = 0; q < 4; q++)
+                f.Amount(Page2, 4 + 2 * q, x.QuarterLiability[q], prefix: "f2_");
+            f.Amount(Page2, 12, x.QuarterLiability.Sum(), prefix: "f2_", always: true);
+        }
+
+        // The payment voucher.
+        if (x.BalanceDue > 0m)
+        {
+            f.Text(Page3 + "Line1ReadOrder[0].f3_1[0]", Part(e.Ein, 0, 2));
+            f.Text(Page3 + "Line1ReadOrder[0].f3_2[0]", Part(e.Ein, 2, 7));
+            f.Amount(Page3, 3, x.BalanceDue, prefix: "f3_");
+            f.Text(Page3 + "f3_5[0]", e.Name);
+            f.Text(Page3 + "f3_6[0]", e.Street);
+            f.Text(Page3 + "f3_7[0]", $"{e.City}, {e.State} {e.Zip}");
+        }
+    }
+
+    public byte[] FillW2(int year, IReadOnlyList<W2Copy> copies, PayrollEmployer employer, string? georgiaWithholdingId)
+    {
+        ArgumentNullException.ThrowIfNull(copies);
+        ArgumentNullException.ThrowIfNull(employer);
+        if (!FormsW2.TryGetValue(year, out var file))
+            throw new Domain.Common.DomainException("formw2.no_form", $"This version of OpenBook doesn't have the IRS's Form W-2 for {year}.");
+        if (copies.Count == 0)
+            throw new Domain.Common.DomainException("formw2.none", $"No W-2s for {year}.");
+        using var output = new PdfDocument();
+        // Two employees to a sheet: the top form and the bottom one, as the IRS's own page has them.
+        for (var i = 0; i < copies.Count; i += 2)
+        {
+            var (top, bottom) = (copies[i], i + 1 < copies.Count ? copies[i + 1] : null);
+            using var filled = Reopen(Fill(file, f =>
+            {
+                foreach (var (copy, _) in W2EmployeeCopies)
+                {
+                    FillW2Fields(f, $"topmostSubform[0].{copy}[0].{copy}_Top[0].", 0, top, employer, georgiaWithholdingId);
+                    if (bottom is not null)
+                        FillW2Fields(f, $"topmostSubform[0].{copy}[0].{copy}_Bottom[0].", 1, bottom, employer, georgiaWithholdingId);
+                }
+            }), PdfDocumentOpenMode.Import);
+            foreach (var (_, page) in W2EmployeeCopies)
+            {
+                output.AddPage(filled.Pages[page]);
+                output.AddPage(filled.Pages[page + 1]);
+            }
+        }
+
+        using var stream = new MemoryStream();
+        output.Save(stream, closeStream: false);
+        return stream.ToArray();
+    }
+
+    /// <summary>One W-2 on a copy's top (<paramref name="half"/> 0) or bottom form (1): the bottom's fields are numbered 44 on, its boxes 4 on.</summary>
+    private static void FillW2Fields(Fields f, string scope, int half, W2Copy c, PayrollEmployer e, string? georgiaWithholdingId)
+    {
+        void Text(int n, string? value) => f.TextIn(scope, $"f2_{n + 44 * half:00}[0]", value);
+        void Money(int n, decimal amount)
+        {
+            if (amount != 0m)
+                Text(n, amount.ToString("0.00", CultureInfo.InvariantCulture));
+        }
+
+        var w = c.W2;
+        Text(1, c.SsnShown);
+        Text(2, e.Ein.Length == 9 ? $"{e.Ein[..2]}-{e.Ein[2..]}" : null);
+        Text(3, string.Join('\n', new[] { e.Name, e.Street, $"{e.City}, {e.State} {e.Zip}" }.Where(l => !string.IsNullOrWhiteSpace(l) && l.Trim() != ",")));
+        Text(5, c.FirstName);
+        Text(6, c.LastName);
+        Text(8, c.Address);
+        Money(9, w.Wages);
+        Money(10, w.FederalIncomeTax);
+        Money(11, w.SocialSecurityWages);
+        Money(12, w.SocialSecurityTax);
+        Money(13, w.MedicareWages);
+        Money(14, w.MedicareTax);
+        if (w.HasGeorgia)
+        {
+            Text(31, "GA");
+            Text(32, georgiaWithholdingId);
+            Money(35, w.StateWages);
+            Money(37, w.StateTax);
+        }
+    }
 
     public byte[] Fill941(Form941 figures, PayrollEmployer employer)
     {
@@ -208,11 +359,25 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
 
         }
 
+        /// <summary>A field found by its own name under <paramref name="scope"/>, whatever groups lie between (the W-2 nests boxes in reading-order groups).</summary>
+        public void TextIn(string scope, string leaf, string? value)
+        {
+            var name = _widgets.Keys.FirstOrDefault(k => k.StartsWith(scope, StringComparison.Ordinal) && (k.EndsWith("." + leaf, StringComparison.Ordinal)));
+            if (name is null)
+            {
+                _missing.Add(scope + leaf);
+                return;
+            }
+
+            Text(name, value);
+        }
+
         public void Text(string name, string? value)
         {
             if (!Find(name, out var widget) || string.IsNullOrWhiteSpace(value))
                 return;
-            value = Clean(value);
+            var multiline = (FieldOf(widget).Elements.GetInteger("/Ff") & (1 << 12)) != 0;
+            value = multiline ? string.Join('\n', value.Split('\n').Select(l => Clean(l).Trim()).Where(l => l.Length > 0)) : Clean(value);
             var field = FieldOf(widget);
             if (field.Elements.GetInteger("/MaxLen") is > 0 and var max && value.Length > max)
                 value = value[..max];
@@ -286,7 +451,8 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
             var align = widget.Elements.ContainsKey("/Q") ? widget.Elements.GetInteger("/Q") : field.Elements.GetInteger("/Q");
             var maxLen = field.Elements.GetInteger("/MaxLen");
             var comb = (flags & (1 << 24)) != 0 && maxLen > 0;
-            var size = Math.Min(9.0, height - 4.0);
+            var lines = (flags & (1 << 12)) != 0 ? value.Split('\n') : [value];
+            var size = Math.Min(9.0, lines.Length > 1 ? (height - 4.0) / lines.Length / 1.15 : height - 4.0);
             while (!comb && size > 5.0 && TextWidth(value, size) > width - 4.0)
                 size -= 0.5;
             var baseline = (height - size * 0.72) / 2.0;
@@ -299,6 +465,17 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
                 {
                     var x = cell * i + (cell - TextWidth(value[i].ToString(), size)) / 2.0;
                     content.Append(CultureInfo.InvariantCulture, $"1 0 0 1 {x:0.###} {baseline:0.###} Tm ({Escape(value[i].ToString())}) Tj\n");
+                }
+            }
+            else if (lines.Length > 1)
+            {
+                // A multi-line box (the W-2's addresses): lines from the top, left-aligned.
+                while (size > 5.0 && lines.Any(l => TextWidth(l, size) > width - 4.0))
+                    size -= 0.5;
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    var y = height - 2.0 - size * (0.85 + 1.15 * i);
+                    content.Append(CultureInfo.InvariantCulture, $"1 0 0 1 2 {y:0.###} Tm ({Escape(lines[i])}) Tj\n");
                 }
             }
             else

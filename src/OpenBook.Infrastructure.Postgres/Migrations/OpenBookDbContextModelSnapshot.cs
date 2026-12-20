@@ -4547,6 +4547,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("DefaultHoursTenThousandths");
 
+                    b.Property<DateOnly?>("ElectronicW2ConsentOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("Email")
                         .HasMaxLength(320)
                         .HasColumnType("character varying(320)");
@@ -4997,6 +5000,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("BsoUserId")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
                     b.Property<Guid?>("EmployerTaxesAccountId")
                         .HasColumnType("uuid");
 
@@ -5033,12 +5040,29 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("KindOfEmployer")
+                        .IsRequired()
+                        .HasMaxLength(1)
+                        .HasColumnType("character varying(1)");
+
                     b.Property<long>("SutaPercent")
                         .HasColumnType("bigint")
                         .HasColumnName("SutaPercentTenThousandths");
 
                     b.Property<int?>("SutaYear")
                         .HasColumnType("integer");
+
+                    b.Property<string>("W2ContactEmail")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("W2ContactName")
+                        .HasMaxLength(27)
+                        .HasColumnType("character varying(27)");
+
+                    b.Property<string>("W2ContactPhone")
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)");
 
                     b.Property<Guid?>("WagesAccountId")
                         .HasColumnType("uuid");

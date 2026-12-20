@@ -200,6 +200,9 @@
   <data name="1 set" xml:space="preserve">
     <value>1 set</value>
   </data>
+  <data name="1 Wages" xml:space="preserve">
+    <value>1 Wages</value>
+  </data>
   <data name="1 webhook" xml:space="preserve">
     <value>1 webhook</value>
   </data>
@@ -212,6 +215,15 @@
   <data name="1099" xml:space="preserve">
     <value>1099</value>
   </data>
+  <data name="16 Georgia wages" xml:space="preserve">
+    <value>16 Georgia wages</value>
+  </data>
+  <data name="17 Georgia tax" xml:space="preserve">
+    <value>17 Georgia tax</value>
+  </data>
+  <data name="2 Federal tax" xml:space="preserve">
+    <value>2 Federal tax</value>
+  </data>
   <data name="2. Use the new address" xml:space="preserve">
     <value>2. Use the new address</value>
   </data>
@@ -221,17 +233,29 @@
   <data name="2020 or later" xml:space="preserve">
     <value>2020 or later</value>
   </data>
+  <data name="3 Social Security wages" xml:space="preserve">
+    <value>3 Social Security wages</value>
+  </data>
   <data name="3. Customers' links" xml:space="preserve">
     <value>3. Customers' links</value>
   </data>
   <data name="3–64 characters: letters, digits, '.', '_', '-' or '@'." xml:space="preserve">
     <value>3–64 characters: letters, digits, '.', '_', '-' or '@'.</value>
   </data>
+  <data name="4 Social Security tax" xml:space="preserve">
+    <value>4 Social Security tax</value>
+  </data>
   <data name="4. Passkeys and approved devices" xml:space="preserve">
     <value>4. Passkeys and approved devices</value>
   </data>
+  <data name="5 Medicare wages" xml:space="preserve">
+    <value>5 Medicare wages</value>
+  </data>
   <data name="5. Check" xml:space="preserve">
     <value>5. Check</value>
+  </data>
+  <data name="6 Medicare tax" xml:space="preserve">
+    <value>6 Medicare tax</value>
   </data>
   <data name="6. Each person who works away from the office" xml:space="preserve">
     <value>6. Each person who works away from the office</value>
@@ -241,6 +265,9 @@
   </data>
   <data name="A &quot;Pay now&quot; link on invoices so customers pay by card through Stripe, PayPal or Square; payments are recorded by themselves." xml:space="preserve">
     <value>A "Pay now" link on invoices so customers pay by card through Stripe, PayPal or Square; payments are recorded by themselves.</value>
+  </data>
+  <data name="A 501(c) nonprofit (not a government)" xml:space="preserve">
+    <value>A 501(c) nonprofit (not a government)</value>
   </data>
   <data name="A 941 payment is split between Federal Withholding Payable and FICA Payable as the paydays' taxes were." xml:space="preserve">
     <value>A 941 payment is split between Federal Withholding Payable and FICA Payable as the paydays' taxes were.</value>
@@ -367,6 +394,12 @@
   </data>
   <data name="A shorter menu and a home page that shows each step of the work" xml:space="preserve">
     <value>A shorter menu and a home page that shows each step of the work</value>
+  </data>
+  <data name="A state or local government" xml:space="preserve">
+    <value>A state or local government</value>
+  </data>
+  <data name="A state or local government 501(c)" xml:space="preserve">
+    <value>A state or local government 501(c)</value>
   </data>
   <data name="a territory no longer listed" xml:space="preserve">
     <value>a territory no longer listed</value>
@@ -656,6 +689,9 @@
   <data name="Admins who can give you access:" xml:space="preserve">
     <value>Admins who can give you access:</value>
   </data>
+  <data name="Agreed on" xml:space="preserve">
+    <value>Agreed on</value>
+  </data>
   <data name="Agreed on {0}, in the customer portal. Their invoices are charged to it on the due date, unless one is ticked Don't charge automatically." xml:space="preserve">
     <value>Agreed on {0}, in the customer portal. Their invoices are charged to it on the due date, unless one is ticked Don't charge automatically.</value>
   </data>
@@ -787,6 +823,9 @@
   </data>
   <data name="Amounts typed" xml:space="preserve">
     <value>Amounts typed</value>
+  </data>
+  <data name="An employee gets their W-2 by email only if they agreed to it, which you note on their page (Electronic W-2). Everyone else gets it on paper by the due date." xml:space="preserve">
+    <value>An employee gets their W-2 by email only if they agreed to it, which you note on their page (Electronic W-2). Everyone else gets it on paper by the due date.</value>
   </data>
   <data name="an hour" xml:space="preserve">
     <value>an hour</value>
@@ -1232,6 +1271,9 @@
   <data name="Bought at" xml:space="preserve">
     <value>Bought at</value>
   </data>
+  <data name="Box 6 includes Additional Medicare Tax. Boxes 7 to 14 are left empty: OpenBook doesn't keep tips, dependent care, retirement plans or other box 12 amounts yet. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail." xml:space="preserve">
+    <value>Box 6 includes Additional Medicare Tax. Boxes 7 to 14 are left empty: OpenBook doesn't keep tips, dependent care, retirement plans or other box 12 amounts yet. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail.</value>
+  </data>
   <data name="Bring back" xml:space="preserve">
     <value>Bring back</value>
   </data>
@@ -1264,6 +1306,9 @@
   </data>
   <data name="Build Assemblies" xml:space="preserve">
     <value>Build Assemblies</value>
+  </data>
+  <data name="Business Services Online user ID" xml:space="preserve">
+    <value>Business Services Online user ID</value>
   </data>
   <data name="Button text (optional)" xml:space="preserve">
     <value>Button text (optional)</value>
@@ -1856,6 +1901,15 @@
   <data name="Connections are on. Emails, card payments, syncs and webhooks that were due are going out now." xml:space="preserve">
     <value>Connections are on. Emails, card payments, syncs and webhooks that were due are going out now.</value>
   </data>
+  <data name="Contact email" xml:space="preserve">
+    <value>Contact email</value>
+  </data>
+  <data name="Contact name" xml:space="preserve">
+    <value>Contact name</value>
+  </data>
+  <data name="Contact phone" xml:space="preserve">
+    <value>Contact phone</value>
+  </data>
   <data name="Contents" xml:space="preserve">
     <value>Contents</value>
   </data>
@@ -1867,6 +1921,9 @@
   </data>
   <data name="Contributions due" xml:space="preserve">
     <value>Contributions due</value>
+  </data>
+  <data name="Copies B, C and 2 of each employee's W-2, filled in on the IRS's own form, two employees to a sheet: cut each sheet in half. The Social Security number shows only its last four digits, as the IRS allows on employees' copies." xml:space="preserve">
+    <value>Copies B, C and 2 of each employee's W-2, filled in on the IRS's own form, two employees to a sheet: cut each sheet in half. The Social Security number shows only its last four digits, as the IRS allows on employees' copies.</value>
   </data>
   <data name="Copies every item, open again, with its due date moved on by the years between." xml:space="preserve">
     <value>Copies every item, open again, with its due date moved on by the years between.</value>
@@ -2351,6 +2408,9 @@
   <data name="Due {0}, once the quarter ends" xml:space="preserve">
     <value>Due {0}, once the quarter ends</value>
   </data>
+  <data name="Due {0}, once the year ends" xml:space="preserve">
+    <value>Due {0}, once the year ends</value>
+  </data>
   <data name="e.g. North" xml:space="preserve">
     <value>e.g. North</value>
   </data>
@@ -2381,8 +2441,8 @@
   <data name="each line" xml:space="preserve">
     <value>each line</value>
   </data>
-  <data name="Each quarter's Form 941, Georgia G-7 and DOL-4, worked out from its approved paychecks. OpenBook fills them; you check, sign and file them yourself, then mark them filed here." xml:space="preserve">
-    <value>Each quarter's Form 941, Georgia G-7 and DOL-4, worked out from its approved paychecks. OpenBook fills them; you check, sign and file them yourself, then mark them filed here.</value>
+  <data name="Each quarter's Form 941, Georgia G-7 and DOL-4, and each year's W-2s, Form 940 and Georgia G-1003, worked out from the approved paychecks. OpenBook fills them; you check, sign and file them yourself, then mark them filed here." xml:space="preserve">
+    <value>Each quarter's Form 941, Georgia G-7 and DOL-4, and each year's W-2s, Form 940 and Georgia G-1003, worked out from the approved paychecks. OpenBook fills them; you check, sign and file them yourself, then mark them filed here.</value>
   </data>
   <data name="Each row comes back from the posted order it names; a condition such as damaged or unsellable leaves it off the shelf. Rows already recorded are skipped, and if any row can't be matched nothing is recorded." xml:space="preserve">
     <value>Each row comes back from the posted order it names; a condition such as damaged or unsellable leaves it off the shelf. Rows already recorded are skipped, and if any row can't be matched nothing is recorded.</value>
@@ -2417,6 +2477,9 @@
   <data name="Edit details" xml:space="preserve">
     <value>Edit details</value>
   </data>
+  <data name="Electronic W-2" xml:space="preserve">
+    <value>Electronic W-2</value>
+  </data>
   <data name="Email" xml:space="preserve">
     <value>Email</value>
   </data>
@@ -2425,6 +2488,9 @@
   </data>
   <data name="Email each employee their pay stub?" xml:space="preserve">
     <value>Email each employee their pay stub?</value>
+  </data>
+  <data name="Email each employee who agreed to it their W-2 now?" xml:space="preserve">
+    <value>Email each employee who agreed to it their W-2 now?</value>
   </data>
   <data name="Email each invoice to the customer when it's created" xml:space="preserve">
     <value>Email each invoice to the customer when it's created</value>
@@ -2441,6 +2507,9 @@
   <data name="Email the link to {0}" xml:space="preserve">
     <value>Email the link to {0}</value>
   </data>
+  <data name="Email W-2s to those who agreed" xml:space="preserve">
+    <value>Email W-2s to those who agreed</value>
+  </data>
   <data name="Emailed to {0}." xml:space="preserve">
     <value>Emailed to {0}.</value>
   </data>
@@ -2455,6 +2524,12 @@
   </data>
   <data name="Employees paid for the pay period that includes {0}" xml:space="preserve">
     <value>Employees paid for the pay period that includes {0}</value>
+  </data>
+  <data name="Employees' copies" xml:space="preserve">
+    <value>Employees' copies</value>
+  </data>
+  <data name="Employees' W-2 copies (PDF)" xml:space="preserve">
+    <value>Employees' W-2 copies (PDF)</value>
   </data>
   <data name="Employer ID (EIN)" xml:space="preserve">
     <value>Employer ID (EIN)</value>
@@ -2735,6 +2810,9 @@
   <data name="File {0} for quarter {1} of {2} by {3}" xml:space="preserve">
     <value>File {0} for quarter {1} of {2} by {3}</value>
   </data>
+  <data name="File {0} for {1} by {2}" xml:space="preserve">
+    <value>File {0} for {1} by {2}</value>
+  </data>
   <data name="File, sender or kind" xml:space="preserve">
     <value>File, sender or kind</value>
   </data>
@@ -2996,6 +3074,12 @@
   <data name="Forgot your password? Right-click OpenBook's icon by the clock and choose Reset password: it asks for your username and a new password." xml:space="preserve">
     <value>Forgot your password? Right-click OpenBook's icon by the clock and choose Reset password: it asks for your username and a new password.</value>
   </data>
+  <data name="Form 940" xml:space="preserve">
+    <value>Form 940</value>
+  </data>
+  <data name="Form 940 (PDF)" xml:space="preserve">
+    <value>Form 940 (PDF)</value>
+  </data>
   <data name="Form 941" xml:space="preserve">
     <value>Form 941</value>
   </data>
@@ -3065,6 +3149,15 @@
   <data name="Full view" xml:space="preserve">
     <value>Full view</value>
   </data>
+  <data name="FUTA tax before adjustments (× 0.006)" xml:space="preserve">
+    <value>FUTA tax before adjustments (× 0.006)</value>
+  </data>
+  <data name="FUTA tax deposited for the year" xml:space="preserve">
+    <value>FUTA tax deposited for the year</value>
+  </data>
+  <data name="G-1003 upload file (CSV)" xml:space="preserve">
+    <value>G-1003 upload file (CSV)</value>
+  </data>
   <data name="G-4" xml:space="preserve">
     <value>G-4</value>
   </data>
@@ -3092,6 +3185,9 @@
   <data name="Georgia Form G-4" xml:space="preserve">
     <value>Georgia Form G-4</value>
   </data>
+  <data name="Georgia G-1003" xml:space="preserve">
+    <value>Georgia G-1003</value>
+  </data>
   <data name="Georgia G-7" xml:space="preserve">
     <value>Georgia G-7</value>
   </data>
@@ -3107,11 +3203,17 @@
   <data name="Georgia new hire report" xml:space="preserve">
     <value>Georgia new hire report</value>
   </data>
+  <data name="Georgia tax withheld" xml:space="preserve">
+    <value>Georgia tax withheld</value>
+  </data>
   <data name="Georgia unemployment (SUTA)" xml:space="preserve">
     <value>Georgia unemployment (SUTA)</value>
   </data>
   <data name="Georgia unemployment rate" xml:space="preserve">
     <value>Georgia unemployment rate</value>
+  </data>
+  <data name="Georgia wages" xml:space="preserve">
+    <value>Georgia wages</value>
   </data>
   <data name="Georgia withholding number" xml:space="preserve">
     <value>Georgia withholding number</value>
@@ -3497,6 +3599,9 @@
   <data name="in the books" xml:space="preserve">
     <value>in the books</value>
   </data>
+  <data name="In the Georgia Tax Center, upload this file with &quot;G1003 CSV File Upload-Jan&quot;, then the W-2 file above with &quot;W2 (EFW-2 Format)&quot;. Georgia wants both by the due date, and an upload can't be mixed with another way of filing." xml:space="preserve">
+    <value>In the Georgia Tax Center, upload this file with "G1003 CSV File Upload-Jan", then the W-2 file above with "W2 (EFW-2 Format)". Georgia wants both by the due date, and an upload can't be mixed with another way of filing.</value>
+  </data>
   <data name="In the message box of an email." xml:space="preserve">
     <value>In the message box of an email.</value>
   </data>
@@ -3773,6 +3878,9 @@
   <data name="Kind" xml:space="preserve">
     <value>Kind</value>
   </data>
+  <data name="Kind of employer" xml:space="preserve">
+    <value>Kind of employer</value>
+  </data>
   <data name="Kind, place, class or amount" xml:space="preserve">
     <value>Kind, place, class or amount</value>
   </data>
@@ -3922,6 +4030,9 @@
   </data>
   <data name="Lines 5b and 5f (tips), 8 (third-party sick pay), 9 (tips and group-term life insurance) and 11 (the research credit) are left blank: OpenBook doesn't keep those yet." xml:space="preserve">
     <value>Lines 5b and 5f (tips), 8 (third-party sick pay), 9 (tips and group-term life insurance) and 11 (the research credit) are left blank: OpenBook doesn't keep those yet.</value>
+  </data>
+  <data name="Lines 9 and 10 (wages excluded from state unemployment tax, or state tax paid late) and 11 (a credit reduction state) are left blank: they don't apply to a Georgia employer that paid its DOL-4s on time. If they apply to you, fill them in on the form." xml:space="preserve">
+    <value>Lines 9 and 10 (wages excluded from state unemployment tax, or state tax paid late) and 11 (a credit reduction state) are left blank: they don't apply to a Georgia employer that paid its DOL-4s on time. If they apply to you, fill them in on the form.</value>
   </data>
   <data name="Lines added: {0}." xml:space="preserve">
     <value>Lines added: {0}.</value>
@@ -4208,6 +4319,9 @@
   <data name="More than is free in stock:" xml:space="preserve">
     <value>More than is free in stock:</value>
   </data>
+  <data name="more than one (1b)" xml:space="preserve">
+    <value>more than one (1b)</value>
+  </data>
   <data name="Most salaried managers and professionals are; anyone who isn't gets half again for hours over 40 in a workweek." xml:space="preserve">
     <value>Most salaried managers and professionals are; anyone who isn't gets half again for hours over 40 in a workweek.</value>
   </data>
@@ -4412,6 +4526,9 @@
   <data name="Next: {0} for quarter {1} of {2}, due {3}" xml:space="preserve">
     <value>Next: {0} for quarter {1} of {2}, due {3}</value>
   </data>
+  <data name="Next: {0} for {1}, due {2}" xml:space="preserve">
+    <value>Next: {0} for {1}, due {2}</value>
+  </data>
   <data name="Next: {0} to {1}, due {2}" xml:space="preserve">
     <value>Next: {0} to {1}, due {2}</value>
   </data>
@@ -4423,6 +4540,9 @@
   </data>
   <data name="Nexus thresholds" xml:space="preserve">
     <value>Nexus thresholds</value>
+  </data>
+  <data name="no address yet" xml:space="preserve">
+    <value>no address yet</value>
   </data>
   <data name="No API keys." xml:space="preserve">
     <value>No API keys.</value>
@@ -4478,8 +4598,14 @@
   <data name="No email address for: {0}. Print theirs instead." xml:space="preserve">
     <value>No email address for: {0}. Print theirs instead.</value>
   </data>
+  <data name="No email address: {0}." xml:space="preserve">
+    <value>No email address: {0}.</value>
+  </data>
   <data name="No employees yet." xml:space="preserve">
     <value>No employees yet.</value>
+  </data>
+  <data name="No Georgia wages or withholding this year." xml:space="preserve">
+    <value>No Georgia wages or withholding this year.</value>
   </data>
   <data name="No Georgia wages were paid this quarter." xml:space="preserve">
     <value>No Georgia wages were paid this quarter.</value>
@@ -4540,6 +4666,9 @@
   </data>
   <data name="No pay runs yet. A pay run works out everyone's paycheck for one pay period at once, from their salaries and approved time sheets." xml:space="preserve">
     <value>No pay runs yet. A pay run works out everyone's paycheck for one pay period at once, from their salaries and approved time sheets.</value>
+  </data>
+  <data name="No paychecks were paid this year." xml:space="preserve">
+    <value>No paychecks were paid this year.</value>
   </data>
   <data name="No paychecks yet." xml:space="preserve">
     <value>No paychecks yet.</value>
@@ -4667,6 +4796,9 @@
   <data name="None of the pages in that file can go on your top bar here, so your bar wasn't changed." xml:space="preserve">
     <value>None of the pages in that file can go on your top bar here, so your bar wasn't changed.</value>
   </data>
+  <data name="None of these (most businesses)" xml:space="preserve">
+    <value>None of these (most businesses)</value>
+  </data>
   <data name="none on file" xml:space="preserve">
     <value>none on file</value>
   </data>
@@ -4757,6 +4889,9 @@
   <data name="Not saved yet: what you've typed is kept as a draft ({0}) in case you leave." xml:space="preserve">
     <value>Not saved yet: what you've typed is kept as a draft ({0}) in case you leave.</value>
   </data>
+  <data name="Not sent: {0}" xml:space="preserve">
+    <value>Not sent: {0}</value>
+  </data>
   <data name="not set" xml:space="preserve">
     <value>not set</value>
   </data>
@@ -4789,6 +4924,9 @@
   </data>
   <data name="Note" xml:space="preserve">
     <value>Note</value>
+  </data>
+  <data name="Note the agreement" xml:space="preserve">
+    <value>Note the agreement</value>
   </data>
   <data name="Notes" xml:space="preserve">
     <value>Notes</value>
@@ -4972,6 +5110,9 @@
   </data>
   <data name="One company is open at a time. Opening another backs up this one first, closes it, and opens the other at the same address. Each company has its own users, settings and backups." xml:space="preserve">
     <value>One company is open at a time. Opening another backs up this one first, closes it, and opens the other at the same address. Each company has its own users, settings and backups.</value>
+  </data>
+  <data name="One file in the SSA's EFW2 layout, with Georgia's state records in it. Check it in AccuWage Online, upload it in the SSA's Business Services Online, then upload the same file in the Georgia Tax Center (W2, EFW-2 format) with the G-1003 below. It holds full Social Security numbers: keep it safe and delete it once it's uploaded." xml:space="preserve">
+    <value>One file in the SSA's EFW2 layout, with Georgia's state records in it. Check it in AccuWage Online, upload it in the SSA's Business Services Online, then upload the same file in the Georgia Tax Center (W2, EFW-2 format) with the G-1003 below. It holds full Social Security numbers: keep it safe and delete it once it's uploaded.</value>
   </data>
   <data name="One line per receipt. Saving hands the claim in for approval; attach the receipts on the claim's page afterwards." xml:space="preserve">
     <value>One line per receipt. Saving hands the claim in for approval; attach the receipts on the claim's page afterwards.</value>
@@ -5438,6 +5579,9 @@
   <data name="Part" xml:space="preserve">
     <value>Part</value>
   </data>
+  <data name="Part 5: FUTA tax liability by quarter" xml:space="preserve">
+    <value>Part 5: FUTA tax liability by quarter</value>
+  </data>
   <data name="Passkey added. It waits for an admin to approve it; once they have, reload this page or sign in with it." xml:space="preserve">
     <value>Passkey added. It waits for an admin to approve it; once they have, reload this page or sign in with it.</value>
   </data>
@@ -5600,8 +5744,14 @@
   <data name="Payments" xml:space="preserve">
     <value>Payments</value>
   </data>
+  <data name="Payments exempt from FUTA tax" xml:space="preserve">
+    <value>Payments exempt from FUTA tax</value>
+  </data>
   <data name="Payments to deposit" xml:space="preserve">
     <value>Payments to deposit</value>
+  </data>
+  <data name="Payments to each employee over the wage base" xml:space="preserve">
+    <value>Payments to each employee over the wage base</value>
   </data>
   <data name="Payout" xml:space="preserve">
     <value>Payout</value>
@@ -5978,6 +6128,9 @@
   <data name="Quarter" xml:space="preserve">
     <value>Quarter</value>
   </data>
+  <data name="Quarter {0}" xml:space="preserve">
+    <value>Quarter {0}</value>
+  </data>
   <data name="Quarter {0} of {1}" xml:space="preserve">
     <value>Quarter {0} of {1}</value>
   </data>
@@ -5986,6 +6139,9 @@
   </data>
   <data name="Quarterly returns" xml:space="preserve">
     <value>Quarterly returns</value>
+  </data>
+  <data name="Quarters" xml:space="preserve">
+    <value>Quarters</value>
   </data>
   <data name="Quick ratio" xml:space="preserve">
     <value>Quick ratio</value>
@@ -7352,6 +7508,9 @@
   <data name="State or province" xml:space="preserve">
     <value>State or province</value>
   </data>
+  <data name="State where you paid unemployment tax" xml:space="preserve">
+    <value>State where you paid unemployment tax</value>
+  </data>
   <data name="Statement" xml:space="preserve">
     <value>Statement</value>
   </data>
@@ -7444,6 +7603,9 @@
   </data>
   <data name="Store address" xml:space="preserve">
     <value>Store address</value>
+  </data>
+  <data name="Subtotal" xml:space="preserve">
+    <value>Subtotal</value>
   </data>
   <data name="Suggested" xml:space="preserve">
     <value>Suggested</value>
@@ -7811,6 +7973,9 @@
   <data name="The employer's share: a cost to the business, not taken from the paycheck." xml:space="preserve">
     <value>The employer's share: a cost to the business, not taken from the paycheck.</value>
   </data>
+  <data name="The federal government" xml:space="preserve">
+    <value>The federal government</value>
+  </data>
   <data name="The fee in parts, each billed when the work reaches it. Together they can be at most the fee." xml:space="preserve">
     <value>The fee in parts, each billed when the work reaches it. Together they can be at most the fee.</value>
   </data>
@@ -7819,6 +7984,12 @@
   </data>
   <data name="The file couldn't be read. Choose it again." xml:space="preserve">
     <value>The file couldn't be read. Choose it again.</value>
+  </data>
+  <data name="The file needs:" xml:space="preserve">
+    <value>The file needs:</value>
+  </data>
+  <data name="The file's details" xml:space="preserve">
+    <value>The file's details</value>
   </data>
   <data name="The first month of your financial year: where reports' year and the year-end close start. Changing it doesn't alter any transactions." xml:space="preserve">
     <value>The first month of your financial year: where reports' year and the year-end close start. Changing it doesn't alter any transactions.</value>
@@ -7858,6 +8029,9 @@
   </data>
   <data name="The IRS's own fillable form, filled in. Check it, answer Parts 3 and 4, sign it and file it (by mail, or through a filing service). OpenBook doesn't file it." xml:space="preserve">
     <value>The IRS's own fillable form, filled in. Check it, answer Parts 3 and 4, sign it and file it (by mail, or through a filing service). OpenBook doesn't file it.</value>
+  </data>
+  <data name="The IRS's own fillable form, filled in. Check it, answer Parts 6 and 7, sign it and file it. OpenBook doesn't file it." xml:space="preserve">
+    <value>The IRS's own fillable form, filled in. Check it, answer Parts 6 and 7, sign it and file it. OpenBook doesn't file it.</value>
   </data>
   <data name="The journal entries, with the memos written when they were posted: posted entries never change." xml:space="preserve">
     <value>The journal entries, with the memos written when they were posted: posted entries never change.</value>
@@ -8033,6 +8207,9 @@
   <data name="The user guide and the keyboard shortcuts" xml:space="preserve">
     <value>The user guide and the keyboard shortcuts</value>
   </data>
+  <data name="The user ID is the one you sign in to Business Services Online with, to upload the file. The SSA and Georgia write to the contact about any problem with the file." xml:space="preserve">
+    <value>The user ID is the one you sign in to Business Services Online with, to upload the file. The SSA and Georgia write to the contact about any problem with the file.</value>
+  </data>
   <data name="The usual one for what it's for" xml:space="preserve">
     <value>The usual one for what it's for</value>
   </data>
@@ -8162,6 +8339,9 @@
   <data name="There's no such record." xml:space="preserve">
     <value>There's no such record.</value>
   </data>
+  <data name="There's no such year." xml:space="preserve">
+    <value>There's no such year.</value>
+  </data>
   <data name="There's nothing to keep yet: choose a customer or vendor, or fill in a line." xml:space="preserve">
     <value>There's nothing to keep yet: choose a customer or vendor, or fill in a line.</value>
   </data>
@@ -8221,6 +8401,9 @@
   </data>
   <data name="They start with nothing on hand. If you have some now, give the quantity and what each one cost you: it's recorded as one inventory adjustment against equity (Opening Balance Equity, when you have that account). Leave a quantity blank to add stock later with a bill or Inventory → Adjust quantities." xml:space="preserve">
     <value>They start with nothing on hand. If you have some now, give the quantity and what each one cost you: it's recorded as one inventory adjustment against equity (Opening Balance Equity, when you have that account). Leave a quantity blank to add stock later with a bill or Inventory → Adjust quantities.</value>
+  </data>
+  <data name="They took it back: paper from now on" xml:space="preserve">
+    <value>They took it back: paper from now on</value>
   </data>
   <data name="This browser" xml:space="preserve">
     <value>This browser</value>
@@ -8312,8 +8495,14 @@
   <data name="This rule also reaches: {0}." xml:space="preserve">
     <value>This rule also reaches: {0}.</value>
   </data>
+  <data name="This version of OpenBook doesn't have the IRS's Form 940 for {0} yet. Update OpenBook, or copy these figures onto the form from irs.gov." xml:space="preserve">
+    <value>This version of OpenBook doesn't have the IRS's Form 940 for {0} yet. Update OpenBook, or copy these figures onto the form from irs.gov.</value>
+  </data>
   <data name="This version of OpenBook doesn't have the IRS's Form 941 for {0} yet. Update OpenBook, or copy these figures onto the form from irs.gov." xml:space="preserve">
     <value>This version of OpenBook doesn't have the IRS's Form 941 for {0} yet. Update OpenBook, or copy these figures onto the form from irs.gov.</value>
+  </data>
+  <data name="This version of OpenBook doesn't have the IRS's Form W-2 for {0} yet. Update OpenBook." xml:space="preserve">
+    <value>This version of OpenBook doesn't have the IRS's Form W-2 for {0} yet. Update OpenBook.</value>
   </data>
   <data name="Those orders have nothing left to deliver." xml:space="preserve">
     <value>Those orders have nothing left to deliver.</value>
@@ -8441,14 +8630,23 @@
   <data name="Total due" xml:space="preserve">
     <value>Total due</value>
   </data>
+  <data name="Total FUTA tax after adjustments" xml:space="preserve">
+    <value>Total FUTA tax after adjustments</value>
+  </data>
   <data name="Total open" xml:space="preserve">
     <value>Total open</value>
+  </data>
+  <data name="Total payments to all employees" xml:space="preserve">
+    <value>Total payments to all employees</value>
   </data>
   <data name="Total printed for {0}" xml:space="preserve">
     <value>Total printed for {0}</value>
   </data>
   <data name="Total Social Security and Medicare taxes" xml:space="preserve">
     <value>Total Social Security and Medicare taxes</value>
+  </data>
+  <data name="Total taxable FUTA wages" xml:space="preserve">
+    <value>Total taxable FUTA wages</value>
   </data>
   <data name="Total taxes after adjustments" xml:space="preserve">
     <value>Total taxes after adjustments</value>
@@ -8861,6 +9059,33 @@
   <data name="Voids its bill (once nothing is paid on it) on the same date. What it took back of charges is open again, and its reserves are as before it." xml:space="preserve">
     <value>Voids its bill (once nothing is paid on it) on the same date. What it took back of charges is open again, and its reserves are as before it.</value>
   </data>
+  <data name="W-2 (PDF)" xml:space="preserve">
+    <value>W-2 (PDF)</value>
+  </data>
+  <data name="W-2 file (EFW2)" xml:space="preserve">
+    <value>W-2 file (EFW2)</value>
+  </data>
+  <data name="W-2 file for the Social Security Administration and Georgia" xml:space="preserve">
+    <value>W-2 file for the Social Security Administration and Georgia</value>
+  </data>
+  <data name="W-2s" xml:space="preserve">
+    <value>W-2s</value>
+  </data>
+  <data name="W-2s and W-3" xml:space="preserve">
+    <value>W-2s and W-3</value>
+  </data>
+  <data name="W-2s are given on paper unless the employee agrees to get theirs electronically. The IRS asks for that agreement to be given electronically (by email, say), in a way that shows they can open the PDF, and to tell them they can ask for paper instead. Keep their reply." xml:space="preserve">
+    <value>W-2s are given on paper unless the employee agrees to get theirs electronically. The IRS asks for that agreement to be given electronically (by email, say), in a way that shows they can open the PDF, and to tell them they can ask for paper instead. Keep their reply.</value>
+  </data>
+  <data name="W-2s emailed: {0}. On paper (no consent to email): {1}." xml:space="preserve">
+    <value>W-2s emailed: {0}. On paper (no consent to email): {1}.</value>
+  </data>
+  <data name="W-2s with Georgia wages" xml:space="preserve">
+    <value>W-2s with Georgia wages</value>
+  </data>
+  <data name="W-3 totals ({0} forms)" xml:space="preserve">
+    <value>W-3 totals ({0} forms)</value>
+  </data>
   <data name="W-4" xml:space="preserve">
     <value>W-4</value>
   </data>
@@ -9197,6 +9422,9 @@
   <data name="Worked out from {0} approved paychecks paid from {1} to {2}. OpenBook fills these returns; you check, sign and file them, and pay what's left by the due date." xml:space="preserve">
     <value>Worked out from {0} approved paychecks paid from {1} to {2}. OpenBook fills these returns; you check, sign and file them, and pay what's left by the due date.</value>
   </data>
+  <data name="Worked out from {0} approved paychecks paid in {1}, those from before OpenBook included. OpenBook fills the forms and writes the files; you check them, give employees their W-2s, and file and pay yourself." xml:space="preserve">
+    <value>Worked out from {0} approved paychecks paid in {1}, those from before OpenBook included. OpenBook fills the forms and writes the files; you check them, give employees their W-2s, and file and pay yourself.</value>
+  </data>
   <data name="Works at" xml:space="preserve">
     <value>Works at</value>
   </data>
@@ -9229,6 +9457,12 @@
   </data>
   <data name="Year" xml:space="preserve">
     <value>Year</value>
+  </data>
+  <data name="Year end" xml:space="preserve">
+    <value>Year end</value>
+  </data>
+  <data name="Year end {0}" xml:space="preserve">
+    <value>Year end {0}</value>
   </data>
   <data name="Yearly interest" xml:space="preserve">
     <value>Yearly interest</value>
@@ -9452,6 +9686,9 @@
   <data name="{0} agencies · {1} tax codes" xml:space="preserve">
     <value>{0} agencies · {1} tax codes</value>
   </data>
+  <data name="{0} agreed on {1} to get their W-2 by email, so it's emailed to {2}." xml:space="preserve">
+    <value>{0} agreed on {1} to get their W-2 by email, so it's emailed to {2}.</value>
+  </data>
   <data name="{0} an hour" xml:space="preserve">
     <value>{0} an hour</value>
   </data>
@@ -9577,6 +9814,9 @@
   </data>
   <data name="{0} of {1} done" xml:space="preserve">
     <value>{0} of {1} done</value>
+  </data>
+  <data name="{0} of {1} employees agreed to get their W-2 by email; the rest get theirs on paper." xml:space="preserve">
+    <value>{0} of {1} employees agreed to get their W-2 by email; the rest get theirs on paper.</value>
   </data>
   <data name="{0} of {1} places used." xml:space="preserve">
     <value>{0} of {1} places used.</value>

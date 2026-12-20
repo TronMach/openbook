@@ -31,7 +31,7 @@ This guide is for the people who use OpenBook day to day. It explains what each 
 
 8. [People, backups and safety](08-users-and-backups.md): users and roles, permission sets, invitations, two-factor sign-in, single sign-on, closing the books, backups and restore, the audit log, Desktop or Server.
 35. [Several companies](35-companies.md): keeping more than one company on OpenBook Desktop or Server for Windows, switching between them, starting a new one and archiving one you no longer use.
-37. [Payroll](37-payroll.md): turning payroll on, employees with their W-4 and G-4, paychecks calculated for federal and Georgia taxes with the math shown, approving and voiding, pay runs and pay stubs, paying payroll taxes when they're due, the quarterly 941, G-7 and DOL-4, new hire reports, starting partway through the year, and the tax tables.
+37. [Payroll](37-payroll.md): turning payroll on, employees with their W-4 and G-4, paychecks calculated for federal and Georgia taxes with the math shown, approving and voiding, pay runs and pay stubs, paying payroll taxes when they're due, the quarterly 941, G-7 and DOL-4, the year-end W-2s, W-2 file, 940 and G-1003, new hire reports, starting partway through the year, and the tax tables.
 
 ## More on sales
 

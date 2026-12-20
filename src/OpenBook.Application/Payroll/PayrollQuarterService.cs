@@ -42,8 +42,12 @@ public sealed record QuarterStatus(int Year, int Quarter, int Paychecks, bool En
     public PayrollFiling? Filed(PayrollForm form) => Filings.FirstOrDefault(f => f.Form == form);
 }
 
-/// <summary>A return that's ready to file: its quarter has ended and it isn't marked filed.</summary>
-public sealed record PayrollReturnDue(PayrollForm Form, int Year, int Quarter, DateOnly Due);
+/// <summary>A return that's ready to file: its quarter (or year, for quarter 0) has ended and it isn't marked filed.</summary>
+public sealed record PayrollReturnDue(PayrollForm Form, int Year, int Quarter, DateOnly Due)
+{
+    /// <summary>The page the return is on.</summary>
+    public string Page => Quarter == 0 ? $"/payroll/years/{Year}" : $"/payroll/quarters/{Year}/{Quarter}";
+}
 
 /// <summary>The business's name and address as the 941 wants them.</summary>
 public sealed record PayrollEmployer(string Name, string? TradeName, string Ein, string Street, string City, string State, string Zip, string? Phone)
@@ -78,7 +82,25 @@ public interface IPayrollFormFiller
 
     /// <summary>Form 941 for the quarter, with Schedule B behind it for a semiweekly depositor.</summary>
     byte[] Fill941(Form941 figures, PayrollEmployer employer);
+
+    /// <summary>Whether OpenBook has the IRS's Form 940 for that year (printed "940 for 2026").</summary>
+    bool Has940For(int year);
+
+    /// <summary>Form 940 for the year, with the payment voucher filled when there's a balance due.</summary>
+    byte[] Fill940(Form940 figures, PayrollEmployer employer);
+
+    /// <summary>Whether OpenBook has the IRS's Form W-2 for that year.</summary>
+    bool HasW2For(int year);
+
+    /// <summary>
+    /// The employees' copies of their W-2s (B, C and 2, each with its back): two employees to a sheet, as the IRS prints
+    /// them, or one when <paramref name="copies"/> holds one.
+    /// </summary>
+    byte[] FillW2(int year, IReadOnlyList<W2Copy> copies, PayrollEmployer employer, string? georgiaWithholdingId);
 }
+
+/// <summary>One employee's W-2 as printed: the Social Security number shown (XXX-XX-1234 on the employee's copies), name and address.</summary>
+public sealed record W2Copy(W2Form W2, string SsnShown, string FirstName, string LastName, string Address);
 
 /// <summary>
 /// Payroll's quarters (L10 P4a): what's owed to each agency and when (from the deposit schedules the business sets), the
@@ -267,7 +289,7 @@ public sealed partial class PayrollQuarterService(
         var checks = await ApprovedAsync(ct);
         var filings = await store.ListFilingsAsync(ct);
         var starts = checks.Select(p => PayrollCalendar.QuarterStart(p.PayDate.Year, PayrollCalendar.QuarterOf(p.PayDate)))
-            .Concat(filings.Select(f => PayrollCalendar.QuarterStart(f.Year, f.Quarter))).ToList();
+            .Concat(filings.Where(f => f.Quarter != 0).Select(f => PayrollCalendar.QuarterStart(f.Year, f.Quarter))).ToList();
         if (starts.Count == 0)
             return [];
         var list = new List<QuarterStatus>();
@@ -307,6 +329,19 @@ public sealed partial class PayrollQuarterService(
                 if (q.Filed(PayrollForm.GeorgiaDol4) is null)
                     due.Add(new PayrollReturnDue(PayrollForm.GeorgiaDol4, q.Year, q.Quarter, q.DueGeorgia));
             }
+        }
+
+        // The year's returns (P4b), once the year is over: W-2s and 940, and the G-1003 with Georgia wages.
+        var filings = await store.ListFilingsAsync(ct);
+        foreach (var year in checks.Select(c => c.PayDate.Year).Distinct().Where(y => new DateOnly(y, 12, 31) < today))
+        {
+            bool Filed(PayrollForm form) => filings.Any(f => f.Year == year && f.Quarter == 0 && f.Form == form);
+            if (!Filed(PayrollForm.FormW2))
+                due.Add(new PayrollReturnDue(PayrollForm.FormW2, year, 0, YearForms.W2Due(year, HolidayCalendar.DistrictOfColumbia)));
+            if (!Filed(PayrollForm.Form940))
+                due.Add(new PayrollReturnDue(PayrollForm.Form940, year, 0, YearForms.Form940Due(year)));
+            if (checks.Any(c => c.PayDate.Year == year && (c.GeorgiaIncomeTax != 0m || c.GeorgiaIncomeWages != 0m)) && !Filed(PayrollForm.GeorgiaG1003))
+                due.Add(new PayrollReturnDue(PayrollForm.GeorgiaG1003, year, 0, YearForms.W2Due(year, HolidayCalendar.Georgia)));
         }
 
         return [.. due.OrderBy(d => d.Due).ThenBy(d => d.Form)];
@@ -363,6 +398,8 @@ public sealed partial class PayrollQuarterService(
         CancellationToken ct = default)
     {
         await EnsureOnAsync(ct);
+        if (PayrollFiling.IsAnnual(form))
+            throw new DomainException("payrollfiling.quarter", "A yearly return is marked filed on its year's page.");
         if ((await store.ListFilingsAsync(ct)).Any(f => f.Year == year && f.Quarter == quarter && f.Form == form))
             throw new DomainException("payrollfiling.exists", $"{PayrollFiling.FormLabel(form)} for quarter {quarter} of {year} is already marked filed.");
         var reported = outside ? amountReported ?? 0m : (await QuarterAsync(year, quarter, ct)).Reported(form);
@@ -522,7 +559,8 @@ public sealed partial class PayrollQuarterService(
             p.Gross, p.FederalIncomeWages, p.Amount(PayLineKind.FederalIncomeTax), p.SocialSecurityWages, p.MedicareWages, over[p.Id],
             p.Amount(PayLineKind.SocialSecurity), p.Amount(PayLineKind.Medicare), p.Amount(PayLineKind.AdditionalMedicare),
             p.Amount(PayLineKind.EmployerSocialSecurity), p.Amount(PayLineKind.EmployerMedicare), p.Amount(PayLineKind.GeorgiaIncomeTax),
-            p.GeorgiaSutaWages, p.Amount(PayLineKind.GeorgiaSuta), p.Amount(PayLineKind.GeorgiaSutaAssessment))))];
+            p.GeorgiaSutaWages, p.Amount(PayLineKind.GeorgiaSuta), p.Amount(PayLineKind.GeorgiaSutaAssessment),
+            p.FutaWages, p.Amount(PayLineKind.Futa), p.GeorgiaIncomeWages)))];
     }
 
     private async Task<bool> IsOnAsync(CancellationToken ct) => (await companies.GetCompanyAsync(ct))?.UsesPayroll == true;
