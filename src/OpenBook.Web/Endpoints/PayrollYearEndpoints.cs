@@ -63,7 +63,8 @@ public static class PayrollYearEndpoints
             }
         }).RequireAuthorization();
 
-        app.MapPost("/payroll/years/{year:int}/email-w2s", async (int year, PayrollYearService years, CancellationToken ct) =>
+        // A post that takes nothing from its form still binds it, so the antiforgery token is checked.
+        app.MapPost("/payroll/years/{year:int}/email-w2s", async (int year, IFormCollection _, PayrollYearService years, CancellationToken ct) =>
         {
             var back = $"/payroll/years/{year}";
             try
