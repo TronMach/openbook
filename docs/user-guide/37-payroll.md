@@ -1,6 +1,6 @@
 # Payroll
 
-Payroll keeps your employees in OpenBook and works out each paycheck: federal income tax, Social Security, Medicare, federal unemployment (FUTA), and Georgia income tax and unemployment. Each paycheck you approve is posted to your books. OpenBook calculates and records; **you** pay your employees, deposit the taxes and file the returns.
+Payroll keeps your employees in OpenBook and works out each paycheck: federal income tax, Social Security, Medicare, federal unemployment (FUTA), Georgia income tax and unemployment, and the unemployment tax of the nine states with no income tax on wages (with Washington's paid leave and WA Cares premiums). Each paycheck you approve is posted to your books. OpenBook calculates and records; **you** pay your employees, deposit the taxes and file the returns.
 
 > **Payroll is a preview.** Check every calculated paycheck against your current payroll service, or against a pay register you trust, before you pay anyone from it. OpenBook fills the quarterly returns (941 with Schedule B, Georgia G-7 and DOL-4) and the year-end forms (W-2s, the W-2 file, 940 and Georgia G-1003), and makes the direct deposit file you upload to your bank.
 
@@ -14,7 +14,7 @@ Payroll keeps your employees in OpenBook and works out each paycheck: federal in
 - For direct deposit it makes the payday's bank file (NACHA) for you to upload to your bank. It doesn't send the file or move the money itself.
 - It doesn't pay anyone, move money, deposit taxes or file anything. You pay your employees, deposit the taxes (EFTPS for the IRS, the Georgia Tax Center and the Department of Labor's Employer Portal for Georgia) and file the 941, 940, G-7, DOL-4, W-2s and G-1003 yourself.
 - It takes out deductions (401(k) and 403(b), Roth, cafeteria plan health premiums, HSA, garnishments and others), adds your own contributions, and handles cash and card tips, each taxed the way the IRS and Georgia treat it.
-- It calculates Georgia only. For an employee who works in another state, type that state's amounts on each paycheck.
+- It calculates Georgia, and the nine states with no income tax on wages: Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming (see [States with no income tax](#states-with-no-income-tax)). For an employee who works in another state, type that state's amounts on each paycheck.
 - Not handled yet: dependent care and other cafeteria plan benefits besides health premiums and HSA, the legal limits on garnishments, nonresident aliens, employees who live in one state and work in another, and corrections to a quarter you've already filed.
 
 ## Turning it on
@@ -36,7 +36,9 @@ To turn it off again, use **Payroll → Payroll settings → Turn off payroll**.
 - **Usual hours a pay period** (hourly only) are filled in on each new paycheck, and on a pay run for someone not linked to Time.
 - **Hours from Time**: link the employee to their person in **Time**, and a pay run takes their hours from their approved time sheets (see **Pay runs**).
 - **Email**: where their pay stubs go when you email them.
-- **Works in (state)**: two letters. Georgia (GA) is calculated.
+- **Works in (state)**: two letters. Georgia (GA) and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated.
+- **Job title**: Washington's and Alaska's quarterly wage reports ask for it.
+- **WA Cares exemption approved** (Washington only): tick it when the employee gives you the Employment Security Department's letter approving their WA Cares exemption, and keep the letter. No WA Cares premium is withheld from them.
 - **Exempt from overtime**: most salaried managers and professionals are. Anyone who isn't gets half again their regular rate for hours over 40 in a workweek. For salaried staff who aren't exempt, OpenBook takes the salary to pay for 40 hours a week.
 
 ### Form W-4
@@ -55,6 +57,31 @@ With no W-4 on file (untick **A W-4 is on file**), federal tax is withheld as si
 Type the employee's Georgia Form G-4: the **filing status** (keeping married filing jointly with one income apart from both spouses working), **dependent allowances** (line 4), **additional allowances** (line 5), any extra withholding, and whether they claim exemption. Send the Department of Revenue a copy of a G-4 that claims more than 14 allowances or exemption.
 
 With no G-4 on file, Georgia tax is withheld as single with no allowances.
+
+## States with no income tax
+
+In Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming there's no state income tax to withhold, and the employee needs no state form like Georgia's G-4. Each state still has its own unemployment tax, which OpenBook works out on each paycheck:
+
+- **The wage base**: each state taxes each employee's wages only up to a yearly amount (2026: Alaska $54,200, Florida $7,000, Nevada $43,700, South Dakota $15,000, Tennessee $7,000, Texas $9,000, Washington $78,200, Wyoming $33,800). Wages count as for Social Security: tips in, cafeteria plan premiums and HSA out. Only paychecks worked out for the same state count toward its base.
+- **Your rate**: each state sends you a rate notice. Type the rate in **Payroll settings → States with no income tax**, with the year it's for. Until you do, the state's new employer rate is used where it has one for everyone (Alaska 1.0%, Florida 2.7%, Nevada 2.95%, South Dakota 1.2%, Tennessee 2.7%, Texas 2.7%), and each paycheck says so. Washington and Wyoming give a new employer its industry's rate, so their unemployment isn't worked out until you type yours.
+- **Assessments**: Nevada adds its Career Enhancement Program (0.05%, none at the 5.4% rate) and South Dakota its investment fee (0.55% for a new employer), each worked out on the same wages and shown on its own line. Type your own in the assessment box, or 0 when you don't owe one. For Texas and Washington, put the whole rate from your notice (with its training assessment or funds) in the rate.
+- **Alaska's employee share**: Alaska employees pay 0.5% of the same wages, withheld from their pay.
+- **New Hampshire**: this version doesn't have New Hampshire's wage base yet, so its unemployment isn't worked out. Type it on each paycheck.
+
+### Washington's paid leave and WA Cares
+
+Washington employees also pay two premiums, on wages without tips:
+
+- **Paid Family and Medical Leave**: 1.13% of wages in 2026 (1.2% in 2027), up to the Social Security wage base. The employee pays 71.43% of it in 2026 (70.7% in 2027). With 50 or more employees in Washington, you pay the rest: tick **50 or more employees in Washington** in **Payroll settings**. With fewer, only the employee's share is withheld.
+- **WA Cares Fund**: 0.58% of every wage, no cap, withheld from the employee unless they have an approved exemption.
+
+Both go on one quarterly report to the Employment Security Department, paid separately.
+
+### Accounts and reports
+
+Each state's taxes are owed in their own account, made the first time a paycheck needs it: **Texas Unemployment Payable** (with Alaska's employee share in Alaska's), and in Washington **Washington Paid Leave Payable** and **WA Cares Payable**. On **Pay liabilities** each state's unemployment, and Washington's two premiums, are due with the quarter's report: the last day of the month after the quarter, moved past a weekend where the state's rules say so. Record the payment there as for any other.
+
+The quarter's page shows each state's report: each employee's gross wages, the part over the wage base, the taxable rest, their hours (Washington asks for them; salaried hours aren't kept), the covered workers in the pay period that includes the 12th of each month, and the tax at your rate on the quarter's taxable wages with any assessment and employee share. Washington's paid leave and WA Cares report shows each employee's wages without tips, hours and premiums. File them on the state's own site (OpenBook doesn't write their upload files yet) and mark them filed as for any return. The year's Form 940 shows the state on line 1a, or line 1b when you paid unemployment in more than one state.
 
 ## Paychecks
 
@@ -249,6 +276,7 @@ These paychecks count toward the year's totals and limits but post nothing, beca
 - **IRS: FUTA**: a quarter's FUTA is due by the end of the next month once the year's unpaid FUTA is over $500; otherwise it's carried on, and whatever's left is due by January 31 (with Form 940 if it's $500 or less).
 - **Georgia withholding**: monthly, semiweekly or quarterly, as the Department of Revenue told you (**Georgia withholding paid** in **Payroll settings**).
 - **Georgia unemployment**: each quarter's, with its DOL-4, by the end of the next month.
+- **A state with no income tax**: its unemployment (and in Washington, paid leave and WA Cares), with its quarterly report (see [States with no income tax](#states-with-no-income-tax)).
 
 Due dates that fall on a weekend or a legal holiday move to the next business day. For the IRS that's the District of Columbia's holidays, as Publication 15 says; for Georgia, OpenBook moves dates only past holidays Georgia surely keeps, so a Georgia date may be a day earlier than Georgia allows, never later.
 
@@ -330,7 +358,7 @@ Once the year is over and you've filed, mark the W-2s, Form 940 and G-1003 filed
 
 ## New hires
 
-Georgia asks employers to report each new or rehired employee to the Georgia New Hire Reporting Program within 10 days of the hire date. A Georgia employee hired in the last weeks shows on the home page's to-do list and on **Payroll** until you mark them reported: on the employee's page, **Georgia new hire report** says what to send, and **Mark as reported** records the day.
+Georgia asks employers to report each new or rehired employee to the Georgia New Hire Reporting Program within 10 days of the hire date; the states with no income tax within 20 days, each to its own registry. An employee hired in the last weeks shows on the home page's to-do list and on **Payroll** until you mark them reported: on the employee's page, **New hire report** (named for their state) says where to report and what to send, and **Mark as reported** records the day.
 
 ## The year so far
 
@@ -338,10 +366,11 @@ Georgia asks employers to report each new or rehired employee to the Georgia New
 
 ## Tax tables
 
-Each OpenBook version comes with the tax tables it knows: federal from IRS Publication 15-T for each year (2026 and 2027 in this version), and Georgia from the Department of Revenue's Employer's Tax Guide (2026). **Payroll settings** lists them with their sources.
+Each OpenBook version comes with the tax tables it knows: federal from IRS Publication 15-T for each year (2026 and 2027 in this version), Georgia from the Department of Revenue's Employer's Tax Guide (2026), and the states with no income tax from each state agency (2026, and 2027 where the state had published it). **Payroll settings** lists them with their sources.
 
 - A paycheck dated in a year without federal tables can't be calculated: update OpenBook first. A paycheck from before OpenBook in such a year is kept with the amounts you type.
 - When a year's Georgia tables aren't in your version yet, the previous year's are used and each paycheck says so. Check the Department of Revenue's guide, and type over the Georgia amount if it changed.
 - A change Georgia makes back to the start of the year applies to paychecks from the day you update. Past paychecks are never worked out again.
+- When a state's unemployment wage base for a new year isn't in your version yet, the last year's is used and each paycheck says so.
 
 New tables come in a December release each year, before the first paychecks of January.

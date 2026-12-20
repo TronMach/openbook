@@ -189,6 +189,7 @@ public sealed class PayRunService(
         if ((await store.ListBankAccountsAsync(null, ct)).Count > 0)
             settings = await payroll.EnsureClearingAccountAsync(ct);
         settings = await payroll.EnsureBenefitAccountsAsync((await store.ListRunPaychecksAsync(id, ct)).Where(p => p.Status == PaycheckStatus.Draft), ct);
+        var states = await payroll.EnsureStateAccountsAsync((await store.ListRunPaychecksAsync(id, ct)).Where(p => p.Status == PaycheckStatus.Draft), ct);
         await PayrollQuarterService.EnsureQuarterOpenAsync(store, probe.PayDate, ct);
         await using var turn = await unitOfWork.BeginTurnAsync(ct);
         var run = await store.GetRunAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
@@ -222,7 +223,7 @@ public sealed class PayRunService(
             var plan = DirectDepositService.Plan(paycheck, employee, bankAccounts);
             var memo = $"Paycheck {number} for {employee.Name}, {paycheck.PeriodStart:MMM d} to {paycheck.PeriodEnd:MMM d, yyyy}";
             var entry = await engine.StageAsync(new PostJournalEntryCommand(paycheck.PayDate,
-                PayrollService.Postings(paycheck, settings, PayrollService.NetPayAccount(plan, settings, bank.Id), employee.ClassId),
+                PayrollService.Postings(paycheck, settings, PayrollService.NetPayAccount(plan, settings, bank.Id), employee.ClassId, states),
                 JournalEntry.Fit(memo), Paycheck.Source, paycheck.Id), ct);
             paycheck.Approve(number, entry.Id, bank.Id, null, now, user.Actor, plan.Deposits);
             foreach (var sheetId in paycheck.TimeSheets)

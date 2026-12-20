@@ -4533,6 +4533,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("BirthDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("CaresExempt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<Guid?>("ClassId")
                         .HasColumnType("TEXT");
 
@@ -4596,6 +4599,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<DateOnly>("HireDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("JobTitle")
+                        .HasMaxLength(60)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("LastName")
@@ -4951,6 +4958,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.Property<long>("PaidLeaveWages")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("PaidLeaveWagesMinor");
+
                     b.Property<DateOnly>("PayDate")
                         .HasColumnType("TEXT");
 
@@ -4977,6 +4988,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<long>("SocialSecurityWages")
                         .HasColumnType("INTEGER")
                         .HasColumnName("SocialSecurityWagesMinor");
+
+                    b.Property<long>("StateUnemploymentWages")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("StateUnemploymentWagesMinor");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -5012,6 +5027,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Warnings")
                         .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WorkState")
+                        .HasMaxLength(2)
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -5283,6 +5302,57 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasIndex("WagesAccountId");
 
                     b.ToTable("PayrollSettings", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.StatePayrollSetup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AccountNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("AssessmentPercent")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("AssessmentPercentTenThousandths");
+
+                    b.Property<Guid?>("CaresAccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("LargeEmployer")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("PaidLeaveAccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("RatePercent")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("RatePercentTenThousandths");
+
+                    b.Property<int?>("RateYear")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("UnemploymentAccountId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaresAccountId");
+
+                    b.HasIndex("PaidLeaveAccountId");
+
+                    b.HasIndex("State")
+                        .IsUnique();
+
+                    b.HasIndex("UnemploymentAccountId");
+
+                    b.ToTable("StatePayrollSetups", (string)null);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Pricing.PriceLevel", b =>
@@ -12714,6 +12784,24 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasOne("OpenBook.Domain.Accounts.Account", null)
                         .WithMany()
                         .HasForeignKey("WagesAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.StatePayrollSetup", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("CaresAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("PaidLeaveAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("UnemploymentAccountId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
