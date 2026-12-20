@@ -1,5 +1,6 @@
 @page "/payroll/employees/new"
 @page "/payroll/employees/{Id:guid}"
+@inject DirectDepositService Deposits
 @inject PayrollService Payroll
 @inject OpenBook.Application.Projects.WorkerService Workers
 
@@ -271,6 +272,24 @@
 
         @if (_employee is not null)
         {
+            <section class="card" id="direct-deposit" aria-labelledby="direct-deposit-title">
+                <h2 id="direct-deposit-title">@L["Direct deposit"]</h2>
+                @if (_accounts.Count == 0)
+                {
+                    <p>@L["Paid by check. Add their bank account to pay them by direct deposit."]</p>
+                }
+                else
+                {
+                    <ul>
+                        @foreach (var a in _accounts)
+                        {
+                            <li>@a.Describe()@(a.StoppedOn is not null ? L[" (stopped: returned by the bank)"] : a.AwaitsPrenote ? L[" (waits for its prenote)"] : "")</li>
+                        }
+                    </ul>
+                }
+                <ActionLink Class="button secondary" Href="@($"/payroll/employees/{_employee.Id}/direct-deposit")">@(_accounts.Count == 0 ? L["Set up direct deposit"] : L["Change direct deposit"])</ActionLink>
+            </section>
+
             <section class="card" id="w2-consent" aria-labelledby="w2-consent-title">
                 <h2 id="w2-consent-title">@L["Electronic W-2"]</h2>
                 @if (_employee.ElectronicW2ConsentOn is { } agreed)
@@ -329,6 +348,7 @@
     private bool _on;
     private Employee? _employee;
     private IReadOnlyList<Paycheck> _paychecks = [];
+    private IReadOnlyList<EmployeeBankAccount> _accounts = [];
     private IReadOnlyList<OpenBook.Domain.Projects.Worker> _workers = [];
 
     [Parameter]
@@ -347,7 +367,10 @@
         {
             _employee = await Payroll.GetEmployeeAsync(id);
             if (_employee is not null)
+            {
                 _paychecks = [.. (await Payroll.ListPaychecksAsync(id)).Select(v => v.Paycheck)];
+                _accounts = await Deposits.AccountsAsync(id);
+            }
         }
 
         _workers = [.. (await Workers.ListAsync(includeInactive: true)).Where(w => w.IsActive || w.Id == _employee?.WorkerId)];

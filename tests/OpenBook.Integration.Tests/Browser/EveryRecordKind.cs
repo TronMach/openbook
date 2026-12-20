@@ -278,6 +278,9 @@ internal static class EveryRecordKind
             OpenBook.Domain.Payroll.PayrollAgency.Irs941, new DateOnly(2027, 1, 15), new DateOnly(2027, 1, 15), new DateOnly(2027, 2, 10), 100m, checking, Reference: "EFT-1")));
         await Do<OpenBook.Application.Payroll.PayrollQuarterService>(s => s.MarkFiledAsync(2026, 4, OpenBook.Domain.Payroll.PayrollForm.Form941,
             new DateOnly(2027, 1, 20), true, null, 0m));
+        // Direct deposit (L10 P5): an account waiting for its prenote, for the employee's direct deposit page and the bank files page.
+        await Do<OpenBook.Application.Payroll.DirectDepositService>(s => s.SaveAccountAsync(employee.Id, null, new OpenBook.Domain.Payroll.EmployeeBankAccountCommand(
+            "011000015", "123456789", OpenBook.Domain.Purchases.BankAccountKind.Checking, OpenBook.Domain.Payroll.DepositSplit.Rest, null, true)));
         await Do<CustomFieldService>(s => s.CreateAsync(CustomFieldTarget.Customer, new CustomFieldDetails("Pack size", CustomFieldType.Text)));
         await Do<PermissionSetService>(s => s.CreateAsync("Sales clerk", null, new Dictionary<string, UserRole> { ["sales"] = UserRole.Standard }));
         await Do<WebhookService>(s => s.CreateAsync("https://example.com/hook", null, null));

@@ -18,7 +18,7 @@ public static class RecordAreas
         "fixed_asset" or "loan" => "assets",
         "grant" or "donation" or "pledge" => "nonprofit",
         "project" or "expense_claim" => "projects",
-        "employee" or "paycheck" or "payroll_settings" or "pay_run" or "payroll_payment" or "payroll_filing" => "payroll",
+        "employee" or "paycheck" or "payroll_settings" or "pay_run" or "payroll_payment" or "payroll_filing" or "payroll_deposit_file" => "payroll",
         "settlement" or "truck_receipt" or "owner_operator" or "truck" or "owner_charge" or "owner_settlement" or "load" => "settlements",
         _ => "data",
     };

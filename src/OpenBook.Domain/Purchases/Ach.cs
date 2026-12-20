@@ -107,8 +107,16 @@ public sealed class AchSettings
     }
 }
 
+/// <summary>What an ACH file pays: bills (the purchases page), payroll's net pay, or payroll's zero-dollar prenotes.</summary>
+public enum AchPurpose
+{
+    Bills,
+    Payroll,
+    Prenote,
+}
+
 /// <summary>
-/// An ACH file made for bill payments from one bank account. The file is kept so it can be downloaded again, encrypted,
+/// An ACH file made for bill payments from one bank account, or (<see cref="Purpose"/>) for payroll. The file is kept so it can be downloaded again, encrypted,
 /// since it holds vendors' full bank account numbers.
 /// </summary>
 public sealed class AchBatch
@@ -130,9 +138,17 @@ public sealed class AchBatch
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    public static AchBatch Create(Guid accountId, DateOnly effectiveDate, char modifier, int entries, decimal total, string protectedContent, DateTimeOffset now) => new()
+    public AchPurpose Purpose { get; private set; }
+
+    /// <summary>A payroll file's entry moving its net pay out of Net Pay Clearing to the bank; voided if the file is withdrawn.</summary>
+    public Guid? JournalEntryId { get; private set; }
+
+    public static AchBatch Create(Guid accountId, DateOnly effectiveDate, char modifier, int entries, decimal total, string protectedContent, DateTimeOffset now,
+        AchPurpose purpose = AchPurpose.Bills, Guid? id = null, Guid? journalEntryId = null) => new()
     {
-        Id = Guid.CreateVersion7(),
+        Id = id ?? Guid.CreateVersion7(),
+        Purpose = purpose,
+        JournalEntryId = journalEntryId,
         AccountId = accountId,
         EffectiveDate = effectiveDate,
         FileIdModifier = modifier,
@@ -164,7 +180,9 @@ public sealed class AchBatch
 /// <summary>One credit to a vendor in an ACH file.</summary>
 /// <param name="IndividualId">Our reference for the payee (up to 15 characters).</param>
 /// <param name="Personal">To a person's own account: goes in the PPD batch.</param>
-public sealed record AchEntry(string Routing, string AccountNumber, BankAccountKind Kind, decimal Amount, string IndividualId, string Name, bool Personal = false);
+/// <param name="Prenote">A zero-dollar prenote (codes 23 and 33) checking the account before money goes to it.</param>
+public sealed record AchEntry(string Routing, string AccountNumber, BankAccountKind Kind, decimal Amount, string IndividualId, string Name, bool Personal = false,
+    bool Prenote = false);
 
 /// <summary>
 /// NACHA files of credits (service class 220), 94-character records in blocks of ten: a CCD batch for businesses' accounts
@@ -229,7 +247,9 @@ public static class Ach
             .Where(c => char.IsAsciiLetterOrDigit(c) || c is ' ' or '-' or '.' or ',' or '&' or '/' or '\'').ToArray()).Trim();
 
     /// <summary>The file, CRLF between records, padded with lines of 9s to a multiple of ten records.</summary>
-    public static string Build(AchSettings settings, IReadOnlyList<AchEntry> entries, DateOnly effectiveDate, DateTime createdAt, char fileIdModifier)
+    /// <param name="entryDescription">The batch's description in place of the settings' ("PAYROLL" for pay), up to 10 characters.</param>
+    public static string Build(AchSettings settings, IReadOnlyList<AchEntry> entries, DateOnly effectiveDate, DateTime createdAt, char fileIdModifier,
+        string? entryDescription = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(entries);
@@ -237,6 +257,7 @@ public static class Ach
             throw new DomainException("ach.no_entries", "Choose at least one payment.");
         var inv = CultureInfo.InvariantCulture;
         var odfi = settings.DestinationRouting[..8];
+        var description = entryDescription is null ? settings.EntryDescription : Field(entryDescription, 10, "Entry description");
         var records = new List<string>
         {
             "1" + "01" + (" " + settings.DestinationRouting) + settings.OriginId.PadLeft(10) + createdAt.ToString("yyMMdd", inv) + createdAt.ToString("HHmm", inv)
@@ -252,7 +273,7 @@ public static class Ach
             batches++;
             var number = batches.ToString("D7", inv);
             records.Add("5" + "220" + settings.CompanyName.PadRight(16) + new string(' ', 20) + settings.CompanyId.PadRight(10) + (batch.Key ? "PPD" : "CCD")
-                + settings.EntryDescription.PadRight(10) + new string(' ', 6) + effectiveDate.ToString("yyMMdd", inv) + new string(' ', 3) + "1" + odfi + number);
+                + description.PadRight(10) + new string(' ', 6) + effectiveDate.ToString("yyMMdd", inv) + new string(' ', 3) + "1" + odfi + number);
             var (hash, cents, count) = Entries(records, [.. batch], odfi, ref trace);
             var batchHash = (hash % 10_000_000_000).ToString("D10", inv);
             records.Add("8" + "220" + count.ToString("D6", inv) + batchHash + new string('0', 12) + cents.ToString("D12", inv)
@@ -285,15 +306,16 @@ public static class Ach
             if (Clean(entry.Name).Length == 0)
                 throw new DomainException("ach.name_unreadable", $"\"{entry.Name}\" has no letters an ACH file can carry. Give the vendor a company name in English letters.");
             Money.EnsureCents(entry.Amount);
-            if (entry.Amount <= 0m)
-                throw new DomainException("ach.amount_invalid", "ACH payments must be above zero.");
+            if (entry.Prenote ? entry.Amount != 0m : entry.Amount <= 0m)
+                throw new DomainException("ach.amount_invalid", entry.Prenote ? "A prenote is for zero dollars." : "ACH payments must be above zero.");
             var routing = Routing(entry.Routing);
             var cents = (long)(entry.Amount * 100m);
             if (cents > 9_999_999_999)
                 throw new DomainException("ach.amount_too_large", "An ACH payment can be at most 99,999,999.99.");
             hash += long.Parse(routing[..8], inv);
             totalCents += cents;
-            records.Add("6" + (entry.Kind == BankAccountKind.Savings ? "32" : "22") + routing + AccountNumber(entry.AccountNumber).PadRight(17)
+            var code = (entry.Kind == BankAccountKind.Savings ? 32 : 22) + (entry.Prenote ? 1 : 0);
+            records.Add("6" + code.ToString("D2", inv) + routing + AccountNumber(entry.AccountNumber).PadRight(17)
                 + cents.ToString("D10", inv) + Cut(Clean(entry.IndividualId), 15).PadRight(15) + Cut(Clean(entry.Name), 22).PadRight(22) + "  " + "0"
                 + odfi + index.ToString("D7", inv));
         }

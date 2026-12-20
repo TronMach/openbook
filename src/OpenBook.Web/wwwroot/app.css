@@ -220,6 +220,7 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
 .check-list { list-style: none; padding: 0; margin: 0.75rem 0; columns: 2 18rem; column-gap: 2rem; }
 .check-list .check { margin-bottom: 0.6rem; break-inside: avoid; }
 details.presets { margin-top: 1rem; }
+details.withdraw { margin-top: 0.75rem; }
 details.presets summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .field-line { display: block; font-size: 0.8rem; color: var(--muted); }
 .row.wrap { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }

@@ -284,6 +284,9 @@ public sealed class BooksCheckService(
         // A payroll tax payment's entry is voided with it; one made outside OpenBook has none.
         foreach (var p in await payroll.ListPaymentsAsync(ct))
             Add($"Payroll tax payment of {p.Date:MMM d, yyyy}", Payroll.PayrollQuarterService.PaymentEntity, p.Id, Domain.Payroll.PayrollPayment.Source, p.JournalEntryId, p.Counts);
+        // A direct deposit file's entry (Net Pay Clearing to the bank) is voided when the file is withdrawn; prenote files have none.
+        foreach (var f in await payroll.ListBankFilesAsync(ct))
+            Add($"Direct deposit file for {f.EffectiveDate:MMM d, yyyy}", Payroll.DirectDepositService.FileEntity, f.Id, Payroll.DirectDepositService.Source, f.JournalEntryId, f.WithdrawnAt is null);
 
         foreach (var b in await channelOrders.ListBatchesAsync(null, ct))
         {
