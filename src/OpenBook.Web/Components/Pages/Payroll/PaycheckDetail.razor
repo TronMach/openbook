@@ -165,7 +165,12 @@
             }
             else
             {
-                <p class="hint">@L["Tables used: {0}.", p.TablesUsed ?? ""] @L["Wages taxed: federal income {0}, Social Security {1}, Medicare {2}, FUTA {3}, Georgia income {4}, Georgia unemployment {5}.", p.FederalIncomeWages.ToString("N2"), p.SocialSecurityWages.ToString("N2"), p.MedicareWages.ToString("N2"), p.FutaWages.ToString("N2"), p.GeorgiaIncomeWages.ToString("N2"), p.GeorgiaSutaWages.ToString("N2")]</p>
+                <p class="hint">@L["Tables used: {0}.", p.TablesUsed ?? ""] @L["Wages taxed: federal income {0}, Social Security {1}, Medicare {2}, FUTA {3}, Georgia income {4}, Georgia unemployment {5}.", p.FederalIncomeWages.ToString("N2"), p.SocialSecurityWages.ToString("N2"), p.MedicareWages.ToString("N2"), p.FutaWages.ToString("N2"), p.GeorgiaIncomeWages.ToString("N2"), p.GeorgiaSutaWages.ToString("N2")]
+                    @if (p.StateUnemploymentWages != 0m || p.PaidLeaveWages != 0m)
+                    {
+                        @(" ")@L["{0} unemployment {1}, Washington paid leave {2}.", PayrollStates.Name(p.WorkState ?? ""), p.StateUnemploymentWages.ToString("N2"), p.PaidLeaveWages.ToString("N2")]
+                    }
+                </p>
                 @foreach (var group in _steps.GroupBy(s => s.Tax))
                 {
                     <h3>@group.Key</h3>

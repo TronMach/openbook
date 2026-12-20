@@ -99,6 +99,64 @@
             </PostForm>
         </section>
 
+        @if (_states.Count > 0)
+        {
+            <section id="states" aria-labelledby="states-title">
+                <h2 id="states-title">@L["States with no income tax"]</h2>
+                <p>@L["There's no state income tax to withhold in these states, but each has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone."]</p>
+                @foreach (var state in _states)
+                {
+                    var setup = _setups.FirstOrDefault(x => x.State == state.Code);
+                    var table = PayrollTables.StateFor(state.Code, CompanyTime.Today).Table;
+                    var newRate = PayrollTables.NewEmployerPercent(state.Code, CompanyTime.Today.Year);
+                    <h3 id="state-@state.Code">@state.Name</h3>
+                    <p class="hint">
+                        @if (table is null)
+                        {
+                            @L["This version of OpenBook doesn't have {0}'s unemployment wage base yet, so its unemployment isn't worked out: type it on each paycheck.", state.Name]
+                        }
+                        else
+                        {
+                            @L["Wage base {0} for {1}. New employer rate: {2}.", table.WageBase.ToString("N0"), table.Year, newRate is { } r ? $"{r}%" : L["by industry, from your notice"].Value]
+                            @if (table.EmployeePercent > 0m)
+                            {
+                                @(" ")@L["Employees pay {0}% of the same wages, withheld from their pay.", table.EmployeePercent]
+                            }
+                        }
+                    </p>
+                    <PostForm Action="/payroll/settings/state" class="row">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="state" value="@state.Code" />
+                        <div class="field">
+                            <label for="rate-@state.Code">@L["Your rate (%)"]</label>
+                            <input id="rate-@state.Code" name="ratePercent" inputmode="decimal" placeholder="@(newRate?.ToString(System.Globalization.CultureInfo.InvariantCulture))" value="@setup?.RatePercent?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" />
+                        </div>
+                        <div class="field">
+                            <label for="rate-year-@state.Code">@L["For the year"]</label>
+                            <input id="rate-year-@state.Code" name="rateYear" type="number" min="2000" max="2100" value="@(setup?.RateYear ?? CompanyTime.Today.Year)" />
+                        </div>
+                        <div class="field">
+                            <label for="assessment-@state.Code">@(table?.AssessmentName is { } assessmentName ? L["{0} (%)", assessmentName] : L["Assessment beside the rate (%)"])</label>
+                            <input id="assessment-@state.Code" name="assessmentPercent" inputmode="decimal" placeholder="@((table?.AssessmentPercent ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture))" value="@setup?.AssessmentPercent?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" />
+                        </div>
+                        <div class="field">
+                            <label for="account-@state.Code">@L["Account number"]</label>
+                            <input id="account-@state.Code" name="accountNumber" maxlength="30" value="@setup?.AccountNumber" />
+                        </div>
+                        @if (state.Code == PayrollStates.Washington)
+                        {
+                            <div class="field checkbox">
+                                <label><input type="checkbox" name="largeEmployer" value="true" checked="@(setup?.LargeEmployer == true)" /> @L["50 or more employees in Washington"]</label>
+                                <span class="hint">@L["ESD counts your average over the four quarters before each September. With 50 or more, you pay the employer's share of the paid leave premium; with fewer, only the employee's share is withheld."]</span>
+                            </div>
+                        }
+                        <div class="actions"><button type="submit">@L["Save"]</button></div>
+                    </PostForm>
+                }
+                <p class="hint">@L["Leave the rate blank to use the new employer rate, and the assessment blank to use the state's usual one: Nevada's Career Enhancement Program (0.05%, none at the 5.4% rate) or South Dakota's investment fee (0.55% for a new employer; type yours, with the 0.08% administrative fee, once experience-rated). Put Washington's and Texas's whole rate, with their funds and assessments, in the rate."]</p>
+            </section>
+        }
+
         <section id="health-coverage" aria-labelledby="health-coverage-title">
             <h2 id="health-coverage-title">@L["Health coverage on W-2s"]</h2>
             <p>@L["Box 12 DD shows what health coverage cost: the employee's cafeteria plan premiums and your share. It's optional for an employer that filed fewer than 250 W-2s the year before, and isn't taxed either way."]</p>
@@ -121,7 +179,8 @@
             {
                 <ul>
                     @foreach (var id in new[] { _settings.WagesAccountId, _settings.EmployerTaxesAccountId, _settings.FederalWithholdingAccountId, _settings.FicaAccountId, _settings.FutaAccountId, _settings.GeorgiaWithholdingAccountId, _settings.GeorgiaSutaAccountId }
-                        .Concat(Enum.GetValues<BenefitAccount>().Select(_settings.AccountFor)))
+                        .Concat(Enum.GetValues<BenefitAccount>().Select(_settings.AccountFor))
+                        .Concat(_setups.SelectMany(x => new[] { x.UnemploymentAccountId, x.PaidLeaveAccountId, x.CaresAccountId })))
                     {
                         if (id is { } accountId && _chart?.Find(accountId) is { } account)
                         {
@@ -143,6 +202,17 @@
                 {
                     <li>@L["Georgia {0}: {1}, checked {2}.", t.Year, t.Source, t.CheckedOn.ToString("d")]</li>
                 }
+                @foreach (var t in PayrollTables.States.Where(t => _states.Any(s => s.Code == t.State)))
+                {
+                    <li>@L["{0} unemployment {1}: {2}, checked {3}.", PayrollStates.Name(t.State), t.Year, t.Source, t.CheckedOn.ToString("d")]</li>
+                }
+                @if (_states.Any(s => s.Code == PayrollStates.Washington))
+                {
+                    @foreach (var t in PayrollTables.Washington)
+                    {
+                        <li>@L["Washington paid leave and WA Cares {0}: {1}, checked {2}.", t.Year, t.Source, t.CheckedOn.ToString("d")]</li>
+                    }
+                }
             </ul>
             <p class="hint">@L["Paychecks dated in a year without federal tables can't be calculated: update OpenBook, or type the amounts. When Georgia's tables for a new year aren't in this version yet, the last year's are used with a warning on each paycheck."]</p>
         </section>
@@ -162,6 +232,8 @@
     private bool _on;
     private PayrollSettings _settings = PayrollSettings.Create();
     private ChartOfAccounts? _chart;
+    private IReadOnlyList<StatePayrollSetup> _setups = [];
+    private List<PayrollState> _states = [];
 
     [SupplyParameterFromQuery]
     public string? Error { get; set; }
@@ -174,5 +246,8 @@
         _on = await Payroll.IsOnAsync();
         _settings = await Payroll.GetSettingsAsync();
         _chart = await Accounts.GetChartAsync();
+        _setups = await Payroll.ListStateSetupsAsync();
+        var used = (await Payroll.ListEmployeesAsync()).Where(e => e.IsActive).Select(e => e.WorkState).Concat(_setups.Select(x => x.State)).ToHashSet();
+        _states = [.. PayrollStates.NoIncomeTax.Where(s => used.Contains(s.Code))];
     }
 }

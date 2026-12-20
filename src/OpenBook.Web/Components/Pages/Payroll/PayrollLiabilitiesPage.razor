@@ -105,7 +105,7 @@
                     <div class="field">
                         <label for="pay-agency">@L["Paid to"]</label>
                         <select id="pay-agency" name="agency">
-                            @foreach (var a in Enum.GetValues<PayrollAgency>())
+                            @foreach (var a in _agencies)
                             {
                                 <option value="@a" selected="@(_agency == a)">@PayrollQuarterService.AgencyLabel(a)</option>
                             }
@@ -213,6 +213,7 @@
     private PayrollLiabilities _liabilities = new([], [], []);
     private IReadOnlyList<Account> _banks = [];
     private PayrollAgency _agency;
+    private IReadOnlyList<PayrollAgency> _agencies = [];
 
     [SupplyParameterFromQuery]
     public string? Error { get; set; }
@@ -243,6 +244,9 @@
             return;
         _agency = Enum.TryParse<PayrollAgency>(AgencyText, out var agency) ? agency : PayrollAgency.Irs941;
         _liabilities = await Quarters.LiabilitiesAsync();
+        _agencies = await Quarters.AgenciesAsync();
+        if (!_agencies.Contains(_agency))
+            _agencies = [.. _agencies, _agency];
         _banks = [.. (await Accounts.GetChartAsync()).Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type == AccountType.Bank)];
     }
 

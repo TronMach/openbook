@@ -40,6 +40,23 @@ public enum PayrollAgency
 
     /// <summary>Georgia unemployment and its assessment: the Department of Labor's DOL-4.</summary>
     GeorgiaLabor,
+
+    // A state with no income tax's unemployment, with its report (L10 P7). Stored by name (at most 20 letters).
+    UnemploymentAK,
+    UnemploymentFL,
+    UnemploymentNV,
+    UnemploymentNH,
+    UnemploymentSD,
+    UnemploymentTN,
+    UnemploymentTX,
+    UnemploymentWA,
+    UnemploymentWY,
+
+    /// <summary>Washington's Paid Family and Medical Leave premiums, the employee's and the employer's.</summary>
+    WashingtonPaidLeave,
+
+    /// <summary>Washington's WA Cares Fund premiums (paid separately from paid leave, on the same report).</summary>
+    WashingtonCares,
 }
 
 public enum DepositKind
@@ -225,6 +242,15 @@ public static class Deposits
 
         return new([.. deposits.OrderBy(d => d.Due).ThenBy(d => d.PeriodStart)], []);
     }
+
+    /// <summary>
+    /// A state's quarterly tax paid with its report (L10 P7): each quarter's by <paramref name="due"/> (the last day of the
+    /// month after it, moved as the state's rules say).
+    /// </summary>
+    public static DepositPlan Quarterly(PayrollAgency agency, IEnumerable<Liability> liabilities, Func<int, int, DateOnly> due) =>
+        new([.. Days(liabilities).GroupBy(d => (d.Day.Year, Quarter: PayrollCalendar.QuarterOf(d.Day)))
+            .Select(g => new DepositDue(agency, g.Min(d => d.Day), g.Max(d => d.Day), due(g.Key.Year, g.Key.Quarter), g.Sum(d => d.Amount), DepositKind.Quarterly))
+            .OrderBy(d => d.Due)], []);
 
     /// <summary>Georgia unemployment and its assessment: each quarter's with its DOL-4, by the end of the next month.</summary>
     public static DepositPlan Unemployment(IEnumerable<Liability> liabilities) =>

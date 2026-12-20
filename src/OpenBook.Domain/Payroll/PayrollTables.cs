@@ -57,11 +57,48 @@ public sealed record GeorgiaTable(int Year, string Source, string Url, DateOnly 
 /// </summary>
 public static class PayrollTables
 {
-    private static readonly Lazy<(IReadOnlyList<FederalTable> Federal, IReadOnlyList<GeorgiaTable> Georgia)> Loaded = new(Load);
+    private static readonly Lazy<(IReadOnlyList<FederalTable> Federal, IReadOnlyList<GeorgiaTable> Georgia, IReadOnlyList<StateTable> States,
+        IReadOnlyList<WashingtonTable> Washington)> Loaded = new(Load);
 
     public static IReadOnlyList<FederalTable> Federal => Loaded.Value.Federal;
 
     public static IReadOnlyList<GeorgiaTable> Georgia => Loaded.Value.Georgia;
+
+    /// <summary>The unemployment figures of the states with no income tax, every year OpenBook has (L10 P7).</summary>
+    public static IReadOnlyList<StateTable> States => Loaded.Value.States;
+
+    public static IReadOnlyList<WashingtonTable> Washington => Loaded.Value.Washington;
+
+    /// <summary>
+    /// A state's unemployment figures for a pay date: that year's, else the latest earlier year's with a warning (states
+    /// publish late, and some wage bases are set by law); null with a warning when OpenBook has none for the state.
+    /// </summary>
+    public static (StateTable? Table, string? Warning) StateFor(string state, DateOnly payDate)
+    {
+        var name = PayrollStates.Name(state);
+        var table = States.Where(t => t.State == state && t.Year <= payDate.Year).OrderByDescending(t => t.Year).FirstOrDefault();
+        if (table is null)
+            return (null, $"This version of OpenBook doesn't have {name}'s unemployment wage base for {payDate.Year}, so {name} unemployment wasn't worked out. Type it in.");
+        return (table, table.Year < payDate.Year
+            ? $"{name} hasn't published its {payDate.Year} unemployment wage base in this version of OpenBook, so {table.Year}'s ({table.WageBase:N0}) is used. Check {name}'s figures."
+            : null);
+    }
+
+    /// <summary>The new employer rate a state gives everyone, from the latest year at or before <paramref name="year"/> that has one; null where it goes by industry.</summary>
+    public static decimal? NewEmployerPercent(string state, int year) =>
+        States.Where(t => t.State == state && t.Year <= year && t.NewEmployerPercent is not null).OrderByDescending(t => t.Year).FirstOrDefault()?.NewEmployerPercent
+        ?? States.Where(t => t.State == state && t.NewEmployerPercent is not null).OrderBy(t => t.Year).FirstOrDefault()?.NewEmployerPercent;
+
+    /// <summary>Washington's premiums for a pay date: that year's, else the latest earlier year's with a warning; null before the first.</summary>
+    public static (WashingtonTable? Table, string? Warning) WashingtonFor(DateOnly payDate)
+    {
+        var table = Washington.Where(t => t.Year <= payDate.Year).OrderByDescending(t => t.Year).FirstOrDefault();
+        if (table is null)
+            return (null, $"This version of OpenBook has no Washington paid leave rates for {payDate.Year}. Type the premiums in.");
+        return (table, table.Year < payDate.Year
+            ? $"This version of OpenBook doesn't have Washington's {payDate.Year} paid leave rates, so {table.Year}'s are used. Check the Employment Security Department's rates."
+            : null);
+    }
 
     /// <summary>The last year OpenBook has federal tables for.</summary>
     public static int LastFederalYear => Federal.Max(t => t.Year);
@@ -86,11 +123,13 @@ public static class PayrollTables
         return (table, rates, warning);
     }
 
-    private static (IReadOnlyList<FederalTable>, IReadOnlyList<GeorgiaTable>) Load()
+    private static (IReadOnlyList<FederalTable>, IReadOnlyList<GeorgiaTable>, IReadOnlyList<StateTable>, IReadOnlyList<WashingtonTable>) Load()
     {
         var assembly = typeof(PayrollTables).Assembly;
         var federal = new List<FederalTable>();
         var georgia = new List<GeorgiaTable>();
+        var states = new List<StateTable>();
+        var washington = new List<WashingtonTable>();
         foreach (var name in assembly.GetManifestResourceNames().Where(n => n.StartsWith("OpenBook.Domain.Payroll.Tables.", StringComparison.Ordinal)).Order(StringComparer.Ordinal))
         {
             using var stream = assembly.GetManifestResourceStream(name)!;
@@ -98,9 +137,17 @@ public static class PayrollTables
                 federal.Add(ReadFederal(JsonSerializer.Deserialize<FederalFile>(stream, Json)!));
             else if (name.Contains(".georgia-", StringComparison.Ordinal))
                 georgia.Add(ReadGeorgia(JsonSerializer.Deserialize<GeorgiaFile>(stream, Json)!));
+            else if (name.Contains(".states-", StringComparison.Ordinal))
+            {
+                var file = JsonSerializer.Deserialize<StatesFile>(stream, Json)!;
+                states.AddRange(file.States.Select(s => new StateTable(file.Year, s.State, s.WageBase, s.EmployeePercent, s.NewEmployerPercent, s.AssessmentPercent,
+                    s.AssessmentName, s.Source, s.Url, file.CheckedOn)));
+                if (file.Washington is { } w)
+                    washington.Add(new WashingtonTable(file.Year, w.PaidLeavePercent, w.EmployeeSharePercent, w.PaidLeaveWageCap, w.CaresPercent, w.Source, w.Url, file.CheckedOn));
+            }
         }
 
-        return ([.. federal.OrderBy(t => t.Year)], [.. georgia.OrderBy(t => t.Year)]);
+        return ([.. federal.OrderBy(t => t.Year)], [.. georgia.OrderBy(t => t.Year)], [.. states.OrderBy(t => t.State).ThenBy(t => t.Year)], [.. washington.OrderBy(t => t.Year)]);
     }
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip };
@@ -147,6 +194,13 @@ public static class PayrollTables
     private sealed record Deductions(decimal Single, decimal HeadOfHousehold, decimal MarriedSeparate, decimal MarriedJointBothWorking, decimal MarriedJointOneIncome);
 
     private sealed record GeorgiaEntry(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, Deductions StandardDeduction);
+
+    private sealed record StateEntry(string State, decimal WageBase, decimal EmployeePercent, decimal? NewEmployerPercent, decimal AssessmentPercent, string? AssessmentName,
+        string Source, string Url);
+
+    private sealed record WashingtonEntry(decimal PaidLeavePercent, decimal EmployeeSharePercent, decimal PaidLeaveWageCap, decimal CaresPercent, string Source, string Url);
+
+    private sealed record StatesFile(int Year, DateOnly CheckedOn, StateEntry[] States, WashingtonEntry? Washington);
 
     private sealed record GeorgiaFile(int Year, string Source, string Url, DateOnly CheckedOn, decimal SutaWageBase, decimal SutaAssessmentPercent, GeorgiaEntry[] Entries);
 }

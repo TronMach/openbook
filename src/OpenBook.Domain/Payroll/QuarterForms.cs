@@ -21,8 +21,13 @@ public sealed record QuarterCheck(
     decimal GeorgiaIncomeTax, decimal GeorgiaSutaWages, decimal GeorgiaSuta, decimal GeorgiaSutaAssessment,
     decimal FutaWages = 0m, decimal Futa = 0m, decimal GeorgiaIncomeWages = 0m,
     decimal SocialSecurityTips = 0m, decimal CafeteriaPlan = 0m, decimal EmployerContributions = 0m, IReadOnlyDictionary<PayLineKind, decimal>? Benefits = null,
-    decimal Tips = 0m, decimal QualifiedOvertime = 0m, decimal UncollectedSocialSecurity = 0m, decimal UncollectedMedicare = 0m)
+    decimal Tips = 0m, decimal QualifiedOvertime = 0m, decimal UncollectedSocialSecurity = 0m, decimal UncollectedMedicare = 0m,
+    string? WorkState = null, decimal StateUnemploymentWages = 0m, decimal StateUnemployment = 0m, decimal StateUnemploymentAssessment = 0m,
+    decimal StateUnemploymentEmployee = 0m, decimal PaidLeaveWages = 0m, decimal PaidLeave = 0m, decimal PaidLeaveEmployer = 0m, decimal Cares = 0m, decimal Hours = 0m)
 {
+    /// <summary>What the check owes its state with no income tax's unemployment agency: the employer's tax, the assessment and the employee's share (L10 P7).</summary>
+    public decimal StateUnemploymentOwed => StateUnemployment + StateUnemploymentAssessment + StateUnemploymentEmployee;
+
     /// <summary>The check's amount of a deduction or contribution.</summary>
     public decimal Benefit(PayLineKind kind) => Benefits?.GetValueOrDefault(kind) ?? 0m;
 

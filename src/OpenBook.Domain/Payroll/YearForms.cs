@@ -117,9 +117,11 @@ public sealed class Form940
             quarters[last < 0 ? 3 : last] += tax - quarters.Sum();
         }
 
-        var multiState = mine.Any(c => !c.InGeorgia && c.FutaWages > 0m);
+        // Line 1a is the one state unemployment tax was paid to; more than one is line 1b and Schedule A (L10 P7).
+        var states = mine.Where(c => c.FutaWages > 0m).Select(c => c.WorkState ?? (c.InGeorgia ? PayrollStates.Georgia : "")).Distinct().ToList();
+        var multiState = states.Count > 1 || states.Contains("");
         if (multiState)
-            warnings.Add("Some FUTA wages were paid outside Georgia. A business paying unemployment tax in more than one state ticks line 1b and files Schedule A (Form 940), which OpenBook doesn't fill.");
+            warnings.Add("FUTA wages were paid in more than one state. A business paying unemployment tax in more than one state ticks line 1b and files Schedule A (Form 940), which OpenBook doesn't fill.");
         if (fringe > 0m)
             warnings.Add($"Line 4 includes {fringe:N2} of health premiums and HSA contributions (the cafeteria plan's and yours): tick 4a, fringe benefits.");
         if (retirement > 0m)
@@ -135,7 +137,7 @@ public sealed class Form940
         return new Form940
         {
             Year = year,
-            State = mine.Any(c => c.InGeorgia) ? "GA" : null,
+            State = !multiState && states.Count == 1 ? states[0] : mine.Any(c => c.InGeorgia) ? PayrollStates.Georgia : null,
             MultiState = multiState,
             TotalPayments = mine.Sum(c => c.Gross + c.EmployerContributions),
             ExemptPayments = exempt,

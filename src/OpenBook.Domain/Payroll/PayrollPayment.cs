@@ -84,8 +84,9 @@ public sealed class PayrollPayment
     /// Debits the agency's payables and credits the bank. A 941 deposit pays income tax withheld and Social Security and
     /// Medicare, kept in two accounts: it's split as the period's taxes were (all to federal withholding when nothing is owed yet).
     /// </summary>
+    /// <param name="stateAccountId">For a state's agency (L10 P7): the payable its taxes are owed in.</param>
     public static IReadOnlyList<JournalLineDraft> Postings(PayrollAgency agency, PayrollSettings settings, Guid bankAccountId, decimal amount,
-        decimal periodIncomeTax, decimal periodFica, string memo)
+        decimal periodIncomeTax, decimal periodFica, string memo, Guid? stateAccountId = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         var lines = new List<JournalLineDraft>();
@@ -105,8 +106,12 @@ public sealed class PayrollPayment
             case PayrollAgency.GeorgiaRevenue:
                 lines.Add(JournalLineDraft.Dr(settings.GeorgiaWithholdingAccountId!.Value, amount, memo));
                 break;
-            default:
+            case PayrollAgency.GeorgiaLabor:
                 lines.Add(JournalLineDraft.Dr(settings.GeorgiaSutaAccountId!.Value, amount, memo));
+                break;
+            default:
+                lines.Add(JournalLineDraft.Dr(stateAccountId ?? throw new DomainException("payrollpayment.no_account",
+                    "No paycheck has owed this tax yet, so there's no account to pay it from. Record it once a paycheck has."), amount, memo));
                 break;
         }
 
@@ -141,6 +146,20 @@ public enum PayrollForm
 
     /// <summary>Georgia's yearly withholding reconciliation, sent with the W-2s.</summary>
     GeorgiaG1003,
+
+    // A state with no income tax's quarterly unemployment report (L10 P7). Stored by name (at most 20 letters).
+    UnemploymentAK,
+    UnemploymentFL,
+    UnemploymentNV,
+    UnemploymentNH,
+    UnemploymentSD,
+    UnemploymentTN,
+    UnemploymentTX,
+    UnemploymentWA,
+    UnemploymentWY,
+
+    /// <summary>Washington's quarterly Paid Family and Medical Leave report, which carries WA Cares too.</summary>
+    WashingtonPaidLeave,
 }
 
 /// <summary>
@@ -180,7 +199,9 @@ public sealed class PayrollFiling
         PayrollForm.GeorgiaDol4 => "Georgia DOL-4",
         PayrollForm.Form940 => "Form 940",
         PayrollForm.FormW2 => "W-2s",
-        _ => "Georgia G-1003",
+        PayrollForm.GeorgiaG1003 => "Georgia G-1003",
+        PayrollForm.WashingtonPaidLeave => "Washington paid leave and WA Cares report",
+        _ => PayrollStates.ForForm(form) is { } state ? $"{state.Name} unemployment report" : form.ToString(),
     };
 
     /// <summary>A yearly return, noted with quarter 0.</summary>

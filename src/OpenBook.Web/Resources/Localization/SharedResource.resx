@@ -44,6 +44,9 @@
   <data name=" (voided)" xml:space="preserve">
     <value> (voided)</value>
   </data>
+  <data name=" (WA Cares exempt)" xml:space="preserve">
+    <value> (WA Cares exempt)</value>
+  </data>
   <data name=" (waits for its prenote)" xml:space="preserve">
     <value> (waits for its prenote)</value>
   </data>
@@ -277,6 +280,9 @@
   </data>
   <data name="5. Check" xml:space="preserve">
     <value>5. Check</value>
+  </data>
+  <data name="50 or more employees in Washington" xml:space="preserve">
+    <value>50 or more employees in Washington</value>
   </data>
   <data name="6 Medicare tax" xml:space="preserve">
     <value>6 Medicare tax</value>
@@ -1037,6 +1043,15 @@
   <data name="Assembly build" xml:space="preserve">
     <value>Assembly build</value>
   </data>
+  <data name="Assessment" xml:space="preserve">
+    <value>Assessment</value>
+  </data>
+  <data name="Assessment beside the rate (%)" xml:space="preserve">
+    <value>Assessment beside the rate (%)</value>
+  </data>
+  <data name="Assessment {0}%." xml:space="preserve">
+    <value>Assessment {0}%.</value>
+  </data>
   <data name="Assign one" xml:space="preserve">
     <value>Assign one</value>
   </data>
@@ -1402,6 +1417,9 @@
   </data>
   <data name="By direct deposit: {0}." xml:space="preserve">
     <value>By direct deposit: {0}.</value>
+  </data>
+  <data name="by industry, from your notice" xml:space="preserve">
+    <value>by industry, from your notice</value>
   </data>
   <data name="By order" xml:space="preserve">
     <value>By order</value>
@@ -2657,6 +2675,15 @@
   <data name="Employees paid for the pay period that includes {0}" xml:space="preserve">
     <value>Employees paid for the pay period that includes {0}</value>
   </data>
+  <data name="Employees pay {0}% of the same wages, withheld from their pay." xml:space="preserve">
+    <value>Employees pay {0}% of the same wages, withheld from their pay.</value>
+  </data>
+  <data name="Employees pay {0}%." xml:space="preserve">
+    <value>Employees pay {0}%.</value>
+  </data>
+  <data name="Employees' contributions withheld" xml:space="preserve">
+    <value>Employees' contributions withheld</value>
+  </data>
   <data name="Employees' copies" xml:space="preserve">
     <value>Employees' copies</value>
   </data>
@@ -2758,6 +2785,12 @@
   </data>
   <data name="Erase personal details…" xml:space="preserve">
     <value>Erase personal details…</value>
+  </data>
+  <data name="ESD counts your average over the four quarters before each September. With 50 or more, you pay the employer's share of the paid leave premium; with fewer, only the employee's share is withheld." xml:space="preserve">
+    <value>ESD counts your average over the four quarters before each September. With 50 or more, you pay the employer's share of the paid leave premium; with fewer, only the employee's share is withheld.</value>
+  </data>
+  <data name="ESD works the premium out on the quarter's wages, so its total can differ from the paychecks' by a few cents." xml:space="preserve">
+    <value>ESD works the premium out on the quarter's wages, so its total can differ from the paychecks' by a few cents.</value>
   </data>
   <data name="Estimate" xml:space="preserve">
     <value>Estimate</value>
@@ -2981,6 +3014,9 @@
   <data name="Filed on {0} by {1}, reporting {2}." xml:space="preserve">
     <value>Filed on {0} by {1}, reporting {2}.</value>
   </data>
+  <data name="Filed with {0} in {1}." xml:space="preserve">
+    <value>Filed with {0} in {1}.</value>
+  </data>
   <data name="Filed {0}" xml:space="preserve">
     <value>Filed {0}</value>
   </data>
@@ -3164,8 +3200,8 @@
   <data name="For linking OpenBook to other programs." xml:space="preserve">
     <value>For linking OpenBook to other programs.</value>
   </data>
-  <data name="For now it calculates Georgia only. Employees who work in another state can be paid with their state's amounts typed in." xml:space="preserve">
-    <value>For now it calculates Georgia only. Employees who work in another state can be paid with their state's amounts typed in.</value>
+  <data name="For now it calculates Georgia and the nine states with no income tax on wages (Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming). Employees who work in another state can be paid with their state's amounts typed in." xml:space="preserve">
+    <value>For now it calculates Georgia and the nine states with no income tax on wages (Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming). Employees who work in another state can be paid with their state's amounts typed in.</value>
   </data>
   <data name="For orders" xml:space="preserve">
     <value>For orders</value>
@@ -3335,9 +3371,6 @@
   <data name="Georgia administrative assessment" xml:space="preserve">
     <value>Georgia administrative assessment</value>
   </data>
-  <data name="Georgia asks employers to report each new or rehired employee within {0} days of the hire date, so by {1} for {2}. Report on the Georgia New Hire Reporting Program's site with the employee's name, address, Social Security number, date of birth and hire date, and your business's name, address and EIN." xml:space="preserve">
-    <value>Georgia asks employers to report each new or rehired employee within {0} days of the hire date, so by {1} for {2}. Report on the Georgia New Hire Reporting Program's site with the employee's name, address, Social Security number, date of birth and hire date, and your business's name, address and EIN.</value>
-  </data>
   <data name="Georgia DOL account number" xml:space="preserve">
     <value>Georgia DOL account number</value>
   </data>
@@ -3361,12 +3394,6 @@
   </data>
   <data name="Georgia income tax" xml:space="preserve">
     <value>Georgia income tax</value>
-  </data>
-  <data name="Georgia is calculated. In another state, type that state's amounts on each paycheck." xml:space="preserve">
-    <value>Georgia is calculated. In another state, type that state's amounts on each paycheck.</value>
-  </data>
-  <data name="Georgia new hire report" xml:space="preserve">
-    <value>Georgia new hire report</value>
   </data>
   <data name="Georgia tax withheld" xml:space="preserve">
     <value>Georgia tax withheld</value>
@@ -3896,8 +3923,8 @@
   <data name="It asks for a new password twice. Then start OpenBook again from the Start menu." xml:space="preserve">
     <value>It asks for a new password twice. Then start OpenBook again from the Start menu.</value>
   </data>
-  <data name="It calculates federal income tax (IRS Publication 15-T), Social Security, Medicare, FUTA, and Georgia income tax and unemployment, and shows the math behind every amount." xml:space="preserve">
-    <value>It calculates federal income tax (IRS Publication 15-T), Social Security, Medicare, FUTA, and Georgia income tax and unemployment, and shows the math behind every amount.</value>
+  <data name="It calculates federal income tax (IRS Publication 15-T), Social Security, Medicare, FUTA, Georgia income tax and unemployment, and the unemployment tax of the states with no income tax (with Washington's paid leave and WA Cares), and shows the math behind every amount." xml:space="preserve">
+    <value>It calculates federal income tax (IRS Publication 15-T), Social Security, Medicare, FUTA, Georgia income tax and unemployment, and the unemployment tax of the states with no income tax (with Washington's paid leave and WA Cares), and shows the math behind every amount.</value>
   </data>
   <data name="It can't be sent yet:" xml:space="preserve">
     <value>It can't be sent yet:</value>
@@ -3994,6 +4021,9 @@
   </data>
   <data name="Its settlement" xml:space="preserve">
     <value>Its settlement</value>
+  </data>
+  <data name="Job title" xml:space="preserve">
+    <value>Job title</value>
   </data>
   <data name="Join and sign in" xml:space="preserve">
     <value>Join and sign in</value>
@@ -4177,6 +4207,9 @@
   </data>
   <data name="Leave the price blank to credit the customer's own price for the item." xml:space="preserve">
     <value>Leave the price blank to credit the customer's own price for the item.</value>
+  </data>
+  <data name="Leave the rate blank to use the new employer rate, and the assessment blank to use the state's usual one: Nevada's Career Enhancement Program (0.05%, none at the 5.4% rate) or South Dakota's investment fee (0.55% for a new employer; type yours, with the 0.08% administrative fee, once experience-rated). Put Washington's and Texas's whole rate, with their funds and assessments, in the rate." xml:space="preserve">
+    <value>Leave the rate blank to use the new employer rate, and the assessment blank to use the state's usual one: Nevada's Career Enhancement Program (0.05%, none at the 5.4% rate) or South Dakota's investment fee (0.55% for a new employer; type yours, with the 0.08% administrative fee, once experience-rated). Put Washington's and Texas's whole rate, with their funds and assessments, in the rate.</value>
   </data>
   <data name="Leaves out each item's own price on item pages, the item list, the product list report and the API, and in the line picker until a customer is chosen. Documents still start from the customer's price (their price list, then the item's price), so a customer without a price list sees the item's price on their documents." xml:space="preserve">
     <value>Leaves out each item's own price on item pages, the item list, the product list report and the API, and in the line picker until a customer is chosen. Documents still start from the customer's price (their price list, then the item's price), so a customer without a price list sees the item's price on their documents.</value>
@@ -4658,8 +4691,8 @@
   <data name="New expense claim" xml:space="preserve">
     <value>New expense claim</value>
   </data>
-  <data name="New hires to report to Georgia" xml:space="preserve">
-    <value>New hires to report to Georgia</value>
+  <data name="New hires to report to the state" xml:space="preserve">
+    <value>New hires to report to the state</value>
   </data>
   <data name="New invoice" xml:space="preserve">
     <value>New invoice</value>
@@ -4750,6 +4783,9 @@
   </data>
   <data name="Next: {0} to {1}, due {2}" xml:space="preserve">
     <value>Next: {0} to {1}, due {2}</value>
+  </data>
+  <data name="Next: {0}, by {1}" xml:space="preserve">
+    <value>Next: {0}, by {1}</value>
   </data>
   <data name="Next: {0}, due {1}" xml:space="preserve">
     <value>Next: {0}, due {1}</value>
@@ -4957,6 +4993,9 @@
   </data>
   <data name="No SKUs yet: import or fetch some orders first." xml:space="preserve">
     <value>No SKUs yet: import or fetch some orders first.</value>
+  </data>
+  <data name="No state income tax ({0})" xml:space="preserve">
+    <value>No state income tax ({0})</value>
   </data>
   <data name="No such chapter" xml:space="preserve">
     <value>No such chapter</value>
@@ -5807,6 +5846,12 @@
   <data name="Paid into {0}" xml:space="preserve">
     <value>Paid into {0}</value>
   </data>
+  <data name="Paid leave, employee" xml:space="preserve">
+    <value>Paid leave, employee</value>
+  </data>
+  <data name="Paid leave, employer" xml:space="preserve">
+    <value>Paid leave, employer</value>
+  </data>
   <data name="Paid monthly." xml:space="preserve">
     <value>Paid monthly.</value>
   </data>
@@ -6476,8 +6521,14 @@
   <data name="Rate card" xml:space="preserve">
     <value>Rate card</value>
   </data>
+  <data name="Rate not set: type it in Payroll settings." xml:space="preserve">
+    <value>Rate not set: type it in Payroll settings.</value>
+  </data>
   <data name="Rate per hour" xml:space="preserve">
     <value>Rate per hour</value>
+  </data>
+  <data name="Rate {0}%." xml:space="preserve">
+    <value>Rate {0}%.</value>
   </data>
   <data name="Rates" xml:space="preserve">
     <value>Rates</value>
@@ -6899,17 +6950,20 @@
   <data name="Replenish it from the bank, back up to the float." xml:space="preserve">
     <value>Replenish it from the bank, back up to the float.</value>
   </data>
-  <data name="Report {0} to Georgia's new hire registry by {1}" xml:space="preserve">
-    <value>Report {0} to Georgia's new hire registry by {1}</value>
+  <data name="Report {0} to {1}'s new hire registry by {2}" xml:space="preserve">
+    <value>Report {0} to {1}'s new hire registry by {2}</value>
   </data>
   <data name="Reported by the channel" xml:space="preserve">
     <value>Reported by the channel</value>
   </data>
+  <data name="Reported each quarter to the Employment Security Department in your Paid Family and Medical Leave account, with each employee's hours, wages without tips, date of birth and WA Cares exemption. Paid leave and WA Cares are paid separately." xml:space="preserve">
+    <value>Reported each quarter to the Employment Security Department in your Paid Family and Medical Leave account, with each employee's hours, wages without tips, date of birth and WA Cares exemption. Paid leave and WA Cares are paid separately.</value>
+  </data>
   <data name="Reported on" xml:space="preserve">
     <value>Reported on</value>
   </data>
-  <data name="Reported to Georgia's new hire registry on {0}." xml:space="preserve">
-    <value>Reported to Georgia's new hire registry on {0}.</value>
+  <data name="Reported to {0}'s new hire registry on {1}." xml:space="preserve">
+    <value>Reported to {0}'s new hire registry on {1}.</value>
   </data>
   <data name="Reports" xml:space="preserve">
     <value>Reports</value>
@@ -7835,6 +7889,15 @@
   <data name="State or province" xml:space="preserve">
     <value>State or province</value>
   </data>
+  <data name="State unemployment (employee)" xml:space="preserve">
+    <value>State unemployment (employee)</value>
+  </data>
+  <data name="State unemployment (SUTA)" xml:space="preserve">
+    <value>State unemployment (SUTA)</value>
+  </data>
+  <data name="State unemployment assessment" xml:space="preserve">
+    <value>State unemployment assessment</value>
+  </data>
   <data name="State where you paid unemployment tax" xml:space="preserve">
     <value>State where you paid unemployment tax</value>
   </data>
@@ -7858,6 +7921,9 @@
   </data>
   <data name="States past their sales tax threshold" xml:space="preserve">
     <value>States past their sales tax threshold</value>
+  </data>
+  <data name="States with no income tax" xml:space="preserve">
+    <value>States with no income tax</value>
   </data>
   <data name="Status" xml:space="preserve">
     <value>Status</value>
@@ -8486,6 +8552,9 @@
   <data name="The refund is still waiting: see why below." xml:space="preserve">
     <value>The refund is still waiting: see why below.</value>
   </data>
+  <data name="The report also asks for {0}: OpenBook shows the hours it has (salaried hours aren't kept) and each employee's job title on their page." xml:space="preserve">
+    <value>The report also asks for {0}: OpenBook shows the hours it has (salaried hours aren't kept) and each employee's job title on their page.</value>
+  </data>
   <data name="The rest" xml:space="preserve">
     <value>The rest</value>
   </data>
@@ -8687,6 +8756,9 @@
   <data name="There's no one on People and rates to pay back yet. An accountant adds people there, with the vendor record their bills go to." xml:space="preserve">
     <value>There's no one on People and rates to pay back yet. An accountant adds people there, with the vendor record their bills go to.</value>
   </data>
+  <data name="There's no state income tax to withhold in these states, but each has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone." xml:space="preserve">
+    <value>There's no state income tax to withhold in these states, but each has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone.</value>
+  </data>
   <data name="There's no such quarter." xml:space="preserve">
     <value>There's no such quarter.</value>
   </data>
@@ -8857,6 +8929,9 @@
   </data>
   <data name="This version of OpenBook doesn't have the IRS's Form W-2 for {0} yet. Update OpenBook." xml:space="preserve">
     <value>This version of OpenBook doesn't have the IRS's Form W-2 for {0} yet. Update OpenBook.</value>
+  </data>
+  <data name="This version of OpenBook doesn't have {0}'s unemployment wage base yet, so its unemployment isn't worked out: type it on each paycheck." xml:space="preserve">
+    <value>This version of OpenBook doesn't have {0}'s unemployment wage base yet, so its unemployment isn't worked out: type it on each paycheck.</value>
   </data>
   <data name="Those orders have nothing left to deliver." xml:space="preserve">
     <value>Those orders have nothing left to deliver.</value>
@@ -9139,6 +9214,9 @@
   </data>
   <data name="Twilio id" xml:space="preserve">
     <value>Twilio id</value>
+  </data>
+  <data name="Two letters. Georgia and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated. In another state, type that state's amounts on each paycheck." xml:space="preserve">
+    <value>Two letters. Georgia and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated. In another state, type that state's amounts on each paycheck.</value>
   </data>
   <data name="Two-factor optional" xml:space="preserve">
     <value>Two-factor optional</value>
@@ -9479,6 +9557,24 @@
   <data name="W-4" xml:space="preserve">
     <value>W-4</value>
   </data>
+  <data name="WA Cares" xml:space="preserve">
+    <value>WA Cares</value>
+  </data>
+  <data name="WA Cares exemption approved" xml:space="preserve">
+    <value>WA Cares exemption approved</value>
+  </data>
+  <data name="WA Cares Fund" xml:space="preserve">
+    <value>WA Cares Fund</value>
+  </data>
+  <data name="WA paid family and medical leave" xml:space="preserve">
+    <value>WA paid family and medical leave</value>
+  </data>
+  <data name="WA paid family and medical leave (employer)" xml:space="preserve">
+    <value>WA paid family and medical leave (employer)</value>
+  </data>
+  <data name="Wage base {0} for {1}. New employer rate: {2}." xml:space="preserve">
+    <value>Wage base {0} for {1}. New employer rate: {2}.</value>
+  </data>
   <data name="Wages" xml:space="preserve">
     <value>Wages</value>
   </data>
@@ -9517,6 +9613,18 @@
   </data>
   <data name="Warehouses and bins" xml:space="preserve">
     <value>Warehouses and bins</value>
+  </data>
+  <data name="Washington only: tick when the employee gave you ESD's letter approving their exemption, and keep the letter. No WA Cares premium is withheld." xml:space="preserve">
+    <value>Washington only: tick when the employee gave you ESD's letter approving their exemption, and keep the letter. No WA Cares premium is withheld.</value>
+  </data>
+  <data name="Washington paid leave and WA Cares" xml:space="preserve">
+    <value>Washington paid leave and WA Cares</value>
+  </data>
+  <data name="Washington paid leave and WA Cares {0}: {1}, checked {2}." xml:space="preserve">
+    <value>Washington paid leave and WA Cares {0}: {1}, checked {2}.</value>
+  </data>
+  <data name="Washington's and Alaska's wage reports ask for it (Washington takes a title or an occupation code)." xml:space="preserve">
+    <value>Washington's and Alaska's wage reports ask for it (Washington takes a title or an occupation code).</value>
   </data>
   <data name="We pay owner-operators and dispatch loads" xml:space="preserve">
     <value>We pay owner-operators and dispatch loads</value>
@@ -9806,9 +9914,6 @@
   <data name="Withholding by payday (the G-7's schedule for semiweekly payers)" xml:space="preserve">
     <value>Withholding by payday (the G-7's schedule for semiweekly payers)</value>
   </data>
-  <data name="Within 10 days of hiring. Next: {0}, by {1}" xml:space="preserve">
-    <value>Within 10 days of hiring. Next: {0}, by {1}</value>
-  </data>
   <data name="Without one, federal tax is withheld as single with no adjustments." xml:space="preserve">
     <value>Without one, federal tax is withheld as single with no adjustments.</value>
   </data>
@@ -10061,6 +10166,9 @@
   <data name="Your permission set reaches only your own customers, and that covers the whole business, so it isn't open to you. The reports about your customers are on the Reports page." xml:space="preserve">
     <value>Your permission set reaches only your own customers, and that covers the whole business, so it isn't open to you. The reports about your customers are on the Reports page.</value>
   </data>
+  <data name="Your rate (%)" xml:space="preserve">
+    <value>Your rate (%)</value>
+  </data>
   <data name="Your recovery codes" xml:space="preserve">
     <value>Your recovery codes</value>
   </data>
@@ -10094,6 +10202,9 @@
   <data name="Yours" xml:space="preserve">
     <value>Yours</value>
   </data>
+  <data name="{0} (%)" xml:space="preserve">
+    <value>{0} (%)</value>
+  </data>
   <data name="{0} (made on first use)" xml:space="preserve">
     <value>{0} (made on first use)</value>
   </data>
@@ -10117,6 +10228,9 @@
   </data>
   <data name="{0} an hour" xml:space="preserve">
     <value>{0} an hour</value>
+  </data>
+  <data name="{0} asks employers to report each new or rehired employee within {1} days of the hire date, so by {2} for {3}. Report to {4} with the employee's name, address, Social Security number, date of birth and hire date, and your business's name, address and EIN." xml:space="preserve">
+    <value>{0} asks employers to report each new or rehired employee within {1} days of the hire date, so by {2} for {3}. Report to {4} with the employee's name, address, Social Security number, date of birth and hire date, and your business's name, address and EIN.</value>
   </data>
   <data name="{0} bills made." xml:space="preserve">
     <value>{0} bills made.</value>
@@ -10235,6 +10349,9 @@
   <data name="{0} never had the refund: nothing was refunded." xml:space="preserve">
     <value>{0} never had the refund: nothing was refunded.</value>
   </data>
+  <data name="{0} new hire report" xml:space="preserve">
+    <value>{0} new hire report</value>
+  </data>
   <data name="{0} of invoice {1}" xml:space="preserve">
     <value>{0} of invoice {1}</value>
   </data>
@@ -10336,6 +10453,15 @@
   </data>
   <data name="{0} to {1}" xml:space="preserve">
     <value>{0} to {1}</value>
+  </data>
+  <data name="{0} unemployment {1}, Washington paid leave {2}." xml:space="preserve">
+    <value>{0} unemployment {1}, Washington paid leave {2}.</value>
+  </data>
+  <data name="{0} unemployment {1}: {2}, checked {3}." xml:space="preserve">
+    <value>{0} unemployment {1}: {2}, checked {3}.</value>
+  </data>
+  <data name="{0} unemployment: {1}" xml:space="preserve">
+    <value>{0} unemployment: {1}</value>
   </data>
   <data name="{0} unpaid · {1} you owe" xml:space="preserve">
     <value>{0} unpaid · {1} you owe</value>

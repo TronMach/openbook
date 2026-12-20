@@ -66,6 +66,10 @@ internal sealed class EfPayrollStore(OpenBookDbContext db) : IPayrollStore
     public Task<AchBatch?> GetBankFileForChangeAsync(Guid id, CancellationToken ct) =>
         db.AchBatches.SingleOrDefaultAsync(b => b.Id == id && b.Purpose != AchPurpose.Bills, ct);
 
+    public async Task<IReadOnlyList<StatePayrollSetup>> ListStateSetupsAsync(CancellationToken ct) => await db.StatePayrollSetups.ToListAsync(ct);
+
+    public void Add(StatePayrollSetup setup) => db.StatePayrollSetups.Add(setup);
+
     public void Add(PayrollPayment payment) => db.PayrollPayments.Add(payment);
 
     public void Add(PayrollFiling filing) => db.PayrollFilings.Add(filing);
