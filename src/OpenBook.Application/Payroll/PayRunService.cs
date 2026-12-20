@@ -186,6 +186,8 @@ public sealed class PayRunService(
         if (!bank.IsActive)
             throw new DomainException("account.inactive", $"'{bank.Name}' is inactive.");
 
+        if ((await store.ListBankAccountsAsync(null, ct)).Count > 0)
+            settings = await payroll.EnsureClearingAccountAsync(ct);
         await PayrollQuarterService.EnsureQuarterOpenAsync(store, probe.PayDate, ct);
         await using var turn = await unitOfWork.BeginTurnAsync(ct);
         var run = await store.GetRunAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
@@ -210,15 +212,18 @@ public sealed class PayRunService(
 
         var number = await store.LastPaycheckNumberAsync(ct);
         var now = clock.UtcNow;
+        var bankAccounts = await store.ListBankAccountsAsync(null, ct);
         foreach (var paycheck in drafts)
         {
             var employee = employees[paycheck.EmployeeId];
             var was = PayrollService.Snapshot(paycheck, employee.Name);
             number++;
+            var plan = DirectDepositService.Plan(paycheck, employee, bankAccounts);
             var memo = $"Paycheck {number} for {employee.Name}, {paycheck.PeriodStart:MMM d} to {paycheck.PeriodEnd:MMM d, yyyy}";
-            var entry = await engine.StageAsync(new PostJournalEntryCommand(paycheck.PayDate, PayrollService.Postings(paycheck, settings, bank.Id, employee.ClassId),
+            var entry = await engine.StageAsync(new PostJournalEntryCommand(paycheck.PayDate,
+                PayrollService.Postings(paycheck, settings, PayrollService.NetPayAccount(plan, settings, bank.Id), employee.ClassId),
                 JournalEntry.Fit(memo), Paycheck.Source, paycheck.Id), ct);
-            paycheck.Approve(number, entry.Id, bank.Id, null, now, user.Actor);
+            paycheck.Approve(number, entry.Id, bank.Id, null, now, user.Actor, plan.Deposits);
             foreach (var sheetId in paycheck.TimeSheets)
             {
                 var sheet = await projects.GetTimeSheetAsync(sheetId, ct) ?? throw new DomainException("payrun.time_changed",

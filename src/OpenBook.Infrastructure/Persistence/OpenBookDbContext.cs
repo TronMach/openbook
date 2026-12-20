@@ -87,6 +87,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<OpenBook.Domain.Payroll.Employee> Employees => Set<OpenBook.Domain.Payroll.Employee>();
     public DbSet<OpenBook.Domain.Payroll.Paycheck> Paychecks => Set<OpenBook.Domain.Payroll.Paycheck>();
     public DbSet<OpenBook.Domain.Payroll.PayrollSettings> PayrollSettings => Set<OpenBook.Domain.Payroll.PayrollSettings>();
+    public DbSet<OpenBook.Domain.Payroll.EmployeeBankAccount> EmployeeBankAccounts => Set<OpenBook.Domain.Payroll.EmployeeBankAccount>();
     public DbSet<OpenBook.Domain.Payroll.PayRun> PayRuns => Set<OpenBook.Domain.Payroll.PayRun>();
     public DbSet<OpenBook.Domain.Payroll.PayrollPayment> PayrollPayments => Set<OpenBook.Domain.Payroll.PayrollPayment>();
     public DbSet<OpenBook.Domain.Payroll.PayrollFiling> PayrollFilings => Set<OpenBook.Domain.Payroll.PayrollFiling>();
@@ -295,7 +296,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
         typeof(Domain.Settlements.Carrier), typeof(Domain.Settlements.Settlement),
         typeof(Domain.Settlements.OwnerOperator), typeof(Domain.Settlements.Truck), typeof(Domain.Settlements.OwnerCharge), typeof(Domain.Settlements.OwnerSettlement), typeof(Domain.Settlements.ReserveInterestRun), typeof(Domain.Settlements.Load),
         // Payroll (L10): two accountants may open the same employee, draft paycheck or pay run.
-        typeof(Domain.Payroll.Employee), typeof(Domain.Payroll.Paycheck), typeof(Domain.Payroll.PayRun),
+        typeof(Domain.Payroll.Employee), typeof(Domain.Payroll.Paycheck), typeof(Domain.Payroll.PayRun), typeof(Domain.Payroll.EmployeeBankAccount),
         typeof(Item), typeof(Customer), typeof(Vendor), typeof(BankTransaction), typeof(BankDeposit),
         // Settings pages note the version when they open and check it when they save (2026-11-14).
         typeof(Company), typeof(EmailSettings), typeof(SignInSettings), typeof(OnlinePaymentSettings), typeof(OpenBook.Domain.Documents.DocumentReadingSettings), typeof(OpenBook.Domain.Documents.BillsMailbox),
@@ -1835,6 +1836,12 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(p => p.CheckNumber).HasMaxLength(20);
             b.Property(p => p.TimeSheetIds).HasMaxLength(2000);
             b.Ignore(p => p.TimeSheets);
+            b.Property(p => p.PaidBy).HasConversion<string>().HasMaxLength(20);
+            b.Property(p => p.DepositList).HasMaxLength(2000);
+            b.Ignore(p => p.Deposits);
+            b.Ignore(p => p.ByDirectDeposit);
+            b.HasIndex(p => p.AchBatchId);
+            b.HasOne<AchBatch>().WithMany().HasForeignKey(p => p.AchBatchId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(p => p.PayRunId);
             b.HasOne<OpenBook.Domain.Payroll.PayRun>().WithMany().HasForeignKey(p => p.PayRunId).OnDelete(DeleteBehavior.Restrict);
             b.Property(p => p.TablesUsed).HasMaxLength(300);
@@ -1895,6 +1902,28 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.FutaAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.GeorgiaWithholdingAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.GeorgiaSutaAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.NetPayClearingAccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Payroll (L10 P5): an employee's direct deposit accounts; the account number is encrypted (Protected…).
+        modelBuilder.Entity<OpenBook.Domain.Payroll.EmployeeBankAccount>(b =>
+        {
+            b.ToTable("EmployeeBankAccounts");
+            b.HasKey(a => a.Id);
+            b.Property(a => a.Id).ValueGeneratedNever();
+            b.HasIndex(a => a.EmployeeId);
+            b.Property(a => a.RoutingNumber).HasMaxLength(9);
+            b.Property(a => a.ProtectedAccountNumber).HasMaxLength(1000);
+            b.Property(a => a.AccountLast4).HasMaxLength(4);
+            b.Property(a => a.Kind).HasConversion<string>().HasMaxLength(20);
+            b.Property(a => a.Split).HasConversion<string>().HasMaxLength(20);
+            b.Property(a => a.SplitValue).HasColumnName("SplitValueHundredths").HasConversion(NullableMinorUnits);
+            b.Property(a => a.StopReason).HasMaxLength(100);
+            b.Ignore(a => a.Masked);
+            b.Ignore(a => a.AwaitsPrenote);
+            b.Ignore(a => a.ReadyOn);
+            b.HasOne<OpenBook.Domain.Payroll.Employee>().WithMany().HasForeignKey(a => a.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<AchBatch>().WithMany().HasForeignKey(a => a.PrenoteBatchId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // Payroll (L10 P4a): taxes paid to an agency for a deposit period (voided, never deleted), and notes that a quarter's
@@ -3597,7 +3626,9 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(a => a.Total).HasColumnName("TotalMinor").HasConversion(MinorUnits);
             b.Property(a => a.FileIdModifier).HasConversion(c => c.ToString(), s => s[0]).HasMaxLength(1);
             b.Property(a => a.UnprotectedContent).HasColumnName("Content");
+            b.Property(a => a.Purpose).HasConversion<string>().HasMaxLength(20);
             b.HasOne<Account>().WithMany().HasForeignKey(a => a.AccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<JournalEntry>().WithMany().HasForeignKey(a => a.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<SalesOrder>(b =>

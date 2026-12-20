@@ -140,8 +140,15 @@ public sealed class PayStubs(
             FormService.CompanyParty(company), new FormParty(employee.Name, employee.Address), employee.SsnLast4, paycheck.Number, paycheck.CheckNumber,
             paycheck.PeriodStart, paycheck.PeriodEnd, paycheck.PayDate, Lines(PayLineKinds.IsEarning), Lines(PayLineKinds.IsEmployeeTax),
             paycheck.Gross, year.Sum(p => p.Gross), paycheck.Net, year.Sum(p => p.Net), company.HomeCurrency.Code, style,
-            paycheck.IsHistory ? "From before OpenBook: kept for the year's totals." : null);
+            paycheck.IsHistory ? "From before OpenBook: kept for the year's totals." : DepositNote(paycheck));
     }
+
+    /// <summary>Where a direct deposit went, account by account (last four only), or null for a check.</summary>
+    internal static string? DepositNote(Paycheck paycheck) =>
+        paycheck.ByDirectDeposit
+            ? "Direct deposit: " + string.Join("; ", paycheck.Deposits.Select(d =>
+                $"{(d.Kind == Domain.Purchases.BankAccountKind.Savings ? "savings" : "checking")} •••• {d.Last4}, {d.Amount.ToString("N2", CultureInfo.CurrentCulture)}"))
+            : null;
 
     /// <summary>The employee's approved paychecks paid in the same calendar year up to and including this one.</summary>
     internal static List<Paycheck> YearToDate(Paycheck paycheck, IEnumerable<Paycheck> theirs) =>

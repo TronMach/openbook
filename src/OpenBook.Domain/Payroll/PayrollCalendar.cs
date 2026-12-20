@@ -14,6 +14,12 @@ public enum HolidayCalendar
     /// never later than Georgia allows (a state holiday it leaves out makes a date a day early, not late).
     /// </summary>
     Georgia,
+
+    /// <summary>
+    /// Banking days for ACH files: the Federal Reserve's holidays (the federal ones). A holiday on a Sunday is kept the
+    /// Monday after; one on a Saturday isn't moved, since the Federal Reserve is open the Friday before.
+    /// </summary>
+    FederalReserve,
 }
 
 /// <summary>
@@ -39,6 +45,22 @@ public static class PayrollCalendar
     {
         while (!IsBusinessDay(day, calendar))
             day = day.AddDays(1);
+        return day;
+    }
+
+    /// <summary>The day itself when it's a business day, else the one before: money due by a day that's a weekend or holiday.</summary>
+    public static DateOnly OnOrBefore(DateOnly day, HolidayCalendar calendar)
+    {
+        while (!IsBusinessDay(day, calendar))
+            day = day.AddDays(-1);
+        return day;
+    }
+
+    /// <summary>The <paramref name="count"/>th business day before <paramref name="day"/>.</summary>
+    public static DateOnly SubtractBusinessDays(DateOnly day, int count, HolidayCalendar calendar)
+    {
+        for (var i = 0; i < count; i++)
+            day = OnOrBefore(day.AddDays(-1), calendar);
         return day;
     }
 
@@ -71,30 +93,31 @@ public static class PayrollCalendar
 
     private static IEnumerable<(DateOnly Date, string Name)> Observed(int year, HolidayCalendar calendar)
     {
-        static DateOnly Shift(DateOnly d) => d.DayOfWeek switch
+        var fed = calendar == HolidayCalendar.FederalReserve;
+        DateOnly Shift(DateOnly d) => d.DayOfWeek switch
         {
-            DayOfWeek.Saturday => d.AddDays(-1),
+            DayOfWeek.Saturday => fed ? d : d.AddDays(-1),
             DayOfWeek.Sunday => d.AddDays(1),
             _ => d,
         };
 
         var dc = calendar == HolidayCalendar.DistrictOfColumbia;
+        var federal = dc || fed;
         yield return (Shift(new DateOnly(year, 1, 1)), "New Year's Day");
         yield return (Nth(year, 1, DayOfWeek.Monday, 3), "Birthday of Martin Luther King, Jr.");
         // Inauguration Day (January 20 every four years since 1965) is a DC holiday; on a Sunday it's kept on the Monday.
         if (dc && (year - 1965) % 4 == 0 && new DateOnly(year, 1, 20) is var inauguration && inauguration.DayOfWeek != DayOfWeek.Saturday)
             yield return (inauguration.DayOfWeek == DayOfWeek.Sunday ? inauguration.AddDays(1) : inauguration, "Inauguration Day");
-        if (dc)
-        {
+        if (federal)
             yield return (Nth(year, 2, DayOfWeek.Monday, 3), "Washington's Birthday");
+        if (dc)
             yield return (Shift(new DateOnly(year, 4, 16)), "District of Columbia Emancipation Day");
-        }
 
         yield return (Last(year, 5, DayOfWeek.Monday), "Memorial Day");
         yield return (Shift(new DateOnly(year, 6, 19)), "Juneteenth National Independence Day");
         yield return (Shift(new DateOnly(year, 7, 4)), "Independence Day");
         yield return (Nth(year, 9, DayOfWeek.Monday, 1), "Labor Day");
-        if (dc)
+        if (federal)
             yield return (Nth(year, 10, DayOfWeek.Monday, 2), "Indigenous Peoples' Day (Columbus Day)");
         yield return (Shift(new DateOnly(year, 11, 11)), "Veterans Day");
         yield return (Nth(year, 11, DayOfWeek.Thursday, 4), "Thanksgiving Day");

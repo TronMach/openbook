@@ -186,6 +186,11 @@
             var hires = await quarters.NewHiresAsync(today);
             Add(hires.Count, L["New hires to report to Georgia"], hires.Count == 1 ? $"/payroll/employees/{hires[0].Id}#new-hire" : "/payroll/employees",
                 hires.Count > 0 ? L["Within 10 days of hiring. Next: {0}, by {1}", hires[0].Name, Labels.Date(hires[0].NewHireDue)].Value : null, urgent: hires.Any(e => e.NewHireDue < today));
+            // Direct deposit (L10 P5): paydays whose bank file isn't made yet, by the day banks usually want it.
+            var files = (await Get<OpenBook.Application.Payroll.DirectDepositService>().ToSendAsync()).DistinctBy(d => d.Paycheck.PayDate).ToList();
+            Add(files.Count, L["Direct deposit files to upload"], "/payroll/direct-deposit",
+                files.Count > 0 ? L["Next: payday {0}, upload by {1}", Labels.Date(files[0].Paycheck.PayDate), Labels.Date(files[0].UploadBy)].Value : null,
+                urgent: files.Any(f => f.UploadBy < today));
         }
 
         var unregistered = await Get<OpenBook.Application.SalesTax.NexusService>().UnregisteredAsync(today);

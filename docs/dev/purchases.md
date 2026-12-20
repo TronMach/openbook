@@ -66,4 +66,5 @@ Scanned checks from customers have their own file: `purchases-checks.md`.
 
 ## ACH for personal accounts (2026-11-26)
 
+- `AchBatch.Purpose`: Bills for these files; payroll's direct deposit and prenote files share the table (and the encryption job and file ID modifiers) but are left out of the ACH page, its download, withdraw and API (`payroll.md`, Direct deposit). `Ach.Build` takes an entry description in place of the settings' and zero-dollar prenote entries (codes 23/33).
 - `VendorBankAccount.Personal`: a person's own account (an owner-operator's) is paid in a PPD batch, a business's in CCD; a file has a batch for each kind it carries (`Ach.Build`). See `settlements.md`, B7.
