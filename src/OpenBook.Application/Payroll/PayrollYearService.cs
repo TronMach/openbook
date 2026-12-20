@@ -115,7 +115,7 @@ public sealed class PayrollYearService(
         var settings = await store.GetSettingsAsync(ct) ?? PayrollSettings.Create();
         var company = await companies.GetRequiredCompanyAsync(ct);
         var checks = (await quarters.ChecksAsync(ct)).Select(c => c.Check).Where(c => c.PayDate.Year == year).ToList();
-        var w2s = YearForms.W2s(year, checks);
+        var w2s = YearForms.W2s(year, checks, settings.ReportHealthCoverage);
         var w3 = YearForms.W3(year, w2s);
         var futaPaid = (await store.ListPaymentsAsync(ct)).Where(p => p.Counts && p.Agency == PayrollAgency.Irs940 && p.PeriodEnd.Year == year).Sum(p => p.Amount);
         var wageBase = PayrollTables.Federal.Where(t => t.Year <= year).OrderByDescending(t => t.Year).FirstOrDefault()?.FutaWageBase
@@ -183,6 +183,8 @@ public sealed class PayrollYearService(
                 problems.Add($"{e?.Name ?? "An employee"}'s Social Security number (the employee's page).");
             if (e is not null && !Address(e.Address).IsComplete)
                 problems.Add($"{e.Name}'s street, city, state and ZIP code (the employee's page; the city, state and ZIP on the last line).");
+            if (e is not null && w.Code("TP") > 0m && e.TipOccupationCode is null)
+                problems.Add($"{e.Name}'s tipped occupation code, since they reported tips (the employee's Deductions and tips page).");
         }
 
         return problems;
@@ -205,7 +207,7 @@ public sealed class PayrollYearService(
         var people = report.Sorted.Select(w =>
         {
             var person = report.Employees[w.EmployeeId];
-            return new Efw2Employee(protector.Unprotect(person.ProtectedSsn!) ?? "", person.FirstName, person.LastName, Address(person.Address), w);
+            return new Efw2Employee(protector.Unprotect(person.ProtectedSsn!) ?? "", person.FirstName, person.LastName, Address(person.Address), w, person.TipOccupationCode);
         }).ToList();
         var content = Efw2.Build(year, employer, people);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Exported, PayrollQuarterService.FilingEntity, Guid.Empty, null,
@@ -346,7 +348,7 @@ public sealed class PayrollYearService(
     {
         var a = Address(e.Address);
         var lines = a.IsComplete ? $"{a.Street}\n{a.City}, {a.State} {a.Zip}" : e.Address ?? "";
-        return new W2Copy(w, e.SsnLast4 is { } last ? $"XXX-XX-{last}" : "", e.FirstName, e.LastName, lines);
+        return new W2Copy(w, e.SsnLast4 is { } last ? $"XXX-XX-{last}" : "", e.FirstName, e.LastName, lines, e.TipOccupationCode);
     }
 
     private static string Letters(string value) => new([.. value.Where(c => char.IsLetterOrDigit(c) || c == ' ')]);

@@ -1,21 +1,31 @@
 namespace OpenBook.Domain.Payroll;
 
+/// <summary>A W-2 box 12 entry: its code and amount.</summary>
+public sealed record W2Code(string Code, decimal Amount);
+
 /// <summary>
 /// One employee's W-2 for a year, added up from their approved paychecks (typed, imported, calculated or from before
-/// OpenBook alike). Box 6 holds Medicare and Additional Medicare withheld. Boxes OpenBook keeps nothing for yet (7, 8, 10,
-/// 11, 12, 13, 14) are empty; state boxes 15 to 17 are Georgia's when there are Georgia wages or withholding.
+/// OpenBook alike). Box 3 is Social Security wages without tips, box 7 the tips; box 6 holds Medicare and Additional
+/// Medicare withheld. Box 12 has the deferrals, HSA, health coverage (when reported), tips (TP) and qualified overtime
+/// (TT), and uncollected Social Security and Medicare on tips (A, B); box 13 is ticked for a retirement plan. Boxes 8, 10, 11 and 14a are empty; state boxes 15 to 17 are Georgia's
+/// when there are Georgia wages or withholding.
 /// </summary>
 public sealed record W2Form(
     Guid EmployeeId, int Year, decimal Wages, decimal FederalIncomeTax, decimal SocialSecurityWages, decimal SocialSecurityTax,
-    decimal MedicareWages, decimal MedicareTax, decimal StateWages, decimal StateTax)
+    decimal MedicareWages, decimal MedicareTax, decimal StateWages, decimal StateTax,
+    decimal SocialSecurityTips = 0m, IReadOnlyList<W2Code>? Box12 = null, bool RetirementPlan = false)
 {
     public bool HasGeorgia => StateWages != 0m || StateTax != 0m;
+
+    public IReadOnlyList<W2Code> Codes => Box12 ?? [];
+
+    public decimal Code(string code) => Codes.Where(c => c.Code == code).Sum(c => c.Amount);
 }
 
 /// <summary>The W-3: the W-2s' totals, which go to the SSA with them (the W-2 file's RT record carries them).</summary>
 public sealed record FormW3(
     int Year, int Forms, decimal Wages, decimal FederalIncomeTax, decimal SocialSecurityWages, decimal SocialSecurityTax,
-    decimal MedicareWages, decimal MedicareTax, decimal StateWages, decimal StateTax);
+    decimal MedicareWages, decimal MedicareTax, decimal StateWages, decimal StateTax, decimal SocialSecurityTips = 0m);
 
 /// <summary>Georgia's G-1003: the year's W-2s with Georgia wages, their Georgia wages and withholding.</summary>
 public sealed record FormG1003(int Year, int Forms, decimal Wages, decimal Withheld);
@@ -78,10 +88,13 @@ public sealed class Form940
         var mine = checks.Where(c => c.PayDate.Year == year).ToList();
         var warnings = new List<string>();
         decimal exempt = 0m, over = 0m;
-        // Per employee: what isn't FUTA wages is either over the wage base (once the base is reached) or exempt.
+        // Per employee: cafeteria plan deductions and the employer's contributions are exempt payments; what else isn't
+        // FUTA wages is either over the wage base (once the base is reached) or exempt.
+        var fringe = mine.Sum(c => c.CafeteriaPlan + c.EmployerContributions - c.Benefit(PayLineKind.EmployerRetirement));
+        var retirement = mine.Sum(c => c.Benefit(PayLineKind.EmployerRetirement));
         foreach (var employee in mine.GroupBy(c => c.EmployeeId))
         {
-            var gross = employee.Sum(c => c.Gross);
+            var gross = employee.Sum(c => c.Gross - c.CafeteriaPlan);
             var futa = employee.Sum(c => c.FutaWages);
             var rest = Math.Max(0m, gross - futa);
             if (futa >= wageBase)
@@ -89,6 +102,9 @@ public sealed class Form940
             else
                 exempt += rest;
         }
+
+        var other = exempt;
+        exempt += fringe + retirement;
 
         var taxable = mine.Sum(c => c.FutaWages);
         var tax = Cents(taxable * Rate);
@@ -104,8 +120,12 @@ public sealed class Form940
         var multiState = mine.Any(c => !c.InGeorgia && c.FutaWages > 0m);
         if (multiState)
             warnings.Add("Some FUTA wages were paid outside Georgia. A business paying unemployment tax in more than one state ticks line 1b and files Schedule A (Form 940), which OpenBook doesn't fill.");
-        if (exempt > 0m)
-            warnings.Add($"Line 4 has {exempt:N2} of payments that weren't FUTA wages. On the form, tick the box on line 4 that says why (4a fringe benefits, 4b group-term life insurance, 4c retirement, 4d dependent care, 4e other).");
+        if (fringe > 0m)
+            warnings.Add($"Line 4 includes {fringe:N2} of health premiums and HSA contributions (the cafeteria plan's and yours): tick 4a, fringe benefits.");
+        if (retirement > 0m)
+            warnings.Add($"Line 4 includes {retirement:N2} of your contributions to employees' retirement plans: tick 4c, retirement/pension.");
+        if (other > 0m)
+            warnings.Add($"Line 4 has {other:N2} of other payments that weren't FUTA wages. On the form, tick the box on line 4 that says why (4a fringe benefits, 4b group-term life insurance, 4c retirement, 4d dependent care, 4e other).");
         if (mine.Any(c => c.IsHistory))
             warnings.Add("Some paychecks this year are from before OpenBook. Record the FUTA deposits your previous payroll service made for them (Pay liabilities, Record a payment, made outside OpenBook) so line 13 counts them.");
         var balance = Math.Max(0m, tax - deposits);
@@ -117,7 +137,7 @@ public sealed class Form940
             Year = year,
             State = mine.Any(c => c.InGeorgia) ? "GA" : null,
             MultiState = multiState,
-            TotalPayments = mine.Sum(c => c.Gross),
+            TotalPayments = mine.Sum(c => c.Gross + c.EmployerContributions),
             ExemptPayments = exempt,
             OverWageBase = over,
             TaxableWages = taxable,
@@ -141,20 +161,47 @@ public static class YearForms
     /// <summary>Form 940's due date: January 31 after the year (February 10 when every deposit was made on time), moved past a weekend or holiday.</summary>
     public static DateOnly Form940Due(int year) => W2Due(year, HolidayCalendar.DistrictOfColumbia);
 
-    /// <summary>One W-2 for each employee with an approved paycheck in the year, in no particular order.</summary>
-    public static IReadOnlyList<W2Form> W2s(int year, IReadOnlyList<QuarterCheck> checks)
+    /// <summary>The order box 12's codes go in: one-letter codes first, then two-letter ones, each alphabetical.</summary>
+    public static readonly IReadOnlyList<string> Box12Order = ["A", "B", "D", "E", "W", "AA", "BB", "DD", "TP", "TT"];
+
+    /// <summary>
+    /// One W-2 for each employee with an approved paycheck in the year, in no particular order. <paramref name="healthCoverage"/>
+    /// reports box 12 DD, the cost of health coverage (the employee's cafeteria plan premiums and the employer's share).
+    /// </summary>
+    public static IReadOnlyList<W2Form> W2s(int year, IReadOnlyList<QuarterCheck> checks, bool healthCoverage = false)
     {
         ArgumentNullException.ThrowIfNull(checks);
-        return [.. checks.Where(c => c.PayDate.Year == year).GroupBy(c => c.EmployeeId).Select(g => new W2Form(g.Key, year,
-            g.Sum(c => c.FederalIncomeWages), g.Sum(c => c.FederalIncomeTax), g.Sum(c => c.SocialSecurityWages), g.Sum(c => c.SocialSecurity),
-            g.Sum(c => c.MedicareWages), g.Sum(c => c.Medicare + c.AdditionalMedicare), g.Sum(c => c.GeorgiaIncomeWages), g.Sum(c => c.GeorgiaIncomeTax)))];
+        return [.. checks.Where(c => c.PayDate.Year == year).GroupBy(c => c.EmployeeId).Select(g =>
+        {
+            decimal Sum(params PayLineKind[] kinds) => g.Sum(c => kinds.Sum(c.Benefit));
+            var amounts = new Dictionary<string, decimal>
+            {
+                ["A"] = g.Sum(c => c.UncollectedSocialSecurity),
+                ["B"] = g.Sum(c => c.UncollectedMedicare),
+                ["D"] = Sum(PayLineKind.Retirement401k),
+                ["E"] = Sum(PayLineKind.Retirement403b),
+                ["W"] = Sum(PayLineKind.HsaContribution, PayLineKind.EmployerHsa),
+                ["AA"] = Sum(PayLineKind.Roth401k),
+                ["BB"] = Sum(PayLineKind.Roth403b),
+                ["DD"] = healthCoverage ? Sum(PayLineKind.HealthPremium, PayLineKind.EmployerHealth) : 0m,
+                ["TP"] = g.Sum(c => c.Tips),
+                ["TT"] = g.Sum(c => c.QualifiedOvertime),
+            };
+            var tips = g.Sum(c => c.SocialSecurityTips);
+            return new W2Form(g.Key, year,
+                g.Sum(c => c.FederalIncomeWages), g.Sum(c => c.FederalIncomeTax), g.Sum(c => c.SocialSecurityWages) - tips, g.Sum(c => c.SocialSecurity),
+                g.Sum(c => c.MedicareWages), g.Sum(c => c.Medicare + c.AdditionalMedicare), g.Sum(c => c.GeorgiaIncomeWages), g.Sum(c => c.GeorgiaIncomeTax),
+                tips, [.. Box12Order.Where(code => amounts[code] != 0m).Select(code => new W2Code(code, amounts[code]))],
+                Sum(PayLineKind.Retirement401k, PayLineKind.Retirement403b, PayLineKind.Roth401k, PayLineKind.Roth403b, PayLineKind.EmployerRetirement) > 0m);
+        })];
     }
 
     public static FormW3 W3(int year, IReadOnlyList<W2Form> forms)
     {
         ArgumentNullException.ThrowIfNull(forms);
         return new FormW3(year, forms.Count, forms.Sum(f => f.Wages), forms.Sum(f => f.FederalIncomeTax), forms.Sum(f => f.SocialSecurityWages),
-            forms.Sum(f => f.SocialSecurityTax), forms.Sum(f => f.MedicareWages), forms.Sum(f => f.MedicareTax), forms.Sum(f => f.StateWages), forms.Sum(f => f.StateTax));
+            forms.Sum(f => f.SocialSecurityTax), forms.Sum(f => f.MedicareWages), forms.Sum(f => f.MedicareTax), forms.Sum(f => f.StateWages), forms.Sum(f => f.StateTax),
+            forms.Sum(f => f.SocialSecurityTips));
     }
 
     public static FormG1003 G1003(int year, IReadOnlyList<W2Form> forms)
@@ -176,6 +223,7 @@ public static class YearForms
         Check("Box 1 (wages)", w3.Wages, "line 2", quarters.Sum(q => q.Wages));
         Check("Box 2 (federal income tax withheld)", w3.FederalIncomeTax, "line 3", quarters.Sum(q => q.FederalIncomeTax));
         Check("Box 3 (Social Security wages)", w3.SocialSecurityWages, "line 5a", quarters.Sum(q => q.SocialSecurityWages));
+        Check("Box 7 (Social Security tips)", w3.SocialSecurityTips, "line 5b", quarters.Sum(q => q.SocialSecurityTips));
         Check("Box 5 (Medicare wages)", w3.MedicareWages, "line 5c", quarters.Sum(q => q.MedicareWages));
         return differences;
 

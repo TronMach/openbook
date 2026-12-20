@@ -50,6 +50,15 @@ internal sealed class EfPayrollStore(OpenBookDbContext db) : IPayrollStore
 
     public void Remove(EmployeeBankAccount account) => db.EmployeeBankAccounts.Remove(account);
 
+    public async Task<IReadOnlyList<EmployeeBenefit>> ListBenefitsAsync(Guid? employeeId, CancellationToken ct) =>
+        await db.EmployeeBenefits.Where(b => employeeId == null || b.EmployeeId == employeeId).ToListAsync(ct);
+
+    public Task<EmployeeBenefit?> GetBenefitAsync(Guid id, CancellationToken ct) => db.EmployeeBenefits.SingleOrDefaultAsync(b => b.Id == id, ct);
+
+    public void Add(EmployeeBenefit benefit) => db.EmployeeBenefits.Add(benefit);
+
+    public void Remove(EmployeeBenefit benefit) => db.EmployeeBenefits.Remove(benefit);
+
     // SQLite can't order by a DateTimeOffset: ordered here.
     public async Task<IReadOnlyList<AchBatch>> ListBankFilesAsync(CancellationToken ct) =>
         (await db.AchBatches.AsNoTracking().Where(b => b.Purpose != AchPurpose.Bills).ToListAsync(ct)).OrderByDescending(b => b.CreatedAt.UtcTicks).ToList();

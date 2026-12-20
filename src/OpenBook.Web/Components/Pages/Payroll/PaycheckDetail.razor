@@ -104,9 +104,13 @@
                     </tr>
                 }
                 <tr><th scope="row">@L["Gross pay"]</th><td></td><td class="num">@p.Gross.ToString("N2")</td><td></td></tr>
-                @foreach (var line in p.Lines.Where(l => PayLineKinds.IsEmployeeTax(l.Kind)))
+                @foreach (var line in p.Lines.Where(l => PayLineKinds.IsEmployeeTax(l.Kind) || PayLineKinds.IsDeduction(l.Kind)))
                 {
                     @Row(line)
+                }
+                @if (p.CashTips != 0m)
+                {
+                    <tr><td>@L["Cash tips already received"]</td><td></td><td class="num">−@p.CashTips.ToString("N2")</td><td></td></tr>
                 }
                 <tr><th scope="row">@L["Net pay"]</th><td></td><td class="num">@p.Net.ToString("N2")</td><td></td></tr>
             </tbody>
@@ -128,6 +132,30 @@
                 <tr><th scope="row">@L["Total"]</th><td class="num">@p.EmployerTaxes.ToString("N2")</td><td></td></tr>
             </tbody>
         </table>
+
+        @if (p.Lines.Any(l => PayLineKinds.IsEmployerContribution(l.Kind)))
+        {
+            <h2>@L["Your contributions"]</h2>
+            <p class="muted">@L["What you pay into the employee's plans beside the pay: not wages, and not taken from the paycheck."]</p>
+            <table class="data">
+                <thead><tr><th>@L["Line"]</th><th class="num">@L["Amount"]</th><th>@L["Calculated"]</th></tr></thead>
+                <tbody>
+                    @foreach (var line in p.Lines.Where(l => PayLineKinds.IsEmployerContribution(l.Kind)))
+                    {
+                        <tr>
+                            <td>@PayrollLabels.Line(L, line.Kind)</td>
+                            <td class="num">@line.Amount.ToString("N2")</td>
+                            <td>@Calculated(line)</td>
+                        </tr>
+                    }
+                    <tr><th scope="row">@L["Total"]</th><td class="num">@p.EmployerContributions.ToString("N2")</td><td></td></tr>
+                </tbody>
+            </table>
+        }
+        @if (p.QualifiedOvertime != 0m || p.Tips != 0m)
+        {
+            <p class="hint">@L["For the W-2: qualified overtime (box 12 TT) {0}, tips reported (box 12 TP) {1}, Social Security tips (box 7) {2}.", p.QualifiedOvertime.ToString("N2"), p.Tips.ToString("N2"), p.SocialSecurityTips.ToString("N2")]</p>
+        }
 
         <details class="more-options" id="math">
             <summary>@L["Show the math"]</summary>
@@ -230,7 +258,14 @@
                                         RegularHours="@p.Lines.FirstOrDefault(l => l.Kind is PayLineKind.Regular or PayLineKind.Salary && l.Hours is not null)?.Hours"
                                         OvertimeHours="@p.Lines.FirstOrDefault(l => l.Kind == PayLineKind.Overtime)?.Hours"
                                         Salary="@(p.Lines.Any(l => l.Kind == PayLineKind.Salary) ? p.Amount(PayLineKind.Salary) : null)"
-                                        Bonus="p.Amount(PayLineKind.Bonus)" Commission="p.Amount(PayLineKind.Commission)" Memo="@p.Memo" />
+                                        Bonus="p.Amount(PayLineKind.Bonus)" Commission="p.Amount(PayLineKind.Commission)"
+                                        CashTips="p.Amount(PayLineKind.CashTips)" ChargedTips="p.Amount(PayLineKind.ChargedTips)" Memo="@p.Memo" />
+                        @if (_benefitKinds.Count > 0)
+                        {
+                            <h3>@L["Type over a deduction"]</h3>
+                            <p class="hint">@L["For this paycheck only: the employee's usual amounts are on their Deductions and tips page."] <ActionLink Href="@($"/payroll/employees/{p.EmployeeId}/deductions")">@L["Deductions and tips"]</ActionLink></p>
+                            <TypedTaxes Kinds="_benefitKinds" Values="_typed" Calculated="_calculated" />
+                        }
                         <h3>@L["Type over a tax"]</h3>
                         <p class="hint">@L["Leave a field blank to use OpenBook's amount. A typed amount stays typed when the paycheck is worked out again, and the calculated one is kept beside it."]</p>
                         <TypedTaxes Kinds="OpenBook.Web.Endpoints.PayrollEndpoints.TypedKinds" Values="_typed" Calculated="_calculated" />
@@ -306,6 +341,7 @@
     private string? _nextCheck;
     private PayPlan? _plan;
     private bool _hasAccounts;
+    private IReadOnlyList<PayLineKind> _benefitKinds = [];
 
     [Parameter]
     public Guid Id { get; set; }
@@ -336,6 +372,7 @@
         _steps = PayrollService.StepsOf(p);
         _typed = p.Lines.Where(l => l.Overridden || (p.IsHistory && !PayLineKinds.IsEarning(l.Kind))).ToDictionary(l => l.Kind, l => l.Amount);
         _calculated = p.Lines.Where(l => l.Calculated is not null).ToDictionary(l => l.Kind, l => l.Calculated!.Value);
+        _benefitKinds = [.. p.Lines.Where(l => PayLineKinds.IsBenefit(l.Kind)).Select(l => l.Kind).Distinct().Order()];
         if (p.Status == PaycheckStatus.Draft && !p.IsHistory)
             _banks = [.. (await Accounts.GetChartAsync()).Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type == AccountType.Bank)];
         if (p.Status == PaycheckStatus.Draft && !p.IsHistory)

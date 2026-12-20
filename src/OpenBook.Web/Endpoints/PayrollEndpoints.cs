@@ -312,7 +312,7 @@ public static class PayrollEndpoints
     private static PaycheckDraft Draft(IFormCollection form, Guid employeeId)
     {
         var typed = new Dictionary<PayLineKind, decimal>();
-        foreach (var kind in TypedKinds)
+        foreach (var kind in TypedKinds.Concat(Enum.GetValues<PayLineKind>().Where(PayLineKinds.IsBenefit)))
         {
             if (FormNumbers.Amount(form[$"typed:{kind}"]) is { } amount)
                 typed[kind] = amount;
@@ -323,7 +323,7 @@ public static class PayrollEndpoints
         var payDate = Date(form["payDate"]) ?? throw new DomainException("paycheck.pay_date", "Enter the pay date.");
         return new PaycheckDraft(employeeId, periodStart, periodEnd, payDate, FormNumbers.Number(form["regularHours"]), FormNumbers.Number(form["overtimeHours"]),
             FormNumbers.Amount(form["salary"]), FormNumbers.Amount(form["bonus"]) ?? 0m, FormNumbers.Amount(form["commission"]) ?? 0m, typed,
-            form["history"] == "true", form["memo"]);
+            form["history"] == "true", form["memo"], FormNumbers.Amount(form["cashTips"]) ?? 0m, FormNumbers.Amount(form["chargedTips"]) ?? 0m);
     }
 
     private static EmployeeDetails Details(IFormCollection form) => new(

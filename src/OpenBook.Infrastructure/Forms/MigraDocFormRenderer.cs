@@ -240,6 +240,14 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
             foreach (var line in stub.Taxes)
                 Body(taxes, look, three, stripe++, line.Description, Amount(line.Current), Amount(line.YearToDate));
             Body(taxes, look, three, 0, "Total taxes", Amount(stub.Taxes.Sum(t => t.Current)), Amount(stub.Taxes.Sum(t => t.YearToDate))).Format.Font.Italic = true;
+            if (stub.Deductions is { Count: > 0 } deductions)
+            {
+                stripe = 0;
+                foreach (var line in deductions)
+                    Body(taxes, look, three, stripe++, line.Description, Amount(line.Current), Amount(line.YearToDate));
+                Body(taxes, look, three, 0, "Total deductions", Amount(deductions.Sum(t => t.Current)), Amount(deductions.Sum(t => t.YearToDate))).Format.Font.Italic = true;
+            }
+
             Body(taxes, look, three, 0, "Net pay", Money(stub.Net, stub.Currency), Money(stub.NetYearToDate, stub.Currency)).Format.Font.Bold = true;
             // Kept on one page with its heading.
             taxes.Rows[0].KeepWith = taxes.Rows.Count - 1;
@@ -367,6 +375,8 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
             Add(line.Description, Hours(line.Hours), line.Rate is { } rate ? rate.ToString("#,##0.00##", CultureInfo.CurrentCulture) : "", Amount(line.Current), Amount(line.YearToDate));
         Add("Gross pay", "", "", Amount(stub.Gross), Amount(stub.GrossYearToDate), bold: true, rule: true);
         foreach (var line in stub.Taxes)
+            Add(line.Description, "", "", $"−{Amount(line.Current)}", Amount(line.YearToDate));
+        foreach (var line in stub.Deductions ?? [])
             Add(line.Description, "", "", $"−{Amount(line.Current)}", Amount(line.YearToDate));
         Add("Net pay", "", "", Amount(stub.Net), Amount(stub.NetYearToDate), bold: true, rule: true);
     }

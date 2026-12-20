@@ -29,5 +29,14 @@
       "standard": [[0, 0, 0], [16325, 0, 10], [34575, 1825, 12], [85975, 7993, 22], [125425, 16672, 24], [224625, 40480, 32], [280875, 58480, 35], [677675, 197360, 37]],
       "step2": [[0, 0, 0], [12463, 0, 10], [21588, 912.50, 12], [47288, 3996.50, 22], [67013, 8336, 24], [116613, 20240, 32], [144738, 29240, 35], [343138, 98680, 37]]
     }
+  },
+  "limits": {
+    "electiveDeferral": 25500,
+    "catchUp50": 8500,
+    "catchUp60To63": 11750,
+    "hsaSelfOnly": 4500,
+    "hsaFamily": 9000,
+    "hsaCatchUp55": 1000,
+    "source": "IRS Notice 2026-66 (402(g) deferrals and catch-ups, https://www.irs.gov/pub/irs-drop/n-26-66.pdf) and Rev. Proc. 2026-24 section 3.01 (HSA limits, https://www.irs.gov/pub/irs-drop/rp-26-24.pdf); the HSA catch-up is $1,000 by statute (section 223(b)(3)); checked 2026-12-20"
   }
 }

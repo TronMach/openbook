@@ -1,6 +1,7 @@
 @page "/payroll/employees/new"
 @page "/payroll/employees/{Id:guid}"
 @inject DirectDepositService Deposits
+@inject PayrollBenefitService Benefits
 @inject PayrollService Payroll
 @inject OpenBook.Application.Projects.WorkerService Workers
 
@@ -290,6 +291,28 @@
                 <ActionLink Class="button secondary" Href="@($"/payroll/employees/{_employee.Id}/direct-deposit")">@(_accounts.Count == 0 ? L["Set up direct deposit"] : L["Change direct deposit"])</ActionLink>
             </section>
 
+            <section class="card" id="deductions" aria-labelledby="deductions-title">
+                <h2 id="deductions-title">@L["Deductions and tips"]</h2>
+                @if (_benefits.Count == 0)
+                {
+                    <p>@L["No deductions or contributions."]</p>
+                }
+                else
+                {
+                    <ul>
+                        @foreach (var b in _benefits)
+                        {
+                            <li>@PayrollLabels.Line(L, b.Kind): @PayrollLabels.Method(L, b)@(b.EndsOn is { } end ? L[" (last pay date {0})", end.ToString("d")] : "")</li>
+                        }
+                    </ul>
+                }
+                @if (_employee.TipOccupationCode is { } tipCode)
+                {
+                    <p>@L["Tipped occupation code: {0}", tipCode]</p>
+                }
+                <ActionLink Class="button secondary" Href="@($"/payroll/employees/{_employee.Id}/deductions")">@L["Change deductions and tips"]</ActionLink>
+            </section>
+
             <section class="card" id="w2-consent" aria-labelledby="w2-consent-title">
                 <h2 id="w2-consent-title">@L["Electronic W-2"]</h2>
                 @if (_employee.ElectronicW2ConsentOn is { } agreed)
@@ -349,6 +372,7 @@
     private Employee? _employee;
     private IReadOnlyList<Paycheck> _paychecks = [];
     private IReadOnlyList<EmployeeBankAccount> _accounts = [];
+    private IReadOnlyList<EmployeeBenefit> _benefits = [];
     private IReadOnlyList<OpenBook.Domain.Projects.Worker> _workers = [];
 
     [Parameter]
@@ -370,6 +394,7 @@
             {
                 _paychecks = [.. (await Payroll.ListPaychecksAsync(id)).Select(v => v.Paycheck)];
                 _accounts = await Deposits.AccountsAsync(id);
+                _benefits = await Benefits.ListAsync(id);
             }
         }
 
