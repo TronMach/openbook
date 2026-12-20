@@ -241,6 +241,34 @@
             <div class="actions"><button type="submit">@L["Save"]</button></div>
         </PostForm>
 
+        @if (_employee is not null && _employee.WorksInGeorgia)
+        {
+            <section class="card" id="new-hire" aria-labelledby="new-hire-title">
+                <h2 id="new-hire-title">@L["Georgia new hire report"]</h2>
+                @if (_employee.NewHireReportedOn is { } reported)
+                {
+                    <p>@L["Reported to Georgia's new hire registry on {0}.", reported.ToString("d")]</p>
+                    <PostForm Action="@($"/payroll/employees/{_employee.Id}/new-hire")">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="reportedOn" value="" />
+                        <button type="submit" class="secondary">@L["Clear the date"]</button>
+                    </PostForm>
+                }
+                else
+                {
+                    <p>@L["Georgia asks employers to report each new or rehired employee within {0} days of the hire date, so by {1} for {2}. Report on the Georgia New Hire Reporting Program's site with the employee's name, address, Social Security number, date of birth and hire date, and your business's name, address and EIN.", Employee.NewHireDays, _employee.NewHireDue.ToString("d"), _employee.Name]</p>
+                    <PostForm Action="@($"/payroll/employees/{_employee.Id}/new-hire")" class="row">
+                        <AntiforgeryToken />
+                        <div class="field">
+                            <label for="new-hire-on">@L["Reported on"]</label>
+                            <input id="new-hire-on" name="reportedOn" type="date" required value="@CompanyTime.Today.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="actions"><button type="submit">@L["Mark as reported"]</button></div>
+                    </PostForm>
+                }
+            </section>
+        }
+
         @if (_employee is not null)
         {
             <section class="card" aria-labelledby="checks-title">

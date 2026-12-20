@@ -295,10 +295,30 @@ public sealed class PayrollSettings
     /// <summary>The day the FLSA workweek starts on, for overtime over 40 hours a week. Monday until set, like time sheets.</summary>
     public DayOfWeek WorkweekStart { get; private set; } = DayOfWeek.Monday;
 
+    /// <summary>The federal deposit schedule for Form 941 taxes, from the July-to-June lookback (Pub 15 section 11). Monthly for a new employer.</summary>
+    public DepositSchedule FederalSchedule { get; private set; } = DepositSchedule.Monthly;
+
+    /// <summary>Georgia's withholding payer type, as the Department of Revenue assigned it.</summary>
+    public GeorgiaPayer GeorgiaPayer { get; private set; } = GeorgiaPayer.Monthly;
+
+    /// <summary>The Georgia withholding number on the G-7 (the Department of Revenue's).</summary>
+    public string? GeorgiaWithholdingId { get; private set; }
+
+    /// <summary>The Georgia Department of Labor employer account number on the DOL-4.</summary>
+    public string? GeorgiaDolAccount { get; private set; }
+
     public static PayrollSettings Create() => new() { Id = Guid.CreateVersion7(), SutaPercent = NewEmployerSutaPercent, WorkweekStart = DayOfWeek.Monday };
 
     public void SetWorkweek(DayOfWeek start) =>
         WorkweekStart = Enum.IsDefined(start) ? start : throw new DomainException("payroll.workweek", "Choose the day the workweek starts on.");
+
+    public void SetFilingDetails(DepositSchedule federal, GeorgiaPayer georgia, string? georgiaWithholdingId, string? georgiaDolAccount)
+    {
+        FederalSchedule = Enum.IsDefined(federal) ? federal : throw new DomainException("payroll.deposit_schedule", "Choose the federal deposit schedule.");
+        GeorgiaPayer = Enum.IsDefined(georgia) ? georgia : throw new DomainException("payroll.georgia_payer", "Choose how often Georgia withholding is paid.");
+        GeorgiaWithholdingId = Text.Optional(georgiaWithholdingId, 20, "payroll.georgia_id_too_long", "Georgia withholding number");
+        GeorgiaDolAccount = Text.Optional(georgiaDolAccount, 20, "payroll.georgia_dol_too_long", "Georgia DOL account number");
+    }
 
     public void SetSuta(decimal percent, int? year)
     {

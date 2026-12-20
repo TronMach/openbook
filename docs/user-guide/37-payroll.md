@@ -2,14 +2,15 @@
 
 Payroll keeps your employees in OpenBook and works out each paycheck: federal income tax, Social Security, Medicare, federal unemployment (FUTA), and Georgia income tax and unemployment. Each paycheck you approve is posted to your books. OpenBook calculates and records; **you** pay your employees, deposit the taxes and file the returns.
 
-> **Payroll is a preview.** Check every calculated paycheck against your current payroll service, or against a pay register you trust, before you pay anyone from it. The quarterly and year-end forms (941, 940, G-7, DOL-4, W-2) and direct deposit come in later steps.
+> **Payroll is a preview.** Check every calculated paycheck against your current payroll service, or against a pay register you trust, before you pay anyone from it. OpenBook fills the quarterly returns (941 with Schedule B, Georgia G-7 and DOL-4); the year-end forms (940, W-2) and direct deposit come in later steps.
 
 ## What it does and doesn't do
 
 - It calculates federal withholding by the IRS's own method (Publication 15-T, the worksheet for payroll software), Social Security and Medicare with their yearly limits, the Additional Medicare tax over $200,000, FUTA on the first $7,000, and Georgia's withholding and unemployment.
 - It shows the math behind every amount, line by line, on each paycheck.
 - It posts each approved paycheck: wages and your payroll taxes as expenses, each tax you owe as a liability, and the net pay out of the bank account you choose.
-- It doesn't pay anyone, move money, deposit taxes or file anything. You pay your employees, deposit the taxes (EFTPS for the IRS, the Georgia Tax Center for Georgia) and file the 941, 940, G-7 and DOL-4 yourself.
+- It shows what you owe each agency and when it's due, and fills the quarterly returns: Form 941 (the IRS's own form, filled in), Schedule B, and the Georgia G-7 and DOL-4 figures.
+- It doesn't pay anyone, move money, deposit taxes or file anything. You pay your employees, deposit the taxes (EFTPS for the IRS, the Georgia Tax Center and the Department of Labor's Employer Portal for Georgia) and file the 941, 940, G-7 and DOL-4 yourself.
 - It calculates Georgia only. For an employee who works in another state, type that state's amounts on each paycheck.
 - Not handled yet: deductions and benefits (401(k), health premiums, garnishments), tips, nonresident aliens, employees who live in one state and work in another, and corrections to a quarter you've already filed.
 
@@ -97,13 +98,15 @@ Under **Change and work it out again**, type any tax over OpenBook's amount. The
 
 OpenBook makes these accounts the first time you approve a paycheck, or uses yours if you already have accounts with these names (or "Wages", "Payroll Expenses", "Employer Payroll Taxes" for the expenses). You can rename them on the chart of accounts afterwards.
 
-When you deposit a tax, record it from your bank to its payable account (**Banking → Write a check or expense**), so the payable account shows what's still owed.
+When you deposit a tax, record it on **Payroll → Pay liabilities** (see [Paying payroll taxes](#paying-payroll-taxes)), so the payable accounts show what's still owed and the 941 counts the deposit.
 
 **Discard draft** throws away a draft you don't want.
 
 ### Voiding
 
 Void a paycheck only if it wasn't cashed and its quarter hasn't been filed: its entry is reversed on the same date. If its taxes were already deposited, they count toward your next deposit. A cashed paycheck that was wrong is put right on the employee's next paycheck instead.
+
+Once a quarter's 941 is marked filed, OpenBook won't void or approve a paycheck dated in that quarter, because the return would no longer match. Correct it on a later paycheck and file a Form 941-X for the quarter (see the IRS's instructions for Form 941-X). If the 941 was marked filed by mistake, **Remove the filing note** on the quarter's page opens it again.
 
 ## Pay runs
 
@@ -153,6 +156,66 @@ Most businesses start payroll in OpenBook partway through a year. The yearly lim
 3. **Work it out**, check it, then **Keep it**.
 
 These paychecks count toward the year's totals and limits but post nothing, because those wages are already in your books. Starting at the beginning of a quarter keeps the quarterly forms simplest.
+
+- Quarters your old service filed: on **Payroll → Quarterly returns**, open each one and mark its returns filed with **Filed by a previous payroll service, not from OpenBook** ticked. OpenBook then doesn't list them as returns to file, and the 941's $2,500 rule uses what they reported if you type it.
+- Switching in the middle of a quarter: that quarter's 941 counts the paychecks from before OpenBook too. Record the deposits your old service made for them on **Pay liabilities**, with **Paid by a previous payroll service** ticked: they post nothing and count on the 941's line 13.
+
+## Paying payroll taxes
+
+**Payroll → Pay liabilities** shows what approved paychecks owe each agency and when it's due:
+
+- **IRS: Form 941 taxes**: federal income tax withheld and both shares of Social Security and Medicare, due by the deposit schedule in **Payroll settings**:
+  - **Monthly**: a month's paydays by the 15th of the next month. Every new employer starts here.
+  - **Semiweekly**: paydays on Wednesday, Thursday or Friday by the next Wednesday; Saturday to Tuesday by the next Friday. When a deposit period crosses the end of a quarter it's two deposits, due the same day.
+  - **With the 941**: when the quarter's taxes (or the last quarter's) are under $2,500, they can be paid with the return. OpenBook warns when a quarter goes over.
+  - **$100,000 in a day**: due the next business day, whatever your schedule. A monthly depositor who reaches it becomes semiweekly for the rest of that year and the next; OpenBook says so, and you change the setting for next year.
+- **IRS: FUTA**: a quarter's FUTA is due by the end of the next month once the year's unpaid FUTA is over $500; otherwise it's carried on, and whatever's left is due by January 31 (with Form 940 if it's $500 or less).
+- **Georgia withholding**: monthly, semiweekly or quarterly, as the Department of Revenue told you (**Georgia withholding paid** in **Payroll settings**).
+- **Georgia unemployment**: each quarter's, with its DOL-4, by the end of the next month.
+
+Due dates that fall on a weekend or a legal holiday move to the next business day. For the IRS that's the District of Columbia's holidays, as Publication 15 says; for Georgia, OpenBook moves dates only past holidays Georgia surely keeps, so a Georgia date may be a day earlier than Georgia allows, never later.
+
+The IRS sets your deposit schedule each year from the 941 taxes of the July to June before (the "lookback period"); check it each fall in **Payroll settings**.
+
+When you've paid, choose **Record payment** beside the deposit, or fill in **Record a payment**: who it went to, the paydays it covers, the day you paid, the amount, the bank account and the EFTPS or Georgia confirmation number. OpenBook posts it from the bank to the payable accounts (a 941 deposit is split between Federal Withholding Payable and FICA Payable as the paydays' taxes were). A payment that went wrong is voided from the **Payments** list, which reverses its entry.
+
+What's due in the next 10 days, or is late, also shows on the home page's to-do list and on **Payroll**.
+
+## Quarterly returns
+
+**Payroll → Quarterly returns** lists each quarter with its paychecks and where each return stands. Open a quarter to see its three returns worked out from its approved paychecks, those from before OpenBook included.
+
+### Form 941
+
+The page shows the 941 line by line: employees paid for the pay period that includes the 12th of the quarter's last month (line 1), wages, federal income tax, Social Security and Medicare wages and tax (lines 5a to 5e), the adjustment for fractions of cents (line 7), the total (line 12), your recorded deposits (line 13) and any balance due or overpayment. Line 7 is usually a few cents: the return works the taxes out on the quarter's wages, the paychecks check by check. Lines OpenBook doesn't keep data for (tips, third-party sick pay, group-term life insurance, the research credit) are left blank.
+
+Line 16 shows the tax liability the way your deposit schedule needs it: nothing under $2,500, each month's for a monthly depositor, each payday's on Schedule B for a semiweekly one. Each adds up to line 12; a few cents of rounding go on the last payday.
+
+**Form 941 (PDF)** opens the IRS's own fillable Form 941 for the year, filled in, with Schedule B behind it when you're semiweekly and the payment voucher (Form 941-V) filled when there's a balance due. Before you file it:
+
+1. Check every figure against your records.
+2. Answer Parts 3 and 4 (business closed, seasonal employer, third-party designee), and on line 15 choose whether an overpayment is applied to the next return or refunded.
+3. Sign and date page 2, and file it by mail or through a filing service. OpenBook doesn't file it.
+
+The form needs the company's EIN and address (**Settings → Company details**): put the city, state and ZIP code on the address's last line, like `Atlanta, GA 30303`. The 941 is printed for one year ("Form 941 for 2026"), so each new year's form comes with an OpenBook update. Until then the page shows the figures to copy onto the form from irs.gov.
+
+### Georgia G-7
+
+The G-7 section shows Georgia income tax withheld and paid for each month of the quarter, and for a semiweekly payer each payday's withholding. Type these into the G-7 in the Georgia Tax Center. A G-7 is filed every quarter, even when nothing was withheld. Your Georgia withholding number goes in **Payroll settings**.
+
+### Georgia DOL-4
+
+The DOL-4 section shows each employee's gross wages for the quarter, the part over the year's $9,500 wage base and the taxable rest, the number of covered workers in the pay period that includes the 12th of each month, and the contributions at your rate plus the 0.06% administrative assessment.
+
+**DOL-4 wage file (CSV)** downloads the employee lines in the layout the Department of Labor's Employer Portal takes for uploads: Social Security number, last name, first name, middle initial, wages, and whether the employee was under 18 at the quarter's end. Every employee needs a Social Security number on file. The file holds full Social Security numbers: keep it safe and delete it once it's uploaded. OpenBook records each download in the audit log. You file the DOL-4 itself in the Employer Portal.
+
+### Marking a return filed
+
+Once a quarter has ended and you've filed a return, fill in **Filed on** and the confirmation number and choose **Mark as filed**. It then stops showing as a return to file, and a 941 marked filed closes the quarter's paychecks (see [Voiding](#voiding)). **Remove the filing note** undoes a note made by mistake.
+
+## New hires
+
+Georgia asks employers to report each new or rehired employee to the Georgia New Hire Reporting Program within 10 days of the hire date. A Georgia employee hired in the last weeks shows on the home page's to-do list and on **Payroll** until you mark them reported: on the employee's page, **Georgia new hire report** says what to send, and **Mark as reported** records the day.
 
 ## The year so far
 
