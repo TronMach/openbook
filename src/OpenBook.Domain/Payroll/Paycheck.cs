@@ -465,6 +465,33 @@ public sealed class PayrollSettings
             : throw new DomainException("payroll.kind_of_employer", "Choose the kind of employer.");
     }
 
+    /// <summary>The business's name control as the IRS keeps it with the EIN (the EIN letter, CP 575), for IRS e-file (L10 P8).</summary>
+    public string? EfileNameControl { get; private set; }
+
+    /// <summary>The IRS software ID for the tax year, given to a registered e-file software developer once its tests pass.</summary>
+    public string? EfileSoftwareId { get; private set; }
+
+    /// <summary>Who signs the e-filed returns' Form 8453-EMP, their title and daytime phone (941 and 940 Part 5).</summary>
+    public string? EfileSignerName { get; private set; }
+
+    public string? EfileSignerTitle { get; private set; }
+    public string? EfileSignerPhone { get; private set; }
+
+    public void SetEfileDetails(string? nameControl, string? softwareId, string? signerName, string? signerTitle, string? signerPhone)
+    {
+        var control = Text.Optional(nameControl, 4, "payroll.name_control_too_long", "Name control")?.ToUpperInvariant();
+        EfileNameControl = control is null || Mef94x.IsNameControl(control) ? control
+            : throw new DomainException("payroll.name_control", "A name control is one to four letters, numbers, ampersands or hyphens, as on the IRS's EIN letter.");
+        var software = Text.Optional(softwareId, 8, "payroll.software_id_too_long", "Software ID");
+        EfileSoftwareId = software is null || Mef94x.IsSoftwareId(software) ? software
+            : throw new DomainException("payroll.software_id", "An IRS software ID is eight digits.");
+        EfileSignerName = Text.Optional(signerName, 35, "payroll.signer_too_long", "Signer's name");
+        EfileSignerTitle = Text.Optional(signerTitle, 35, "payroll.signer_title_too_long", "Signer's title");
+        var phone = new string([.. (signerPhone ?? "").Where(char.IsAsciiDigit)]);
+        EfileSignerPhone = phone.Length == 0 ? null : phone.Length == 10 ? phone
+            : throw new DomainException("payroll.signer_phone", "Enter the signer's 10-digit daytime phone number with its area code.");
+    }
+
     public void SetSuta(decimal percent, int? year)
     {
         SutaPercent = percent is >= 0m and <= 15m && decimal.Round(percent, 4) == percent

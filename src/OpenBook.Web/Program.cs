@@ -278,6 +278,9 @@ async Task<int> ServeAsync(CancellationToken stopping)
             builder.Services.AddSingleton(OpenBook.Web.Plugins.PluginLoader.Load(
                 Path.GetFullPath(installation.PluginsFolder ?? builder.Configuration["OpenBook:Plugins:Path"] ?? "plugins"),
                 safeModeArgument || builder.Configuration.GetValue<bool>("OpenBook:Plugins:SafeMode")));
+            // The IRS's 94x schema package for checking e-file data (L10 P8): OpenBook:IrsSchemas, else "IRS schemas" in the data folder.
+            builder.Services.AddSingleton<OpenBook.Application.Payroll.IIrsSchemas>(new OpenBook.Infrastructure.Forms.IrsSchemaFolder(
+                builder.Configuration["OpenBook:IrsSchemas"] ?? (installation.DataFolder is { } dataFolder ? Path.Combine(dataFolder, "IRS schemas") : "irs-schemas")));
             builder.Services
                 .AddOpenBookApplication()
                 .AddOpenBookInfrastructure(

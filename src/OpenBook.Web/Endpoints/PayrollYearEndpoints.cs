@@ -102,6 +102,20 @@ public static class PayrollYearEndpoints
             }
         }).RequireAuthorization();
 
+        // The 940 as IRS e-file data (L10 P8). Query: refund=true sends an overpayment back.
+        app.MapGet("/payroll/years/{year:int}/940.xml", async (int year, bool? refund, PayrollEfileService efile, CancellationToken ct) =>
+        {
+            try
+            {
+                var (name, content) = await efile.File940Async(year, refund == true, ct);
+                return Results.File(content, "application/xml", name);
+            }
+            catch (DomainException ex)
+            {
+                return Error($"/payroll/years/{year}", ex.Message, "#efile");
+            }
+        }).RequireAuthorization();
+
         app.MapGet("/payroll/years/{year:int}/g1003.csv", async (int year, PayrollYearService years, CancellationToken ct) =>
         {
             try

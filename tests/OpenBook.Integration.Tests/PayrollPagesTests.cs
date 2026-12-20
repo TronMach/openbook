@@ -180,4 +180,30 @@ public sealed partial class PayrollPagesTests(EmptyCompanyApp app) : IClassFixtu
         Assert.Contains("PPDPAYROLL", file, StringComparison.Ordinal);
         Assert.Contains("4455667788", file, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task The_IRS_e_file_details_are_saved_and_the_returns_show_their_e_file_data()
+    {
+        var browser = app.Browser;
+        var home = await browser.GetStringAsync("/payroll");
+        // The first test here starts with payroll off: leave it as it was found.
+        var wasOff = home.Contains("Turn on payroll", StringComparison.Ordinal);
+        if (wasOff)
+            await Post(home, "/payroll/turn-on");
+        var settings = await browser.GetStringAsync("/payroll/settings");
+        Assert.Contains("IRS e-file", settings, StringComparison.Ordinal);
+        var saved = await Post(settings, "/payroll/settings/efile", ("nameControl", "test"), ("softwareId", ""), ("signerName", "Pat Owner"),
+            ("signerTitle", "Owner"), ("signerPhone", "404-555-0100"));
+        Assert.Equal("/payroll/settings?saved=1#efile", saved.Headers.Location?.OriginalString);
+        settings = await browser.GetStringAsync("/payroll/settings");
+        Assert.Contains("value=\"TEST\"", settings, StringComparison.Ordinal);
+        Assert.Contains("value=\"4045550100\"", settings, StringComparison.Ordinal);
+        var refused = await Post(settings, "/payroll/settings/efile", ("nameControl", "TOO.LONG"), ("softwareId", ""), ("signerName", ""), ("signerTitle", ""), ("signerPhone", ""));
+        Assert.Contains("error=", refused.Headers.Location?.OriginalString, StringComparison.Ordinal);
+
+        Assert.Contains("Form 941 as IRS e-file data", await browser.GetStringAsync("/payroll/quarters/2026/1"), StringComparison.Ordinal);
+        Assert.Contains("Form 940 as IRS e-file data", await browser.GetStringAsync("/payroll/years/2026"), StringComparison.Ordinal);
+        if (wasOff)
+            await Post(await browser.GetStringAsync("/payroll/settings"), "/payroll/turn-off");
+    }
 }

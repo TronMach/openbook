@@ -9,7 +9,7 @@ namespace OpenBook.Web.Endpoints;
 
 /// <summary>
 /// Posts and files from payroll's quarterly pages (L10 P4a): deposit schedules, payments to the agencies, filing notes, the
-/// filled 941 and the DOL-4 wage file, and new hire reports. Who may post or download is <c>AccessRules</c> (<c>/payroll</c>:
+/// filled 941, its IRS e-file data and the DOL-4 wage file, and new hire reports. Who may post or download is <c>AccessRules</c> (<c>/payroll</c>:
 /// accountant, in the payroll area).
 /// </summary>
 public static class PayrollQuarterEndpoints
@@ -30,6 +30,20 @@ public static class PayrollQuarterEndpoints
             catch (DomainException ex)
             {
                 return Back("/payroll/settings", ex.Message, "#filing");
+            }
+        }).RequireAuthorization();
+
+        // IRS e-file details (L10 P8). Fields: nameControl, softwareId, signerName, signerTitle, signerPhone.
+        app.MapPost("/payroll/settings/efile", async (IFormCollection form, PayrollEfileService efile, CancellationToken ct) =>
+        {
+            try
+            {
+                await efile.SetEfileDetailsAsync(form["nameControl"], form["softwareId"], form["signerName"], form["signerTitle"], form["signerPhone"], ct);
+                return Results.Redirect("/payroll/settings?saved=1#efile");
+            }
+            catch (DomainException ex)
+            {
+                return Back("/payroll/settings", ex.Message, "#efile");
             }
         }).RequireAuthorization();
 
@@ -112,6 +126,20 @@ public static class PayrollQuarterEndpoints
             catch (DomainException ex)
             {
                 return Back($"/payroll/quarters/{year}/{quarter}", ex.Message);
+            }
+        }).RequireAuthorization();
+
+        // The 941 as IRS e-file data (L10 P8). Query: refund=true sends an overpayment back.
+        app.MapGet("/payroll/quarters/{year:int}/{quarter:int}/941.xml", async (int year, int quarter, bool? refund, PayrollEfileService efile, CancellationToken ct) =>
+        {
+            try
+            {
+                var (name, content) = await efile.File941Async(year, quarter, refund == true, ct);
+                return Results.File(content, "application/xml", name);
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/payroll/quarters/{year}/{quarter}", ex.Message, "#efile");
             }
         }).RequireAuthorization();
 
