@@ -13,9 +13,12 @@ public enum PayType
 /// <param name="Rate">Dollars an hour for hourly pay; dollars a year for a salary.</param>
 /// <param name="DefaultHours">The usual regular hours a pay period, filled in on a new paycheck (hourly only).</param>
 /// <param name="WorkState">Two letters. Only Georgia's tax is calculated; elsewhere state amounts are typed.</param>
+/// <param name="WorkerId">The person in Time whose approved time sheets give the hours on a pay run; null when hours are typed.</param>
+/// <param name="Email">Where pay stubs are emailed; null when they're printed.</param>
 public sealed record EmployeeDetails(
     string FirstName, string LastName, string? Address, DateOnly HireDate, DateOnly? EndDate, PayType PayType, decimal Rate, PayFrequency Frequency,
-    bool OvertimeExempt = false, decimal? DefaultHours = null, string WorkState = "GA", DateOnly? BirthDate = null, Guid? ClassId = null, string? Memo = null);
+    bool OvertimeExempt = false, decimal? DefaultHours = null, string WorkState = "GA", DateOnly? BirthDate = null, Guid? ClassId = null, string? Memo = null,
+    Guid? WorkerId = null, string? Email = null);
 
 /// <summary>Form W-4 as the employee filled it in, and when it came in.</summary>
 public sealed record W4Details(
@@ -64,6 +67,12 @@ public sealed class Employee
 
     public decimal? DefaultHours { get; private set; }
     public Guid? ClassId { get; private set; }
+
+    /// <summary>The person in Time whose approved time sheets give this employee's hours on a pay run.</summary>
+    public Guid? WorkerId { get; private set; }
+
+    /// <summary>Where pay stubs go by email.</summary>
+    public string? Email { get; private set; }
     public string? Memo { get; private set; }
 
     public bool HasW4 { get; private set; }
@@ -125,6 +134,8 @@ public sealed class Employee
             : throw new DomainException("employee.default_hours", "Usual hours are between 0 and 400 a pay period.");
         var state = (details.WorkState ?? "").Trim().ToUpperInvariant();
         WorkState = state.Length == 2 && state.All(char.IsAsciiLetterUpper) ? state : throw new DomainException("employee.work_state", "Enter the state the employee works in as two letters, such as GA.");
+        Email = global::OpenBook.Domain.Email.EmailAddresses.Normalize(details.Email, "Email", 1);
+        WorkerId = details.WorkerId == Guid.Empty ? null : details.WorkerId;
         (HireDate, EndDate, BirthDate, OvertimeExempt, ClassId) = (details.HireDate, details.EndDate, details.BirthDate, details.OvertimeExempt, details.ClassId);
     }
 
@@ -196,6 +207,37 @@ public sealed class Employee
 
     /// <summary>A salary's share for one paycheck, to the cent.</summary>
     public decimal SalaryPerPeriod => PayType == PayType.Salary ? decimal.Round(Rate / (int)Frequency, 2, MidpointRounding.AwayFromZero) : 0m;
+
+    /// <summary>Employed on at least one day of the period.</summary>
+    public bool EmployedDuring(DateOnly start, DateOnly end) => HireDate <= end && (EndDate is not { } last || last >= start);
+
+    /// <summary>
+    /// A salary's pay for a period: the usual share when employed the whole period, otherwise that share for the weekdays
+    /// (Monday to Friday) employed out of the period's weekdays, to the cent; 0 when not employed in it.
+    /// </summary>
+    public decimal SalaryFor(DateOnly start, DateOnly end)
+    {
+        if (PayType != PayType.Salary || !EmployedDuring(start, end))
+            return 0m;
+        var from = HireDate > start ? HireDate : start;
+        var to = EndDate is { } last && last < end ? last : end;
+        if (from == start && to == end)
+            return SalaryPerPeriod;
+        var all = Weekdays(start, end);
+        return all == 0 ? 0m : decimal.Round(SalaryPerPeriod * Weekdays(from, to) / all, 2, MidpointRounding.AwayFromZero);
+    }
+
+    private static int Weekdays(DateOnly from, DateOnly to)
+    {
+        var days = 0;
+        for (var d = from; d <= to; d = d.AddDays(1))
+        {
+            if (d.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
+                days++;
+        }
+
+        return days;
+    }
 
     /// <summary>
     /// The straight-time hourly rate overtime is worked from: the hourly rate, or a nonexempt salary over 2,080 hours a

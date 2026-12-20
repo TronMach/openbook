@@ -91,5 +91,35 @@ public sealed partial class PayrollPagesTests(EmptyCompanyApp app) : IClassFixtu
         var voided = await Post(posted, $"{paycheckPath}/void", ("reason", "Wrong week"));
         Assert.Equal($"{paycheckPath}?voided=1", voided.Headers.Location?.OriginalString);
         Assert.Contains("Wrong week", await browser.GetStringAsync(paycheckPath), StringComparison.Ordinal);
+
+        // A pay run (L10 P3): started for the weekly schedule, reviewed, approved all, then its checks and stubs printed.
+        var workweek = await Post(settings, "/payroll/settings", ("workweekStart", "Sunday"));
+        Assert.Equal("/payroll/settings?saved=1", workweek.Headers.Location?.OriginalString);
+        Assert.Contains("<option value=\"Sunday\" selected", await browser.GetStringAsync("/payroll/settings"), StringComparison.Ordinal);
+        var start = await browser.GetStringAsync("/payroll/runs/new");
+        Assert.Contains("Work out the paychecks", start, StringComparison.Ordinal);
+        var started = await Post(start, "/payroll/runs", ("frequency", "Weekly"), ("periodStart", "2027-01-16"), ("periodEnd", "2027-01-22"), ("payDate", "2027-01-22"));
+        var runPath = started.Headers.Location?.OriginalString ?? "";
+        Assert.StartsWith("/payroll/runs/", runPath, StringComparison.Ordinal);
+        var run = await browser.GetStringAsync(runPath);
+        Assert.Contains("Reyes, Dana", run, StringComparison.Ordinal);
+        Assert.Contains("1,000.00", run, StringComparison.Ordinal);
+        Assert.Contains("Approve all", run, StringComparison.Ordinal);
+        Assert.Contains(runPath, await browser.GetStringAsync("/payroll"), StringComparison.Ordinal);
+        bank = FirstBank().Match(run);
+        Assert.True(bank.Success, "No bank account to pay from on the run.");
+        var all = await Post(run, $"{runPath}/approve", ("bankAccountId", bank.Groups[1].Value));
+        Assert.Equal($"{runPath}?approved=1", all.Headers.Location?.OriginalString);
+        run = await browser.GetStringAsync($"{runPath}?approved=1");
+        Assert.Contains("Print paychecks", run, StringComparison.Ordinal);
+        Assert.Contains("Email pay stubs", run, StringComparison.Ordinal);
+        // The next check after the one typed on the first paycheck.
+        Assert.Contains("value=\"1002\"", run, StringComparison.Ordinal);
+
+        var checks = await Post(run, $"{runPath}/checks", ("firstNumber", "1002"));
+        Assert.Equal("application/pdf", checks.Content.Headers.ContentType?.MediaType);
+        var stubs = await browser.GetAsync($"{runPath}/stubs");
+        Assert.Equal("application/pdf", stubs.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("Pay runs", await browser.GetStringAsync("/payroll/runs"), StringComparison.Ordinal);
     }
 }

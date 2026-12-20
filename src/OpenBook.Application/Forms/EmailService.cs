@@ -620,6 +620,7 @@ public sealed class EmailService(
         EmailKind.GiftAcknowledgment => Nonprofit.GiftService.DonationEntity,
         EmailKind.PaymentReceipt => Sales.PaymentService.EntityType,
         EmailKind.OwnerSettlement => Settlements.OwnerSettlementService.EntityType,
+        EmailKind.PayStub => Payroll.PayrollService.PaycheckEntity,
         _ => "customer",
     };
 

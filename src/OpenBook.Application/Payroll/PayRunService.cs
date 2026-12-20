@@ -1,0 +1,352 @@
+using System.Globalization;
+using System.Text.Json;
+using OpenBook.Application.Accounts;
+using OpenBook.Application.Companies;
+using OpenBook.Application.Ledger;
+using OpenBook.Application.Projects;
+using OpenBook.Domain.Accounts;
+using OpenBook.Domain.Auditing;
+using OpenBook.Domain.Common;
+using OpenBook.Domain.Ledger;
+using OpenBook.Domain.Payroll;
+using OpenBook.Domain.Projects;
+
+namespace OpenBook.Application.Payroll;
+
+/// <summary>A pay run with its paychecks (discarded drafts left out).</summary>
+public sealed record PayRunView(PayRun Run, IReadOnlyList<PaycheckView> Paychecks)
+{
+    private IEnumerable<Paycheck> Standing => Paychecks.Select(p => p.Paycheck).Where(p => p.Status != PaycheckStatus.Voided);
+
+    public decimal Gross => Standing.Sum(p => p.Gross);
+
+    public decimal EmployeeTaxes => Standing.Sum(p => p.EmployeeTaxes);
+
+    public decimal EmployerTaxes => Standing.Sum(p => p.EmployerTaxes);
+
+    public decimal Net => Standing.Sum(p => p.Net);
+
+    /// <summary>What the run costs the business: gross pay and the employer's taxes.</summary>
+    public decimal Cost => Gross + EmployerTaxes;
+
+    public IReadOnlyList<string> Notes => Run.Notes?.Split('\n') ?? [];
+}
+
+/// <summary>What a pay run is started with.</summary>
+public sealed record PayRunCommand(PayFrequency Frequency, DateOnly PeriodStart, DateOnly PeriodEnd, DateOnly PayDate, string? Memo = null);
+
+/// <summary>An employee's hours for a pay period from their approved time sheets.</summary>
+/// <param name="Sheets">The approved time sheets the period's hours came from.</param>
+/// <param name="Notes">Weeks with time that isn't approved, so isn't counted.</param>
+public sealed record TimeSheetHours(decimal Regular, decimal Overtime, IReadOnlyList<Guid> Sheets, IReadOnlyList<string> Notes);
+
+/// <summary>
+/// Pay runs (L10 P3): everyone on a pay schedule paid for one period at once. Starting a run works out a draft paycheck
+/// for each employee paid on that schedule and employed in the period: a salary's share for the period (part of it for
+/// someone hired or leaving in it), or the hours of their approved time sheets, regular and overtime over 40 in each FLSA
+/// workweek, or the usual hours when the employee isn't linked to Time. Each paycheck's own page changes its hours and
+/// adds one-off pay; <b>Approve all</b> numbers and posts every paycheck in one save and locks the time sheets that fed them,
+/// like billed time. Nothing is paid or sent: checks are printed, and pay stubs emailed, only when someone asks.
+/// </summary>
+public sealed class PayRunService(
+    IPayrollStore store, IProjectStore projects, PayrollService payroll, AccountService accounts, PostingEngine engine,
+    IUnitOfWork unitOfWork, IClock clock, ICurrentUser user)
+{
+    public const string EntityType = "pay_run";
+
+    public async Task<IReadOnlyList<PayRunView>> ListAsync(CancellationToken ct = default)
+    {
+        var runs = await store.ListRunsAsync(ct);
+        var checks = (await payroll.ListPaychecksAsync(null, ct)).Where(p => p.Paycheck.PayRunId is not null).ToLookup(p => p.Paycheck.PayRunId!.Value);
+        return [.. runs.Where(r => r.Status != PayRunStatus.Discarded).Select(r => new PayRunView(r, Ordered(checks[r.Id])))];
+    }
+
+    public async Task<PayRunView?> GetAsync(Guid id, CancellationToken ct = default)
+    {
+        if (await store.GetRunAsync(id, ct) is not { } run)
+            return null;
+        var names = (await store.ListEmployeesAsync(ct)).ToDictionary(e => e.Id, e => e.SortName);
+        var checks = (await store.ListRunPaychecksAsync(id, ct)).Select(p => new PaycheckView(p, Name(names, p.EmployeeId)));
+        return new PayRunView(run, Ordered(checks));
+    }
+
+    /// <summary>The next period for a schedule: after its last run, else the one holding today; paid on its last day.</summary>
+    public async Task<(DateOnly Start, DateOnly End, DateOnly PayDate)> SuggestAsync(PayFrequency frequency, CancellationToken ct = default)
+    {
+        var last = (await store.ListRunsAsync(ct)).Where(r => r.Frequency == frequency && r.Status != PayRunStatus.Discarded).MaxBy(r => r.PeriodEnd);
+        var (start, end) = last is null ? PayPeriods.Holding(frequency, CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone)) : PayPeriods.After(frequency, last.PeriodEnd);
+        return (start, end, end);
+    }
+
+    /// <summary>The schedules employees are paid on, with how many active employees each has.</summary>
+    public async Task<IReadOnlyList<(PayFrequency Frequency, int Employees)>> SchedulesAsync(CancellationToken ct = default) =>
+        [.. (await store.ListEmployeesAsync(ct)).Where(e => e.IsActive).GroupBy(e => e.Frequency).OrderByDescending(g => (int)g.Key).Select(g => (g.Key, g.Count()))];
+
+    /// <summary>Starts a run and works out a draft paycheck for everyone on the schedule employed in the period.</summary>
+    public async Task<PayRun> StartAsync(PayRunCommand command, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        await payroll.EnsureOnAsync(ct);
+        var run = PayRun.Create(command.Frequency, command.PeriodStart, command.PeriodEnd, command.PayDate, command.Memo, clock.UtcNow, user.Actor);
+        if ((await store.ListRunsAsync(ct)).FirstOrDefault(r => r.Status == PayRunStatus.Draft && r.Frequency == run.Frequency
+                && r.PeriodStart <= run.PeriodEnd && r.PeriodEnd >= run.PeriodStart) is { } waiting)
+            throw new DomainException("payrun.waiting", $"A pay run for {waiting.PeriodStart:MMM d} to {waiting.PeriodEnd:MMM d, yyyy} is waiting to be approved. Finish or discard it first.");
+        store.Add(run);
+        store.Add(Audit(AuditAction.Created, run, null));
+        await FillAsync(run, [], ct);
+        await store.SaveChangesAsync(ct);
+        return run;
+    }
+
+    /// <summary>
+    /// Works the run out again: hours from the time sheets as they are now (where they came from them), the year so far as
+    /// it is now, and anyone on the schedule now eligible who isn't on it yet. Typed hours, one-off pay and typed taxes stay.
+    /// </summary>
+    public async Task<PayRun> RefreshAsync(Guid id, CancellationToken ct = default)
+    {
+        await payroll.EnsureOnAsync(ct);
+        var run = await store.GetRunAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        run.EnsureDraft();
+        var drafts = (await store.ListRunPaychecksAsync(id, ct)).Where(p => p.Status == PaycheckStatus.Draft).ToList();
+        var settings = await payroll.GetSettingsAsync(ct);
+        var notes = new List<string>();
+        foreach (var paycheck in drafts)
+        {
+            var employee = await store.GetEmployeeAsync(paycheck.EmployeeId, ct) ?? throw new EntityNotFoundException(PayrollService.EmployeeEntity, paycheck.EmployeeId);
+            var before = PayrollService.Snapshot(paycheck, employee.Name);
+            var (regular, overtime) = PayrollService.HoursOn(paycheck);
+            IReadOnlyCollection<Guid>? sheets = null;
+            if (paycheck.FromTimeSheets && employee.WorkerId is not null)
+            {
+                var hours = await HoursAsync(employee, run.PeriodStart, run.PeriodEnd, settings.WorkweekStart, ct);
+                (regular, overtime, sheets) = (hours.Regular, employee.OvertimeExempt ? 0m : hours.Overtime, hours.Sheets);
+                notes.AddRange(hours.Notes);
+                if (employee.PayType == PayType.Hourly && regular + overtime == 0m && paycheck.Amount(PayLineKind.Bonus) + paycheck.Amount(PayLineKind.Commission) == 0m)
+                {
+                    paycheck.Void("No approved hours any more");
+                    store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Voided, PayrollService.PaycheckEntity, paycheck.Id, before, PayrollService.Snapshot(paycheck, employee.Name)));
+                    notes.Add($"{employee.Name} has no approved hours in this period any more, so was taken off this run.");
+                    continue;
+                }
+            }
+
+            await payroll.FillAsync(paycheck, employee, Draft(run, paycheck, employee, regular, overtime, Salary(paycheck)), ct);
+            paycheck.HoursFrom(sheets);
+            store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, PayrollService.PaycheckEntity, paycheck.Id, before, PayrollService.Snapshot(paycheck, employee.Name)));
+        }
+
+        await FillAsync(run, [.. drafts.Select(p => p.EmployeeId)], ct, notes);
+        await store.SaveChangesAsync(ct);
+        return run;
+    }
+
+    /// <summary>Takes one employee off the run (their draft is discarded); working the run out again puts them back.</summary>
+    public async Task RemoveLineAsync(Guid runId, Guid paycheckId, CancellationToken ct = default)
+    {
+        var run = await store.GetRunAsync(runId, ct) ?? throw new EntityNotFoundException(EntityType, runId);
+        run.EnsureDraft();
+        _ = await RunPaycheckAsync(run, paycheckId, ct);
+        await payroll.VoidAsync(paycheckId, "Taken off the pay run", ct);
+    }
+
+    /// <summary>Throws the run away, with its draft paychecks.</summary>
+    public async Task DiscardAsync(Guid id, CancellationToken ct = default)
+    {
+        var run = await store.GetRunAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        var before = RunSnapshot(run);
+        run.Discard();
+        var names = (await store.ListEmployeesAsync(ct)).ToDictionary(e => e.Id, e => e.Name);
+        foreach (var paycheck in (await store.ListRunPaychecksAsync(id, ct)).Where(p => p.Status == PaycheckStatus.Draft))
+        {
+            var was = PayrollService.Snapshot(paycheck, Name(names, paycheck.EmployeeId));
+            paycheck.Void("Pay run discarded");
+            store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Voided, PayrollService.PaycheckEntity, paycheck.Id, was, PayrollService.Snapshot(paycheck, Name(names, paycheck.EmployeeId))));
+        }
+
+        store.Add(Audit(AuditAction.Voided, run, before));
+        await store.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Approves every draft paycheck on the run in one save: each gets the next number and posts its entry, the net pay out
+    /// of <paramref name="bankAccountId"/>, and the time sheets its hours came from are locked. Refused, with nothing
+    /// changed, if any of those time sheets changed since the run was worked out.
+    /// </summary>
+    public async Task<PayRun> ApproveAllAsync(Guid id, Guid? bankAccountId, CancellationToken ct = default)
+    {
+        await payroll.EnsureOnAsync(ct);
+        var probe = await store.GetRunAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        probe.EnsureDraft();
+        // The accounts are made before the turn: making one saves at once.
+        var settings = await payroll.EnsureAccountsAsync(ct);
+        var chart = await accounts.GetChartAsync(ct);
+        var bank = bankAccountId is { } b ? chart.Find(b) : null;
+        if (bank is null || bank.Type != AccountType.Bank)
+            throw new DomainException("paycheck.bank_required", "Choose the bank account the pay comes out of.");
+        if (!bank.IsActive)
+            throw new DomainException("account.inactive", $"'{bank.Name}' is inactive.");
+
+        await using var turn = await unitOfWork.BeginTurnAsync(ct);
+        var run = await store.GetRunAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        run.EnsureDraft();
+        var before = RunSnapshot(run);
+        var employees = (await store.ListEmployeesAsync(ct)).ToDictionary(e => e.Id);
+        var drafts = (await store.ListRunPaychecksAsync(id, ct)).Where(p => p.Status == PaycheckStatus.Draft)
+            .OrderBy(p => employees[p.EmployeeId].LastName, StringComparer.OrdinalIgnoreCase).ThenBy(p => employees[p.EmployeeId].FirstName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (drafts.Count == 0)
+            throw new DomainException("payrun.nothing", "There's no paycheck on this run to approve.");
+
+        foreach (var paycheck in drafts.Where(p => p.FromTimeSheets))
+        {
+            var employee = employees[paycheck.EmployeeId];
+            if (employee.WorkerId is null)
+                throw new DomainException("payrun.time_changed", $"{employee.Name} isn't linked to Time any more. Work the run out again, then approve.");
+            var hours = await HoursAsync(employee, run.PeriodStart, run.PeriodEnd, settings.WorkweekStart, ct);
+            if (PayrollService.HoursOn(paycheck) != (hours.Regular, employee.OvertimeExempt ? 0m : hours.Overtime) || !hours.Sheets.Order().SequenceEqual(paycheck.TimeSheets))
+                throw new DomainException("payrun.time_changed", $"{employee.Name}'s approved time changed since this run was worked out. Work it out again, then approve.");
+        }
+
+        var number = await store.LastPaycheckNumberAsync(ct);
+        var now = clock.UtcNow;
+        foreach (var paycheck in drafts)
+        {
+            var employee = employees[paycheck.EmployeeId];
+            var was = PayrollService.Snapshot(paycheck, employee.Name);
+            number++;
+            var memo = $"Paycheck {number} for {employee.Name}, {paycheck.PeriodStart:MMM d} to {paycheck.PeriodEnd:MMM d, yyyy}";
+            var entry = await engine.StageAsync(new PostJournalEntryCommand(paycheck.PayDate, PayrollService.Postings(paycheck, settings, bank.Id, employee.ClassId),
+                JournalEntry.Fit(memo), Paycheck.Source, paycheck.Id), ct);
+            paycheck.Approve(number, entry.Id, bank.Id, null, now, user.Actor);
+            foreach (var sheetId in paycheck.TimeSheets)
+            {
+                var sheet = await projects.GetTimeSheetAsync(sheetId, ct) ?? throw new DomainException("payrun.time_changed",
+                    $"A time sheet of {employee.Name}'s is gone. Work the run out again, then approve.");
+                sheet.MarkPaid();
+            }
+
+            store.Add(AuditRecord.Create(now, user.Actor, AuditAction.Updated, PayrollService.PaycheckEntity, paycheck.Id, was, PayrollService.Snapshot(paycheck, employee.Name)));
+        }
+
+        run.Approve(bank.Id, now, user.Actor);
+        store.Add(Audit(AuditAction.Updated, run, before));
+        await store.SaveChangesAsync(ct);
+        await turn.CommitAsync(ct);
+        return run;
+    }
+
+    /// <summary>
+    /// An employee's hours for a period from their approved time sheets: overtime over 40 in each workweek
+    /// (<see cref="Workweeks"/>), with the earlier days of a workweek that started before the period counted first. Time
+    /// in a week that isn't approved isn't counted, and is named.
+    /// </summary>
+    public async Task<TimeSheetHours> HoursAsync(Employee employee, DateOnly start, DateOnly end, DayOfWeek workweekStart, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(employee);
+        if (employee.WorkerId is not { } worker)
+            return new TimeSheetHours(0m, 0m, [], []);
+        var from = Workweeks.StartOf(start, workweekStart);
+        var time = (await projects.ListTimeAsync(new TimeFilter(from, end, worker), ct)).Where(t => !t.IsRunning && t.Hours > 0m).ToList();
+        var sheets = new Dictionary<DateOnly, TimeSheet?>();
+        foreach (var monday in time.Select(t => TimeSheet.MondayOf(t.Date)).Distinct())
+            sheets[monday] = await projects.GetTimeSheetAsync(worker, monday, ct);
+        bool Approved(TimeEntry t) => sheets[TimeSheet.MondayOf(t.Date)] is { Status: TimeSheetStatus.Approved };
+
+        var split = Workweeks.Split(time.Where(Approved).Select(t => new WorkedTime(t.Date, t.Hours)), start, end, workweekStart);
+        var inPeriod = time.Where(t => t.Date >= start && t.Date <= end).ToList();
+        var used = inPeriod.Where(Approved).Select(t => sheets[TimeSheet.MondayOf(t.Date)]!.Id).Distinct().Order().ToList();
+        var notes = inPeriod.Where(t => !Approved(t)).GroupBy(t => TimeSheet.MondayOf(t.Date)).OrderBy(g => g.Key)
+            .Select(g => $"{employee.Name}: the week of {g.Key.ToString("MMM d", CultureInfo.CurrentCulture)} {(sheets[g.Key] is { } sheet ? sheet.Status == TimeSheetStatus.Submitted ? "is waiting for approval" : "was returned" : "hasn't been handed in")}, so its {g.Sum(t => t.Hours):0.##} hours aren't on this paycheck.")
+            .ToList();
+        return new TimeSheetHours(split.Regular, split.Overtime, used, notes);
+    }
+
+    /// <summary>Works out a draft paycheck for each eligible employee not on the run yet, and notes who was left off.</summary>
+    private async Task FillAsync(PayRun run, IReadOnlyCollection<Guid> already, CancellationToken ct, List<string>? notes = null)
+    {
+        notes ??= [];
+        var settings = await payroll.GetSettingsAsync(ct);
+        var others = (await store.ListPaychecksAsync(null, ct))
+            .Where(p => p.Status != PaycheckStatus.Voided && !p.IsHistory && p.PayRunId != run.Id && p.PeriodStart <= run.PeriodEnd && p.PeriodEnd >= run.PeriodStart)
+            .ToLookup(p => p.EmployeeId);
+        foreach (var employee in (await store.ListEmployeesAsync(ct))
+                     .Where(e => e.Frequency == run.Frequency && e.EmployedDuring(run.PeriodStart, run.PeriodEnd) && !already.Contains(e.Id))
+                     .OrderBy(e => e.LastName, StringComparer.OrdinalIgnoreCase).ThenBy(e => e.FirstName, StringComparer.OrdinalIgnoreCase))
+        {
+            if (others[employee.Id].FirstOrDefault() is { } paid)
+            {
+                notes.Add($"{employee.Name} already has a paycheck for {paid.PeriodStart:MMM d} to {paid.PeriodEnd:MMM d}, so isn't on this run.");
+                continue;
+            }
+
+            decimal regular = 0m, overtime = 0m;
+            IReadOnlyCollection<Guid>? sheets = null;
+            if (employee.WorkerId is not null)
+            {
+                var hours = await HoursAsync(employee, run.PeriodStart, run.PeriodEnd, settings.WorkweekStart, ct);
+                (regular, overtime, sheets) = (hours.Regular, employee.OvertimeExempt ? 0m : hours.Overtime, hours.Sheets);
+                notes.AddRange(hours.Notes);
+            }
+            else if (employee.PayType == PayType.Hourly)
+            {
+                regular = employee.DefaultHours ?? 0m;
+                if (regular > 0m && (employee.HireDate > run.PeriodStart || employee.EndDate < run.PeriodEnd))
+                    notes.Add($"{employee.Name} started or left during this period: their usual hours are filled in, so check them.");
+            }
+
+            if (employee.PayType == PayType.Hourly && regular + overtime == 0m)
+            {
+                notes.Add(employee.WorkerId is null
+                    ? $"{employee.Name} has no usual hours and isn't linked to Time, so isn't on this run. Add their hours on a paycheck of their own, or set their usual hours."
+                    : $"{employee.Name} has no approved hours in this period, so isn't on this run.");
+                continue;
+            }
+
+            var salary = employee.SalaryFor(run.PeriodStart, run.PeriodEnd);
+            if (employee.PayType == PayType.Salary && salary == 0m)
+                continue;
+            var paycheck = Paycheck.Create(employee.Id, run.PeriodStart, run.PeriodEnd, run.PayDate, false, run.Memo, clock.UtcNow, user.Actor, run.Id);
+            await payroll.FillAsync(paycheck, employee,
+                new PaycheckDraft(employee.Id, run.PeriodStart, run.PeriodEnd, run.PayDate, regular, overtime, employee.PayType == PayType.Salary ? salary : null, Memo: run.Memo), ct);
+            paycheck.HoursFrom(sheets);
+            store.Add(paycheck);
+            store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Created, PayrollService.PaycheckEntity, paycheck.Id, null, PayrollService.Snapshot(paycheck, employee.Name)));
+        }
+
+        run.SetNotes(notes);
+    }
+
+    private static PaycheckDraft Draft(PayRun run, Paycheck paycheck, Employee employee, decimal regular, decimal overtime, decimal? salary) =>
+        new(employee.Id, run.PeriodStart, run.PeriodEnd, run.PayDate, regular, overtime, employee.PayType == PayType.Salary ? salary : null,
+            paycheck.Amount(PayLineKind.Bonus), paycheck.Amount(PayLineKind.Commission),
+            paycheck.Lines.Where(l => l.Overridden).ToDictionary(l => l.Kind, l => l.Amount), Memo: paycheck.Memo);
+
+    private static decimal? Salary(Paycheck paycheck) =>
+        paycheck.Lines.Any(l => l.Kind == PayLineKind.Salary) ? paycheck.Amount(PayLineKind.Salary) : null;
+
+    private async Task<Paycheck> RunPaycheckAsync(PayRun run, Guid paycheckId, CancellationToken ct)
+    {
+        var paycheck = await store.GetPaycheckAsync(paycheckId, ct);
+        return paycheck is not null && paycheck.PayRunId == run.Id && paycheck.Status == PaycheckStatus.Draft
+            ? paycheck : throw new EntityNotFoundException(PayrollService.PaycheckEntity, paycheckId);
+    }
+
+    private static List<PaycheckView> Ordered(IEnumerable<PaycheckView> checks) =>
+        [.. checks.Where(p => p.Paycheck.Status != PaycheckStatus.Voided || p.Paycheck.JournalEntryId is not null).OrderBy(p => p.EmployeeName, StringComparer.OrdinalIgnoreCase)];
+
+    private static string Name(Dictionary<Guid, string> names, Guid id) => names.GetValueOrDefault(id) ?? "?";
+
+    private AuditRecord Audit(AuditAction action, PayRun run, string? before) =>
+        AuditRecord.Create(clock.UtcNow, user.Actor, action, EntityType, run.Id, before, RunSnapshot(run));
+
+    internal static string RunSnapshot(PayRun r) => JsonSerializer.Serialize(new
+    {
+        Frequency = r.Frequency.ToString(),
+        r.PeriodStart,
+        r.PeriodEnd,
+        r.PayDate,
+        Status = r.Status.ToString(),
+        r.BankAccountId,
+        r.Memo,
+    });
+}

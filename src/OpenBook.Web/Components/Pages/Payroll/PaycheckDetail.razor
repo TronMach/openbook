@@ -1,5 +1,6 @@
 @page "/payroll/paychecks/{Id:guid}"
 @inject PayrollService Payroll
+@inject PayStubs Stubs
 @inject AccountService Accounts
 
 <PageTitle>@Title · OpenBook</PageTitle>
@@ -10,6 +11,10 @@
         <ActionLink Class="button secondary" Href="/payroll/paychecks">@L["All paychecks"]</ActionLink>
         @if (_view is not null)
         {
+            @if (_view.Paycheck.PayRunId is { } run)
+            {
+                <ActionLink Class="button secondary" Href="@($"/payroll/runs/{run}")">@L["Pay run"]</ActionLink>
+            }
             <ActionLink Class="button secondary" Href="@($"/payroll/employees/{_view.Paycheck.EmployeeId}")">@_view.EmployeeName</ActionLink>
             @if (_view.Paycheck.JournalEntryId is { } entry)
             {
@@ -49,7 +54,11 @@
             <dt>@L["Pay date"]</dt><dd>@p.PayDate.ToString("d")</dd>
             @if (p.CheckNumber is { } check)
             {
-                <dt>@L["Check number"]</dt><dd>@check</dd>
+                <dt>@L["Check number"]</dt><dd>@check@(p.PrintedAt is { } printed ? " " + L["(printed {0})", printed.InCompanyTime().ToString("d")] : "")</dd>
+            }
+            @if (p.PayRunId is not null)
+            {
+                <dt>@L["Hours from"]</dt><dd>@(p.FromTimeSheets ? L["Approved time sheets"] : p.Lines.Any(l => l.Kind == PayLineKind.Salary) ? L["Salary"] : L["Typed"])</dd>
             }
             @if (p.Memo is { } memo)
             {
@@ -136,8 +145,14 @@
             }
         </details>
 
+        @if (p.Status == PaycheckStatus.Draft && p.PayRunId is { } runId)
+        {
+            <p class="alert notice" role="note">@L["This paycheck is on a pay run: change it here, then approve it with the others on the run."] <ActionLink Href="@($"/payroll/runs/{runId}#approve")">@L["Go to the pay run"]</ActionLink></p>
+        }
         @if (p.Status == PaycheckStatus.Draft)
         {
+            @if (p.PayRunId is null)
+            {
             <section class="card" id="approve" aria-labelledby="approve-title">
                 <h2 id="approve-title">@(p.IsHistory ? L["Keep for the year's totals"] : L["Approve and post"])</h2>
                 <PostForm Action="@($"/payroll/paychecks/{p.Id}/approve")">
@@ -173,6 +188,7 @@
                     <div class="actions"><button type="submit">@(p.IsHistory ? L["Keep it"] : L["Approve and post"])</button></div>
                 </PostForm>
             </section>
+            }
 
             <section class="card" id="change" aria-labelledby="change-title">
                 <h2 id="change-title">@L["Change and work it out again"]</h2>
@@ -181,7 +197,7 @@
                     <PostForm Action="@($"/payroll/paychecks/{p.Id}")">
                         <AntiforgeryToken />
                         <PaycheckFields Employee="_employee" PeriodStart="p.PeriodStart" PeriodEnd="p.PeriodEnd" PayDate="p.PayDate"
-                                        RegularHours="@p.Lines.FirstOrDefault(l => l.Kind == PayLineKind.Regular)?.Hours"
+                                        RegularHours="@p.Lines.FirstOrDefault(l => l.Kind is PayLineKind.Regular or PayLineKind.Salary && l.Hours is not null)?.Hours"
                                         OvertimeHours="@p.Lines.FirstOrDefault(l => l.Kind == PayLineKind.Overtime)?.Hours"
                                         Salary="@(p.Lines.Any(l => l.Kind == PayLineKind.Salary) ? p.Amount(PayLineKind.Salary) : null)"
                                         Bonus="p.Amount(PayLineKind.Bonus)" Commission="p.Amount(PayLineKind.Commission)" Memo="@p.Memo" />
@@ -201,6 +217,27 @@
         }
         else if (p.Status == PaycheckStatus.Approved)
         {
+            @if (!p.IsHistory)
+            {
+                <section class="card" id="stub" aria-labelledby="stub-title">
+                    <h2 id="stub-title">@L["Check and pay stub"]</h2>
+                    <div class="row">
+                        <a class="button secondary" href="/payroll/paychecks/@p.Id/stub" target="_blank">@L["Pay stub (PDF)"]</a>
+                        <ActionLink Class="button secondary" Href="@($"/payroll/paychecks/{p.Id}/email")">@L["Email pay stub"]</ActionLink>
+                    </div>
+                    <PostForm Action="@($"/payroll/paychecks/{p.Id}/check")" target="_blank" data-enhance="false" data-print-form>
+                        <AntiforgeryToken />
+                        @if (p.CheckNumber is null)
+                        {
+                            <div class="field">
+                                <label for="check-number">@L["Check number"]</label>
+                                <input id="check-number" name="firstNumber" inputmode="numeric" maxlength="15" value="@_nextCheck" />
+                            </div>
+                        }
+                        <div class="actions"><button type="submit" class="secondary">@(p.PrintedAt is null ? L["Print check"] : L["Print check again"])</button></div>
+                    </PostForm>
+                </section>
+            }
             <section class="card" aria-labelledby="void-title">
                 <h2 id="void-title">@L["Void"]</h2>
                 <p class="hint">@L["Only void a paycheck that wasn't cashed, in a quarter you haven't filed: its entry is reversed on the same date. If the taxes were already deposited, they count toward the next deposit. A cashed paycheck is put right on the next one instead."]</p>
@@ -214,6 +251,11 @@
                 </PostForm>
             </section>
         }
+
+        @if (p.Status == PaycheckStatus.Approved && !p.IsHistory)
+        {
+            <EmailHistory EntityType="@PayrollService.PaycheckEntity" EntityId="p.Id" />
+        }
     }
 </div>
 
@@ -224,6 +266,7 @@
     private IReadOnlyList<Account> _banks = [];
     private Dictionary<PayLineKind, decimal> _typed = [];
     private Dictionary<PayLineKind, decimal> _calculated = [];
+    private string? _nextCheck;
 
     [Parameter]
     public Guid Id { get; set; }
@@ -256,6 +299,8 @@
         _calculated = p.Lines.Where(l => l.Calculated is not null).ToDictionary(l => l.Kind, l => l.Calculated!.Value);
         if (p.Status == PaycheckStatus.Draft && !p.IsHistory)
             _banks = [.. (await Accounts.GetChartAsync()).Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type == AccountType.Bank)];
+        if (p.Status == PaycheckStatus.Approved && p.CheckNumber is null && p.BankAccountId is { } bank)
+            _nextCheck = await Stubs.SuggestCheckNumberAsync(bank);
     }
 
     private RenderFragment Row(PaycheckLine line) =>

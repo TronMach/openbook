@@ -1,6 +1,7 @@
 @page "/payroll/employees/new"
 @page "/payroll/employees/{Id:guid}"
 @inject PayrollService Payroll
+@inject OpenBook.Application.Projects.WorkerService Workers
 
 <PageTitle>@(_employee?.Name ?? L["New employee"]) · OpenBook</PageTitle>
 
@@ -113,6 +114,24 @@
                     <div class="field checkbox">
                         <label><input type="checkbox" name="overtimeExempt" value="true" checked="@(_employee?.OvertimeExempt == true)" /> @L["Exempt from overtime"]</label>
                         <span class="hint">@L["Most salaried managers and professionals are; anyone who isn't gets half again for hours over 40 in a workweek."]</span>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="emp-worker">@L["Hours from Time"]</label>
+                        <select id="emp-worker" name="workerId">
+                            <option value="">@L["Not linked: hours typed"]</option>
+                            @foreach (var w in _workers)
+                            {
+                                <option value="@w.Id" selected="@(_employee?.WorkerId == w.Id)">@w.Name</option>
+                            }
+                        </select>
+                        <span class="hint">@L["Linked to a person in Time, a pay run takes their hours from approved time sheets, with overtime over 40 in each workweek."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="emp-email">@L["Email"]</label>
+                        <input id="emp-email" name="email" type="email" maxlength="320" value="@_employee?.Email" />
+                        <span class="hint">@L["Where pay stubs are emailed, when you choose to email them."]</span>
                     </div>
                 </div>
                 <div class="field">
@@ -257,6 +276,7 @@
     private bool _on;
     private Employee? _employee;
     private IReadOnlyList<Paycheck> _paychecks = [];
+    private IReadOnlyList<OpenBook.Domain.Projects.Worker> _workers = [];
 
     [Parameter]
     public Guid? Id { get; set; }
@@ -276,6 +296,8 @@
             if (_employee is not null)
                 _paychecks = [.. (await Payroll.ListPaychecksAsync(id)).Select(v => v.Paycheck)];
         }
+
+        _workers = [.. (await Workers.ListAsync(includeInactive: true)).Where(w => w.IsActive || w.Id == _employee?.WorkerId)];
     }
 
     private static string? Amount(decimal? value) => value is { } v && v != 0m ? v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : null;
