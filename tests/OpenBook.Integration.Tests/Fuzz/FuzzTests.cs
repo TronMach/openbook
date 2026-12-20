@@ -55,7 +55,7 @@ public sealed class FuzzTests
         new("wave", b => MigrationReaders.Read(MigrationSource.Wave, b, "USD"), Seeds.Wave),
         new("freshbooks", b => MigrationReaders.Read(MigrationSource.FreshBooks, b, "USD"), Seeds.FreshBooks),
         new("ofx", b => Ofx.Parse(Text(b)), Seeds.SgmlOfx, Seeds.XmlOfx),
-        new("csv", b => Csv.Parse(Text(b)), Seeds.Statement, Seeds.Wave, Seeds.Etsy),
+        new("csv", b => Csv.Parse(Text(b)), Seeds.Statement, Seeds.Wave, Seeds.Etsy, Seeds.QuickBooksItems),
         new("excel", b => Csv.Parse(ExcelFiles.TextOf(b))) { Binary = [Seeds.Workbook(), Seeds.Workbook(stored: true)] },
         new("statement-values", b => StatementLine(Text(b)), Seeds.Statement),
         new("settlement-csv", b => OpenBook.Application.Settlements.SettlementReader.Read(Text(b), new DateOnly(2026, 3, 13)), Seeds.Settlement),
