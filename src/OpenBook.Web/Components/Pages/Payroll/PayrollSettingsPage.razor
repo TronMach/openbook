@@ -99,6 +99,18 @@
             </PostForm>
         </section>
 
+        <section id="health-coverage" aria-labelledby="health-coverage-title">
+            <h2 id="health-coverage-title">@L["Health coverage on W-2s"]</h2>
+            <p>@L["Box 12 DD shows what health coverage cost: the employee's cafeteria plan premiums and your share. It's optional for an employer that filed fewer than 250 W-2s the year before, and isn't taxed either way."]</p>
+            <PostForm Action="/payroll/settings/health-coverage" class="row">
+                <AntiforgeryToken />
+                <div class="field checkbox">
+                    <label><input type="checkbox" name="report" value="true" checked="@_settings.ReportHealthCoverage" /> @L["Show the cost of health coverage (box 12 DD)"]</label>
+                </div>
+                <div class="actions"><button type="submit">@L["Save"]</button></div>
+            </PostForm>
+        </section>
+
         <section aria-labelledby="accounts-title">
             <h2 id="accounts-title">@L["Accounts"]</h2>
             @if (!_settings.HasAccounts)
@@ -108,7 +120,8 @@
             else
             {
                 <ul>
-                    @foreach (var id in new[] { _settings.WagesAccountId, _settings.EmployerTaxesAccountId, _settings.FederalWithholdingAccountId, _settings.FicaAccountId, _settings.FutaAccountId, _settings.GeorgiaWithholdingAccountId, _settings.GeorgiaSutaAccountId })
+                    @foreach (var id in new[] { _settings.WagesAccountId, _settings.EmployerTaxesAccountId, _settings.FederalWithholdingAccountId, _settings.FicaAccountId, _settings.FutaAccountId, _settings.GeorgiaWithholdingAccountId, _settings.GeorgiaSutaAccountId }
+                        .Concat(Enum.GetValues<BenefitAccount>().Select(_settings.AccountFor)))
                     {
                         if (id is { } accountId && _chart?.Find(accountId) is { } account)
                         {

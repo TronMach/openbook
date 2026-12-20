@@ -4,15 +4,28 @@ namespace OpenBook.Domain.Payroll;
 /// One approved paycheck's figures for a quarter's forms, from what it stored when it was approved (typed, imported or
 /// calculated alike). <see cref="AdditionalMedicareWages"/> is the part of its Medicare wages above the employee's $200,000
 /// for the year, worked out across the year's paychecks (<see cref="QuarterForms.AdditionalMedicareWages"/>). The last three
-/// are for the year's forms (940, W-2, G-1003).
+/// are for the year's forms (940, W-2, G-1003), and so are the deductions and tips after them (L10 P6).
 /// </summary>
+/// <param name="SocialSecurityTips">The tips in <paramref name="SocialSecurityWages"/> (941 line 5b, W-2 box 7).</param>
+/// <param name="CafeteriaPlan">Cafeteria plan premiums and HSA contributions taken before tax: in the gross, not unemployment wages.</param>
+/// <param name="EmployerContributions">What the employer paid into plans beside the pay (940 line 3 and 4).</param>
+/// <param name="Benefits">The check's deductions and contributions by kind (W-2 box 12 and 13).</param>
+/// <param name="Tips">All reported tips, cash and card (W-2 box 12 TP).</param>
+/// <param name="QualifiedOvertime">The overtime premium (W-2 box 12 TT).</param>
+/// <param name="UncollectedSocialSecurity">Social Security on tips the pay couldn't cover (941 line 9, W-2 box 12 A).</param>
+/// <param name="UncollectedMedicare">Medicare on tips the pay couldn't cover (941 line 9, W-2 box 12 B).</param>
 public sealed record QuarterCheck(
     Guid EmployeeId, DateOnly PayDate, DateOnly PeriodStart, DateOnly PeriodEnd, bool IsHistory, bool InGeorgia,
     decimal Gross, decimal FederalIncomeWages, decimal FederalIncomeTax, decimal SocialSecurityWages, decimal MedicareWages, decimal AdditionalMedicareWages,
     decimal SocialSecurity, decimal Medicare, decimal AdditionalMedicare, decimal EmployerSocialSecurity, decimal EmployerMedicare,
     decimal GeorgiaIncomeTax, decimal GeorgiaSutaWages, decimal GeorgiaSuta, decimal GeorgiaSutaAssessment,
-    decimal FutaWages = 0m, decimal Futa = 0m, decimal GeorgiaIncomeWages = 0m)
+    decimal FutaWages = 0m, decimal Futa = 0m, decimal GeorgiaIncomeWages = 0m,
+    decimal SocialSecurityTips = 0m, decimal CafeteriaPlan = 0m, decimal EmployerContributions = 0m, IReadOnlyDictionary<PayLineKind, decimal>? Benefits = null,
+    decimal Tips = 0m, decimal QualifiedOvertime = 0m, decimal UncollectedSocialSecurity = 0m, decimal UncollectedMedicare = 0m)
 {
+    /// <summary>The check's amount of a deduction or contribution.</summary>
+    public decimal Benefit(PayLineKind kind) => Benefits?.GetValueOrDefault(kind) ?? 0m;
+
     /// <summary>What the check adds to the 941's tax liability: income tax withheld and both shares of Social Security and Medicare.</summary>
     public decimal Liability941 => FederalIncomeTax + SocialSecurity + Medicare + AdditionalMedicare + EmployerSocialSecurity + EmployerMedicare;
 
@@ -33,8 +46,9 @@ public enum Form941Schedule
 }
 
 /// <summary>
-/// Form 941's figures for one quarter, line by line (Rev. March 2026). Lines OpenBook has no data for (5b and 5f tips,
-/// 8 third-party sick pay, 9 tips and group-term life, 11 the research credit) are 0; the guide says so.
+/// Form 941's figures for one quarter, line by line (Rev. March 2026). Line 9 holds only the uncollected Social Security
+/// and Medicare on tips. Lines OpenBook has no data for (5f tips under section 3121(q), 8 third-party sick pay, group-term
+/// life on line 9, 11 the research credit) are 0; the guide says so.
 /// </summary>
 public sealed class Form941
 {
@@ -59,9 +73,13 @@ public sealed class Form941
     /// <summary>Line 4: none of the wages were subject to Social Security or Medicare.</summary>
     public bool NoSocialSecurityOrMedicare { get; private init; }
 
-    /// <summary>Line 5a, both columns.</summary>
+    /// <summary>Line 5a, both columns: Social Security wages other than tips.</summary>
     public decimal SocialSecurityWages { get; private init; }
     public decimal SocialSecurityTax { get; private init; }
+
+    /// <summary>Line 5b, both columns: tips employees reported, up to the wage base.</summary>
+    public decimal SocialSecurityTips { get; private init; }
+    public decimal SocialSecurityTipsTax { get; private init; }
 
     /// <summary>Line 5c, both columns.</summary>
     public decimal MedicareWages { get; private init; }
@@ -79,6 +97,9 @@ public sealed class Form941
 
     /// <summary>Line 7: what was really withheld from employees for Social Security and Medicare, less the employee share of line 5e.</summary>
     public decimal FractionsOfCents { get; private init; }
+
+    /// <summary>Line 9: the employee's Social Security and Medicare on tips the pay couldn't cover, taken off (negative).</summary>
+    public decimal TipsAdjustment { get; private init; }
 
     /// <summary>Line 10, and line 12 (no credit on line 11).</summary>
     public decimal TotalTaxes { get; private init; }
@@ -116,21 +137,24 @@ public sealed class Form941
         var mine = checks.Where(c => c.PayDate >= start && c.PayDate <= end).ToList();
         var warnings = new List<string>();
         var line1Date = PayrollCalendar.Line1Date(year, quarter);
-        var ssWages = mine.Sum(c => c.SocialSecurityWages);
+        var ssTips = mine.Sum(c => c.SocialSecurityTips);
+        var ssWages = mine.Sum(c => c.SocialSecurityWages) - ssTips;
         var medWages = mine.Sum(c => c.MedicareWages);
         var addWages = mine.Sum(c => c.AdditionalMedicareWages);
         var ss = Cents(ssWages * SocialSecurityRate);
+        var ssTipsTax = Cents(ssTips * SocialSecurityRate);
         var med = Cents(medWages * MedicareRate);
         var add = Cents(addWages * AdditionalMedicareRate);
-        var line5e = ss + med + add;
+        var line5e = ss + ssTipsTax + med + add;
         var fit = mine.Sum(c => c.FederalIncomeTax);
         // The employer's share on the return is its rate on the quarter's wages; the rest of 5e is the employee's, which
         // line 7 squares with what the paychecks really withheld.
-        var employerShare = Cents(ssWages * SocialSecurityRate / 2m) + Cents(medWages * MedicareRate / 2m);
-        var withheld = mine.Sum(c => c.SocialSecurity + c.Medicare + c.AdditionalMedicare);
+        var employerShare = Cents((ssWages + ssTips) * SocialSecurityRate / 2m) + Cents(medWages * MedicareRate / 2m);
+        var uncollected = mine.Sum(c => c.UncollectedSocialSecurity + c.UncollectedMedicare);
+        var withheld = mine.Sum(c => c.SocialSecurity + c.Medicare + c.AdditionalMedicare) + uncollected;
         var line7 = mine.Count == 0 ? 0m : withheld - (line5e - employerShare);
         var line6 = fit + line5e;
-        var total = line6 + line7;
+        var total = line6 + line7 - uncollected;
         if (Math.Abs(line7) > 1m)
             warnings.Add($"Line 7 (fractions of cents) is {line7:N2}. Rounding is usually a few cents; a bigger amount means a paycheck's Social Security or Medicare was typed differently from its wages. Check the paychecks before filing.");
 
@@ -160,9 +184,11 @@ public sealed class Form941
             Employees = mine.Where(c => c.Covers(line1Date)).Select(c => c.EmployeeId).Distinct().Count(),
             Wages = mine.Sum(c => c.FederalIncomeWages),
             FederalIncomeTax = fit,
-            NoSocialSecurityOrMedicare = mine.Count > 0 && ssWages == 0m && medWages == 0m,
+            NoSocialSecurityOrMedicare = mine.Count > 0 && ssWages + ssTips == 0m && medWages == 0m,
             SocialSecurityWages = ssWages,
             SocialSecurityTax = ss,
+            SocialSecurityTips = ssTips,
+            SocialSecurityTipsTax = ssTipsTax,
             MedicareWages = medWages,
             MedicareTax = med,
             AdditionalMedicareWages = addWages,
@@ -170,6 +196,7 @@ public sealed class Form941
             SocialSecurityAndMedicare = line5e,
             TaxesBeforeAdjustments = line6,
             FractionsOfCents = line7,
+            TipsAdjustment = -uncollected,
             TotalTaxes = total,
             Deposits = deposits,
             BalanceDue = line14,
@@ -236,7 +263,7 @@ public sealed record FormDol4(
         var end = PayrollCalendar.QuarterEnd(year, quarter);
         var mine = checks.Where(c => c.PayDate >= start && c.PayDate <= end && c.InGeorgia).ToList();
         return new FormDol4(year, quarter,
-            [.. mine.GroupBy(c => c.EmployeeId).Select(g => new Dol4Row(g.Key, g.Sum(c => c.Gross), g.Sum(c => c.GeorgiaSutaWages)))],
+            [.. mine.GroupBy(c => c.EmployeeId).Select(g => new Dol4Row(g.Key, g.Sum(c => c.Gross - c.CafeteriaPlan), g.Sum(c => c.GeorgiaSutaWages)))],
             [.. Enumerable.Range(0, 3).Select(m => mine.Where(c => c.Covers(new DateOnly(year, start.Month + m, 12))).Select(c => c.EmployeeId).Distinct().Count())],
             ratePercent, assessmentPercent, mine.Sum(c => c.GeorgiaSuta + c.GeorgiaSutaAssessment));
     }

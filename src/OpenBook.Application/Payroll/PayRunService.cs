@@ -188,6 +188,7 @@ public sealed class PayRunService(
 
         if ((await store.ListBankAccountsAsync(null, ct)).Count > 0)
             settings = await payroll.EnsureClearingAccountAsync(ct);
+        settings = await payroll.EnsureBenefitAccountsAsync((await store.ListRunPaychecksAsync(id, ct)).Where(p => p.Status == PaycheckStatus.Draft), ct);
         await PayrollQuarterService.EnsureQuarterOpenAsync(store, probe.PayDate, ct);
         await using var turn = await unitOfWork.BeginTurnAsync(ct);
         var run = await store.GetRunAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
@@ -325,7 +326,8 @@ public sealed class PayRunService(
     private static PaycheckDraft Draft(PayRun run, Paycheck paycheck, Employee employee, decimal regular, decimal overtime, decimal? salary) =>
         new(employee.Id, run.PeriodStart, run.PeriodEnd, run.PayDate, regular, overtime, employee.PayType == PayType.Salary ? salary : null,
             paycheck.Amount(PayLineKind.Bonus), paycheck.Amount(PayLineKind.Commission),
-            paycheck.Lines.Where(l => l.Overridden).ToDictionary(l => l.Kind, l => l.Amount), Memo: paycheck.Memo);
+            paycheck.Lines.Where(l => l.Overridden).ToDictionary(l => l.Kind, l => l.Amount), Memo: paycheck.Memo,
+            CashTips: paycheck.Amount(PayLineKind.CashTips), ChargedTips: paycheck.Amount(PayLineKind.ChargedTips));
 
     private static decimal? Salary(Paycheck paycheck) =>
         paycheck.Lines.Any(l => l.Kind == PayLineKind.Salary) ? paycheck.Amount(PayLineKind.Salary) : null;

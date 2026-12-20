@@ -15,17 +15,17 @@ public sealed record Efw2Employer(
     string Ein, string Name, Efw2Address Address, string BsoUserId, string ContactName, string ContactPhone, string ContactEmail, char KindOfEmployer,
     string? GeorgiaWithholdingId);
 
-/// <summary>One employee's W-2 with what the file needs to name them.</summary>
-public sealed record Efw2Employee(string Ssn, string FirstName, string LastName, Efw2Address Address, W2Form W2);
+/// <summary>One employee's W-2 with what the file needs to name them, and their tipped occupation code (box 14b) once they report tips.</summary>
+public sealed record Efw2Employee(string Ssn, string FirstName, string LastName, Efw2Address Address, W2Form W2, string? TipOccupationCode = null);
 
 /// <summary>
 /// The W-2 file for the Social Security Administration's Business Services Online and the Georgia Tax Center (EFW2,
 /// SSA Publication 42-007 for tax year 2026, dated 12/7/2026; Georgia's RS record from its "Federal Format" layout,
 /// updated 11/13/2026). Fixed-width 512-character records, each ended with a carriage return and line feed (Georgia
-/// requires an end of line): RA, RE, then each employee's RW and, with Georgia wages, RS; RT; RF. Upper case except the
-/// email addresses; money in cents, right-justified and zero-filled; blanks where the layout says blank. No RO, RU or RV
-/// records: OpenBook keeps none of the optional amounts. Software code 98 (written by the employer's own software), since
-/// OpenBook has no vendor code from NACTP.
+/// requires an end of line): RA, RE, then each employee's RW, their RO when they have tips (box 12 TP), qualified
+/// overtime (TT) or uncollected tax on tips (A, B), and with Georgia wages their RS; RT; RU when any RO was written; RF. Upper case except the email
+/// addresses; money in cents, right-justified and zero-filled; blanks where the layout says blank. No RV record. Software
+/// code 98 (written by the employer's own software), since OpenBook has no vendor code from NACTP.
 /// </summary>
 public static class Efw2
 {
@@ -48,11 +48,17 @@ public static class Efw2
         foreach (var e in employees)
         {
             file.Append(Employee(e));
+            if (NeedsOptional(e.W2))
+                file.Append(Optional(e.W2));
             if (e.W2.HasGeorgia && employer.GeorgiaWithholdingId is not null)
                 file.Append(State(year, employer, e));
         }
 
-        file.Append(Total(employees.Select(e => e.W2).ToList())).Append(Final(employees.Count));
+        var forms = employees.Select(e => e.W2).ToList();
+        file.Append(Total(forms));
+        if (forms.Any(NeedsOptional))
+            file.Append(TotalOptional(forms.Where(NeedsOptional).ToList()));
+        file.Append(Final(employees.Count));
         return file.ToString();
     }
 
@@ -124,13 +130,61 @@ public static class Efw2
         r.Money(221, 11, w.SocialSecurityTax);
         r.Money(232, 11, w.MedicareWages);
         r.Money(243, 11, w.MedicareTax);
-        r.Money(254, 11, 0m); // Social Security tips
+        r.Money(254, 11, w.SocialSecurityTips);
         // Money fields OpenBook keeps nothing for: zeros (265-275, 342-352, 397-407 are blank).
         foreach (var start in new[] { 276, 287, 298, 309, 320, 331, 353, 364, 375, 386, 408, 419, 430, 441, 452, 463, 474 })
             r.Money(start, 11, 0m);
+        r.Money(287, 11, w.Code("D"));
+        r.Money(298, 11, w.Code("E"));
+        r.Money(364, 11, w.Code("W"));
+        r.Money(441, 11, w.Code("AA"));
+        r.Money(452, 11, w.Code("BB"));
+        r.Money(463, 11, w.Code("DD"));
         r.Put(486, 1, "0"); // statutory employee
-        r.Put(488, 1, "0"); // retirement plan
+        r.Put(488, 1, w.RetirementPlan ? "1" : "0");
         r.Put(489, 1, "0"); // third-party sick pay
+        if (w.Code("TP") > 0m)
+            r.Put(490, 3, e.TipOccupationCode is { Length: 3 } code && code.All(char.IsAsciiDigit) ? code
+                : throw new DomainException("efw2.tip_occupation", "An employee who reported tips needs a tipped occupation code for the W-2 file."));
+        return r.ToString();
+    }
+
+    /// <summary>An RO record is written for an employee with box 12 TP or TT (allocated tips and the other optional codes OpenBook doesn't keep).</summary>
+    internal static bool NeedsOptional(W2Form w) => w.Code("TP") != 0m || w.Code("TT") != 0m || w.Code("A") != 0m || w.Code("B") != 0m;
+
+    /// <summary>
+    /// The RO (employee optional) record: every money field zero but uncollected Social Security (A, 155-165) and Medicare
+    /// (B, 166-176) on tips, cash tips reported (TP, 232-242) and qualified overtime (TT, 243-253). The old combined A and B
+    /// field (23-33) is valid only through tax year 2025, so it's zero.
+    /// </summary>
+    internal static string Optional(W2Form w)
+    {
+        var r = new Record("RO");
+        foreach (var start in new[] { 12, 23, 34, 45, 56, 67, 78, 89, 111, 122, 133, 144, 155, 166, 177, 188, 199, 210, 221, 232, 243, 275, 286, 297, 308, 319, 330, 341, 363, 374 })
+            r.Money(start, 11, 0m);
+        r.Money(155, 11, w.Code("A"));
+        r.Money(166, 11, w.Code("B"));
+        r.Money(232, 11, w.Code("TP"));
+        r.Money(243, 11, w.Code("TT"));
+        return r.ToString();
+    }
+
+    /// <summary>The RU (total optional) record for the RO records written.</summary>
+    internal static string TotalOptional(IReadOnlyList<W2Form> forms)
+    {
+        var r = new Record("RU");
+        r.Put(3, 7, forms.Count.ToString("0000000", CultureInfo.InvariantCulture));
+        // 130-144 and 340-354 are blank; 490-512 too.
+        for (var start = 10; start <= 475; start += 15)
+        {
+            if (start is not 130 and not 340)
+                r.Money(start, 15, 0m);
+        }
+
+        r.Money(205, 15, forms.Sum(f => f.Code("A")));
+        r.Money(220, 15, forms.Sum(f => f.Code("B")));
+        r.Money(310, 15, forms.Sum(f => f.Code("TP")));
+        r.Money(325, 15, forms.Sum(f => f.Code("TT")));
         return r.ToString();
     }
 
@@ -169,14 +223,20 @@ public static class Efw2
         r.Money(55, 15, forms.Sum(f => f.SocialSecurityTax));
         r.Money(70, 15, forms.Sum(f => f.MedicareWages));
         r.Money(85, 15, forms.Sum(f => f.MedicareTax));
-        r.Money(100, 15, 0m);
-        // 115-129 and 220-234 are blank; the rest up to 414 are totals OpenBook keeps nothing for.
+        r.Money(100, 15, forms.Sum(f => f.SocialSecurityTips));
+        // 115-129 and 220-234 are blank; the rest up to 414 are totals, zero where OpenBook keeps nothing.
         for (var start = 130; start <= 400; start += 15)
         {
             if (start != 220)
                 r.Money(start, 15, 0m);
         }
 
+        r.Money(145, 15, forms.Sum(f => f.Code("D")));
+        r.Money(160, 15, forms.Sum(f => f.Code("E")));
+        r.Money(250, 15, forms.Sum(f => f.Code("W")));
+        r.Money(295, 15, forms.Sum(f => f.Code("DD")));
+        r.Money(370, 15, forms.Sum(f => f.Code("AA")));
+        r.Money(385, 15, forms.Sum(f => f.Code("BB")));
         return r.ToString();
     }
 

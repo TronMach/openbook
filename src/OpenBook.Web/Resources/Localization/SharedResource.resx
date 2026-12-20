@@ -17,11 +17,17 @@
   <data name=" ($100,000 day: next business day)" xml:space="preserve">
     <value> ($100,000 day: next business day)</value>
   </data>
+  <data name=" (family)" xml:space="preserve">
+    <value> (family)</value>
+  </data>
   <data name=" (in a bank file)" xml:space="preserve">
     <value> (in a bank file)</value>
   </data>
   <data name=" (inactive)" xml:space="preserve">
     <value> (inactive)</value>
+  </data>
+  <data name=" (last pay date {0})" xml:space="preserve">
+    <value> (last pay date {0})</value>
   </data>
   <data name=" (not in a bank file yet)" xml:space="preserve">
     <value> (not in a bank file yet)</value>
@@ -260,6 +266,12 @@
   <data name="4. Passkeys and approved devices" xml:space="preserve">
     <value>4. Passkeys and approved devices</value>
   </data>
+  <data name="401(k)" xml:space="preserve">
+    <value>401(k)</value>
+  </data>
+  <data name="403(b)" xml:space="preserve">
+    <value>403(b)</value>
+  </data>
   <data name="5 Medicare wages" xml:space="preserve">
     <value>5 Medicare wages</value>
   </data>
@@ -356,6 +368,9 @@
   <data name="A mailbox bills are forwarded to: what's attached goes in the document inbox by itself." xml:space="preserve">
     <value>A mailbox bills are forwarded to: what's attached goes in the document inbox by itself.</value>
   </data>
+  <data name="A match of the employee's deferrals (your retirement contribution)" xml:space="preserve">
+    <value>A match of the employee's deferrals (your retirement contribution)</value>
+  </data>
   <data name="A name on the top bar can be at most {0} characters." xml:space="preserve">
     <value>A name on the top bar can be at most {0} characters.</value>
   </data>
@@ -382,6 +397,9 @@
   </data>
   <data name="A percent of linehaul" xml:space="preserve">
     <value>A percent of linehaul</value>
+  </data>
+  <data name="A percent of pay (401(k), 403(b), other deductions, your retirement contribution)" xml:space="preserve">
+    <value>A percent of pay (401(k), 403(b), other deductions, your retirement contribution)</value>
   </data>
   <data name="A percent of the net pay" xml:space="preserve">
     <value>A percent of the net pay</value>
@@ -554,6 +572,9 @@
   <data name="Add a deduction" xml:space="preserve">
     <value>Add a deduction</value>
   </data>
+  <data name="Add a deduction or contribution" xml:space="preserve">
+    <value>Add a deduction or contribution</value>
+  </data>
   <data name="Add a line" xml:space="preserve">
     <value>Add a line</value>
   </data>
@@ -706,6 +727,9 @@
   </data>
   <data name="Adjustment for fractions of cents" xml:space="preserve">
     <value>Adjustment for fractions of cents</value>
+  </data>
+  <data name="Adjustment for tips: tax the employees still owe" xml:space="preserve">
+    <value>Adjustment for tips: tax the employees still owe</value>
   </data>
   <data name="Admin API access token" xml:space="preserve">
     <value>Admin API access token</value>
@@ -1307,6 +1331,9 @@
   <data name="Blank for the rest." xml:space="preserve">
     <value>Blank for the rest.</value>
   </data>
+  <data name="Blank runs until you end it." xml:space="preserve">
+    <value>Blank runs until you end it.</value>
+  </data>
   <data name="Bold" xml:space="preserve">
     <value>Bold</value>
   </data>
@@ -1318,6 +1345,9 @@
   </data>
   <data name="Bought at" xml:space="preserve">
     <value>Bought at</value>
+  </data>
+  <data name="Box 12 DD shows what health coverage cost: the employee's cafeteria plan premiums and your share. It's optional for an employer that filed fewer than 250 W-2s the year before, and isn't taxed either way." xml:space="preserve">
+    <value>Box 12 DD shows what health coverage cost: the employee's cafeteria plan premiums and your share. It's optional for an employer that filed fewer than 250 W-2s the year before, and isn't taxed either way.</value>
   </data>
   <data name="Box 6 includes Additional Medicare Tax. Boxes 7 to 14 are left empty: OpenBook doesn't keep tips, dependent care, retirement plans or other box 12 amounts yet. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail." xml:space="preserve">
     <value>Box 6 includes Additional Medicare Tax. Boxes 7 to 14 are left empty: OpenBook doesn't keep tips, dependent care, retirement plans or other box 12 amounts yet. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail.</value>
@@ -1424,6 +1454,9 @@
   <data name="Captured" xml:space="preserve">
     <value>Captured</value>
   </data>
+  <data name="Card tips" xml:space="preserve">
+    <value>Card tips</value>
+  </data>
   <data name="Carried forward" xml:space="preserve">
     <value>Carried forward</value>
   </data>
@@ -1451,6 +1484,15 @@
   <data name="Cash in the bank" xml:space="preserve">
     <value>Cash in the bank</value>
   </data>
+  <data name="Cash tips (reported)" xml:space="preserve">
+    <value>Cash tips (reported)</value>
+  </data>
+  <data name="Cash tips already received" xml:space="preserve">
+    <value>Cash tips already received</value>
+  </data>
+  <data name="Cash tips reported" xml:space="preserve">
+    <value>Cash tips reported</value>
+  </data>
   <data name="Categorize bank lines by themselves: when a payee or memo contains some text, pick the category and vendor." xml:space="preserve">
     <value>Categorize bank lines by themselves: when a payee or memo contains some text, pick the category and vendor.</value>
   </data>
@@ -1477,6 +1519,9 @@
   </data>
   <data name="Change and work it out again" xml:space="preserve">
     <value>Change and work it out again</value>
+  </data>
+  <data name="Change deductions and tips" xml:space="preserve">
+    <value>Change deductions and tips</value>
   </data>
   <data name="Change direct deposit" xml:space="preserve">
     <value>Change direct deposit</value>
@@ -2237,6 +2282,12 @@
   <data name="Deduction" xml:space="preserve">
     <value>Deduction</value>
   </data>
+  <data name="Deductions and contributions" xml:space="preserve">
+    <value>Deductions and contributions</value>
+  </data>
+  <data name="Deductions and tips" xml:space="preserve">
+    <value>Deductions and tips</value>
+  </data>
   <data name="Defaults to the name." xml:space="preserve">
     <value>Defaults to the name.</value>
   </data>
@@ -2516,6 +2567,9 @@
   <data name="each line" xml:space="preserve">
     <value>each line</value>
   </data>
+  <data name="Each paycheck takes the deductions and contributions running on its pay date. Retirement deferrals come out before income tax; cafeteria plan premiums and HSA contributions before every tax; the rest after taxes. Paychecks already worked out keep their amounts until you work them out again." xml:space="preserve">
+    <value>Each paycheck takes the deductions and contributions running on its pay date. Retirement deferrals come out before income tax; cafeteria plan premiums and HSA contributions before every tax; the rest after taxes. Paychecks already worked out keep their amounts until you work them out again.</value>
+  </data>
   <data name="Each quarter's Form 941, Georgia G-7 and DOL-4, and each year's W-2s, Form 940 and Georgia G-1003, worked out from the approved paychecks. OpenBook fills them; you check, sign and file them yourself, then mark them filed here." xml:space="preserve">
     <value>Each quarter's Form 941, Georgia G-7 and DOL-4, and each year's W-2s, Form 940 and Georgia G-1003, worked out from the approved paychecks. OpenBook fills them; you check, sign and file them yourself, then mark them filed here.</value>
   </data>
@@ -2740,6 +2794,9 @@
   </data>
   <data name="Every other session is signed out. This browser stays signed in." xml:space="preserve">
     <value>Every other session is signed out. This browser stays signed in.</value>
+  </data>
+  <data name="Every paycheck" xml:space="preserve">
+    <value>Every paycheck</value>
   </data>
   <data name="Every paycheck is approved and posted, and the time sheets they paid are locked. Print the checks or pay your employees, then deposit the taxes when they're due." xml:space="preserve">
     <value>Every paycheck is approved and posted, and the time sheets they paid are locked. Print the checks or pay your employees, then deposit the taxes when they're due.</value>
@@ -3038,6 +3095,9 @@
   <data name="First name" xml:space="preserve">
     <value>First name</value>
   </data>
+  <data name="First pay date" xml:space="preserve">
+    <value>First pay date</value>
+  </data>
   <data name="Fiscal year" xml:space="preserve">
     <value>Fiscal year</value>
   </data>
@@ -3064,6 +3124,12 @@
   </data>
   <data name="For a carrier that gives you a file, or a spreadsheet saved as CSV. It needs an amount column; section, code, date, load, description, miles and gallons are read when they're there, and a settlement number column makes a settlement of each. Every one waits here to be checked." xml:space="preserve">
     <value>For a carrier that gives you a file, or a spreadsheet saved as CSV. It needs an amount column; section, code, date, load, description, miles and gallons are read when they're there, and a settlement number column makes a settlement of each. Every one waits here to be checked.</value>
+  </data>
+  <data name="For a match only: deferrals up to this percent of pay are matched." xml:space="preserve">
+    <value>For a match only: deferrals up to this percent of pay are matched.</value>
+  </data>
+  <data name="For a match, the percent of deferrals matched (100 matches them dollar for dollar)." xml:space="preserve">
+    <value>For a match, the percent of deferrals matched (100 matches them dollar for dollar).</value>
   </data>
   <data name="For a paper receipt: type in what's on it and it's recorded as an expense straight away, with a photo of it if you add one." xml:space="preserve">
     <value>For a paper receipt: type in what's on it and it's recorded as an expense straight away, with a photo of it if you add one.</value>
@@ -3134,8 +3200,14 @@
   <data name="For something you keep in stock, use Items: it asks about stock and costs." xml:space="preserve">
     <value>For something you keep in stock, use Items: it asks about stock and costs.</value>
   </data>
+  <data name="For the W-2: qualified overtime (box 12 TT) {0}, tips reported (box 12 TP) {1}, Social Security tips (box 7) {2}." xml:space="preserve">
+    <value>For the W-2: qualified overtime (box 12 TT) {0}, tips reported (box 12 TP) {1}, Social Security tips (box 7) {2}.</value>
+  </data>
   <data name="For the year" xml:space="preserve">
     <value>For the year</value>
+  </data>
+  <data name="For this paycheck only: the employee's usual amounts are on their Deductions and tips page." xml:space="preserve">
+    <value>For this paycheck only: the employee's usual amounts are on their Deductions and tips page.</value>
   </data>
   <data name="For whoever keeps the books." xml:space="preserve">
     <value>For whoever keeps the books.</value>
@@ -3218,6 +3290,9 @@
   <data name="From your contract, in percent. When you enter what a load's customer was billed, the settlement's page says what you should have been paid and what's short. Leave blank what you don't want checked." xml:space="preserve">
     <value>From your contract, in percent. When you enter what a load's customer was billed, the settlement's page says what you should have been paid and what's short. Leave blank what you don't want checked.</value>
   </data>
+  <data name="From {0}" xml:space="preserve">
+    <value>From {0}</value>
+  </data>
   <data name="From {0}: {1}" xml:space="preserve">
     <value>From {0}: {1}</value>
   </data>
@@ -3253,6 +3328,9 @@
   </data>
   <data name="Gallons bought in each state or province in this period, from the fuel receipts that stand. A fuel tax (IFTA) return also needs the miles driven in each one, which OpenBook doesn't keep." xml:space="preserve">
     <value>Gallons bought in each state or province in this period, from the fuel receipts that stand. A fuel tax (IFTA) return also needs the miles driven in each one, which OpenBook doesn't keep.</value>
+  </data>
+  <data name="Garnishment" xml:space="preserve">
+    <value>Garnishment</value>
   </data>
   <data name="Georgia administrative assessment" xml:space="preserve">
     <value>Georgia administrative assessment</value>
@@ -3476,6 +3554,15 @@
   <data name="Head of household" xml:space="preserve">
     <value>Head of household</value>
   </data>
+  <data name="Health coverage on W-2s" xml:space="preserve">
+    <value>Health coverage on W-2s</value>
+  </data>
+  <data name="Health premiums (employer)" xml:space="preserve">
+    <value>Health premiums (employer)</value>
+  </data>
+  <data name="Health premiums (pre-tax)" xml:space="preserve">
+    <value>Health premiums (pre-tax)</value>
+  </data>
   <data name="Held back from this invoice until the work is done; bill it from the estimate later." xml:space="preserve">
     <value>Held back from this invoice until the work is done; bill it from the estimate later.</value>
   </data>
@@ -3622,6 +3709,15 @@
   </data>
   <data name="How the owner is paid for each load its trucks deliver. The weekly run works it out from the load board; a load split between trucks pays each its share. Leave it as typed to enter pay by hand in each run." xml:space="preserve">
     <value>How the owner is paid for each load its trucks deliver. The weekly run works it out from the load board; a load split between trucks pays each its share. Leave it as typed to enter pay by hand in each run.</value>
+  </data>
+  <data name="HSA (employer)" xml:space="preserve">
+    <value>HSA (employer)</value>
+  </data>
+  <data name="HSA (pre-tax)" xml:space="preserve">
+    <value>HSA (pre-tax)</value>
+  </data>
+  <data name="HSA for family coverage (a higher yearly limit than self-only)" xml:space="preserve">
+    <value>HSA for family coverage (a higher yearly limit than self-only)</value>
   </data>
   <data name="I checked every line against the statement, and none is missing" xml:space="preserve">
     <value>I checked every line against the statement, and none is missing</value>
@@ -3793,6 +3889,9 @@
   </data>
   <data name="Invoices, estimates, credit memos and sales receipts can go to customers as a text with a link to view them (and, for invoices, to pay online). OpenBook sends them through your company's own Twilio account: its details go here." xml:space="preserve">
     <value>Invoices, estimates, credit memos and sales receipts can go to customers as a text with a link to view them (and, for invoices, to pay online). OpenBook sends them through your company's own Twilio account: its details go here.</value>
+  </data>
+  <data name="IRS tipped occupation codes" xml:space="preserve">
+    <value>IRS tipped occupation codes</value>
   </data>
   <data name="It asks for a new password twice. Then start OpenBook again from the Start menu." xml:space="preserve">
     <value>It asks for a new password twice. Then start OpenBook again from the Start menu.</value>
@@ -4018,6 +4117,9 @@
   </data>
   <data name="Last opened" xml:space="preserve">
     <value>Last opened</value>
+  </data>
+  <data name="Last pay date" xml:space="preserve">
+    <value>Last pay date</value>
   </data>
   <data name="Last quarter" xml:space="preserve">
     <value>Last quarter</value>
@@ -4309,6 +4411,9 @@
   </data>
   <data name="Married filing separately" xml:space="preserve">
     <value>Married filing separately</value>
+  </data>
+  <data name="Match up to (% of pay)" xml:space="preserve">
+    <value>Match up to (% of pay)</value>
   </data>
   <data name="Match your bank statement" xml:space="preserve">
     <value>Match your bank statement</value>
@@ -4712,6 +4817,9 @@
   <data name="No customers are on this list yet." xml:space="preserve">
     <value>No customers are on this list yet.</value>
   </data>
+  <data name="No deductions or contributions." xml:space="preserve">
+    <value>No deductions or contributions.</value>
+  </data>
   <data name="No device has used the capture page yet." xml:space="preserve">
     <value>No device has used the capture page yet.</value>
   </data>
@@ -4930,6 +5038,9 @@
   </data>
   <data name="None yet" xml:space="preserve">
     <value>None yet</value>
+  </data>
+  <data name="None yet." xml:space="preserve">
+    <value>None yet.</value>
   </data>
   <data name="None yet: {0} is paid by check." xml:space="preserve">
     <value>None yet: {0} is paid by check.</value>
@@ -5468,6 +5579,9 @@
   <data name="OpenBook user guide on GitHub" xml:space="preserve">
     <value>OpenBook user guide on GitHub</value>
   </data>
+  <data name="OpenBook warns when a year's 401(k) and 403(b) deferrals or HSA contributions pass the IRS limits (with the catch-up the employee's birth date allows), and when a garnishment is more than a quarter of the pay left after taxes. It doesn't change the amounts: the plan, the employee or the order decides." xml:space="preserve">
+    <value>OpenBook warns when a year's 401(k) and 403(b) deferrals or HSA contributions pass the IRS limits (with the catch-up the employee's birth date allows), and when a garnishment is more than a quarter of the pay left after taxes. It doesn't change the amounts: the plan, the employee or the order decides.</value>
+  </data>
   <data name="OpenBook works out the taxes from the employee's W-4 and G-4 and their paychecks so far this year. You'll see every amount, and the math behind it, before anything is posted." xml:space="preserve">
     <value>OpenBook works out the taxes from the employee's W-4 and G-4 and their paychecks so far this year. You'll see every amount, and the math behind it, before anything is posted.</value>
   </data>
@@ -5548,6 +5662,9 @@
   </data>
   <data name="Other charges" xml:space="preserve">
     <value>Other charges</value>
+  </data>
+  <data name="Other deduction" xml:space="preserve">
+    <value>Other deduction</value>
   </data>
   <data name="Other OpenID Connect provider" xml:space="preserve">
     <value>Other OpenID Connect provider</value>
@@ -5671,6 +5788,9 @@
   </data>
   <data name="Paid by direct deposit: make its bank file on the Direct deposit page." xml:space="preserve">
     <value>Paid by direct deposit: make its bank file on the Direct deposit page.</value>
+  </data>
+  <data name="Paid by you" xml:space="preserve">
+    <value>Paid by you</value>
   </data>
   <data name="Paid for something for the business with your own money?" xml:space="preserve">
     <value>Paid for something for the business with your own money?</value>
@@ -6728,6 +6848,9 @@
   <data name="Remove this charge" xml:space="preserve">
     <value>Remove this charge</value>
   </data>
+  <data name="Remove this deduction? Paychecks it was already on keep their amounts. To stop it from a date and keep it on record, change its last day instead." xml:space="preserve">
+    <value>Remove this deduction? Paychecks it was already on keep their amounts. To stop it from a date and keep it on record, change its last day instead.</value>
+  </data>
   <data name="Remove this filing note? Only do this if it was marked by mistake." xml:space="preserve">
     <value>Remove this filing note? Only do this if it was marked by mistake.</value>
   </data>
@@ -6866,6 +6989,9 @@
   <data name="Retainers applied" xml:space="preserve">
     <value>Retainers applied</value>
   </data>
+  <data name="Retirement plan (employer)" xml:space="preserve">
+    <value>Retirement plan (employer)</value>
+  </data>
   <data name="Return" xml:space="preserve">
     <value>Return</value>
   </data>
@@ -6919,6 +7045,12 @@
   </data>
   <data name="Role of budget line {0}" xml:space="preserve">
     <value>Role of budget line {0}</value>
+  </data>
+  <data name="Roth 401(k)" xml:space="preserve">
+    <value>Roth 401(k)</value>
+  </data>
+  <data name="Roth 403(b)" xml:space="preserve">
+    <value>Roth 403(b)</value>
   </data>
   <data name="Round to whole dollars" xml:space="preserve">
     <value>Round to whole dollars</value>
@@ -7057,6 +7189,9 @@
   </data>
   <data name="Save changes" xml:space="preserve">
     <value>Save changes</value>
+  </data>
+  <data name="Save code" xml:space="preserve">
+    <value>Save code</value>
   </data>
   <data name="Save customers" xml:space="preserve">
     <value>Save customers</value>
@@ -7493,6 +7628,9 @@
   <data name="Show inactive" xml:space="preserve">
     <value>Show inactive</value>
   </data>
+  <data name="Show the cost of health coverage (box 12 DD)" xml:space="preserve">
+    <value>Show the cost of health coverage (box 12 DD)</value>
+  </data>
   <data name="Show the keyboard card on the home page again" xml:space="preserve">
     <value>Show the keyboard card on the home page again</value>
   </data>
@@ -7850,6 +7988,9 @@
   <data name="Taken from each settlement by agreement, after backup withholding and before open charges: insurance, a truck payment, a fee. One with a total stops once it has taken it all." xml:space="preserve">
     <value>Taken from each settlement by agreement, after backup withholding and before open charges: insurance, a truck payment, a fee. One with a total stops once it has taken it all.</value>
   </data>
+  <data name="Taken from pay" xml:space="preserve">
+    <value>Taken from pay</value>
+  </data>
   <data name="Taken off this run. Working the run out again puts them back." xml:space="preserve">
     <value>Taken off this run. Working the run out again puts them back.</value>
   </data>
@@ -7888,6 +8029,9 @@
   </data>
   <data name="Taxable Medicare wages × 0.029" xml:space="preserve">
     <value>Taxable Medicare wages × 0.029</value>
+  </data>
+  <data name="Taxable Social Security tips × 0.124" xml:space="preserve">
+    <value>Taxable Social Security tips × 0.124</value>
   </data>
   <data name="Taxable Social Security wages × 0.124" xml:space="preserve">
     <value>Taxable Social Security wages × 0.124</value>
@@ -8330,6 +8474,9 @@
   <data name="The places you keep stock, and the bins inside them." xml:space="preserve">
     <value>The places you keep stock, and the bins inside them.</value>
   </data>
+  <data name="The plan or insurer. For a garnishment, the order's number and who the money goes to (required)." xml:space="preserve">
+    <value>The plan or insurer. For a garnishment, the order's number and who the money goes to (required).</value>
+  </data>
   <data name="The quarter's paychecks are closed to changes now. A correction goes on a later paycheck, with a Form 941-X." xml:space="preserve">
     <value>The quarter's paychecks are closed to changes now. A correction goes on a later paycheck, with a Form 941-X.</value>
   </data>
@@ -8353,6 +8500,9 @@
   </data>
   <data name="The sales tax exemption certificate's number, reason and dates, which show why sales weren't taxed. A copy of the certificate attached to the record is erased with its files: save it first." xml:space="preserve">
     <value>The sales tax exemption certificate's number, reason and dates, which show why sales weren't taxed. A copy of the certificate attached to the record is erased with its files: save it first.</value>
+  </data>
+  <data name="The same amount each paycheck" xml:space="preserve">
+    <value>The same amount each paycheck</value>
   </data>
   <data name="The same box a line up or down" xml:space="preserve">
     <value>The same box a line up or down</value>
@@ -8711,6 +8861,9 @@
   <data name="Those orders have nothing left to deliver." xml:space="preserve">
     <value>Those orders have nothing left to deliver.</value>
   </data>
+  <data name="Three digits; 000 when the work isn't on the list. Blank when they don't get tips." xml:space="preserve">
+    <value>Three digits; 000 when the work isn't on the list. Blank when they don't get tips.</value>
+  </data>
   <data name="Through" xml:space="preserve">
     <value>Through</value>
   </data>
@@ -8767,6 +8920,21 @@
   </data>
   <data name="Times" xml:space="preserve">
     <value>Times</value>
+  </data>
+  <data name="Tipped occupation code" xml:space="preserve">
+    <value>Tipped occupation code</value>
+  </data>
+  <data name="Tipped occupation code: {0}" xml:space="preserve">
+    <value>Tipped occupation code: {0}</value>
+  </data>
+  <data name="Tips" xml:space="preserve">
+    <value>Tips</value>
+  </data>
+  <data name="Tips customers added to card payments, paid on this paycheck." xml:space="preserve">
+    <value>Tips customers added to card payments, paid on this paycheck.</value>
+  </data>
+  <data name="Tips the employee kept and reported to you: taxed, but not paid again." xml:space="preserve">
+    <value>Tips the employee kept and reported to you: taxed, but not paid again.</value>
   </data>
   <data name="To" xml:space="preserve">
     <value>To</value>
@@ -9020,6 +9188,9 @@
   <data name="Type now" xml:space="preserve">
     <value>Type now</value>
   </data>
+  <data name="Type over a deduction" xml:space="preserve">
+    <value>Type over a deduction</value>
+  </data>
   <data name="Type over a tax" xml:space="preserve">
     <value>Type over a tax</value>
   </data>
@@ -9028,6 +9199,9 @@
   </data>
   <data name="Type the check's amount above to see what it pays." xml:space="preserve">
     <value>Type the check's amount above to see what it pays.</value>
+  </data>
+  <data name="Type the tips each pay period on the paycheck: cash tips the employee reported to you, and card tips you pay out. From 2026 the W-2 shows all reported tips (box 12 TP) and needs the employee's tipped occupation code (box 14b) from the IRS list." xml:space="preserve">
+    <value>Type the tips each pay period on the paycheck: cash tips the employee reported to you, and card tips you pay out. From 2026 the W-2 shows all reported tips (box 12 TP) and needs the employee's tipped occupation code (box 14b) from the IRS list.</value>
   </data>
   <data name="Type these into the G-7 in the Georgia Tax Center. A G-7 is filed every quarter, even when nothing was withheld." xml:space="preserve">
     <value>Type these into the G-7 in the Georgia Tax Center. A G-7 is filed every quarter, even when nothing was withheld.</value>
@@ -9079,6 +9253,9 @@
   </data>
   <data name="Until" xml:space="preserve">
     <value>Until</value>
+  </data>
+  <data name="Until {0}" xml:space="preserve">
+    <value>Until {0}</value>
   </data>
   <data name="Untouched for more than 30 days. It stays until someone discards it." xml:space="preserve">
     <value>Untouched for more than 30 days. It stays until someone discards it.</value>
@@ -9398,6 +9575,9 @@
   <data name="What it pays" xml:space="preserve">
     <value>What it pays</value>
   </data>
+  <data name="What it's for" xml:space="preserve">
+    <value>What it's for</value>
+  </data>
   <data name="What its codes stand for" xml:space="preserve">
     <value>What its codes stand for</value>
   </data>
@@ -9451,6 +9631,9 @@
   </data>
   <data name="What you owe the IRS and Georgia builds up in the payable accounts payroll made on your chart of accounts (Federal Withholding Payable, FICA Payable and the others). When you deposit a tax, record it on Pay liabilities, which shows what's due and when." xml:space="preserve">
     <value>What you owe the IRS and Georgia builds up in the payable accounts payroll made on your chart of accounts (Federal Withholding Payable, FICA Payable and the others). When you deposit a tax, record it on Pay liabilities, which shows what's due and when.</value>
+  </data>
+  <data name="What you pay into the employee's plans beside the pay: not wages, and not taken from the paycheck." xml:space="preserve">
+    <value>What you pay into the employee's plans beside the pay: not wages, and not taken from the paycheck.</value>
   </data>
   <data name="What you sell and buy" xml:space="preserve">
     <value>What you sell and buy</value>
@@ -9653,6 +9836,9 @@
   <data name="Worked out again." xml:space="preserve">
     <value>Worked out again.</value>
   </data>
+  <data name="Worked out as" xml:space="preserve">
+    <value>Worked out as</value>
+  </data>
   <data name="Worked out from {0} approved paychecks paid from {1} to {2}. OpenBook fills these returns; you check, sign and file them, and pay what's left by the due date." xml:space="preserve">
     <value>Worked out from {0} approved paychecks paid from {1} to {2}. OpenBook fills these returns; you check, sign and file them, and pay what's left by the due date.</value>
   </data>
@@ -9805,6 +9991,9 @@
   </data>
   <data name="Your company's Twilio account, so invoices, estimates, credit memos and receipts can be texted to customers with a link." xml:space="preserve">
     <value>Your company's Twilio account, so invoices, estimates, credit memos and receipts can be texted to customers with a link.</value>
+  </data>
+  <data name="Your contributions" xml:space="preserve">
+    <value>Your contributions</value>
   </data>
   <data name="Your data" xml:space="preserve">
     <value>Your data</value>
@@ -10174,6 +10363,12 @@
   </data>
   <data name="{0} · year starts in {1} · {2} menu" xml:space="preserve">
     <value>{0} · year starts in {1} · {2} menu</value>
+  </data>
+  <data name="{0}% of deferrals, up to {1}% of pay" xml:space="preserve">
+    <value>{0}% of deferrals, up to {1}% of pay</value>
+  </data>
+  <data name="{0}% of pay" xml:space="preserve">
+    <value>{0}% of pay</value>
   </data>
   <data name="{0}% of the net pay" xml:space="preserve">
     <value>{0}% of the net pay</value>

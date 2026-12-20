@@ -47,6 +47,18 @@
         <input id="pc-commission" name="commission" inputmode="decimal" value="@Text(Commission)" />
     </div>
 </div>
+<div class="row">
+    <div class="field">
+        <label for="pc-cash-tips">@L["Cash tips reported"]</label>
+        <input id="pc-cash-tips" name="cashTips" inputmode="decimal" value="@Text(CashTips)" />
+        <span class="hint">@L["Tips the employee kept and reported to you: taxed, but not paid again."]</span>
+    </div>
+    <div class="field">
+        <label for="pc-charged-tips">@L["Card tips"]</label>
+        <input id="pc-charged-tips" name="chargedTips" inputmode="decimal" value="@Text(ChargedTips)" />
+        <span class="hint">@L["Tips customers added to card payments, paid on this paycheck."]</span>
+    </div>
+</div>
 <div class="field">
     <label for="pc-memo">@L["Memo"]</label>
     <input id="pc-memo" name="memo" maxlength="@Paycheck.MaxMemoLength" value="@Memo" />
@@ -79,6 +91,12 @@
 
     [Parameter]
     public decimal? Commission { get; set; }
+
+    [Parameter]
+    public decimal? CashTips { get; set; }
+
+    [Parameter]
+    public decimal? ChargedTips { get; set; }
 
     [Parameter]
     public string? Memo { get; set; }

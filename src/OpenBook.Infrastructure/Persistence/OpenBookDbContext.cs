@@ -87,6 +87,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<OpenBook.Domain.Payroll.Employee> Employees => Set<OpenBook.Domain.Payroll.Employee>();
     public DbSet<OpenBook.Domain.Payroll.Paycheck> Paychecks => Set<OpenBook.Domain.Payroll.Paycheck>();
     public DbSet<OpenBook.Domain.Payroll.PayrollSettings> PayrollSettings => Set<OpenBook.Domain.Payroll.PayrollSettings>();
+    public DbSet<OpenBook.Domain.Payroll.EmployeeBenefit> EmployeeBenefits => Set<OpenBook.Domain.Payroll.EmployeeBenefit>();
     public DbSet<OpenBook.Domain.Payroll.EmployeeBankAccount> EmployeeBankAccounts => Set<OpenBook.Domain.Payroll.EmployeeBankAccount>();
     public DbSet<OpenBook.Domain.Payroll.PayRun> PayRuns => Set<OpenBook.Domain.Payroll.PayRun>();
     public DbSet<OpenBook.Domain.Payroll.PayrollPayment> PayrollPayments => Set<OpenBook.Domain.Payroll.PayrollPayment>();
@@ -1803,6 +1804,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Ignore(e => e.HourlyRate);
             b.Ignore(e => e.NewHireDue);
             b.Property(e => e.Email).HasMaxLength(320);
+            b.Property(e => e.TipOccupationCode).HasMaxLength(3);
             b.HasOne<OpenBook.Domain.Segments.Segment>().WithMany().HasForeignKey(e => e.ClassId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<OpenBook.Domain.Projects.Worker>().WithMany().HasForeignKey(e => e.WorkerId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -1854,9 +1856,17 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(p => p.FutaWages).HasColumnName("FutaWagesMinor").HasConversion(MinorUnits);
             b.Property(p => p.GeorgiaIncomeWages).HasColumnName("GeorgiaIncomeWagesMinor").HasConversion(MinorUnits);
             b.Property(p => p.GeorgiaSutaWages).HasColumnName("GeorgiaSutaWagesMinor").HasConversion(MinorUnits);
+            b.Property(p => p.SocialSecurityTips).HasColumnName("SocialSecurityTipsMinor").HasConversion(MinorUnits);
+            b.Property(p => p.QualifiedOvertime).HasColumnName("QualifiedOvertimeMinor").HasConversion(MinorUnits);
+            b.Property(p => p.UncollectedSocialSecurity).HasColumnName("UncollectedSocialSecurityMinor").HasConversion(MinorUnits);
+            b.Property(p => p.UncollectedMedicare).HasColumnName("UncollectedMedicareMinor").HasConversion(MinorUnits);
             b.Ignore(p => p.Gross);
             b.Ignore(p => p.EmployeeTaxes);
             b.Ignore(p => p.EmployerTaxes);
+            b.Ignore(p => p.Deductions);
+            b.Ignore(p => p.EmployerContributions);
+            b.Ignore(p => p.CashTips);
+            b.Ignore(p => p.Tips);
             b.Ignore(p => p.Net);
             b.Ignore(p => p.Counts);
             b.Ignore(p => p.AnyOverridden);
@@ -1903,6 +1913,29 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.GeorgiaWithholdingAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.GeorgiaSutaAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.NetPayClearingAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.BenefitsExpenseAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.RetirementPayableAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.HealthPayableAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.HsaPayableAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.GarnishmentsPayableAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.OtherDeductionsPayableAccountId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Account>().WithMany().HasForeignKey(s => s.TipsOwedAccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Payroll (L10 P6): an employee's deductions and the employer's contributions beside the pay.
+        modelBuilder.Entity<OpenBook.Domain.Payroll.EmployeeBenefit>(b =>
+        {
+            b.ToTable("EmployeeBenefits");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.HasIndex(x => x.EmployeeId);
+            b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
+            b.Property(x => x.Method).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.Value).HasColumnName("ValueTenThousandths").HasConversion(TenThousandths);
+            b.Property(x => x.MatchUpToPercent).HasColumnName("MatchUpToPercentTenThousandths").HasConversion(NullableTenThousandths);
+            b.Property(x => x.Description).HasMaxLength(OpenBook.Domain.Payroll.EmployeeBenefit.MaxDescriptionLength);
+            b.Ignore(x => x.IsEmployerContribution);
+            b.HasOne<OpenBook.Domain.Payroll.Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // Payroll (L10 P5): an employee's direct deposit accounts; the account number is encrypted (Protected…).

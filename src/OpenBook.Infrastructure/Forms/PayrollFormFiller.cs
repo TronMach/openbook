@@ -122,6 +122,12 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
             throw new Domain.Common.DomainException("formw2.no_form", $"This version of OpenBook doesn't have the IRS's Form W-2 for {year}.");
         if (copies.Count == 0)
             throw new Domain.Common.DomainException("formw2.none", $"No W-2s for {year}.");
+        // Box 12 holds four codes; an employee with more gets a second W-2 with only the rest in box 12 (the W-2 instructions).
+        copies = [.. copies.SelectMany(c => c.W2.Codes.Count <= 4 ? [c] : new[]
+        {
+            c with { W2 = c.W2 with { Box12 = [.. c.W2.Codes.Take(4)] } },
+            c with { W2 = new W2Form(c.W2.EmployeeId, c.W2.Year, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, Box12: [.. c.W2.Codes.Skip(4)]), TipOccupationCode = null },
+        })];
         using var output = new PdfDocument();
         // Two employees to a sheet: the top form and the bottom one, as the IRS's own page has them.
         for (var i = 0; i < copies.Count; i += 2)
@@ -171,6 +177,18 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
         Money(12, w.SocialSecurityTax);
         Money(13, w.MedicareWages);
         Money(14, w.MedicareTax);
+        Money(15, w.SocialSecurityTips);
+        for (var i = 0; i < Math.Min(4, w.Codes.Count); i++)
+        {
+            Text(20 + 2 * i, w.Codes[i].Code);
+            Text(21 + 2 * i, w.Codes[i].Amount.ToString("0.00", CultureInfo.InvariantCulture));
+        }
+
+        if (w.RetirementPlan)
+            f.CheckIn(scope, $"c2_{3 + 4 * half}[0]");
+        // Box 14b: the Treasury tipped occupation code, once tips are reported (box 12 TP).
+        if (w.Code("TP") > 0m)
+            Text(29, c.TipOccupationCode);
         if (w.HasGeorgia)
         {
             Text(31, "GA");
@@ -228,6 +246,8 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
             f.Check(Page1 + "c1_3[0]");
         f.Amount(Page1, 17, x.SocialSecurityWages);
         f.Amount(Page1, 19, x.SocialSecurityTax);
+        f.Amount(Page1, 21, x.SocialSecurityTips);
+        f.Amount(Page1, 23, x.SocialSecurityTipsTax);
         f.Amount(Page1, 25, x.MedicareWages);
         f.Amount(Page1, 27, x.MedicareTax);
         f.Amount(Page1, 29, x.AdditionalMedicareWages);
@@ -235,6 +255,7 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
         f.Amount(Page1, 33, x.SocialSecurityAndMedicare);
         f.Amount(Page1, 37, x.TaxesBeforeAdjustments);
         f.Amount(Page1, 39, x.FractionsOfCents);
+        f.Amount(Page1, 43, x.TipsAdjustment);
         f.Amount(Page1, 45, x.TotalTaxes);
         f.Amount(Page1, 49, x.TotalTaxes, always: true);
         f.Amount(Page1, 51, x.Deposits);
@@ -396,6 +417,19 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
             var fraction = ((int)((Math.Abs(cents) - whole) * 100m)).ToString("00", CultureInfo.InvariantCulture);
             Text(page + $"{prefix}{number}[0]", dollars);
             Text(page + $"{prefix}{number + 1}[0]", fraction);
+        }
+
+        /// <summary>Ticks a check box found by its own name under <paramref name="scope"/>, as <see cref="TextIn"/> finds text.</summary>
+        public void CheckIn(string scope, string leaf)
+        {
+            var name = _widgets.Keys.FirstOrDefault(k => k.StartsWith(scope, StringComparison.Ordinal) && k.EndsWith("." + leaf, StringComparison.Ordinal));
+            if (name is null)
+            {
+                _missing.Add(scope + leaf);
+                return;
+            }
+
+            Check(name);
         }
 
         /// <summary>Ticks a check box: its own "on" state is the one its appearance names other than Off.</summary>
