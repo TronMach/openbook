@@ -1,6 +1,6 @@
 # Payroll for OpenBook (L10 revived, planned 2026-12-17)
 
-A plan, not code. L10 has been "on hold indefinitely" since 2026-10-25 (`ROADMAP.md`); the user asked on 2026-12-17 to research and plan it again, and made the choices the same day (see **Decisions** at the end). Built so far: P1 + P2 (first part), P3, P4a and P4b; see `payroll.md`. Each step is its own pull request with its tests, the user guide chapter it changes and its area notes; move each step's rules into `docs/dev/payroll.md` as it's built.
+A plan, not code. L10 has been "on hold indefinitely" since 2026-10-25 (`ROADMAP.md`); the user asked on 2026-12-17 to research and plan it again, and made the choices the same day (see **Decisions** at the end). Built so far: P1 + P2 (first part), P3, P4a, P4b and P5; see `payroll.md`. Each step is its own pull request with its tests, the user guide chapter it changes and its area notes; move each step's rules into `docs/dev/payroll.md` as it's built.
 
 Sizes follow `ROADMAP.md`: S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
@@ -196,6 +196,8 @@ Built 2026-12-20 (rules in `payroll.md`, **Year end (P4b)**).
 - Tips reported on 2026-and-later W-2s carry an occupation code (box 14b), so tipped employees need one on their record.
 
 ### P5 Direct deposit (M)
+
+Built 2026-12-20 (rules in `payroll.md`, **Direct deposit (P5)**).
 
 - Employees' bank accounts (protected, last four shown), up to three with a split (fixed amount, percent, the rest).
 - A prenote file option for new accounts.

@@ -1,0 +1,223 @@
+@page "/payroll/employees/{Id:guid}/direct-deposit"
+@inject PayrollService Payroll
+@inject DirectDepositService Deposits
+
+<PageTitle>@L["Direct deposit"] · @(_employee?.Name ?? "") · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Direct deposit"]@(_employee is null ? "" : $": {_employee.Name}")</h1>
+        @if (_employee is not null)
+        {
+            <ActionLink Class="button secondary" Href="@($"/payroll/employees/{_employee.Id}")">@L["Employee"]</ActionLink>
+        }
+        <ActionLink Class="button secondary" Href="/payroll/direct-deposit">@L["Bank files"]</ActionLink>
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (Saved is not null)
+    {
+        <div class="alert success" role="status">@L["Saved."]</div>
+    }
+
+    @if (!_on)
+    {
+        <p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn it on"]</ActionLink></p>
+    }
+    else if (_employee is null)
+    {
+        <p>@L["That employee doesn't exist."]</p>
+    }
+    else
+    {
+        <p class="muted">@L["Up to three accounts. The net pay goes to them in order: a fixed amount or a percent of the net pay to each, and the rest to the last. Account numbers are kept encrypted and shown as their last four. Get the numbers from the employee in writing (a voided check or their bank's direct deposit form) with their signed agreement to direct deposit, and keep it."]</p>
+
+        <section class="card" aria-labelledby="accounts-title">
+            <h2 id="accounts-title">@L["Accounts"]</h2>
+            @if (_accounts.Count == 0)
+            {
+                <p>@L["None yet: {0} is paid by check.", _employee.Name]</p>
+            }
+            else
+            {
+                <table class="data">
+                    <thead>
+                        <tr>
+                            <th>@L["Order"]</th>
+                            <th>@L["Account"]</th>
+                            <th>@L["Routing number"]</th>
+                            <th>@L["Gets"]</th>
+                            <th>@L["Status"]</th>
+                            <th><span class="visually-hidden">@L["Actions"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in _accounts)
+                        {
+                            <tr>
+                                <td>@a.Position</td>
+                                <td>@KindLabel(a.Kind) @a.Masked</td>
+                                <td>@a.RoutingNumber</td>
+                                <td>@SplitLabel(a)</td>
+                                <td>@StatusLabel(a)</td>
+                                <td>
+                                    <div class="inline-actions">
+                                        <a href="@($"/payroll/employees/{_employee.Id}/direct-deposit?edit={a.Id}#account-form")">@L["Change"]</a>
+                                        <PostForm Action="@($"/payroll/direct-deposit/accounts/{a.Id}/remove")">
+                                            <AntiforgeryToken />
+                                            <button type="submit" class="link" data-confirm="@L["Remove this account? Pay stops going to it."]">@L["Remove"]</button>
+                                        </PostForm>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </section>
+
+        <section class="card" id="account-form" aria-labelledby="account-form-title">
+            <h2 id="account-form-title">@(_editing is null ? L["Add an account"] : L["Change account {0}", _editing.Masked])</h2>
+            @if (_editing is null && _accounts.Count >= DirectDeposits.MaxAccounts)
+            {
+                <p>@L["{0} has the most accounts there can be. Change or remove one.", _employee.Name]</p>
+            }
+            else
+            {
+                <PostForm Action="@($"/payroll/employees/{_employee.Id}/direct-deposit")">
+                    <AntiforgeryToken />
+                    @if (_editing is not null)
+                    {
+                        <input type="hidden" name="accountId" value="@_editing.Id" />
+                    }
+                    <div class="row">
+                        <div class="field">
+                            <label for="dd-routing">@L["Routing number"]</label>
+                            <input id="dd-routing" name="routing" inputmode="numeric" maxlength="9" autocomplete="off" required value="@_editing?.RoutingNumber" />
+                        </div>
+                        <div class="field">
+                            <label for="dd-account">@L["Account number"]</label>
+                            <input id="dd-account" name="accountNumber" autocomplete="off" maxlength="20" required="@(_editing is null)"
+                                   placeholder="@(_editing is null ? "" : _editing.Masked)" />
+                            @if (_editing is not null)
+                            {
+                                <span class="hint">@L["Leave blank to keep the one on file."]</span>
+                            }
+                        </div>
+                        <div class="field">
+                            <label for="dd-kind">@L["Kind"]</label>
+                            <select id="dd-kind" name="kind">
+                                <option value="Checking" selected="@(_editing?.Kind != OpenBook.Domain.Purchases.BankAccountKind.Savings)">@L["Checking"]</option>
+                                <option value="Savings" selected="@(_editing?.Kind == OpenBook.Domain.Purchases.BankAccountKind.Savings)">@L["Savings"]</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="field">
+                            <label for="dd-split">@L["Gets"]</label>
+                            <select id="dd-split" name="split">
+                                <option value="Rest" selected="@((_editing?.Split ?? DepositSplit.Rest) == DepositSplit.Rest)">@L["The rest of the pay (last account)"]</option>
+                                <option value="Amount" selected="@(_editing?.Split == DepositSplit.Amount)">@L["A fixed amount"]</option>
+                                <option value="Percent" selected="@(_editing?.Split == DepositSplit.Percent)">@L["A percent of the net pay"]</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="dd-value">@L["Amount or percent"]</label>
+                            <input id="dd-value" name="splitValue" inputmode="decimal" value="@_editing?.SplitValue?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" />
+                            <span class="hint">@L["Blank for the rest."]</span>
+                        </div>
+                    </div>
+                    <div class="field checkbox">
+                        <label><input type="checkbox" name="prenote" value="true" checked="@(_editing?.PrenoteWanted ?? true)" /> @L["Send a prenote first: a zero-dollar test entry, and pay by check until {0} banking days after it", DirectDeposits.PrenoteWaitDays]</label>
+                    </div>
+                    <div class="actions">
+                        <button type="submit">@(_editing is null ? L["Add account"] : L["Save account"])</button>
+                        @if (_editing is not null)
+                        {
+                            <a class="button secondary" href="@($"/payroll/employees/{_employee.Id}/direct-deposit")">@L["Cancel"]</a>
+                        }
+                    </div>
+                </PostForm>
+                <p class="hint">@L["A new routing or account number starts over: it waits for a new prenote when one is chosen, and pays again after a return. Changing only how much it gets keeps both."]</p>
+            }
+        </section>
+
+        @if (_accounts.Any(a => a.StoppedOn is null))
+        {
+            <section class="card" id="returned" aria-labelledby="returned-title">
+                <h2 id="returned-title">@L["A deposit came back"]</h2>
+                <p>@L["When the bank returns a deposit (a return code such as R03, no account), record it here: no more pay goes to the account until it's changed. The returned money is back in your bank account: record it as a deposit to Net Pay Clearing, then pay the employee by check from Net Pay Clearing. A notice of change (a C code) gives a corrected number: change the account to match it before the next payday."]</p>
+                <PostForm Action="/payroll/direct-deposit/returned" class="row">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="employeeId" value="@_employee.Id" />
+                    <div class="field">
+                        <label for="ret-account">@L["Account"]</label>
+                        <select id="ret-account" name="accountId">
+                            @foreach (var a in _accounts.Where(a => a.StoppedOn is null))
+                            {
+                                <option value="@a.Id">@KindLabel(a.Kind) @a.Masked</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="ret-date">@L["Returned on"]</label>
+                        <input id="ret-date" name="date" type="date" required value="@CompanyTime.Today.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="field">
+                        <label for="ret-reason">@L["Bank's reason"]</label>
+                        <input id="ret-reason" name="reason" maxlength="100" required placeholder="R03 No account" />
+                    </div>
+                    <div class="actions"><button type="submit">@L["Record the return"]</button></div>
+                </PostForm>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private bool _on;
+    private Employee? _employee;
+    private IReadOnlyList<EmployeeBankAccount> _accounts = [];
+    private EmployeeBankAccount? _editing;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Edit { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _on = await Payroll.IsOnAsync();
+        _employee = await Payroll.GetEmployeeAsync(Id);
+        if (_employee is null)
+            return;
+        _accounts = await Deposits.AccountsAsync(Id);
+        _editing = Guid.TryParse(Edit, out var edit) ? _accounts.FirstOrDefault(a => a.Id == edit) : null;
+    }
+
+    private string KindLabel(OpenBook.Domain.Purchases.BankAccountKind kind) =>
+        kind == OpenBook.Domain.Purchases.BankAccountKind.Savings ? L["Savings"] : L["Checking"];
+
+    private string SplitLabel(EmployeeBankAccount a) => a.Split switch
+    {
+        DepositSplit.Amount => L["{0} a paycheck", a.SplitValue!.Value.ToString("N2")],
+        DepositSplit.Percent => L["{0}% of the net pay", a.SplitValue!.Value.ToString("0.##")],
+        _ => L["The rest"],
+    };
+
+    private string StatusLabel(EmployeeBankAccount a) =>
+        a.StoppedOn is { } stopped ? L["Stopped {0}: {1}", stopped.ToString("d"), a.StopReason ?? ""]
+        : a.AwaitsPrenote ? L["Waits for its prenote"]
+        : a.ReadyOn is { } ready && ready > DateOnly.MinValue && ready > CompanyTime.Today ? L["Prenote sent; takes pay from {0}", ready.ToString("d")]
+        : L["Ready"];
+}

@@ -46,6 +46,21 @@ public interface IPayrollStore
 
     Task<PayrollFiling?> GetFilingAsync(Guid id, CancellationToken ct);
 
+    /// <summary>Tracked, every employee's direct deposit accounts when <paramref name="employeeId"/> is null.</summary>
+    Task<IReadOnlyList<EmployeeBankAccount>> ListBankAccountsAsync(Guid? employeeId, CancellationToken ct);
+
+    Task<EmployeeBankAccount?> GetBankAccountAsync(Guid id, CancellationToken ct);
+
+    void Add(EmployeeBankAccount account);
+
+    void Remove(EmployeeBankAccount account);
+
+    /// <summary>Untracked, payroll's bank files (pay and prenotes), newest first.</summary>
+    Task<IReadOnlyList<Domain.Purchases.AchBatch>> ListBankFilesAsync(CancellationToken ct);
+
+    /// <summary>Tracked; null for a file that isn't payroll's.</summary>
+    Task<Domain.Purchases.AchBatch?> GetBankFileForChangeAsync(Guid id, CancellationToken ct);
+
     void Add(PayrollPayment payment);
 
     void Add(PayrollFiling filing);
@@ -301,6 +316,8 @@ public sealed class PayrollService(
                 throw new DomainException("account.inactive", $"'{bank.Name}' is inactive.");
         }
 
+        if (!probe.IsHistory && (await store.ListBankAccountsAsync(probe.EmployeeId, ct)).Count > 0)
+            settings = await EnsureClearingAccountAsync(ct);
         await PayrollQuarterService.EnsureQuarterOpenAsync(store, probe.PayDate, ct);
         await using var turn = await unitOfWork.BeginTurnAsync(ct);
         var paycheck = await store.GetPaycheckAsync(id, ct) ?? throw new EntityNotFoundException(PaycheckEntity, id);
@@ -311,16 +328,17 @@ public sealed class PayrollService(
             throw new DomainException("paycheck.on_run", "This paycheck is on a pay run. Approve it with the run's Approve all.");
         var before = Snapshot(paycheck, employee.Name);
         var number = await store.LastPaycheckNumberAsync(ct) + 1;
+        var plan = DirectDepositService.Plan(paycheck, employee, await store.ListBankAccountsAsync(employee.Id, ct));
         Guid? entryId = null;
         if (!paycheck.IsHistory)
         {
             var memo = $"Paycheck {number} for {employee.Name}, {paycheck.PeriodStart:MMM d} to {paycheck.PeriodEnd:MMM d, yyyy}";
-            var entry = await engine.StageAsync(new PostJournalEntryCommand(paycheck.PayDate, Postings(paycheck, settings!, bank!.Id, employee.ClassId),
+            var entry = await engine.StageAsync(new PostJournalEntryCommand(paycheck.PayDate, Postings(paycheck, settings!, NetPayAccount(plan, settings!, bank!.Id), employee.ClassId),
                 JournalEntry.Fit(memo), Paycheck.Source, paycheck.Id), ct);
             entryId = entry.Id;
         }
 
-        paycheck.Approve(number, entryId, bank?.Id, checkNumber, clock.UtcNow, user.Actor);
+        paycheck.Approve(number, entryId, bank?.Id, plan.PaidBy == PaidBy.DirectDeposit ? null : checkNumber, clock.UtcNow, user.Actor, plan.Deposits);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, PaycheckEntity, paycheck.Id, before, Snapshot(paycheck, employee.Name)));
         await store.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
@@ -481,7 +499,13 @@ public sealed class PayrollService(
         return (lines, warnings);
     }
 
-    /// <summary>Debits for the wages and the employer's taxes; credits for each tax owed and the net pay out of the bank.</summary>
+    /// <summary>Where a paycheck's net pay is credited: Net Pay Clearing until its direct deposit file is made, else the bank.</summary>
+    internal static Guid NetPayAccount(PayPlan plan, PayrollSettings settings, Guid bankAccountId) =>
+        plan.PaidBy == PaidBy.DirectDeposit
+            ? settings.NetPayClearingAccountId ?? throw new InvalidOperationException("Net Pay Clearing wasn't made before the paycheck was approved.")
+            : bankAccountId;
+
+    /// <summary>Debits for the wages and the employer's taxes; credits for each tax owed and the net pay (out of the bank, or to Net Pay Clearing).</summary>
     internal static List<JournalLineDraft> Postings(Paycheck p, PayrollSettings s, Guid bankAccountId, Guid? classId)
     {
         var lines = new List<JournalLineDraft>();
@@ -505,7 +529,7 @@ public sealed class PayrollService(
         Cr(s.FutaAccountId, p.Amount(PayLineKind.Futa), "FUTA");
         Cr(s.GeorgiaWithholdingAccountId, p.Amount(PayLineKind.GeorgiaIncomeTax), "Georgia income tax withheld");
         Cr(s.GeorgiaSutaAccountId, p.Amount(PayLineKind.GeorgiaSuta) + p.Amount(PayLineKind.GeorgiaSutaAssessment), "Georgia unemployment");
-        Cr(bankAccountId, p.Net, "Net pay");
+        Cr(bankAccountId, p.Net, bankAccountId == s.NetPayClearingAccountId ? "Net pay by direct deposit" : "Net pay");
         return lines;
     }
 
@@ -537,6 +561,27 @@ public sealed class PayrollService(
         settings.SetAccounts(ids[0], ids[1], ids[2], ids[3], ids[4], ids[5], ids[6]);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, SettingsEntity, settings.Id, null,
             JsonSerializer.Serialize(new { Accounts = AccountNames.Select(a => a.Name).ToList() })));
+        await store.SaveChangesAsync(ct);
+        return settings;
+    }
+
+    /// <summary>The name payroll gives the account direct deposit's net pay waits in until its bank file is made.</summary>
+    public const string NetPayClearingName = "Net Pay Clearing";
+
+    /// <summary>Finds or makes Net Pay Clearing (an other current liability) and remembers it, before any transaction, as for the other accounts.</summary>
+    internal async Task<PayrollSettings> EnsureClearingAccountAsync(CancellationToken ct)
+    {
+        var settings = await EnsureAccountsAsync(ct);
+        var chart = await accounts.GetChartAsync(ct);
+        if (settings.NetPayClearingAccountId is { } id && chart.Find(id) is { IsActive: true })
+            return settings;
+        var found = chart.Ordered(includeInactive: false).Select(x => x.Account)
+            .FirstOrDefault(a => a.Type == AccountType.OtherCurrentLiability && string.Equals(a.Name, NetPayClearingName, StringComparison.OrdinalIgnoreCase))
+            ?? await accounts.CreateUsualAsync(new CreateAccountCommand(NetPayClearingName, AccountType.OtherCurrentLiability,
+                Description: "Net pay approved for direct deposit, until its bank file is made. It goes back to zero as files are made."), ct);
+        settings.SetNetPayClearing(found.Id);
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, SettingsEntity, settings.Id, null,
+            JsonSerializer.Serialize(new { NetPayClearing = found.Name })));
         await store.SaveChangesAsync(ct);
         return settings;
     }
@@ -580,6 +625,10 @@ public sealed class PayrollService(
         p.Net,
         Lines = p.Lines.Select(l => $"{l.Kind}: {l.Amount:0.00}{(l.Overridden ? $" (calculated {l.Calculated:0.00})" : "")}").ToList(),
         p.CheckNumber,
+        PaidBy = p.Status == PaycheckStatus.Approved ? p.PaidBy.ToString() : null,
+        p.CheckThisTime,
+        Deposits = p.Deposits.Select(d => $"•••• {d.Last4}: {d.Amount:0.00}").ToList(),
+        p.AchBatchId,
         p.JournalEntryId,
         p.PayRunId,
         TimeSheets = p.FromTimeSheets ? p.TimeSheets.Count : (int?)null,

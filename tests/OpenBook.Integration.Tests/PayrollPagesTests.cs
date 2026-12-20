@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace OpenBook.Integration.Tests;
 
 /// <summary>
-/// Payroll through its pages (L10 P1 + P2): turned off it says what it does, turning it on puts it in the menu, an
+/// Payroll through its pages (L10 P1 + P2, and P5 direct deposit): turned off it says what it does, turning it on puts it in the menu, an
 /// employee and a paycheck are made, worked out, shown with their math, approved and voided, and the full Social
 /// Security number never reaches a page.
 /// </summary>
@@ -121,5 +121,63 @@ public sealed partial class PayrollPagesTests(EmptyCompanyApp app) : IClassFixtu
         var stubs = await browser.GetAsync($"{runPath}/stubs");
         Assert.Equal("application/pdf", stubs.Content.Headers.ContentType?.MediaType);
         Assert.Contains("Pay runs", await browser.GetStringAsync("/payroll/runs"), StringComparison.Ordinal);
+    }
+
+    [GeneratedRegex("name=\"effectiveDate\" type=\"date\" required value=\"([0-9-]+)\"")]
+    private static partial Regex EffectiveDate();
+
+    [GeneratedRegex("href=\"(/payroll/direct-deposit/files/[0-9a-f-]+)\"")]
+    private static partial Regex FileLink();
+
+    [Fact]
+    public async Task An_employee_is_paid_by_direct_deposit_through_the_pages()
+    {
+        var browser = app.Browser;
+        var home = await browser.GetStringAsync("/payroll");
+        if (home.Contains("Turn on payroll", StringComparison.Ordinal))
+            await Post(home, "/payroll/turn-on");
+        var saved = await Post(await browser.GetStringAsync("/payroll/employees/new"), "/payroll/employees",
+            ("firstName", "Robin"), ("lastName", "Diaz"), ("ssn", "123-45-6788"), ("hireDate", "2026-06-01"), ("payType", "Hourly"), ("rate", "20"),
+            ("frequency", "Weekly"), ("defaultHours", "40"), ("workState", "GA"),
+            ("hasW4", "true"), ("w4Version", "From2020"), ("w4Status", "SingleOrSeparate"), ("hasG4", "true"), ("g4Status", "SingleFiler"));
+        var employeePath = saved.Headers.Location!.OriginalString.Split('?')[0];
+        var id = employeePath.Split('/')[3];
+        Assert.Contains("Set up direct deposit", await browser.GetStringAsync(employeePath), StringComparison.Ordinal);
+
+        // The account, typed on the employee's direct deposit page: kept as its last four.
+        var depositPath = $"{employeePath}/direct-deposit";
+        var page = await browser.GetStringAsync(depositPath);
+        var added = await Post(page, depositPath, ("routing", "021000021"), ("accountNumber", "4455667788"), ("kind", "Checking"), ("split", "Rest"));
+        Assert.Equal($"{depositPath}?saved=1", added.Headers.Location?.OriginalString);
+        page = await browser.GetStringAsync(depositPath);
+        Assert.Contains("7788", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("4455667788", page, StringComparison.Ordinal);
+
+        // A bank account with the bank's ACH details.
+        var accounts = await browser.GetStringAsync("/accounts/new");
+        await Post(accounts, "/accounts/new", ("_handler", "account"), ("Input.Name", "Deposit Checking"), ("Input.Type", "Bank"));
+        var drafted = await Post(await browser.GetStringAsync($"/payroll/paychecks/new?employee={id}"), "/payroll/paychecks",
+            ("employeeId", id), ("periodStart", "2027-01-09"), ("periodEnd", "2027-01-15"), ("payDate", "2027-01-15"), ("regularHours", "40"));
+        var paycheckPath = drafted.Headers.Location!.OriginalString.Split('?')[0];
+        var draft = await browser.GetStringAsync(paycheckPath);
+        Assert.Contains("By direct deposit", draft, StringComparison.Ordinal);
+        var bankId = Regex.Match(draft, "<option value=\"([0-9a-f-]+)\">Deposit Checking</option>").Groups[1].Value;
+        await Post(draft, "/purchases/ach/settings", ("accountId", bankId), ("destinationRouting", "011000015"), ("destinationName", "Federal Reserve Bank"),
+            ("originId", "1123456789"), ("originName", "Test Company"), ("companyId", "1123456789"), ("companyName", "Test Company"));
+        await Post(draft, $"{paycheckPath}/approve", ("bankAccountId", bankId));
+        var posted = await browser.GetStringAsync(paycheckPath);
+        Assert.Contains("not in a bank file yet", posted, StringComparison.Ordinal);
+        Assert.DoesNotContain("Print check", posted, StringComparison.Ordinal);
+
+        // The bank file, made and downloaded from the Direct deposit page.
+        var files = await browser.GetStringAsync("/payroll/direct-deposit");
+        Assert.Contains("Robin Diaz", files, StringComparison.Ordinal);
+        var made = await Post(files, "/payroll/direct-deposit/file", ("bankAccountId", bankId), ("effectiveDate", EffectiveDate().Match(files).Groups[1].Value),
+            ("pick", paycheckPath.Split('/')[3]));
+        Assert.Equal("/payroll/direct-deposit?done=file#files", made.Headers.Location?.OriginalString);
+        files = await browser.GetStringAsync("/payroll/direct-deposit?done=file");
+        var file = await browser.GetStringAsync(FileLink().Match(files).Groups[1].Value);
+        Assert.Contains("PPDPAYROLL", file, StringComparison.Ordinal);
+        Assert.Contains("4455667788", file, StringComparison.Ordinal);
     }
 }

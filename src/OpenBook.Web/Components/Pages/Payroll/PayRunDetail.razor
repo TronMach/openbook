@@ -2,6 +2,7 @@
 @inject PayRunService Runs
 @inject PayStubs Stubs
 @inject AccountService Accounts
+@inject DirectDepositService Deposits
 
 <PageTitle>@Title · OpenBook</PageTitle>
 
@@ -95,7 +96,7 @@
                 <table class="data" id="run-paychecks">
                     <thead>
                         <tr>
-                            <th>@L["Employee"]</th><th>@L["Hours from"]</th><th class="num">@L["Regular hours"]</th><th class="num">@L["Overtime hours"]</th>
+                            <th>@L["Employee"]</th><th>@L["Hours from"]</th><th>@L["Paid by"]</th><th class="num">@L["Regular hours"]</th><th class="num">@L["Overtime hours"]</th>
                             <th class="num">@L["Gross"]</th><th class="num">@L["Employee taxes"]</th><th class="num">@L["Net"]</th><th class="num">@L["Your payroll taxes"]</th>
                             <th><span class="visually-hidden">@L["Actions"]</span></th>
                         </tr>
@@ -122,6 +123,20 @@
                                     }
                                 </td>
                                 <td>@(p.FromTimeSheets ? L["Approved time sheets"] : p.Lines.Any(l => l.Kind == PayLineKind.Salary) ? L["Salary"] : L["Typed"])</td>
+                                <td>
+                                    @if (p.Status == PaycheckStatus.Draft && _plans.TryGetValue(p.Id, out var plan))
+                                    {
+                                        @(plan.PaidBy == PaidBy.DirectDeposit ? L["Direct deposit"] : L["Check"])
+                                        @if (plan.Why is not null)
+                                        {
+                                            <div class="muted">@plan.Why</div>
+                                        }
+                                    }
+                                    else if (p.Status == PaycheckStatus.Approved)
+                                    {
+                                        @(p.ByDirectDeposit ? L["Direct deposit"] : L["Check"])
+                                    }
+                                </td>
                                 <td class="num">@(regular == 0m ? "" : regular.ToString("0.##"))</td>
                                 <td class="num">@(overtime == 0m ? "" : overtime.ToString("0.##"))</td>
                                 <td class="num">@p.Gross.ToString("N2")</td>
@@ -148,7 +163,7 @@
                     </tbody>
                     <tfoot>
                         <tr>
-                            <th scope="row" colspan="4">@L["Total"]</th>
+                            <th scope="row" colspan="5">@L["Total"]</th>
                             <td class="num">@_view.Gross.ToString("N2")</td>
                             <td class="num">@_view.EmployeeTaxes.ToString("N2")</td>
                             <td class="num">@_view.Net.ToString("N2")</td>
@@ -205,9 +220,27 @@
         }
         else if (run.Status == PayRunStatus.Approved)
         {
+            var deposited = _view.Paychecks.Select(v => v.Paycheck).Where(p => p.Status == PaycheckStatus.Approved && p.ByDirectDeposit).ToList();
+            @if (deposited.Count > 0)
+            {
+                var unsent = deposited.Where(p => p.AchBatchId is null).ToList();
+                <section class="card" id="direct-deposit" aria-labelledby="dd-title">
+                    <h2 id="dd-title">@L["Direct deposit"]</h2>
+                    @if (unsent.Count > 0)
+                    {
+                        var upload = DirectDeposits.UploadBy(DirectDeposits.EffectiveDateFor(run.PayDate));
+                        <p>@L["{0} paychecks ({1}) go by direct deposit. Make the bank file and upload it to your bank by {2}.", unsent.Count, unsent.Sum(p => p.Net).ToString("N2"), upload.ToString("d")]</p>
+                        <ActionLink Class="button" Href="/payroll/direct-deposit#send">@L["Make the bank file"]</ActionLink>
+                    }
+                    else
+                    {
+                        <p>@L["{0} paychecks went in a bank file.", deposited.Count] <ActionLink Href="/payroll/direct-deposit#files">@L["Bank files"]</ActionLink></p>
+                    }
+                </section>
+            }
             <section class="card" id="checks" aria-labelledby="checks-title">
                 <h2 id="checks-title">@L["Print paychecks"]</h2>
-                <p class="hint">@L["On voucher check stock, one a page, the pay stub on both stubs. Paychecks that have a check number keep it; the rest are numbered from the first number."]</p>
+                <p class="hint">@L["On voucher check stock, one a page, the pay stub on both stubs. Paychecks that have a check number keep it; the rest are numbered from the first number. Paychecks paid by direct deposit aren't printed."]</p>
                 <PostForm Action="@($"/payroll/runs/{run.Id}/checks")" target="_blank" data-enhance="false" data-print-form>
                     <AntiforgeryToken />
                     <div class="field">
@@ -237,6 +270,7 @@
     private PayRunView? _view;
     private IReadOnlyList<Account> _banks = [];
     private string? _firstNumber;
+    private Dictionary<Guid, PayPlan> _plans = [];
 
     [Parameter]
     public Guid Id { get; set; }
@@ -272,6 +306,8 @@
         _view = await Runs.GetAsync(Id);
         if (_view is null)
             return;
+        foreach (var p in _view.Paychecks.Select(v => v.Paycheck).Where(p => p.Status == PaycheckStatus.Draft))
+            _plans[p.Id] = await Deposits.PlanAsync(p);
         if (_view.Run.Status == PayRunStatus.Draft)
             _banks = [.. (await Accounts.GetChartAsync()).Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type == AccountType.Bank)];
         else if (_view.Run.BankAccountId is { } bank)

@@ -2,6 +2,7 @@
 @inject PayrollService Payroll
 @inject PayStubs Stubs
 @inject AccountService Accounts
+@inject DirectDepositService Deposits
 
 <PageTitle>@Title · OpenBook</PageTitle>
 
@@ -55,6 +56,14 @@
             @if (p.CheckNumber is { } check)
             {
                 <dt>@L["Check number"]</dt><dd>@check@(p.PrintedAt is { } printed ? " " + L["(printed {0})", printed.InCompanyTime().ToString("d")] : "")</dd>
+            }
+            @if (p.Status == PaycheckStatus.Approved && p.ByDirectDeposit)
+            {
+                <dt>@L["Paid by"]</dt>
+                <dd>
+                    @L["Direct deposit"]: @string.Join("; ", p.Deposits.Select(d => $"•••• {d.Last4} {d.Amount:N2}"))
+                    @(p.AchBatchId is null ? L[" (not in a bank file yet)"] : L[" (in a bank file)"])
+                </dd>
             }
             @if (p.PayRunId is not null)
             {
@@ -149,6 +158,25 @@
         {
             <p class="alert notice" role="note">@L["This paycheck is on a pay run: change it here, then approve it with the others on the run."] <ActionLink Href="@($"/payroll/runs/{runId}#approve")">@L["Go to the pay run"]</ActionLink></p>
         }
+        @if (p.Status == PaycheckStatus.Draft && _plan is not null && _hasAccounts)
+        {
+            <section class="card" id="paid-by" aria-labelledby="paid-by-title">
+                <h2 id="paid-by-title">@L["How it's paid"]</h2>
+                @if (_plan.PaidBy == PaidBy.DirectDeposit)
+                {
+                    <p>@L["By direct deposit: {0}.", string.Join("; ", _plan.Deposits.Select(d => $"•••• {d.Last4} {d.Amount:N2}"))]</p>
+                }
+                else
+                {
+                    <p>@(_plan.Why ?? L["By check."])</p>
+                }
+                <PostForm Action="@($"/payroll/paychecks/{p.Id}/pay-by")">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="check" value="@(p.CheckThisTime ? "false" : "true")" />
+                    <button type="submit" class="secondary">@(p.CheckThisTime ? L["Pay by direct deposit"] : L["Pay by check this time"])</button>
+                </PostForm>
+            </section>
+        }
         @if (p.Status == PaycheckStatus.Draft)
         {
             @if (p.PayRunId is null)
@@ -179,7 +207,9 @@
                                 <span class="hint">@L["Optional: the number of the check you wrote, if you paid by check."]</span>
                             </div>
                         </div>
-                        <p class="hint">@L["Posting debits wages and your payroll taxes, credits each tax owed to its payable account, and takes the net pay out of this bank account."]</p>
+                        <p class="hint">@(_plan?.PaidBy == PaidBy.DirectDeposit
+                            ? L["Posting debits wages and your payroll taxes, credits each tax owed to its payable account, and the net pay to Net Pay Clearing until its direct deposit file is made from this bank account."]
+                            : L["Posting debits wages and your payroll taxes, credits each tax owed to its payable account, and takes the net pay out of this bank account."])</p>
                     }
                     else
                     {
@@ -225,6 +255,12 @@
                         <a class="button secondary" href="/payroll/paychecks/@p.Id/stub" target="_blank">@L["Pay stub (PDF)"]</a>
                         <ActionLink Class="button secondary" Href="@($"/payroll/paychecks/{p.Id}/email")">@L["Email pay stub"]</ActionLink>
                     </div>
+                    @if (p.ByDirectDeposit)
+                    {
+                        <p>@(p.AchBatchId is null ? L["Paid by direct deposit: make its bank file on the Direct deposit page."] : L["Paid by direct deposit, in a bank file."]) <ActionLink Href="/payroll/direct-deposit">@L["Direct deposit"]</ActionLink></p>
+                    }
+                    else
+                    {
                     <PostForm Action="@($"/payroll/paychecks/{p.Id}/check")" target="_blank" data-enhance="false" data-print-form>
                         <AntiforgeryToken />
                         @if (p.CheckNumber is null)
@@ -236,6 +272,7 @@
                         }
                         <div class="actions"><button type="submit" class="secondary">@(p.PrintedAt is null ? L["Print check"] : L["Print check again"])</button></div>
                     </PostForm>
+                    }
                 </section>
             }
             <section class="card" aria-labelledby="void-title">
@@ -267,6 +304,8 @@
     private Dictionary<PayLineKind, decimal> _typed = [];
     private Dictionary<PayLineKind, decimal> _calculated = [];
     private string? _nextCheck;
+    private PayPlan? _plan;
+    private bool _hasAccounts;
 
     [Parameter]
     public Guid Id { get; set; }
@@ -299,6 +338,11 @@
         _calculated = p.Lines.Where(l => l.Calculated is not null).ToDictionary(l => l.Kind, l => l.Calculated!.Value);
         if (p.Status == PaycheckStatus.Draft && !p.IsHistory)
             _banks = [.. (await Accounts.GetChartAsync()).Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type == AccountType.Bank)];
+        if (p.Status == PaycheckStatus.Draft && !p.IsHistory)
+        {
+            _hasAccounts = (await Deposits.AccountsAsync(p.EmployeeId)).Count > 0;
+            _plan = await Deposits.PlanAsync(p);
+        }
         if (p.Status == PaycheckStatus.Approved && p.CheckNumber is null && p.BankAccountId is { } bank)
             _nextCheck = await Stubs.SuggestCheckNumberAsync(bank);
     }
