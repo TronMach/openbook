@@ -2,7 +2,7 @@
 
 Payroll keeps your employees in OpenBook and works out each paycheck: federal income tax, Social Security, Medicare, federal unemployment (FUTA), and Georgia income tax and unemployment. Each paycheck you approve is posted to your books. OpenBook calculates and records; **you** pay your employees, deposit the taxes and file the returns.
 
-> **Payroll is a preview.** Check every calculated paycheck against your current payroll service, or against a pay register you trust, before you pay anyone from it. OpenBook fills the quarterly returns (941 with Schedule B, Georgia G-7 and DOL-4) and the year-end forms (W-2s, the W-2 file, 940 and Georgia G-1003), and makes the direct deposit file you upload to your bank; deductions come in a later step.
+> **Payroll is a preview.** Check every calculated paycheck against your current payroll service, or against a pay register you trust, before you pay anyone from it. OpenBook fills the quarterly returns (941 with Schedule B, Georgia G-7 and DOL-4) and the year-end forms (W-2s, the W-2 file, 940 and Georgia G-1003), and makes the direct deposit file you upload to your bank.
 
 ## What it does and doesn't do
 
@@ -13,8 +13,9 @@ Payroll keeps your employees in OpenBook and works out each paycheck: federal in
 - At year end it fills the employees' W-2s and Form 940 on the IRS's own forms, writes the W-2 file for the Social Security Administration and the Georgia Tax Center, and the G-1003.
 - For direct deposit it makes the payday's bank file (NACHA) for you to upload to your bank. It doesn't send the file or move the money itself.
 - It doesn't pay anyone, move money, deposit taxes or file anything. You pay your employees, deposit the taxes (EFTPS for the IRS, the Georgia Tax Center and the Department of Labor's Employer Portal for Georgia) and file the 941, 940, G-7, DOL-4, W-2s and G-1003 yourself.
+- It takes out deductions (401(k) and 403(b), Roth, cafeteria plan health premiums, HSA, garnishments and others), adds your own contributions, and handles cash and card tips, each taxed the way the IRS and Georgia treat it.
 - It calculates Georgia only. For an employee who works in another state, type that state's amounts on each paycheck.
-- Not handled yet: deductions and benefits (401(k), health premiums, garnishments), tips, nonresident aliens, employees who live in one state and work in another, and corrections to a quarter you've already filed.
+- Not handled yet: dependent care and other cafeteria plan benefits besides health premiums and HSA, the legal limits on garnishments, nonresident aliens, employees who live in one state and work in another, and corrections to a quarter you've already filed.
 
 ## Turning it on
 
@@ -61,7 +62,8 @@ With no G-4 on file, Georgia tax is withheld as single with no allowances.
 
 - **Regular hours** (hourly) or **Salary this paycheck** (salaried: the usual share is filled in; change it for a first or last paycheck);
 - **Overtime hours**, for anyone not exempt from overtime;
-- any **Bonus** or **Commission**.
+- any **Bonus** or **Commission**;
+- **Cash tips reported** (tips the employee kept and reported to you) and **Card tips** (tips customers added to card payments, which you pay out on the paycheck).
 
 **Work it out** makes a **draft**: nothing is posted yet. The paycheck's page shows the earnings, each tax taken out and the net pay, then your own payroll taxes (the employer's share of Social Security and Medicare, FUTA and Georgia unemployment), which don't come out of the paycheck.
 
@@ -96,9 +98,12 @@ Under **Change and work it out again**, type any tax over OpenBook's amount. The
 | Federal Unemployment Payable | credit | FUTA |
 | Georgia Withholding Payable | credit | Georgia income tax withheld |
 | Georgia Unemployment Payable | credit | Georgia unemployment and the assessment |
+| Employee Benefits | debit | Your own contributions (retirement, HSA, health premiums) |
+| Tips Owed to Employees | debit | Card tips paid out on the paycheck |
+| Retirement Plan Payable, Health Insurance Payable, HSA Contributions Payable, Garnishments Payable, Other Payroll Deductions Payable | credit | Deductions taken from pay and your contributions, owed to the plan, insurer, trustee or whoever the order names |
 | Your bank account | credit | Net pay (to **Net Pay Clearing** when it's paid by direct deposit, until its bank file is made) |
 
-OpenBook makes these accounts the first time you approve a paycheck, or uses yours if you already have accounts with these names (or "Wages", "Payroll Expenses", "Employer Payroll Taxes" for the expenses). You can rename them on the chart of accounts afterwards.
+OpenBook makes these accounts the first time you approve a paycheck, or uses yours if you already have accounts with these names (or "Wages", "Payroll Expenses", "Employer Payroll Taxes" for the expenses). The benefit and tips accounts are made only when a paycheck first needs them. Salaries and Wages gets the gross pay less tips: cash tips were never paid by you, and card tips are paid from Tips Owed to Employees, where your sales put them. You can rename them on the chart of accounts afterwards.
 
 When you deposit a tax, record it on **Payroll → Pay liabilities** (see [Paying payroll taxes](#paying-payroll-taxes)), so the payable accounts show what's still owed and the 941 counts the deposit.
 
@@ -109,6 +114,41 @@ When you deposit a tax, record it on **Payroll → Pay liabilities** (see [Payin
 Void a paycheck only if it wasn't cashed and its quarter hasn't been filed: its entry is reversed on the same date. If its taxes were already deposited, they count toward your next deposit. A cashed paycheck that was wrong is put right on the employee's next paycheck instead.
 
 Once a quarter's 941 is marked filed, OpenBook won't void or approve a paycheck dated in that quarter, because the return would no longer match. Correct it on a later paycheck and file a Form 941-X for the quarter (see the IRS's instructions for Form 941-X). If the 941 was marked filed by mistake, **Remove the filing note** on the quarter's page opens it again.
+
+## Deductions, benefits and tips
+
+Open an employee and choose **Change deductions and tips** (in **Deductions and tips**). Under **Add a deduction or contribution**, choose the **Kind**, how it's **Worked out as** (the same amount each paycheck, a percent of pay, or for your retirement contribution a match of the employee's deferrals), the amount or percent, **What it's for**, and the **First pay date** and **Last pay date** it runs between (blank runs until you end it). An employee can have up to 20. Each paycheck takes those running on its pay date; a paycheck already worked out keeps its amounts until you work it out again.
+
+How each kind is taxed:
+
+| Kind | Federal income tax | Social Security and Medicare | FUTA | Georgia income tax | Georgia unemployment |
+| --- | --- | --- | --- | --- | --- |
+| 401(k), 403(b) | before | after | after | before | after |
+| Health premiums (pre-tax), HSA (pre-tax) | before | before | before | before | before |
+| Roth 401(k), Roth 403(b), Other deduction, Garnishment | after | after | after | after | after |
+| Your contributions (retirement, HSA, health premiums) | not wages | not wages | not wages | not wages | not wages |
+
+"Before" means it comes off the pay before that tax is worked out. Health premiums and HSA count as pre-tax only when they're paid through your section 125 cafeteria plan; for any other premium, use **Other deduction**.
+
+- **Limits**: OpenBook warns on the paycheck when the year's 401(k) and 403(b) deferrals pass the IRS limit ($24,500 for 2026, $25,500 for 2027, more for employees 50 and over by the birth date on their page) or HSA contributions, the employee's and yours together, pass the limit for self-only or family coverage. It doesn't stop or change the amount: the plan decides.
+- **Garnishments**: type the order's amount and, in **What it's for**, the order's number and who the money goes to. OpenBook doesn't work out the legal limits; it warns when a garnishment is more than a quarter of the pay left after taxes.
+- **One paycheck only**: under **Change and work it out again** on a paycheck, type over a deduction or contribution for that paycheck. The usual amount stays on the employee's page.
+
+### Tips
+
+Type the tips on each paycheck: **Cash tips reported** and **Card tips**. Both are wages for every tax. Cash tips aren't paid again, so the net pay leaves them out, and the pay stub shows them as **Cash tips already received**.
+
+When the pay on a paycheck can't cover the taxes on the tips, OpenBook withholds in the IRS's order (Publication 15): the taxes on the wages first, then Social Security and Medicare on the tips, then income tax on the tips, as far as the pay goes. Income tax it can't withhold isn't withheld. Social Security and Medicare it can't withhold are uncollected: the employee owes them, the paycheck says so, and they're reported on the W-2 (box 12 codes A and B) and taken off the 941 (line 9). Your own share is still due in full. If the employee gives you the money, type the taxes in full on the paycheck instead.
+
+From 2026 the W-2 shows all tips the employee reported (box 12 code TP) and the employee's **Tipped occupation code** (box 14b), three digits from the IRS's list of tipped occupations (000 when their work isn't on it). Fill it in on the employee's **Deductions and tips** page.
+
+### Overtime on the W-2
+
+The overtime premium (the half in time and a half) goes on the W-2 in box 12 code TT, for the federal deduction for qualified overtime. Georgia doesn't take it or tips out of its own wages for withholding, so box 16 still includes them.
+
+### Health coverage on W-2s
+
+Box 12 code DD, the cost of health coverage, is optional for an employer that filed fewer than 250 W-2s the year before. To show it, tick **Show the cost of health coverage (box 12 DD)** in **Payroll settings**: it's the employee's cafeteria plan premiums and your share, and it isn't taxed.
 
 ## Pay runs
 
@@ -224,7 +264,7 @@ What's due in the next 10 days, or is late, also shows on the home page's to-do 
 
 ### Form 941
 
-The page shows the 941 line by line: employees paid for the pay period that includes the 12th of the quarter's last month (line 1), wages, federal income tax, Social Security and Medicare wages and tax (lines 5a to 5e), the adjustment for fractions of cents (line 7), the total (line 12), your recorded deposits (line 13) and any balance due or overpayment. Line 7 is usually a few cents: the return works the taxes out on the quarter's wages, the paychecks check by check. Lines OpenBook doesn't keep data for (tips, third-party sick pay, group-term life insurance, the research credit) are left blank.
+The page shows the 941 line by line: employees paid for the pay period that includes the 12th of the quarter's last month (line 1), wages, federal income tax, Social Security and Medicare wages and tax (lines 5a to 5e), Social Security tips (line 5b), the adjustment for fractions of cents (line 7), uncollected Social Security and Medicare on tips (line 9), the total (line 12), your recorded deposits (line 13) and any balance due or overpayment. Line 7 is usually a few cents: the return works the taxes out on the quarter's wages, the paychecks check by check. Lines OpenBook doesn't keep data for (tips under section 3121(q) notices, third-party sick pay, group-term life insurance, the research credit) are left blank.
 
 Line 16 shows the tax liability the way your deposit schedule needs it: nothing under $2,500, each month's for a monthly depositor, each payday's on Schedule B for a semiweekly one. Each adds up to line 12; a few cents of rounding go on the last payday.
 
@@ -242,7 +282,7 @@ The G-7 section shows Georgia income tax withheld and paid for each month of the
 
 ### Georgia DOL-4
 
-The DOL-4 section shows each employee's gross wages for the quarter, the part over the year's $9,500 wage base and the taxable rest, the number of covered workers in the pay period that includes the 12th of each month, and the contributions at your rate plus the 0.06% administrative assessment.
+The DOL-4 section shows each employee's gross wages for the quarter (tips included, cafeteria plan premiums and HSA left out), the part over the year's $9,500 wage base and the taxable rest, the number of covered workers in the pay period that includes the 12th of each month, and the contributions at your rate plus the 0.06% administrative assessment.
 
 **DOL-4 wage file (CSV)** downloads the employee lines in the layout the Department of Labor's Employer Portal takes for uploads: Social Security number, last name, first name, middle initial, wages, and whether the employee was under 18 at the quarter's end. Every employee needs a Social Security number on file. The file holds full Social Security numbers: keep it safe and delete it once it's uploaded. OpenBook records each download in the audit log. You file the DOL-4 itself in the Employer Portal.
 
@@ -256,7 +296,7 @@ Once a quarter has ended and you've filed a return, fill in **Filed on** and the
 
 ### W-2s and W-3
 
-The page lists each employee's W-2: wages (box 1), federal income tax (2), Social Security wages and tax (3 and 4), Medicare wages and tax (5 and 6, Additional Medicare included) and Georgia wages and tax (16 and 17), with the W-3's totals below. Boxes OpenBook doesn't keep data for yet (tips, dependent care, retirement plans, box 12 codes, box 14) are left empty. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail.
+The page lists each employee's W-2: wages (box 1), federal income tax (2), Social Security wages and tax (3 and 4), Medicare wages and tax (5 and 6, Additional Medicare included), Social Security tips (7), box 12's codes (A and B uncollected tax on tips, D 401(k), E 403(b), W HSA, AA Roth 401(k), BB Roth 403(b), DD health coverage when you chose to show it, TP tips, TT overtime premium), **Retirement plan** in box 13 for anyone with 401(k) or 403(b) deferrals or your retirement contribution, the tipped occupation code (14b) and Georgia wages and tax (16 and 17), with the W-3's totals below. Box 12 has room for four codes; an employee with more gets a second W-2 with the rest. Boxes OpenBook doesn't keep data for yet (dependent care, box 14a) are left empty. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail.
 
 ### Employees' copies
 
@@ -272,13 +312,13 @@ Employees get their W-2 on paper unless they agreed to get it electronically. Th
 2. Upload it in Business Services Online (Report Wages to Social Security).
 3. In the Georgia Tax Center, upload the G-1003 file (below) and then the same W-2 file with **W2 (EFW-2 Format)**.
 
-The file needs the company's EIN and address, each employee's Social Security number and address (city, state and ZIP on the last line), and under **The file's details** your Business Services Online user ID, the kind of employer (most businesses are "None of these"), and a contact the SSA and Georgia can write to about the file. Georgia's records need your Georgia withholding number in **Payroll settings**, as seven digits and two letters. The page lists whatever is missing. The file holds full Social Security numbers: keep it safe and delete it once it's uploaded. OpenBook records each download in the audit log.
+The file needs the company's EIN and address, each employee's Social Security number and address (city, state and ZIP on the last line), and under **The file's details** your Business Services Online user ID, the kind of employer (most businesses are "None of these"), and a contact the SSA and Georgia can write to about the file. Georgia's records need your Georgia withholding number in **Payroll settings**, as seven digits and two letters. An employee with tips needs a tipped occupation code. The page lists whatever is missing. The file holds full Social Security numbers: keep it safe and delete it once it's uploaded. OpenBook records each download in the audit log.
 
 When you file 10 or more information returns in a year (W-2s and 1099s together), the IRS requires them to be filed electronically; the W-2 file does that. With fewer, you can also key them into Business Services Online by hand from this page.
 
 ### Form 940
 
-The 940 section shows the year's FUTA return line by line: the state (line 1a), total payments to employees (3), payments that weren't FUTA wages for employees under the $7,000 wage base (4), payments over the wage base (5), taxable FUTA wages (7), the tax at 0.6% (8 and 12), your recorded FUTA deposits (13) and any balance due or overpayment, and the tax by quarter (Part 5) when it's over $500. **Form 940 (PDF)** opens the IRS's own fillable form filled in, with the payment voucher when there's a balance due. Before you file it, tick on line 4 why any payments were exempt, fill in lines 9 and 10 if they apply to you (they don't for a Georgia employer that paid its DOL-4s on time), answer Parts 6 and 7, and sign it. OpenBook doesn't file it.
+The 940 section shows the year's FUTA return line by line: the state (line 1a), total payments to employees (3), payments that weren't FUTA wages for employees under the $7,000 wage base (4), payments over the wage base (5), taxable FUTA wages (7), the tax at 0.6% (8 and 12), your recorded FUTA deposits (13) and any balance due or overpayment, and the tax by quarter (Part 5) when it's over $500. **Form 940 (PDF)** opens the IRS's own fillable form filled in, with the payment voucher when there's a balance due. Payments that weren't FUTA wages include cafeteria plan premiums and HSA (line 4a) and your retirement contributions (4c). Before you file it, tick on line 4 why any payments were exempt, fill in lines 9 and 10 if they apply to you (they don't for a Georgia employer that paid its DOL-4s on time), answer Parts 6 and 7, and sign it. OpenBook doesn't file it.
 
 ### Georgia G-1003
 

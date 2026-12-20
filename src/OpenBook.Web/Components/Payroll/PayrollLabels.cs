@@ -31,7 +31,27 @@ public static class PayrollLabels
         PayLineKind.EmployerMedicare => L["Medicare (employer)"],
         PayLineKind.Futa => L["Federal unemployment (FUTA)"],
         PayLineKind.GeorgiaSuta => L["Georgia unemployment (SUTA)"],
-        _ => L["Georgia administrative assessment"],
+        PayLineKind.GeorgiaSutaAssessment => L["Georgia administrative assessment"],
+        PayLineKind.CashTips => L["Cash tips (reported)"],
+        PayLineKind.ChargedTips => L["Card tips"],
+        PayLineKind.Retirement401k => L["401(k)"],
+        PayLineKind.Retirement403b => L["403(b)"],
+        PayLineKind.Roth401k => L["Roth 401(k)"],
+        PayLineKind.Roth403b => L["Roth 403(b)"],
+        PayLineKind.HealthPremium => L["Health premiums (pre-tax)"],
+        PayLineKind.HsaContribution => L["HSA (pre-tax)"],
+        PayLineKind.AfterTaxDeduction => L["Other deduction"],
+        PayLineKind.Garnishment => L["Garnishment"],
+        PayLineKind.EmployerRetirement => L["Retirement plan (employer)"],
+        PayLineKind.EmployerHsa => L["HSA (employer)"],
+        _ => L["Health premiums (employer)"],
+    };
+
+    public static string Method(IStringLocalizer<SharedResource> L, EmployeeBenefit benefit) => benefit.Method switch
+    {
+        BenefitMethod.PercentOfPay => L["{0}% of pay", benefit.Value.ToString("0.####", System.Globalization.CultureInfo.CurrentCulture)],
+        BenefitMethod.MatchOfDeferral => L["{0}% of deferrals, up to {1}% of pay", benefit.Value.ToString("0.####", System.Globalization.CultureInfo.CurrentCulture), benefit.MatchUpToPercent?.ToString("0.####", System.Globalization.CultureInfo.CurrentCulture) ?? ""],
+        _ => L["{0} a paycheck", benefit.Value.ToString("N2", System.Globalization.CultureInfo.CurrentCulture)],
     };
 
     public static string FederalStatus(IStringLocalizer<SharedResource> L, FederalFilingStatus status) => status switch

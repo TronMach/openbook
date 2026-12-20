@@ -129,6 +129,22 @@ public sealed class Employee
     /// <summary>Notes the day the employee agreed to an electronic W-2, or clears it when they take the consent back.</summary>
     public void SetElectronicW2Consent(DateOnly? on) => ElectronicW2ConsentOn = on;
 
+    /// <summary>
+    /// The Treasury tipped occupation code (three digits, from the IRS list at IRS.gov/TippedOccupations) for W-2 box 14b,
+    /// required once the employee reports tips (box 12 TP); "000" for work that isn't on the list. Null until set.
+    /// </summary>
+    public string? TipOccupationCode { get; private set; }
+
+    public void SetTipOccupation(string? code)
+    {
+        var value = Text.Optional(code, 3, "employee.tip_occupation", "Tipped occupation code");
+        TipOccupationCode = value is null || (value.Length == 3 && value.All(char.IsAsciiDigit)) ? value
+            : throw new DomainException("employee.tip_occupation", "A tipped occupation code is three digits, from the IRS list (000 for work that isn't on it).");
+    }
+
+    /// <summary>The employee's age on December 31 of a year (for the catch-up limits); null without a birth date.</summary>
+    public int? AgeAtEndOf(int year) => BirthDate is { } born ? year - born.Year : null;
+
     public static Employee Create(EmployeeDetails details)
     {
         var employee = new Employee { Id = Guid.CreateVersion7() };

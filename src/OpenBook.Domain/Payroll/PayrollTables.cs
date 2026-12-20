@@ -20,7 +20,29 @@ public sealed record FederalTable(
     decimal SocialSecurityPercent, decimal SocialSecurityWageBase, decimal MedicarePercent,
     decimal AdditionalMedicarePercent, decimal AdditionalMedicareThreshold,
     decimal FutaPercent, decimal FutaWageBase,
-    IReadOnlyDictionary<FederalFilingStatus, WithholdingSchedules> Schedules);
+    IReadOnlyDictionary<FederalFilingStatus, WithholdingSchedules> Schedules,
+    BenefitLimits? Limits = null);
+
+/// <summary>
+/// A year's limits on what employees put into retirement plans and HSAs (IRS notices and revenue procedures; each file
+/// names its source). OpenBook warns when a paycheck goes past them; it doesn't stop the deduction.
+/// </summary>
+/// <param name="ElectiveDeferral">The section 402(g) limit on 401(k) and 403(b) deferrals, traditional and Roth together.</param>
+/// <param name="CatchUp50">The extra an employee who is 50 or older by the year's end may defer.</param>
+/// <param name="CatchUp60To63">The higher extra for those who are 60, 61, 62 or 63 at the year's end, in place of <paramref name="CatchUp50"/>.</param>
+/// <param name="HsaCatchUp55">The extra HSA contribution for someone 55 or older by the year's end.</param>
+public sealed record BenefitLimits(decimal ElectiveDeferral, decimal CatchUp50, decimal CatchUp60To63, decimal HsaSelfOnly, decimal HsaFamily, decimal HsaCatchUp55, string Source)
+{
+    /// <summary>How much this employee may defer in the year, with the catch-up their age at the year's end allows.</summary>
+    public decimal DeferralLimit(int? ageAtYearEnd) => ElectiveDeferral + ageAtYearEnd switch
+    {
+        >= 60 and <= 63 => CatchUp60To63,
+        >= 50 => CatchUp50,
+        _ => 0m,
+    };
+
+    public decimal HsaLimit(bool family, int? ageAtYearEnd) => (family ? HsaFamily : HsaSelfOnly) + (ageAtYearEnd >= 55 ? HsaCatchUp55 : 0m);
+}
 
 /// <summary>Georgia's percentage method from one date on (a year can have several: HB 463 changed the rate on May 11, 2026).</summary>
 public sealed record GeorgiaRates(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, IReadOnlyDictionary<GeorgiaFilingStatus, decimal> StandardDeduction);
@@ -95,7 +117,8 @@ public static class PayrollTables
                 [FederalFilingStatus.MarriedJointly] = Pair(f.Schedules.MarriedJointly),
                 [FederalFilingStatus.SingleOrSeparate] = Pair(f.Schedules.Single),
                 [FederalFilingStatus.HeadOfHousehold] = Pair(f.Schedules.HeadOfHousehold),
-            });
+            },
+            f.Limits is { } l ? new BenefitLimits(l.ElectiveDeferral, l.CatchUp50, l.CatchUp60To63, l.HsaSelfOnly, l.HsaFamily, l.HsaCatchUp55, l.Source) : null);
     }
 
     private static GeorgiaTable ReadGeorgia(GeorgiaFile f) =>
@@ -117,7 +140,9 @@ public static class PayrollTables
         int Year, string Source, string Url, DateOnly CheckedOn, decimal DeductionMarriedJointly, decimal DeductionOther, decimal Allowance,
         decimal SupplementalPercent, decimal SupplementalOverMillionPercent, decimal SocialSecurityPercent, decimal SocialSecurityWageBase,
         decimal MedicarePercent, decimal AdditionalMedicarePercent, decimal AdditionalMedicareThreshold, decimal FutaPercent, decimal FutaWageBase,
-        FederalSchedules Schedules);
+        FederalSchedules Schedules, LimitsFile? Limits);
+
+    private sealed record LimitsFile(decimal ElectiveDeferral, decimal CatchUp50, decimal CatchUp60To63, decimal HsaSelfOnly, decimal HsaFamily, decimal HsaCatchUp55, string Source);
 
     private sealed record Deductions(decimal Single, decimal HeadOfHousehold, decimal MarriedSeparate, decimal MarriedJointBothWorking, decimal MarriedJointOneIncome);
 
