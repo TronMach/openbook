@@ -61,6 +61,15 @@ public enum PayLineKind
     AdditionalMedicare,
     GeorgiaIncomeTax,
 
+    /// <summary>The employee's own unemployment contribution in a state that has one (Alaska), on the state's unemployment wages (L10 P7).</summary>
+    StateUnemploymentEmployee,
+
+    /// <summary>Washington Paid Family and Medical Leave: the employee's share of the premium.</summary>
+    WaPaidLeave,
+
+    /// <summary>Washington's WA Cares Fund (long-term care) premium, the employee's.</summary>
+    WaCares,
+
     /// <summary>Traditional 401(k) deferral: before income tax, after Social Security and Medicare (W-2 box 12 D).</summary>
     Retirement401k,
 
@@ -91,6 +100,15 @@ public enum PayLineKind
     GeorgiaSuta,
     GeorgiaSutaAssessment,
 
+    /// <summary>A state with no income tax's unemployment tax, at the company's rate (L10 P7).</summary>
+    StateUnemployment,
+
+    /// <summary>A charge that state works out beside its unemployment tax (Nevada's Career Enhancement Program, South Dakota's investment fee).</summary>
+    StateUnemploymentAssessment,
+
+    /// <summary>Washington Paid Family and Medical Leave: the employer's share, owed with 50 or more employees in Washington.</summary>
+    WaPaidLeaveEmployer,
+
     /// <summary>The employer's 401(k) or 403(b) match or contribution: not wages for any tax (W-2 box 13 ticked).</summary>
     EmployerRetirement,
 
@@ -111,12 +129,12 @@ public static class PayLineKinds
     /// <summary>Tips the employee reported: wages for every tax, Social Security tips on the W-2 (box 7) and the 941 (line 5b).</summary>
     public static bool IsTip(PayLineKind kind) => kind is PayLineKind.CashTips or PayLineKind.ChargedTips;
 
-    public static bool IsEmployeeTax(PayLineKind kind) => kind is >= PayLineKind.FederalIncomeTax and <= PayLineKind.GeorgiaIncomeTax;
+    public static bool IsEmployeeTax(PayLineKind kind) => kind is >= PayLineKind.FederalIncomeTax and <= PayLineKind.WaCares;
 
     /// <summary>Taken out of the employee's pay for something other than a tax.</summary>
     public static bool IsDeduction(PayLineKind kind) => kind is >= PayLineKind.Retirement401k and <= PayLineKind.Garnishment;
 
-    public static bool IsEmployerTax(PayLineKind kind) => kind is >= PayLineKind.EmployerSocialSecurity and <= PayLineKind.GeorgiaSutaAssessment;
+    public static bool IsEmployerTax(PayLineKind kind) => kind is >= PayLineKind.EmployerSocialSecurity and <= PayLineKind.WaPaidLeaveEmployer;
 
     /// <summary>Paid by the employer on the employee's behalf, beside the pay: not wages.</summary>
     public static bool IsEmployerContribution(PayLineKind kind) => kind is >= PayLineKind.EmployerRetirement and <= PayLineKind.EmployerHealth;
@@ -165,6 +183,9 @@ public static class PayLineKinds
         PayLineKind.Medicare => "Medicare",
         PayLineKind.AdditionalMedicare => "Additional Medicare",
         PayLineKind.GeorgiaIncomeTax => "Georgia income tax",
+        PayLineKind.StateUnemploymentEmployee => "State unemployment (employee)",
+        PayLineKind.WaPaidLeave => "WA paid family and medical leave",
+        PayLineKind.WaCares => "WA Cares Fund",
         PayLineKind.Retirement401k => "401(k)",
         PayLineKind.Retirement403b => "403(b)",
         PayLineKind.Roth401k => "Roth 401(k)",
@@ -178,6 +199,9 @@ public static class PayLineKinds
         PayLineKind.Futa => "Federal unemployment (FUTA)",
         PayLineKind.GeorgiaSuta => "Georgia unemployment (SUTA)",
         PayLineKind.GeorgiaSutaAssessment => "Georgia administrative assessment",
+        PayLineKind.StateUnemployment => "State unemployment (SUTA)",
+        PayLineKind.StateUnemploymentAssessment => "State unemployment assessment",
+        PayLineKind.WaPaidLeaveEmployer => "WA paid family and medical leave (employer)",
         PayLineKind.EmployerRetirement => "Retirement plan (employer)",
         PayLineKind.EmployerHsa => "HSA (employer)",
         PayLineKind.EmployerHealth => "Health premiums (employer)",
@@ -210,29 +234,42 @@ public sealed record GeorgiaSetup(bool HasG4, GeorgiaFilingStatus Status = Georg
 /// <param name="FederalIncomeTaxWithheld">Federal income tax already withheld: supplemental wages may go at the flat rate only once some has been.</param>
 /// <param name="ElectiveDeferrals">401(k) and 403(b) deferrals, traditional and Roth, for the 402(g) limit.</param>
 /// <param name="HsaContributions">HSA contributions, the employee's and the employer's, for the yearly limit.</param>
+/// <param name="StateUnemploymentWages">Unemployment wages already taxed in the same state with no income tax this year (L10 P7).</param>
+/// <param name="PaidLeaveWages">Wages already taken for Washington's paid leave premium this year, for its cap.</param>
 public sealed record YearToDate(
     decimal SocialSecurityWages = 0m, decimal MedicareWages = 0m, decimal FutaWages = 0m, decimal GeorgiaSutaWages = 0m, decimal SupplementalWages = 0m,
-    decimal FederalIncomeTaxWithheld = 0m, decimal ElectiveDeferrals = 0m, decimal HsaContributions = 0m)
+    decimal FederalIncomeTaxWithheld = 0m, decimal ElectiveDeferrals = 0m, decimal HsaContributions = 0m, decimal StateUnemploymentWages = 0m, decimal PaidLeaveWages = 0m)
 {
     public static YearToDate Zero { get; } = new();
 }
 
+/// <summary>
+/// The work state's setup for a state with no income tax (L10 P7): its code, the company's rate and assessment (null for
+/// the state's new employer rate and usual assessment), whether a Washington company has 50 or more employees there, and
+/// whether the employee has an approved WA Cares exemption.
+/// </summary>
+public sealed record StateSetup(string Code, decimal? RatePercent = null, decimal? AssessmentPercent = null, bool LargeEmployer = false, bool CaresExempt = false);
+
 /// <param name="Georgia">Null for an employee who doesn't work in Georgia: no Georgia lines.</param>
+/// <param name="State">The work state when it's one of the nine with no income tax: its unemployment (and Washington's premiums).</param>
 /// <param name="SutaPercent">The company's Georgia unemployment rate for the year, from its DOL-626 notice.</param>
 /// <param name="Benefits">This paycheck's deductions and employer contributions, with their amounts.</param>
 /// <param name="AgeAtYearEnd">The employee's age on December 31 of the pay date's year, for the catch-up limits; null when the birth date isn't known.</param>
 /// <param name="HsaFamily">The employee's HSA is for family coverage (the higher limit).</param>
 public sealed record PayInput(
     PayFrequency Frequency, DateOnly PayDate, IReadOnlyList<(PayLineKind Kind, decimal Amount)> Earnings, FederalSetup Federal, GeorgiaSetup? Georgia,
-    YearToDate YearToDate, decimal SutaPercent, IReadOnlyList<BenefitLine>? Benefits = null, int? AgeAtYearEnd = null, bool HsaFamily = false);
+    YearToDate YearToDate, decimal SutaPercent, IReadOnlyList<BenefitLine>? Benefits = null, int? AgeAtYearEnd = null, bool HsaFamily = false,
+    StateSetup? State = null);
 
 /// <summary>A line of the worksheet behind an amount, for "Show the math".</summary>
 public sealed record PayStep(string Tax, string Line, string Text, decimal? Amount);
 
 /// <summary>The wages each tax was worked out on, which the quarterly and year-end forms add up later.</summary>
 /// <param name="SocialSecurityTips">The part of <paramref name="SocialSecurity"/> that is tips (W-2 box 7, Form 941 line 5b).</param>
+/// <param name="StateUnemployment">Unemployment wages in a state with no income tax, up to its wage base (L10 P7).</param>
+/// <param name="PaidLeave">Washington paid leave wages (no tips), up to the cap.</param>
 public sealed record TaxableWages(decimal FederalIncome, decimal SocialSecurity, decimal Medicare, decimal Futa, decimal GeorgiaIncome, decimal GeorgiaSuta,
-    decimal SocialSecurityTips = 0m)
+    decimal SocialSecurityTips = 0m, decimal StateUnemployment = 0m, decimal PaidLeave = 0m)
 {
     public static TaxableWages Zero { get; } = new(0m, 0m, 0m, 0m, 0m, 0m);
 }
@@ -362,7 +399,7 @@ public static class PayCalculator
         Add(lines, PayLineKind.EmployerMedicare, medicare);
         var futaWages = Math.Min(ficaWages, Math.Max(0m, federal.FutaWageBase - ytd.FutaWages));
         var futa = Percent(futaWages, federal.FutaPercent);
-        steps.Add(new("FUTA", "Tax", $"{futaWages:N2} of the first {federal.FutaWageBase:N2} this year × {federal.FutaPercent}% (6.0% less the 5.4% credit; Georgia isn't a credit reduction state)", futa));
+        steps.Add(new("FUTA", "Tax", $"{futaWages:N2} of the first {federal.FutaWageBase:N2} this year × {federal.FutaPercent}% (6.0% less the 5.4% credit; Georgia and the states with no income tax aren't credit reduction states)", futa));
         Add(lines, PayLineKind.Futa, futa);
 
         var sutaWages = 0m;
@@ -379,6 +416,10 @@ public static class PayCalculator
             Add(lines, PayLineKind.GeorgiaSutaAssessment, assessment);
         }
 
+        var (stateWages, paidLeaveWages, stateNote) = input.State is { } state && PayrollStates.Find(state.Code) is { } known
+            ? StateTaxes(lines, steps, warnings, known, state, input, ficaWages, ficaTips)
+            : (0m, 0m, "");
+
         foreach (var b in benefits.Where(b => PayLineKinds.IsEmployerContribution(b.Kind)))
             Add(lines, b.Kind, b.Amount);
 
@@ -387,9 +428,9 @@ public static class PayCalculator
             ? TipShortfall(lines, steps, warnings, federal, input, georgiaRates, regularPay, beforeIncome, supplementalTaxable, tips, ssOther, ficaOther, periods)
             : (0m, 0m);
 
-        var tables = $"Federal {federal.Year} (IRS Pub 15-T){georgiaNote}";
+        var tables = $"Federal {federal.Year} (IRS Pub 15-T){georgiaNote}{stateNote}";
         var planned = benefits.Where(b => b.Planned != b.Amount).ToDictionary(b => b.Kind, b => b.Planned);
-        return new PayResult(lines, new TaxableWages(incomeWages, ssWages, ficaWages, futaWages, gaWages, sutaWages, ssTips), steps, warnings, tables,
+        return new PayResult(lines, new TaxableWages(incomeWages, ssWages, ficaWages, futaWages, gaWages, sutaWages, ssTips, stateWages, paidLeaveWages), steps, warnings, tables,
             planned.Count == 0 ? null : planned, uncollectedSs, uncollectedMedicare);
     }
 
@@ -445,6 +486,98 @@ public static class PayCalculator
         }
 
         return (ss, medicare);
+    }
+
+    /// <summary>
+    /// A state with no income tax (L10 P7): its unemployment tax on wages up to its wage base (the same wages as Social
+    /// Security, before the cafeteria plan, tips in), at the company's rate or the state's new employer rate, any
+    /// assessment beside it, and the employee's own share where the state has one (Alaska). In Washington, also the paid
+    /// leave premium on wages without tips up to its cap (the employee's share, and the employer's with 50 or more
+    /// employees) and WA Cares on every wage without tips, unless the employee has an approved exemption.
+    /// </summary>
+    private static (decimal StateWages, decimal PaidLeaveWages, string Note) StateTaxes(List<(PayLineKind, decimal)> lines, List<PayStep> steps, List<string> warnings,
+        PayrollState state, StateSetup setup, PayInput input, decimal ficaWages, decimal ficaTips)
+    {
+        var tax = $"{state.Name} unemployment";
+        var (table, warning) = PayrollTables.StateFor(state.Code, input.PayDate);
+        if (warning is not null)
+            warnings.Add(warning);
+        var stateWages = 0m;
+        var note = "";
+        if (table is not null)
+        {
+            note = $"; {state.Name} unemployment {table.Year}";
+            stateWages = Math.Min(ficaWages, Math.Max(0m, table.WageBase - input.YearToDate.StateUnemploymentWages));
+            var rate = setup.RatePercent ?? PayrollTables.NewEmployerPercent(state.Code, input.PayDate.Year);
+            if (rate is null)
+                warnings.Add($"Type your {state.Name} unemployment rate from your rate notice in Payroll settings: {state.Name} gives a new employer the rate of its industry, so OpenBook can't work it out.");
+            else
+            {
+                if (rate is < 0m or > 15m)
+                    throw new DomainException("payroll.state_rate", "The unemployment rate is a percent between 0 and 15.");
+                if (setup.RatePercent is null)
+                    warnings.Add($"{state.Name}'s new employer rate of {rate}% was used. Type your own rate from your rate notice in Payroll settings once {state.Name} sends one.");
+                var suta = Percent(stateWages, rate.Value);
+                steps.Add(new(tax, "Tax", $"{stateWages:N2} of the first {table.WageBase:N2} this year × {(setup.RatePercent is null ? "the new employer rate of " : "your rate of ")}{rate}%", suta));
+                Add(lines, PayLineKind.StateUnemployment, suta);
+            }
+
+            var assessmentPercent = setup.AssessmentPercent ?? table.AssessmentPercent;
+            if (assessmentPercent is < 0m or > 15m)
+                throw new DomainException("payroll.state_rate", "The assessment is a percent between 0 and 15.");
+            if (assessmentPercent > 0m)
+            {
+                var assessment = Percent(stateWages, assessmentPercent);
+                steps.Add(new(tax, "Assessment", $"{stateWages:N2} × {assessmentPercent}% ({table.AssessmentName ?? "assessment"})", assessment));
+                Add(lines, PayLineKind.StateUnemploymentAssessment, assessment);
+            }
+
+            if (table.EmployeePercent > 0m)
+            {
+                var employee = Percent(stateWages, table.EmployeePercent);
+                steps.Add(new(tax, "Employee", $"{stateWages:N2} × {table.EmployeePercent}%, withheld from the employee", employee));
+                Add(lines, PayLineKind.StateUnemploymentEmployee, employee);
+            }
+        }
+
+        if (state.Code != PayrollStates.Washington)
+            return (stateWages, 0m, note);
+
+        var (wa, waWarning) = PayrollTables.WashingtonFor(input.PayDate);
+        if (waWarning is not null)
+            warnings.Add(waWarning);
+        if (wa is null)
+            return (stateWages, 0m, note);
+        note += $"; Washington paid leave {wa.Year}";
+
+        // Paid leave and WA Cares are on wages without tips (ESD).
+        var wages = ficaWages - ficaTips;
+        var paidLeaveWages = Math.Min(wages, Math.Max(0m, wa.PaidLeaveWageCap - input.YearToDate.PaidLeaveWages));
+        var premium = Percent(paidLeaveWages, wa.PaidLeavePercent);
+        var employeeShare = decimal.Round(paidLeaveWages * wa.PaidLeavePercent / 100m * wa.EmployeeSharePercent / 100m, 2, MidpointRounding.AwayFromZero);
+        steps.Add(new("WA paid leave", "Premium", $"{paidLeaveWages:N2} of wages without tips (up to {wa.PaidLeaveWageCap:N2} this year) × {wa.PaidLeavePercent}%", premium));
+        steps.Add(new("WA paid leave", "Employee", $"{wa.EmployeeSharePercent}% of the premium, withheld from the employee", employeeShare));
+        Add(lines, PayLineKind.WaPaidLeave, employeeShare);
+        if (setup.LargeEmployer)
+        {
+            steps.Add(new("WA paid leave", "Employer", "The rest of the premium, the employer's (50 or more employees in Washington)", premium - employeeShare));
+            Add(lines, PayLineKind.WaPaidLeaveEmployer, premium - employeeShare);
+        }
+        else
+            steps.Add(new("WA paid leave", "Employer", "None: under 50 employees in Washington, the employer's share isn't owed", 0m));
+        if (paidLeaveWages < wages)
+            warnings.Add($"This check reaches Washington's {wa.Year} paid leave cap of {wa.PaidLeaveWageCap:N2}: only {paidLeaveWages:N2} of it is taken for the premium.");
+
+        if (setup.CaresExempt)
+            steps.Add(new("WA Cares", "Premium", "None: the employee has an approved WA Cares exemption", 0m));
+        else
+        {
+            var cares = Percent(wages, wa.CaresPercent);
+            steps.Add(new("WA Cares", "Premium", $"{wages:N2} of wages without tips × {wa.CaresPercent}% (no cap), withheld from the employee", cares));
+            Add(lines, PayLineKind.WaCares, cares);
+        }
+
+        return (stateWages, paidLeaveWages, note);
     }
 
     /// <summary>The paycheck's deductions and contributions, one line a kind, checked.</summary>

@@ -56,10 +56,12 @@ public sealed record PayrollEmployer(string Name, string? TradeName, string Ein,
 }
 
 /// <summary>A quarter's three returns, worked out from its approved paychecks and recorded payments.</summary>
+/// <param name="States">The quarter's reports for the states with no income tax it paid wages in (L10 P7).</param>
+/// <param name="Washington">Washington's paid leave and WA Cares report, when wages were paid there.</param>
 public sealed record QuarterReport(
     int Year, int Quarter, Form941 Federal, FormG7 Georgia, FormDol4 Unemployment, PayrollEmployer Employer, PayrollSettings Settings,
     IReadOnlyDictionary<Guid, Employee> Employees, IReadOnlyList<PayrollFiling> Filings, int Paychecks, DateOnly Due941, DateOnly DueGeorgia,
-    bool CanFillPdf, IReadOnlyList<string> Warnings)
+    bool CanFillPdf, IReadOnlyList<string> Warnings, IReadOnlyList<StateUnemploymentReport>? States = null, WashingtonPremiumsReport? Washington = null)
 {
     public PayrollFiling? Filed(PayrollForm form) => Filings.FirstOrDefault(f => f.Form == form);
 
@@ -70,7 +72,9 @@ public sealed record QuarterReport(
     {
         PayrollForm.Form941 => Federal.TotalTaxes,
         PayrollForm.GeorgiaG7 => Georgia.TotalWithheld,
-        _ => Unemployment.Total,
+        PayrollForm.GeorgiaDol4 => Unemployment.Total,
+        PayrollForm.WashingtonPaidLeave => Washington is { } wa ? wa.PaidLeave + wa.Cares : 0m,
+        _ => States?.FirstOrDefault(r => r.State.Form == form)?.Total ?? 0m,
     };
 }
 
@@ -124,7 +128,10 @@ public sealed partial class PayrollQuarterService(
         PayrollAgency.Irs941 => "IRS: Form 941 taxes",
         PayrollAgency.Irs940 => "IRS: FUTA (Form 940)",
         PayrollAgency.GeorgiaRevenue => "Georgia Department of Revenue: withholding",
-        _ => "Georgia Department of Labor: unemployment",
+        PayrollAgency.GeorgiaLabor => "Georgia Department of Labor: unemployment",
+        PayrollAgency.WashingtonPaidLeave => "Washington Employment Security: paid family and medical leave",
+        PayrollAgency.WashingtonCares => "Washington Employment Security: WA Cares Fund",
+        _ => PayrollStates.ForAgency(agency) is { } state ? $"{state.Agency}: unemployment" : agency.ToString(),
     };
 
     public static string AgencyShort(PayrollAgency agency) => agency switch
@@ -132,8 +139,23 @@ public sealed partial class PayrollQuarterService(
         PayrollAgency.Irs941 => "IRS (941)",
         PayrollAgency.Irs940 => "IRS (FUTA)",
         PayrollAgency.GeorgiaRevenue => "Georgia withholding",
-        _ => "Georgia unemployment",
+        PayrollAgency.GeorgiaLabor => "Georgia unemployment",
+        PayrollAgency.WashingtonPaidLeave => "Washington paid leave",
+        PayrollAgency.WashingtonCares => "WA Cares",
+        _ => PayrollStates.ForAgency(agency) is { } state ? $"{state.Name} unemployment" : agency.ToString(),
     };
+
+    /// <summary>The agencies a business records payments to: the IRS and Georgia always, and each state with no income tax it has paid wages in (L10 P7).</summary>
+    public async Task<IReadOnlyList<PayrollAgency>> AgenciesAsync(CancellationToken ct = default)
+    {
+        var states = (await store.ListPaychecksAsync(null, ct)).Where(p => p.Counts).Select(p => p.WorkState)
+            .Concat((await store.ListEmployeesAsync(ct)).Where(e => e.IsActive).Select(e => e.WorkState)).ToHashSet();
+        var list = new List<PayrollAgency> { PayrollAgency.Irs941, PayrollAgency.Irs940, PayrollAgency.GeorgiaRevenue, PayrollAgency.GeorgiaLabor };
+        list.AddRange(PayrollStates.NoIncomeTax.Where(s => states.Contains(s.Code)).Select(s => s.Unemployment));
+        if (states.Contains(PayrollStates.Washington))
+            list.AddRange([PayrollAgency.WashingtonPaidLeave, PayrollAgency.WashingtonCares]);
+        return list;
+    }
 
     // Settings.
 
@@ -180,7 +202,22 @@ public sealed partial class PayrollQuarterService(
             (PayrollAgency.Irs940, Deposits.Futa((await ApprovedAsync(ct)).Where(p => !p.IsHistory).Select(p => new Liability(p.PayDate, p.Amount(PayLineKind.Futa))))),
             (PayrollAgency.GeorgiaRevenue, Deposits.Georgia(checks.Select(c => new Liability(c.PayDate, c.GeorgiaIncomeTax)), settings.GeorgiaPayer)),
             (PayrollAgency.GeorgiaLabor, Deposits.Unemployment(checks.Select(c => new Liability(c.PayDate, c.GeorgiaSuta + c.GeorgiaSutaAssessment)))),
-        };
+        }.ToList();
+        // The states with no income tax (L10 P7): each one's unemployment, and Washington's two premiums, with their quarterly reports.
+        foreach (var state in PayrollStates.NoIncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code)))
+        {
+            var mine = checks.Where(c => c.WorkState == state.Code).ToList();
+            plans.Add((state.Unemployment, Deposits.Quarterly(state.Unemployment, mine.Select(c => new Liability(c.PayDate, c.StateUnemploymentOwed)),
+                (y, q) => PayrollStates.QuarterDue(state, y, q))));
+            if (state.Code == PayrollStates.Washington)
+            {
+                plans.Add((PayrollAgency.WashingtonPaidLeave, Deposits.Quarterly(PayrollAgency.WashingtonPaidLeave,
+                    mine.Select(c => new Liability(c.PayDate, c.PaidLeave + c.PaidLeaveEmployer)), PayrollStates.WashingtonPremiumsDue)));
+                plans.Add((PayrollAgency.WashingtonCares, Deposits.Quarterly(PayrollAgency.WashingtonCares,
+                    mine.Select(c => new Liability(c.PayDate, c.Cares)), PayrollStates.WashingtonPremiumsDue)));
+            }
+        }
+
         var agencies = new List<AgencyLiabilities>();
         foreach (var (agency, plan) in plans)
         {
@@ -249,7 +286,8 @@ public sealed partial class PayrollQuarterService(
 
             var memo = JournalEntry.Fit($"{AgencyShort(command.Agency)} payroll tax payment for {command.PeriodStart:MMM d} to {command.PeriodEnd:MMM d, yyyy}");
             var entry = await engine.StageAsync(new PostJournalEntryCommand(command.Date,
-                PayrollPayment.Postings(command.Agency, settings, bank.Id, command.Amount, incomeTax, fica, memo), memo, PayrollPayment.Source, id), ct);
+                PayrollPayment.Postings(command.Agency, settings, bank.Id, command.Amount, incomeTax, fica, memo, await StateAccountAsync(command.Agency, ct)),
+                memo, PayrollPayment.Source, id), ct);
             entryId = entry.Id;
             var payment = Add();
             await store.SaveChangesAsync(ct);
@@ -268,6 +306,18 @@ public sealed partial class PayrollQuarterService(
             store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Created, PaymentEntity, id, null, Snapshot(payment)));
             return payment;
         }
+    }
+
+    /// <summary>The payable a state agency's payment debits (L10 P7): the one its paychecks' taxes were owed in.</summary>
+    private async Task<Guid?> StateAccountAsync(PayrollAgency agency, CancellationToken ct)
+    {
+        var setups = await store.ListStateSetupsAsync(ct);
+        return agency switch
+        {
+            PayrollAgency.WashingtonPaidLeave => setups.FirstOrDefault(s => s.State == PayrollStates.Washington)?.PaidLeaveAccountId,
+            PayrollAgency.WashingtonCares => setups.FirstOrDefault(s => s.State == PayrollStates.Washington)?.CaresAccountId,
+            _ => PayrollStates.ForAgency(agency) is { } state ? setups.FirstOrDefault(s => s.State == state.Code)?.UnemploymentAccountId : null,
+        };
     }
 
     public async Task<PayrollPayment> VoidPaymentAsync(Guid id, string? reason, CancellationToken ct = default)
@@ -330,6 +380,15 @@ public sealed partial class PayrollQuarterService(
                 if (q.Filed(PayrollForm.GeorgiaDol4) is null)
                     due.Add(new PayrollReturnDue(PayrollForm.GeorgiaDol4, q.Year, q.Quarter, q.DueGeorgia));
             }
+
+            // Each state with no income tax wages were paid in (L10 P7), and Washington's paid leave report.
+            foreach (var state in PayrollStates.NoIncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code && c.PayDate >= start && c.PayDate <= end)))
+            {
+                if (q.Filed(state.Form) is null)
+                    due.Add(new PayrollReturnDue(state.Form, q.Year, q.Quarter, PayrollStates.QuarterDue(state, q.Year, q.Quarter)));
+                if (state.Code == PayrollStates.Washington && q.Filed(PayrollForm.WashingtonPaidLeave) is null)
+                    due.Add(new PayrollReturnDue(PayrollForm.WashingtonPaidLeave, q.Year, q.Quarter, PayrollStates.WashingtonPremiumsDue(q.Year, q.Quarter)));
+            }
         }
 
         // The year's returns (P4b), once the year is over: W-2s and 940, and the G-1003 with Georgia wages.
@@ -388,10 +447,34 @@ public sealed partial class PayrollQuarterService(
         foreach (var row in unemployment.Rows.Where(r => employees.GetValueOrDefault(r.EmployeeId)?.ProtectedSsn is null))
             warnings.Add($"{employees.GetValueOrDefault(row.EmployeeId)?.Name ?? "An employee"} has no Social Security number on file: the DOL-4 wage file needs one for everyone.");
 
+        // The states with no income tax (L10 P7): each one's report from its paychecks, at the company's rate (or the new employer rate).
+        var setups = await store.ListStateSetupsAsync(ct);
+        var states = new List<StateUnemploymentReport>();
+        foreach (var state in PayrollStates.NoIncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code)))
+        {
+            var setup = setups.FirstOrDefault(x => x.State == state.Code);
+            var (table, _) = PayrollTables.StateFor(state.Code, start);
+            var rate = setup?.RatePercent ?? PayrollTables.NewEmployerPercent(state.Code, year);
+            var report = StateUnemploymentReport.Build(state, year, quarter, checks, rate, setup?.AssessmentPercent ?? table?.AssessmentPercent ?? 0m, table?.EmployeePercent ?? 0m);
+            states.Add(report);
+            if (table is null)
+                warnings.Add($"This version of OpenBook doesn't have {state.Name}'s unemployment wage base, so the {state.Name} report shows the wages without its tax.");
+            if (rate is null)
+                warnings.Add($"Type your {state.Name} unemployment rate in Payroll settings: the report's contributions need it.");
+            else if (setup?.RatePercent is null)
+                warnings.Add($"The {state.Name} report uses the new employer rate of {rate}%. Type your rate from {state.Name}'s notice in Payroll settings.");
+            else if (setup.RateYear is { } rateYear && rateYear != year)
+                warnings.Add($"Your {state.Name} unemployment rate in Payroll settings is for {rateYear}. If {state.Name} sent a new rate for {year}, the report uses it once typed.");
+            if (report.Rows.Count > 0 && Math.Abs(report.Total - report.OnPaychecks) >= 0.01m)
+                warnings.Add($"The {state.Name} report works out {report.Total:N2} on the quarter's taxable wages; the paychecks took {report.OnPaychecks:N2}. Rounding check by check makes a few cents; more means the rate changed during the quarter.");
+        }
+
+        var washington = checks.Any(c => c.WorkState == PayrollStates.Washington) ? WashingtonPremiumsReport.Build(year, quarter, checks) : null;
+
         return new QuarterReport(year, quarter, federal, georgia, unemployment, employer, settings, employees,
             [.. filings.Where(f => f.Year == year && f.Quarter == quarter).OrderBy(f => f.Form)], checks.Count,
             PayrollCalendar.QuarterReturnDue(year, quarter, HolidayCalendar.DistrictOfColumbia), PayrollCalendar.QuarterReturnDue(year, quarter, HolidayCalendar.Georgia),
-            forms.Has941For(year), [.. federal.Warnings, .. warnings]);
+            forms.Has941For(year), [.. federal.Warnings, .. warnings], states, washington);
     }
 
     /// <summary>Notes that a quarter's return was filed, with what it reported (worked out now, unless a previous payroll service filed it).</summary>
@@ -464,13 +547,16 @@ public sealed partial class PayrollQuarterService(
 
     // New hires.
 
-    /// <summary>Employees hired in the last 45 days who aren't marked reported to Georgia's new hire registry, earliest due first.</summary>
+    /// <summary>
+    /// Employees hired in the last 45 days (or the next 30) who aren't marked reported to their work state's new hire
+    /// registry (Georgia and the nine states with no income tax), earliest due first.
+    /// </summary>
     public async Task<IReadOnlyList<Employee>> NewHiresAsync(DateOnly today, CancellationToken ct = default)
     {
         if (!await IsOnAsync(ct))
             return [];
         return [.. (await store.ListEmployeesAsync(ct))
-            .Where(e => e.WorksInGeorgia && e.NewHireReportedOn is null && e.HireDate >= today.AddDays(-45) && e.HireDate <= today.AddDays(30)
+            .Where(e => PayrollStates.IsCalculated(e.WorkState) && e.NewHireReportedOn is null && e.HireDate >= today.AddDays(-45) && e.HireDate <= today.AddDays(30)
                 && (e.EndDate is null || e.EndDate >= e.HireDate))
             .OrderBy(e => e.NewHireDue)];
     }
@@ -555,8 +641,9 @@ public sealed partial class PayrollQuarterService(
         var approved = (await ApprovedAsync(ct)).OrderBy(p => p.PayDate).ThenBy(p => p.Number).ToList();
         var over = QuarterForms.AdditionalMedicareWages(approved.Select(p => (p.Id, p.EmployeeId, p.PayDate.Year, p.MedicareWages)),
             PayrollTables.Federal.OrderBy(t => t.Year).Last().AdditionalMedicareThreshold);
-        return [.. approved.Select(p => (p, new QuarterCheck(p.EmployeeId, p.PayDate, p.PeriodStart, p.PeriodEnd, p.IsHistory,
-            employees.GetValueOrDefault(p.EmployeeId)?.WorksInGeorgia == true || p.GeorgiaSutaWages > 0m || p.Amount(PayLineKind.GeorgiaIncomeTax) > 0m,
+        bool InGeorgia(Paycheck p) => (p.WorkState ?? employees.GetValueOrDefault(p.EmployeeId)?.WorkState) == PayrollStates.Georgia
+            || p.GeorgiaSutaWages > 0m || p.Amount(PayLineKind.GeorgiaIncomeTax) > 0m;
+        return [.. approved.Select(p => (p, new QuarterCheck(p.EmployeeId, p.PayDate, p.PeriodStart, p.PeriodEnd, p.IsHistory, InGeorgia(p),
             p.Gross, p.FederalIncomeWages, p.Amount(PayLineKind.FederalIncomeTax), p.SocialSecurityWages, p.MedicareWages, over[p.Id],
             p.Amount(PayLineKind.SocialSecurity), p.Amount(PayLineKind.Medicare), p.Amount(PayLineKind.AdditionalMedicare),
             p.Amount(PayLineKind.EmployerSocialSecurity), p.Amount(PayLineKind.EmployerMedicare), p.Amount(PayLineKind.GeorgiaIncomeTax),
@@ -564,7 +651,11 @@ public sealed partial class PayrollQuarterService(
             p.FutaWages, p.Amount(PayLineKind.Futa), p.GeorgiaIncomeWages,
             p.SocialSecurityTips, p.Amount(PayLineKind.HealthPremium) + p.Amount(PayLineKind.HsaContribution), p.EmployerContributions,
             p.Lines.Where(l => PayLineKinds.IsBenefit(l.Kind)).GroupBy(l => l.Kind).ToDictionary(g => g.Key, g => g.Sum(l => l.Amount)),
-            p.Tips, p.QualifiedOvertime, p.UncollectedSocialSecurity, p.UncollectedMedicare)))];
+            p.Tips, p.QualifiedOvertime, p.UncollectedSocialSecurity, p.UncollectedMedicare,
+            p.WorkState ?? (InGeorgia(p) ? PayrollStates.Georgia : employees.GetValueOrDefault(p.EmployeeId)?.WorkState),
+            p.StateUnemploymentWages, p.Amount(PayLineKind.StateUnemployment), p.Amount(PayLineKind.StateUnemploymentAssessment),
+            p.Amount(PayLineKind.StateUnemploymentEmployee), p.PaidLeaveWages, p.Amount(PayLineKind.WaPaidLeave), p.Amount(PayLineKind.WaPaidLeaveEmployer),
+            p.Amount(PayLineKind.WaCares), PayrollService.HoursOn(p).Regular + PayrollService.HoursOn(p).Overtime)))];
     }
 
     private async Task<bool> IsOnAsync(CancellationToken ct) => (await companies.GetCompanyAsync(ct))?.UsesPayroll == true;

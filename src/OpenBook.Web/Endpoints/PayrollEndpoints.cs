@@ -335,7 +335,7 @@ public static class PayrollEndpoints
         Enum.TryParse<PayFrequency>(form["frequency"], out var frequency) && Enum.IsDefined(frequency) ? frequency : throw new DomainException("employee.frequency", "Choose how often the employee is paid."),
         form["overtimeExempt"] == "true", FormNumbers.Number(form["defaultHours"]), form["workState"].ToString(), Date(form["birthDate"]),
         Guid.TryParse(form["classId"], out var classId) ? classId : null, form["memo"],
-        Guid.TryParse(form["workerId"], out var workerId) ? workerId : null, form["email"]);
+        Guid.TryParse(form["workerId"], out var workerId) ? workerId : null, form["email"], form["jobTitle"], form["caresExempt"] == "true");
 
     private static W4Details? W4(IFormCollection form) => form["hasW4"] != "true" ? null : new W4Details(
         Date(form["w4ReceivedOn"]),

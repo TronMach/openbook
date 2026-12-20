@@ -111,7 +111,16 @@
                     <div class="field">
                         <label for="emp-state">@L["Works in (state)"]</label>
                         <input id="emp-state" name="workState" maxlength="2" required value="@(_employee?.WorkState ?? "GA")" />
-                        <span class="hint">@L["Georgia is calculated. In another state, type that state's amounts on each paycheck."]</span>
+                        <span class="hint">@L["Two letters. Georgia and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated. In another state, type that state's amounts on each paycheck."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="emp-job">@L["Job title"]</label>
+                        <input id="emp-job" name="jobTitle" maxlength="60" value="@_employee?.JobTitle" />
+                        <span class="hint">@L["Washington's and Alaska's wage reports ask for it (Washington takes a title or an occupation code)."]</span>
+                    </div>
+                    <div class="field checkbox">
+                        <label><input type="checkbox" name="caresExempt" value="true" checked="@(_employee?.CaresExempt == true)" /> @L["WA Cares exemption approved"]</label>
+                        <span class="hint">@L["Washington only: tick when the employee gave you ESD's letter approving their exemption, and keep the letter. No WA Cares premium is withheld."]</span>
                     </div>
                     <div class="field checkbox">
                         <label><input type="checkbox" name="overtimeExempt" value="true" checked="@(_employee?.OvertimeExempt == true)" /> @L["Exempt from overtime"]</label>
@@ -243,13 +252,13 @@
             <div class="actions"><button type="submit">@L["Save"]</button></div>
         </PostForm>
 
-        @if (_employee is not null && _employee.WorksInGeorgia)
+        @if (_employee is not null && PayrollStates.IsCalculated(_employee.WorkState))
         {
             <section class="card" id="new-hire" aria-labelledby="new-hire-title">
-                <h2 id="new-hire-title">@L["Georgia new hire report"]</h2>
+                <h2 id="new-hire-title">@L["{0} new hire report", PayrollStates.Name(_employee.WorkState)]</h2>
                 @if (_employee.NewHireReportedOn is { } reported)
                 {
-                    <p>@L["Reported to Georgia's new hire registry on {0}.", reported.ToString("d")]</p>
+                    <p>@L["Reported to {0}'s new hire registry on {1}.", PayrollStates.Name(_employee.WorkState), reported.ToString("d")]</p>
                     <PostForm Action="@($"/payroll/employees/{_employee.Id}/new-hire")">
                         <AntiforgeryToken />
                         <input type="hidden" name="reportedOn" value="" />
@@ -258,7 +267,7 @@
                 }
                 else
                 {
-                    <p>@L["Georgia asks employers to report each new or rehired employee within {0} days of the hire date, so by {1} for {2}. Report on the Georgia New Hire Reporting Program's site with the employee's name, address, Social Security number, date of birth and hire date, and your business's name, address and EIN.", Employee.NewHireDays, _employee.NewHireDue.ToString("d"), _employee.Name]</p>
+                    <p>@L["{0} asks employers to report each new or rehired employee within {1} days of the hire date, so by {2} for {3}. Report to {4} with the employee's name, address, Social Security number, date of birth and hire date, and your business's name, address and EIN.", PayrollStates.Name(_employee.WorkState), _employee.NewHireDays, _employee.NewHireDue.ToString("d"), _employee.Name, PayrollStates.NewHireRegistry(_employee.WorkState)]</p>
                     <PostForm Action="@($"/payroll/employees/{_employee.Id}/new-hire")" class="row">
                         <AntiforgeryToken />
                         <div class="field">

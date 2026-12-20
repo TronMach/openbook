@@ -70,6 +70,11 @@ public interface IPayrollStore
     /// <summary>Tracked; null for a file that isn't payroll's.</summary>
     Task<Domain.Purchases.AchBatch?> GetBankFileForChangeAsync(Guid id, CancellationToken ct);
 
+    /// <summary>Tracked, the company's figures for the states with no income tax (L10 P7).</summary>
+    Task<IReadOnlyList<StatePayrollSetup>> ListStateSetupsAsync(CancellationToken ct);
+
+    void Add(StatePayrollSetup setup);
+
     void Add(PayrollPayment payment);
 
     void Add(PayrollFiling filing);
@@ -330,8 +335,13 @@ public sealed class PayrollService(
 
         if (!probe.IsHistory && (await store.ListBankAccountsAsync(probe.EmployeeId, ct)).Count > 0)
             settings = await EnsureClearingAccountAsync(ct);
+        IReadOnlyList<StatePayrollSetup> states = [];
         if (!probe.IsHistory)
+        {
             settings = await EnsureBenefitAccountsAsync([probe], ct);
+            states = await EnsureStateAccountsAsync([probe], ct);
+        }
+
         await PayrollQuarterService.EnsureQuarterOpenAsync(store, probe.PayDate, ct);
         await using var turn = await unitOfWork.BeginTurnAsync(ct);
         var paycheck = await store.GetPaycheckAsync(id, ct) ?? throw new EntityNotFoundException(PaycheckEntity, id);
@@ -347,7 +357,7 @@ public sealed class PayrollService(
         if (!paycheck.IsHistory)
         {
             var memo = $"Paycheck {number} for {employee.Name}, {paycheck.PeriodStart:MMM d} to {paycheck.PeriodEnd:MMM d, yyyy}";
-            var entry = await engine.StageAsync(new PostJournalEntryCommand(paycheck.PayDate, Postings(paycheck, settings!, NetPayAccount(plan, settings!, bank!.Id), employee.ClassId),
+            var entry = await engine.StageAsync(new PostJournalEntryCommand(paycheck.PayDate, Postings(paycheck, settings!, NetPayAccount(plan, settings!, bank!.Id), employee.ClassId, states),
                 JournalEntry.Fit(memo), Paycheck.Source, paycheck.Id), ct);
             entryId = entry.Id;
         }
@@ -416,14 +426,17 @@ public sealed class PayrollService(
     }
 
     /// <summary>The employee's figures from their other approved paychecks dated in the same year.</summary>
-    internal async Task<YearToDate> YearToDateAsync(Guid employeeId, DateOnly payDate, Guid excluding, CancellationToken ct)
+    /// <remarks>A state with no income tax's unemployment wages count only paychecks worked out for the same state (<paramref name="state"/>).</remarks>
+    internal async Task<YearToDate> YearToDateAsync(Guid employeeId, DateOnly payDate, Guid excluding, CancellationToken ct, string? state = null)
     {
         var others = (await store.ListPaychecksAsync(employeeId, ct)).Where(p => p.Counts && p.Id != excluding && p.PayDate.Year == payDate.Year).ToList();
+        var sameState = others.Where(p => p.WorkState == state).ToList();
         return new YearToDate(
             others.Sum(p => p.SocialSecurityWages), others.Sum(p => p.MedicareWages), others.Sum(p => p.FutaWages), others.Sum(p => p.GeorgiaSutaWages),
             others.Sum(p => p.Lines.Where(l => PayLineKinds.IsSupplemental(l.Kind)).Sum(l => l.Amount)), others.Sum(p => p.Amount(PayLineKind.FederalIncomeTax)),
             others.Sum(p => p.Lines.Where(l => PayLineKinds.IsElectiveDeferral(l.Kind)).Sum(l => l.Amount)),
-            others.Sum(p => p.Lines.Where(l => PayLineKinds.IsHsa(l.Kind)).Sum(l => l.Amount)));
+            others.Sum(p => p.Lines.Where(l => PayLineKinds.IsHsa(l.Kind)).Sum(l => l.Amount)),
+            sameState.Sum(p => p.StateUnemploymentWages), sameState.Sum(p => p.PaidLeaveWages));
     }
 
     internal async Task FillAsync(Paycheck paycheck, Employee employee, PaycheckDraft draft, CancellationToken ct)
@@ -441,12 +454,14 @@ public sealed class PayrollService(
             throw new DomainException("paycheck.typed_earning", "Earnings come from the hours and amounts, not typed over.");
         var benefits = Benefits(await store.ListBenefitsAsync(employee.Id, ct), draft.PayDate, earnings, typed);
         var settings = await GetSettingsAsync(ct);
-        var ytd = await YearToDateAsync(employee.Id, draft.PayDate, paycheck.Id, ct);
+        paycheck.ForState(employee.WorkState);
+        var ytd = await YearToDateAsync(employee.Id, draft.PayDate, paycheck.Id, ct, employee.WorkState);
+        var state = employee.StateFor((await store.ListStateSetupsAsync(ct)).FirstOrDefault(s => s.State == employee.WorkState));
         try
         {
             var result = PayCalculator.Calculate(new PayInput(employee.Frequency, draft.PayDate, [.. earnings.Select(e => (e.Kind, e.Amount))],
                 employee.Federal, employee.Georgia, ytd, settings.SutaPercent, benefits, employee.AgeAtEndOf(draft.PayDate.Year),
-                benefits.Count > 0 && (await store.ListBenefitsAsync(employee.Id, ct)).Any(b => b.HsaFamily && b.RunsOn(draft.PayDate))));
+                benefits.Count > 0 && (await store.ListBenefitsAsync(employee.Id, ct)).Any(b => b.HsaFamily && b.RunsOn(draft.PayDate)), state));
             if (warnings.Count > 0)
                 result = result with { Warnings = [.. result.Warnings, .. warnings] };
             paycheck.Calculated(earnings, result, typed, JsonSerializer.Serialize(result.Steps), qualifiedOvertime);
@@ -460,7 +475,8 @@ public sealed class PayrollService(
             var fica = gross - benefits.Where(b => PayLineKinds.BeforeFica(b.Kind)).Sum(b => b.Amount);
             paycheck.Typed([.. earnings, .. typed.Where(t => !PayLineKinds.IsBenefit(t.Key)).Select(t => (t.Key, t.Value, (decimal?)null, (decimal?)null)),
                     .. benefits.Select(b => (b.Kind, b.Amount, (decimal?)null, (decimal?)null))],
-                new TaxableWages(income, fica, fica, fica, employee.WorksInGeorgia ? income : 0m, employee.WorksInGeorgia ? fica : 0m, Math.Min(tips, fica)), qualifiedOvertime);
+                new TaxableWages(income, fica, fica, fica, employee.WorksInGeorgia ? income : 0m, employee.WorksInGeorgia ? fica : 0m, Math.Min(tips, fica),
+                    state is null ? 0m : fica, state?.Code == PayrollStates.Washington ? fica - Math.Min(tips, fica) : 0m), qualifiedOvertime);
         }
     }
 
@@ -571,7 +587,8 @@ public sealed class PayrollService(
             : bankAccountId;
 
     /// <summary>Debits for the wages and the employer's taxes; credits for each tax owed and the net pay (out of the bank, or to Net Pay Clearing).</summary>
-    internal static List<JournalLineDraft> Postings(Paycheck p, PayrollSettings s, Guid bankAccountId, Guid? classId)
+    /// <param name="states">The company's state setups, with the accounts a state with no income tax's taxes are owed in (L10 P7).</param>
+    internal static List<JournalLineDraft> Postings(Paycheck p, PayrollSettings s, Guid bankAccountId, Guid? classId, IReadOnlyCollection<StatePayrollSetup>? states = null)
     {
         var lines = new List<JournalLineDraft>();
         void Dr(Guid? account, decimal amount, string memo)
@@ -597,6 +614,11 @@ public sealed class PayrollService(
         Cr(s.FutaAccountId, p.Amount(PayLineKind.Futa), "FUTA");
         Cr(s.GeorgiaWithholdingAccountId, p.Amount(PayLineKind.GeorgiaIncomeTax), "Georgia income tax withheld");
         Cr(s.GeorgiaSutaAccountId, p.Amount(PayLineKind.GeorgiaSuta) + p.Amount(PayLineKind.GeorgiaSutaAssessment), "Georgia unemployment");
+        var state = states?.FirstOrDefault(x => x.State == p.WorkState);
+        Cr(state?.UnemploymentAccountId, p.Amount(PayLineKind.StateUnemployment) + p.Amount(PayLineKind.StateUnemploymentAssessment)
+            + p.Amount(PayLineKind.StateUnemploymentEmployee), $"{PayrollStates.Name(p.WorkState ?? "")} unemployment");
+        Cr(state?.PaidLeaveAccountId, p.Amount(PayLineKind.WaPaidLeave) + p.Amount(PayLineKind.WaPaidLeaveEmployer), "Washington paid family and medical leave");
+        Cr(state?.CaresAccountId, p.Amount(PayLineKind.WaCares), "WA Cares Fund");
         foreach (var group in p.Lines.Where(l => PayLineKinds.IsBenefit(l.Kind)).GroupBy(l => BenefitAccounts.PayableFor(l.Kind)).OrderBy(g => g.Key))
             Cr(s.AccountFor(group.Key), group.Sum(l => l.Amount), BenefitMemo(group.Key));
         Cr(bankAccountId, p.Net, bankAccountId == s.NetPayClearingAccountId ? "Net pay by direct deposit" : "Net pay");
@@ -674,6 +696,108 @@ public sealed class PayrollService(
         return settings;
     }
 
+    /// <summary>
+    /// The company's setups for the states with no income tax, each with the payables these paychecks' state taxes are
+    /// owed in found or made and remembered (L10 P7): "Texas Unemployment Payable", and in Washington "Washington Paid
+    /// Leave Payable" and "WA Cares Payable". Runs before any transaction, as for the other accounts; a setup the
+    /// company hasn't saved yet is made with the state's usual figures.
+    /// </summary>
+    internal async Task<IReadOnlyList<StatePayrollSetup>> EnsureStateAccountsAsync(IEnumerable<Paycheck> paychecks, CancellationToken ct)
+    {
+        var setups = (await store.ListStateSetupsAsync(ct)).ToList();
+        var needed = new List<(string State, string Which)>();
+        foreach (var p in paychecks.Where(p => PayrollStates.Find(p.WorkState) is not null))
+        {
+            if (p.Amount(PayLineKind.StateUnemployment) + p.Amount(PayLineKind.StateUnemploymentAssessment) + p.Amount(PayLineKind.StateUnemploymentEmployee) != 0m)
+                needed.Add((p.WorkState!, "unemployment"));
+            if (p.Amount(PayLineKind.WaPaidLeave) + p.Amount(PayLineKind.WaPaidLeaveEmployer) != 0m)
+                needed.Add((p.WorkState!, "paid leave"));
+            if (p.Amount(PayLineKind.WaCares) != 0m)
+                needed.Add((p.WorkState!, "cares"));
+        }
+
+        if (needed.Count == 0)
+            return setups;
+        var chart = await accounts.GetChartAsync(ct);
+        var made = new List<string>();
+        foreach (var (code, which) in needed.Distinct().OrderBy(n => n.State).ThenBy(n => n.Which))
+        {
+            var setup = setups.FirstOrDefault(x => x.State == code);
+            if (setup is null)
+            {
+                setup = StatePayrollSetup.Create(code);
+                store.Add(setup);
+                setups.Add(setup);
+            }
+
+            var current = which switch { "unemployment" => setup.UnemploymentAccountId, "paid leave" => setup.PaidLeaveAccountId, _ => setup.CaresAccountId };
+            if (current is { } id && chart.Find(id) is { IsActive: true })
+                continue;
+            var stateName = PayrollStates.Name(code);
+            var (name, description) = which switch
+            {
+                "unemployment" => ($"{stateName} Unemployment Payable", $"{stateName} unemployment tax, any assessment and employees' share, owed to the state with its quarterly report."),
+                "paid leave" => ("Washington Paid Leave Payable", "Washington Paid Family and Medical Leave premiums withheld and the employer's share, owed to ESD with the quarterly report."),
+                _ => ("WA Cares Payable", "WA Cares Fund premiums withheld from employees, owed to ESD each quarter."),
+            };
+            var found = chart.Ordered(includeInactive: false).Select(x => x.Account)
+                .FirstOrDefault(a => a.Type == AccountType.OtherCurrentLiability && string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase))
+                ?? await accounts.CreateUsualAsync(new CreateAccountCommand(name, AccountType.OtherCurrentLiability, Description: description), ct);
+            setup.SetAccounts(which == "unemployment" ? found.Id : null, which == "paid leave" ? found.Id : null, which == "cares" ? found.Id : null);
+            made.Add(found.Name);
+            chart = await accounts.GetChartAsync(ct);
+        }
+
+        if (made.Count > 0)
+        {
+            var settings = await store.GetSettingsAsync(ct);
+            store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, SettingsEntity, settings?.Id ?? Guid.Empty, null, JsonSerializer.Serialize(new { Accounts = made })));
+        }
+
+        await store.SaveChangesAsync(ct);
+        return setups;
+    }
+
+    /// <summary>
+    /// Saves the company's figures for a state with no income tax (L10 P7): its unemployment rate and the year it's for
+    /// (null for the state's new employer rate), the assessment (null for the state's usual one), the account number,
+    /// and for Washington whether it has 50 or more employees there.
+    /// </summary>
+    public async Task<StatePayrollSetup> SetStateAsync(string state, decimal? ratePercent, int? rateYear, decimal? assessmentPercent, string? accountNumber, bool largeEmployer,
+        CancellationToken ct = default)
+    {
+        await EnsureOnAsync(ct);
+        var code = (state ?? "").Trim().ToUpperInvariant();
+        var setup = (await store.ListStateSetupsAsync(ct)).FirstOrDefault(x => x.State == code);
+        string? before = null;
+        if (setup is null)
+        {
+            setup = StatePayrollSetup.Create(code);
+            store.Add(setup);
+        }
+        else
+            before = Snapshot(setup);
+
+        setup.Set(ratePercent, rateYear, assessmentPercent, accountNumber, largeEmployer);
+        var after = Snapshot(setup);
+        if (after != before)
+            store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, before is null ? AuditAction.Created : AuditAction.Updated, SettingsEntity, setup.Id, before, after));
+        await store.SaveChangesAsync(ct);
+        return setup;
+    }
+
+    public async Task<IReadOnlyList<StatePayrollSetup>> ListStateSetupsAsync(CancellationToken ct = default) => await store.ListStateSetupsAsync(ct);
+
+    private static string Snapshot(StatePayrollSetup s) => JsonSerializer.Serialize(new
+    {
+        s.State,
+        s.RatePercent,
+        s.RateYear,
+        s.AssessmentPercent,
+        s.AccountNumber,
+        s.LargeEmployer,
+    });
+
     /// <summary>Finds or makes payroll's accounts and remembers them; each one made saves at once, so this runs before any transaction.</summary>
     internal async Task<PayrollSettings> EnsureAccountsAsync(CancellationToken ct)
     {
@@ -742,6 +866,8 @@ public sealed class PayrollService(
         e.HireDate,
         e.EndDate,
         e.WorkState,
+        e.JobTitle,
+        e.CaresExempt,
         PayType = e.PayType.ToString(),
         e.Rate,
         Frequency = e.Frequency.ToString(),

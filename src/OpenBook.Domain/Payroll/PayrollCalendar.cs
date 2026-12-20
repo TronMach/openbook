@@ -20,6 +20,12 @@ public enum HolidayCalendar
     /// Monday after; one on a Saturday isn't moved, since the Federal Reserve is open the Friday before.
     /// </summary>
     FederalReserve,
+
+    /// <summary>
+    /// Saturdays and Sundays only, for a state's quarterly due dates (L10 P7): none of the four (April 30, July 31,
+    /// October 31, January 31) is a holiday, and a state holiday on a Monday after would only make the date a day early.
+    /// </summary>
+    WeekendsOnly,
 }
 
 /// <summary>
@@ -93,6 +99,8 @@ public static class PayrollCalendar
 
     private static IEnumerable<(DateOnly Date, string Name)> Observed(int year, HolidayCalendar calendar)
     {
+        if (calendar == HolidayCalendar.WeekendsOnly)
+            yield break;
         var fed = calendar == HolidayCalendar.FederalReserve;
         DateOnly Shift(DateOnly d) => d.DayOfWeek switch
         {

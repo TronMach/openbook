@@ -4540,6 +4540,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<DateOnly?>("BirthDate")
                         .HasColumnType("date");
 
+                    b.Property<bool>("CaresExempt")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid?>("ClassId")
                         .HasColumnType("uuid");
 
@@ -4604,6 +4607,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
 
                     b.Property<DateOnly>("HireDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("JobTitle")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
 
                     b.Property<string>("LastName")
                         .IsRequired()
@@ -4958,6 +4965,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<long>("PaidLeaveWages")
+                        .HasColumnType("bigint")
+                        .HasColumnName("PaidLeaveWagesMinor");
+
                     b.Property<DateOnly>("PayDate")
                         .HasColumnType("date");
 
@@ -4984,6 +4995,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<long>("SocialSecurityWages")
                         .HasColumnType("bigint")
                         .HasColumnName("SocialSecurityWagesMinor");
+
+                    b.Property<long>("StateUnemploymentWages")
+                        .HasColumnType("bigint")
+                        .HasColumnName("StateUnemploymentWagesMinor");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -5020,6 +5035,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<string>("Warnings")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("WorkState")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
 
                     b.HasKey("Id");
 
@@ -5290,6 +5309,57 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasIndex("WagesAccountId");
 
                     b.ToTable("PayrollSettings", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.StatePayrollSetup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<long?>("AssessmentPercent")
+                        .HasColumnType("bigint")
+                        .HasColumnName("AssessmentPercentTenThousandths");
+
+                    b.Property<Guid?>("CaresAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("LargeEmployer")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("PaidLeaveAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("RatePercent")
+                        .HasColumnType("bigint")
+                        .HasColumnName("RatePercentTenThousandths");
+
+                    b.Property<int?>("RateYear")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<Guid?>("UnemploymentAccountId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaresAccountId");
+
+                    b.HasIndex("PaidLeaveAccountId");
+
+                    b.HasIndex("State")
+                        .IsUnique();
+
+                    b.HasIndex("UnemploymentAccountId");
+
+                    b.ToTable("StatePayrollSetups", (string)null);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Pricing.PriceLevel", b =>
@@ -12755,6 +12825,24 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasOne("OpenBook.Domain.Accounts.Account", null)
                         .WithMany()
                         .HasForeignKey("WagesAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.StatePayrollSetup", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("CaresAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("PaidLeaveAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("UnemploymentAccountId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

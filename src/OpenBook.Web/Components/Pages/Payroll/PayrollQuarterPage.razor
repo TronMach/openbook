@@ -215,6 +215,97 @@
             }
             <FilingBox Filing="r.Filed(PayrollForm.GeorgiaDol4)" Form="PayrollForm.GeorgiaDol4" Ended="r.Ended(_today)" Page="@($"/payroll/quarters/{Year}/{Quarter}")" />
         </section>
+
+        @foreach (var st in r.States ?? [])
+        {
+            var state = st.State;
+            <section class="card" id="state-@state.Code" aria-labelledby="state-@state.Code-title">
+                <h2 id="state-@state.Code-title">@L["{0} unemployment: {1}", state.Name, state.Report] <span class="muted">@L["due {0}", st.Due.ToString("d")]</span></h2>
+                <p class="muted">@L["Filed with {0} in {1}.", state.Agency, state.Portal] @(st.RatePercent is { } rate ? L["Rate {0}%.", rate.ToString("0.####")] : L["Rate not set: type it in Payroll settings."]) @(st.AssessmentPercent > 0m ? L["Assessment {0}%.", st.AssessmentPercent.ToString("0.####")].Value : "") @(st.EmployeePercent > 0m ? L["Employees pay {0}%.", st.EmployeePercent.ToString("0.####")].Value : "")</p>
+                <table class="data">
+                    <thead><tr><th>@L["Employee"]</th><th>@L["Social Security number"]</th><th class="num">@L["Gross wages"]</th><th class="num">@L["Over the wage base"]</th><th class="num">@L["Taxable wages"]</th><th class="num">@L["Hours"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in st.Rows.OrderBy(x => r.Employees.GetValueOrDefault(x.EmployeeId)?.SortName, StringComparer.OrdinalIgnoreCase))
+                        {
+                            var e = r.Employees.GetValueOrDefault(row.EmployeeId);
+                            <tr>
+                                <td><a href="/payroll/employees/@row.EmployeeId">@(e?.Name ?? "?")</a></td>
+                                <td>@(e?.SsnLast4 is { } last ? $"XXX-XX-{last}" : L["none on file"].Value)</td>
+                                <td class="num">@row.Gross.ToString("N2")</td>
+                                <td class="num">@row.Excess.ToString("N2")</td>
+                                <td class="num">@row.Taxable.ToString("N2")</td>
+                                <td class="num">@(row.Hours == 0m ? "" : row.Hours.ToString("0.##"))</td>
+                            </tr>
+                        }
+                        <tr>
+                            <td colspan="2"><strong>@L["Total"]</strong></td>
+                            <td class="num"><strong>@st.Gross.ToString("N2")</strong></td>
+                            <td class="num"><strong>@st.Excess.ToString("N2")</strong></td>
+                            <td class="num"><strong>@st.Taxable.ToString("N2")</strong></td>
+                            <td></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <dl class="facts">
+                    <dt>@L["Covered workers in the pay period including the 12th"]</dt>
+                    <dd>@string.Join(" · ", Enumerable.Range(0, 3).Select(m => $"{PayrollCalendar.QuarterStart(Year, Quarter).AddMonths(m):MMMM} {st.Workers[m]}"))</dd>
+                    <dt>@L["Contributions due"]</dt>
+                    <dd>@st.Contributions.ToString("N2")</dd>
+                    @if (st.Assessment != 0m)
+                    {
+                        <dt>@L["Assessment"]</dt>
+                        <dd>@st.Assessment.ToString("N2")</dd>
+                    }
+                    @if (st.EmployeeContributions != 0m)
+                    {
+                        <dt>@L["Employees' contributions withheld"]</dt>
+                        <dd>@st.EmployeeContributions.ToString("N2")</dd>
+                    }
+                    <dt>@L["Total due"]</dt>
+                    <dd><strong>@st.Total.ToString("N2")</strong></dd>
+                </dl>
+                @if (state.ReportAlsoAsks is { } asks)
+                {
+                    <p class="hint">@L["The report also asks for {0}: OpenBook shows the hours it has (salaried hours aren't kept) and each employee's job title on their page.", asks]</p>
+                }
+                <FilingBox Filing="r.Filed(state.Form)" Form="state.Form" Ended="r.Ended(_today)" Page="@($"/payroll/quarters/{Year}/{Quarter}")" />
+            </section>
+        }
+
+        @if (r.Washington is { } wa)
+        {
+            <section class="card" id="wa-paid-leave" aria-labelledby="wa-paid-leave-title">
+                <h2 id="wa-paid-leave-title">@L["Washington paid leave and WA Cares"] <span class="muted">@L["due {0}", wa.Due.ToString("d")]</span></h2>
+                <p class="muted">@L["Reported each quarter to the Employment Security Department in your Paid Family and Medical Leave account, with each employee's hours, wages without tips, date of birth and WA Cares exemption. Paid leave and WA Cares are paid separately."]</p>
+                <table class="data">
+                    <thead><tr><th>@L["Employee"]</th><th class="num">@L["Wages"]</th><th class="num">@L["Hours"]</th><th class="num">@L["Paid leave, employee"]</th><th class="num">@L["Paid leave, employer"]</th><th class="num">@L["WA Cares"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in wa.Rows.OrderBy(x => r.Employees.GetValueOrDefault(x.EmployeeId)?.SortName, StringComparer.OrdinalIgnoreCase))
+                        {
+                            var e = r.Employees.GetValueOrDefault(row.EmployeeId);
+                            <tr>
+                                <td><a href="/payroll/employees/@row.EmployeeId">@(e?.Name ?? "?")</a>@(e?.CaresExempt == true ? L[" (WA Cares exempt)"].Value : "")</td>
+                                <td class="num">@row.Wages.ToString("N2")</td>
+                                <td class="num">@(row.Hours == 0m ? "" : row.Hours.ToString("0.##"))</td>
+                                <td class="num">@row.EmployeePremium.ToString("N2")</td>
+                                <td class="num">@row.EmployerPremium.ToString("N2")</td>
+                                <td class="num">@row.Cares.ToString("N2")</td>
+                            </tr>
+                        }
+                        <tr>
+                            <td><strong>@L["Total"]</strong></td>
+                            <td class="num"><strong>@wa.Wages.ToString("N2")</strong></td>
+                            <td></td>
+                            <td class="num"><strong>@wa.EmployeePremium.ToString("N2")</strong></td>
+                            <td class="num"><strong>@wa.EmployerPremium.ToString("N2")</strong></td>
+                            <td class="num"><strong>@wa.Cares.ToString("N2")</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p class="hint">@L["ESD works the premium out on the quarter's wages, so its total can differ from the paychecks' by a few cents."]</p>
+                <FilingBox Filing="r.Filed(PayrollForm.WashingtonPaidLeave)" Form="PayrollForm.WashingtonPaidLeave" Ended="r.Ended(_today)" Page="@($"/payroll/quarters/{Year}/{Quarter}")" />
+            </section>
+        }
     }
 </div>
 

@@ -1,0 +1,52 @@
+{
+  "jurisdiction": "states",
+  "year": 2026,
+  "checkedOn": "2026-12-20",
+  "states": [
+    {
+      "state": "AK", "wageBase": 54200, "employeePercent": 0.5, "newEmployerPercent": 1.0, "assessmentPercent": 0,
+      "source": "Alaska Department of Labor and Workforce Development, Employment Security Tax FAQ (taxable wage base and employee rate by year) and 2026 UI tax rates for new (industry) employers: 1.00 employer + 0.50 employee.",
+      "url": "https://labor.alaska.gov/estax/2026-industry-rates.html"
+    },
+    {
+      "state": "FL", "wageBase": 7000, "employeePercent": 0, "newEmployerPercent": 2.7, "assessmentPercent": 0,
+      "source": "Florida Department of Revenue, Reemployment Tax Rate Information: the first $7,000 of each employee's wages; 2.7% until 10 quarters reported.",
+      "url": "https://floridarevenue.com/taxes/taxesfees/Pages/rt_rate.aspx"
+    },
+    {
+      "state": "NV", "wageBase": 43700, "employeePercent": 0, "newEmployerPercent": 2.95, "assessmentPercent": 0.05, "assessmentName": "Career Enhancement Program",
+      "source": "Nevada DETR, UI Information for Employers: 2026 wage base $43,700, new employer rate 2.95%, Career Enhancement Program 0.05% (not owed at the 5.4% rate).",
+      "url": "https://detr.nv.gov/Page/UI_Information_for_Employers"
+    },
+    {
+      "state": "SD", "wageBase": 15000, "employeePercent": 0, "newEmployerPercent": 1.2, "assessmentPercent": 0.55, "assessmentName": "Investment fee",
+      "source": "South Dakota Department of Labor and Regulation, Reemployment Assistance Employer Handbook (REV 11/2026) Table 2: new non-construction employers 1.20% in year 1 (1.00% in years 2-3) plus a 0.55% investment fee; wage base $15,000 for 2015 and after.",
+      "url": "https://dlr.sd.gov/ra/businesses/documents/rahandbookforemployers.pdf"
+    },
+    {
+      "state": "TN", "wageBase": 7000, "employeePercent": 0, "newEmployerPercent": 2.7, "assessmentPercent": 0,
+      "source": "Tennessee Department of Labor and Workforce Development, UI Tax Rates (2026 wage base $7,000, Premium Table 6); new employer rate 2.7% outside manufacturing.",
+      "url": "https://www.tn.gov/workforce/employers/tax-and-insurance-redirect/unemployment-insurance-tax/ui-tax-rates.html"
+    },
+    {
+      "state": "TX", "wageBase": 9000, "employeePercent": 0, "newEmployerPercent": 2.7, "assessmentPercent": 0,
+      "source": "Texas Workforce Commission, Unemployment Insurance Tax Rates ($9,000 set by statute) and New Texas Employer Information (2026 entry-level rate 2.70% for all groups; the 0.10% ETIA is inside it).",
+      "url": "https://www.twc.texas.gov/programs/unemployment-tax/new-texas-employer-information"
+    },
+    {
+      "state": "WA", "wageBase": 78200, "employeePercent": 0, "assessmentPercent": 0,
+      "source": "Washington Employment Security Department, How we determine tax rates: 2026 wage base $78,200; a new employer pays 115% of its industry's average, and the notice's total rate includes the social tax and the employment administration fund.",
+      "url": "https://esd.wa.gov/employer-requirements/unemployment-taxes/how-we-determine-tax-rates"
+    },
+    {
+      "state": "WY", "wageBase": 33800, "employeePercent": 0, "assessmentPercent": 0,
+      "source": "Wyoming Department of Workforce Services, Unemployment Taxable Wage Base: 2026 $33,800; a new employer's rate goes by its industry.",
+      "url": "https://dws.wyo.gov/dws-division/unemployment-insurance/wyui/unemployment-taxable-wage-base/"
+    }
+  ],
+  "washington": {
+    "paidLeavePercent": 1.13, "employeeSharePercent": 71.43, "paidLeaveWageCap": 184500, "caresPercent": 0.58,
+    "source": "Washington Paid Leave, Your role and responsibilities: 1.13% of gross wages not including tips, up to the 2026 Social Security cap ($184,500); up to 71.43% paid by the employee, the rest by employers with 50 or more employees. WA Cares Fund, Employer Information: 0.58% of wages, no cap.",
+    "url": "https://paidleave.wa.gov/employer-roles-responsibilities/"
+  }
+}

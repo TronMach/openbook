@@ -78,6 +78,23 @@ public static class PayrollBenefitEndpoints
             }
         }).RequireAuthorization();
 
+        // L10 P7: the company's figures for a state with no income tax.
+        app.MapPost("/payroll/settings/state", async (IFormCollection form, PayrollService payroll, CancellationToken ct) =>
+        {
+            var state = form["state"].ToString();
+            try
+            {
+                int? year = int.TryParse(form["rateYear"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var y) ? y : null;
+                await payroll.SetStateAsync(state, FormNumbers.Number(form["ratePercent"]), year, FormNumbers.Number(form["assessmentPercent"]), form["accountNumber"],
+                    form["largeEmployer"] == "true", ct);
+                return Results.Redirect($"/payroll/settings?saved=1#state-{Uri.EscapeDataString(state)}");
+            }
+            catch (DomainException ex)
+            {
+                return Back("/payroll/settings", ex.Message, "#states");
+            }
+        }).RequireAuthorization();
+
         return app;
     }
 

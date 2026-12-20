@@ -1,6 +1,6 @@
 # Payroll for OpenBook (L10 revived, planned 2026-12-17)
 
-A plan, not code. L10 has been "on hold indefinitely" since 2026-10-25 (`ROADMAP.md`); the user asked on 2026-12-17 to research and plan it again, and made the choices the same day (see **Decisions** at the end). Built so far: P1 + P2 (first part), P3, P4a, P4b, P5 and P6; see `payroll.md`. Each step is its own pull request with its tests, the user guide chapter it changes and its area notes; move each step's rules into `docs/dev/payroll.md` as it's built.
+A plan, not code. L10 has been "on hold indefinitely" since 2026-10-25 (`ROADMAP.md`); the user asked on 2026-12-17 to research and plan it again, and made the choices the same day (see **Decisions** at the end). Built so far: P1 + P2 (first part), P3, P4a, P4b, P5, P6 and P7; see `payroll.md`. Each step is its own pull request with its tests, the user guide chapter it changes and its area notes; move each step's rules into `docs/dev/payroll.md` as it's built.
 
 Sizes follow `ROADMAP.md`: S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
@@ -214,6 +214,8 @@ Built 2026-12-20 (rules in `payroll.md`, **Deductions, benefits and tips (P6)**)
 
 ### P7 States with no income tax on wages (M–L)
 
+Built 2026-12-20 (rules in `payroll.md`, **States with no income tax (P7)**). Washington's paid leave and WA Cares are in; New Hampshire waits for its wage base (its agency's site couldn't be read).
+
 No state withholding to calculate, but each still has its own unemployment tax (its own wage base each year and the employer's own rate), new hire reporting, and a quarterly wage report in its own format. So each state gets a small data file (SUTA wage base by year, report due dates, new-hire deadline and where) and its quarterly wage report figures, like Georgia's DOL-4.
 - **Washington is the exception**: no income tax, but employees pay premiums for Paid Family and Medical Leave and WA Cares (long-term care), and employers file them quarterly. Those are calculated as rates on a table like the others; to verify against Washington's own published examples when building.
 - New Hampshire, Tennessee and the rest: SUTA and new hire only.
@@ -280,6 +282,6 @@ Read by a second reviewer on 2026-12-17 as an outside check. Its changes are in:
 
 ## Still open (smaller, decide when building)
 
-- Washington's paid-leave and WA Cares premiums: include in P7 as planned, or leave Washington until after the other eight.
+- Washington's paid-leave and WA Cares premiums: included in P7 (2026-12-20).
 - P8: whether the project's owner wants to be the project's IRS-registered software developer when e-filing comes up.
 - Georgia's 2027 rate and guide: wait for DOR (expected early 2027), using 2026 with a warning until then.
