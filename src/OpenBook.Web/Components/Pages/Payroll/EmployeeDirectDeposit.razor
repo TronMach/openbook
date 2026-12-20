@@ -64,11 +64,13 @@
                                 <td>@SplitLabel(a)</td>
                                 <td>@StatusLabel(a)</td>
                                 <td>
-                                    <a href="@($"/payroll/employees/{_employee.Id}/direct-deposit?edit={a.Id}#account-form")">@L["Change"]</a>
-                                    <PostForm Action="@($"/payroll/direct-deposit/accounts/{a.Id}/remove")">
-                                        <AntiforgeryToken />
-                                        <button type="submit" class="link" data-confirm="@L["Remove this account? Pay stops going to it."]">@L["Remove"]</button>
-                                    </PostForm>
+                                    <div class="inline-actions">
+                                        <a href="@($"/payroll/employees/{_employee.Id}/direct-deposit?edit={a.Id}#account-form")">@L["Change"]</a>
+                                        <PostForm Action="@($"/payroll/direct-deposit/accounts/{a.Id}/remove")">
+                                            <AntiforgeryToken />
+                                            <button type="submit" class="link" data-confirm="@L["Remove this account? Pay stops going to it."]">@L["Remove"]</button>
+                                        </PostForm>
+                                    </div>
                                 </td>
                             </tr>
                         }

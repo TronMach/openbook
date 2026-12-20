@@ -197,7 +197,7 @@
                                     else
                                     {
                                         <a href="@($"/payroll/direct-deposit/files/{b.Id}")" download>@L["Download"]</a>
-                                        <details>
+                                        <details class="withdraw">
                                             <summary>@L["Withdraw"]</summary>
                                             <PostForm Action="@($"/payroll/direct-deposit/files/{b.Id}/withdraw")">
                                                 <AntiforgeryToken />
