@@ -34,6 +34,8 @@
   <ItemGroup>
     <!-- Fonts for printed forms (SIL Open Font License, each with its OFL.txt), copied beside the app. -->
     <None Include="Forms/Fonts/**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The IRS's own fillable forms (US government works, public domain), filled by PayrollFormFiller. -->
+    <EmbeddedResource Include="Forms/Irs/*.pdf" LogicalName="OpenBook.Infrastructure.Forms.Irs.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,73 @@
+@page "/payroll/quarters"
+@inject PayrollService Payroll
+@inject PayrollQuarterService Quarters
+
+<PageTitle>@L["Quarterly returns"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Quarterly returns"]</h1>
+        <ActionLink Class="button secondary" Href="/payroll/liabilities">@L["Pay liabilities"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/payroll">@L["Payroll"]</ActionLink>
+    </div>
+
+    @if (!_on)
+    {
+        <p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn it on"]</ActionLink></p>
+    }
+    else
+    {
+        <p class="muted">@L["Each quarter's Form 941, Georgia G-7 and DOL-4, worked out from its approved paychecks. OpenBook fills them; you check, sign and file them yourself, then mark them filed here."]</p>
+        @if (_quarters.Count == 0)
+        {
+            <p>@L["No paychecks yet."]</p>
+        }
+        else
+        {
+            <table class="data">
+                <thead>
+                    <tr>
+                        <th>@L["Quarter"]</th>
+                        <th class="num">@L["Paychecks"]</th>
+                        <th>@L["Form 941"]</th>
+                        <th>@L["Georgia G-7"]</th>
+                        <th>@L["Georgia DOL-4"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var q in _quarters)
+                    {
+                        <tr>
+                            <td><a href="@($"/payroll/quarters/{q.Year}/{q.Quarter}")">@L["Quarter {0} of {1}", q.Quarter, q.Year]</a></td>
+                            <td class="num">@q.Paychecks</td>
+                            <td>@Status(q, PayrollForm.Form941, q.Due941)</td>
+                            <td>@Status(q, PayrollForm.GeorgiaG7, q.DueGeorgia)</td>
+                            <td>@Status(q, PayrollForm.GeorgiaDol4, q.DueGeorgia)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
+</div>
+
+@code {
+    private bool _on;
+    private DateOnly _today;
+    private IReadOnlyList<QuarterStatus> _quarters = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _today = CompanyTime.Today;
+        _on = await Payroll.IsOnAsync();
+        if (_on)
+            _quarters = await Quarters.QuartersAsync(_today);
+    }
+
+    private string Status(QuarterStatus q, PayrollForm form, DateOnly due) =>
+        q.Filed(form) is { } filed ? (filed.Outside ? L["Filed by a previous service"].Value : L["Filed {0}", filed.FiledOn.ToString("d")].Value)
+        : q.Paychecks == 0 ? ""
+        : !q.Ended ? L["Due {0}, once the quarter ends", due.ToString("d")].Value
+        : due < _today ? L["Not marked filed: was due {0}", due.ToString("d")].Value
+        : L["Ready to file by {0}", due.ToString("d")].Value;
+}

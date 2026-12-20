@@ -60,6 +60,45 @@
             </PostForm>
         </section>
 
+        <section id="filing" aria-labelledby="filing-title">
+            <h2 id="filing-title">@L["Deposits and returns"]</h2>
+            <p class="muted">@L["These decide when payroll taxes are due on Pay liabilities and the home page, and fill the quarterly returns. The IRS sets your deposit schedule each year from the 941 taxes of July to June before; a new employer is monthly. The Department of Revenue tells you how often to pay Georgia withholding."]</p>
+            <PostForm Action="/payroll/settings/filing">
+                <AntiforgeryToken />
+                <div class="row">
+                    <div class="field">
+                        <label for="federal-schedule">@L["Federal deposit schedule"]</label>
+                        <select id="federal-schedule" name="federalSchedule">
+                            <option value="Monthly" selected="@(_settings.FederalSchedule == DepositSchedule.Monthly)">@L["Monthly (by the 15th of the next month)"]</option>
+                            <option value="Semiweekly" selected="@(_settings.FederalSchedule == DepositSchedule.Semiweekly)">@L["Semiweekly (Wednesday or Friday after payday)"]</option>
+                            <option value="WithReturn" selected="@(_settings.FederalSchedule == DepositSchedule.WithReturn)">@L["With the 941 (under $2,500 a quarter)"]</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="georgia-payer">@L["Georgia withholding paid"]</label>
+                        <select id="georgia-payer" name="georgiaPayer">
+                            <option value="Monthly" selected="@(_settings.GeorgiaPayer == GeorgiaPayer.Monthly)">@L["Monthly (by the 15th of the next month)"]</option>
+                            <option value="Semiweekly" selected="@(_settings.GeorgiaPayer == GeorgiaPayer.Semiweekly)">@L["Semiweekly (Wednesday or Friday after payday)"]</option>
+                            <option value="Quarterly" selected="@(_settings.GeorgiaPayer == GeorgiaPayer.Quarterly)">@L["Quarterly (with the G-7)"]</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="georgia-id">@L["Georgia withholding number"]</label>
+                        <input id="georgia-id" name="georgiaWithholdingId" maxlength="20" value="@_settings.GeorgiaWithholdingId" />
+                        <span class="hint">@L["From the Department of Revenue, for the G-7."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="georgia-dol">@L["Georgia DOL account number"]</label>
+                        <input id="georgia-dol" name="georgiaDolAccount" maxlength="20" value="@_settings.GeorgiaDolAccount" />
+                        <span class="hint">@L["From the Department of Labor, for the DOL-4."]</span>
+                    </div>
+                </div>
+                <div class="actions"><button type="submit">@L["Save"]</button></div>
+            </PostForm>
+        </section>
+
         <section aria-labelledby="accounts-title">
             <h2 id="accounts-title">@L["Accounts"]</h2>
             @if (!_settings.HasAccounts)

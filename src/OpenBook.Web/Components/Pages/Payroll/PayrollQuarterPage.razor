@@ -1,0 +1,244 @@
+@page "/payroll/quarters/{Year:int}/{Quarter:int}"
+@inject PayrollService Payroll
+@inject PayrollQuarterService Quarters
+
+<PageTitle>@L["Quarter {0} of {1}", Quarter, Year] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Quarter {0} of {1}", Quarter, Year]</h1>
+        <ActionLink Class="button secondary" Href="/payroll/quarters">@L["Quarterly returns"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/payroll/liabilities">@L["Pay liabilities"]</ActionLink>
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (Filed is not null)
+    {
+        <div class="alert success" role="status">@L["Marked as filed."]</div>
+    }
+
+    @if (!_on)
+    {
+        <p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn it on"]</ActionLink></p>
+    }
+    else if (_report is null)
+    {
+        <p>@L["There's no such quarter."]</p>
+    }
+    else
+    {
+        var r = _report;
+        var f = r.Federal;
+        <p class="muted">@L["Worked out from {0} approved paychecks paid from {1} to {2}. OpenBook fills these returns; you check, sign and file them, and pay what's left by the due date.", r.Paychecks, PayrollCalendar.QuarterStart(Year, Quarter).ToString("d"), PayrollCalendar.QuarterEnd(Year, Quarter).ToString("d")]</p>
+        @foreach (var warning in r.Warnings)
+        {
+            <div class="alert notice" role="note">@warning</div>
+        }
+
+        <section class="card" id="941" aria-labelledby="f941-title">
+            <h2 id="f941-title">@L["Form 941"] <span class="muted">@L["due {0}", r.Due941.ToString("d")]</span></h2>
+            <table class="data">
+                <thead><tr><th>@L["Line"]</th><th>@L["What it is"]</th><th class="num">@L["Wages"]</th><th class="num">@L["Amount"]</th></tr></thead>
+                <tbody>
+                    <tr><td>1</td><td>@L["Employees paid for the pay period that includes {0}", PayrollCalendar.Line1Date(Year, Quarter).ToString("MMMM d")]</td><td></td><td class="num">@f.Employees</td></tr>
+                    <tr><td>2</td><td>@L["Wages, tips, and other compensation"]</td><td></td><td class="num">@f.Wages.ToString("N2")</td></tr>
+                    <tr><td>3</td><td>@L["Federal income tax withheld"]</td><td></td><td class="num">@f.FederalIncomeTax.ToString("N2")</td></tr>
+                    @if (f.NoSocialSecurityOrMedicare)
+                    {
+                        <tr><td>4</td><td colspan="3">@L["No wages were subject to Social Security or Medicare: box ticked"]</td></tr>
+                    }
+                    <tr><td>5a</td><td>@L["Taxable Social Security wages × 0.124"]</td><td class="num">@f.SocialSecurityWages.ToString("N2")</td><td class="num">@f.SocialSecurityTax.ToString("N2")</td></tr>
+                    <tr><td>5c</td><td>@L["Taxable Medicare wages × 0.029"]</td><td class="num">@f.MedicareWages.ToString("N2")</td><td class="num">@f.MedicareTax.ToString("N2")</td></tr>
+                    <tr><td>5d</td><td>@L["Wages subject to Additional Medicare withholding × 0.009"]</td><td class="num">@f.AdditionalMedicareWages.ToString("N2")</td><td class="num">@f.AdditionalMedicareTax.ToString("N2")</td></tr>
+                    <tr><td>5e</td><td>@L["Total Social Security and Medicare taxes"]</td><td></td><td class="num">@f.SocialSecurityAndMedicare.ToString("N2")</td></tr>
+                    <tr><td>6</td><td>@L["Total taxes before adjustments"]</td><td></td><td class="num">@f.TaxesBeforeAdjustments.ToString("N2")</td></tr>
+                    <tr><td>7</td><td>@L["Adjustment for fractions of cents"]</td><td></td><td class="num">@f.FractionsOfCents.ToString("N2")</td></tr>
+                    <tr><td>10</td><td>@L["Total taxes after adjustments"]</td><td></td><td class="num">@f.TotalTaxes.ToString("N2")</td></tr>
+                    <tr><td>12</td><td>@L["Total taxes after adjustments and credits"]</td><td></td><td class="num"><strong>@f.TotalTaxes.ToString("N2")</strong></td></tr>
+                    <tr><td>13</td><td>@L["Total deposits for this quarter"]</td><td></td><td class="num">@f.Deposits.ToString("N2")</td></tr>
+                    @if (f.BalanceDue > 0m)
+                    {
+                        <tr><td>14</td><td>@L["Balance due"]</td><td></td><td class="num">@f.BalanceDue.ToString("N2")</td></tr>
+                    }
+                    @if (f.Overpayment > 0m)
+                    {
+                        <tr><td>15</td><td>@L["Overpayment: on the form, choose to apply it to the next return or have it refunded"]</td><td></td><td class="num">@f.Overpayment.ToString("N2")</td></tr>
+                    }
+                </tbody>
+            </table>
+            <p class="hint">@L["Lines 5b and 5f (tips), 8 (third-party sick pay), 9 (tips and group-term life insurance) and 11 (the research credit) are left blank: OpenBook doesn't keep those yet."]</p>
+
+            <h3>@L["Line 16: tax liability"]</h3>
+            @switch (f.Schedule)
+            {
+                case Form941Schedule.UnderLimit:
+                    <p>@L["Line 12 is under $2,500 this quarter or was last quarter, with no $100,000 day: the first box, and no record of the liability."]</p>
+                    break;
+                case Form941Schedule.Monthly:
+                    <table class="data">
+                        <thead><tr><th>@L["Month"]</th><th class="num">@L["Liability"]</th></tr></thead>
+                        <tbody>
+                            @for (var m = 0; m < 3; m++)
+                            {
+                                <tr><td>@PayrollCalendar.QuarterStart(Year, Quarter).AddMonths(m).ToString("MMMM")</td><td class="num">@f.MonthLiability[m].ToString("N2")</td></tr>
+                            }
+                            <tr><td><strong>@L["Total (equals line 12)"]</strong></td><td class="num"><strong>@f.MonthLiability.Sum().ToString("N2")</strong></td></tr>
+                        </tbody>
+                    </table>
+                    break;
+                default:
+                    <p>@L["A semiweekly depositor: Schedule B shows the liability on each payday, and comes with the 941 PDF."]</p>
+                    <table class="data">
+                        <thead><tr><th>@L["Payday"]</th><th class="num">@L["Liability"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var (day, amount) in f.DayLiability)
+                            {
+                                <tr><td>@day.ToString("d")</td><td class="num">@amount.ToString("N2")</td></tr>
+                            }
+                            <tr><td><strong>@L["Total (equals line 12)"]</strong></td><td class="num"><strong>@f.DayLiability.Sum(d => d.Amount).ToString("N2")</strong></td></tr>
+                        </tbody>
+                    </table>
+                    break;
+            }
+            @if (f.RoundingOnLastDay != 0m && f.Schedule != Form941Schedule.UnderLimit)
+            {
+                <p class="hint">@L["{0} of rounding is on the last payday so the liability adds up to line 12 (the employer's share on the return is worked out on the quarter's wages, the paychecks' check by check).", f.RoundingOnLastDay.ToString("N2")]</p>
+            }
+
+            <div class="actions">
+                @if (r.CanFillPdf && r.Paychecks > 0)
+                {
+                    <ActionLink Class="button" Href="@($"/payroll/quarters/{Year}/{Quarter}/941.pdf")" target="_blank">@L["Form 941 (PDF)"]</ActionLink>
+                }
+            </div>
+            @if (!r.CanFillPdf)
+            {
+                <p class="hint">@L["This version of OpenBook doesn't have the IRS's Form 941 for {0} yet. Update OpenBook, or copy these figures onto the form from irs.gov.", Year]</p>
+            }
+            else
+            {
+                <p class="hint">@L["The IRS's own fillable form, filled in. Check it, answer Parts 3 and 4, sign it and file it (by mail, or through a filing service). OpenBook doesn't file it."]</p>
+            }
+            <FilingBox Report="r" Form="PayrollForm.Form941" Today="_today" />
+        </section>
+
+        <section class="card" id="g7" aria-labelledby="g7-title">
+            <h2 id="g7-title">@L["Georgia G-7"] <span class="muted">@L["due {0}", r.DueGeorgia.ToString("d")]</span></h2>
+            <p class="muted">@L["Georgia withholding number: {0}. Paid {1}.", r.Settings.GeorgiaWithholdingId ?? L["not set"].Value, PayerLabel(r.Georgia.Payer)]</p>
+            <table class="data">
+                <thead><tr><th>@L["Month"]</th><th class="num">@L["Tax withheld"]</th><th class="num">@L["Tax paid"]</th></tr></thead>
+                <tbody>
+                    @for (var m = 0; m < 3; m++)
+                    {
+                        <tr><td>@PayrollCalendar.QuarterStart(Year, Quarter).AddMonths(m).ToString("MMMM")</td><td class="num">@r.Georgia.Withheld[m].ToString("N2")</td><td class="num">@r.Georgia.Paid[m].ToString("N2")</td></tr>
+                    }
+                    <tr><td><strong>@L["Quarter"]</strong></td><td class="num"><strong>@r.Georgia.TotalWithheld.ToString("N2")</strong></td><td class="num"><strong>@r.Georgia.TotalPaid.ToString("N2")</strong></td></tr>
+                </tbody>
+            </table>
+            @if (r.Georgia.BalanceDue > 0m)
+            {
+                <p>@L["Left to pay: {0}.", r.Georgia.BalanceDue.ToString("N2")]</p>
+            }
+            @if (r.Georgia.Payer == GeorgiaPayer.Semiweekly && r.Georgia.Paydays.Count > 0)
+            {
+                <h3>@L["Withholding by payday (the G-7's schedule for semiweekly payers)"]</h3>
+                <table class="data">
+                    <thead><tr><th>@L["Payday"]</th><th class="num">@L["Tax withheld"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var (day, amount) in r.Georgia.Paydays)
+                        {
+                            <tr><td>@day.ToString("d")</td><td class="num">@amount.ToString("N2")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            <p class="hint">@L["Type these into the G-7 in the Georgia Tax Center. A G-7 is filed every quarter, even when nothing was withheld."]</p>
+            <FilingBox Report="r" Form="PayrollForm.GeorgiaG7" Today="_today" />
+        </section>
+
+        <section class="card" id="dol4" aria-labelledby="dol4-title">
+            <h2 id="dol4-title">@L["Georgia DOL-4"] <span class="muted">@L["due {0}", r.DueGeorgia.ToString("d")]</span></h2>
+            <p class="muted">@L["Georgia DOL account number: {0}. Your rate: {1}%, plus the {2}% administrative assessment.", r.Settings.GeorgiaDolAccount ?? L["not set"].Value, r.Unemployment.RatePercent.ToString("0.####"), r.Unemployment.AssessmentPercent.ToString("0.####")]</p>
+            @if (r.Unemployment.Rows.Count == 0)
+            {
+                <p>@L["No Georgia wages were paid this quarter."]</p>
+            }
+            else
+            {
+                <table class="data">
+                    <thead><tr><th>@L["Employee"]</th><th>@L["Social Security number"]</th><th class="num">@L["Gross wages"]</th><th class="num">@L["Over the wage base"]</th><th class="num">@L["Taxable wages"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in r.Unemployment.Rows.OrderBy(x => r.Employees.GetValueOrDefault(x.EmployeeId)?.SortName, StringComparer.OrdinalIgnoreCase))
+                        {
+                            var e = r.Employees.GetValueOrDefault(row.EmployeeId);
+                            <tr>
+                                <td><a href="/payroll/employees/@row.EmployeeId">@(e?.Name ?? "?")</a></td>
+                                <td>@(e?.SsnLast4 is { } last ? $"XXX-XX-{last}" : L["none on file"].Value)</td>
+                                <td class="num">@row.Gross.ToString("N2")</td>
+                                <td class="num">@row.Excess.ToString("N2")</td>
+                                <td class="num">@row.Taxable.ToString("N2")</td>
+                            </tr>
+                        }
+                        <tr>
+                            <td colspan="2"><strong>@L["Total"]</strong></td>
+                            <td class="num"><strong>@r.Unemployment.Gross.ToString("N2")</strong></td>
+                            <td class="num"><strong>@r.Unemployment.Excess.ToString("N2")</strong></td>
+                            <td class="num"><strong>@r.Unemployment.Taxable.ToString("N2")</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <dl class="facts">
+                    <dt>@L["Covered workers in the pay period including the 12th"]</dt>
+                    <dd>@string.Join(" · ", Enumerable.Range(0, 3).Select(m => $"{PayrollCalendar.QuarterStart(Year, Quarter).AddMonths(m):MMMM} {r.Unemployment.Workers[m]}"))</dd>
+                    <dt>@L["Contributions due"]</dt>
+                    <dd>@r.Unemployment.Contributions.ToString("N2")</dd>
+                    <dt>@L["Administrative assessment"]</dt>
+                    <dd>@r.Unemployment.Assessment.ToString("N2")</dd>
+                    <dt>@L["Total due"]</dt>
+                    <dd><strong>@r.Unemployment.Total.ToString("N2")</strong></dd>
+                </dl>
+                <div class="actions">
+                    <ActionLink Class="button secondary" Href="@($"/payroll/quarters/{Year}/{Quarter}/dol4.csv")">@L["DOL-4 wage file (CSV)"]</ActionLink>
+                </div>
+                <p class="hint">@L["The wage file is in the layout the Department of Labor's Employer Portal takes for uploads: Social Security number, last name, first name, middle initial, wages and whether the employee was under 18. It holds full Social Security numbers, so keep it safe and delete it once it's uploaded. The DOL-4 itself is filed in the Employer Portal."]</p>
+            }
+            <FilingBox Report="r" Form="PayrollForm.GeorgiaDol4" Today="_today" />
+        </section>
+    }
+</div>
+
+@code {
+    private bool _on;
+    private DateOnly _today;
+    private QuarterReport? _report;
+
+    [Parameter]
+    public int Year { get; set; }
+
+    [Parameter]
+    public int Quarter { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Filed { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _today = CompanyTime.Today;
+        _on = await Payroll.IsOnAsync();
+        if (_on && Year is >= 2000 and <= 2100 && Quarter is >= 1 and <= 4)
+            _report = await Quarters.QuarterAsync(Year, Quarter);
+    }
+
+    private string PayerLabel(GeorgiaPayer payer) => payer switch
+    {
+        GeorgiaPayer.Monthly => L["monthly"].Value,
+        GeorgiaPayer.Semiweekly => L["semiweekly"].Value,
+        _ => L["quarterly"].Value,
+    };
+}

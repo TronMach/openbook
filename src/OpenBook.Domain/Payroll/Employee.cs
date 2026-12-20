@@ -95,6 +95,9 @@ public sealed class Employee
     public decimal GeorgiaExtraPerPeriod { get; private set; }
     public bool GeorgiaExempt { get; private set; }
 
+    /// <summary>When the hire was reported to Georgia's new hire registry (due within 10 days of the hire date); null until then.</summary>
+    public DateOnly? NewHireReportedOn { get; private set; }
+
     public string Name => $"{FirstName} {LastName}";
 
     /// <summary>"Last, First", for lists.</summary>
@@ -103,6 +106,19 @@ public sealed class Employee
     public bool IsActive => EndDate is null;
 
     public bool WorksInGeorgia => WorkState == "GA";
+
+    /// <summary>The last day to report this hire to Georgia's new hire registry: 10 days after the hire date.</summary>
+    public DateOnly NewHireDue => HireDate.AddDays(NewHireDays);
+
+    public const int NewHireDays = 10;
+
+    /// <summary>Notes the day the hire was reported to the new hire registry, or clears it.</summary>
+    public void SetNewHireReported(DateOnly? on)
+    {
+        if (on is { } day && day < HireDate.AddDays(-60))
+            throw new DomainException("employee.new_hire_date", "The day reported is long before the hire date.");
+        NewHireReportedOn = on;
+    }
 
     public static Employee Create(EmployeeDetails details)
     {

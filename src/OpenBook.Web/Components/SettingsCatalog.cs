@@ -220,7 +220,7 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
             new("people", L["People and security"], null,
             [
                 new("/payroll/settings", L["Payroll"],
-                    L["Turn payroll on or off, your Georgia unemployment rate, payroll's accounts and the tax tables in this version."],
+                    L["Turn payroll on or off, your Georgia unemployment rate, deposit schedules and Georgia account numbers, payroll's accounts and the tax tables in this version."],
                     Status("/payroll/settings", async () =>
                     {
                         var payroll = Get<OpenBook.Application.Payroll.PayrollService>();
@@ -228,7 +228,7 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
                             ? L["On · Georgia unemployment {0}%", (await payroll.GetSettingsAsync()).SutaPercent].Value
                             : L["Off"].Value;
                     }),
-                    Keywords: "payroll employees paychecks wages w-4 g-4 suta withholding tax tables"),
+                    Keywords: "payroll employees paychecks wages w-4 g-4 suta withholding tax tables deposit schedule 941 g-7 dol-4 semiweekly"),
                 new("/settings/users", L["Users and invitations"],
                     L["Who can sign in and what each person may do; invite someone by email."],
                     Status("/settings/users", async () =>

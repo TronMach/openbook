@@ -1,6 +1,7 @@
 @page "/payroll"
 @inject PayrollService Payroll
 @inject PayRunService Runs
+@inject PayrollQuarterService Quarters
 
 <PageTitle>@L["Payroll"] · OpenBook</PageTitle>
 
@@ -14,6 +15,8 @@
             <ActionLink Class="button secondary" Href="/payroll/runs">@L["Pay runs"]</ActionLink>
             <ActionLink Class="button secondary" Href="/payroll/employees">@L["Employees"]</ActionLink>
             <ActionLink Class="button secondary" Href="/payroll/paychecks">@L["Paychecks"]</ActionLink>
+            <ActionLink Class="button secondary" Href="/payroll/liabilities">@L["Pay liabilities"]</ActionLink>
+            <ActionLink Class="button secondary" Href="/payroll/quarters">@L["Quarterly returns"]</ActionLink>
             <ActionLink Class="button secondary" Href="/payroll/settings">@L["Payroll settings"]</ActionLink>
         }
     </div>
@@ -45,6 +48,27 @@
         @if (On is not null)
         {
             <div class="alert success" role="status">@L["Payroll is on. Add your employees, then make their first paychecks."]</div>
+        }
+
+        @if (_deposits.Count > 0 || _returns.Count > 0 || _newHires.Count > 0)
+        {
+            <section class="card" aria-labelledby="due-title">
+                <h2 id="due-title">@L["Coming due"]</h2>
+                <ul>
+                    @foreach (var d in _deposits)
+                    {
+                        <li class="@(d.IsLate(_today) ? "urgent" : null)"><a href="/payroll/liabilities">@L["Pay {0} to {1} by {2}", d.Owed.ToString("N2"), PayrollQuarterService.AgencyShort(d.Deposit.Agency), d.Deposit.Due.ToString("d")]</a></li>
+                    }
+                    @foreach (var r in _returns)
+                    {
+                        <li class="@(r.Due < _today ? "urgent" : null)"><a href="@($"/payroll/quarters/{r.Year}/{r.Quarter}")">@L["File {0} for quarter {1} of {2} by {3}", PayrollFiling.FormLabel(r.Form), r.Quarter, r.Year, r.Due.ToString("d")]</a></li>
+                    }
+                    @foreach (var e in _newHires)
+                    {
+                        <li class="@(e.NewHireDue < _today ? "urgent" : null)"><a href="@($"/payroll/employees/{e.Id}#new-hire")">@L["Report {0} to Georgia's new hire registry by {1}", e.Name, e.NewHireDue.ToString("d")]</a></li>
+                    }
+                </ul>
+            </section>
         }
 
         @if (_runs.Count > 0)
@@ -128,7 +152,7 @@
                     </tfoot>
                 </table>
             }
-            <p class="hint">@L["What you owe the IRS and Georgia builds up in the payable accounts payroll made on your chart of accounts (Federal Withholding Payable, FICA Payable and the others). When you deposit a tax, write a check or record an expense from the bank to that account."]</p>
+            <p class="hint">@L["What you owe the IRS and Georgia builds up in the payable accounts payroll made on your chart of accounts (Federal Withholding Payable, FICA Payable and the others). When you deposit a tax, record it on Pay liabilities, which shows what's due and when."]</p>
             <p class="hint">@L["Tax tables in this version: federal through {0}, from IRS Publication 15-T; Georgia {1}, from the Department of Revenue's Employer's Tax Guide.", PayrollTables.LastFederalYear, PayrollTables.Georgia.Max(t => t.Year)]</p>
         </section>
     }
@@ -140,6 +164,10 @@
     private IReadOnlyList<EmployeeYear> _people = [];
     private IReadOnlyList<PaycheckView> _drafts = [];
     private IReadOnlyList<PayRunView> _runs = [];
+    private IReadOnlyList<TaxDeposit> _deposits = [];
+    private IReadOnlyList<PayrollReturnDue> _returns = [];
+    private IReadOnlyList<Employee> _newHires = [];
+    private DateOnly _today;
 
     [SupplyParameterFromQuery]
     public string? On { get; set; }
@@ -154,5 +182,9 @@
         // A pay run's drafts are listed with their run.
         _drafts = [.. (await Payroll.ListPaychecksAsync()).Where(p => p.Paycheck.Status == PaycheckStatus.Draft && p.Paycheck.PayRunId is null)];
         _runs = [.. (await Runs.ListAsync()).Where(r => r.Run.Status == PayRunStatus.Draft)];
+        _today = CompanyTime.Today;
+        _deposits = await Quarters.DepositsDueAsync(_today);
+        _returns = await Quarters.ReturnsDueAsync(_today);
+        _newHires = await Quarters.NewHiresAsync(_today);
     }
 }
