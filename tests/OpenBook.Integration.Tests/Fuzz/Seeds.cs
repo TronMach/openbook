@@ -251,6 +251,13 @@ internal static class Seeds
         </BANKTRANLIST></CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>
         """;
 
+    /// <summary>A QuickBooks Desktop item list (Export all items): a blank first column, its own column names, a sales tax row.</summary>
+    public const string QuickBooksItems =
+        ",\"Active Status\",\"Type\",\"Item\",\"Description\",\"Sales Tax Code\",\"Account\",\"COGS Account\",\"Asset Account\",\"Quantity On Hand\",\"Cost\",\"Preferred Vendor\",\"Price\",\"Reorder Pt (Min)\",\"MPN\",\"Pack Size\"\n" +
+        ",\"Active\",\"Inventory Part\",\"Cup Paper 12oz\",\"Cup 12oz\",\"Tax\",\"Sales\",\"Cost of Goods Sold\",\"Inventory Asset\",-4,21.50,\"Acme Paper\",32.99,2,\"CP-12\",\"20/50CT\"\n" +
+        ",\"Not-active\",\"Other Charge\",\"Delivery\",\"Delivery\",\"Non\",\"Sales\",,,,0.00,,30.00,\"\",,\n" +
+        ",\"Active\",\"Sales Tax Item\",\"STATE TAX\",\"Sales Tax\",,\"Sales Tax Payable\",,,,0.00,,6%,\"\",,\n";
+
     public const string Statement =
         "My Bank\nAccount ending 6789\n\n" +
         "Date,Description,Money out,Money in,Balance\n" +
