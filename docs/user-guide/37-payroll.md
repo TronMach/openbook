@@ -2,7 +2,7 @@
 
 Payroll keeps your employees in OpenBook and works out each paycheck: federal income tax, Social Security, Medicare, federal unemployment (FUTA), and Georgia income tax and unemployment. Each paycheck you approve is posted to your books. OpenBook calculates and records; **you** pay your employees, deposit the taxes and file the returns.
 
-> **This is the first step of payroll, and it's a preview.** Check every calculated paycheck against your current payroll service, or against a pay register you trust, before you pay anyone from it. Pay runs for several employees at once, pay stubs, the quarterly and year-end forms (941, 940, G-7, DOL-4, W-2) and direct deposit come in later steps.
+> **Payroll is a preview.** Check every calculated paycheck against your current payroll service, or against a pay register you trust, before you pay anyone from it. The quarterly and year-end forms (941, 940, G-7, DOL-4, W-2) and direct deposit come in later steps.
 
 ## What it does and doesn't do
 
@@ -29,7 +29,9 @@ To turn it off again, use **Payroll → Payroll settings → Turn off payroll**.
 - **Last day**: set it when someone leaves. They're left off new paychecks but keep their history.
 - **Paid by**: the hour, or a salary. **Rate** is dollars an hour, or a salary's dollars a year. A salary is split evenly over the year's paychecks.
 - **Paid**: weekly, every two weeks, twice a month or monthly. Georgia generally expects employees to be paid at least twice a month.
-- **Usual hours a pay period** (hourly only) are filled in on each new paycheck.
+- **Usual hours a pay period** (hourly only) are filled in on each new paycheck, and on a pay run for someone not linked to Time.
+- **Hours from Time**: link the employee to their person in **Time**, and a pay run takes their hours from their approved time sheets (see **Pay runs**).
+- **Email**: where their pay stubs go when you email them.
 - **Works in (state)**: two letters. Georgia (GA) is calculated.
 - **Exempt from overtime**: most salaried managers and professionals are. Anyone who isn't gets half again their regular rate for hours over 40 in a workweek. For salaried staff who aren't exempt, OpenBook takes the salary to pay for 40 hours a week.
 
@@ -103,6 +105,45 @@ When you deposit a tax, record it from your bank to its payable account (**Banki
 
 Void a paycheck only if it wasn't cashed and its quarter hasn't been filed: its entry is reversed on the same date. If its taxes were already deposited, they count toward your next deposit. A cashed paycheck that was wrong is put right on the employee's next paycheck instead.
 
+## Pay runs
+
+A pay run pays everyone on one pay schedule for one pay period at once. **Payroll → Run payroll**:
+
+1. Choose the **pay schedule** (weekly, every two weeks, twice a month or monthly) if you have more than one. OpenBook fills in the next pay period after your last run of that schedule, paid on its last day; change the dates if you need to.
+2. **Work out the paychecks.** Everyone paid on that schedule who worked in the period gets a draft paycheck:
+   - **Salaried**: the period's share of the salary. Someone hired or leaving during the period gets the share for the weekdays (Monday to Friday) they were employed, out of the period's weekdays.
+   - **Hourly, linked to Time**: the hours on their **approved** time sheets in the period. A week that's waiting for approval, was returned or wasn't handed in isn't counted, and the run lists it so you can approve it and **Work it out again**.
+   - **Hourly, not linked to Time**: their usual hours.
+   - Someone with a paycheck for that period already (made on its own or on another run) isn't added, and the run says so.
+3. Check the review screen: each employee's hours, gross pay, taxes and net pay, and the run's totals. **Change** opens a paycheck to change its hours or add a bonus or commission; it comes back to the run when you **Work it out again**. **Take off** removes someone from this run.
+4. **Approve all** with the bank account the pay comes out of. Every paycheck on the run gets its number and posts its entry, in one go.
+
+**Discard run** throws the run away with its draft paychecks.
+
+### Overtime
+
+Overtime is the hours over 40 in each **workweek**, not in the pay period: 45 hours one week and 35 the next is 5 hours of overtime, even though the two weeks add up to 80. A workweek is seven days in a row starting on the same day each week. Choose the day in **Payroll settings → Workweek for overtime** (Monday until you change it; time sheets run Monday to Sunday).
+
+When a workweek starts in one pay period and ends in the next (twice-a-month and monthly pay), the days paid on the earlier period count first: if someone worked 40 hours Monday to Friday on the first half of the month and 5 more on Saturday the 16th, those 5 are overtime on the second half.
+
+Employees exempt from overtime get no overtime hours, whatever their time sheets say.
+
+### Time sheets a pay run paid
+
+Once a run is approved, the time sheets its hours came from are locked, like time that's been billed: they can't be returned, so their time can't change. To change them, void the paycheck first. If a time sheet is returned or approved after the run was worked out, **Approve all** stops and asks you to **Work it out again**, so nobody's paid for hours that changed.
+
+Hours you change by hand on a paycheck replace the time sheets' hours, and those time sheets aren't locked by it.
+
+## Checks and pay stubs
+
+An approved pay run has **Print paychecks**: one check a page on standard voucher check stock (check on top), with the pay stub on both stubs. Paychecks without a check number are numbered from the **First check number**, which starts after the highest check number on the bank account (paychecks' numbers count too). Printing again keeps the numbers. A single paycheck has **Print check** on its own page.
+
+A **pay stub** shows the paycheck's earnings (hours, rate and amount), each tax withheld, and the net pay, each beside the **year to date**: every approved paycheck of the employee paid that calendar year up to and including this one, those from before OpenBook too. Voided paychecks don't count.
+
+- **Print pay stubs** on an approved run gives every employee's stub, one a page. A paycheck's own page has **Pay stub (PDF)**.
+- **Email pay stubs** on an approved run emails each employee who has an email address their own stub, attached. Those without one are listed so you can print theirs. Nothing is emailed until you press it, and a stub emailed in the last hour isn't sent again. A paycheck's own page has **Email pay stub**, where you can change the message before it goes.
+- The message's wording is **Settings → Email messages → Pay stub**. Pay stubs are only ever attached: never a link.
+
 ## Starting partway through the year
 
 Most businesses start payroll in OpenBook partway through a year. The yearly limits (Social Security, FUTA, Georgia unemployment, the $200,000 Additional Medicare threshold) need what each employee was paid earlier in the year, so enter each paycheck from before OpenBook:
@@ -115,7 +156,7 @@ These paychecks count toward the year's totals and limits but post nothing, beca
 
 ## The year so far
 
-**Payroll** shows each employee's paychecks, gross pay, taxes withheld and net pay for the year, with totals, and any drafts waiting to be approved. **Paychecks** lists every paycheck.
+**Payroll** shows each employee's paychecks, gross pay, taxes withheld and net pay for the year, with totals, and any pay runs and drafts waiting to be approved. **Paychecks** lists every paycheck, and **Pay runs** every run.
 
 ## Tax tables
 

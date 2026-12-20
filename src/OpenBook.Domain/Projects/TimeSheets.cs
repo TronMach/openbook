@@ -45,6 +45,20 @@ public sealed class TimeSheet
     /// <summary>Whether the week's time is held as it is.</summary>
     public bool Locks => Status != TimeSheetStatus.Returned;
 
+    /// <summary>Its hours are on an approved paycheck (L10 P3), so it can't be returned until that paycheck is voided.</summary>
+    public bool Paid { get; private set; }
+
+    /// <summary>Payroll paid its hours: like billed time, it stays as it is.</summary>
+    public void MarkPaid()
+    {
+        if (Status != TimeSheetStatus.Approved)
+            throw new DomainException("timesheet.not_approved", "Only an approved week's time can be paid.");
+        Paid = true;
+    }
+
+    /// <summary>The paycheck that paid it was voided.</summary>
+    public void ClearPaid() => Paid = false;
+
     public static DateOnly MondayOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 
     public static TimeSheet Submit(Guid workerId, DateOnly weekStart, decimal hours, DateTimeOffset at, string by)
@@ -75,6 +89,8 @@ public sealed class TimeSheet
     {
         if (Status == TimeSheetStatus.Returned)
             throw new DomainException("timesheet.not_waiting", "This week has been returned already.");
+        if (Paid)
+            throw new DomainException("timesheet.paid", "This week's hours are on an approved paycheck, so it can't be returned. Void that paycheck first.");
         if (string.IsNullOrWhiteSpace(note))
             throw new DomainException("timesheet.note_required", "Say what needs fixing.");
         Review(TimeSheetStatus.Returned, at, by, note);

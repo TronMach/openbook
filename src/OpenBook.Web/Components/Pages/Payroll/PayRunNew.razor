@@ -1,0 +1,97 @@
+@page "/payroll/runs/new"
+@inject PayRunService Runs
+@inject PayrollService Payroll
+
+<PageTitle>@L["Run payroll"] · OpenBook</PageTitle>
+
+<div class="card">
+    <div class="toolbar">
+        <h1>@L["Run payroll"]</h1>
+        <ActionLink Class="button secondary" Href="/payroll/runs">@L["Pay runs"]</ActionLink>
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+
+    @if (_schedules.Count == 0)
+    {
+        <p>@L["No one is on a pay schedule yet: add your employees first."] <ActionLink Href="/payroll/employees/new">@L["Add an employee"]</ActionLink></p>
+    }
+    else
+    {
+        @if (_schedules.Count > 1)
+        {
+            <nav aria-label="@L["Pay schedules"]">
+                <p>
+                    @L["Pay schedule:"]
+                    @foreach (var (frequency, count) in _schedules)
+                    {
+                        @if (frequency == _frequency)
+                        {
+                            <strong>@PayrollLabels.Frequency(L, frequency) (@count)</strong>
+                        }
+                        else
+                        {
+                            <a href="/payroll/runs/new?schedule=@frequency">@PayrollLabels.Frequency(L, frequency) (@count)</a>
+                        }
+                        @(" ")
+                    }
+                </p>
+            </nav>
+        }
+
+        <p>@L["Everyone paid {0} who worked in the period gets a draft paycheck: a salary's share for the period, or the hours of their approved time sheets, with overtime over 40 hours in each workweek. You check them on the next screen before anything is posted.", PayrollLabels.Frequency(L, _frequency).ToLowerInvariant()]</p>
+
+        <PostForm Action="/payroll/runs">
+            <AntiforgeryToken />
+            <input type="hidden" name="frequency" value="@_frequency" />
+            <div class="row">
+                <div class="field">
+                    <label for="run-start">@L["Pay period from"]</label>
+                    <input id="run-start" name="periodStart" type="date" value="@_start.ToString("yyyy-MM-dd")" required />
+                </div>
+                <div class="field">
+                    <label for="run-end">@L["Pay period to"]</label>
+                    <input id="run-end" name="periodEnd" type="date" value="@_end.ToString("yyyy-MM-dd")" required />
+                </div>
+                <div class="field">
+                    <label for="run-pay-date">@L["Pay date"]</label>
+                    <input id="run-pay-date" name="payDate" type="date" value="@_payDate.ToString("yyyy-MM-dd")" required />
+                </div>
+            </div>
+            <div class="field">
+                <label for="run-memo">@L["Memo"]</label>
+                <input id="run-memo" name="memo" maxlength="200" />
+            </div>
+            <p class="hint">@L["The workweek for overtime starts on {0} (Payroll settings).", _workweek]</p>
+            <div class="actions"><button type="submit">@L["Work out the paychecks"]</button></div>
+        </PostForm>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<(PayFrequency Frequency, int Employees)> _schedules = [];
+    private PayFrequency _frequency;
+    private DateOnly _start;
+    private DateOnly _end;
+    private DateOnly _payDate;
+    private string _workweek = "";
+
+    [SupplyParameterFromQuery]
+    public string? Schedule { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _schedules = await Runs.SchedulesAsync();
+        if (_schedules.Count == 0)
+            return;
+        _frequency = Enum.TryParse<PayFrequency>(Schedule, out var chosen) && _schedules.Any(s => s.Frequency == chosen) ? chosen : _schedules[0].Frequency;
+        (_start, _end, _payDate) = await Runs.SuggestAsync(_frequency);
+        _workweek = System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.GetDayName((await Payroll.GetSettingsAsync()).WorkweekStart);
+    }
+}

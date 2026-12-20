@@ -116,6 +116,9 @@
   <data name="(optional; the customer may see it)" xml:space="preserve">
     <value>(optional; the customer may see it)</value>
   </data>
+  <data name="(printed {0})" xml:space="preserve">
+    <value>(printed {0})</value>
+  </data>
   <data name="(set at setup; can't be changed)" xml:space="preserve">
     <value>(set at setup; can't be changed)</value>
   </data>
@@ -764,6 +767,9 @@
   <data name="Amount, per mile or percent" xml:space="preserve">
     <value>Amount, per mile or percent</value>
   </data>
+  <data name="Amounts typed" xml:space="preserve">
+    <value>Amounts typed</value>
+  </data>
   <data name="an hour" xml:space="preserve">
     <value>an hour</value>
   </data>
@@ -824,11 +830,17 @@
   <data name="Approve" xml:space="preserve">
     <value>Approve</value>
   </data>
+  <data name="Approve all" xml:space="preserve">
+    <value>Approve all</value>
+  </data>
   <data name="Approve and enter the bill" xml:space="preserve">
     <value>Approve and enter the bill</value>
   </data>
   <data name="Approve and post" xml:space="preserve">
     <value>Approve and post</value>
+  </data>
+  <data name="Approve and post every paycheck on this run?" xml:space="preserve">
+    <value>Approve and post every paycheck on this run?</value>
   </data>
   <data name="Approve the prices" xml:space="preserve">
     <value>Approve the prices</value>
@@ -847,6 +859,12 @@
   </data>
   <data name="approved devices only, except on the trusted networks" xml:space="preserve">
     <value>approved devices only, except on the trusted networks</value>
+  </data>
+  <data name="Approved time sheets" xml:space="preserve">
+    <value>Approved time sheets</value>
+  </data>
+  <data name="Approving numbers and posts every paycheck on this run in one go, and locks the time sheets they were worked out from, like billed time. To change a paycheck afterwards, void it." xml:space="preserve">
+    <value>Approving numbers and posts every paycheck on this run in one go, and locks the time sheets they were worked out from, like billed time. To change a paycheck afterwards, void it.</value>
   </data>
   <data name="Archive" xml:space="preserve">
     <value>Archive</value>
@@ -1475,6 +1493,9 @@
   <data name="Check" xml:space="preserve">
     <value>Check</value>
   </data>
+  <data name="Check and pay stub" xml:space="preserve">
+    <value>Check and pay stub</value>
+  </data>
   <data name="Check dated {0}" xml:space="preserve">
     <value>Check dated {0}</value>
   </data>
@@ -1850,6 +1871,9 @@
   <data name="Costs" xml:space="preserve">
     <value>Costs</value>
   </data>
+  <data name="Couldn't send: {0}." xml:space="preserve">
+    <value>Couldn't send: {0}.</value>
+  </data>
   <data name="Count recorded. The box agrees with the books." xml:space="preserve">
     <value>Count recorded. The box agrees with the books.</value>
   </data>
@@ -2120,11 +2144,17 @@
   <data name="Discard draft" xml:space="preserve">
     <value>Discard draft</value>
   </data>
+  <data name="Discard run" xml:space="preserve">
+    <value>Discard run</value>
+  </data>
   <data name="Discard the {0} draft" xml:space="preserve">
     <value>Discard the {0} draft</value>
   </data>
   <data name="Discard this draft paycheck?" xml:space="preserve">
     <value>Discard this draft paycheck?</value>
+  </data>
+  <data name="Discard this pay run and its draft paychecks?" xml:space="preserve">
+    <value>Discard this pay run and its draft paychecks?</value>
   </data>
   <data name="Discard this {0} draft? You can bring it back within 7 days." xml:space="preserve">
     <value>Discard this {0} draft? You can bring it back within 7 days.</value>
@@ -2294,6 +2324,9 @@
   <data name="Each customer can be on one price list; it's also chosen on the customer's page." xml:space="preserve">
     <value>Each customer can be on one price list; it's also chosen on the customer's page.</value>
   </data>
+  <data name="Each employee's stub shows this paycheck and the year to date. Email sends each employee with an email address their own stub, attached; nothing goes until you press it." xml:space="preserve">
+    <value>Each employee's stub shows this paycheck and the year to date. Email sends each employee with an email address their own stub, attached; nothing goes until you press it.</value>
+  </data>
   <data name="Each invoice is taxed with the customer's tax code (and exemption) on its date; items use their own taxable setting." xml:space="preserve">
     <value>Each invoice is taxed with the customer's tax code (and exemption) on its date; items use their own taxable setting.</value>
   </data>
@@ -2339,11 +2372,20 @@
   <data name="Email a reminder" xml:space="preserve">
     <value>Email a reminder</value>
   </data>
+  <data name="Email each employee their pay stub?" xml:space="preserve">
+    <value>Email each employee their pay stub?</value>
+  </data>
   <data name="Email each invoice to the customer when it's created" xml:space="preserve">
     <value>Email each invoice to the customer when it's created</value>
   </data>
   <data name="Email messages" xml:space="preserve">
     <value>Email messages</value>
+  </data>
+  <data name="Email pay stub" xml:space="preserve">
+    <value>Email pay stub</value>
+  </data>
+  <data name="Email pay stubs" xml:space="preserve">
+    <value>Email pay stubs</value>
   </data>
   <data name="Email the link to {0}" xml:space="preserve">
     <value>Email the link to {0}</value>
@@ -2486,6 +2528,9 @@
   <data name="Every other session is signed out. This browser stays signed in." xml:space="preserve">
     <value>Every other session is signed out. This browser stays signed in.</value>
   </data>
+  <data name="Every paycheck is approved and posted, and the time sheets they paid are locked. Print the checks or pay your employees, then deposit the taxes when they're due." xml:space="preserve">
+    <value>Every paycheck is approved and posted, and the time sheets they paid are locked. Print the checks or pay your employees, then deposit the taxes when they're due.</value>
+  </data>
   <data name="Every product and service as a spreadsheet (CSV), which Inventory → Items spreadsheet takes back" xml:space="preserve">
     <value>Every product and service as a spreadsheet (CSV), which Inventory → Items spreadsheet takes back</value>
   </data>
@@ -2512,6 +2557,9 @@
   </data>
   <data name="Everyone can turn on two-factor sign-in for themselves under their account. Require it here for some roles: people in them who haven't set it up are asked to at their next sign-in and can't do anything else until they have. API keys aren't affected." xml:space="preserve">
     <value>Everyone can turn on two-factor sign-in for themselves under their account. Require it here for some roles: people in them who haven't set it up are asked to at their next sign-in and can't do anything else until they have. API keys aren't affected.</value>
+  </data>
+  <data name="Everyone paid {0} who worked in the period gets a draft paycheck: a salary's share for the period, or the hours of their approved time sheets, with overtime over 40 hours in each workweek. You check them on the next screen before anything is posted." xml:space="preserve">
+    <value>Everyone paid {0} who worked in the period gets a draft paycheck: a salary's share for the period, or the hours of their approved time sheets, with overtime over 40 hours in each workweek. You check them on the next screen before anything is posted.</value>
   </data>
   <data name="Everyone pays the item's price" xml:space="preserve">
     <value>Everyone pays the item's price</value>
@@ -2728,6 +2776,9 @@
   </data>
   <data name="First bill date" xml:space="preserve">
     <value>First bill date</value>
+  </data>
+  <data name="First check number" xml:space="preserve">
+    <value>First check number</value>
   </data>
   <data name="First date" xml:space="preserve">
     <value>First date</value>
@@ -3044,6 +3095,9 @@
   <data name="Go to the home page" xml:space="preserve">
     <value>Go to the home page</value>
   </data>
+  <data name="Go to the pay run" xml:space="preserve">
+    <value>Go to the pay run</value>
+  </data>
   <data name="Go to…" xml:space="preserve">
     <value>Go to…</value>
   </data>
@@ -3176,8 +3230,17 @@
   <data name="Hours and cost for each role (as on People and rates) or each service, the project's phases as time is entered. Time counts by the person's role or the entry's service, at each entry's cost rate." xml:space="preserve">
     <value>Hours and cost for each role (as on People and rates) or each service, the project's phases as time is entered. Time counts by the person's role or the entry's service, at each entry's cost rate.</value>
   </data>
+  <data name="Hours from" xml:space="preserve">
+    <value>Hours from</value>
+  </data>
+  <data name="Hours from Time" xml:space="preserve">
+    <value>Hours from Time</value>
+  </data>
   <data name="Hours of budget line {0}" xml:space="preserve">
     <value>Hours of budget line {0}</value>
+  </data>
+  <data name="Hours over 40 in a workweek are overtime, whatever the pay period. A workweek is seven days in a row starting on the same day each week; choose yours. Time sheets run Monday to Sunday." xml:space="preserve">
+    <value>Hours over 40 in a workweek are overtime, whatever the pay period. A workweek is seven days in a row starting on the same day each week; choose yours. Time sheets run Monday to Sunday.</value>
   </data>
   <data name="Hours over 40 in a workweek, at half again the regular rate." xml:space="preserve">
     <value>Hours over 40 in a workweek, at half again the regular rate.</value>
@@ -3734,6 +3797,9 @@
   <data name="Link {0} to a vendor record on People and rates first: the bill paying them back goes to it." xml:space="preserve">
     <value>Link {0} to a vendor record on People and rates first: the bill paying them back goes to it.</value>
   </data>
+  <data name="Linked to a person in Time, a pay run takes their hours from approved time sheets, with overtime over 40 in each workweek." xml:space="preserve">
+    <value>Linked to a person in Time, a pay run takes their hours from approved time sheets, with overtime over 40 in each workweek.</value>
+  </data>
   <data name="Linked to a single sign-on account." xml:space="preserve">
     <value>Linked to a single sign-on account.</value>
   </data>
@@ -4235,6 +4301,9 @@
   <data name="No device has used the capture page yet." xml:space="preserve">
     <value>No device has used the capture page yet.</value>
   </data>
+  <data name="No email address for: {0}. Print theirs instead." xml:space="preserve">
+    <value>No email address for: {0}. Print theirs instead.</value>
+  </data>
   <data name="No employees yet." xml:space="preserve">
     <value>No employees yet.</value>
   </data>
@@ -4258,6 +4327,12 @@
   </data>
   <data name="No names match." xml:space="preserve">
     <value>No names match.</value>
+  </data>
+  <data name="No one is on a pay schedule yet: add your employees first." xml:space="preserve">
+    <value>No one is on a pay schedule yet: add your employees first.</value>
+  </data>
+  <data name="No one is on this run." xml:space="preserve">
+    <value>No one is on this run.</value>
   </data>
   <data name="No open pledge of theirs fits it." xml:space="preserve">
     <value>No open pledge of theirs fits it.</value>
@@ -4285,6 +4360,9 @@
   </data>
   <data name="No passkey was used. Try again, or sign in with your password." xml:space="preserve">
     <value>No passkey was used. Try again, or sign in with your password.</value>
+  </data>
+  <data name="No pay runs yet. A pay run works out everyone's paycheck for one pay period at once, from their salaries and approved time sheets." xml:space="preserve">
+    <value>No pay runs yet. A pay run works out everyone's paycheck for one pay period at once, from their salaries and approved time sheets.</value>
   </data>
   <data name="No paychecks yet." xml:space="preserve">
     <value>No paychecks yet.</value>
@@ -4366,6 +4444,9 @@
   </data>
   <data name="No." xml:space="preserve">
     <value>No.</value>
+  </data>
+  <data name="No. {0}" xml:space="preserve">
+    <value>No. {0}</value>
   </data>
   <data name="Nobody" xml:space="preserve">
     <value>Nobody</value>
@@ -4462,6 +4543,9 @@
   </data>
   <data name="Not linked. They're linked at their first single sign-on with this email, or from their own account page." xml:space="preserve">
     <value>Not linked. They're linked at their first single sign-on with this email, or from their own account page.</value>
+  </data>
+  <data name="Not linked: hours typed" xml:space="preserve">
+    <value>Not linked: hours typed</value>
   </data>
   <data name="Not needed" xml:space="preserve">
     <value>Not needed</value>
@@ -4678,6 +4762,9 @@
   </data>
   <data name="On this list" xml:space="preserve">
     <value>On this list</value>
+  </data>
+  <data name="On voucher check stock, one a page, the pay stub on both stubs. Paychecks that have a check number keep it; the rest are numbered from the first number." xml:space="preserve">
+    <value>On voucher check stock, one a page, the pay stub on both stubs. Paychecks that have a check number keep it; the rest are numbered from the first number.</value>
   </data>
   <data name="On your bar" xml:space="preserve">
     <value>On your bar</value>
@@ -5198,8 +5285,38 @@
   <data name="Pay period to" xml:space="preserve">
     <value>Pay period to</value>
   </data>
+  <data name="Pay run" xml:space="preserve">
+    <value>Pay run</value>
+  </data>
+  <data name="Pay run for {0}" xml:space="preserve">
+    <value>Pay run for {0}</value>
+  </data>
+  <data name="Pay runs" xml:space="preserve">
+    <value>Pay runs</value>
+  </data>
+  <data name="Pay runs waiting to be approved" xml:space="preserve">
+    <value>Pay runs waiting to be approved</value>
+  </data>
   <data name="Pay sales tax" xml:space="preserve">
     <value>Pay sales tax</value>
+  </data>
+  <data name="Pay schedule:" xml:space="preserve">
+    <value>Pay schedule:</value>
+  </data>
+  <data name="Pay schedules" xml:space="preserve">
+    <value>Pay schedules</value>
+  </data>
+  <data name="Pay stub" xml:space="preserve">
+    <value>Pay stub</value>
+  </data>
+  <data name="Pay stub (PDF)" xml:space="preserve">
+    <value>Pay stub (PDF)</value>
+  </data>
+  <data name="Pay stubs" xml:space="preserve">
+    <value>Pay stubs</value>
+  </data>
+  <data name="Pay stubs emailed: {0}." xml:space="preserve">
+    <value>Pay stubs emailed: {0}.</value>
   </data>
   <data name="Pay their bills" xml:space="preserve">
     <value>Pay their bills</value>
@@ -5510,6 +5627,12 @@
   <data name="Print" xml:space="preserve">
     <value>Print</value>
   </data>
+  <data name="Print check" xml:space="preserve">
+    <value>Print check</value>
+  </data>
+  <data name="Print check again" xml:space="preserve">
+    <value>Print check again</value>
+  </data>
   <data name="Print Checks" xml:space="preserve">
     <value>Print Checks</value>
   </data>
@@ -5518,6 +5641,12 @@
   </data>
   <data name="Print labels" xml:space="preserve">
     <value>Print labels</value>
+  </data>
+  <data name="Print pay stubs" xml:space="preserve">
+    <value>Print pay stubs</value>
+  </data>
+  <data name="Print paychecks" xml:space="preserve">
+    <value>Print paychecks</value>
   </data>
   <data name="Print your checks" xml:space="preserve">
     <value>Print your checks</value>
@@ -5737,6 +5866,9 @@
   </data>
   <data name="Reading {0}" xml:space="preserve">
     <value>Reading {0}</value>
+  </data>
+  <data name="Reads the time sheets as they are now (a week approved since, or returned) and adds anyone on the schedule who wasn't on it. Hours and amounts you typed stay." xml:space="preserve">
+    <value>Reads the time sheets as they are now (a week approved since, or returned) and adds anyone on the schedule who wasn't on it. Hours and amounts you typed stay.</value>
   </data>
   <data name="Ready" xml:space="preserve">
     <value>Ready</value>
@@ -6200,6 +6332,9 @@
   <data name="Run" xml:space="preserve">
     <value>Run</value>
   </data>
+  <data name="Run payroll" xml:space="preserve">
+    <value>Run payroll</value>
+  </data>
   <data name="Run {0}" xml:space="preserve">
     <value>Run {0}</value>
   </data>
@@ -6497,6 +6632,9 @@
   <data name="See every record that matches &quot;{0}&quot; in Search" xml:space="preserve">
     <value>See every record that matches "{0}" in Search</value>
   </data>
+  <data name="See notes" xml:space="preserve">
+    <value>See notes</value>
+  </data>
   <data name="See the contents" xml:space="preserve">
     <value>See the contents</value>
   </data>
@@ -6568,6 +6706,9 @@
   </data>
   <data name="Sent back with your note." xml:space="preserve">
     <value>Sent back with your note.</value>
+  </data>
+  <data name="Sent in the last hour already, so left out: {0}." xml:space="preserve">
+    <value>Sent in the last hour already, so left out: {0}.</value>
   </data>
   <data name="Sent to" xml:space="preserve">
     <value>Sent to</value>
@@ -6926,6 +7067,9 @@
   <data name="Starts in {0}; current year began {1}" xml:space="preserve">
     <value>Starts in {0}; current year began {1}</value>
   </data>
+  <data name="Starts on" xml:space="preserve">
+    <value>Starts on</value>
+  </data>
   <data name="State" xml:space="preserve">
     <value>State</value>
   </data>
@@ -7055,11 +7199,17 @@
   <data name="Tailscale's Users page" xml:space="preserve">
     <value>Tailscale's Users page</value>
   </data>
+  <data name="Take off" xml:space="preserve">
+    <value>Take off</value>
+  </data>
   <data name="Take payments to the bank together" xml:space="preserve">
     <value>Take payments to the bank together</value>
   </data>
   <data name="Take them out of their category" xml:space="preserve">
     <value>Take them out of their category</value>
+  </data>
+  <data name="Take {0} off this pay run?" xml:space="preserve">
+    <value>Take {0} off this pay run?</value>
   </data>
   <data name="Taken back" xml:space="preserve">
     <value>Taken back</value>
@@ -7069,6 +7219,9 @@
   </data>
   <data name="Taken from each settlement by agreement, after backup withholding and before open charges: insurance, a truck payment, a fee. One with a total stops once it has taken it all." xml:space="preserve">
     <value>Taken from each settlement by agreement, after backup withholding and before open charges: insurance, a truck payment, a fee. One with a total stops once it has taken it all.</value>
+  </data>
+  <data name="Taken off this run. Working the run out again puts them back." xml:space="preserve">
+    <value>Taken off this run. Working the run out again puts them back.</value>
   </data>
   <data name="Taken so far" xml:space="preserve">
     <value>Taken so far</value>
@@ -7204,6 +7357,9 @@
   </data>
   <data name="That password or code isn't right." xml:space="preserve">
     <value>That password or code isn't right.</value>
+  </data>
+  <data name="That pay run doesn't exist." xml:space="preserve">
+    <value>That pay run doesn't exist.</value>
   </data>
   <data name="That paycheck doesn't exist." xml:space="preserve">
     <value>That paycheck doesn't exist.</value>
@@ -7481,6 +7637,9 @@
   <data name="The pages on your top bar that don't fit on the screen" xml:space="preserve">
     <value>The pages on your top bar that don't fit on the screen</value>
   </data>
+  <data name="The pay run and its draft paychecks were discarded." xml:space="preserve">
+    <value>The pay run and its draft paychecks were discarded.</value>
+  </data>
   <data name="The payment is recorded." xml:space="preserve">
     <value>The payment is recorded.</value>
   </data>
@@ -7510,6 +7669,9 @@
   </data>
   <data name="The routing number {0} fails its check digit, so it was probably misread. Check it against the numbers along the bottom of the check." xml:space="preserve">
     <value>The routing number {0} fails its check digit, so it was probably misread. Check it against the numbers along the bottom of the check.</value>
+  </data>
+  <data name="The run costs {0}: gross pay and your payroll taxes. {1} comes out of the bank as net pay; the taxes withheld and your own wait in the payable accounts until you deposit them." xml:space="preserve">
+    <value>The run costs {0}: gross pay and your payroll taxes. {1} comes out of the bank as net pay; the taxes withheld and your own wait in the payable accounts until you deposit them.</value>
   </data>
   <data name="The sales tax exemption certificate's number, reason and dates, which show why sales weren't taxed. A copy of the certificate attached to the record is erased with its files: save it first." xml:space="preserve">
     <value>The sales tax exemption certificate's number, reason and dates, which show why sales weren't taxed. A copy of the certificate attached to the record is erased with its files: save it first.</value>
@@ -7594,6 +7756,9 @@
   </data>
   <data name="The wording of each email (invoices, statements, reminders and more), with a live preview in your design's look." xml:space="preserve">
     <value>The wording of each email (invoices, statements, reminders and more), with a live preview in your design's look.</value>
+  </data>
+  <data name="The workweek for overtime starts on {0} (Payroll settings)." xml:space="preserve">
+    <value>The workweek for overtime starts on {0} (Payroll settings).</value>
   </data>
   <data name="Their code" xml:space="preserve">
     <value>Their code</value>
@@ -7807,6 +7972,9 @@
   </data>
   <data name="This page is out of date" xml:space="preserve">
     <value>This page is out of date</value>
+  </data>
+  <data name="This paycheck is on a pay run: change it here, then approve it with the others on the run." xml:space="preserve">
+    <value>This paycheck is on a pay run: change it here, then approve it with the others on the run.</value>
   </data>
   <data name="This paycheck was already paid before you started payroll in OpenBook" xml:space="preserve">
     <value>This paycheck was already paid before you started payroll in OpenBook</value>
@@ -8125,6 +8293,9 @@
   </data>
   <data name="Type the check's amount above to see what it pays." xml:space="preserve">
     <value>Type the check's amount above to see what it pays.</value>
+  </data>
+  <data name="Typed" xml:space="preserve">
+    <value>Typed</value>
   </data>
   <data name="Typed in" xml:space="preserve">
     <value>Typed in</value>
@@ -8528,6 +8699,9 @@
   <data name="Where it is" xml:space="preserve">
     <value>Where it is</value>
   </data>
+  <data name="Where pay stubs are emailed, when you choose to email them." xml:space="preserve">
+    <value>Where pay stubs are emailed, when you choose to email them.</value>
+  </data>
   <data name="Where the money came from: the bank for an advance, a fuel card's account for fuel." xml:space="preserve">
     <value>Where the money came from: the bank for an advance, a fuel card's account for fuel.</value>
   </data>
@@ -8648,6 +8822,9 @@
   <data name="Work laptop" xml:space="preserve">
     <value>Work laptop</value>
   </data>
+  <data name="Work out the paychecks" xml:space="preserve">
+    <value>Work out the paychecks</value>
+  </data>
   <data name="Worked out" xml:space="preserve">
     <value>Worked out</value>
   </data>
@@ -8659,6 +8836,9 @@
   </data>
   <data name="Works in (state)" xml:space="preserve">
     <value>Works in (state)</value>
+  </data>
+  <data name="Workweek for overtime" xml:space="preserve">
+    <value>Workweek for overtime</value>
   </data>
   <data name="Write a check or expense" xml:space="preserve">
     <value>Write a check or expense</value>
@@ -9064,6 +9244,12 @@
   </data>
   <data name="{0} pages in the file were left off: you can't open them here, this OpenBook doesn't have them, or the bar was full." xml:space="preserve">
     <value>{0} pages in the file were left off: you can't open them here, this OpenBook doesn't have them, or the bar was full.</value>
+  </data>
+  <data name="{0} pay run for {1}" xml:space="preserve">
+    <value>{0} pay run for {1}</value>
+  </data>
+  <data name="{0} paychecks, net {1}" xml:space="preserve">
+    <value>{0} paychecks, net {1}</value>
   </data>
   <data name="{0} people can sign in" xml:space="preserve">
     <value>{0} people can sign in</value>

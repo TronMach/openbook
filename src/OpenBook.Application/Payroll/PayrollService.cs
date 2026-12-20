@@ -28,7 +28,17 @@ public interface IPayrollStore
 
     Task<PayrollSettings?> GetSettingsAsync(CancellationToken ct);
 
+    /// <summary>Tracked, newest period first.</summary>
+    Task<IReadOnlyList<PayRun>> ListRunsAsync(CancellationToken ct);
+
+    Task<PayRun?> GetRunAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Tracked, with their lines.</summary>
+    Task<IReadOnlyList<Paycheck>> ListRunPaychecksAsync(Guid runId, CancellationToken ct);
+
     void Add(Employee employee);
+
+    void Add(PayRun run);
 
     void Add(Paycheck paycheck);
 
@@ -63,7 +73,7 @@ public sealed record EmployeeYear(Employee Employee, int Year, int Paychecks, de
 /// </summary>
 public sealed class PayrollService(
     IPayrollStore store, ICompanyStore companies, AccountService accounts, PostingEngine engine, ISecretProtector protector,
-    IUnitOfWork unitOfWork, IClock clock, ICurrentUser user)
+    IUnitOfWork unitOfWork, IClock clock, ICurrentUser user, Projects.IProjectStore projects)
 {
     public const string EmployeeEntity = "employee";
     public const string PaycheckEntity = "paycheck";
@@ -112,6 +122,29 @@ public sealed class PayrollService(
         settings.SetSuta(percent, year);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, SettingsEntity, settings.Id,
             JsonSerializer.Serialize(new { SutaPercent = before }), JsonSerializer.Serialize(new { settings.SutaPercent, settings.SutaYear })));
+        await store.SaveChangesAsync(ct);
+        return settings;
+    }
+
+    /// <summary>The day the FLSA workweek starts, for overtime on pay runs.</summary>
+    public async Task<PayrollSettings> SetWorkweekAsync(DayOfWeek start, CancellationToken ct = default)
+    {
+        await EnsureOnAsync(ct);
+        var settings = await store.GetSettingsAsync(ct);
+        if (settings is null)
+        {
+            settings = PayrollSettings.Create();
+            store.Add(settings);
+        }
+
+        var before = settings.WorkweekStart;
+        settings.SetWorkweek(start);
+        if (before != settings.WorkweekStart)
+        {
+            store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, SettingsEntity, settings.Id,
+                JsonSerializer.Serialize(new { WorkweekStart = before.ToString() }), JsonSerializer.Serialize(new { WorkweekStart = settings.WorkweekStart.ToString() })));
+        }
+
         await store.SaveChangesAsync(ct);
         return settings;
     }
@@ -214,8 +247,18 @@ public sealed class PayrollService(
         var paycheck = await store.GetPaycheckAsync(id, ct) ?? throw new EntityNotFoundException(PaycheckEntity, id);
         var employee = await store.GetEmployeeAsync(paycheck.EmployeeId, ct) ?? throw new EntityNotFoundException(EmployeeEntity, paycheck.EmployeeId);
         var before = Snapshot(paycheck, employee.Name);
+        // A pay run's paycheck keeps the run's period and pay date; its hours, once changed here, are no longer the time sheets'.
+        if (paycheck.PayRunId is { } runId && await store.GetRunAsync(runId, ct) is { } run)
+        {
+            run.EnsureDraft();
+            draft = draft with { PeriodStart = run.PeriodStart, PeriodEnd = run.PeriodEnd, PayDate = run.PayDate };
+        }
+
+        var sameHours = SameHours(paycheck, draft);
         paycheck.SetPeriod(draft.PeriodStart, draft.PeriodEnd, draft.PayDate, draft.Memo);
         await FillAsync(paycheck, employee, draft, ct);
+        if (paycheck.FromTimeSheets && !sameHours)
+            paycheck.HoursFrom(null);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, PaycheckEntity, paycheck.Id, before, Snapshot(paycheck, employee.Name)));
         await store.SaveChangesAsync(ct);
         return paycheck;
@@ -247,6 +290,8 @@ public sealed class PayrollService(
         var employee = await store.GetEmployeeAsync(paycheck.EmployeeId, ct) ?? throw new EntityNotFoundException(EmployeeEntity, paycheck.EmployeeId);
         if (paycheck.Status != PaycheckStatus.Draft)
             throw new DomainException("paycheck.not_draft", "This paycheck isn't a draft any more.");
+        if (paycheck.PayRunId is not null)
+            throw new DomainException("paycheck.on_run", "This paycheck is on a pay run. Approve it with the run's Approve all.");
         var before = Snapshot(paycheck, employee.Name);
         var number = await store.LastPaycheckNumberAsync(ct) + 1;
         Guid? entryId = null;
@@ -272,14 +317,45 @@ public sealed class PayrollService(
         var name = (await store.GetEmployeeAsync(paycheck.EmployeeId, ct))?.Name ?? "";
         await using var transaction = await unitOfWork.BeginAsync(ct);
         var before = Snapshot(paycheck, name);
+        var wasApproved = paycheck.Status == PaycheckStatus.Approved;
         paycheck.Void(reason ?? "");
         if (paycheck.JournalEntryId is { } entryId)
             await engine.StageVoidAsync(entryId, paycheck.VoidReason ?? "Paycheck voided", fromDocument: true, ct);
+        if (wasApproved)
+            await ReleaseTimeAsync(paycheck, ct);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Voided, PaycheckEntity, paycheck.Id, before, Snapshot(paycheck, name)));
         await store.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return paycheck;
     }
+
+    /// <summary>
+    /// A voided paycheck's time sheets can be returned and changed again, unless another approved paycheck paid hours
+    /// from them too (a week split between two pay periods).
+    /// </summary>
+    private async Task ReleaseTimeAsync(Paycheck voided, CancellationToken ct)
+    {
+        if (voided.TimeSheets.Count == 0)
+            return;
+        var stillPaid = (await store.ListPaychecksAsync(null, ct)).Where(p => p.Id != voided.Id && p.Status == PaycheckStatus.Approved)
+            .SelectMany(p => p.TimeSheets).ToHashSet();
+        foreach (var id in voided.TimeSheets.Where(id => !stillPaid.Contains(id)))
+        {
+            if (await projects.GetTimeSheetAsync(id, ct) is { Paid: true } sheet)
+                sheet.ClearPaid();
+        }
+    }
+
+    /// <summary>The regular and overtime hours on a paycheck.</summary>
+    public static (decimal Regular, decimal Overtime) HoursOn(Paycheck paycheck)
+    {
+        ArgumentNullException.ThrowIfNull(paycheck);
+        return (paycheck.Lines.Where(l => l.Kind is PayLineKind.Regular or PayLineKind.Salary).Sum(l => l.Hours ?? 0m),
+            paycheck.Lines.Where(l => l.Kind == PayLineKind.Overtime).Sum(l => l.Hours ?? 0m));
+    }
+
+    private static bool SameHours(Paycheck paycheck, PaycheckDraft draft) =>
+        HoursOn(paycheck) == (draft.RegularHours ?? 0m, draft.OvertimeHours ?? 0m);
 
     /// <summary>The worksheet lines behind a calculated paycheck, for "Show the math".</summary>
     public static IReadOnlyList<PayStep> StepsOf(Paycheck paycheck)
@@ -297,7 +373,7 @@ public sealed class PayrollService(
             others.Sum(p => p.Lines.Where(l => PayLineKinds.IsSupplemental(l.Kind)).Sum(l => l.Amount)), others.Sum(p => p.Amount(PayLineKind.FederalIncomeTax)));
     }
 
-    private async Task FillAsync(Paycheck paycheck, Employee employee, PaycheckDraft draft, CancellationToken ct)
+    internal async Task FillAsync(Paycheck paycheck, Employee employee, PaycheckDraft draft, CancellationToken ct)
     {
         var (earnings, warnings) = Earnings(employee, draft);
         var typed = new Dictionary<PayLineKind, decimal>(draft.Typed ?? new Dictionary<PayLineKind, decimal>());
@@ -415,7 +491,7 @@ public sealed class PayrollService(
     }
 
     /// <summary>Finds or makes payroll's accounts and remembers them; each one made saves at once, so this runs before any transaction.</summary>
-    private async Task<PayrollSettings> EnsureAccountsAsync(CancellationToken ct)
+    internal async Task<PayrollSettings> EnsureAccountsAsync(CancellationToken ct)
     {
         var settings = await store.GetSettingsAsync(ct);
         var chart = await accounts.GetChartAsync(ct);
@@ -446,7 +522,7 @@ public sealed class PayrollService(
         return settings;
     }
 
-    private async Task EnsureOnAsync(CancellationToken ct)
+    internal async Task EnsureOnAsync(CancellationToken ct)
     {
         if (!await IsOnAsync(ct))
             throw new DomainException("payroll.off", "Payroll is turned off. Turn it on from Payroll in the menu first.");
@@ -465,6 +541,8 @@ public sealed class PayrollService(
         e.Rate,
         Frequency = e.Frequency.ToString(),
         e.OvertimeExempt,
+        e.WorkerId,
+        e.Email,
         SsnOnFile = e.ProtectedSsn is not null,
         W4 = e.HasW4 ? $"{e.W4Version} {e.FederalStatus}{(e.W4Step2 ? " step 2" : "")}{(e.FederalExempt ? " exempt" : "")}" : null,
         G4 = e.HasG4 ? $"{e.GeorgiaStatus} {e.GeorgiaDependentAllowances}+{e.GeorgiaAdditionalAllowances}{(e.GeorgiaExempt ? " exempt" : "")}" : null,
@@ -484,6 +562,9 @@ public sealed class PayrollService(
         Lines = p.Lines.Select(l => $"{l.Kind}: {l.Amount:0.00}{(l.Overridden ? $" (calculated {l.Calculated:0.00})" : "")}").ToList(),
         p.CheckNumber,
         p.JournalEntryId,
+        p.PayRunId,
+        TimeSheets = p.FromTimeSheets ? p.TimeSheets.Count : (int?)null,
+        p.PrintedAt,
         p.VoidReason,
     });
 }

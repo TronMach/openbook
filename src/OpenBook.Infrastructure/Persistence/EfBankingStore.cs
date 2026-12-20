@@ -111,6 +111,11 @@ internal sealed class EfBankingStore(OpenBookDbContext db) : IBankingStore
                 .Where(f => f.PaymentAccountId == accountId && f.Reference != null)
                 .Select(f => f.Reference!)
                 .ToListAsync(ct),
+            // Paychecks' check numbers too (L10 P3), so the next check after a pay run's isn't one of them.
+            .. await db.Paychecks
+                .Where(p => p.BankAccountId == accountId && p.CheckNumber != null)
+                .Select(p => p.CheckNumber!)
+                .ToListAsync(ct),
         ];
 
     public async Task<(DateOnly? LastCompleted, Guid? InProgress)> GetReconciliationStateAsync(Guid accountId, CancellationToken ct)

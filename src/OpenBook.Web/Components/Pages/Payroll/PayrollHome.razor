@@ -1,5 +1,6 @@
 @page "/payroll"
 @inject PayrollService Payroll
+@inject PayRunService Runs
 
 <PageTitle>@L["Payroll"] · OpenBook</PageTitle>
 
@@ -8,7 +9,9 @@
         <h1>@L["Payroll"]</h1>
         @if (_on)
         {
-            <ActionLink Class="button" Href="/payroll/paychecks/new">@L["New paycheck"]</ActionLink>
+            <ActionLink Class="button" Href="/payroll/runs/new">@L["Run payroll"]</ActionLink>
+            <ActionLink Class="button secondary" Href="/payroll/paychecks/new">@L["New paycheck"]</ActionLink>
+            <ActionLink Class="button secondary" Href="/payroll/runs">@L["Pay runs"]</ActionLink>
             <ActionLink Class="button secondary" Href="/payroll/employees">@L["Employees"]</ActionLink>
             <ActionLink Class="button secondary" Href="/payroll/paychecks">@L["Paychecks"]</ActionLink>
             <ActionLink Class="button secondary" Href="/payroll/settings">@L["Payroll settings"]</ActionLink>
@@ -42,6 +45,19 @@
         @if (On is not null)
         {
             <div class="alert success" role="status">@L["Payroll is on. Add your employees, then make their first paychecks."]</div>
+        }
+
+        @if (_runs.Count > 0)
+        {
+            <section class="card" aria-labelledby="runs-title">
+                <h2 id="runs-title">@L["Pay runs waiting to be approved"]</h2>
+                <ul>
+                    @foreach (var r in _runs)
+                    {
+                        <li><a href="/payroll/runs/@r.Run.Id">@L["{0} pay run for {1}", PayrollLabels.Frequency(L, r.Run.Frequency), r.Run.PayDate.ToString("d")]</a>: @L["{0} paychecks, net {1}", r.Paychecks.Count(p => p.Paycheck.Status == PaycheckStatus.Draft), r.Net.ToString("N2")]</li>
+                    }
+                </ul>
+            </section>
         }
 
         @if (_drafts.Count > 0)
@@ -123,6 +139,7 @@
     private int _year;
     private IReadOnlyList<EmployeeYear> _people = [];
     private IReadOnlyList<PaycheckView> _drafts = [];
+    private IReadOnlyList<PayRunView> _runs = [];
 
     [SupplyParameterFromQuery]
     public string? On { get; set; }
@@ -134,6 +151,8 @@
             return;
         _year = CompanyTime.Today.Year;
         _people = await Payroll.YearAsync(_year);
-        _drafts = [.. (await Payroll.ListPaychecksAsync()).Where(p => p.Paycheck.Status == PaycheckStatus.Draft)];
+        // A pay run's drafts are listed with their run.
+        _drafts = [.. (await Payroll.ListPaychecksAsync()).Where(p => p.Paycheck.Status == PaycheckStatus.Draft && p.Paycheck.PayRunId is null)];
+        _runs = [.. (await Runs.ListAsync()).Where(r => r.Run.Status == PayRunStatus.Draft)];
     }
 }

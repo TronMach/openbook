@@ -36,6 +36,9 @@ public enum EmailKind
 
     /// <summary>To an owner-operator: their settlement statement (L16, 2026-11-26).</summary>
     OwnerSettlement,
+
+    /// <summary>To an employee: their pay stub, attached (L10 P3, 2026-12-20). Never a link.</summary>
+    PayStub,
 }
 
 /// <summary>How a customer gets their documents by email.</summary>
@@ -97,6 +100,7 @@ public static partial class EmailTemplates
         EmailKind.PledgeReminder => "Pledge reminder",
         EmailKind.CardAgreement => "Automatic payment link",
         EmailKind.OwnerSettlement => "Owner settlement",
+        EmailKind.PayStub => "Pay stub",
         _ => kind.ToString(),
     };
 
@@ -114,6 +118,7 @@ public static partial class EmailTemplates
         EmailKind.PledgeReminder => "pledge-reminder",
         EmailKind.CardAgreement => "automatic-payment",
         EmailKind.OwnerSettlement => "owner-settlement",
+        EmailKind.PayStub => "pay-stub",
         _ => kind.ToString().ToLowerInvariant(),
     };
 
@@ -156,6 +161,11 @@ public static partial class EmailTemplates
         [
             new("owner", "The owner-operator's name", "Lee Freight LLC"), Number, Date, new("through", "The period's last day", Sample(new DateOnly(2026, 3, 13))),
             new("net", "The net pay", "1,078.13"), Company,
+        ],
+        EmailKind.PayStub =>
+        [
+            new("employee", "The employee's first name", "Pat"), new("pay_date", "The pay date", Sample(new DateOnly(2026, 3, 13))),
+            new("period", "The pay period", $"{Sample(new DateOnly(2026, 3, 2))} to {Sample(new DateOnly(2026, 3, 8))}"), new("net", "The net pay", "1,078.13"), Company,
         ],
         EmailKind.Form1099Copy or EmailKind.W9Request => [new("vendor", "The vendor's name", "Acme Supply"), new("year", "The tax year", "2026"), Company],
         EmailKind.PaymentReceipt =>
@@ -217,6 +227,8 @@ public static partial class EmailTemplates
             "Read about it and agree here:\n{link}\n\nThe link opens your account with us, so please keep it to yourself. Nothing changes unless you agree.\n\nThank you,\n{company}"),
         EmailKind.OwnerSettlement => ("Settlement {number} from {company}",
             "Hello,\n\nYour settlement {number}, for the period through {through}, is attached: net pay {net}.\n\nPlease get in touch if anything doesn't match your records.\n\nThank you,\n{company}"),
+        EmailKind.PayStub => ("Your pay stub from {company}",
+            "Hello {employee},\n\nYour pay stub for the pay date {pay_date} ({period}) is attached.\n\nPlease tell us if anything on it looks wrong.\n\nThank you,\n{company}"),
         EmailKind.Report => ("{report}",
             "{report}, as of {as_of}, is attached.\n\nSent by OpenBook on a schedule set up by {scheduled_by}."),
         EmailKind.Invitation => ("You're invited to {company} in OpenBook",

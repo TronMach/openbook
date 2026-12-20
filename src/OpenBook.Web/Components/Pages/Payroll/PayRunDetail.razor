@@ -1,0 +1,280 @@
+@page "/payroll/runs/{Id:guid}"
+@inject PayRunService Runs
+@inject PayStubs Stubs
+@inject AccountService Accounts
+
+<PageTitle>@Title · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@Title</h1>
+        <ActionLink Class="button secondary" Href="/payroll/runs">@L["Pay runs"]</ActionLink>
+        @if (_view is not null)
+        {
+            <ActionLink Class="button secondary" Href="@($"/audit?entityId={_view.Run.Id}")">@L["History"]</ActionLink>
+        }
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (Approved is not null)
+    {
+        <div class="alert success" role="status">@L["Every paycheck is approved and posted, and the time sheets they paid are locked. Print the checks or pay your employees, then deposit the taxes when they're due."]</div>
+    }
+    else if (Saved is not null)
+    {
+        <div class="alert success" role="status">@L["Worked out again."]</div>
+    }
+    else if (Removed is not null)
+    {
+        <div class="alert success" role="status">@L["Taken off this run. Working the run out again puts them back."]</div>
+    }
+    else if (Sent is not null)
+    {
+        <div class="alert success" role="status">
+            @L["Pay stubs emailed: {0}.", Sent]
+            @if (NoEmail is not null)
+            {
+                <span> @L["No email address for: {0}. Print theirs instead.", NoEmail]</span>
+            }
+            @if (Already is not null)
+            {
+                <span> @L["Sent in the last hour already, so left out: {0}.", Already]</span>
+            }
+            @if (Failed is not null)
+            {
+                <span> @L["Couldn't send: {0}.", Failed]</span>
+            }
+        </div>
+    }
+
+    @if (_view is null)
+    {
+        <p>@L["That pay run doesn't exist."] <a href="/payroll/runs">@L["Pay runs"]</a></p>
+    }
+    else
+    {
+        var run = _view.Run;
+        var draft = run.Status == PayRunStatus.Draft;
+        <dl class="facts">
+            <dt>@L["Status"]</dt><dd>@PayrollLabels.RunStatus(L, run.Status)</dd>
+            <dt>@L["Schedule"]</dt><dd>@PayrollLabels.Frequency(L, run.Frequency)</dd>
+            <dt>@L["Pay period"]</dt><dd>@L["{0} to {1}", run.PeriodStart.ToString("d"), run.PeriodEnd.ToString("d")]</dd>
+            <dt>@L["Pay date"]</dt><dd>@run.PayDate.ToString("d")</dd>
+            @if (run.Memo is { } memo)
+            {
+                <dt>@L["Memo"]</dt><dd>@memo</dd>
+            }
+        </dl>
+
+        @if (draft)
+        {
+            <div class="alert notice" role="note">@L["Preview: check these amounts against your current payroll service before you pay from them."]</div>
+        }
+        @if (_view.Notes.Count > 0)
+        {
+            <div class="alert notice" role="note" id="run-notes">
+                <ul>
+                    @foreach (var note in _view.Notes)
+                    {
+                        <li>@note</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        @if (_view.Paychecks.Count == 0)
+        {
+            <p>@L["No one is on this run."]</p>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="data" id="run-paychecks">
+                    <thead>
+                        <tr>
+                            <th>@L["Employee"]</th><th>@L["Hours from"]</th><th class="num">@L["Regular hours"]</th><th class="num">@L["Overtime hours"]</th>
+                            <th class="num">@L["Gross"]</th><th class="num">@L["Employee taxes"]</th><th class="num">@L["Net"]</th><th class="num">@L["Your payroll taxes"]</th>
+                            <th><span class="visually-hidden">@L["Actions"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var v in _view.Paychecks)
+                        {
+                            var p = v.Paycheck;
+                            var (regular, overtime) = PayrollService.HoursOn(p);
+                            <tr class="@(p.Status == PaycheckStatus.Voided ? "muted" : "")">
+                                <td>
+                                    <a href="/payroll/paychecks/@p.Id">@v.EmployeeName</a>
+                                    @if (p.Number > 0)
+                                    {
+                                        <span class="muted"> · @L["No. {0}", p.Number]</span>
+                                    }
+                                    @if (p.Status == PaycheckStatus.Voided)
+                                    {
+                                        <span class="muted"> · @L["Voided"]</span>
+                                    }
+                                    @if (p.Warnings is not null || p.AnyOverridden)
+                                    {
+                                        <span class="badge" title="@p.Warnings">@(p.AnyOverridden ? L["Amounts typed"] : L["See notes"])</span>
+                                    }
+                                </td>
+                                <td>@(p.FromTimeSheets ? L["Approved time sheets"] : p.Lines.Any(l => l.Kind == PayLineKind.Salary) ? L["Salary"] : L["Typed"])</td>
+                                <td class="num">@(regular == 0m ? "" : regular.ToString("0.##"))</td>
+                                <td class="num">@(overtime == 0m ? "" : overtime.ToString("0.##"))</td>
+                                <td class="num">@p.Gross.ToString("N2")</td>
+                                <td class="num">@p.EmployeeTaxes.ToString("N2")</td>
+                                <td class="num">@p.Net.ToString("N2")</td>
+                                <td class="num">@p.EmployerTaxes.ToString("N2")</td>
+                                <td>
+                                    @if (draft && p.Status == PaycheckStatus.Draft)
+                                    {
+                                        <ActionLink Href="@($"/payroll/paychecks/{p.Id}#change")">@L["Change"]</ActionLink>
+                                        <PostForm Action="@($"/payroll/runs/{run.Id}/remove")" class="inline">
+                                            <AntiforgeryToken />
+                                            <input type="hidden" name="paycheckId" value="@p.Id" />
+                                            <button type="submit" class="link" data-confirm="@L["Take {0} off this pay run?", v.EmployeeName]">@L["Take off"]</button>
+                                        </PostForm>
+                                    }
+                                    else if (p.Status == PaycheckStatus.Approved)
+                                    {
+                                        <a href="/payroll/paychecks/@p.Id/stub" target="_blank">@L["Pay stub"]</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row" colspan="4">@L["Total"]</th>
+                            <td class="num">@_view.Gross.ToString("N2")</td>
+                            <td class="num">@_view.EmployeeTaxes.ToString("N2")</td>
+                            <td class="num">@_view.Net.ToString("N2")</td>
+                            <td class="num">@_view.EmployerTaxes.ToString("N2")</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <p class="hint">@L["The run costs {0}: gross pay and your payroll taxes. {1} comes out of the bank as net pay; the taxes withheld and your own wait in the payable accounts until you deposit them.", _view.Cost.ToString("N2"), _view.Net.ToString("N2")]</p>
+        }
+
+        @if (draft)
+        {
+            <section class="card" id="approve" aria-labelledby="approve-title">
+                <h2 id="approve-title">@L["Approve all"]</h2>
+                <p>@L["Approving numbers and posts every paycheck on this run in one go, and locks the time sheets they were worked out from, like billed time. To change a paycheck afterwards, void it."]</p>
+                @if (_banks.Count == 0)
+                {
+                    <p>@L["There's no bank account to pay from yet."] <ActionLink Href="/accounts/new">@L["Add a bank account"]</ActionLink></p>
+                }
+                else
+                {
+                    <PostForm Action="@($"/payroll/runs/{run.Id}/approve")">
+                        <AntiforgeryToken />
+                        <div class="field">
+                            <label for="approve-bank">@L["Paid from"]</label>
+                            <select id="approve-bank" name="bankAccountId" required>
+                                @foreach (var bank in _banks)
+                                {
+                                    <option value="@bank.Id">@bank.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="actions"><button type="submit" data-confirm="@L["Approve and post every paycheck on this run?"]">@L["Approve all"]</button></div>
+                    </PostForm>
+                }
+            </section>
+
+            <section class="card" aria-labelledby="refresh-title">
+                <h2 id="refresh-title">@L["Work it out again"]</h2>
+                <p class="hint">@L["Reads the time sheets as they are now (a week approved since, or returned) and adds anyone on the schedule who wasn't on it. Hours and amounts you typed stay."]</p>
+                <div class="row">
+                    <PostForm Action="@($"/payroll/runs/{run.Id}/refresh")">
+                        <AntiforgeryToken />
+                        <div class="actions"><button type="submit" class="secondary">@L["Work it out again"]</button></div>
+                    </PostForm>
+                    <PostForm Action="@($"/payroll/runs/{run.Id}/discard")">
+                        <AntiforgeryToken />
+                        <div class="actions"><button type="submit" class="secondary" data-confirm="@L["Discard this pay run and its draft paychecks?"]">@L["Discard run"]</button></div>
+                    </PostForm>
+                </div>
+            </section>
+        }
+        else if (run.Status == PayRunStatus.Approved)
+        {
+            <section class="card" id="checks" aria-labelledby="checks-title">
+                <h2 id="checks-title">@L["Print paychecks"]</h2>
+                <p class="hint">@L["On voucher check stock, one a page, the pay stub on both stubs. Paychecks that have a check number keep it; the rest are numbered from the first number."]</p>
+                <PostForm Action="@($"/payroll/runs/{run.Id}/checks")" target="_blank" data-enhance="false" data-print-form>
+                    <AntiforgeryToken />
+                    <div class="field">
+                        <label for="first-number">@L["First check number"]</label>
+                        <input id="first-number" name="firstNumber" inputmode="numeric" maxlength="15" value="@_firstNumber" />
+                    </div>
+                    <div class="actions"><button type="submit">@L["Print paychecks"]</button></div>
+                </PostForm>
+            </section>
+
+            <section class="card" id="stubs" aria-labelledby="stubs-title">
+                <h2 id="stubs-title">@L["Pay stubs"]</h2>
+                <p class="hint">@L["Each employee's stub shows this paycheck and the year to date. Email sends each employee with an email address their own stub, attached; nothing goes until you press it."]</p>
+                <div class="row">
+                    <a class="button secondary" href="/payroll/runs/@run.Id/stubs" target="_blank">@L["Print pay stubs"]</a>
+                    <PostForm Action="@($"/payroll/runs/{run.Id}/email")">
+                        <AntiforgeryToken />
+                        <div class="actions"><button type="submit" class="secondary" data-confirm="@L["Email each employee their pay stub?"]">@L["Email pay stubs"]</button></div>
+                    </PostForm>
+                </div>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private PayRunView? _view;
+    private IReadOnlyList<Account> _banks = [];
+    private string? _firstNumber;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Approved { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Removed { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Sent { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? NoEmail { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Failed { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Already { get; set; }
+
+    private string Title => _view is null ? L["Pay run"] : L["Pay run for {0}", _view.Run.PayDate.ToString("d")];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _view = await Runs.GetAsync(Id);
+        if (_view is null)
+            return;
+        if (_view.Run.Status == PayRunStatus.Draft)
+            _banks = [.. (await Accounts.GetChartAsync()).Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type == AccountType.Bank)];
+        else if (_view.Run.BankAccountId is { } bank)
+            _firstNumber = await Stubs.SuggestCheckNumberAsync(bank);
+    }
+}
