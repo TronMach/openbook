@@ -1,6 +1,7 @@
 @page "/payroll/settings"
 @inject PayrollService Payroll
 @inject AccountService Accounts
+@inject PayrollEfileService Efile
 
 <PageTitle>@L["Payroll settings"] · OpenBook</PageTitle>
 
@@ -93,6 +94,43 @@
                         <label for="georgia-dol">@L["Georgia DOL account number"]</label>
                         <input id="georgia-dol" name="georgiaDolAccount" maxlength="20" value="@_settings.GeorgiaDolAccount" />
                         <span class="hint">@L["From the Department of Labor, for the DOL-4."]</span>
+                    </div>
+                </div>
+                <div class="actions"><button type="submit">@L["Save"]</button></div>
+            </PostForm>
+        </section>
+
+        <section id="efile" aria-labelledby="efile-title">
+            <h2 id="efile-title">@L["IRS e-file"]</h2>
+            <p class="muted">@L["For the 941 and 940 as IRS e-file data. The name control is on the IRS's letter giving your EIN (CP 575). The software ID comes from the IRS each tax year to a registered e-file software developer; leave it blank until there is one. The signer signs Form 8453-EMP, which goes with the return."]</p>
+            <PostForm Action="/payroll/settings/efile">
+                <AntiforgeryToken />
+                <div class="row">
+                    <div class="field">
+                        <label for="name-control">@L["Name control"]</label>
+                        <input id="name-control" name="nameControl" maxlength="4" value="@(_settings.EfileNameControl ?? _suggestedNameControl)" />
+                        @if (_settings.EfileNameControl is null && _suggestedNameControl is not null)
+                        {
+                            <span class="hint">@L["Suggested from your legal name; check it against the IRS's letter."]</span>
+                        }
+                    </div>
+                    <div class="field">
+                        <label for="software-id">@L["IRS software ID"]</label>
+                        <input id="software-id" name="softwareId" maxlength="8" inputmode="numeric" value="@_settings.EfileSoftwareId" />
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="signer-name">@L["Who signs"]</label>
+                        <input id="signer-name" name="signerName" maxlength="35" value="@_settings.EfileSignerName" />
+                    </div>
+                    <div class="field">
+                        <label for="signer-title">@L["Title"]</label>
+                        <input id="signer-title" name="signerTitle" maxlength="35" value="@_settings.EfileSignerTitle" />
+                    </div>
+                    <div class="field">
+                        <label for="signer-phone">@L["Daytime phone"]</label>
+                        <input id="signer-phone" name="signerPhone" type="tel" maxlength="20" value="@_settings.EfileSignerPhone" />
                     </div>
                 </div>
                 <div class="actions"><button type="submit">@L["Save"]</button></div>
@@ -234,6 +272,7 @@
     private ChartOfAccounts? _chart;
     private IReadOnlyList<StatePayrollSetup> _setups = [];
     private List<PayrollState> _states = [];
+    private string? _suggestedNameControl;
 
     [SupplyParameterFromQuery]
     public string? Error { get; set; }
@@ -245,6 +284,8 @@
     {
         _on = await Payroll.IsOnAsync();
         _settings = await Payroll.GetSettingsAsync();
+        if (_on && _settings.EfileNameControl is null)
+            _suggestedNameControl = await Efile.SuggestedNameControlAsync();
         _chart = await Accounts.GetChartAsync();
         _setups = await Payroll.ListStateSetupsAsync();
         var used = (await Payroll.ListEmployeesAsync()).Where(e => e.IsActive).Select(e => e.WorkState).Concat(_setups.Select(x => x.State)).ToHashSet();

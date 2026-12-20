@@ -54,6 +54,15 @@ public sealed class Form940
     /// <summary>Line 4: payments not subject to FUTA (the filer ticks 4a to 4e).</summary>
     public decimal ExemptPayments { get; private init; }
 
+    /// <summary>The part of line 4 that is health premiums and HSA contributions (box 4a, fringe benefits).</summary>
+    public decimal FringeBenefits { get; private init; }
+
+    /// <summary>The part of line 4 that is the employer's retirement plan contributions (box 4c, retirement/pension).</summary>
+    public decimal RetirementPension { get; private init; }
+
+    /// <summary>The rest of line 4: other payments that weren't FUTA wages, whose box the filer chooses.</summary>
+    public decimal OtherExempt { get; private init; }
+
     /// <summary>Line 5: each employee's payments over the wage base, added up.</summary>
     public decimal OverWageBase { get; private init; }
 
@@ -141,6 +150,9 @@ public sealed class Form940
             MultiState = multiState,
             TotalPayments = mine.Sum(c => c.Gross + c.EmployerContributions),
             ExemptPayments = exempt,
+            FringeBenefits = fringe,
+            RetirementPension = retirement,
+            OtherExempt = other,
             OverWageBase = over,
             TaxableWages = taxable,
             Tax = tax,

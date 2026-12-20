@@ -1,6 +1,7 @@
 @page "/payroll/years/{Year:int}"
 @inject PayrollService Payroll
 @inject PayrollYearService Years
+@inject PayrollEfileService Efile
 
 <PageTitle>@L["Year end {0}", Year] · OpenBook</PageTitle>
 
@@ -262,6 +263,11 @@
             <FilingBox Filing="r.Filed(PayrollForm.Form940)" Form="PayrollForm.Form940" Ended="r.Ended(_today)" Page="@($"/payroll/years/{Year}")" />
         </section>
 
+        @if (_efile is not null)
+        {
+            <EfileBox Report="_efile" Href="@($"/payroll/years/{Year}/940.xml")" />
+        }
+
         <section class="card" id="g1003" aria-labelledby="g1003-title">
             <h2 id="g1003-title">@L["Georgia G-1003"] <span class="muted">@L["due {0}", r.DueGeorgia.ToString("d")]</span></h2>
             @if (r.Georgia.Forms == 0)
@@ -292,6 +298,7 @@
     private bool _on;
     private DateOnly _today;
     private YearReport? _report;
+    private EfileReport? _efile;
 
     [Parameter]
     public int Year { get; set; }
@@ -331,6 +338,9 @@
         _today = CompanyTime.Today;
         _on = await Payroll.IsOnAsync();
         if (_on && Year is >= 2000 and <= 2100)
+        {
             _report = await Years.YearAsync(Year);
+            _efile = await Efile.Check940Async(Year);
+        }
     }
 }

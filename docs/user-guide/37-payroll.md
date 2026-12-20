@@ -348,6 +348,15 @@ When you file 10 or more information returns in a year (W-2s and 1099s together)
 
 The 940 section shows the year's FUTA return line by line: the state (line 1a), total payments to employees (3), payments that weren't FUTA wages for employees under the $7,000 wage base (4), payments over the wage base (5), taxable FUTA wages (7), the tax at 0.6% (8 and 12), your recorded FUTA deposits (13) and any balance due or overpayment, and the tax by quarter (Part 5) when it's over $500. **Form 940 (PDF)** opens the IRS's own fillable form filled in, with the payment voucher when there's a balance due. Payments that weren't FUTA wages include cafeteria plan premiums and HSA (line 4a) and your retirement contributions (4c). Before you file it, tick on line 4 why any payments were exempt, fill in lines 9 and 10 if they apply to you (they don't for a Georgia employer that paid its DOL-4s on time), answer Parts 6 and 7, and sign it. OpenBook doesn't file it.
 
+### IRS e-file data
+
+The IRS takes an e-filed 941 or 940 only from software it has approved, sent by an authorized transmitter. OpenBook isn't approved yet, so file the PDF forms as above. What OpenBook does already is make each return's data in the IRS's e-file format, so it can be checked and is ready when OpenBook is approved:
+
+- **Form 941 as IRS e-file data** on a quarter's page and **Form 940 as IRS e-file data** on a year's page list what would stop the IRS taking the return or is still missing, and **Download the e-file data (XML)** saves the file. When there's an overpayment, choose whether to apply it to the next return or get a refund first. Each download is noted in the audit log.
+- **Payroll settings → IRS e-file** holds what the return's heading needs: your business's **Name control** (the first four characters the IRS keeps with your EIN; it's on the IRS's letter giving you the EIN, CP 575, and OpenBook suggests one from your legal name), the **IRS software ID** (the IRS gives one each year to a registered e-file software developer; leave it blank until there is one), and **Who signs**, their **Title** and **Daytime phone**.
+- An e-filed return here is signed on paper with Form 8453-EMP, which is scanned and sent with it; the IRS's 10-digit online signature PIN isn't offered yet.
+- The IRS gives its e-file schemas only to registered software developers. Someone who has them can unzip the package into the folder the page names (`IRS schemas` in OpenBook's data folder), and the page then checks the file against them and lists any differences.
+
 ### Georgia G-1003
 
 The G-1003 section shows the number of W-2s with Georgia wages, the Georgia wages and the Georgia tax withheld. **G-1003 upload file (CSV)** downloads the one line the Georgia Tax Center's **G1003 CSV File Upload-Jan** takes. Upload it, then the W-2 file. An upload can't be mixed with another way of filing.
