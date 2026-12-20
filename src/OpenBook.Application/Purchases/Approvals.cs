@@ -174,16 +174,20 @@ public sealed class AchService(IPurchasesStore store, Accounts.AccountService ac
         return candidates;
     }
 
-    public Task<IReadOnlyList<AchBatch>> ListBatchesAsync(Guid accountId, CancellationToken ct = default) => store.ListAchBatchesAsync(accountId, ct);
+    /// <summary>The account's bill payment files; payroll's are on its own page, out of sight of those who can't see pay.</summary>
+    public async Task<IReadOnlyList<AchBatch>> ListBatchesAsync(Guid accountId, CancellationToken ct = default) =>
+        [.. (await store.ListAchBatchesAsync(accountId, ct)).Where(b => b.Purpose == AchPurpose.Bills)];
 
-    public Task<AchBatch?> GetBatchAsync(Guid id, CancellationToken ct = default) => store.GetAchBatchAsync(id, ct);
+    /// <summary>A bill payment file; null for payroll's.</summary>
+    public async Task<AchBatch?> GetBatchAsync(Guid id, CancellationToken ct = default) =>
+        await store.GetAchBatchAsync(id, ct) is { Purpose: AchPurpose.Bills } batch ? batch : null;
 
     /// <summary>The account's files, newest first as listed, each with the payments in it voided since it was made.</summary>
     public async Task<IReadOnlyList<AchFile>> FilesAsync(Guid accountId, CancellationToken ct = default)
     {
         var voided = (await store.ListPaymentsInAchFilesAsync(null, ct)).Where(p => p.Status == DocumentStatus.Voided)
             .GroupBy(p => p.AchBatchId!.Value).ToDictionary(g => g.Key, g => g.Count());
-        return [.. (await store.ListAchBatchesAsync(accountId, ct)).Select(b => new AchFile(b, voided.GetValueOrDefault(b.Id)))];
+        return [.. (await ListBatchesAsync(accountId, ct)).Select(b => new AchFile(b, voided.GetValueOrDefault(b.Id)))];
     }
 
     /// <summary>
@@ -192,7 +196,7 @@ public sealed class AchService(IPurchasesStore store, Accounts.AccountService ac
     /// </summary>
     public async Task<AchBatch> WithdrawFileAsync(Guid batchId, string? reason, CancellationToken ct = default)
     {
-        var batch = await store.GetAchBatchForChangeAsync(batchId, ct) ?? throw new EntityNotFoundException(BatchEntity, batchId);
+        var batch = await store.GetAchBatchForChangeAsync(batchId, ct) is { Purpose: AchPurpose.Bills } found ? found : throw new EntityNotFoundException(BatchEntity, batchId);
         var payments = (await store.ListPaymentsInAchFilesAsync(batch.Id, ct)).ToList();
         var cleared = (await bank.ListFeedItemsAsync(batch.AccountId, ct)).SelectMany(i => i.MatchedEntryIds).ToHashSet();
         foreach (var p in payments)

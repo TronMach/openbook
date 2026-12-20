@@ -2,7 +2,7 @@
 
 Payroll keeps your employees in OpenBook and works out each paycheck: federal income tax, Social Security, Medicare, federal unemployment (FUTA), and Georgia income tax and unemployment. Each paycheck you approve is posted to your books. OpenBook calculates and records; **you** pay your employees, deposit the taxes and file the returns.
 
-> **Payroll is a preview.** Check every calculated paycheck against your current payroll service, or against a pay register you trust, before you pay anyone from it. OpenBook fills the quarterly returns (941 with Schedule B, Georgia G-7 and DOL-4) and the year-end forms (W-2s, the W-2 file, 940 and Georgia G-1003); direct deposit and deductions come in later steps.
+> **Payroll is a preview.** Check every calculated paycheck against your current payroll service, or against a pay register you trust, before you pay anyone from it. OpenBook fills the quarterly returns (941 with Schedule B, Georgia G-7 and DOL-4) and the year-end forms (W-2s, the W-2 file, 940 and Georgia G-1003), and makes the direct deposit file you upload to your bank; deductions come in a later step.
 
 ## What it does and doesn't do
 
@@ -11,6 +11,7 @@ Payroll keeps your employees in OpenBook and works out each paycheck: federal in
 - It posts each approved paycheck: wages and your payroll taxes as expenses, each tax you owe as a liability, and the net pay out of the bank account you choose.
 - It shows what you owe each agency and when it's due, and fills the quarterly returns: Form 941 (the IRS's own form, filled in), Schedule B, and the Georgia G-7 and DOL-4 figures.
 - At year end it fills the employees' W-2s and Form 940 on the IRS's own forms, writes the W-2 file for the Social Security Administration and the Georgia Tax Center, and the G-1003.
+- For direct deposit it makes the payday's bank file (NACHA) for you to upload to your bank. It doesn't send the file or move the money itself.
 - It doesn't pay anyone, move money, deposit taxes or file anything. You pay your employees, deposit the taxes (EFTPS for the IRS, the Georgia Tax Center and the Department of Labor's Employer Portal for Georgia) and file the 941, 940, G-7, DOL-4, W-2s and G-1003 yourself.
 - It calculates Georgia only. For an employee who works in another state, type that state's amounts on each paycheck.
 - Not handled yet: deductions and benefits (401(k), health premiums, garnishments), tips, nonresident aliens, employees who live in one state and work in another, and corrections to a quarter you've already filed.
@@ -95,7 +96,7 @@ Under **Change and work it out again**, type any tax over OpenBook's amount. The
 | Federal Unemployment Payable | credit | FUTA |
 | Georgia Withholding Payable | credit | Georgia income tax withheld |
 | Georgia Unemployment Payable | credit | Georgia unemployment and the assessment |
-| Your bank account | credit | Net pay |
+| Your bank account | credit | Net pay (to **Net Pay Clearing** when it's paid by direct deposit, until its bank file is made) |
 
 OpenBook makes these accounts the first time you approve a paycheck, or uses yours if you already have accounts with these names (or "Wages", "Payroll Expenses", "Employer Payroll Taxes" for the expenses). You can rename them on the chart of accounts afterwards.
 
@@ -147,6 +148,41 @@ A **pay stub** shows the paycheck's earnings (hours, rate and amount), each tax 
 - **Print pay stubs** on an approved run gives every employee's stub, one a page. A paycheck's own page has **Pay stub (PDF)**.
 - **Email pay stubs** on an approved run emails each employee who has an email address their own stub, attached. Those without one are listed so you can print theirs. Nothing is emailed until you press it, and a stub emailed in the last hour isn't sent again. A paycheck's own page has **Email pay stub**, where you can change the message before it goes.
 - The message's wording is **Settings → Email messages → Pay stub**. Pay stubs are only ever attached: never a link.
+
+## Direct deposit
+
+OpenBook makes the file of a payday's net pay that you upload to your bank. It doesn't send the file or move the money: your bank does, once you upload it. Before the first payday, ask your bank for **ACH origination** (some call it ACH payments or business direct deposit). The bank checks your business and has you sign an agreement, then gives you its details for the file: the routing number it receives files on, your **company ID** and the **immediate origin** it assigned (often "1" and your EIN). Enter them under **Purchases → ACH payments**, for the bank account the pay comes out of (the same details serve bill payments by ACH).
+
+### An employee's accounts
+
+On the employee's page, **Direct deposit → Set up direct deposit**. Each employee can have up to three accounts:
+
+- **Routing number** (nine digits, checked), **account number** and **checking** or **savings**. The account number is kept encrypted and shown only as its last four digits. To change it, type the new one; leave it blank to keep the one on file.
+- **Gets**: a **fixed amount**, a **percent of the net pay**, or **the rest**. The pay goes to the accounts in order: each fixed amount or percent (to the cent), as far as the pay goes, and the rest to the last. Exactly one account takes the rest, and it's always last.
+- **Send a prenote first** (ticked for a new account): a zero-dollar test entry that lets the employee's bank check the account before any pay goes to it. Until three banking days after the prenote's effective date, the employee is paid by check.
+
+Get the employee's account details in writing (a voided check, or their bank's direct deposit form) with their signed agreement to be paid this way, and keep it.
+
+A paycheck goes by direct deposit when the employee's accounts are all ready by the payday. Otherwise it's paid by check, and the paycheck and the pay run say why (an account waiting for its prenote, or one the bank returned). On a draft, **Pay by check this time** pays one paycheck by check anyway.
+
+### Approving and the bank file
+
+A paycheck paid by direct deposit posts like any other, except that the net pay goes to **Net Pay Clearing** (an account OpenBook makes the first time) instead of out of the bank: the money hasn't left yet. It has no check to print. Its pay stub shows the accounts it went to, by their last four digits.
+
+**Payroll → Direct deposit** lists the approved direct deposits not yet in a file, by payday:
+
+1. Check the paychecks and the **effective date**: the day the money reaches the employees, the payday or (when payday is a weekend or bank holiday) the banking day before.
+2. **Make the bank file.** OpenBook writes the file (one batch named PAYROLL) and posts one entry on the effective date: Net Pay Clearing to the bank account, for the file's total. That's the single line your bank statement shows, and the one the bank feed matches.
+3. **Download** the file and upload it on your bank's ACH page. Most banks want it **two banking days** before the effective date (the page shows the date to upload by; check your bank's cutoff time). Delete the downloaded file from your computer afterwards: it holds the employees' account numbers. Each download is in the audit log.
+
+If the bank never got a file, or refused it, **Withdraw** it: its entry is reversed and its paychecks wait for a new file. Once its money has come through the bank (matched to a bank line or reconciled), it can't be withdrawn. A paycheck in a file can't be voided; withdraw the file first if the bank never got it, or put the paycheck right on the employee's next one.
+
+**Prenotes to send** on the same page makes a file of the prenotes waiting, from the bank account you choose. Upload it like a pay file.
+
+### When the bank sends something back
+
+- **A return** (a code from R01 to R85, such as R03, no account): the money comes back to your bank. On the employee's direct deposit page, **A deposit came back** records it on the account, so no more pay goes there until the account is changed. Record the money that came back as a deposit to **Net Pay Clearing**, then pay the employee by check written from Net Pay Clearing.
+- **A notice of change** (a C code, such as C01, incorrect account number): the deposit went through, but the bank gives a corrected number. Change the account to match before the next payday.
 
 ## Starting partway through the year
 

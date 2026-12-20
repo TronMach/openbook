@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using OpenBook.Application.Payroll;
 using OpenBook.Domain.Auditing;
 using OpenBook.Domain.Payroll;
+using OpenBook.Domain.Purchases;
 
 namespace OpenBook.Infrastructure.Persistence;
 
@@ -39,6 +40,22 @@ internal sealed class EfPayrollStore(OpenBookDbContext db) : IPayrollStore
     public async Task<IReadOnlyList<PayrollFiling>> ListFilingsAsync(CancellationToken ct) => await db.PayrollFilings.ToListAsync(ct);
 
     public Task<PayrollFiling?> GetFilingAsync(Guid id, CancellationToken ct) => db.PayrollFilings.SingleOrDefaultAsync(f => f.Id == id, ct);
+
+    public async Task<IReadOnlyList<EmployeeBankAccount>> ListBankAccountsAsync(Guid? employeeId, CancellationToken ct) =>
+        await db.EmployeeBankAccounts.Where(a => employeeId == null || a.EmployeeId == employeeId).ToListAsync(ct);
+
+    public Task<EmployeeBankAccount?> GetBankAccountAsync(Guid id, CancellationToken ct) => db.EmployeeBankAccounts.SingleOrDefaultAsync(a => a.Id == id, ct);
+
+    public void Add(EmployeeBankAccount account) => db.EmployeeBankAccounts.Add(account);
+
+    public void Remove(EmployeeBankAccount account) => db.EmployeeBankAccounts.Remove(account);
+
+    // SQLite can't order by a DateTimeOffset: ordered here.
+    public async Task<IReadOnlyList<AchBatch>> ListBankFilesAsync(CancellationToken ct) =>
+        (await db.AchBatches.AsNoTracking().Where(b => b.Purpose != AchPurpose.Bills).ToListAsync(ct)).OrderByDescending(b => b.CreatedAt.UtcTicks).ToList();
+
+    public Task<AchBatch?> GetBankFileForChangeAsync(Guid id, CancellationToken ct) =>
+        db.AchBatches.SingleOrDefaultAsync(b => b.Id == id && b.Purpose != AchPurpose.Bills, ct);
 
     public void Add(PayrollPayment payment) => db.PayrollPayments.Add(payment);
 

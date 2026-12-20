@@ -98,6 +98,24 @@ public sealed class Paycheck
     public DateTimeOffset? PrintedAt { get; private set; }
 
     public Guid? BankAccountId { get; private set; }
+
+    /// <summary>How the net pay leaves: decided on approval, by direct deposit when the employee's accounts are ready for the pay date.</summary>
+    public PaidBy PaidBy { get; private set; }
+
+    /// <summary>On a draft: pay this one by check even though the employee has direct deposit.</summary>
+    public bool CheckThisTime { get; private set; }
+
+    /// <summary>The direct deposits, as JSON (<see cref="Deposits"/>); null when paid by check.</summary>
+    public string? DepositList { get; private set; }
+
+    /// <summary>The bank file its direct deposit went in; null until then, and again if that file is withdrawn.</summary>
+    public Guid? AchBatchId { get; private set; }
+
+    /// <summary>Where the net pay went by direct deposit, as split when approved.</summary>
+    public IReadOnlyList<PaycheckDeposit> Deposits => DirectDeposits.Parse(DepositList);
+
+    public bool ByDirectDeposit => PaidBy == PaidBy.DirectDeposit;
+
     public string? CheckNumber { get; private set; }
     public Guid? JournalEntryId { get; private set; }
     public string? Memo { get; private set; }
@@ -212,13 +230,36 @@ public sealed class Paycheck
     {
         if (Status != PaycheckStatus.Approved || IsHistory)
             throw new DomainException("paycheck.not_printable", "Only an approved paycheck that was posted can be printed as a check.");
+        if (ByDirectDeposit)
+            throw new DomainException("paycheck.direct_deposit", "This paycheck is paid by direct deposit, so there's no check to print.");
         if (CheckNumber is null && number is not null)
             CheckNumber = Text.Optional(number, 20, "paycheck.check_number_too_long", "Check number");
         PrintedAt = now.ToUniversalTime();
     }
 
-    /// <summary>Approved and posted: the entry the posting engine staged, and how the net pay leaves.</summary>
-    public void Approve(int number, Guid? journalEntryId, Guid? bankAccountId, string? checkNumber, DateTimeOffset now, string actor)
+    /// <summary>On a draft: pay it by check this time, or by direct deposit again when the employee has it.</summary>
+    public void PayByCheckThisTime(bool check)
+    {
+        EnsureDraft();
+        CheckThisTime = check;
+    }
+
+    /// <summary>Its direct deposit went in a bank file.</summary>
+    public void InBankFile(Guid batchId)
+    {
+        if (!ByDirectDeposit || Status != PaycheckStatus.Approved)
+            throw new DomainException("paycheck.not_direct_deposit", "Only an approved paycheck paid by direct deposit goes in a bank file.");
+        if (AchBatchId is not null)
+            throw new DomainException("paycheck.in_bank_file", "This paycheck is already in a bank file.");
+        AchBatchId = batchId;
+    }
+
+    /// <summary>Its bank file was withdrawn: it can go in another.</summary>
+    public void BankFileWithdrawn() => AchBatchId = null;
+
+    /// <summary>Approved and posted: the entry the posting engine staged, and how the net pay leaves (<paramref name="deposits"/> when by direct deposit).</summary>
+    public void Approve(int number, Guid? journalEntryId, Guid? bankAccountId, string? checkNumber, DateTimeOffset now, string actor,
+        IReadOnlyList<PaycheckDeposit>? deposits = null)
     {
         EnsureDraft();
         if (Gross <= 0m)
@@ -227,6 +268,15 @@ public sealed class Paycheck
             throw new DomainException("paycheck.bank_required", "Choose the bank account the pay comes out of.");
         Number = number > 0 ? number : throw new DomainException("paycheck.number", "A paycheck number is more than zero.");
         (JournalEntryId, BankAccountId) = (journalEntryId, bankAccountId);
+        if (deposits is { Count: > 0 })
+        {
+            if (IsHistory || deposits.Sum(d => d.Amount) != Net || checkNumber is not null)
+                throw new DomainException("paycheck.deposits", "A direct deposit pays the whole net pay of a posted paycheck, with no check.");
+            (PaidBy, DepositList) = (PaidBy.DirectDeposit, DirectDeposits.Serialize(deposits));
+        }
+        else
+            (PaidBy, DepositList) = (PaidBy.Check, null);
+
         CheckNumber = Text.Optional(checkNumber, 20, "paycheck.check_number_too_long", "Check number");
         (Status, ApprovedAt, ApprovedBy) = (PaycheckStatus.Approved, now.ToUniversalTime(), actor);
     }
@@ -235,6 +285,9 @@ public sealed class Paycheck
     {
         if (Status == PaycheckStatus.Voided)
             throw new DomainException("paycheck.voided", "This paycheck is already voided.");
+        if (AchBatchId is not null)
+            throw new DomainException("paycheck.in_bank_file",
+                "This paycheck's direct deposit is in a bank file. If the bank never got the file, withdraw the file first; if it did, the pay has gone to the employee and is put right on a later paycheck.");
         Status = PaycheckStatus.Voided;
         VoidReason = Text.Optional(reason, 200, "paycheck.void_reason_too_long", "Reason") ?? (JournalEntryId is null ? "Discarded" : "Voided");
     }
@@ -359,6 +412,11 @@ public sealed class PayrollSettings
             ? percent : throw new DomainException("payroll.suta_rate", "Georgia's unemployment rate is a percent between 0 and 15, with up to four decimals.");
         SutaYear = year is null or (>= 2000 and <= 2100) ? year : throw new DomainException("payroll.suta_year", "Enter the year the rate is for.");
     }
+
+    /// <summary>Net pay approved for direct deposit and not yet sent to the bank in a file (an other current liability).</summary>
+    public Guid? NetPayClearingAccountId { get; private set; }
+
+    public void SetNetPayClearing(Guid account) => NetPayClearingAccountId = account;
 
     public void SetAccounts(Guid wages, Guid employerTaxes, Guid federal, Guid fica, Guid futa, Guid georgia, Guid georgiaSuta) =>
         (WagesAccountId, EmployerTaxesAccountId, FederalWithholdingAccountId, FicaAccountId, FutaAccountId, GeorgiaWithholdingAccountId, GeorgiaSutaAccountId) =

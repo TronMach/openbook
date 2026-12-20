@@ -1,0 +1,262 @@
+@page "/payroll/direct-deposit"
+@inject PayrollService Payroll
+@inject DirectDepositService Deposits
+@inject AccountService Accounts
+@inject OpenBook.Application.Purchases.AchService Ach
+
+<PageTitle>@L["Direct deposit"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Direct deposit"]</h1>
+        <ActionLink Class="button secondary" Href="/payroll/employees">@L["Employees"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/payroll">@L["Payroll"]</ActionLink>
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (Done == "file")
+    {
+        <div class="alert success" role="status">@L["The bank file is made. Download it below and upload it to your bank."]</div>
+    }
+    else if (Done == "withdrawn")
+    {
+        <div class="alert success" role="status">@L["File withdrawn."]</div>
+    }
+
+    @if (!_on)
+    {
+        <p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn it on"]</ActionLink></p>
+    }
+    else
+    {
+        <p class="muted">@L["OpenBook doesn't send money. It makes the file of a payday's net pay (NACHA, one PPD batch named PAYROLL) that you upload to your bank's ACH page; your bank needs an ACH origination agreement with your business first. Paychecks paid this way wait in Net Pay Clearing until their file is made, which moves the file's total to the bank on its effective date: the one line the bank's statement shows."]</p>
+
+        @if (_banks.Count == 0)
+        {
+            <div class="alert notice" role="note">
+                @L["No bank account has its ACH details yet (the bank's routing number, your company ID and the origin it gave you)."]
+                <ActionLink Href="/purchases/ach">@L["Enter them under ACH payments"]</ActionLink>
+            </div>
+        }
+
+        <section class="card" id="send" aria-labelledby="send-title">
+            <h2 id="send-title">@L["Pay to send"]</h2>
+            @if (_toSend.Count == 0)
+            {
+                <p>@L["Nothing waiting: every approved direct deposit is in a file."]</p>
+            }
+            else
+            {
+                @foreach (var group in _toSend.GroupBy(d => (d.Paycheck.BankAccountId, d.Paycheck.PayDate)))
+                {
+                    var first = group.First();
+                    var effective = Effective(first.EffectiveDate);
+                    var late = first.UploadBy < _today;
+                    var key = $"{group.Key.BankAccountId:N}-{group.Key.PayDate:yyyyMMdd}";
+                    <PostForm Action="/payroll/direct-deposit/file">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="bankAccountId" value="@group.Key.BankAccountId" />
+                        <h3>@L["Payday {0}, from {1}", group.Key.PayDate.ToString("d"), BankName(group.Key.BankAccountId)]</h3>
+                        <p class="@(late ? "alert notice" : "hint")">
+                            @if (late)
+                            {
+                                @L["Banks usually want the file {0} banking days before the effective date, so by {1}. That's passed: send it now and ask your bank whether it can still settle on time, or pay by check.", DirectDeposits.UploadDaysBefore, first.UploadBy.ToString("d")]
+                            }
+                            else
+                            {
+                                @L["Upload by {0} for the money to reach the employees on {1} (most banks want it {2} banking days ahead; check your bank's cutoff time).", first.UploadBy.ToString("d"), first.EffectiveDate.ToString("d"), DirectDeposits.UploadDaysBefore]
+                            }
+                        </p>
+                        <table class="data">
+                            <thead>
+                                <tr>
+                                    <th><span class="visually-hidden">@L["Include"]</span></th>
+                                    <th>@L["Paycheck"]</th>
+                                    <th>@L["Employee"]</th>
+                                    <th>@L["Accounts"]</th>
+                                    <th class="num">@L["Net pay"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var d in group)
+                                {
+                                    <tr>
+                                        <td><input type="checkbox" name="pick" value="@d.Paycheck.Id" checked aria-label="@L["Include paycheck {0}", d.Paycheck.Number]" /></td>
+                                        <td><a href="/payroll/paychecks/@d.Paycheck.Id">@d.Paycheck.Number</a></td>
+                                        <td>@d.EmployeeName</td>
+                                        <td>@string.Join(", ", d.Paycheck.Deposits.Select(x => $"•••• {x.Last4}: {x.Amount:N2}"))</td>
+                                        <td class="num">@d.Paycheck.Net.ToString("N2")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <div class="row">
+                            <div class="field">
+                                <label for="@($"eff-{key}")">@L["Effective date"]</label>
+                                <input id="@($"eff-{key}")" name="effectiveDate" type="date" required value="@effective.ToString("yyyy-MM-dd")" />
+                                <span class="hint">@L["The day the money is to reach the accounts: a banking day, the payday or the one before."]</span>
+                            </div>
+                            <div class="actions"><button type="submit">@L["Make the bank file"]</button></div>
+                        </div>
+                    </PostForm>
+                }
+            }
+        </section>
+
+        <section class="card" id="prenotes" aria-labelledby="prenotes-title">
+            <h2 id="prenotes-title">@L["Prenotes to send"]</h2>
+            @if (_prenotes.Count == 0)
+            {
+                <p>@L["No account is waiting for a prenote."]</p>
+            }
+            else
+            {
+                <p class="hint">@L["A prenote is a zero-dollar entry that lets the employee's bank check the account before pay goes to it. If the bank finds a problem, it sends a return or a notice of change within a few days. Pay goes to the account from {0} banking days after the prenote's effective date; until then the employee is paid by check.", DirectDeposits.PrenoteWaitDays]</p>
+                <PostForm Action="/payroll/direct-deposit/prenotes">
+                    <AntiforgeryToken />
+                    <table class="data">
+                        <thead>
+                            <tr>
+                                <th><span class="visually-hidden">@L["Include"]</span></th>
+                                <th>@L["Employee"]</th>
+                                <th>@L["Account"]</th>
+                                <th>@L["Routing number"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in _prenotes)
+                            {
+                                <tr>
+                                    <td><input type="checkbox" name="pick" value="@p.Account.Id" checked aria-label="@L["Include {0}'s account {1}", p.EmployeeName, p.Account.Masked]" /></td>
+                                    <td><a href="@($"/payroll/employees/{p.Account.EmployeeId}/direct-deposit")">@p.EmployeeName</a></td>
+                                    <td>@p.Account.Masked</td>
+                                    <td>@p.Account.RoutingNumber</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <div class="row">
+                        <div class="field">
+                            <label for="pre-bank">@L["From"]</label>
+                            <select id="pre-bank" name="bankAccountId">
+                                @foreach (var bank in _banks)
+                                {
+                                    <option value="@bank.Id">@bank.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="pre-date">@L["Effective date"]</label>
+                            <input id="pre-date" name="effectiveDate" type="date" required value="@_nextBankingDay.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="actions"><button type="submit">@L["Make the prenote file"]</button></div>
+                    </div>
+                </PostForm>
+            }
+        </section>
+
+        <section class="card" id="files" aria-labelledby="files-title">
+            <h2 id="files-title">@L["Bank files"]</h2>
+            @if (_files.Count == 0)
+            {
+                <p>@L["No files yet."]</p>
+            }
+            else
+            {
+                <table class="data">
+                    <thead>
+                        <tr>
+                            <th>@L["Made"]</th>
+                            <th>@L["Kind"]</th>
+                            <th>@L["Effective date"]</th>
+                            <th>@L["From"]</th>
+                            <th class="num">@L["Entries"]</th>
+                            <th class="num">@L["Total"]</th>
+                            <th><span class="visually-hidden">@L["Actions"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var f in _files)
+                        {
+                            var b = f.Batch;
+                            <tr class="@(b.WithdrawnAt is null ? null : "muted")">
+                                <td>@b.CreatedAt.InCompanyTime().ToString("g")</td>
+                                <td>@(b.Purpose == OpenBook.Domain.Purchases.AchPurpose.Prenote ? L["Prenotes"] : L["Pay: {0} paychecks", f.Paychecks])</td>
+                                <td>@b.EffectiveDate.ToString("d")</td>
+                                <td>@f.AccountName</td>
+                                <td class="num">@b.EntryCount</td>
+                                <td class="num">@b.Total.ToString("N2")</td>
+                                <td>
+                                    @if (b.WithdrawnAt is { } withdrawn)
+                                    {
+                                        @L["Withdrawn {0}: {1}", withdrawn.InCompanyTime().ToString("d"), b.WithdrawReason ?? ""]
+                                    }
+                                    else
+                                    {
+                                        <a href="@($"/payroll/direct-deposit/files/{b.Id}")" download>@L["Download"]</a>
+                                        <details>
+                                            <summary>@L["Withdraw"]</summary>
+                                            <PostForm Action="@($"/payroll/direct-deposit/files/{b.Id}/withdraw")">
+                                                <AntiforgeryToken />
+                                                <label for="@($"why-{b.Id}")">@L["Why (the bank never got it, or refused it)"]</label>
+                                                <input id="@($"why-{b.Id}")" name="reason" maxlength="500" required />
+                                                <button type="submit" class="secondary" data-confirm="@L["Withdraw this file? Only if the bank never got it: its paychecks wait for a new file."]">@L["Withdraw the file"]</button>
+                                            </PostForm>
+                                        </details>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="hint">@L["Each download is in the audit log, since the file holds the employees' account numbers. Delete it from your computer once it's uploaded."]</p>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private bool _on;
+    private DateOnly _today;
+    private DateOnly _nextBankingDay;
+    private IReadOnlyList<DepositToSend> _toSend = [];
+    private IReadOnlyList<PrenoteToSend> _prenotes = [];
+    private IReadOnlyList<DepositFile> _files = [];
+    private IReadOnlyList<Account> _banks = [];
+    private ChartOfAccounts? _chart;
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Done { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _today = CompanyTime.Today;
+        _nextBankingDay = PayrollCalendar.NextBusinessDay(_today, HolidayCalendar.FederalReserve);
+        _on = await Payroll.IsOnAsync();
+        if (!_on)
+            return;
+        _toSend = await Deposits.ToSendAsync();
+        _prenotes = await Deposits.PrenotesToSendAsync();
+        _files = await Deposits.FilesAsync();
+        _chart = await Accounts.GetChartAsync();
+        var banks = new List<Account>();
+        foreach (var bank in _chart.Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type == AccountType.Bank))
+        {
+            if (await Ach.GetSettingsAsync(bank.Id) is not null)
+                banks.Add(bank);
+        }
+
+        _banks = banks;
+    }
+
+    /// <summary>The payday's effective date, or the next banking day once that's passed.</summary>
+    private DateOnly Effective(DateOnly effective) => effective >= _today && DirectDeposits.IsBankingDay(effective) ? effective : PayrollCalendar.OnOrAfter(_today, HolidayCalendar.FederalReserve);
+
+    private string BankName(Guid? id) => id is { } b && _chart?.Find(b) is { } account ? account.Name : "?";
+}

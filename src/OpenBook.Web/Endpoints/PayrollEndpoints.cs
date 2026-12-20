@@ -218,12 +218,14 @@ public static class PayrollEndpoints
     /// <summary>Checks and pay stubs: printed as PDFs, and stubs emailed only when someone presses Email.</summary>
     private static void MapStubs(IEndpointRouteBuilder app)
     {
-        // Fields: firstNumber. Every approved paycheck on the run, by employee.
+        // Fields: firstNumber. Every approved paycheck on the run paid by check, by employee.
         app.MapPost("/payroll/runs/{id:guid}/checks", async (Guid id, IFormCollection form, HttpContext http, PayStubs stubs, CancellationToken ct) =>
         {
             try
             {
-                var paychecks = (await stubs.ApprovedOnAsync(id, ct)).Where(p => !p.IsHistory).Select(p => p.Id).ToList();
+                var paychecks = (await stubs.ApprovedOnAsync(id, ct)).Where(p => !p.IsHistory && !p.ByDirectDeposit).Select(p => p.Id).ToList();
+                if (paychecks.Count == 0)
+                    return Back($"/payroll/runs/{id}", "Every paycheck on this run is paid by direct deposit, so there are no checks to print.");
                 return Pdf(http, await stubs.PrintChecksAsync(paychecks, form["firstNumber"], ct));
             }
             catch (DomainException ex)

@@ -4688,6 +4688,78 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.ToTable("Employees", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Payroll.EmployeeBankAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountLast4")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("PrenoteBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("PrenoteDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("PrenoteWanted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ProtectedAccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("RoutingNumber")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)");
+
+                    b.Property<string>("Split")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long?>("SplitValue")
+                        .HasColumnType("bigint")
+                        .HasColumnName("SplitValueHundredths");
+
+                    b.Property<string>("StopReason")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateOnly?>("StoppedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("PrenoteBatchId");
+
+                    b.ToTable("EmployeeBankAccounts", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Payroll.PayRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4757,6 +4829,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AchBatchId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset?>("ApprovedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -4771,6 +4846,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<bool>("CheckThisTime")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -4778,6 +4856,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("DepositList")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
@@ -4817,6 +4899,11 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
 
                     b.Property<int>("Number")
                         .HasColumnType("integer");
+
+                    b.Property<string>("PaidBy")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<DateOnly>("PayDate")
                         .HasColumnType("date");
@@ -4866,6 +4953,8 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasColumnType("character varying(4000)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AchBatchId");
 
                     b.HasIndex("BankAccountId");
 
@@ -5045,6 +5134,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(1)
                         .HasColumnType("character varying(1)");
 
+                    b.Property<Guid?>("NetPayClearingAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<long>("SutaPercent")
                         .HasColumnType("bigint")
                         .HasColumnName("SutaPercentTenThousandths");
@@ -5085,6 +5177,8 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasIndex("GeorgiaSutaAccountId");
 
                     b.HasIndex("GeorgiaWithholdingAccountId");
+
+                    b.HasIndex("NetPayClearingAccountId");
 
                     b.HasIndex("WagesAccountId");
 
@@ -5690,8 +5784,16 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(1)
                         .HasColumnType("character varying(1)");
 
+                    b.Property<Guid?>("JournalEntryId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ProtectedContent")
                         .HasColumnType("text");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<long>("Total")
                         .HasColumnType("bigint")
@@ -5711,6 +5813,8 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId");
+
+                    b.HasIndex("JournalEntryId");
 
                     b.ToTable("AchBatches", (string)null);
                 });
@@ -12355,6 +12459,20 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Payroll.EmployeeBankAccount", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Payroll.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OpenBook.Domain.Purchases.AchBatch", null)
+                        .WithMany()
+                        .HasForeignKey("PrenoteBatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Payroll.PayRun", b =>
                 {
                     b.HasOne("OpenBook.Domain.Accounts.Account", null)
@@ -12365,6 +12483,11 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
 
             modelBuilder.Entity("OpenBook.Domain.Payroll.Paycheck", b =>
                 {
+                    b.HasOne("OpenBook.Domain.Purchases.AchBatch", null)
+                        .WithMany()
+                        .HasForeignKey("AchBatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("OpenBook.Domain.Accounts.Account", null)
                         .WithMany()
                         .HasForeignKey("BankAccountId")
@@ -12471,6 +12594,11 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasOne("OpenBook.Domain.Accounts.Account", null)
                         .WithMany()
                         .HasForeignKey("GeorgiaWithholdingAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("NetPayClearingAccountId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("OpenBook.Domain.Accounts.Account", null)
@@ -12864,6 +12992,11 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("OpenBook.Domain.Ledger.JournalEntry", null)
+                        .WithMany()
+                        .HasForeignKey("JournalEntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Purchases.AchSettings", b =>
