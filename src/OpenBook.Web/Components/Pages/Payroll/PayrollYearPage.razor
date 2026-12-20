@@ -1,0 +1,336 @@
+@page "/payroll/years/{Year:int}"
+@inject PayrollService Payroll
+@inject PayrollYearService Years
+
+<PageTitle>@L["Year end {0}", Year] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Year end {0}", Year]</h1>
+        <ActionLink Class="button secondary" Href="/payroll/quarters">@L["Quarterly returns"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/payroll/liabilities">@L["Pay liabilities"]</ActionLink>
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (Filed is not null)
+    {
+        <div class="alert success" role="status">@L["Marked as filed."]</div>
+    }
+    else if (Saved is not null)
+    {
+        <div class="alert success" role="status">@L["Saved."]</div>
+    }
+    else if (Emailed is not null)
+    {
+        <div class="alert success" role="status">
+            @L["W-2s emailed: {0}. On paper (no consent to email): {1}.", Emailed, Paper ?? "0"]
+            @if (!string.IsNullOrEmpty(NoEmail))
+            {
+                @(" ")@L["No email address: {0}.", NoEmail]
+            }
+            @if (!string.IsNullOrEmpty(Failed))
+            {
+                @(" ")@L["Not sent: {0}", Failed]
+            }
+        </div>
+    }
+
+    @if (!_on)
+    {
+        <p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn it on"]</ActionLink></p>
+    }
+    else if (_report is null)
+    {
+        <p>@L["There's no such year."]</p>
+    }
+    else
+    {
+        var r = _report;
+        var f = r.Federal;
+        <p class="muted">@L["Worked out from {0} approved paychecks paid in {1}, those from before OpenBook included. OpenBook fills the forms and writes the files; you check them, give employees their W-2s, and file and pay yourself.", r.Paychecks, Year]</p>
+        @foreach (var warning in r.Warnings)
+        {
+            <div class="alert notice" role="note">@warning</div>
+        }
+
+        <section class="card" id="w2s" aria-labelledby="w2s-title">
+            <h2 id="w2s-title">@L["W-2s and W-3"] <span class="muted">@L["due {0}", r.DueW2.ToString("d")]</span></h2>
+            @if (r.W2s.Count == 0)
+            {
+                <p>@L["No paychecks were paid this year."]</p>
+            }
+            else
+            {
+                <table class="data">
+                    <thead>
+                        <tr>
+                            <th>@L["Employee"]</th>
+                            <th class="num">@L["1 Wages"]</th>
+                            <th class="num">@L["2 Federal tax"]</th>
+                            <th class="num">@L["3 Social Security wages"]</th>
+                            <th class="num">@L["4 Social Security tax"]</th>
+                            <th class="num">@L["5 Medicare wages"]</th>
+                            <th class="num">@L["6 Medicare tax"]</th>
+                            <th class="num">@L["16 Georgia wages"]</th>
+                            <th class="num">@L["17 Georgia tax"]</th>
+                            <th><span class="visually-hidden">@L["Copy"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var w in r.Sorted)
+                        {
+                            var e = r.Employees.GetValueOrDefault(w.EmployeeId);
+                            <tr>
+                                <td><a href="/payroll/employees/@w.EmployeeId">@(e?.Name ?? "?")</a></td>
+                                <td class="num">@w.Wages.ToString("N2")</td>
+                                <td class="num">@w.FederalIncomeTax.ToString("N2")</td>
+                                <td class="num">@w.SocialSecurityWages.ToString("N2")</td>
+                                <td class="num">@w.SocialSecurityTax.ToString("N2")</td>
+                                <td class="num">@w.MedicareWages.ToString("N2")</td>
+                                <td class="num">@w.MedicareTax.ToString("N2")</td>
+                                <td class="num">@w.StateWages.ToString("N2")</td>
+                                <td class="num">@w.StateTax.ToString("N2")</td>
+                                <td>
+                                    @if (r.CanFillW2)
+                                    {
+                                        <ActionLink Href="@($"/payroll/years/{Year}/w2/{w.EmployeeId}.pdf")" target="_blank">@L["W-2 (PDF)"]</ActionLink>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        <tr>
+                            <td><strong>@L["W-3 totals ({0} forms)", r.W3.Forms]</strong></td>
+                            <td class="num"><strong>@r.W3.Wages.ToString("N2")</strong></td>
+                            <td class="num"><strong>@r.W3.FederalIncomeTax.ToString("N2")</strong></td>
+                            <td class="num"><strong>@r.W3.SocialSecurityWages.ToString("N2")</strong></td>
+                            <td class="num"><strong>@r.W3.SocialSecurityTax.ToString("N2")</strong></td>
+                            <td class="num"><strong>@r.W3.MedicareWages.ToString("N2")</strong></td>
+                            <td class="num"><strong>@r.W3.MedicareTax.ToString("N2")</strong></td>
+                            <td class="num"><strong>@r.W3.StateWages.ToString("N2")</strong></td>
+                            <td class="num"><strong>@r.W3.StateTax.ToString("N2")</strong></td>
+                            <td></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p class="hint">@L["Box 6 includes Additional Medicare Tax. Boxes 7 to 14 are left empty: OpenBook doesn't keep tips, dependent care, retirement plans or other box 12 amounts yet. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail."]</p>
+            }
+        </section>
+
+        <section class="card" id="copies" aria-labelledby="copies-title">
+            <h2 id="copies-title">@L["Employees' copies"] <span class="muted">@L["due {0}", r.DueW2.ToString("d")]</span></h2>
+            @if (!r.CanFillW2)
+            {
+                <p>@L["This version of OpenBook doesn't have the IRS's Form W-2 for {0} yet. Update OpenBook.", Year]</p>
+            }
+            else if (r.W2s.Count > 0)
+            {
+                <p>@L["Copies B, C and 2 of each employee's W-2, filled in on the IRS's own form, two employees to a sheet: cut each sheet in half. The Social Security number shows only its last four digits, as the IRS allows on employees' copies."]</p>
+                <div class="actions">
+                    <ActionLink Class="button" Href="@($"/payroll/years/{Year}/w2-copies.pdf")" target="_blank">@L["Employees' W-2 copies (PDF)"]</ActionLink>
+                </div>
+                @if (r.ElectronicCopies.Count > 0)
+                {
+                    <p>@L["{0} of {1} employees agreed to get their W-2 by email; the rest get theirs on paper.", r.ElectronicCopies.Count, r.W2s.Count]</p>
+                    @if (r.Ended(_today))
+                    {
+                        <PostForm Action="@($"/payroll/years/{Year}/email-w2s")">
+                            <AntiforgeryToken />
+                            <button type="submit" class="secondary" data-confirm="@L["Email each employee who agreed to it their W-2 now?"]">@L["Email W-2s to those who agreed"]</button>
+                        </PostForm>
+                    }
+                }
+                <p class="hint">@L["An employee gets their W-2 by email only if they agreed to it, which you note on their page (Electronic W-2). Everyone else gets it on paper by the due date."]</p>
+            }
+        </section>
+
+        <section class="card" id="w2-file" aria-labelledby="w2file-title">
+            <h2 id="w2file-title">@L["W-2 file for the Social Security Administration and Georgia"] <span class="muted">@L["due {0}", r.DueW2.ToString("d")]</span></h2>
+            <p>@L["One file in the SSA's EFW2 layout, with Georgia's state records in it. Check it in AccuWage Online, upload it in the SSA's Business Services Online, then upload the same file in the Georgia Tax Center (W2, EFW-2 format) with the G-1003 below. It holds full Social Security numbers: keep it safe and delete it once it's uploaded."]</p>
+            @if (r.FileProblems.Count > 0)
+            {
+                <p>@L["The file needs:"]</p>
+                <ul>
+                    @foreach (var problem in r.FileProblems)
+                    {
+                        <li>@problem</li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <div class="actions">
+                    <ActionLink Class="button" Href="@($"/payroll/years/{Year}/w2.txt")">@L["W-2 file (EFW2)"]</ActionLink>
+                </div>
+            }
+            <details open="@(r.FileProblems.Count > 0)">
+                <summary>@L["The file's details"]</summary>
+                <PostForm Action="/payroll/settings/w2">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="back" value="@($"/payroll/years/{Year}")" />
+                    <div class="row">
+                        <div class="field">
+                            <label for="bso-user">@L["Business Services Online user ID"]</label>
+                            <input id="bso-user" name="bsoUserId" maxlength="8" autocomplete="off" value="@r.Settings.BsoUserId" />
+                        </div>
+                        <div class="field">
+                            <label for="kind-of-employer">@L["Kind of employer"]</label>
+                            <select id="kind-of-employer" name="kindOfEmployer">
+                                @foreach (var (kind, label) in Kinds)
+                                {
+                                    <option value="@kind" selected="@(r.Settings.KindOfEmployer == kind)">@label</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="field">
+                            <label for="contact-name">@L["Contact name"]</label>
+                            <input id="contact-name" name="contactName" maxlength="27" value="@r.Settings.W2ContactName" />
+                        </div>
+                        <div class="field">
+                            <label for="contact-phone">@L["Contact phone"]</label>
+                            <input id="contact-phone" name="contactPhone" type="tel" maxlength="20" value="@r.Settings.W2ContactPhone" />
+                        </div>
+                        <div class="field">
+                            <label for="contact-email">@L["Contact email"]</label>
+                            <input id="contact-email" name="contactEmail" type="email" maxlength="40" value="@r.Settings.W2ContactEmail" />
+                        </div>
+                    </div>
+                    <p class="hint">@L["The user ID is the one you sign in to Business Services Online with, to upload the file. The SSA and Georgia write to the contact about any problem with the file."]</p>
+                    <div class="actions"><button type="submit" class="secondary">@L["Save"]</button></div>
+                </PostForm>
+            </details>
+            <FilingBox Filing="r.Filed(PayrollForm.FormW2)" Form="PayrollForm.FormW2" Ended="r.Ended(_today)" Page="@($"/payroll/years/{Year}")" />
+        </section>
+
+        <section class="card" id="940" aria-labelledby="f940-title">
+            <h2 id="f940-title">@L["Form 940"] <span class="muted">@L["due {0}", r.Due940.ToString("d")]</span></h2>
+            <table class="data">
+                <thead><tr><th>@L["Line"]</th><th>@L["What it is"]</th><th class="num">@L["Amount"]</th></tr></thead>
+                <tbody>
+                    <tr><td>1a</td><td>@L["State where you paid unemployment tax"]</td><td class="num">@(f.MultiState ? L["more than one (1b)"].Value : f.State ?? "")</td></tr>
+                    <tr><td>3</td><td>@L["Total payments to all employees"]</td><td class="num">@f.TotalPayments.ToString("N2")</td></tr>
+                    <tr><td>4</td><td>@L["Payments exempt from FUTA tax"]</td><td class="num">@f.ExemptPayments.ToString("N2")</td></tr>
+                    <tr><td>5</td><td>@L["Payments to each employee over the wage base"]</td><td class="num">@f.OverWageBase.ToString("N2")</td></tr>
+                    <tr><td>6</td><td>@L["Subtotal"]</td><td class="num">@f.Subtotal.ToString("N2")</td></tr>
+                    <tr><td>7</td><td>@L["Total taxable FUTA wages"]</td><td class="num">@f.TaxableWages.ToString("N2")</td></tr>
+                    <tr><td>8</td><td>@L["FUTA tax before adjustments (× 0.006)"]</td><td class="num">@f.Tax.ToString("N2")</td></tr>
+                    <tr><td>12</td><td>@L["Total FUTA tax after adjustments"]</td><td class="num"><strong>@f.Tax.ToString("N2")</strong></td></tr>
+                    <tr><td>13</td><td>@L["FUTA tax deposited for the year"]</td><td class="num">@f.Deposits.ToString("N2")</td></tr>
+                    @if (f.BalanceDue > 0m)
+                    {
+                        <tr><td>14</td><td>@L["Balance due"]</td><td class="num">@f.BalanceDue.ToString("N2")</td></tr>
+                    }
+                    @if (f.Overpayment > 0m)
+                    {
+                        <tr><td>15</td><td>@L["Overpayment: on the form, choose to apply it to the next return or have it refunded"]</td><td class="num">@f.Overpayment.ToString("N2")</td></tr>
+                    }
+                </tbody>
+            </table>
+            @if (f.HasPart5)
+            {
+                <h3>@L["Part 5: FUTA tax liability by quarter"]</h3>
+                <table class="data">
+                    <thead><tr><th>@L["Quarter"]</th><th class="num">@L["Liability"]</th></tr></thead>
+                    <tbody>
+                        @for (var q = 0; q < 4; q++)
+                        {
+                            <tr><td>@L["Quarter {0}", q + 1]</td><td class="num">@f.QuarterLiability[q].ToString("N2")</td></tr>
+                        }
+                        <tr><td><strong>@L["Total (equals line 12)"]</strong></td><td class="num"><strong>@f.QuarterLiability.Sum().ToString("N2")</strong></td></tr>
+                    </tbody>
+                </table>
+            }
+            <p class="hint">@L["Lines 9 and 10 (wages excluded from state unemployment tax, or state tax paid late) and 11 (a credit reduction state) are left blank: they don't apply to a Georgia employer that paid its DOL-4s on time. If they apply to you, fill them in on the form."]</p>
+            <div class="actions">
+                @if (r.CanFill940 && r.Paychecks > 0)
+                {
+                    <ActionLink Class="button" Href="@($"/payroll/years/{Year}/940.pdf")" target="_blank">@L["Form 940 (PDF)"]</ActionLink>
+                }
+            </div>
+            @if (!r.CanFill940)
+            {
+                <p class="hint">@L["This version of OpenBook doesn't have the IRS's Form 940 for {0} yet. Update OpenBook, or copy these figures onto the form from irs.gov.", Year]</p>
+            }
+            else
+            {
+                <p class="hint">@L["The IRS's own fillable form, filled in. Check it, answer Parts 6 and 7, sign it and file it. OpenBook doesn't file it."]</p>
+            }
+            <FilingBox Filing="r.Filed(PayrollForm.Form940)" Form="PayrollForm.Form940" Ended="r.Ended(_today)" Page="@($"/payroll/years/{Year}")" />
+        </section>
+
+        <section class="card" id="g1003" aria-labelledby="g1003-title">
+            <h2 id="g1003-title">@L["Georgia G-1003"] <span class="muted">@L["due {0}", r.DueGeorgia.ToString("d")]</span></h2>
+            @if (r.Georgia.Forms == 0)
+            {
+                <p>@L["No Georgia wages or withholding this year."]</p>
+            }
+            else
+            {
+                <dl class="facts">
+                    <dt>@L["W-2s with Georgia wages"]</dt>
+                    <dd>@r.Georgia.Forms</dd>
+                    <dt>@L["Georgia wages"]</dt>
+                    <dd>@r.Georgia.Wages.ToString("N2")</dd>
+                    <dt>@L["Georgia tax withheld"]</dt>
+                    <dd><strong>@r.Georgia.Withheld.ToString("N2")</strong></dd>
+                </dl>
+                <div class="actions">
+                    <ActionLink Class="button secondary" Href="@($"/payroll/years/{Year}/g1003.csv")">@L["G-1003 upload file (CSV)"]</ActionLink>
+                </div>
+                <p class="hint">@L["In the Georgia Tax Center, upload this file with \"G1003 CSV File Upload-Jan\", then the W-2 file above with \"W2 (EFW-2 Format)\". Georgia wants both by the due date, and an upload can't be mixed with another way of filing."]</p>
+            }
+            <FilingBox Filing="r.Filed(PayrollForm.GeorgiaG1003)" Form="PayrollForm.GeorgiaG1003" Ended="r.Ended(_today)" Page="@($"/payroll/years/{Year}")" />
+        </section>
+    }
+</div>
+
+@code {
+    private bool _on;
+    private DateOnly _today;
+    private YearReport? _report;
+
+    [Parameter]
+    public int Year { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Filed { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Emailed { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Paper { get; set; }
+
+    [SupplyParameterFromQuery(Name = "noemail")]
+    public string? NoEmail { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Failed { get; set; }
+
+    private IEnumerable<(char Code, string Label)> Kinds =>
+    [
+        ('N', L["None of these (most businesses)"].Value),
+        ('T', L["A 501(c) nonprofit (not a government)"].Value),
+        ('S', L["A state or local government"].Value),
+        ('Y', L["A state or local government 501(c)"].Value),
+        ('F', L["The federal government"].Value),
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _today = CompanyTime.Today;
+        _on = await Payroll.IsOnAsync();
+        if (_on && Year is >= 2000 and <= 2100)
+            _report = await Years.YearAsync(Year);
+    }
+}

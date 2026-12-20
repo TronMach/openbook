@@ -3,13 +3,15 @@ namespace OpenBook.Domain.Payroll;
 /// <summary>
 /// One approved paycheck's figures for a quarter's forms, from what it stored when it was approved (typed, imported or
 /// calculated alike). <see cref="AdditionalMedicareWages"/> is the part of its Medicare wages above the employee's $200,000
-/// for the year, worked out across the year's paychecks (<see cref="QuarterForms.AdditionalMedicareWages"/>).
+/// for the year, worked out across the year's paychecks (<see cref="QuarterForms.AdditionalMedicareWages"/>). The last three
+/// are for the year's forms (940, W-2, G-1003).
 /// </summary>
 public sealed record QuarterCheck(
     Guid EmployeeId, DateOnly PayDate, DateOnly PeriodStart, DateOnly PeriodEnd, bool IsHistory, bool InGeorgia,
     decimal Gross, decimal FederalIncomeWages, decimal FederalIncomeTax, decimal SocialSecurityWages, decimal MedicareWages, decimal AdditionalMedicareWages,
     decimal SocialSecurity, decimal Medicare, decimal AdditionalMedicare, decimal EmployerSocialSecurity, decimal EmployerMedicare,
-    decimal GeorgiaIncomeTax, decimal GeorgiaSutaWages, decimal GeorgiaSuta, decimal GeorgiaSutaAssessment)
+    decimal GeorgiaIncomeTax, decimal GeorgiaSutaWages, decimal GeorgiaSuta, decimal GeorgiaSutaAssessment,
+    decimal FutaWages = 0m, decimal Futa = 0m, decimal GeorgiaIncomeWages = 0m)
 {
     /// <summary>What the check adds to the 941's tax liability: income tax withheld and both shares of Social Security and Medicare.</summary>
     public decimal Liability941 => FederalIncomeTax + SocialSecurity + Medicare + AdditionalMedicare + EmployerSocialSecurity + EmployerMedicare;

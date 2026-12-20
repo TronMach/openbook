@@ -1,6 +1,6 @@
 # Payroll for OpenBook (L10 revived, planned 2026-12-17)
 
-A plan, not code. L10 has been "on hold indefinitely" since 2026-10-25 (`ROADMAP.md`); the user asked on 2026-12-17 to research and plan it again, and made the choices the same day (see **Decisions** at the end). Built so far: P1 + P2 (first part), P3 and P4a; see `payroll.md`. Each step is its own pull request with its tests, the user guide chapter it changes and its area notes; move each step's rules into `docs/dev/payroll.md` as it's built.
+A plan, not code. L10 has been "on hold indefinitely" since 2026-10-25 (`ROADMAP.md`); the user asked on 2026-12-17 to research and plan it again, and made the choices the same day (see **Decisions** at the end). Built so far: P1 + P2 (first part), P3, P4a and P4b; see `payroll.md`. Each step is its own pull request with its tests, the user guide chapter it changes and its area notes; move each step's rules into `docs/dev/payroll.md` as it's built.
 
 Sizes follow `ROADMAP.md`: S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
@@ -188,6 +188,8 @@ OpenBook fills, the user files. No e-filing. Needs P1's taxable wages, not P2's 
 - **New hires**: a new employee's to-do "report to Georgia's new hire registry within 10 days", with what to send.
 
 ### P4b Year-end forms (L)
+
+Built 2026-12-20 (rules in `payroll.md`, **Year end (P4b)**).
 
 - **940** figures and the filled PDF.
 - **W-2 and W-3**: employee copies as PDF with the SSN shortened to the last four, emailed only to employees who agreed to electronic copies (the consent is recorded), printed otherwise. Copy A for the SSA can't be printed on plain paper, so it goes as the **EFW2 file** for SSA Business Services Online (checked first in AccuWage), reused for the Georgia Tax Center's W-2/**G-1003** upload. Under 10 forms, the guide also shows keying them into BSO.

@@ -98,6 +98,12 @@ public sealed class Employee
     /// <summary>When the hire was reported to Georgia's new hire registry (due within 10 days of the hire date); null until then.</summary>
     public DateOnly? NewHireReportedOn { get; private set; }
 
+    /// <summary>
+    /// When the employee agreed to get their W-2 electronically (IRS Pub 15-A: consent given electronically, in a way that
+    /// shows they can open the form); null until then, and their W-2 is given on paper.
+    /// </summary>
+    public DateOnly? ElectronicW2ConsentOn { get; private set; }
+
     public string Name => $"{FirstName} {LastName}";
 
     /// <summary>"Last, First", for lists.</summary>
@@ -119,6 +125,9 @@ public sealed class Employee
             throw new DomainException("employee.new_hire_date", "The day reported is long before the hire date.");
         NewHireReportedOn = on;
     }
+
+    /// <summary>Notes the day the employee agreed to an electronic W-2, or clears it when they take the consent back.</summary>
+    public void SetElectronicW2Consent(DateOnly? on) => ElectronicW2ConsentOn = on;
 
     public static Employee Create(EmployeeDetails details)
     {

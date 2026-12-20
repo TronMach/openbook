@@ -271,6 +271,31 @@
 
         @if (_employee is not null)
         {
+            <section class="card" id="w2-consent" aria-labelledby="w2-consent-title">
+                <h2 id="w2-consent-title">@L["Electronic W-2"]</h2>
+                @if (_employee.ElectronicW2ConsentOn is { } agreed)
+                {
+                    <p>@L["{0} agreed on {1} to get their W-2 by email, so it's emailed to {2}.", _employee.Name, agreed.ToString("d"), _employee.Email ?? L["no address yet"].Value]</p>
+                    <PostForm Action="@($"/payroll/employees/{_employee.Id}/w2-consent")">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="consentOn" value="" />
+                        <button type="submit" class="secondary">@L["They took it back: paper from now on"]</button>
+                    </PostForm>
+                }
+                else
+                {
+                    <p>@L["W-2s are given on paper unless the employee agrees to get theirs electronically. The IRS asks for that agreement to be given electronically (by email, say), in a way that shows they can open the PDF, and to tell them they can ask for paper instead. Keep their reply."]</p>
+                    <PostForm Action="@($"/payroll/employees/{_employee.Id}/w2-consent")" class="row">
+                        <AntiforgeryToken />
+                        <div class="field">
+                            <label for="w2-consent-on">@L["Agreed on"]</label>
+                            <input id="w2-consent-on" name="consentOn" type="date" required value="@CompanyTime.Today.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="actions"><button type="submit">@L["Note the agreement"]</button></div>
+                    </PostForm>
+                }
+            </section>
+
             <section class="card" aria-labelledby="checks-title">
                 <h2 id="checks-title">@L["Paychecks"]</h2>
                 @if (_paychecks.Count == 0)

@@ -123,12 +123,24 @@ public sealed class PayrollPayment
     }
 }
 
-/// <summary>The quarterly returns OpenBook fills: the business files each one itself.</summary>
+/// <summary>
+/// The returns OpenBook fills: the business files each one itself. The first three are quarterly; the rest are for the
+/// year (<see cref="PayrollFiling.IsAnnual"/>), noted with quarter 0.
+/// </summary>
 public enum PayrollForm
 {
     Form941,
     GeorgiaG7,
     GeorgiaDol4,
+
+    /// <summary>The yearly FUTA return.</summary>
+    Form940,
+
+    /// <summary>The W-2s (and the W-3's totals) sent to the Social Security Administration.</summary>
+    FormW2,
+
+    /// <summary>Georgia's yearly withholding reconciliation, sent with the W-2s.</summary>
+    GeorgiaG1003,
 }
 
 /// <summary>
@@ -146,12 +158,13 @@ public sealed class PayrollFiling
 
     public Guid Id { get; private set; }
     public int Year { get; private set; }
+    /// <summary>1 to 4; 0 for a yearly return.</summary>
     public int Quarter { get; private set; }
     public PayrollForm Form { get; private set; }
     public DateOnly FiledOn { get; private set; }
     public bool Outside { get; private set; }
 
-    /// <summary>The tax the return reported (941 line 12, the G-7's withholding, the DOL-4's total due).</summary>
+    /// <summary>The tax the return reported (941 line 12, the G-7's withholding, the DOL-4's total due, 940 line 12, the W-3's wages, the G-1003's withholding).</summary>
     public decimal AmountReported { get; private set; }
 
     public string? Reference { get; private set; }
@@ -164,8 +177,14 @@ public sealed class PayrollFiling
     {
         PayrollForm.Form941 => "Form 941",
         PayrollForm.GeorgiaG7 => "Georgia G-7",
-        _ => "Georgia DOL-4",
+        PayrollForm.GeorgiaDol4 => "Georgia DOL-4",
+        PayrollForm.Form940 => "Form 940",
+        PayrollForm.FormW2 => "W-2s",
+        _ => "Georgia G-1003",
     };
+
+    /// <summary>A yearly return, noted with quarter 0.</summary>
+    public static bool IsAnnual(PayrollForm form) => form is PayrollForm.Form940 or PayrollForm.FormW2 or PayrollForm.GeorgiaG1003;
 
     public static PayrollFiling Create(int year, int quarter, PayrollForm form, DateOnly filedOn, bool outside, decimal amountReported, string? reference,
         string actor, DateTimeOffset now)
@@ -174,8 +193,10 @@ public sealed class PayrollFiling
             throw new DomainException("payrollfiling.form", "Choose the form that was filed.");
         if (year is < 2000 or > 2100)
             throw new DomainException("payrollfiling.year", "Enter the year the return is for.");
-        if (filedOn < PayrollCalendar.QuarterStart(year, quarter))
-            throw new DomainException("payrollfiling.before_quarter", "A return can't be filed before its quarter starts.");
+        if (IsAnnual(form) ? quarter != 0 : quarter is < 1 or > 4)
+            throw new DomainException("payrollfiling.quarter", IsAnnual(form) ? "A yearly return isn't for a quarter." : "Choose the quarter the return is for.");
+        if (filedOn < (IsAnnual(form) ? new DateOnly(year, 1, 1) : PayrollCalendar.QuarterStart(year, quarter)))
+            throw new DomainException("payrollfiling.before_quarter", IsAnnual(form) ? "A return can't be filed before its year starts." : "A return can't be filed before its quarter starts.");
         Money.EnsureCents(amountReported);
         if (amountReported < 0m)
             throw new DomainException("payrollfiling.amount", "The amount reported can't be below zero.");

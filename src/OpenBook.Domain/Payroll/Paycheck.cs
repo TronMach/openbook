@@ -307,6 +307,23 @@ public sealed class PayrollSettings
     /// <summary>The Georgia Department of Labor employer account number on the DOL-4.</summary>
     public string? GeorgiaDolAccount { get; private set; }
 
+    /// <summary>The W-2 file's contact: who the Social Security Administration and Georgia write to about it.</summary>
+    public string? W2ContactName { get; private set; }
+
+    public string? W2ContactPhone { get; private set; }
+    public string? W2ContactEmail { get; private set; }
+
+    /// <summary>The eight-character user ID of the person who uploads the file in SSA's Business Services Online (the file's RA record).</summary>
+    public string? BsoUserId { get; private set; }
+
+    /// <summary>
+    /// The W-2 file's kind of employer (EFW2 RE record): N none of these (most businesses), T a 501(c) nonprofit that isn't
+    /// a government, S a state or local government, Y a state or local 501(c), F federal.
+    /// </summary>
+    public char KindOfEmployer { get; private set; } = 'N';
+
+    public const string KindsOfEmployer = "NTSYF";
+
     public static PayrollSettings Create() => new() { Id = Guid.CreateVersion7(), SutaPercent = NewEmployerSutaPercent, WorkweekStart = DayOfWeek.Monday };
 
     public void SetWorkweek(DayOfWeek start) =>
@@ -318,6 +335,22 @@ public sealed class PayrollSettings
         GeorgiaPayer = Enum.IsDefined(georgia) ? georgia : throw new DomainException("payroll.georgia_payer", "Choose how often Georgia withholding is paid.");
         GeorgiaWithholdingId = Text.Optional(georgiaWithholdingId, 20, "payroll.georgia_id_too_long", "Georgia withholding number");
         GeorgiaDolAccount = Text.Optional(georgiaDolAccount, 20, "payroll.georgia_dol_too_long", "Georgia DOL account number");
+    }
+
+    public void SetW2Details(string? contactName, string? contactPhone, string? contactEmail, string? bsoUserId, char kindOfEmployer)
+    {
+        W2ContactName = Text.Optional(contactName, 27, "payroll.w2_contact_too_long", "Contact name");
+        var phone = new string([.. (contactPhone ?? "").Where(char.IsAsciiDigit)]);
+        W2ContactPhone = phone.Length == 0 ? null : phone.Length is >= 10 and <= 15 ? phone
+            : throw new DomainException("payroll.w2_phone", "Enter the contact's phone number with its area code.");
+        var email = Text.Optional(contactEmail, 40, "payroll.w2_email_too_long", "Contact email");
+        W2ContactEmail = email is null || (email.Contains('@', StringComparison.Ordinal) && !email.Contains(' ', StringComparison.Ordinal)) ? email
+            : throw new DomainException("payroll.w2_email", "Enter the contact's email address.");
+        var user = Text.Optional(bsoUserId, 8, "payroll.bso_user_too_long", "BSO user ID")?.ToUpperInvariant();
+        BsoUserId = user is null || (user.Length == 8 && user.All(char.IsAsciiLetterOrDigit)) ? user
+            : throw new DomainException("payroll.bso_user", "A Business Services Online user ID is eight letters and numbers.");
+        KindOfEmployer = KindsOfEmployer.Contains(char.ToUpperInvariant(kindOfEmployer), StringComparison.Ordinal) ? char.ToUpperInvariant(kindOfEmployer)
+            : throw new DomainException("payroll.kind_of_employer", "Choose the kind of employer.");
     }
 
     public void SetSuta(decimal percent, int? year)

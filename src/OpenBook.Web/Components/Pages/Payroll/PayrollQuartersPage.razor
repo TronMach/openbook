@@ -1,6 +1,7 @@
 @page "/payroll/quarters"
 @inject PayrollService Payroll
 @inject PayrollQuarterService Quarters
+@inject PayrollYearService Years
 
 <PageTitle>@L["Quarterly returns"] · OpenBook</PageTitle>
 
@@ -17,7 +18,35 @@
     }
     else
     {
-        <p class="muted">@L["Each quarter's Form 941, Georgia G-7 and DOL-4, worked out from its approved paychecks. OpenBook fills them; you check, sign and file them yourself, then mark them filed here."]</p>
+        <p class="muted">@L["Each quarter's Form 941, Georgia G-7 and DOL-4, and each year's W-2s, Form 940 and Georgia G-1003, worked out from the approved paychecks. OpenBook fills them; you check, sign and file them yourself, then mark them filed here."]</p>
+        @if (_years.Count > 0)
+        {
+            <h2>@L["Year end"]</h2>
+            <table class="data">
+                <thead>
+                    <tr>
+                        <th>@L["Year"]</th>
+                        <th class="num">@L["Paychecks"]</th>
+                        <th>@L["W-2s"]</th>
+                        <th>@L["Form 940"]</th>
+                        <th>@L["Georgia G-1003"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var y in _years)
+                    {
+                        <tr>
+                            <td><a href="@($"/payroll/years/{y.Year}")">@L["Year end {0}", y.Year]</a></td>
+                            <td class="num">@y.Paychecks</td>
+                            <td>@YearStatusText(y, PayrollForm.FormW2, y.DueW2)</td>
+                            <td>@YearStatusText(y, PayrollForm.Form940, y.Due940)</td>
+                            <td>@(y.HasGeorgia ? YearStatusText(y, PayrollForm.GeorgiaG1003, y.DueW2) : "")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <h2>@L["Quarters"]</h2>
+        }
         @if (_quarters.Count == 0)
         {
             <p>@L["No paychecks yet."]</p>
@@ -55,14 +84,24 @@
     private bool _on;
     private DateOnly _today;
     private IReadOnlyList<QuarterStatus> _quarters = [];
+    private IReadOnlyList<YearStatus> _years = [];
 
     protected override async Task OnInitializedAsync()
     {
         _today = CompanyTime.Today;
         _on = await Payroll.IsOnAsync();
         if (_on)
+        {
             _quarters = await Quarters.QuartersAsync(_today);
+            _years = await Years.YearsAsync(_today);
+        }
     }
+
+    private string YearStatusText(YearStatus y, PayrollForm form, DateOnly due) =>
+        y.Filed(form) is { } filed ? (filed.Outside ? L["Filed by a previous service"].Value : L["Filed {0}", filed.FiledOn.ToString("d")].Value)
+        : !y.Ended ? L["Due {0}, once the year ends", due.ToString("d")].Value
+        : due < _today ? L["Not marked filed: was due {0}", due.ToString("d")].Value
+        : L["Ready to file by {0}", due.ToString("d")].Value;
 
     private string Status(QuarterStatus q, PayrollForm form, DateOnly due) =>
         q.Filed(form) is { } filed ? (filed.Outside ? L["Filed by a previous service"].Value : L["Filed {0}", filed.FiledOn.ToString("d")].Value)
