@@ -76,6 +76,22 @@ public sealed class Paycheck
     public decimal GeorgiaIncomeWages { get; private set; }
     public decimal GeorgiaSutaWages { get; private set; }
 
+    /// <summary>The state the employee worked in when it was worked out (two letters); null on paychecks from before L10 P7, which were Georgia's.</summary>
+    public string? WorkState { get; private set; }
+
+    /// <summary>Unemployment wages in a state with no income tax, up to its wage base (L10 P7).</summary>
+    public decimal StateUnemploymentWages { get; private set; }
+
+    /// <summary>Washington paid leave wages (without tips), up to the cap.</summary>
+    public decimal PaidLeaveWages { get; private set; }
+
+    /// <summary>Notes the state the paycheck is worked out for (the employee's work state now).</summary>
+    public void ForState(string state)
+    {
+        EnsureDraft();
+        WorkState = state is { Length: 2 } ? state : throw new DomainException("paycheck.state", "The work state is two letters.");
+    }
+
     /// <summary>The part of <see cref="SocialSecurityWages"/> that is tips: W-2 box 7 and Form 941 line 5b, not box 3 or line 5a.</summary>
     public decimal SocialSecurityTips { get; private set; }
 
@@ -332,12 +348,13 @@ public sealed class Paycheck
 
     private void SetTaxable(TaxableWages t)
     {
-        foreach (var value in new[] { t.FederalIncome, t.SocialSecurity, t.Medicare, t.Futa, t.GeorgiaIncome, t.GeorgiaSuta, t.SocialSecurityTips })
+        foreach (var value in new[] { t.FederalIncome, t.SocialSecurity, t.Medicare, t.Futa, t.GeorgiaIncome, t.GeorgiaSuta, t.SocialSecurityTips, t.StateUnemployment, t.PaidLeave })
             Cents(value, "Taxable wages");
         if (t.SocialSecurityTips > t.SocialSecurity)
             throw new DomainException("paycheck.tips_wages", "Social Security tips can't be more than the Social Security wages.");
         (FederalIncomeWages, SocialSecurityWages, MedicareWages, FutaWages, GeorgiaIncomeWages, GeorgiaSutaWages, SocialSecurityTips) =
             (t.FederalIncome, t.SocialSecurity, t.Medicare, t.Futa, t.GeorgiaIncome, t.GeorgiaSuta, t.SocialSecurityTips);
+        (StateUnemploymentWages, PaidLeaveWages) = (t.StateUnemployment, t.PaidLeave);
     }
 
     private void EnsureNet()

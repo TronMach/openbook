@@ -1,0 +1,42 @@
+{
+  "jurisdiction": "states",
+  "year": 2027,
+  "checkedOn": "2026-12-20",
+  "states": [
+    {
+      "state": "AK", "wageBase": 56900, "employeePercent": 0.5, "assessmentPercent": 0,
+      "source": "Alaska Department of Labor and Workforce Development, Employment Security Tax FAQ: 2027 taxable wage base $56,900, employee rate 0.50%. The 2027 new employer table isn't out.",
+      "url": "https://www.labor.alaska.gov/estax/faq/w1.htm"
+    },
+    {
+      "state": "FL", "wageBase": 7000, "employeePercent": 0, "newEmployerPercent": 2.7, "assessmentPercent": 0,
+      "source": "Florida Department of Revenue, Employer Guide to Reemployment Tax (RT-800002): the first $7,000 of each employee's wages in a calendar year, set by law and unchanged for 2027.",
+      "url": "https://floridarevenue.com/Forms_library/current/guides/rt800002.pdf"
+    },
+    {
+      "state": "NV", "wageBase": 45400, "employeePercent": 0, "newEmployerPercent": 2.95, "assessmentPercent": 0.05, "assessmentName": "Career Enhancement Program",
+      "source": "Nevada DETR, UI Information for Employers: 2027 wage base $45,400; the 2.95% new employer rate is set in statute; Career Enhancement Program 0.05%.",
+      "url": "https://detr.nv.gov/Page/UI_Information_for_Employers"
+    },
+    {
+      "state": "SD", "wageBase": 15000, "employeePercent": 0, "newEmployerPercent": 1.2, "assessmentPercent": 0.55, "assessmentName": "Investment fee",
+      "source": "South Dakota Department of Labor and Regulation, Reemployment Assistance Tax - Wage Reporting: $15,000 for 2015 and after; new employer rates as in the Employer Handbook (REV 11/2026).",
+      "url": "https://dlr.sd.gov/ra/businesses/wage_reporting.aspx"
+    },
+    {
+      "state": "TX", "wageBase": 9000, "employeePercent": 0, "assessmentPercent": 0,
+      "source": "Texas Workforce Commission, Unemployment Insurance Tax Rates: the $9,000 wage base is set by statute. 2027 rates aren't out.",
+      "url": "https://www.twc.texas.gov/programs/unemployment-tax/tax-rates"
+    },
+    {
+      "state": "WA", "wageBase": 82000, "employeePercent": 0, "assessmentPercent": 0,
+      "source": "Washington Employment Security Department news release of 2026-06-10: the 2027 taxable wage base is $82,000.",
+      "url": "https://esd.wa.gov/about-us/news-release/2026/new-average-annual-wage-estimates-adjust-unemployment-insurance-and-paid-leave-benefits"
+    }
+  ],
+  "washington": {
+    "paidLeavePercent": 1.2, "employeeSharePercent": 70.7, "paidLeaveWageCap": 192300, "caresPercent": 0.58,
+    "source": "Washington Employment Security Department news release of 2026-10-16: the 2027 paid leave premium is 1.2%, employees pay 70.7% and employers 29.3%; the cap is the Social Security wage base ($192,300 for 2027, SSA). WA Cares stays 0.58% with no end date.",
+    "url": "https://esd.wa.gov/about-us/news-release/2026/paid-family-medical-leave-premium-rate-increases-12-2027"
+  }
+}

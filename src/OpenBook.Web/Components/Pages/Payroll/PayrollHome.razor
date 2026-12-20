@@ -29,10 +29,10 @@
             <h2 id="payroll-off-title">@L["Payroll is turned off"]</h2>
             <p>@L["Turn it on to keep employees in OpenBook and work out their paychecks. Here's what it does and doesn't do:"]</p>
             <ul>
-                <li>@L["It calculates federal income tax (IRS Publication 15-T), Social Security, Medicare, FUTA, and Georgia income tax and unemployment, and shows the math behind every amount."]</li>
+                <li>@L["It calculates federal income tax (IRS Publication 15-T), Social Security, Medicare, FUTA, Georgia income tax and unemployment, and the unemployment tax of the states with no income tax (with Washington's paid leave and WA Cares), and shows the math behind every amount."]</li>
                 <li>@L["It posts each approved paycheck to your books: wages and your payroll taxes as expenses, the taxes you owe as liabilities, and the net pay out of the bank account you choose."]</li>
                 <li>@L["It doesn't pay anyone, deposit taxes or file returns. You pay your employees, deposit the taxes (EFTPS, the Georgia Tax Center) and file the 941, 940, G-7 and DOL-4 yourself."]</li>
-                <li>@L["For now it calculates Georgia only. Employees who work in another state can be paid with their state's amounts typed in."]</li>
+                <li>@L["For now it calculates Georgia and the nine states with no income tax on wages (Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming). Employees who work in another state can be paid with their state's amounts typed in."]</li>
                 <li>@L["Calculated paychecks are a preview in this first year: check them against your current payroll service or a pay register before you rely on them."]</li>
             </ul>
             <p>@L["Only accountants and admins see payroll. It stays off for everyone else whatever you choose here. The user guide's Payroll chapter has the details."]</p>
@@ -71,7 +71,7 @@
                     }
                     @foreach (var e in _newHires)
                     {
-                        <li class="@(e.NewHireDue < _today ? "urgent" : null)"><a href="@($"/payroll/employees/{e.Id}#new-hire")">@L["Report {0} to Georgia's new hire registry by {1}", e.Name, e.NewHireDue.ToString("d")]</a></li>
+                        <li class="@(e.NewHireDue < _today ? "urgent" : null)"><a href="@($"/payroll/employees/{e.Id}#new-hire")">@L["Report {0} to {1}'s new hire registry by {2}", e.Name, PayrollStates.Name(e.WorkState), e.NewHireDue.ToString("d")]</a></li>
                     }
                 </ul>
             </section>

@@ -12,13 +12,15 @@ public enum PayType
 /// <summary>What the employee page edits. The Social Security number is set apart (<see cref="Employee.SetSsn"/>), since it's protected.</summary>
 /// <param name="Rate">Dollars an hour for hourly pay; dollars a year for a salary.</param>
 /// <param name="DefaultHours">The usual regular hours a pay period, filled in on a new paycheck (hourly only).</param>
-/// <param name="WorkState">Two letters. Only Georgia's tax is calculated; elsewhere state amounts are typed.</param>
+/// <param name="WorkState">Two letters. Georgia's taxes and the nine states with no income tax are calculated; elsewhere state amounts are typed.</param>
 /// <param name="WorkerId">The person in Time whose approved time sheets give the hours on a pay run; null when hours are typed.</param>
 /// <param name="Email">Where pay stubs are emailed; null when they're printed.</param>
+/// <param name="JobTitle">The job title or occupation code some states' wage reports ask for (Washington, Alaska).</param>
+/// <param name="CaresExempt">Washington: the employee gave ESD's letter approving a WA Cares exemption, so nothing is withheld for it.</param>
 public sealed record EmployeeDetails(
     string FirstName, string LastName, string? Address, DateOnly HireDate, DateOnly? EndDate, PayType PayType, decimal Rate, PayFrequency Frequency,
     bool OvertimeExempt = false, decimal? DefaultHours = null, string WorkState = "GA", DateOnly? BirthDate = null, Guid? ClassId = null, string? Memo = null,
-    Guid? WorkerId = null, string? Email = null);
+    Guid? WorkerId = null, string? Email = null, string? JobTitle = null, bool CaresExempt = false);
 
 /// <summary>Form W-4 as the employee filled it in, and when it came in.</summary>
 public sealed record W4Details(
@@ -73,6 +75,12 @@ public sealed class Employee
 
     /// <summary>Where pay stubs go by email.</summary>
     public string? Email { get; private set; }
+
+    /// <summary>The job title or occupation code on some states' wage reports (Washington, Alaska).</summary>
+    public string? JobTitle { get; private set; }
+
+    /// <summary>Washington: ESD approved a WA Cares exemption (the employer keeps the letter), so no WA Cares premium is withheld.</summary>
+    public bool CaresExempt { get; private set; }
     public string? Memo { get; private set; }
 
     public bool HasW4 { get; private set; }
@@ -95,7 +103,7 @@ public sealed class Employee
     public decimal GeorgiaExtraPerPeriod { get; private set; }
     public bool GeorgiaExempt { get; private set; }
 
-    /// <summary>When the hire was reported to Georgia's new hire registry (due within 10 days of the hire date); null until then.</summary>
+    /// <summary>When the hire was reported to the work state's new hire registry (Georgia within 10 days of the hire date, the others 20); null until then.</summary>
     public DateOnly? NewHireReportedOn { get; private set; }
 
     /// <summary>
@@ -113,10 +121,14 @@ public sealed class Employee
 
     public bool WorksInGeorgia => WorkState == "GA";
 
-    /// <summary>The last day to report this hire to Georgia's new hire registry: 10 days after the hire date.</summary>
+    /// <summary>The last day to report this hire to the work state's new hire registry: 10 days after the hire date in Georgia, 20 in the others.</summary>
     public DateOnly NewHireDue => HireDate.AddDays(NewHireDays);
 
-    public const int NewHireDays = 10;
+    /// <summary>Days the work state gives to report a new hire.</summary>
+    public int NewHireDays => PayrollStates.NewHireDays(WorkState);
+
+    /// <summary>The work state is one of the nine with no income tax on wages (L10 P7).</summary>
+    public bool WorksInNoIncomeTaxState => PayrollStates.Find(WorkState) is not null;
 
     /// <summary>Notes the day the hire was reported to the new hire registry, or clears it.</summary>
     public void SetNewHireReported(DateOnly? on)
@@ -177,6 +189,8 @@ public sealed class Employee
         WorkState = state.Length == 2 && state.All(char.IsAsciiLetterUpper) ? state : throw new DomainException("employee.work_state", "Enter the state the employee works in as two letters, such as GA.");
         Email = global::OpenBook.Domain.Email.EmailAddresses.Normalize(details.Email, "Email", 1);
         WorkerId = details.WorkerId == Guid.Empty ? null : details.WorkerId;
+        JobTitle = Text.Optional(details.JobTitle, 60, "employee.job_title_too_long", "Job title");
+        CaresExempt = WorkState == PayrollStates.Washington && details.CaresExempt;
         (HireDate, EndDate, BirthDate, OvertimeExempt, ClassId) = (details.HireDate, details.EndDate, details.BirthDate, details.OvertimeExempt, details.ClassId);
     }
 
@@ -245,6 +259,10 @@ public sealed class Employee
     public GeorgiaSetup? Georgia => !WorksInGeorgia ? null
         : HasG4 ? new GeorgiaSetup(true, GeorgiaStatus, GeorgiaDependentAllowances, GeorgiaAdditionalAllowances, GeorgiaExtraPerPeriod, GeorgiaExempt)
         : GeorgiaSetup.None;
+
+    /// <summary>The work state's setup for the calculator when it's one of the nine with no income tax; null elsewhere.</summary>
+    public StateSetup? StateFor(StatePayrollSetup? setup) => !WorksInNoIncomeTaxState ? null
+        : new StateSetup(WorkState, setup?.RatePercent, setup?.AssessmentPercent, setup?.LargeEmployer == true, CaresExempt);
 
     /// <summary>A salary's share for one paycheck, to the cent.</summary>
     public decimal SalaryPerPeriod => PayType == PayType.Salary ? decimal.Round(Rate / (int)Frequency, 2, MidpointRounding.AwayFromZero) : 0m;

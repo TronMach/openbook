@@ -564,6 +564,7 @@ public sealed class AccessRulesTests
     [InlineData("/payroll/years/2026/filed", "POST", UserRole.Accountant)]
     [InlineData("/payroll/years/2026/email-w2s", "POST", UserRole.Accountant)]
     [InlineData("/payroll/settings/w2", "POST", UserRole.Accountant)]
+    [InlineData("/payroll/settings/state", "POST", UserRole.Accountant)]
     [InlineData("/payroll/employees/0190a7a2-0000-7000-8000-000000000000/w2-consent", "POST", UserRole.Accountant)]
     [InlineData("/api/payroll/paychecks", "GET", UserRole.Accountant)]
     [InlineData("/sales/territories", "GET", UserRole.ViewOnly)]

@@ -184,8 +184,8 @@
                 : L["Next: {0} for quarter {1} of {2}, due {3}", OpenBook.Domain.Payroll.PayrollFiling.FormLabel(payrollReturns[0].Form), payrollReturns[0].Quarter, payrollReturns[0].Year, Labels.Date(payrollReturns[0].Due)].Value,
                 urgent: payrollReturns.Any(r => r.Due < today));
             var hires = await quarters.NewHiresAsync(today);
-            Add(hires.Count, L["New hires to report to Georgia"], hires.Count == 1 ? $"/payroll/employees/{hires[0].Id}#new-hire" : "/payroll/employees",
-                hires.Count > 0 ? L["Within 10 days of hiring. Next: {0}, by {1}", hires[0].Name, Labels.Date(hires[0].NewHireDue)].Value : null, urgent: hires.Any(e => e.NewHireDue < today));
+            Add(hires.Count, L["New hires to report to the state"], hires.Count == 1 ? $"/payroll/employees/{hires[0].Id}#new-hire" : "/payroll/employees",
+                hires.Count > 0 ? L["Next: {0}, by {1}", hires[0].Name, Labels.Date(hires[0].NewHireDue)].Value : null, urgent: hires.Any(e => e.NewHireDue < today));
             // Direct deposit (L10 P5): paydays whose bank file isn't made yet, by the day banks usually want it.
             var files = (await Get<OpenBook.Application.Payroll.DirectDepositService>().ToSendAsync()).DistinctBy(d => d.Paycheck.PayDate).ToList();
             Add(files.Count, L["Direct deposit files to upload"], "/payroll/direct-deposit",
