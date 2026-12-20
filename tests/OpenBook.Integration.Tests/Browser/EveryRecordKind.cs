@@ -273,6 +273,11 @@ internal static class EveryRecordKind
         await Do<OpenBook.Application.Payroll.PayRunService>(s => s.ApproveAllAsync(run.Id, checking));
         await Do<OpenBook.Application.Payroll.PayRunService>(s => s.StartAsync(new OpenBook.Application.Payroll.PayRunCommand(
             OpenBook.Domain.Payroll.PayFrequency.Weekly, new DateOnly(2027, 1, 30), new DateOnly(2027, 2, 5), new DateOnly(2027, 2, 5))));
+        // Payroll's quarters (L10 P4a): a 941 deposit, and the quarter before marked filed by a previous service, for the liabilities and quarter pages.
+        await Do<OpenBook.Application.Payroll.PayrollQuarterService>(s => s.RecordPaymentAsync(new OpenBook.Application.Payroll.RecordPayrollPayment(
+            OpenBook.Domain.Payroll.PayrollAgency.Irs941, new DateOnly(2027, 1, 15), new DateOnly(2027, 1, 15), new DateOnly(2027, 2, 10), 100m, checking, Reference: "EFT-1")));
+        await Do<OpenBook.Application.Payroll.PayrollQuarterService>(s => s.MarkFiledAsync(2026, 4, OpenBook.Domain.Payroll.PayrollForm.Form941,
+            new DateOnly(2027, 1, 20), true, null, 0m));
         await Do<CustomFieldService>(s => s.CreateAsync(CustomFieldTarget.Customer, new CustomFieldDetails("Pack size", CustomFieldType.Text)));
         await Do<PermissionSetService>(s => s.CreateAsync("Sales clerk", null, new Dictionary<string, UserRole> { ["sales"] = UserRole.Standard }));
         await Do<WebhookService>(s => s.CreateAsync("https://example.com/hook", null, null));

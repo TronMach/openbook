@@ -186,6 +186,7 @@ public sealed class PayRunService(
         if (!bank.IsActive)
             throw new DomainException("account.inactive", $"'{bank.Name}' is inactive.");
 
+        await PayrollQuarterService.EnsureQuarterOpenAsync(store, probe.PayDate, ct);
         await using var turn = await unitOfWork.BeginTurnAsync(ct);
         var run = await store.GetRunAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
         run.EnsureDraft();

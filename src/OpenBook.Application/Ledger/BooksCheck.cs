@@ -281,6 +281,9 @@ public sealed class BooksCheckService(
         // A paycheck's entry is voided with it; drafts and paychecks from before OpenBook have none.
         foreach (var p in await payroll.ListPaychecksAsync(null, ct))
             Add($"Paycheck {p.Number} of {p.PayDate:MMM d, yyyy}", "paycheck", p.Id, Domain.Payroll.Paycheck.Source, p.JournalEntryId, p.Status == Domain.Payroll.PaycheckStatus.Approved);
+        // A payroll tax payment's entry is voided with it; one made outside OpenBook has none.
+        foreach (var p in await payroll.ListPaymentsAsync(ct))
+            Add($"Payroll tax payment of {p.Date:MMM d, yyyy}", Payroll.PayrollQuarterService.PaymentEntity, p.Id, Domain.Payroll.PayrollPayment.Source, p.JournalEntryId, p.Counts);
 
         foreach (var b in await channelOrders.ListBatchesAsync(null, ct))
         {
