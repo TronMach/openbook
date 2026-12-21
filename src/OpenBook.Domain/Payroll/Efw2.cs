@@ -83,7 +83,7 @@ public static class Efw2
             file.Append(Employee(e));
             if (NeedsOptional(e.W2))
                 file.Append(Optional(e.W2));
-            file.Append(StateRecord(state, withholdingNumber, e, e.W2.StateLine(state.Code)!));
+            file.Append(StateRecord(state, withholdingNumber, e, e.W2.StateLine(state.Code)!, employer));
         }
 
         var forms = mine.Select(e => e.W2).ToList();
@@ -91,11 +91,16 @@ public static class Efw2
         if (forms.Any(NeedsOptional))
             file.Append(TotalOptional(forms.Where(NeedsOptional).ToList()));
         file.Append(Final(mine.Count));
-        return file.ToString();
+        // Alabama's Form 10: 512-byte records with no carriage returns or line feeds.
+        return state.Code == PayrollStates.Alabama ? file.ToString().Replace("\r\n", "", StringComparison.Ordinal) : file.ToString();
     }
 
-    /// <summary>A state with income tax's RS record for one employee (North Carolina's layout).</summary>
-    internal static string StateRecord(IncomeTaxState state, string withholdingNumber, Efw2Employee e, W2State line)
+    /// <summary>
+    /// A state with income tax's RS record for one employee (North Carolina's and South Carolina's layout). Alabama's
+    /// Form 10 also wants its 10-character account (R and nine digits, or a number right-justified and zero-filled) at
+    /// 248, the EIN at 258, federal income tax at 298, other income (zeros) at 338 and the payment year at 393.
+    /// </summary>
+    internal static string StateRecord(IncomeTaxState state, string withholdingNumber, Efw2Employee e, W2State line, Efw2Employer employer)
     {
         var r = new Record("RS");
         r.Put(3, 2, state.Efw2Code);
@@ -107,7 +112,16 @@ public static class Efw2
         r.Put(139, 2, Upper(e.Address.State));
         r.Put(141, 5, Zip(e.Address.Zip));
         r.Put(146, 4, ZipExtension(e.Address.Zip));
-        r.Put(248, 20, Digits(withholdingNumber));
+        if (state.Code == PayrollStates.Alabama)
+        {
+            r.Put(248, 10, withholdingNumber.StartsWith('R') ? withholdingNumber : Digits(withholdingNumber).PadLeft(10, '0'));
+            r.Put(258, 9, Digits(employer.Ein));
+            r.Money(298, 10, e.W2.FederalIncomeTax);
+            r.Money(338, 11, 0m);
+            r.Put(393, 4, e.W2.Year.ToString(CultureInfo.InvariantCulture));
+        }
+        else
+            r.Put(248, 20, Digits(withholdingNumber));
         r.Put(274, 2, state.Efw2Code);
         r.Money(276, 11, line.Wages);
         r.Money(287, 11, line.Tax);

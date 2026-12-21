@@ -141,7 +141,7 @@
         {
             <section id="states" aria-labelledby="states-title">
                 <h2 id="states-title">@L["Other states"]</h2>
-                <p>@L["Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina and South Carolina also have income tax to withhold: North Carolina's is paid on the schedule its Department of Revenue gave you, South Carolina's when your federal deposits are due."]</p>
+                <p>@L["Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina, South Carolina and Alabama also have income tax to withhold: North Carolina's and Alabama's are paid on the schedule their Departments of Revenue gave you, South Carolina's when your federal deposits are due."]</p>
                 @foreach (var state in _states)
                 {
                     var setup = _setups.FirstOrDefault(x => x.State == state.Code);
@@ -193,7 +193,7 @@
                                 <div class="field">
                                     <label for="payer-@state.Code">@L["{0} withholding is paid", state.Name]</label>
                                     <select id="payer-@state.Code" name="withholdingPayer">
-                                        @foreach (var p in Enum.GetValues<StatePayer>())
+                                        @foreach (var p in income.PayerTypes)
                                         {
                                             <option value="@p" selected="@((setup?.WithholdingPayer ?? StatePayer.Monthly) == p)">@PayrollLabels.StatePayerLabel(L, p)</option>
                                         }

@@ -812,8 +812,8 @@
   <data name="Allowances (2019 or earlier only)" xml:space="preserve">
     <value>Allowances (2019 or earlier only)</value>
   </data>
-  <data name="Allowances (NC-4 line 1, SC W-4 line 5)" xml:space="preserve">
-    <value>Allowances (NC-4 line 1, SC W-4 line 5)</value>
+  <data name="Allowances (NC-4 line 1, SC W-4 line 5) or dependents (A-4 line 4)" xml:space="preserve">
+    <value>Allowances (NC-4 line 1, SC W-4 line 5) or dependents (A-4 line 4)</value>
   </data>
   <data name="Already counted on the owner's 1099" xml:space="preserve">
     <value>Already counted on the owner's 1099</value>
@@ -2624,8 +2624,8 @@
   <data name="Each shipment is an invoice: its stock leaves with it, and what's left stays on the order. Priced as on the order; an amount discount goes on the first invoice, percent discounts and notes on each one, and tax is worked out on each invoice. Print the invoice with a packing slip design to go in the box." xml:space="preserve">
     <value>Each shipment is an invoice: its stock leaves with it, and what's left stays on the order. Priced as on the order; an amount discount goes on the first invoice, percent discounts and notes on each one, and tax is worked out on each invoice. Print the invoice with a packing slip design to go in the box.</value>
   </data>
-  <data name="Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina and South Carolina also have income tax to withhold: North Carolina's is paid on the schedule its Department of Revenue gave you, South Carolina's when your federal deposits are due." xml:space="preserve">
-    <value>Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina and South Carolina also have income tax to withhold: North Carolina's is paid on the schedule its Department of Revenue gave you, South Carolina's when your federal deposits are due.</value>
+  <data name="Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina, South Carolina and Alabama also have income tax to withhold: North Carolina's and Alabama's are paid on the schedule their Departments of Revenue gave you, South Carolina's when your federal deposits are due." xml:space="preserve">
+    <value>Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina, South Carolina and Alabama also have income tax to withhold: North Carolina's and Alabama's are paid on the schedule their Departments of Revenue gave you, South Carolina's when your federal deposits are due.</value>
   </data>
   <data name="Each text gets its own link to view the document as it stands, which you can turn off in the history below. Twilio charges for each part it's split into." xml:space="preserve">
     <value>Each text gets its own link to view the document as it stands, which you can turn off in the history below. Twilio charges for each part it's split into.</value>
@@ -2957,8 +2957,8 @@
   <data name="Extra Georgia withholding each paycheck" xml:space="preserve">
     <value>Extra Georgia withholding each paycheck</value>
   </data>
-  <data name="Extra state withholding each paycheck (NC-4 line 2, SC W-4 line 6)" xml:space="preserve">
-    <value>Extra state withholding each paycheck (NC-4 line 2, SC W-4 line 6)</value>
+  <data name="Extra state withholding each paycheck (NC-4 line 2, SC W-4 line 6, A-4 line 5)" xml:space="preserve">
+    <value>Extra state withholding each paycheck (NC-4 line 2, SC W-4 line 6, A-4 line 5)</value>
   </data>
   <data name="Extra ways to slice reports: by department, branch, project or anything you choose." xml:space="preserve">
     <value>Extra ways to slice reports: by department, branch, project or anything you choose.</value>
@@ -3014,6 +3014,9 @@
   <data name="File in {0}. A quarterly payer files the NC-5 with the quarter's payment; a monthly payer files an NC-5 with each month's payment (mark the quarter filed after the third); a semiweekly payer pays with NC-5P and files the NC-5Q for the quarter." xml:space="preserve">
     <value>File in {0}. A quarterly payer files the NC-5 with the quarter's payment; a monthly payer files an NC-5 with each month's payment (mark the quarter filed after the third); a semiweekly payer pays with NC-5P and files the NC-5Q for the quarter.</value>
   </data>
+  <data name="File the A-1 for the quarter in {0} by the last day of the month after it. A monthly payer also files an A-6 with each of the quarter's first two months' payments, by the 15th of the next month, and pays the third month with the A-1." xml:space="preserve">
+    <value>File the A-1 for the quarter in {0} by the last day of the month after it. A monthly payer also files an A-6 with each of the quarter's first two months' payments, by the 15th of the next month, and pays the third month with the A-1.</value>
+  </data>
   <data name="File withdrawn." xml:space="preserve">
     <value>File withdrawn.</value>
   </data>
@@ -3059,8 +3062,8 @@
   <data name="Filing status (line 3)" xml:space="preserve">
     <value>Filing status (line 3)</value>
   </data>
-  <data name="Filing status (North Carolina only)" xml:space="preserve">
-    <value>Filing status (North Carolina only)</value>
+  <data name="Filing status (North Carolina and Alabama)" xml:space="preserve">
+    <value>Filing status (North Carolina and Alabama)</value>
   </data>
   <data name="Filing status (step 1c)" xml:space="preserve">
     <value>Filing status (step 1c)</value>
@@ -3622,6 +3625,9 @@
   </data>
   <data name="Head of household" xml:space="preserve">
     <value>Head of household</value>
+  </data>
+  <data name="Head of household (Alabama H, head of family)" xml:space="preserve">
+    <value>Head of household (Alabama H, head of family)</value>
   </data>
   <data name="Health coverage on W-2s" xml:space="preserve">
     <value>Health coverage on W-2s</value>
@@ -4487,8 +4493,8 @@
   <data name="Married filing jointly" xml:space="preserve">
     <value>Married filing jointly</value>
   </data>
-  <data name="Married filing jointly or surviving spouse" xml:space="preserve">
-    <value>Married filing jointly or surviving spouse</value>
+  <data name="Married filing jointly or surviving spouse (Alabama M)" xml:space="preserve">
+    <value>Married filing jointly or surviving spouse (Alabama M)</value>
   </data>
   <data name="Married filing jointly, both spouses working" xml:space="preserve">
     <value>Married filing jointly, both spouses working</value>
@@ -4498,6 +4504,9 @@
   </data>
   <data name="Married filing separately" xml:space="preserve">
     <value>Married filing separately</value>
+  </data>
+  <data name="Married filing separately (Alabama MS; North Carolina withholds it as single)" xml:space="preserve">
+    <value>Married filing separately (Alabama MS; North Carolina withholds it as single)</value>
   </data>
   <data name="Match up to (% of pay)" xml:space="preserve">
     <value>Match up to (% of pay)</value>
@@ -5012,6 +5021,9 @@
   <data name="No permission sets yet." xml:space="preserve">
     <value>No permission sets yet.</value>
   </data>
+  <data name="No personal exemption (Alabama 0)" xml:space="preserve">
+    <value>No personal exemption (Alabama 0)</value>
+  </data>
   <data name="No price levels yet. A price level gives a group of customers, such as wholesale, their own prices." xml:space="preserve">
     <value>No price levels yet. A price level gives a group of customers, such as wholesale, their own prices.</value>
   </data>
@@ -5510,8 +5522,8 @@
   <data name="Only approved devices, everywhere (best when OpenBook can be reached from the internet)" xml:space="preserve">
     <value>Only approved devices, everywhere (best when OpenBook can be reached from the internet)</value>
   </data>
-  <data name="Only for an employee who works in North Carolina (Form NC-4) or South Carolina (Form SC W-4). Without one, North Carolina tax is withheld as single with no allowances, and South Carolina tax with no allowances." xml:space="preserve">
-    <value>Only for an employee who works in North Carolina (Form NC-4) or South Carolina (Form SC W-4). Without one, North Carolina tax is withheld as single with no allowances, and South Carolina tax with no allowances.</value>
+  <data name="Only for an employee who works in North Carolina (Form NC-4), South Carolina (Form SC W-4) or Alabama (Form A-4). Without one, North Carolina tax is withheld as single with no allowances, South Carolina tax with no allowances, and Alabama tax with no exemptions (status 0)." xml:space="preserve">
+    <value>Only for an employee who works in North Carolina (Form NC-4), South Carolina (Form SC W-4) or Alabama (Form A-4). Without one, North Carolina tax is withheld as single with no allowances, South Carolina tax with no allowances, and Alabama tax with no exemptions (status 0).</value>
   </data>
   <data name="Only invoices, estimates, credit memos and sales receipts can be sent by text." xml:space="preserve">
     <value>Only invoices, estimates, credit memos and sales receipts can be sent by text.</value>
@@ -7844,6 +7856,9 @@
   <data name="Single" xml:space="preserve">
     <value>Single</value>
   </data>
+  <data name="Single (Alabama S; North Carolina also married filing separately)" xml:space="preserve">
+    <value>Single (Alabama S; North Carolina also married filing separately)</value>
+  </data>
   <data name="Single keys work when you aren't typing in a box." xml:space="preserve">
     <value>Single keys work when you aren't typing in a box.</value>
   </data>
@@ -7997,8 +8012,8 @@
   <data name="State where you paid unemployment tax" xml:space="preserve">
     <value>State where you paid unemployment tax</value>
   </data>
-  <data name="State withholding certificate (NC-4 or SC W-4)" xml:space="preserve">
-    <value>State withholding certificate (NC-4 or SC W-4)</value>
+  <data name="State withholding certificate (NC-4, SC W-4 or A-4)" xml:space="preserve">
+    <value>State withholding certificate (NC-4, SC W-4 or A-4)</value>
   </data>
   <data name="Statement" xml:space="preserve">
     <value>Statement</value>
@@ -9326,8 +9341,8 @@
   <data name="Twilio id" xml:space="preserve">
     <value>Twilio id</value>
   </data>
-  <data name="Two letters. Georgia, North Carolina, South Carolina and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated. In another state, type that state's amounts on each paycheck." xml:space="preserve">
-    <value>Two letters. Georgia, North Carolina, South Carolina and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated. In another state, type that state's amounts on each paycheck.</value>
+  <data name="Two letters. Georgia, North Carolina, South Carolina, Alabama and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated. In another state, type that state's amounts on each paycheck." xml:space="preserve">
+    <value>Two letters. Georgia, North Carolina, South Carolina, Alabama and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated. In another state, type that state's amounts on each paycheck.</value>
   </data>
   <data name="Two-factor optional" xml:space="preserve">
     <value>Two-factor optional</value>
