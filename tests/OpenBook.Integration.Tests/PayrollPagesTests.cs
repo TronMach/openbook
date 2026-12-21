@@ -37,6 +37,9 @@ public sealed partial class PayrollPagesTests(EmptyCompanyApp app) : IClassFixtu
         Assert.Contains("href=\"/payroll\"", await browser.GetStringAsync("/"), StringComparison.Ordinal);
 
         var newEmployee = await browser.GetStringAsync("/payroll/employees/new");
+        // A new employee is entered in three steps (first-look review, 2026-12-21); shortcuts.js shows one at a time.
+        Assert.Contains("data-steps=\"true\"", newEmployee, StringComparison.Ordinal);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(newEmployee, "<section class=\"form-step\" data-step"));
         var saved = await Post(newEmployee, "/payroll/employees",
             ("firstName", "Dana"), ("lastName", "Reyes"), ("ssn", "123-45-6789"), ("hireDate", "2026-06-01"), ("payType", "Hourly"), ("rate", "25"),
             ("frequency", "Weekly"), ("defaultHours", "40"), ("workState", "GA"),
@@ -44,6 +47,8 @@ public sealed partial class PayrollPagesTests(EmptyCompanyApp app) : IClassFixtu
         var employeePath = saved.Headers.Location?.OriginalString ?? "";
         Assert.StartsWith("/payroll/employees/", employeePath, StringComparison.Ordinal);
         var employeePage = await browser.GetStringAsync(employeePath);
+        // Changing someone shows the whole form at once.
+        Assert.DoesNotContain("data-steps=\"true\"", employeePage, StringComparison.Ordinal);
         Assert.Contains("Dana Reyes", employeePage, StringComparison.Ordinal);
         var list = await browser.GetStringAsync("/payroll/employees");
         Assert.Contains("-6789", list, StringComparison.Ordinal);

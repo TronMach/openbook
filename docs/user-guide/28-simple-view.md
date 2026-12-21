@@ -84,7 +84,7 @@ A company that sells services also starts with a **Services** item, so a first i
 
 ## Reports and the dashboard
 
-**Reports** in the simple view starts with the reports a one-person business uses: Profit and loss, Balance sheet, Who owes you (A/R aging), What you owe (A/P aging), Sales by customer, Sales by product or service, Expenses by vendor, Inventory stock status, Sales tax liability and Tax summary, then your saved reports. **All reports** shows the whole list, the same as the full view.
+**Reports** in the simple view starts with the reports a one-person business uses: Profit and loss, Balance sheet, Who owes you (A/R aging), What you owe (A/P aging), Sales by customer, Sales by product or service, Expenses by vendor, Inventory stock status, Sales tax liability and Tax summary, then your saved reports. Reports you star on their own page (**☆ Star on Reports**) come first, under **Your starred reports**. **All reports** shows the whole list, the same as the full view.
 
 The **Dashboard** (**Reports → Figures at a glance**) shows **Where you stand** (money in the bank, what's owed to you and what you owe, each with what's overdue), **Sales and profit** (this month, and this year against the same point last year), income and expenses by month, and your biggest expenses. The ratios and the month-end cash chart are left for the full view; choosing what the dashboard shows there keeps working as before.
 

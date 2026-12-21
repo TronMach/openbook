@@ -21,6 +21,9 @@ public enum QuickAddKind
     Customer,
     Vendor,
     Item,
+
+    /// <summary>An expense account, from a bill's Category box (first-look review, 2026-12-21).</summary>
+    Category,
 }
 
 /// <summary>A record <see cref="QuickAdd"/> made.</summary>
@@ -38,6 +41,11 @@ public sealed record QuickAdded(Guid Id, string Label, object Record)
 
     public QuickAdded(Item item)
         : this(item?.Id ?? Guid.Empty, item?.Name ?? string.Empty, item!)
+    {
+    }
+
+    public QuickAdded(Account account)
+        : this(account?.Id ?? Guid.Empty, account?.Name ?? string.Empty, account!)
     {
     }
 }

@@ -438,8 +438,59 @@
         });
     };
 
+    // Forms in steps (<div data-steps> holding <section data-step data-step-title>, first-look review 2026-12-21): one
+    // step shows at a time, under "Step 1 of 3: title", with Back and Next; the form's Save row ([data-steps-save])
+    // shows on the last step. Next checks the step's own boxes first. A box the browser or the server refuses opens the
+    // step it's in. Without script every step shows, as one form.
+    const formSteps = () => {
+        for (const box of document.querySelectorAll('[data-steps="true"]:not([data-steps-ready])')) {
+            box.dataset.stepsReady = '1';
+            const steps = [...box.querySelectorAll(':scope > [data-step]')];
+            const form = box.closest('form');
+            const save = form?.querySelector('[data-steps-save]');
+            if (steps.length < 2) continue;
+            const head = document.createElement('p');
+            head.className = 'form-step-head';
+            head.setAttribute('aria-live', 'polite');
+            box.prepend(head);
+            const nav = document.createElement('div');
+            nav.className = 'actions form-step-nav';
+            const back = document.createElement('button');
+            back.type = 'button'; back.className = 'secondary'; back.textContent = box.dataset.stepBack || 'Back';
+            const next = document.createElement('button');
+            next.type = 'button'; next.textContent = box.dataset.stepNext || 'Next';
+            nav.append(back, next);
+            box.append(nav);
+            let at = 0;
+            const show = i => {
+                at = Math.max(0, Math.min(steps.length - 1, i));
+                steps.forEach((s, n) => { s.hidden = n !== at; });
+                head.textContent = (box.dataset.stepOf || 'Step {0} of {1}').replace('{0}', String(at + 1)).replace('{1}', String(steps.length))
+                    + ': ' + (steps[at].dataset.stepTitle || '');
+                back.hidden = at === 0;
+                next.hidden = at === steps.length - 1;
+                if (save) save.hidden = at !== steps.length - 1;
+            };
+            back.addEventListener('click', () => { show(at - 1); head.scrollIntoView({ block: 'nearest' }); });
+            next.addEventListener('click', () => {
+                // Only the boxes this step shows: a state's form hidden by its choice doesn't count.
+                const bad = [...steps[at].querySelectorAll('input, select, textarea')].find(el => !el.closest('[hidden]') && !el.checkValidity());
+                if (bad) { bad.reportValidity(); return; }
+                show(at + 1);
+                steps[at].querySelector('input:not([type=hidden]), select, textarea')?.focus();
+            });
+            form?.addEventListener('invalid', e => {
+                const i = steps.findIndex(s => s.contains(e.target));
+                if (i >= 0 && i !== at) show(i);
+            }, true);
+            const refused = steps.findIndex(s => s.querySelector('.validation-message, [aria-invalid="true"]'));
+            show(refused >= 0 ? refused : 0);
+        }
+    };
+
     applyTheme();
     fitBar();
+    formSteps();
     showChosen();
     reachScrolling();
     macKeys(document);
@@ -451,6 +502,7 @@
         window.Blazor.addEventListener('enhancedload', () => macKeys(document));
         window.Blazor.addEventListener('enhancedload', applyTheme);
         window.Blazor.addEventListener('enhancedload', fitBar);
+        window.Blazor.addEventListener('enhancedload', formSteps);
         window.Blazor.addEventListener('enhancedload', showChosen);
         window.Blazor.addEventListener('enhancedload', reachScrolling);
     }

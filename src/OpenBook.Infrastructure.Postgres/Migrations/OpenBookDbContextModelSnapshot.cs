@@ -2426,6 +2426,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<bool>("OwnBar")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("StarredReports")
+                        .HasMaxLength(1300)
+                        .HasColumnType("character varying(1300)");
+
                     b.HasKey("Username");
 
                     b.ToTable("ViewPreferences", (string)null);

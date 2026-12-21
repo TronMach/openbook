@@ -37,7 +37,7 @@ A new bill, vendor credit, purchase order or expense is kept as a draft while yo
 
 1. Choose the **vendor**. Their terms fill in the **due date**, and their default category fills in the first line.
 2. Enter the vendor's **bill no.** (their invoice number; OpenBook won't let you enter the same number twice for one vendor) and the **bill date**.
-3. Add a line per category: the **account** the cost belongs to (Office Supplies, Rent, Cost of Goods Sold…), a description and the amount. A negative amount is a credit on the bill.
+3. Add a line per category: the **account** the cost belongs to (Office Supplies, Rent, Cost of Goods Sold…), a description and the amount. A negative amount is a credit on the bill. Typing in the **Category** box finds accounts by their name or their description, expenses first. When none fits, **+ Add category** (or **+ Add "…"** with what you typed) adds an expense account without leaving the bill: give it a name and, if you like, **What goes in it?**; it goes on the line and into your chart of accounts.
 4. For stock you buy, add **item lines** instead: the inventory item and quantity. They add to stock on hand at the line's cost. Product fields marked for bills show on the line once the item is chosen, and can be changed for that line ([Custom fields](25-custom-fields-notes-attachments.md#filling-them-in)).
 
    A blank line always waits at the end, and an invoice's line keys work here too: `Enter` in the category or item box chooses and goes on to the amount or quantity, the arrows move between lines and boxes, `Ctrl` + `D` copies a line, `Alt` + `↑`/`↓` moves it and `Ctrl` + `Delete` removes it ([Keyboard shortcuts](02-finding-your-way.md#keyboard-shortcuts)).

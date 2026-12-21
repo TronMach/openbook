@@ -2419,6 +2419,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<bool>("OwnBar")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("StarredReports")
+                        .HasMaxLength(1300)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Username");
 
                     b.ToTable("ViewPreferences", (string)null);

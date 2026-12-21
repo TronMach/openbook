@@ -55,6 +55,14 @@ public sealed class ViewModeService(ICompanyStore store, ICurrentUser user)
     /// <summary>How many rows of links the person's top bar may take (1 to 3).</summary>
     public Task SetBarRowsAsync(int rows, CancellationToken ct = default) => ChangeBarAsync(own => own.SetBarRows(rows), ct);
 
+    /// <summary>The reports the person starred for the Reports front page, in the order starred.</summary>
+    public async Task<IReadOnlyList<string>> StarredReportsAsync(CancellationToken ct = default) =>
+        (await store.GetViewPreferenceAsync(user.Actor, ct))?.Starred ?? [];
+
+    /// <summary>Stars a report for the person's Reports front page, or takes the star off.</summary>
+    public Task StarReportAsync(string key, bool starred, CancellationToken ct = default) =>
+        ChangeBarAsync(own => own.Star(key, starred), ct);
+
     /// <summary>Puts the person's top bar back to the edition's usual one.</summary>
     public Task ResetBarAsync(CancellationToken ct = default) => ChangeBarAsync(own => own.ResetBar(), ct);
 

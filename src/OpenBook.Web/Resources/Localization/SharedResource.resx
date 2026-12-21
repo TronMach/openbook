@@ -170,6 +170,9 @@
   <data name="+ Add a new vendor" xml:space="preserve">
     <value>+ Add a new vendor</value>
   </data>
+  <data name="+ Add category" xml:space="preserve">
+    <value>+ Add category</value>
+  </data>
   <data name="+ Add “{0}”" xml:space="preserve">
     <value>+ Add “{0}”</value>
   </data>
@@ -583,6 +586,9 @@
   </data>
   <data name="Add a carrier" xml:space="preserve">
     <value>Add a carrier</value>
+  </data>
+  <data name="Add a category" xml:space="preserve">
+    <value>Add a category</value>
   </data>
   <data name="Add a channel" xml:space="preserve">
     <value>Add a channel</value>
@@ -2984,6 +2990,9 @@
   <data name="Every {0} at {1:00}:00" xml:space="preserve">
     <value>Every {0} at {1:00}:00</value>
   </data>
+  <data name="Everyday reports" xml:space="preserve">
+    <value>Everyday reports</value>
+  </data>
   <data name="Everyone" xml:space="preserve">
     <value>Everyone</value>
   </data>
@@ -3349,6 +3358,9 @@
   </data>
   <data name="For example: aging, sales by customer, 1099" xml:space="preserve">
     <value>For example: aging, sales by customer, 1099</value>
+  </data>
+  <data name="For example: plants, mulch and fertiliser for jobs" xml:space="preserve">
+    <value>For example: plants, mulch and fertiliser for jobs</value>
   </data>
   <data name="For example: the Save button is hard to find on a new bill" xml:space="preserve">
     <value>For example: the Save button is hard to find on a new bill</value>
@@ -4180,6 +4192,9 @@
   </data>
   <data name="It waits under Make Deposits until you take it to the bank, so one deposit can match your bank statement." xml:space="preserve">
     <value>It waits under Make Deposits until you take it to the bank, so one deposit can match your bank statement.</value>
+  </data>
+  <data name="It's added as an expense account to your chart of accounts, where you can rename or move it." xml:space="preserve">
+    <value>It's added as an expense account to your chart of accounts, where you can rename or move it.</value>
   </data>
   <data name="It's right" xml:space="preserve">
     <value>It's right</value>
@@ -8243,6 +8258,12 @@
   <data name="Standard (day-to-day work)" xml:space="preserve">
     <value>Standard (day-to-day work)</value>
   </data>
+  <data name="Star any report on its own page (☆ Star on Reports) to add it here." xml:space="preserve">
+    <value>Star any report on its own page (☆ Star on Reports) to add it here.</value>
+  </data>
+  <data name="Star any report on its own page (☆ Star on Reports) to put it at the top here." xml:space="preserve">
+    <value>Star any report on its own page (☆ Star on Reports) to put it at the top here.</value>
+  </data>
   <data name="Start a new company" xml:space="preserve">
     <value>Start a new company</value>
   </data>
@@ -8371,6 +8392,9 @@
   </data>
   <data name="Step {0} of 3" xml:space="preserve">
     <value>Step {0} of 3</value>
+  </data>
+  <data name="Step {0} of {1}" xml:space="preserve">
+    <value>Step {0} of {1}</value>
   </data>
   <data name="Still added to" xml:space="preserve">
     <value>Still added to</value>
@@ -8524,6 +8548,9 @@
   </data>
   <data name="Tax every line" xml:space="preserve">
     <value>Tax every line</value>
+  </data>
+  <data name="Tax forms" xml:space="preserve">
+    <value>Tax forms</value>
   </data>
   <data name="Tax lines" xml:space="preserve">
     <value>Tax lines</value>
@@ -9005,6 +9032,9 @@
   <data name="The per-mile rate for each year (the IRS business rates are filled in)." xml:space="preserve">
     <value>The per-mile rate for each year (the IRS business rates are filled in).</value>
   </data>
+  <data name="The person" xml:space="preserve">
+    <value>The person</value>
+  </data>
   <data name="The personal details were erased on {0}." xml:space="preserve">
     <value>The personal details were erased on {0}.</value>
   </data>
@@ -9199,6 +9229,9 @@
   </data>
   <data name="Their own customers are those whose responsible person (the customer's page, Projects and time → Responsible) is the person linked to their username (Projects → People → OpenBook user). Someone with no linked person sees no customers. Customers they add are theirs." xml:space="preserve">
     <value>Their own customers are those whose responsible person (the customer's page, Projects and time → Responsible) is the person linked to their username (Projects → People → OpenBook user). Someone with no linked person sees no customers. Customers they add are theirs.</value>
+  </data>
+  <data name="Their pay" xml:space="preserve">
+    <value>Their pay</value>
   </data>
   <data name="Their pay and charges aren't in the books until they are" xml:space="preserve">
     <value>Their pay and charges aren't in the books until they are</value>
@@ -10190,6 +10223,9 @@
   <data name="What for" xml:space="preserve">
     <value>What for</value>
   </data>
+  <data name="What goes in it?" xml:space="preserve">
+    <value>What goes in it?</value>
+  </data>
   <data name="What happens next" xml:space="preserve">
     <value>What happens next</value>
   </data>
@@ -10769,6 +10805,9 @@
   <data name="Your share of each charge" xml:space="preserve">
     <value>Your share of each charge</value>
   </data>
+  <data name="Your starred reports" xml:space="preserve">
+    <value>Your starred reports</value>
+  </data>
   <data name="Your top bar" xml:space="preserve">
     <value>Your top bar</value>
   </data>
@@ -11176,5 +11215,11 @@
   </data>
   <data name="{0}–{1} of {2}" xml:space="preserve">
     <value>{0}–{1} of {2}</value>
+  </data>
+  <data name="★ Starred on Reports" xml:space="preserve">
+    <value>★ Starred on Reports</value>
+  </data>
+  <data name="☆ Star on Reports" xml:space="preserve">
+    <value>☆ Star on Reports</value>
   </data>
 </root>

@@ -10,6 +10,28 @@ public class TopBarTests
 
     private static List<(string Path, string? Name)> Bar(ViewPreference view) => [.. view.Pins.Select(p => (p.Path, p.Name))];
 
+    // First-look review (2026-12-21): starred reports, in the order starred, at most 20.
+    [Fact]
+    public void Reports_are_starred_in_order_unstarred_and_limited()
+    {
+        var view = ViewPreference.Create("owner");
+        Assert.Empty(view.Starred);
+        view.Star("trial-balance", true);
+        view.Star("ar-aging", true);
+        view.Star("trial-balance", true);
+        Assert.Equal(["ar-aging", "trial-balance"], view.Starred);
+        view.Star("ar-aging", false);
+        Assert.Equal(["trial-balance"], view.Starred);
+        view.Star("trial-balance", false);
+        Assert.Null(view.StarredReports);
+        Assert.Equal("reports.star_invalid", Assert.Throws<DomainException>(() => view.Star("Bad,Key", true)).Code);
+        for (var i = 0; i < ViewPreference.MaxStarred; i++)
+            view.Star($"report-{i}", true);
+        Assert.Equal("reports.star_limit", Assert.Throws<DomainException>(() => view.Star("one-more", true)).Code);
+        view.Star("report-0", true);
+        Assert.Equal("report-0", view.Starred[^1]);
+    }
+
     [Fact]
     public void The_bar_takes_one_to_three_rows_two_until_chosen_and_keeps_them_when_reset()
     {

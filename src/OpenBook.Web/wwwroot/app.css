@@ -865,6 +865,8 @@ td.actions-cell form.inline { display: inline-flex; gap: 0.35rem; align-items: c
 .help-text code { background: var(--bg); padding: 0 0.25rem; border-radius: 4px; }
 .help-text :target { scroll-margin-top: 1rem; background: var(--notice-bg); }
 .help-hits { list-style: none; padding: 0; display: grid; gap: 1rem; }
+.form-step-head { font-weight: 600; margin: 0 0 .75rem; }
+.form-steps .form-step-nav { margin-top: 1rem; }
 .help-job-list { list-style: none; padding: 0; display: grid; gap: .5rem; }
 .help-job-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .help-hits .muted { margin-left: 0.5rem; font-size: 0.85rem; }
@@ -1069,4 +1071,4 @@ details.record-more > summary { font-weight: 600; }
 .page-menu > summary.button { display: inline-flex; align-items: center; }
 .page-menu .menu-list { left: auto; right: 0; z-index: 30; }
 .discard-run { margin: 0.5rem 0 1.5rem; }
-button.link.danger-link { color: var(--danger-text, var(--danger)); }
+button.link.danger-link { color: var(--danger); }

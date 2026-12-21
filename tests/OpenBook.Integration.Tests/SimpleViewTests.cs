@@ -361,7 +361,7 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
                 ["returnUrl"] = "/banking",
             }));
 
-        // The simple view's shortcut column, then the full view's bar.
+        // The simple view's menu bar, then the full view's bar.
         var home = await browser.GetStringAsync("/");
         Assert.Contains("class=\"area-icon\"", home, StringComparison.Ordinal);
         Assert.Contains("Hide the menu pictures", home, StringComparison.Ordinal);
@@ -548,6 +548,41 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
 
         // The simple setup made a bank account, so Banking offers a check.
         Assert.Contains(Button("/banking/write-checks"), await browser.GetStringAsync("/banking"), StringComparison.Ordinal);
+    }
+
+    // First-look review (2026-12-21): a star on a report's page puts it on that person's Reports front page.
+    [Fact]
+    public async Task A_starred_report_comes_first_on_the_reports_page()
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SetUp(browser);
+        var report = await browser.GetStringAsync("/reports/trial-balance");
+        Assert.Contains(" Star on Reports", report, StringComparison.Ordinal);
+
+        Task<HttpResponseMessage> Star(string page, string key, string on) => browser.PostAsync("/account/starred-reports", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = TokenIn(page),
+            ["report"] = key,
+            ["star"] = on,
+            ["returnUrl"] = "/reports/trial-balance",
+        }));
+
+        var starred = await Star(report, "trial-balance", "on");
+        Assert.Equal("/reports/trial-balance", starred.Headers.Location?.OriginalString);
+        Assert.Contains(" Starred on Reports", await browser.GetStringAsync("/reports/trial-balance"), StringComparison.Ordinal);
+        // The simple front page lists it under the person's starred reports, though it isn't an everyday report.
+        var front = await browser.GetStringAsync("/reports");
+        Assert.Contains("Your starred reports", front, StringComparison.Ordinal);
+        Assert.Contains("href=\"/reports/trial-balance\"", front, StringComparison.Ordinal);
+        Assert.Contains("Your starred reports", await browser.GetStringAsync("/reports?all=true"), StringComparison.Ordinal);
+
+        // Only reports in the catalog, and a star comes off again.
+        var refused = await Star(report, "no-such-report", "on");
+        Assert.True(refused.StatusCode == HttpStatusCode.BadRequest || refused.Headers.Location?.OriginalString == "/not-found",
+            $"{refused.StatusCode} {refused.Headers.Location}");
+        Assert.DoesNotContain("no-such-report", await browser.GetStringAsync("/reports"), StringComparison.Ordinal);
+        await Star(report, "trial-balance", "off");
+        Assert.DoesNotContain("href=\"/reports/trial-balance\"", await browser.GetStringAsync("/reports"), StringComparison.Ordinal);
     }
 
     [Fact]

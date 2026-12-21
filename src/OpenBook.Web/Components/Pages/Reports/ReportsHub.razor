@@ -16,8 +16,19 @@
             <ActionLink Class="button secondary" Href="/dashboard">Dashboard</ActionLink>
             <ActionLink Class="button secondary" Href="/reports?all=true">All reports</ActionLink>
         </div>
+        @if (_starred.Count > 0)
+        {
+            <h2>@L["Your starred reports"]</h2>
+            <div class="report-list">
+                @foreach (var report in _starred)
+                {
+                    <a class="card" href="@report.Path"><h3>★ @report.Title</h3><p class="muted">@report.Description</p></a>
+                }
+            </div>
+            <h2>@L["Everyday reports"]</h2>
+        }
         <div class="report-list">
-            @foreach (var report in Everyday.Select(Catalog.Find).OfType<ReportDefinition>().Where(r => HttpContext.User.CanReach(r.Path) && Shown(r.Group)))
+            @foreach (var report in Everyday.Select(Catalog.Find).OfType<ReportDefinition>().Where(r => HttpContext.User.CanReach(r.Path) && Shown(r.Group) && !_starred.Contains(r)))
             {
                 <a class="card" href="@report.Path">
                     <h3>@report.Title</h3>
@@ -36,6 +47,7 @@
             </ul>
         }
         <p><a href="/reports?all=true">All reports</a>: comparisons, budgets, inventory valuation, the general ledger, custom reports and more.</p>
+        <p class="muted">@L["Star any report on its own page (☆ Star on Reports) to add it here."]</p>
     </div>
     return;
 }
@@ -78,6 +90,21 @@
                 }
             </tbody>
         </table>
+    }
+
+    @if (_starred.Count > 0)
+    {
+        <h2>@L["Your starred reports"]</h2>
+        <div class="report-list">
+            @foreach (var report in _starred)
+            {
+                <a class="card" href="@report.Path"><h3>★ @report.Title</h3><p class="muted">@report.Description</p></a>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="muted">@L["Star any report on its own page (☆ Star on Reports) to put it at the top here."]</p>
     }
 
     @* Over a hundred reports: a filter box finds one without scrolling the whole page (shortcuts.js, data-filter). *@
@@ -139,6 +166,7 @@
     private List<string> _first = [];
     private bool _simple;
     private readonly List<string> _hidden = [];
+    private List<ReportDefinition> _starred = [];
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -162,6 +190,8 @@
     {
         _simple = (await Views.CurrentAsync()).Mode == OpenBook.Domain.Companies.ViewMode.Simple;
         _saved = await SavedReports.ListAsync();
+        _starred = (await Views.StarredReportsAsync()).Select(Catalog.Find).OfType<ReportDefinition>()
+            .Where(r => HttpContext.User.CanReach(r.Path)).ToList();
         if (await Companies.GetCompanyAsync(default) is { } company)
         {
             _first = Editions.ReportGroupsFirst(company.Edition).ToList();

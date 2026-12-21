@@ -27,7 +27,7 @@ To turn it off again, use **Payroll → Payroll settings → Turn off payroll**.
 
 ## Employees
 
-**Payroll → New employee** (or **Employees → New employee**):
+**Payroll → New employee** (or **Employees → New employee**). A new employee is entered in three short steps, **The person**, **Their pay** and **Tax forms**, with **Next** and **Back** between them and **Save** on the last; **Next** says first if a box on that step still needs filling in. Opening an employee you already have shows everything on one page.
 
 - **Name, Social Security number, date of birth, hire date and home address.** The Social Security number is kept encrypted and shown only as its last four digits. It's needed for the W-2. To change it, type the new one; leave the box blank to keep the one on file.
 - **Last day**: set it when someone leaves. They're left off new paychecks but keep their history.
