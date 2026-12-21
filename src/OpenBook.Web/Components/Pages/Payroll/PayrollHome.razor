@@ -11,32 +11,43 @@
         <h1>@L["Payroll"]</h1>
         @if (_on)
         {
-            <ActionLink Class="button" Href="/payroll/runs/new">@L["Run payroll"]</ActionLink>
             <ActionLink Class="button secondary" Href="/payroll/paychecks/new">@L["New paycheck"]</ActionLink>
-            <ActionLink Class="button secondary" Href="/payroll/runs">@L["Pay runs"]</ActionLink>
-            <ActionLink Class="button secondary" Href="/payroll/employees">@L["Employees"]</ActionLink>
-            <ActionLink Class="button secondary" Href="/payroll/paychecks">@L["Paychecks"]</ActionLink>
-            <ActionLink Class="button secondary" Href="/payroll/direct-deposit">@L["Direct deposit"]</ActionLink>
-            <ActionLink Class="button secondary" Href="/payroll/liabilities">@L["Pay liabilities"]</ActionLink>
-            <ActionLink Class="button secondary" Href="/payroll/quarters">@L["Quarterly returns"]</ActionLink>
-            <ActionLink Class="button secondary" Href="/payroll/reports">@L["Payroll reports"]</ActionLink>
-            <ActionLink Class="button secondary" Href="/payroll/settings">@L["Payroll settings"]</ActionLink>
+            <ActionLink Class="button" Href="/payroll/runs/new">@L["Run payroll"]</ActionLink>
         }
     </div>
+    @if (_on)
+    {
+        @* Grouped like the other area pages (first-look review, 2026-12-21), instead of ten buttons in a row. *@
+        <div class="hub-actions">
+            <div class="hub-group"><span class="hub-label">@L["Lists"]</span>
+                <ActionLink Class="button secondary" Href="/payroll/employees">@L["Employees"]</ActionLink>
+                <ActionLink Class="button secondary" Href="/payroll/runs">@L["Pay runs"]</ActionLink>
+                <ActionLink Class="button secondary" Href="/payroll/paychecks">@L["Paychecks"]</ActionLink>
+            </div>
+            <div class="hub-group"><span class="hub-label">@L["Taxes and filing"]</span>
+                <ActionLink Class="button secondary" Href="/payroll/liabilities">@L["Pay liabilities"]</ActionLink>
+                <ActionLink Class="button secondary" Href="/payroll/quarters">@L["Quarterly returns"]</ActionLink>
+                <ActionLink Class="button secondary" Href="/payroll/direct-deposit">@L["Direct deposit"]</ActionLink>
+                <ActionLink Class="button secondary" Href="/payroll/reports">@L["Payroll reports"]</ActionLink>
+            </div>
+            <div class="hub-group"><span class="hub-label">@L["Set up"]</span>
+                <ActionLink Class="button secondary" Href="/payroll/settings">@L["Payroll settings"]</ActionLink>
+            </div>
+        </div>
+    }
 
     @if (!_on)
     {
         <section class="card" aria-labelledby="payroll-off-title">
             <h2 id="payroll-off-title">@L["Payroll is turned off"]</h2>
-            <p>@L["Turn it on to keep employees in OpenBook and work out their paychecks. Here's what it does and doesn't do:"]</p>
-            <ul>
-                <li>@L["It calculates federal income tax (IRS Publication 15-T), Social Security, Medicare, FUTA, Georgia income tax and unemployment, and the unemployment tax of the states with no income tax (with Washington's paid leave and WA Cares), and shows the math behind every amount."]</li>
-                <li>@L["It posts each approved paycheck to your books: wages and your payroll taxes as expenses, the taxes you owe as liabilities, and the net pay out of the bank account you choose."]</li>
-                <li>@L["It doesn't pay anyone, deposit taxes or file returns. You pay your employees, deposit the taxes (EFTPS, the Georgia Tax Center) and file the 941, 940, G-7 and DOL-4 yourself."]</li>
-                <li>@L["For now it calculates Georgia and the nine states with no income tax on wages (Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming). Employees who work in another state can be paid with their state's amounts typed in."]</li>
-                <li>@L["Calculated paychecks are a preview in this first year: check them against your current payroll service or a pay register before you rely on them."]</li>
+            @* Three short points (first-look review, 2026-12-21); the states come from PayrollStates.Calculated, the one list
+               the employee form uses too, so this can't fall behind. *@
+            <ul class="payroll-points">
+                <li><strong>@L["What it works out:"]</strong> @L["each paycheck's federal income tax, Social Security and Medicare, your payroll taxes, and state tax where OpenBook works it out; then it posts the paycheck to your books."]</li>
+                <li><strong>@L["What you still do:"]</strong> @L["pay your employees, deposit the taxes and file the returns. OpenBook shows what's due and when, and makes the forms and files."]</li>
+                <li><strong>@L["Which states:"]</strong> @string.Join(", ", PayrollStates.Calculated.Select(PayrollStates.Name).Order()). @L["Anywhere else, you type the state's amounts on each paycheck."]</li>
             </ul>
-            <p>@L["Only accountants and admins see payroll. It stays off for everyone else whatever you choose here. The user guide's Payroll chapter has the details."]</p>
+            <p class="muted">@L["Calculated paychecks are a preview in this first year: check them against your current payroll service before you rely on them. Only accountants and admins see payroll."] <a href="/help/37-payroll">@L["The guide's Payroll chapter"]</a></p>
             <PostForm Action="/payroll/turn-on">
                 <AntiforgeryToken />
                 <div class="actions"><button type="submit">@L["Turn on payroll"]</button></div>

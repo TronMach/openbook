@@ -15,6 +15,15 @@
             <h1>@L["Item Center"]</h1>
             <ActionLink Class="button secondary" Href="/pricing">@L["Price Levels"]</ActionLink>
             <ActionLink Class="button" Href="/items/new">@L["New"]</ActionLink>
+            @* One list per thing (first-look review, 2026-12-21): the menus open the Center, and the plain list and the
+               spreadsheet import are here. *@
+            <details class="menu page-menu">
+                <summary class="button secondary">@L["More"] ▾</summary>
+                <div class="menu-list">
+                    <ActionLink Href="/items">@L["Every product and service as a table"]</ActionLink>
+                    <ActionLink Href="/items/import">@L["Import products and services from a spreadsheet"]</ActionLink>
+                </div>
+            </details>
         </div>
         <form method="get" action="/items/center" class="center-search" role="search" aria-label="@L["Find an item"]" data-enhance="false">
             @if (_selected is not null)

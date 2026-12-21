@@ -16,8 +16,19 @@
             <ActionLink Class="button secondary" Href="/dashboard">Dashboard</ActionLink>
             <ActionLink Class="button secondary" Href="/reports?all=true">All reports</ActionLink>
         </div>
+        @if (_starred.Count > 0)
+        {
+            <h2>@L["Your starred reports"]</h2>
+            <div class="report-list">
+                @foreach (var report in _starred)
+                {
+                    <a class="card" href="@report.Path"><h3>★ @report.Title</h3><p class="muted">@report.Description</p></a>
+                }
+            </div>
+            <h2>@L["Everyday reports"]</h2>
+        }
         <div class="report-list">
-            @foreach (var report in Everyday.Select(Catalog.Find).OfType<ReportDefinition>().Where(r => HttpContext.User.CanReach(r.Path)))
+            @foreach (var report in Everyday.Select(Catalog.Find).OfType<ReportDefinition>().Where(r => HttpContext.User.CanReach(r.Path) && Shown(r.Group) && !_starred.Contains(r)))
             {
                 <a class="card" href="@report.Path">
                     <h3>@report.Title</h3>
@@ -36,6 +47,7 @@
             </ul>
         }
         <p><a href="/reports?all=true">All reports</a>: comparisons, budgets, inventory valuation, the general ledger, custom reports and more.</p>
+        <p class="muted">@L["Star any report on its own page (☆ Star on Reports) to add it here."]</p>
     </div>
     return;
 }
@@ -80,17 +92,35 @@
         </table>
     }
 
+    @if (_starred.Count > 0)
+    {
+        <h2>@L["Your starred reports"]</h2>
+        <div class="report-list">
+            @foreach (var report in _starred)
+            {
+                <a class="card" href="@report.Path"><h3>★ @report.Title</h3><p class="muted">@report.Description</p></a>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="muted">@L["Star any report on its own page (☆ Star on Reports) to put it at the top here."]</p>
+    }
+
     @* Over a hundred reports: a filter box finds one without scrolling the whole page (shortcuts.js, data-filter). *@
     <div class="field report-filter">
         <label for="report-filter">@L["Find a report"]</label>
         <input id="report-filter" type="search" placeholder="@L["For example: aging, sales by customer, 1099"]" data-filter="#report-groups" autocomplete="off" />
     </div>
 
+    @* Over a hundred reports (first-look review, 2026-12-21): groups for areas the business doesn't use are left out, and
+       only the financial statements and the edition's own groups start open. Typing in the filter box opens every group
+       with a match (shortcuts.js). *@
     <div id="report-groups" class="report-groups">
-    @foreach (var group in Catalog.All.Where(d => HttpContext.User.CanReach(d.Path)).GroupBy(d => d.Group).OrderBy(g => _first.IndexOf(g.Key) is var i and >= 0 ? i : int.MaxValue))
+    @foreach (var group in Catalog.All.Where(d => HttpContext.User.CanReach(d.Path) && Shown(d.Group)).GroupBy(d => d.Group).OrderBy(g => _first.IndexOf(g.Key) is var i and >= 0 ? i : int.MaxValue))
     {
-        <section data-filter-group>
-        <h2>@group.Key</h2>
+        <details class="report-group" data-filter-group open="@(group.Key == "Financial statements" || _first.Contains(group.Key))">
+        <summary><h2>@group.Key</h2> <span class="muted">@L["{0} reports", group.Count()]</span></summary>
         <div class="report-list">
             @foreach (var report in group)
             {
@@ -121,9 +151,13 @@
                 </a>
             }
         </div>
-        </section>
+        </details>
     }
     </div>
+    @if (_hidden.Count > 0 && !Every)
+    {
+        <p class="muted">@L["Reports for areas you don't use ({0}) are left out.", string.Join(", ", _hidden)] <a href="/reports?all=true&amp;every=true">@L["Show them too"]</a></p>
+    }
     <p class="muted" data-filter-empty hidden>@L["No report matches that. Try another word, or build a custom report."]</p>
 </div>
 
@@ -131,6 +165,8 @@
     private IReadOnlyList<OpenBook.Domain.Reporting.SavedReport> _saved = [];
     private List<string> _first = [];
     private bool _simple;
+    private readonly List<string> _hidden = [];
+    private List<ReportDefinition> _starred = [];
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -138,6 +174,10 @@
     // The whole catalog, also in the simple view.
     [SupplyParameterFromQuery]
     private bool All { get; set; }
+
+    // Also the groups for areas the business doesn't use.
+    [SupplyParameterFromQuery]
+    private bool Every { get; set; }
 
     // What the simple view lists first, in this order.
     private static readonly string[] Everyday =
@@ -150,9 +190,21 @@
     {
         _simple = (await Views.CurrentAsync()).Mode == OpenBook.Domain.Companies.ViewMode.Simple;
         _saved = await SavedReports.ListAsync();
+        _starred = (await Views.StarredReportsAsync()).Select(Catalog.Find).OfType<ReportDefinition>()
+            .Where(r => HttpContext.User.CanReach(r.Path)).ToList();
         if (await Companies.GetCompanyAsync(default) is { } company)
+        {
             _first = Editions.ReportGroupsFirst(company.Edition).ToList();
+            if (company.Edition != OpenBook.Domain.Companies.Edition.Nonprofit)
+                _hidden.Add("Nonprofit");
+            if (company.Edition != OpenBook.Domain.Companies.Edition.Trucking && !company.UsesSettlements)
+                _hidden.Add("Trucking");
+            if (!company.KeepsStock)
+                _hidden.Add("Inventory");
+        }
     }
+
+    private bool Shown(string group) => Every || !_hidden.Contains(group);
 
     private string Href(OpenBook.Domain.Reporting.SavedReport report) =>
         (Catalog.Find(report.ReportKey)?.Path ?? "/reports") + (report.Query.Length > 0 ? "?" + report.Query : "");

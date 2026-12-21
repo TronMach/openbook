@@ -13,6 +13,7 @@ Developer notes moved out of `CLAUDE.md` (index there). Read this file before ch
 - Reaching Server for Windows from outside (L23): new `settings.json` has the public port and loopback as trusted proxy; `OutsideSetup` drives `tailscale.exe` (ordinary port on `serve` 443 tailnet-only, public port on Funnel 8443, never the other way; someone else's published port is left alone); the elevated helper `OpenBook.ServerSetup` only asks and explains; `outside.json` for the page: "Reaching Server for Windows from outside (L23, 2026-12-13)".
 - Several companies on Desktop and Server for Windows (L19): `CompanyList` (`companies.json`, the first company is the data folder itself), one open at a time, `Program`'s loop and `CompanySwitch`, install-level versus per-company paths, statics (`CompanyStateTests`), `--company`: "Several companies (L19, 2026-12-17)".
 - QuickBooks Desktop export helper (uncompressed build, qbXML paging, file size), `QbxmlJournal`, readers' allowed errors, update replay and re-check rules: "QuickBooks Desktop export helper".
+- Setup (first-look review, 2026-12-21): 1. Your business (name, what you sell, `KeepsStock`, `ChargesSalesTax`, `UsesPayroll`), 2. sign-in, 3. folded details (opened on a refused save); also on Company details under "What your business uses". Migration `WhatTheBusinessUses` (`KeepsStock` defaults true for existing companies). Backup's Save to shows only the chosen place's fields.
 
 ## Company setup and backup (from the company section)
 

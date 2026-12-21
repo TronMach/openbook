@@ -112,6 +112,11 @@
                         @string.Join("; ", held.Select(h => $"{Vendor(h.VendorId)} {Labels.Amount(h.Amount)}")).</p>
                 </div>
             }
+            @if (IsBank && _accounts.FirstOrDefault(a => a.Account.Id == _accountId) is { } from && Total - held.Sum(h => h.Amount) > from.Balance && Total > 0m)
+            {
+                @* A soft note, never a block (first-look review, 2026-12-21): money may be on its way in, or the books behind. *@
+                <p class="hint warn">This is more than the @from.FullName balance of @Labels.Amount(from.Balance) in the books.</p>
+            }
             <ClosedPeriodPassword Visible="_needsClosingPassword" @bind-Value="_closingPassword" />
 
             <div class="actions">

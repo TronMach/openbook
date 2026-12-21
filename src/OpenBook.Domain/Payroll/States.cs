@@ -268,6 +268,10 @@ public static class PayrollStates
     /// <summary>The states payroll calculates: Georgia, the nine, and the states with income tax added since.</summary>
     public static bool IsCalculated(string? code) => code == Georgia || Find(code) is not null;
 
+    /// <summary>Every state whose payroll taxes OpenBook works out, Georgia first: one list, for the pages that name them.</summary>
+    public static IReadOnlyList<string> Calculated { get; } =
+        [Georgia, .. IncomeTax.Select(s => s.Code).Where(c => c != Georgia), .. NoIncomeTax.Select(s => s.Code)];
+
     public static string Name(string code) => code == Georgia ? "Georgia" : Find(code)?.Name ?? code;
 
     /// <summary>

@@ -15,7 +15,7 @@
         <HelpLink Chapter="01-getting-started" />
         <a class="button secondary" href="/settings">@L["All settings"]</a>
     </div>
-    <p class="muted">@L["Your company's name and contact details (printed on invoices and other forms), how its books are kept, and what the menu leads with. Saving changes nothing already entered."]</p>
+    <p class="muted">@L["Your company's name and contact details (printed on invoices and other forms), what your business uses, and how OpenBook is set up for it. Saving changes nothing already entered."]</p>
 
     @if (_saved)
     {
@@ -30,8 +30,10 @@
         <DataAnnotationsValidator />
         <input type="hidden" name="@SettingsVersions.Field" value="@_version" />
 
+        @* First-look review (2026-12-21): the company's own details first, then what the business uses (which areas the
+           menus show), then how OpenBook is set up, folded. *@
         <fieldset>
-            <legend>@L["Company"]</legend>
+            <legend>@L["Name and address"]</legend>
             <div class="row">
                 <div class="field">
                     <label for="name">@L["Company name"]</label>
@@ -78,6 +80,34 @@
         </fieldset>
 
         <fieldset>
+            <legend>@L["What your business uses"]</legend>
+            <p class="hint">@L["These decide which areas the menus and Home show. They only change what's shown: nothing is locked away, and every page works either way."]</p>
+            <label class="check">
+                <InputCheckbox @bind-Value="Input.KeepsStock" />
+                <span>@L["We keep products in stock and count them"]</span>
+            </label>
+            <span class="hint">@L["Puts Inventory in the menu, purchase orders and receiving on Home, and the stock reports in the lists."]</span>
+            <label class="check">
+                <InputCheckbox @bind-Value="Input.ChargesSalesTax" />
+                <span>@L["We charge sales tax"]</span>
+            </label>
+            <span class="hint">@L["Until a rate is set up, Getting started asks for one and new invoices say no tax is charged yet."]</span>
+            <label class="check">
+                <InputCheckbox @bind-Value="Input.UsesSettlements" />
+                <span>@L["A carrier pays us by settlement statement"]</span>
+            </label>
+            <span class="hint">@L["For owner-operators: puts Settlements in the menu, whichever menu you chose. Choosing the Trucking menu turns it on."]</span>
+            <label class="check">
+                <InputCheckbox @bind-Value="Input.PaysOwnerOperators" />
+                <span>@L["We pay owner-operators and dispatch loads"]</span>
+            </label>
+            <span class="hint">@L["For carriers: puts Dispatch in the menu, with the load board, owner-operators, their trucks, charges and weekly settlements."]</span>
+            <p class="hint">@(_payroll ? L["Payroll is on."] : L["Payroll is off."]) <a href="/payroll/settings">@L["Payroll is turned on and off on the payroll settings page"]</a></p>
+        </fieldset>
+
+        <details class="more-options settings-setup" open="@(_error is not null)">
+            <summary>@L["How OpenBook is set up: the menu, view, stock rules, books, time zone and region"]</summary>
+        <fieldset>
             <legend>@L["Menu"]</legend>
             <div class="field">
                 <label for="edition">@L["Which menu suits your work?"]</label>
@@ -102,20 +132,6 @@
         </fieldset>
 
         <fieldset>
-            <legend>@L["Trucking"]</legend>
-            <label class="check">
-                <InputCheckbox @bind-Value="Input.UsesSettlements" />
-                <span>@L["A carrier pays us by settlement statement"]</span>
-            </label>
-            <span class="hint">@L["For owner-operators: puts Settlements in the menu, whichever menu you chose above. Choosing the Trucking menu turns it on. It only changes what's shown."]</span>
-            <label class="check">
-                <InputCheckbox @bind-Value="Input.PaysOwnerOperators" />
-                <span>@L["We pay owner-operators and dispatch loads"]</span>
-            </label>
-            <span class="hint">@L["For carriers: puts Dispatch in the menu, with the load board, owner-operators, their trucks, charges and weekly settlements. It only changes what's shown."]</span>
-        </fieldset>
-
-        <fieldset>
             <legend>@L["View"]</legend>
             <div class="field">
                 <label for="default-view">@L["View for people who haven't chosen one"]</label>
@@ -128,7 +144,7 @@
         </fieldset>
 
         <fieldset>
-            <legend>@L["Stock"]</legend>
+            <legend>@L["Stock rules"]</legend>
             <label class="check">
                 <InputCheckbox @bind-Value="Input.AllowSellingShort" />
                 <span>@L["Allow selling more than is on hand"]</span>
@@ -206,6 +222,8 @@
             </dl>
         </fieldset>
 
+        </details>
+
         <button type="submit">@L["Save settings"]</button>
     </EditForm>
 </div>
@@ -230,6 +248,7 @@
         var company = await SettingsService.GetAsync();
         _currency = company.HomeCurrency.Code;
         _regionChosen = company.Region is not null;
+        _payroll = company.UsesPayroll;
         Input ??= new SettingsModel
         {
             Name = company.Name,
@@ -248,12 +267,15 @@
             DefaultViewMode = company.DefaultViewMode,
             AllowSellingShort = company.AllowSellingShort,
             ReservesStockForOrders = company.ReservesStockForOrders,
+            KeepsStock = company.KeepsStock,
+            ChargesSalesTax = company.ChargesSalesTax,
             UsesSettlements = company.UsesSettlements,
             PaysOwnerOperators = company.PaysOwnerOperators,
         };
     }
 
     private bool _regionChosen;
+    private bool _payroll;
 
     private async Task SaveAsync()
     {
@@ -262,7 +284,7 @@
             await Versions.EnsureOnlyUnchangedAsync<OpenBook.Domain.Companies.Company>(PostedVersion);
             var saved = await SettingsService.UpdateAsync(new UpdateCompanySettingsCommand(
                 Input.Name, Input.BusinessType, Input.LegalName, Input.Email, Input.Phone, Input.Address,
-                Input.FiscalYearStartMonth, Input.UseAccountNumbers, Input.DefaultReportBasis, Input.Edition, Input.TimeZoneId ?? string.Empty, Input.DefaultViewMode, Input.AllowSellingShort, Input.Region, TaxId: Input.TaxId ?? string.Empty, UsesSettlements: Input.UsesSettlements, PaysOwnerOperators: Input.PaysOwnerOperators, ReservesStockForOrders: Input.ReservesStockForOrders));
+                Input.FiscalYearStartMonth, Input.UseAccountNumbers, Input.DefaultReportBasis, Input.Edition, Input.TimeZoneId ?? string.Empty, Input.DefaultViewMode, Input.AllowSellingShort, Input.Region, TaxId: Input.TaxId ?? string.Empty, UsesSettlements: Input.UsesSettlements, PaysOwnerOperators: Input.PaysOwnerOperators, ReservesStockForOrders: Input.ReservesStockForOrders, KeepsStock: Input.KeepsStock, ChargesSalesTax: Input.ChargesSalesTax));
             _saved = true;
             // Settings > Companies and the tray icon list it by this name, also while it's closed.
             Companies.Companies?.Renamed(saved.Name);
@@ -323,6 +345,10 @@
         public bool AllowSellingShort { get; set; }
 
         public bool ReservesStockForOrders { get; set; }
+
+        public bool KeepsStock { get; set; }
+
+        public bool ChargesSalesTax { get; set; }
     }
 
     /// <summary>The server's time zones by IANA id (as the company stores them), in offset order.</summary>

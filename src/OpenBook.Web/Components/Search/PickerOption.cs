@@ -21,6 +21,9 @@ public enum QuickAddKind
     Customer,
     Vendor,
     Item,
+
+    /// <summary>An expense account, from a bill's Category box (first-look review, 2026-12-21).</summary>
+    Category,
 }
 
 /// <summary>A record <see cref="QuickAdd"/> made.</summary>
@@ -38,6 +41,11 @@ public sealed record QuickAdded(Guid Id, string Label, object Record)
 
     public QuickAdded(Item item)
         : this(item?.Id ?? Guid.Empty, item?.Name ?? string.Empty, item!)
+    {
+    }
+
+    public QuickAdded(Account account)
+        : this(account?.Id ?? Guid.Empty, account?.Name ?? string.Empty, account!)
     {
     }
 }
@@ -100,11 +108,14 @@ public static class PickerOptions
             Keywords: string.Join(' ', new[] { i.Barcode }.Concat(i.Units.Select(u => u.Barcode)).OfType<string>()) is { Length: > 0 } codes ? codes : null,
             Price: price?.Invoke(i) is { } p ? Labels.Price(p) : null)).ToList();
 
-    /// <summary>Accounts grouped by class, named as the chart shows them (with numbers when the company uses them).</summary>
+    /// <summary>
+    /// Accounts grouped by class, named as the chart shows them (with numbers when the company uses them). The account's
+    /// description is searched too, so "fert" finds Supplies when its description says fertiliser (first-look review).
+    /// </summary>
     public static IReadOnlyList<PickerOption> Accounts(IEnumerable<Account> accounts, ChartOfAccounts chart, bool useNumbers)
     {
         ArgumentNullException.ThrowIfNull(chart);
         return accounts.Select(a => new PickerOption(a.Id, Labels.AccountName(chart, a.Id, useNumbers), Group: Labels.For(a.Type.ClassOf()),
-            Keywords: string.Join(' ', new[] { a.Number, a.Type.Describe() }.OfType<string>()))).ToList();
+            Keywords: string.Join(' ', new[] { a.Number, a.Type.Describe(), a.Description }.OfType<string>()))).ToList();
     }
 }

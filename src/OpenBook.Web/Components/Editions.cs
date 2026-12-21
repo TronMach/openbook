@@ -53,13 +53,22 @@ public static class Editions
         _ => "Every area in the menu, in the usual order.",
     };
 
-    /// <summary>The main menu's links, in order (paths; the layout knows each one's label).</summary>
+    /// <summary>
+    /// The main menu's areas, in order (paths; the layout knows each one's label). The simple view draws the same areas
+    /// in the same order with a shorter drop-down each (first-look review, 2026-12-21: switching views adds or removes
+    /// entries, never renames or moves an area). Payroll is always listed (its page offers to turn it on); Inventory
+    /// only while the company keeps stock; Accounting (the chart of accounts, journal, assets and loans) comes last.
+    /// </summary>
     /// <param name="settlements">Whether the company is paid by carrier settlements, which any edition's menu then has.</param>
     /// <param name="dispatch">Whether the company pays owner-operators and dispatches loads, which any edition's menu then has.</param>
-    /// <param name="payroll">Whether payroll is turned on, which puts Payroll after Banking (before Reports when there's no Banking).</param>
-    public static IReadOnlyList<string> Menu(Edition edition, bool settlements = false, bool dispatch = false, bool payroll = false)
+    /// <param name="payroll">Whether payroll is turned on. Payroll is listed either way since 2026-12-21; kept for callers.</param>
+    /// <param name="stock">Whether the company keeps stock (<see cref="Company.KeepsStock"/>); without it there's no Inventory area.</param>
+    public static IReadOnlyList<string> Menu(Edition edition, bool settlements = false, bool dispatch = false, bool payroll = false, bool stock = true)
     {
+        _ = payroll;
         var menu = Usual(edition);
+        if (!stock)
+            menu = [.. menu.Where(href => href != "/inventory")];
         if (settlements)
         {
             // First after Home in the trucking edition, where settlements are the sales; after Sales elsewhere.
@@ -67,26 +76,20 @@ public static class Editions
             menu = [.. menu.SelectMany(href => href == after ? [href, "/settlements"] : (IEnumerable<string>)[href])];
         }
 
-        if (payroll)
-        {
-            var after = menu.Contains("/banking") ? "/banking" : menu.Contains("/reports") ? "/reports" : menu[^1];
-            menu = after == "/reports"
-                ? [.. menu.SelectMany(href => href == after ? ["/payroll", href] : (IEnumerable<string>)[href])]
-                : [.. menu.SelectMany(href => href == after ? [href, "/payroll"] : (IEnumerable<string>)[href])];
-        }
-
         // A carrier's loads come before its sales: they're what's invoiced.
         return dispatch ? [.. menu.SelectMany(href => href == "/sales" ? ["/dispatch", href] : (IEnumerable<string>)[href])] : menu;
     }
 
+    // Journal and Dashboard aren't areas of their own any more (2026-12-21): the journal is under Accounting, the
+    // dashboard under Reports and on Home.
     private static IReadOnlyList<string> Usual(Edition edition) => edition switch
     {
-        Edition.ProfessionalServices => ["/", "/projects", "/time", "/customers", "/sales", "/purchases", "/banking", "/reports", "/dashboard", "/accounts", "/journal"],
-        Edition.ECommerce => ["/", "/sales", "/inventory", "/purchases", "/banking", "/reports", "/dashboard", "/accounts", "/journal"],
-        Edition.Trucking => ["/", "/banking", "/purchases", "/sales", "/reports", "/dashboard", "/accounts", "/journal"],
-        Edition.Wholesale => ["/", "/sales", "/inventory", "/purchases", "/banking", "/reports", "/dashboard", "/accounts", "/journal"],
-        Edition.Nonprofit => ["/", "/nonprofit", "/customers", "/sales", "/purchases", "/banking", "/reports", "/dashboard", "/accounts", "/journal"],
-        _ => ["/", "/accounts", "/banking", "/sales", "/purchases", "/inventory", "/projects", "/journal", "/reports", "/dashboard"],
+        Edition.ProfessionalServices => ["/", "/projects", "/time", "/customers", "/sales", "/purchases", "/banking", "/payroll", "/reports", "/accounts"],
+        Edition.ECommerce => ["/", "/sales", "/inventory", "/purchases", "/banking", "/payroll", "/reports", "/accounts"],
+        Edition.Trucking => ["/", "/banking", "/purchases", "/sales", "/payroll", "/reports", "/accounts"],
+        Edition.Wholesale => ["/", "/sales", "/inventory", "/purchases", "/banking", "/payroll", "/reports", "/accounts"],
+        Edition.Nonprofit => ["/", "/nonprofit", "/customers", "/sales", "/purchases", "/banking", "/payroll", "/reports", "/accounts"],
+        _ => ["/", "/sales", "/purchases", "/inventory", "/banking", "/payroll", "/projects", "/reports", "/accounts"],
     };
 
     /// <summary>Report groups listed before the rest on the reports page.</summary>

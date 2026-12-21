@@ -313,6 +313,8 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
             ]),
         };
 
+        sections = Regroup(sections);
+
         // Settings for the other kinds of business: first for theirs, folded last for everyone else.
         var nonprofitEntries = new List<SettingsEntry>
         {
@@ -331,6 +333,54 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
         var others = (nonprofit ? [] : nonprofitEntries).Concat(services ? [] : servicesEntries).ToList();
         sections.Add(new("other", L["For other kinds of business"], L["Settings for areas your menu doesn't lead with."], others));
         return sections;
+    }
+
+    /// <summary>
+    /// The groups as a new owner looks for them (first-look review, 2026-12-21): sales tax and payroll get groups of their
+    /// own, both ways of linking a bank sit under Bank, and the closing date goes with the rest of the accounting. An
+    /// entry not named here stays in the group it was written in, so nothing drops off the page.
+    /// </summary>
+    private List<SettingsSection> Regroup(List<SettingsSection> built)
+    {
+        var entries = built.SelectMany(s => s.Entries).ToList();
+        var placed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var about = built.ToDictionary(s => s.Key, s => s.About);
+        SettingsSection Section(string key, string title, string? text, params string[] hrefs)
+        {
+            var list = hrefs.Select(h => entries.FirstOrDefault(e => e.Href == h)).OfType<SettingsEntry>().Where(e => placed.Add(e.Href)).ToList();
+            return new(key, title, text, list);
+        }
+
+        var regrouped = new List<SettingsSection>
+        {
+            Section("company", L["Your company"], about.GetValueOrDefault("company"), "/settings/company", "/settings/custom-fields", "/account/region"),
+            Section("sales", L["Invoices and getting paid"], about.GetValueOrDefault("sales"), "/settings/communications", "/settings/forms", "/settings/email",
+                "/settings/email-templates", "/settings/texts", "/settings/online-payments", "/pricing", "/sales/collections/settings", "/sales/commissions/settings"),
+            Section("sales-tax", L["Sales tax"], L["The agencies you pay, the rates they charge and the tax codes customers and invoices use."], "/sales-tax"),
+            Section("purchases", L["Bills, paying and stock"], null, "/purchases/approvals/settings", "/purchases/ach", "/inventory/warehouses"),
+            Section("banking", L["Bank"], L["Bank connections (through SimpleFIN) brings bank and card lines in with the least setting up; Plaid bank feeds need your company's own Plaid keys. Use one or the other."],
+                "/banking/connections", "/settings/plaid", "/banking/rules", "/banking/positive-pay"),
+            Section("payroll", L["Payroll and employees"], null, "/payroll/settings"),
+            Section("accounting", L["Accounting"], about.GetValueOrDefault("accounting"), "/accounts", "/settings/close-books", "/segments", "/reports/tax-lines",
+                "/journal/opening-balances", "/journal/recurring", "/reports/budgets"),
+            Section("people", L["Users and sign-in"], null, "/settings/users", "/settings/permission-sets", "/settings/sign-in", "/account/password", "/account/two-factor"),
+            Section("data", L["Backups and data"], null),
+            Section("connections", L["Connecting other programs"], about.GetValueOrDefault("connections")),
+        };
+
+        // Whatever the list above doesn't name stays in its own group (backups, imports, the connections and any new setting).
+        foreach (var section in built)
+        {
+            var left = section.Entries.Where(e => placed.Add(e.Href)).ToList();
+            if (left.Count == 0)
+                continue;
+            if (regrouped.FirstOrDefault(r => r.Key == section.Key) is { } same)
+                same.Entries.AddRange(left);
+            else
+                regrouped.Add(new(section.Key, section.Title, section.About, left));
+        }
+
+        return [.. regrouped.Where(r => r.Entries.Count > 0)];
     }
 
     /// <summary>The settings filed under an area page, in the order the Settings page lists them, each once.</summary>

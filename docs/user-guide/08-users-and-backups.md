@@ -175,7 +175,7 @@ Once a period is finished (a month you've reconciled, a year your accountant has
 
 ## Backups
 
-If you use the single company file (not PostgreSQL), administrators back it up on the **Backup** page (**Settings → Backups**; in the simple view, **Company → Back Up Company**).
+If you use the single company file (not PostgreSQL), administrators back it up on the **Backup** page (**Settings → Backups**, or **Settings → Back up and restore** in the simple view's menu).
 
 ### Download a backup
 
@@ -187,13 +187,13 @@ Set OpenBook to back itself up:
 
 - **How often**: daily or weekly, at an hour in the company's time zone (**Settings → Company details → Time zone**; the server's if none is set).
 - **Keep the newest**: how many to keep; older scheduled backups are deleted.
-- **Save to**: a **folder** (give the full path, ideally a different drive or a synced folder), or **S3-compatible storage** such as Amazon S3, Backblaze B2, Cloudflare R2, Wasabi or MinIO (service URL, region, bucket, folder and an access key that can only put, list and delete in that bucket; the secret is stored encrypted).
+- **Save to**: **A folder on this computer** (**A folder on the server** on OpenBook Server; give the full path, ideally a different drive or a synced folder), or **Online storage (Amazon S3 and similar)** such as Amazon S3, Backblaze B2, Cloudflare R2, Wasabi or MinIO. Only the boxes for the one you choose show (service URL, region, bucket, folder and an access key that can only put, list and delete in that bucket; the secret is stored encrypted).
 
 **Save schedule**, then **Back up now** to check it works. The page shows the outcome of the last run. The first scheduled backup runs within 15 minutes of saving.
 
 Each backup is checked the way a restore would check it before it's saved and before older ones are deleted, so a damaged company file can't push out your good copies. When a run fails, OpenBook tries again every hour, up to five times. Until one works, **Settings** shows the backup line as **Failing** and the home page's to-do list shows **Automatic backups aren't working**. The same happens when the last good backup is more than two periods old.
 
-On **OpenBook Server for Windows** this is already on too, to the `Backups` folder in `C:\ProgramData\OpenBook`. That's on the same computer as the books, so choose S3-compatible storage, or have the folder copied somewhere else.
+On **OpenBook Server for Windows** this is already on too, to the `Backups` folder in `C:\ProgramData\OpenBook`. That's on the same computer as the books, so choose online storage, or have the folder copied somewhere else.
 
 On **OpenBook Desktop** this is already on: every day from noon to the `Backups` folder beside your company file (`Documents\OpenBook\Backups`), keeping 14. Backups only run while OpenBook is running; if the computer was off at noon, the next start makes one. That folder is on the same disk as your books, so a broken or stolen computer would take both. When the computer has OneDrive, Dropbox or Google Drive, the **Scheduled backups** section offers **Back up to OneDrive** (and the like): one click sends the backups to a folder called `OpenBook Backups` there, which the cloud app copies off the computer, and keeps the rest of the schedule as it was. Otherwise change the schedule's **Folder (full path)** to another drive. Until the backups go elsewhere, the home page's **Getting started** list shows **Keep backups off this computer** as not done. **Back up now** makes the first one straight away.
 

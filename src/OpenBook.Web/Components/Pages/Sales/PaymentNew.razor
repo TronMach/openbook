@@ -131,21 +131,7 @@
                 <label for="memo">Memo <span class="muted">(optional)</span></label>
                 <input id="memo" @bind="_memo" maxlength="1000" />
             </div>
-            <MoreOptions Open="@(_depositAccountId != _defaultDepositId)">
-                <div class="field">
-                    <label for="deposit">Deposit to</label>
-                    <select id="deposit" @bind="_depositAccountId">
-                        @foreach (var a in _depositAccounts)
-                        {
-                            <option value="@a.Id">@_chart.FullName(a.Id)</option>
-                        }
-                    </select>
-                    @if (_depositAccounts.FirstOrDefault(a => a.Id == _depositAccountId)?.Type == AccountType.OtherCurrentAsset)
-                    {
-                        <span class="hint">Held until you <a href="/banking/deposits/new" target="_blank">make a deposit</a> that matches the bank statement.</span>
-                    }
-                </div>
-            </MoreOptions>
+            <DepositToField Accounts="_depositAccounts" Chart="_chart" @bind-Value="_depositAccountId" />
         </div>
 
         @if (_customerId is not null)

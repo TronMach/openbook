@@ -2,6 +2,7 @@
 @inject SalesTaxService Taxes
 @inject SalesTaxPaymentService Payments
 @inject SalesTaxReports Reports
+@inject NavigationManager Navigation
 
 <PageTitle>Sales tax · OpenBook</PageTitle>
 
@@ -9,8 +10,16 @@
     <div class="toolbar">
         <h1>Sales tax</h1>
         <ActionLink Class="button secondary" Href="/reports/sales-tax">Liability report</ActionLink>
-        <ActionLink Class="button secondary" Href="/sales-tax/nexus">Nexus thresholds</ActionLink>
-        <ActionLink Class="button" Href="/sales-tax/pay">Pay sales tax</ActionLink>
+        <ActionLink Class="button secondary" Href="/sales-tax/nexus" title="The sales in each state after which you must register to collect its tax">Nexus thresholds (when to register in a state)</ActionLink>
+        @* Nothing to pay before there's an agency: the main button sets one up (first-look review, 2026-12-21). *@
+        @if (_agencies.Count == 0)
+        {
+            <a class="button" href="/sales-tax#quick-start">Add your tax agency</a>
+        }
+        else
+        {
+            <ActionLink Class="button" Href="/sales-tax/pay">Pay sales tax</ActionLink>
+        }
     </div>
     @if (Error is not null)
     {
@@ -22,6 +31,49 @@
             Your company is set up. Since you charge sales tax, add the agency you pay it to and its rate here; then
             customers and invoices can charge it. Or <a href="/">go to the home page</a> and do it later.
         </div>
+    }
+    @if (Ready is { Length: > 0 })
+    {
+        <div class="alert notice" role="status">
+            Sales tax is set up: @Ready. Choose it on an invoice, or give each customer it as their tax code on their page so
+            their invoices start with it. Products and services charge it when they're marked taxable.
+        </div>
+    }
+    @if (_agencies.Count == 0)
+    {
+        @* Two boxes to start (first-look review): the agency, its rate and a code made in one go. The details (how often
+           you file, the permit number, rates for a county or city) can be added afterwards. *@
+        <section class="card quick-tax" id="quick-start" aria-labelledby="quick-start-title">
+            <h2 id="quick-start-title">Set your sales tax rate</h2>
+            <p class="muted">Who you pay it to and the rate are enough to start charging it. You can add your permit number, how often you file and more rates later.</p>
+            @if (_quickError is not null)
+            {
+                <div class="alert error" role="alert">@_quickError</div>
+            }
+            <EditForm Model="Quick" FormName="quick-start" OnValidSubmit="QuickStartAsync" method="post"><FormAccess>
+                <div class="row">
+                    <div class="field">
+                        <label for="quick-agency">Who do you pay it to?</label>
+                        <InputText id="quick-agency" @bind-Value="Quick.Agency" placeholder="Georgia Department of Revenue" required maxlength="200" />
+                    </div>
+                    <div class="field">
+                        <label for="quick-rate">Rate (%)</label>
+                        <InputText id="quick-rate" @bind-Value="Quick.Rate" class="short" inputmode="decimal" placeholder="7" required />
+                        <span class="hint">The combined rate you charge, such as 7 or 8.9.</span>
+                    </div>
+                    <div class="field">
+                        <label for="quick-frequency">You file</label>
+                        <InputSelect id="quick-frequency" @bind-Value="Quick.Frequency">
+                            @foreach (var f in Enum.GetValues<FilingFrequency>())
+                            {
+                                <option value="@f">@Labels.For(f)</option>
+                            }
+                        </InputSelect>
+                    </div>
+                </div>
+                <div class="actions"><button type="submit">Start charging sales tax</button></div>
+            </FormAccess></EditForm>
+        </section>
     }
     <p class="muted">
         Each <strong>agency</strong> you collect for has its own account under "Sales Tax Payable", so what you owe it is always in the
@@ -248,6 +300,45 @@
     [SupplyParameterFromQuery]
     private string? Error { get; set; }
 
+    // After the quick start: what was set, said back.
+    [SupplyParameterFromQuery]
+    private string? Ready { get; set; }
+
+    [SupplyParameterFromForm(FormName = "quick-start")]
+    private QuickStartModel Quick { get; set; } = default!;
+
+    private string? _quickError;
+
+    private sealed class QuickStartModel
+    {
+        public string? Agency { get; set; }
+
+        public string? Rate { get; set; }
+
+        public FilingFrequency Frequency { get; set; } = FilingFrequency.Quarterly;
+    }
+
+    // The agency, then its rate, which makes a tax code of its own (SalesTaxService.CreateRateAsync).
+    private async Task QuickStartAsync()
+    {
+        try
+        {
+            if (OpenBook.Web.Endpoints.FormNumbers.Number(Quick.Rate) is not { } percent || percent <= 0m)
+            {
+                _quickError = "Type the rate as a number, such as 7 or 8.9.";
+                return;
+            }
+
+            var agency = await Taxes.CreateAgencyAsync(new TaxAgencyDetails(Quick.Agency ?? "", Quick.Frequency));
+            await Taxes.CreateRateAsync(new TaxRateDetails(agency.Name, agency.Id, percent));
+            Navigation.NavigateTo("/sales-tax?ready=" + Uri.EscapeDataString($"{percent.ToString("0.####", System.Globalization.CultureInfo.CurrentCulture)}% to {agency.Name}"));
+        }
+        catch (DomainException ex)
+        {
+            _quickError = ex.Message;
+        }
+    }
+
     private readonly DateOnly _today = CompanyTime.Today;
     private IReadOnlyList<TaxAgency> _agencies = [];
     private IReadOnlyList<TaxRate> _rates = [];
@@ -261,6 +352,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Quick ??= new QuickStartModel();
         _agencies = await Taxes.ListAgenciesAsync();
         _rates = await Taxes.ListRatesAsync();
         _codes = await Taxes.ListCodesAsync();

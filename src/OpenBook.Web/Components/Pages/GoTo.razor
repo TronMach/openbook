@@ -20,12 +20,12 @@
     {
         <p class="muted">@L["For example \"aging\", \"sales tax\", \"email\", a customer's name or an invoice number. Press Ctrl + K on any page to open this as a box."]</p>
     }
-    else if (_found.Places.Count == 0 && _found.Records.Count == 0)
-    {
-        <div class="card"><p>@L["Nothing matches \"{0}\". Try a shorter word, or another name for it.", _found.Query]</p></div>
-    }
     else
     {
+        @if (_found.NothingMatched)
+        {
+            <div class="card"><p>@L["Nothing matches \"{0}\". Try a shorter word, or another name for it.", _found.Query]</p></div>
+        }
         @if (_found.Places.Count > 0)
         {
             <section aria-labelledby="goto-places">

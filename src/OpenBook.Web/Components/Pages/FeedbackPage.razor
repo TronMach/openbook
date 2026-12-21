@@ -31,7 +31,8 @@
     </div>
     <p class="muted">@L["OpenBook {0} is added for you.", OpenBook.Web.Hosting.UpdateService.CurrentVersion]</p>
     <div class="actions">
-        <button type="submit">@L["Open it on GitHub"]</button>
+        <button type="submit" name="how" value="github">@L["Open it on GitHub"]</button>
+        <button type="submit" name="how" value="file" class="secondary">@L["No GitHub account: save it as a file"]</button>
     </div>
 </form>
 
@@ -40,6 +41,7 @@
     <ol>
         <li>@L["GitHub opens in a new tab with what you wrote filled in. Nothing is sent until you press Create there."]</li>
         <li>@L["You need a free GitHub account to send it. Everything on GitHub's issue page is public, so read it over first."]</li>
+        <li>@L["Without a GitHub account, save it as a file instead and send it to whoever looks after your OpenBook, or attach it to an email to the project."]</li>
         <li>@L["The OpenBook team reads every one, and you can follow the answer on GitHub."]</li>
     </ol>
     <p class="muted">@L["For a security problem, don't open a public issue: the project's SECURITY.md says how to report it privately."] <a href="https://github.com/TronMach/openbook/security/policy" rel="noopener" target="_blank">@L["Report a security problem"]</a></p>

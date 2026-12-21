@@ -171,8 +171,8 @@
     }
     else if (_bill.Status == DocumentStatus.Posted)
     {
-        <div class="card" style="margin-top: 1.5rem">
-            <h2>Void this bill</h2>
+        <details class="card record-fold void-fold" style="margin-top: 1.5rem" id="void">
+            <summary><h2>Void this bill</h2></summary>
             <p class="muted">
                 @(_bill.AmountPaid > 0m
                     ? "This bill has payments or vendor credits applied, so it can't be voided."
@@ -192,7 +192,7 @@
                 </FormAccess>
                 </EditForm>
             }
-        </div>
+        </details>
     }
 
     <DocumentChangeList Changes="_changes" />

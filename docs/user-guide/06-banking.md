@@ -2,7 +2,7 @@
 
 The **Banking** page lists your bank and credit card accounts with their balances and what's waiting for review. From here you record money in and out, bring in your bank's statements, and reconcile.
 
-To add an account, use **Accounts** and give it the type *Bank* or *Credit card*; with none yet, **Add an account** here goes straight there.
+To add an account, select **Add a bank or card account** at the top of **Banking**: it opens a new account with the type *Bank* already chosen (pick *Credit card* for a card). Setup makes Checking, Savings and a credit card for you; rename them or add your own. **Positive pay (check list for your bank)** is under **Tools**.
 
 ## Recording transactions by hand
 

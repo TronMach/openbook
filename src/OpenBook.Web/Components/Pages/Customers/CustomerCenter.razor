@@ -15,6 +15,15 @@
         <div class="toolbar">
             <h1>@Title</h1>
             <ActionLink Class="button" Href="/customers/new">@L["New"]</ActionLink>
+            @* One list per thing (first-look review, 2026-12-21): the menus open the Center, and the plain list and the
+               spreadsheet import are here. *@
+            <details class="menu page-menu">
+                <summary class="button secondary">@L["More"] ▾</summary>
+                <div class="menu-list">
+                    <ActionLink Href="/customers">@L["Every customer as a table, with totals"]</ActionLink>
+                    <ActionLink Href="/customers/import">@L["Import customers from a spreadsheet"]</ActionLink>
+                </div>
+            </details>
         </div>
         <form method="get" action="/customers/center" class="center-search" role="search" aria-label="@L["Find a customer"]" data-enhance="false">
             @if (_selected is not null)

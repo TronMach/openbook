@@ -18,9 +18,10 @@ public sealed record GoToPlace(string Href, string Label, string Where);
 /// <summary>
 /// What the Go to anything box found for what was typed: pages, reports, settings and guide chapters
 /// (<paramref name="Places"/>, best first), then customers, vendors, items and documents (<paramref name="Records"/>,
-/// as Search finds them). <paramref name="MoreRecords"/> when Search has more than these.
+/// as Search finds them). <paramref name="MoreRecords"/> when Search has more than these. <paramref name="NothingMatched"/>
+/// when nothing did and <paramref name="Places"/> holds only the places to look next (the guide, settings, the AI guide).
 /// </summary>
-public sealed record GoToResults(string Query, IReadOnlyList<GoToPlace> Places, IReadOnlyList<GoToPlace> Records, bool MoreRecords);
+public sealed record GoToResults(string Query, IReadOnlyList<GoToPlace> Places, IReadOnlyList<GoToPlace> Records, bool MoreRecords, bool NothingMatched = false);
 
 /// <summary>
 /// Go to anything (Ctrl + K): finds any page, report, setting or record by part of its name. The pages come from the
@@ -75,8 +76,46 @@ public sealed class GoToFinder(
             more = found.Truncated || reachable.Count > maxRecords;
         }
 
-        return new GoToResults(q, places, records, more);
+        // Nothing found: offer the guide's search and the settings rather than an empty box (first-look review, 2026-12-21).
+        var nothing = places.Count == 0 && records.Count == 0;
+        if (nothing)
+        {
+            places.Add(new GoToPlace($"/help?q={Uri.EscapeDataString(q)}", L["Search the user guide for “{0}”", q], L["Help"]));
+            if (user.CanReach("/settings"))
+                places.Add(new GoToPlace("/settings", L["All settings"], L["Settings"]));
+            places.Add(new GoToPlace("/help/ai-guide", L["Ask an AI assistant, with the OpenBook guide"], L["Help"]));
+        }
+
+        return new GoToResults(q, places, records, more, nothing);
     }
+
+    /// <summary>
+    /// Everyday words for the jobs people look for most (first-look review, 2026-12-21), searched with the page's own
+    /// name: "pay my employees" finds Run payroll, "add bank account" the new bank account page.
+    /// </summary>
+    private static readonly Dictionary<string, string> Everyday = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["/sales/invoices/new"] = "bill a customer send an invoice charge",
+        ["/sales/payments/new"] = "get paid money received check cash customer paid payment",
+        ["/sales/receipts/new"] = "paid on the spot cash sale",
+        ["/purchases/bills/new"] = "enter a bill vendor invoice expense owe",
+        ["/purchases/pay-bills"] = "pay bills vendors suppliers",
+        ["/banking/write-checks"] = "write a check expense spend pay",
+        ["/banking/deposits/new"] = "deposit bank money",
+        ["/payroll/runs/new"] = "pay employees staff wages salary paychecks run payroll",
+        ["/payroll"] = "pay employees staff wages salary set up payroll turn on",
+        ["/payroll/employees/new"] = "hire add employee staff worker",
+        ["/accounts/new?type=Bank"] = "add bank account credit card checking savings new",
+        ["/settings/forms"] = "logo colors invoice look",
+        ["/sales-tax"] = "tax rate sales tax set up agency",
+        ["/settings/email"] = "email send set up smtp gmail outlook",
+        ["/backup"] = "backup copy save restore",
+        ["/settings/users"] = "invite user staff access accountant bookkeeper people",
+        ["/customers/new"] = "add customer client new",
+        ["/vendors/new"] = "add vendor supplier new",
+        ["/items/new"] = "add product service item price new",
+        ["/settings/company"] = "time zone address company name ein stock payroll sales tax uses",
+    };
 
     private sealed record Candidate(GoToPlace Place, string Extra, int Penalty);
 
@@ -87,15 +126,23 @@ public sealed class GoToFinder(
         var view = await views.CurrentAsync(ct);
         var catalog = new PageCatalog(L);
         var list = new List<Candidate>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         void Add(string href, string label, string where, string extra = "", int penalty = 0)
         {
-            if (string.IsNullOrWhiteSpace(label) || !user.CanReach(href) || !seen.Add(href.Split('#')[0]))
+            if (string.IsNullOrWhiteSpace(label) || !user.CanReach(href))
                 return;
-            list.Add(new Candidate(new GoToPlace(href, label, where), $"{where} {extra}", penalty));
+            // A page listed twice (a menu and the settings) keeps its first name, and gains the second's keywords.
+            if (seen.TryGetValue(href.Split('#')[0], out var at))
+            {
+                list[at] = list[at] with { Extra = $"{list[at].Extra} {where} {extra}" };
+                return;
+            }
+
+            seen[href.Split('#')[0]] = list.Count;
+            list.Add(new Candidate(new GoToPlace(href, label, where), $"{where} {extra} {Everyday.GetValueOrDefault(href)}", penalty));
         }
 
-        foreach (var area in Editions.Menu(view.Edition, view.Settlements, view.Dispatch, view.Payroll).Append("/settings"))
+        foreach (var area in Editions.Menu(view.Edition, view.Settlements, view.Dispatch, view.Payroll, view.Stock).Append("/settings"))
             Add(area, catalog.AreaLabel(area, view.Edition) ?? PageCatalog.Humanize(area), L["Area"]);
         foreach (var group in catalog.Groups(view.Edition, view.Settlements, view.Dispatch, view.Payroll))
         {
@@ -164,8 +211,24 @@ public sealed class GoToFinder(
         if (name.Contains(q, StringComparison.Ordinal))
             return 50;
         var allWords = $"{name} {Fold(extra)}".Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return words.All(w => allWords.Any(n => n.StartsWith(w, StringComparison.Ordinal))) ? 30 : 0;
+        if (words.All(w => allWords.Any(n => n.StartsWith(w, StringComparison.Ordinal))))
+            return 30;
+        // Plain phrases ("how do I add my bank account"): the little words don't have to match, and most of the rest
+        // is enough (first-look review, 2026-12-21).
+        var meaningful = words.Where(w => !LittleWords.Contains(w)).ToList();
+        if (meaningful.Count == 0)
+            return 0;
+        var matched = meaningful.Count(w => allWords.Any(n => n.StartsWith(w, StringComparison.Ordinal)));
+        if (matched == meaningful.Count)
+            return 25;
+        return meaningful.Count >= 2 && matched * 3 >= meaningful.Count * 2 ? 10 + matched : 0;
     }
+
+    /// <summary>Words a phrase can leave out of a match ("pay my employees" is "pay employees").</summary>
+    private static readonly HashSet<string> LittleWords = new(StringComparer.Ordinal)
+    {
+        "a", "an", "the", "my", "our", "your", "i", "we", "to", "do", "how", "can", "where", "is", "are", "for", "of", "in", "on", "and", "or", "with", "set", "up", "find", "get", "change", "make", "want",
+    };
 
     /// <summary>Lower case without accents; "/", "." and "'" vanish ("A/R" is "ar"), other punctuation is a space.</summary>
     public static string Fold(string text)

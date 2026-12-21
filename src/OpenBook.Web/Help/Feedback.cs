@@ -87,6 +87,31 @@ public static class Feedback
         return NewIssue + "?" + string.Join('&', fields.Select(f => f.Key + "=" + Uri.EscapeDataString(f.Value)));
     }
 
+    /// <summary>File name of <see cref="AsText"/> when it's saved.</summary>
+    public const string FileName = "openbook-feedback.txt";
+
+    /// <summary>
+    /// The same feedback as a short text file, for someone without a GitHub account to send by email or any other way
+    /// (first-look review, 2026-12-21). Cut and cleaned as <see cref="IssueUrl"/> does.
+    /// </summary>
+    public static string AsText(FeedbackKind kind, string? title, string? text, string? page, string version, Hosting.InstallKind install)
+    {
+        var lines = new List<string>
+        {
+            "OpenBook feedback",
+            "Kind: " + kind switch { FeedbackKind.Bug => "Something that doesn't work", FeedbackKind.Screen => "A screen or wording that could be better", _ => "An idea or something missing" },
+        };
+        if (Cut(title, MaxTitle) is { Length: > 0 } cleanTitle)
+            lines.Add("In a few words: " + cleanTitle);
+        if (PagePath(page) is { Length: > 0 } cleanPage)
+            lines.Add("Page: " + cleanPage);
+        lines.Add("Version: " + version);
+        lines.Add("Install: " + InstallName(install));
+        if (Cut(text, MaxText) is { Length: > 0 } cleanText)
+            lines.AddRange(["", cleanText]);
+        return string.Join("\r\n", lines) + "\r\n";
+    }
+
     /// <summary>The install as bug_report.yml's list names it.</summary>
     public static string InstallName(Hosting.InstallKind install) => install switch
     {

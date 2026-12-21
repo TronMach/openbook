@@ -60,7 +60,7 @@
                         }
                         else
                         {
-                        <SearchSelect Options="CategoryOptions" @bind-Value="line.AccountId" @bind-Value:after="EditedAsync" Placeholder="Find a category…" AriaLabel="Category" OpenOnFocus="false" />
+                        <SearchSelect Options="CategoryOptions" @bind-Value="line.AccountId" @bind-Value:after="EditedAsync" Placeholder="Find a category…" AriaLabel="Category" OpenOnFocus="false" CategoryAdded="CategoryAdded" />
                         }
                     </td>
                     <td>
@@ -121,14 +121,23 @@
         }
     }
 
+    // Categories added from the box (+ Add category, first-look review 2026-12-21) join the list until the page reloads.
+    private readonly List<PickerOption> _addedCategories = [];
+
     private IReadOnlyList<PickerOption> CategoryOptions
     {
         get
         {
             if (!ReferenceEquals(_categoriesFor, Categories))
-                (_categoriesFor, _categoryOptions) = (Categories, PickerOptions.Accounts(Categories, Chart, UseNumbers));
+                (_categoriesFor, _categoryOptions) = (Categories, [.. _addedCategories, .. PickerOptions.Accounts(Categories, Chart, UseNumbers)]);
             return _categoryOptions;
         }
+    }
+
+    private void CategoryAdded(Account account)
+    {
+        _addedCategories.Add(new PickerOption(account.Id, account.Name, Group: Labels.For(account.Type.ClassOf()), Keywords: account.Description));
+        _categoriesFor = null;
     }
 
 

@@ -57,6 +57,25 @@ public static class AccountEndpoints
             return Results.Redirect(WebSecurity.SafeReturnUrl(form["returnUrl"]));
         }).RequireAuthorization();
 
+        // A star on a report puts it on the person's Reports front page (first-look review, 2026-12-21). Only reports in the
+        // catalog; the page it came from is where it goes back to.
+        app.MapPost("/account/starred-reports", async (IFormCollection form, ViewModeService views, OpenBook.Application.Reporting.ReportCatalog catalog, CancellationToken ct) =>
+        {
+            var key = form["report"].ToString();
+            if (catalog.Find(key) is null)
+                return Results.BadRequest();
+            var back = WebSecurity.SafeReturnUrl(form["returnUrl"]);
+            try
+            {
+                await views.StarReportAsync(key, form["star"] == "on", ct);
+                return Results.Redirect(back);
+            }
+            catch (DomainException ex)
+            {
+                return Results.Redirect(back + (back.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "starError=" + Uri.EscapeDataString(ex.Message));
+            }
+        }).RequireAuthorization();
+
         // The full view's menu as a bar of areas or as drop-downs: the signed-in person's own choice.
         app.MapPost("/account/menu", async (IFormCollection form, ViewModeService views, CancellationToken ct) =>
         {

@@ -120,8 +120,8 @@
 
     @if (_transaction.Status == BankTransactionStatus.Posted)
     {
-        <div class="card" style="margin-top: 1.5rem">
-            <h2>Void this transaction</h2>
+        <details class="card record-fold void-fold" style="margin-top: 1.5rem" id="void">
+            <summary><h2>Void this transaction</h2></summary>
             <p class="muted">Voiding reverses its journal entry on the same date. Reconciled transactions can't be voided.</p>
             <EditForm Model="VoidInput" FormName="void" OnValidSubmit="VoidAsync" method="post"><FormAccess>
                 <DataAnnotationsValidator />
@@ -134,7 +134,7 @@
                 <button type="submit" class="danger">Void</button>
             </FormAccess>
             </EditForm>
-        </div>
+        </details>
     }
 
     <DocumentChangeList Changes="_changes" />

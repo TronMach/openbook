@@ -149,16 +149,17 @@ else
                 <label for="destination">Save to</label>
                 <select id="destination" name="destination">
                     <option value="Folder" selected="@(_schedule.Destination == BackupDestination.Folder)">@(Install.IsDesktop ? "A folder on this computer" : "A folder on the server")</option>
-                    <option value="S3" selected="@(_schedule.Destination == BackupDestination.S3)">S3-compatible storage</option>
+                    <option value="S3" selected="@(_schedule.Destination == BackupDestination.S3)">Online storage (Amazon S3 and similar)</option>
                 </select>
             </div>
-            <div class="field">
+            @* Only the chosen place's fields show (first-look review, 2026-12-21; all of them without script). *@
+            <div class="field" data-shown-by="#destination" data-shown-for="Folder">
                 <label for="folder">Folder (full path)</label>
                 <input id="folder" name="folderPath" value="@_schedule.FolderPath" placeholder="D:\Backups\OpenBook or /mnt/backups" />
             </div>
         </div>
-        <fieldset>
-            <legend>S3-compatible storage</legend>
+        <fieldset data-shown-by="#destination" data-shown-for="S3">
+            <legend>Online storage (Amazon S3, Backblaze B2, Cloudflare R2, Wasabi or MinIO)</legend>
             <div class="row">
                 <div class="field">
                     <label for="serviceUrl">Service URL</label>

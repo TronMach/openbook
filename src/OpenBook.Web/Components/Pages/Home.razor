@@ -11,17 +11,11 @@
 
 <PageTitle>@(_company?.Name ?? "OpenBook")</PageTitle>
 
-@if (_company is not null && _figures is not null)
+@if (_company is not null)
 {
-    <h1>@_company.Name</h1>
-    <WorkflowHome F="_figures" User="HttpContext.User" Edition="_company.Edition" />
-    <TodoList User="HttpContext.User" Company="_company" BesideWorkflow="true" />
-    @KeyboardCard
-}
-else if (_company is not null)
-{
-    @* Home is the company's own page (2026-12-21): the company at a glance, switching to another company, and help; then
-       the two totals, what's waiting, and the getting-started list until it's done. *@
+    @* Home is the company's own page (2026-12-21), the same in both views since the first-look review of that day: the
+       company and its figures, the day's work as steps (money in, money out, banking, payroll), what's waiting and the
+       getting-started list, then the company card, switching company and help. *@
     <div class="wide">
     <div class="company-head">
         @if (_hasLogo)
@@ -36,8 +30,8 @@ else if (_company is not null)
 
     @if (_owedToYou is not null || _youOwe is not null)
     {
-        @* The two figures people asked for first in the usability pilot ("Customers owe you" on the home page). The simple
-           view's workflow shows them in its steps. Whole-business totals, so only for those who may see the dashboard. *@
+        @* The two figures people asked for first in the usability pilot ("Customers owe you" on the home page), and the
+           dashboard's other figures one click away. Whole-business totals, so only for those who may see the dashboard. *@
         <div class="summary-bar home-figures">
             @if (_owedToYou is { } owed)
             {
@@ -47,8 +41,16 @@ else if (_company is not null)
             {
                 <div><span class="label">@L["You owe vendors"]</span><a class="value" href="/purchases/pay-bills">@Labels.Amount(owe)</a></div>
             }
+            <div class="home-more-figures"><a href="/dashboard">@L["See more figures"]</a></div>
         </div>
     }
+
+    @if (_figures is not null)
+    {
+        <WorkflowHome F="_figures" User="HttpContext.User" Edition="_company.Edition" Stock="_company.KeepsStock" Payroll="_company.UsesPayroll" />
+    }
+
+    <TodoList User="HttpContext.User" Company="_company" BesideWorkflow="@(_figures is not null)" />
 
     <div class="home-cards">
         <section class="card company-card" aria-labelledby="company-card-title">
@@ -121,8 +123,6 @@ else if (_company is not null)
         </section>
     </div>
 
-    <TodoList User="HttpContext.User" Company="_company" />
-
     @if (Editions.Shortcuts(_company.Edition) is { Count: > 0 } shortcuts)
     {
         <div class="report-list" style="margin-bottom: 1.5rem">
@@ -168,7 +168,7 @@ else if (_company is not null)
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 
-    // Set in the simple view only, which shows the workflow instead of the shortcuts.
+    // The day's work as steps, for those who can open the sales or purchases pages it starts from.
     private WorkflowFigures? _figures;
 
     // The full view's two totals: what customers owe (as A/R aging), and on bills that can be paid (null when not shown).
@@ -192,14 +192,11 @@ else if (_company is not null)
             return;
         var view = await Views.CurrentAsync(HttpContext.RequestAborted);
         _keyboardCard = view.ShortcutsCard;
-        if (view.Mode == OpenBook.Domain.Companies.ViewMode.Simple)
+        if (HttpContext.User.CanReach("/sales") || HttpContext.User.CanReach("/purchases"))
             _figures = await Workflow.FiguresAsync(CompanyTime.Today, HttpContext.RequestAborted);
-        else
-        {
-            await LoadCompanyCardAsync();
-        }
+        await LoadCompanyCardAsync();
 
-        if (view.Mode != OpenBook.Domain.Companies.ViewMode.Simple && HttpContext.User.CanReach("/dashboard"))
+        if (HttpContext.User.CanReach("/dashboard"))
         {
             // The A/R aging total, which the figure links to: open invoices less unused credits and payments, as the
             // balance sheet's Accounts receivable. Open invoices alone came out higher than the page it opens.

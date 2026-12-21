@@ -1,6 +1,6 @@
 @* A search-as-you-type picker for interactive forms (the ARIA combobox pattern): type part of a name to narrow the list,
    arrow keys and Enter to choose (searchselect.js), Esc or Tab to leave. Leaving with an exact name typed chooses it;
-   anything else puts back the current choice. Given CustomerAdded, VendorAdded or ItemAdded it also offers to add a new
+   anything else puts back the current choice. Given CustomerAdded, VendorAdded, ItemAdded or CategoryAdded it also offers to add a new
    one (QuickAdd), for people allowed to, and chooses it; the callback puts the record in the page's list first. *@
 
 <div class="search-select @Class" @onfocusout="LeaveAsync">
@@ -117,11 +117,16 @@
     [Parameter]
     public EventCallback<OpenBook.Domain.Sales.Item> ItemAdded { get; set; }
 
+    /// <summary>A bill's Category box: offers "+ Add category", which makes an expense account.</summary>
+    [Parameter]
+    public EventCallback<OpenBook.Domain.Accounts.Account> CategoryAdded { get; set; }
+
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
 
     private QuickAddKind Kind =>
-        CustomerAdded.HasDelegate ? QuickAddKind.Customer : VendorAdded.HasDelegate ? QuickAddKind.Vendor : QuickAddKind.Item;
+        CustomerAdded.HasDelegate ? QuickAddKind.Customer : VendorAdded.HasDelegate ? QuickAddKind.Vendor
+        : CategoryAdded.HasDelegate ? QuickAddKind.Category : QuickAddKind.Item;
 
     private bool CanAdd => _mayAdd && !Disabled;
 
@@ -129,17 +134,19 @@
     {
         QuickAddKind.Customer => L["+ Add a new customer"],
         QuickAddKind.Vendor => L["+ Add a new vendor"],
+        QuickAddKind.Category => L["+ Add category"],
         _ => L["+ Add a new product or service"],
     };
 
     protected override async Task OnInitializedAsync()
     {
-        if (AuthState is null || !(CustomerAdded.HasDelegate || VendorAdded.HasDelegate || ItemAdded.HasDelegate))
+        if (AuthState is null || !(CustomerAdded.HasDelegate || VendorAdded.HasDelegate || ItemAdded.HasDelegate || CategoryAdded.HasDelegate))
             return;
         var page = Kind switch
         {
             QuickAddKind.Customer => "/customers/new",
             QuickAddKind.Vendor => "/vendors/new",
+            QuickAddKind.Category => "/accounts/new",
             _ => "/items/new",
         };
         _mayAdd = (await AuthState).User.CanReach(page);
@@ -229,6 +236,9 @@
                 break;
             case OpenBook.Domain.Sales.Item item:
                 await ItemAdded.InvokeAsync(item);
+                break;
+            case OpenBook.Domain.Accounts.Account account:
+                await CategoryAdded.InvokeAsync(account);
                 break;
         }
 

@@ -18,6 +18,14 @@ public static class HelpEndpoints
         app.MapGet("/help/feedback/send", (HttpContext http, Installation install) =>
         {
             var query = http.Request.Query;
+            if (query["how"] == "file")
+            {
+                // No GitHub account: the same words as a text file, to send by email or any other way.
+                var text = Feedback.AsText(Feedback.Parse(query["kind"]), query["title"], query["text"], query["page"], UpdateService.CurrentVersion, install.Kind);
+                http.Response.Headers.CacheControl = "no-store";
+                return Results.File(Encoding.UTF8.GetBytes(text), "text/plain; charset=utf-8", Feedback.FileName);
+            }
+
             var url = Feedback.IssueUrl(Feedback.Parse(query["kind"]), query["title"], query["text"], query["page"], UpdateService.CurrentVersion, install.Kind);
             return Results.Redirect(url);
         }).RequireAuthorization();

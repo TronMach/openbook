@@ -36,7 +36,8 @@ public sealed partial class SimpleViewWebTests
         center = await browser.GetStringAsync("/customers/center");
         var bar = Bar(center);
         Assert.Contains(BarLink("/customers/center"), bar, StringComparison.Ordinal);
-        Assert.Contains("Customer Center", bar, StringComparison.Ordinal);
+        // The menus call the Customer Center "Customers" since the first-look review (2026-12-21).
+        Assert.Contains(">Customers</span>", bar, StringComparison.Ordinal);
         // The menus name it, so the name posted with it isn't kept: the page stays in the person's language.
         Assert.DoesNotContain("Something else", bar, StringComparison.Ordinal);
         Assert.Contains("Unpin this page from the top bar", center, StringComparison.Ordinal);

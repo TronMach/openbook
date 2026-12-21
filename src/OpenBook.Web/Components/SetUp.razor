@@ -4,11 +4,18 @@
    page. Each link says where it was opened from, so the setting's pages show "Back to …" (SetUpReturnMiddleware). *@
 @if (_entries.Count > 0)
 {
+    @* One "Set up" menu rather than a row of buttons as wide as the page's work (first-look review, 2026-12-21): the
+       settings stay one click from the area page, as asked for in PR 87. *@
     <div class="hub-group"><span class="hub-label">@L["Set up"]</span>
-        @foreach (var entry in _entries)
-        {
-            <ActionLink Class="button secondary" Href="@($"{entry.Href}?{SetUpAreas.Query}={Uri.EscapeDataString(Area)}")" Title="@entry.About">@entry.Title</ActionLink>
-        }
+        <details class="menu page-menu setup-menu">
+            <summary class="button secondary">@L["{0} settings", _entries.Count] ▾</summary>
+            <div class="menu-list">
+                @foreach (var entry in _entries)
+                {
+                    <ActionLink Href="@($"{entry.Href}?{SetUpAreas.Query}={Uri.EscapeDataString(Area)}")" Title="@entry.About">@entry.Title</ActionLink>
+                }
+            </div>
+        </details>
     </div>
 }
 

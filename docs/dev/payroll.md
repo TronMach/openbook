@@ -18,6 +18,7 @@ The plan, its facts and decisions are in `payroll-plan.md`; this file holds the 
 - **Social Security number**: `Employee.ProtectedSsn` through `ISecretProtector` (re-protected by the PostgreSQL move and rekeying by its `Protected` prefix), `SsnLast4` shown; excluded from the data export; never in audit snapshots (they say only whether one is on file). Validated as nine digits not in the SSA's never-issued ranges.
 - **Books check**: paychecks are in `OtherDocumentsAsync` (entry standing when approved, voided when voided). `ReportCatalog.DocumentType` "Paycheck"; `Links` sends the source and the audit entity types to the payroll pages.
 - **Versioned**: `Employee` and `Paycheck` are in `OpenBookDbContext.Versioned`. The pages don't check the version yet (no `IRecordVersions` on the employee page).
+- **Found before it's on** (first-look review, 2026-12-21): Payroll is always in `Editions.Menu`; while off its drop-down offers Set up payroll. Setup's "I pay employees" sets `UsesPayroll`. Works in is a pick list (`PayrollStates.Calculated`, the one list the off page shows too) and each state's fields carry `data-shown-for` so only the chosen state's show. "Turn on payroll" is the one wording; Discard this pay run is a separate `PostForm` with a confirm. `ui.md`, "First-look review (2026-12-21)".
 
 ## Pay runs (P3)
 

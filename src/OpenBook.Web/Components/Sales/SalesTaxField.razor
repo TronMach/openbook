@@ -1,4 +1,10 @@
-@* The tax code picker on sales forms; hidden until the company has tax codes. *@
+@* The tax code picker on sales forms; hidden until the company has tax codes. Before then, a company that said it
+   charges sales tax gets one line saying none is charged yet (first-look review, 2026-12-21). *@
+
+@if (Choices.Count == 0 && Value is null && !CustomerCodeOff && NotSetUp)
+{
+    <p class="hint warn tax-not-set">@L["No sales tax is being charged yet."] <a href="/sales-tax">@L["Set your rate"]</a></p>
+}
 
 @if (Choices.Count > 0 || Value is not null || CustomerCodeOff)
 {
@@ -39,6 +45,10 @@
 
     [Parameter]
     public EventCallback<Guid?> ValueChanged { get; set; }
+
+    /// <summary>The company says it charges sales tax but has no rate yet (<see cref="Company.ChargesSalesTax"/>).</summary>
+    [Parameter]
+    public bool NotSetUp { get; set; }
 
     /// <summary>The customer's exemption on the document date, if any.</summary>
     [Parameter]

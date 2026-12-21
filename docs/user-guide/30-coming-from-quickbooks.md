@@ -6,7 +6,7 @@ This chapter is a map from what you know to where it is in OpenBook. It isn't ab
 
 Two things make the first days easier:
 
-- **The simple view** has a menu bar by task (**Customers**, **Vendors**, **Banking** and so on) and a home page that draws the work as steps, Estimates → Create Invoices → Receive Payments → Make Deposits, much as QuickBooks Desktop's home page does. It's suggested for a business one person runs. Turn it on or off from your username in the top bar; see [The simple view](28-simple-view.md).
+- **The simple view** has the same menu bar as the full view with shorter drop-downs by task (**Sales**, **Purchases**, **Banking** and so on), and both views have a home page that draws the work as steps, Estimates → Create Invoices → Receive Payments → Make Deposits, much as QuickBooks Desktop's home page does. It's suggested for a business one person runs. Turn it on or off from your username in the top bar; see [The simple view](28-simple-view.md).
 - **The full view** has a bar of areas (**Sales**, **Purchases**, **Banking**…). Each area's page has the common jobs at the top and the rest in groups. If you'd rather pick pages from lists, select your username, then **Show the menu as drop-downs**. See [Finding your way around](02-finding-your-way.md).
 
 The paths below are for the full view, with the simple view's menu item where it has one.
@@ -17,13 +17,13 @@ The paths below are for the full view, with the simple view's menu item where it
 
 | In QuickBooks | In OpenBook | Notes / chapter link |
 | --- | --- | --- |
-| Customer Center | **Customer Center** on the customer list; **Customers → Customer Center** in the simple view | The list and one customer side by side, with their transactions. [The simple view](28-simple-view.md#customer-vendor-and-item-centers) |
-| New customer | **Sales → Customers → New customer** | [Customers and sales](04-sales.md) |
+| Customer Center | **Sales → Customers** in either view | The list and one customer side by side, with their transactions. [The simple view](28-simple-view.md#customer-vendor-and-item-centers) |
+| New customer | **Sales → Customer** under **Create**, or **New** in the Customer Center | [Customers and sales](04-sales.md) |
 | Customer:Job | A sub-customer (**Sub-customer of** on the customer), or a project under **Projects** | A project is a sub-customer billed with its client. [Projects, time and mileage](18-projects-and-time.md) |
-| Create Invoices | **Sales → New invoice** (simple view: **Customers → Create Invoices**) | [Customers and sales](04-sales.md) |
+| Create Invoices | **Sales → New invoice** | [Customers and sales](04-sales.md) |
 | Batch invoicing | **Sales → Batch of invoices** | [Customers and sales](04-sales.md) |
 | Receive Payments | **Sales → Receive payment** | Deposits to Undeposited Funds unless you choose a bank account |
-| Make Deposits / Undeposited Funds | **Banking → Make deposit** (simple view: **Banking → Make Deposits**) | The button shows how many payments are waiting. **Deposit slip** prints from the deposit's page |
+| Make Deposits / Undeposited Funds | **Banking → Make a deposit** | The button shows how many payments are waiting. **Deposit slip** prints from the deposit's page |
 | Sales Receipts | **Sales → Sales receipt** | [Customers and sales](04-sales.md) |
 | Estimates | **Sales → Estimate** | Turned into an invoice whole, by percentage or by chosen quantities. [Estimates, orders, credits and recurring invoices](09-more-sales.md) |
 | Sales orders | **Sales → Sales orders** | They post nothing; stock is held for them only when the company chooses. [Chapter 9](09-more-sales.md) |
@@ -48,7 +48,7 @@ The paths below are for the full view, with the simple view's menu item where it
 
 | In QuickBooks | In OpenBook | Notes / chapter link |
 | --- | --- | --- |
-| Vendor Center | **Vendor Center** on the vendor list; **Vendors → Vendor Center** in the simple view | |
+| Vendor Center | **Purchases → Vendors** in either view | |
 | Enter Bills | **Purchases → New bill** (simple view: **Vendors → Enter Bills**) | [Vendors and purchases](05-purchases.md) |
 | Pay Bills | **Purchases → Pay bills** | Pays from a bank account (numbering checks) or a credit card |
 | Write Checks / expenses | **Check / payment** on the account's row on **Banking** (simple view: **Banking → Write Checks**) | For something already paid. Use a bill *or* an expense for one purchase, never both |
@@ -79,7 +79,7 @@ The paths below are for the full view, with the simple view's menu item where it
 
 | In QuickBooks | In OpenBook | Notes / chapter link |
 | --- | --- | --- |
-| Item list | **Sales → Products and services** | Simple view: **Inventory → Item Center** |
+| Item list | **Inventory → Products and services** (under **Sales** when you don't keep stock) | Opens the Item Center |
 | Service item | Type **Service** | |
 | Non-inventory part | Type **Non-inventory product** | |
 | Inventory part | Type **Inventory product** | FIFO cost unless you choose **Weighted average** on the item. [Inventory](14-inventory.md) |
@@ -102,7 +102,7 @@ The paths below are for the full view, with the simple view's menu item where it
 | Company Snapshot / business overview | **Dashboard** | [Chapter 20](20-budgets-and-analysis.md) |
 | Budgets and Budget vs. Actual | **Reports → Budgets**; the **Budget vs. actual** report | Accountant role |
 | Accrual or cash basis | **Basis** on each report | The default is in **Settings → Company details** |
-| Find | **Search** in the top bar (or press `/`) | Finds names, numbers, memos and amounts. [Finding your way around](02-finding-your-way.md) |
+| Find | **Go to…** in the top bar (or press `/` or Ctrl + K) | Finds pages, names, numbers, memos and amounts. [Finding your way around](02-finding-your-way.md) |
 
 ### Company and lists
 

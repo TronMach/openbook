@@ -297,9 +297,11 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
 
         var home = await browser.GetStringAsync("/");
         Assert.Contains("class=\"menubar\"", home, StringComparison.Ordinal);
-        Assert.Contains("class=\"shortcuts\"", home, StringComparison.Ordinal);
+        // One menu since the first-look review (2026-12-21): no shortcut column beside it.
+        Assert.DoesNotContain("class=\"shortcuts\"", home, StringComparison.Ordinal);
         Assert.Contains("Create Invoices", home, StringComparison.Ordinal);
-        Assert.Contains("Order stock from vendors", home, StringComparison.Ordinal);
+        // The company didn't say it keeps stock, so Home leaves purchase orders out.
+        Assert.DoesNotContain("Order stock from vendors", home, StringComparison.Ordinal);
         Assert.Contains("href=\"/banking/write-checks\"", home, StringComparison.Ordinal);
         Assert.Contains("Getting started", home, StringComparison.Ordinal);
 
@@ -359,7 +361,7 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
                 ["returnUrl"] = "/banking",
             }));
 
-        // The simple view's shortcut column, then the full view's bar.
+        // The simple view's menu bar, then the full view's bar.
         var home = await browser.GetStringAsync("/");
         Assert.Contains("class=\"area-icon\"", home, StringComparison.Ordinal);
         Assert.Contains("Hide the menu pictures", home, StringComparison.Ordinal);
@@ -382,7 +384,7 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
         await Switch(browser, home, "Simple", "/");
         home = await browser.GetStringAsync("/");
         Assert.DoesNotContain("area-icon", home, StringComparison.Ordinal);
-        Assert.Contains("class=\"shortcuts\"", home, StringComparison.Ordinal);
+        Assert.Contains("class=\"menubar\"", home, StringComparison.Ordinal);
 
         await Icons(home, "show");
         Assert.Contains("class=\"area-icon\"", await browser.GetStringAsync("/"), StringComparison.Ordinal);
@@ -478,13 +480,15 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
     public async Task Simple_setup_sets_up_the_accounts_from_the_answers()
     {
         var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        Assert.Equal("/sales-tax?welcome=true", await SetUp(browser, ("Input.Sells", "Services"), ("Input.ChargesSalesTax", "true")));
+        // Home, where setting the rate is the first Getting started step (first-look review, 2026-12-21).
+        Assert.Equal("/", await SetUp(browser, ("Input.Sells", "Services"), ("Input.ChargesSalesTax", "true")));
         var names = await AccountNames();
         Assert.Contains("Service Revenue", names);
         Assert.Contains("Checking", names);
         Assert.DoesNotContain("Product Sales", names);
         Assert.DoesNotContain("Cost of Goods Sold", names);
-        Assert.Contains("add the agency you pay it to", await browser.GetStringAsync("/sales-tax?welcome=true"), StringComparison.Ordinal);
+        Assert.Contains("Set your sales tax rate", await browser.GetStringAsync("/"), StringComparison.Ordinal);
+        Assert.Contains("Add your tax agency", await browser.GetStringAsync("/sales-tax"), StringComparison.Ordinal);
 
         // The chart's changes are audited as the owner.
         await using var scope = _app.Services.CreateAsyncScope();
@@ -516,10 +520,11 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
         var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         await SetUp(browser);
 
-        // The simple view: journal entries in the Company menu, and time in every edition whose full menu has projects.
+        // The simple view: journal entries under Accounting, and time under Projects in every edition whose menu has
+        // projects (the same areas as the full view since the first-look review, 2026-12-21).
         var home = await browser.GetStringAsync("/");
-        Assert.Contains("<a href=\"/journal/new\">Make Journal Entries</a>", home, StringComparison.Ordinal);
-        Assert.Contains("<a href=\"/time\">Enter Time</a>", home, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"/journal/new\">New journal entry</a>", home, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"/time\">Enter time</a>", home, StringComparison.Ordinal);
 
         static string Button(string href) => $"class=\"button secondary\" href=\"{href}\"";
         var sales = await browser.GetStringAsync("/sales");
@@ -543,6 +548,41 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
 
         // The simple setup made a bank account, so Banking offers a check.
         Assert.Contains(Button("/banking/write-checks"), await browser.GetStringAsync("/banking"), StringComparison.Ordinal);
+    }
+
+    // First-look review (2026-12-21): a star on a report's page puts it on that person's Reports front page.
+    [Fact]
+    public async Task A_starred_report_comes_first_on_the_reports_page()
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SetUp(browser);
+        var report = await browser.GetStringAsync("/reports/trial-balance");
+        Assert.Contains(" Star on Reports", report, StringComparison.Ordinal);
+
+        Task<HttpResponseMessage> Star(string page, string key, string on) => browser.PostAsync("/account/starred-reports", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = TokenIn(page),
+            ["report"] = key,
+            ["star"] = on,
+            ["returnUrl"] = "/reports/trial-balance",
+        }));
+
+        var starred = await Star(report, "trial-balance", "on");
+        Assert.Equal("/reports/trial-balance", starred.Headers.Location?.OriginalString);
+        Assert.Contains(" Starred on Reports", await browser.GetStringAsync("/reports/trial-balance"), StringComparison.Ordinal);
+        // The simple front page lists it under the person's starred reports, though it isn't an everyday report.
+        var front = await browser.GetStringAsync("/reports");
+        Assert.Contains("Your starred reports", front, StringComparison.Ordinal);
+        Assert.Contains("href=\"/reports/trial-balance\"", front, StringComparison.Ordinal);
+        Assert.Contains("Your starred reports", await browser.GetStringAsync("/reports?all=true"), StringComparison.Ordinal);
+
+        // Only reports in the catalog, and a star comes off again.
+        var refused = await Star(report, "no-such-report", "on");
+        Assert.True(refused.StatusCode == HttpStatusCode.BadRequest || refused.Headers.Location?.OriginalString == "/not-found",
+            $"{refused.StatusCode} {refused.Headers.Location}");
+        Assert.DoesNotContain("no-such-report", await browser.GetStringAsync("/reports"), StringComparison.Ordinal);
+        await Star(report, "trial-balance", "off");
+        Assert.DoesNotContain("href=\"/reports/trial-balance\"", await browser.GetStringAsync("/reports"), StringComparison.Ordinal);
     }
 
     [Fact]

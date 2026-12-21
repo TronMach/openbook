@@ -6,7 +6,7 @@ Everything here starts from **Sales** in the menu.
 
 ## Customers
 
-**Sales → Customer** under **Create** (or **Sales → Customers → New customer**, or press `n` then `c`).
+**Sales → Customer** under **Create** (or **New** in the Customer Center, or press `n` then `c`).
 
 - **Display name** is how the customer appears everywhere. It has to be unique.
 - **Company, email, phone, billing and shipping address** print on invoices and statements. The email is where invoices are sent. Each invoice, estimate, credit memo and sales receipt keeps the billing and shipping address it was made with, so reprinting one, or the customer opening its link later, shows where it was sent even after they move; documents made before November 2026 show today's address.
@@ -17,7 +17,7 @@ Everything here starts from **Sales** in the menu.
 - **Tax code** and **exemption certificate** decide the sales tax on their invoices (see [Sales tax](12-sales-tax.md)). When the company has just one tax code, a new customer starts with it; choose **No sales tax** for one who doesn't pay it.
 - **Sales territory** (its own card on the customer's page, once there are territories) puts the customer in a territory; see [Sales territories](#sales-territories).
 
-The customer page shows their invoices, payments and balance, and has a **Statement** you can print or email, and a **Price list** of what they pay for each item (see [Pricing](13-pricing.md#reports)).
+The customer page opens on what they owe and their activity, with **New invoice** and **Receive payment** at the top and the rest under **New ▾** and **More ▾**. Their details are under **Edit details**, and the less used cards (the customer portal, saved card, files, email and texts, who looks after them, their item numbers, merging and erasing) are folded below; **Notes** stay in view. **More ▾** has a **Statement** you can print or email, and a **Price list** of what they pay for each item (see [Pricing](13-pricing.md#reports)).
 
 ### Their item numbers
 
@@ -28,11 +28,11 @@ Customers who buy from you on account often have their own number and wording fo
 - A sub-customer uses its own numbers, else those of the customer it's billed with.
 - Their purchase orders read into the [document inbox](16-document-inbox.md) match these numbers to your items too. Balances on the customer and vendor lists take off unused credit, so they match the aging reports and statements.
 
-**Customer Center** on the customer list shows the list and one customer side by side, with every transaction they have; see [The simple view](28-simple-view.md#customer-vendor-and-item-centers). The products and services list has an **Item Center** button that does the same for items.
+**Sales → Customers** opens the **Customer Center**: the list and one customer side by side, with every transaction they have; see [The simple view](28-simple-view.md#customer-vendor-and-item-centers). Its **More ▾** has the plain list as a table with totals, and the spreadsheet import. **Products and services** opens the **Item Center**, which does the same for items.
 
 A customer with unpaid invoices or a recurring invoice still running can't be made inactive; once those are settled or stopped, **Make inactive** removes them from the pickers.
 
-To add many at once, use **Customers → Import CSV** with a CSV file or an Excel workbook (.xlsx; its first sheet is read) of names, emails, phones and addresses. As with every import, you get a preview first and nothing is added until every row is good. Customers that already exist are skipped.
+To add many at once, use **Import customers from a spreadsheet** (under **More ▾** in the Customer Center, or **Import CSV** on the customer table) with a CSV file or an Excel workbook (.xlsx; its first sheet is read) of names, emails, phones and addresses. As with every import, you get a preview first and nothing is added until every row is good. Customers that already exist are skipped.
 
 ### Sales territories
 
@@ -152,7 +152,7 @@ How the PDF looks (layout, logo, font, footer, and which customers or documents 
 
 **Copy** at the top of an invoice starts a new one with the same customer, lines, prices, tax, location and message, dated today with the next number. Change anything before saving. Billable expenses, time and mileage aren't copied (each is billed once), nor are lots of stock (they're picked again). Estimates, sales receipts and sales orders have **Copy** too.
 
-To cancel an invoice instead, **Void this invoice** at the bottom of its page (give a reason). Voiding records an opposite entry on the same date, so your reports come out as if the invoice had never been entered, while the record of both stays. An invoice that has a payment or credit applied can't be voided until that payment is voided or the credit is removed (**Remove** beside the invoice on the credit memo's page; for credit left on a payment, change the payment). To reduce what a customer owes without changing the invoice, issue a **credit memo**.
+To cancel an invoice instead, open **Void this invoice** at the bottom of its page (it's folded shut; **More ▾ → Void** opens it too) and give a reason. Voiding records an opposite entry on the same date, so your reports come out as if the invoice had never been entered, while the record of both stays. An invoice that has a payment or credit applied can't be voided until that payment is voided or the credit is removed (**Remove** beside the invoice on the credit memo's page; for credit left on a payment, change the payment). To reduce what a customer owes without changing the invoice, issue a **credit memo**.
 
 ## Batch invoicing
 
@@ -172,10 +172,10 @@ When a customer pays an invoice, record it with **Receive payment**: on the invo
 1. Choose the **customer**. Their open invoices are listed, and named under **Amount received**.
 2. Enter the **amount received**. It's applied to the oldest invoices first, taking any early payment discount they qualify for, and the line under the amount says what it pays ("Pays invoice 1001 in full.") and any credit left over. Change the amounts against each invoice if the customer said otherwise, or use **Pay in full** on a row.
 3. Set the **payment date**, the **reference / check no.** and, if you like, the **payment method** (cash, check, card, bank transfer or other).
-4. Choose where it goes in **Deposit to**:
-   - **Undeposited Funds** (the default when your chart has it) if you'll take several payments to the bank together. They wait there until you make a deposit, below.
-   - A **bank account** if the money went straight in, such as a bank transfer.
-5. **Save payment**.
+4. Choose **Where does the money go?**:
+   - **Hold it to deposit with other payments (Undeposited Funds)**, the default when your chart has it, if you'll take several payments to the bank together. They wait there until you make a deposit, below.
+   - **Straight into** a bank account if the money went straight in, such as a bank transfer.
+5. **Save payment**. When the money is held, the payment's page says how much is waiting to be deposited, with **Deposit now**.
 
 A pile of checks in the mail? **Sales → Scan checks** (or **Scan checks** on the **Receive payment** page) reads a scan or photo of each one (several files at once, a scanner's PDF a page at a time, and several checks on one flatbed page each on their own): the payer, check number, date, amount (checked against the amount in words), memo and bank. The picture of the check is kept as the record of it; of the payer's account number only the last four digits are kept. OpenBook suggests who sent each check (by the account it came from, the name, then the address) and which open invoices it pays. **Record payment** beside a check opens this page filled in from it: today's date (the check's own date goes in the memo), the amount applied to the suggested invoices, the check number as the reference, **Check** as the method, into **Undeposited Funds**. Check it against the picture shown above the form and **Save payment**: the picture is attached to the payment and the check leaves the list. An upload of several checks opens its own list, with totals of what was read against what's recorded; **Next to check** opens each one's form in turn and saving comes back to the list. When you take them to the bank, **Checks scanned today** on **Make deposit** ticks them ([Making deposits](#making-deposits)). Without Claude a check is read on this computer: only the printed parts, and you type the amount. The same check scanned twice is set aside, and the form says so and refuses to save a copy of a check already recorded or waiting; a routing number that fails its check digit is flagged as probably misread. See [Checks from customers](16-document-inbox.md#checks-from-customers), [Reading checks on this computer](16-document-inbox.md#reading-checks-on-this-computer), [Copies of a check](16-document-inbox.md#copies-of-a-check) and [A stack of checks](16-document-inbox.md#a-stack-of-checks).
 
@@ -223,7 +223,7 @@ To correct a deposit (a payment left out, or one that didn't go in after all), o
 
 A *sales receipt* is for a sale paid on the spot: a shop sale, a card payment taken at the counter. It records the sale and the money together, with no invoice to pay later.
 
-**Sales → Sales receipt** (`n` then `r`): choose the customer (optional for walk-in sales), add lines like an invoice, choose **Deposit to** (Undeposited Funds or a bank account) and **Save sales receipt**.
+**Sales → Sales receipt** (`n` then `r`): choose the customer (optional for walk-in sales), add lines like an invoice, choose **Where does the money go?** (held in Undeposited Funds, or straight into a bank account) and **Save sales receipt**.
 
 To correct a sales receipt, use **Change** at the top of its page: the customer (or none), number, date, deposit account, reference, lines, tax, location, warehouse and memo. Say **Why are you changing it?** and **Save changes**. As with invoices, OpenBook reverses the receipt's journal entry on its original date and posts the corrected one, and lists each change under **Changes** on the receipt.
 

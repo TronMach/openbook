@@ -46,8 +46,8 @@
 
     @if (_writeOff.Status == DocumentStatus.Posted)
     {
-        <div class="card" style="margin-top: 1.5rem">
-            <h2>Void this write-off</h2>
+        <details class="card record-fold void-fold" style="margin-top: 1.5rem" id="void">
+            <summary><h2>Void this write-off</h2></summary>
             <p class="muted">For when the customer pays after all: voiding reverses the expense and puts the balance back on the invoice, ready for the payment.</p>
             <PostForm Action="@($"/sales/write-offs/{_writeOff.Id}/void")" data-enhance="false">
                 <AntiforgeryToken />
@@ -58,7 +58,7 @@
                 <ClosedPeriodPassword Visible="Password" Interactive="false" />
                 <button type="submit" class="danger">Void write-off</button>
             </PostForm>
-        </div>
+        </details>
     }
 
     <Attachments EntityType="write_off" EntityId="_writeOff.Id" />

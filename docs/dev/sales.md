@@ -13,6 +13,7 @@ Developer notes moved out of `CLAUDE.md` (index there). Read this file before ch
 - Item quick change, `?copy=` and `?item=`, `PostingEngine.ChangeAsync`, deposit changes, batch invoices, emailing statements. "Everyday depth (2026-11-02)"
 - `SalesRepId` (`SalesReps`), commission rates and basis, `EarnedAsync`, `PendingAsync`, commission runs. "Sales reps and commissions (2026-11-24)"
 - First-day defaults (2026-12-12): with exactly one active tax code, a new customer (customer page and quick add) gets it; quick add's income account follows the item type (name containing "Service" or "Product") until chosen; an invoice's Receive payment opens `/sales/payments/new?customer=…&invoice=…`, that invoice paid in full; a payment still in Undeposited Funds says so on its page with a Make a deposit link. Below.
+- Where the money goes (first-look review, 2026-12-21): `DepositToField` in the open on payments and receipts ("Hold it… (Undeposited Funds)", "Straight into …"); a held payment's page says what's waiting with Deposit now. Invoice pages show Return goods only with a stocked item. Void cards are folded `<details id="void">` (`ui.md`).
 
 ## Sales (M3)
 

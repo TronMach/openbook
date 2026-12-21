@@ -4,9 +4,8 @@
 
 Every page has the same bar across the top:
 
-- **The menu**: Home, Accounts, Banking, Sales, Purchases, Inventory, Projects, Journal, Reports and Dashboard (the order depends on your edition, below), then **Settings**. Each has a small picture beside its name (a bank for **Banking**, a box for **Inventory**, a chart for **Reports**), the same picture wherever that area appears, so you can spot it at a glance.
-- **Go to…** opens a box where you type part of the name of any page, report, setting, customer, vendor, product or document and go straight to it (see [Go to anything](#go-to-anything)). **Ctrl + K** opens the same box on any page.
-- **Search** finds customers, vendors, products, accounts and transactions.
+- **The menu**: Home, Sales, Purchases, Inventory, Banking, Payroll, Projects, Reports and Accounting (the order depends on your edition, below; Inventory only when you keep stock), then **Settings**. The simple view's menu has the same areas in the same order. **Payroll** is always there, so it can be found before it's turned on. **Accounting** holds the chart of accounts, the journal, fixed assets, loans and closing the books; the dashboard is **Reports → Figures at a glance**. Each has a small picture beside its name (a bank for **Banking**, a box for **Inventory**, a chart for **Reports**), the same picture wherever that area appears, so you can spot it at a glance.
+- **Go to…** is the one box in the top bar: type part of the name of any page, report, setting, customer, vendor, product or document and go straight to it (see [Go to anything](#go-to-anything)). **Ctrl + K** or `/` opens the same box on any page.
 - **Help** opens a short menu: **The guide for this page** (the chapter of this guide about the page you're on, see [Help inside OpenBook](#help-inside-openbook)), **The whole user guide**, **Keyboard shortcuts**, **Use with an AI** and **Send feedback** (see [Use with an AI](#use-with-an-ai) and [Send feedback](#send-feedback)).
 - **Your username** opens a menu of your own things: who you're signed in as and your role, **Password and sessions**, **Two-factor sign-in**, **Passkeys**, **Offline capture on your phone**, **Language and region**, **Theme** (automatic, light or dark), **Switch to simple view** (a menu bar by task and a home page that walks through each step; see [The simple view](28-simple-view.md)), **Customize the top bar** (see below), **Show the menu as drop-downs**, **Hide the menu pictures** (names only; **Show the menu pictures** brings them back, and the choice is remembered wherever you sign in), and **Sign out**.
 
@@ -18,7 +17,7 @@ The menu starts as a bar of areas: select one to go to its main page. If you'd r
 
 You can choose which pages sit on the menu bar, so the ones you use most are one click away: for example **Customer Center** or **Products and services** beside **Sales**. **Home** always comes first and **Settings** always last; everything between them is up to you, up to 20 pages.
 
-- **Pin a page you're on:** select **＋** at the end of the bar. The page goes on the end of your bar. On a page that's already there, **−** takes it off.
+- **Pin a page you're on:** select **Pin** at the end of the bar. The page goes on the end of your bar. On a page that's already there, **Unpin** takes it off.
 - **Customize the top bar** (under your username) lists the pages on your bar in order, each with **Move up**, **Move down**, **Rename** (type a shorter name, or clear it to go back to the usual one) and **Remove**. Under **Add a page**, every page you can open is listed by area, with the centers, the reports and the settings pages; type in **Find a page** to narrow the list, then select **Add**.
 - **Go back to the usual bar** takes off the pages you added and the names you gave them, and the bar follows your edition again. Your choice of rows stays.
 - **Rows of links:** on **Customize the top bar**, choose **1 row**, **2 rows (the usual)** or **3 rows**, then select **Save rows**. The bar wraps onto that many rows on a wide screen before anything goes under **More**. On a phone it always keeps one row.
@@ -30,9 +29,13 @@ The bar is yours alone and is remembered wherever you sign in. It shows in the f
 
 ### Area pages
 
-Each area's main page is a hub: **Sales** lists recent invoices, payments and receipts, with the most common jobs (**New invoice**, **Receive payment**) beside the title and everything else in labelled groups under it: **Create** (customer, estimate, sales receipt, credit memo), **Lists** (customers, products and services, sales orders, retainers, recurring invoices…), **Tools** (collections, sales channels, the document inbox, printing) and **Set up**. **Purchases**, **Banking**, **Inventory**, **Accounts**, **Projects** and **Nonprofit** work the same way.
+Each area's main page is a hub: **Sales** lists recent invoices, payments and receipts, with the most common jobs (**New invoice**, **Receive payment**) beside the title and everything else in labelled groups under it: **Create** (customer, estimate, sales receipt, credit memo), **Lists** (customers and products and services, which open their centers, sales orders, retainers, recurring invoices…), **Tools** (collections, sales channels, the document inbox, printing) and **Set up**. **Purchases**, **Banking**, **Inventory**, **Accounts**, **Projects** and **Nonprofit** work the same way. **Banking** also has **Add a bank or card account** beside its title.
 
-**Set up** holds the settings that belong to that area, so you needn't go to **Settings** for them: on **Sales**, price levels and rules, sales tax, form designs, email, online card payments, custom fields and more; on **Banking**, bank rules and connections; on **Accounts**, the closing date, classes and locations, opening balances. **Products and services** has the same group above its list. A setting opened from there shows **← Back to Sales** (or whichever page you came from) at the top, and keeps it while you save, so one click returns you to your work. The same settings are still listed under **Settings**, where each says which pages also offer it.
+### Pages for one record
+
+A saved document or a customer keeps its most-used actions in the open (on an invoice: **Receive payment**, **Email** and the print buttons) and the rest under **More ▾**. **Void this …** is folded shut at the bottom of each document's page: select it to open it, or choose **Void** under **More**. Folded parts open by themselves when a link points into them or when something in them needs your attention. A customer's page opens on their balance and activity, with the details form under **Edit details** and the less used cards (the portal, files, email and texts, their item numbers, merging) folded below.
+
+**Set up** is one menu (for example **12 settings ▾**) holding the settings that belong to that area, so you needn't go to **Settings** for them: on **Sales**, price levels and rules, sales tax, form designs, email, online card payments, custom fields and more; on **Banking**, bank rules and connections; on **Accounts**, the closing date, classes and locations, opening balances. **Products and services** has the same group above its list. A setting opened from there shows **← Back to Sales** (or whichever page you came from) at the top, and keeps it while you save, so one click returns you to your work. The same settings are still listed under **Settings**, where each says which pages also offer it.
 
 ### Buttons you can't use
 
@@ -40,9 +43,9 @@ When your role or permission set doesn't allow something, its button or link sti
 
 ## The home page
 
-In the full view, **Home** is your company's own page. Under the company's name (with its logo, when your usual form design has one), the edition, fiscal year and currency, it starts with two totals: **Customers owe you** (what's left on unpaid invoices less credits and payments not yet used, the same total as the A/R aging report it opens) and **You owe vendors** (bills that can be paid; it opens **Pay bills**). They show only to people who can see the dashboard.
+**Home** is your company's own page, the same in both views. Under the company's name (with its logo, when your usual form design has one), the edition, fiscal year and currency, it starts with two totals: **Customers owe you** (what's left on unpaid invoices less credits and payments not yet used, the same total as the A/R aging report it opens) and **You owe vendors** (bills that can be paid; it opens **Pay bills**). They show only to people who can see the dashboard; **See more figures** opens the dashboard.
 
-Three cards follow:
+For people who work with customers or vendors, the work comes next, drawn as steps in two columns (money in from customers, money out to vendors, then banking, payroll and the company), with **To do** and **Getting started** beside it; see [The simple view](28-simple-view.md#the-home-page). Three cards follow:
 
 - **Your company:** the legal name and structure, the fiscal year, and how the broad settings stand now, as **Settings** states them: **Sales tax**, **Email**, **Users and invitations**, **Backups** and **Closing date**. Each opens its page; only the ones you can open are listed. **Company details** and **All settings** are under them.
 - **Switch company** (OpenBook Desktop and OpenBook Server for Windows, for admins): which company is open, and a short form to open another. Choose the company, type your password and select **Back up and open**: the open company is backed up, closed for everyone signed in, and the other opens. **Start a new company, or see them all** opens **Settings → Companies** (see [Several companies](35-companies.md)).
@@ -50,19 +53,17 @@ Three cards follow:
 
 Below the cards, **To do** lists what's waiting, each line linking to where it's done: overdue invoices, payments to deposit, bills due within a week, bills waiting for approval, bank lines to review, accounts to reconcile (not reconciled through the end of last month), estimates waiting for an answer, purchase orders still to receive, items to reorder, documents to check, receipts to record, figures in the books that don't agree and, for nonprofits, gifts not yet thanked. Only what you can act on is listed.
 
-Under it, **Getting started** checks off the first steps as you do them: setting up the chart of accounts, adding bank accounts, a customer and your products and services, the first invoice, email, reconciling and scheduled backups. It goes away once every step is done; its chapter stays under **Help and guide**.
-
-The simple view has its own home page; see [The simple view](28-simple-view.md#the-home-page).
+Under it, **Getting started** checks off the first steps as you do them: setting your sales tax rate (first, when you charge sales tax), setting up the chart of accounts, your bank and card accounts (Checking, Savings and a credit card are made for you: rename them or add your own), your employees (when you pay employees), a customer and your products and services, the first invoice, email, reconciling and scheduled backups. It goes away once every step is done; its chapter stays under **Help and guide**.
 
 ## Settings
 
-**Settings** in the top bar opens a list of everything you can set up, grouped by what it's for: **Company** (company details, closing date, custom fields, your language), **Sales and getting paid** (form designs, email, online card payments, sales tax, pricing, late fees and reminders), **Purchases and stock**, **Banking**, **Accounting**, **People and security**, **Your data** (backups, moving in, imports, the audit log) and **Connections** (document reading, API keys, webhooks, add-ins, system). Each line says what the setting does and how it's set now, for example "Sending through smtp.gmail.com" or "Every day at 12:00 · last 2 Nov 2026"; lines in red are worth a look ("Off: nothing can be emailed yet", "No automatic backups"). Under **Find a setting** is a row of boxes, one for each group (**Company**, **Sales and getting paid** and so on): select one to go straight down to that group. Type in **Find a setting** to narrow the list; the boxes for groups with nothing left in them go away until you clear the search. Everyone can open the list; settings you can't change are greyed out and say whom to ask.
+**Settings** in the top bar opens a list of everything you can set up, grouped by what it's for: **Your company** (company details, custom fields, your language), **Invoices and getting paid** (form designs, email, online card payments, pricing, late fees and reminders), **Sales tax**, **Bills, paying and stock**, **Bank** (bank connections, both kinds of bank feed with a line on which to choose, bank rules, positive pay), **Payroll and employees**, **Accounting** (with the closing date), **Users and sign-in**, **Backups and data** (backups, moving in, imports, the audit log) and **Connecting other programs** (document reading, API keys, webhooks, add-ins, system). Each line says what the setting does and how it's set now, for example "Sending through smtp.gmail.com" or "Every day at 12:00 · last 2 Nov 2026"; lines in red are worth a look ("Off: nothing can be emailed yet", "No automatic backups"). Under **Find a setting** is a row of boxes, one for each group (**Company**, **Sales and getting paid** and so on): select one to go straight down to that group. Type in **Find a setting** to narrow the list; the boxes for groups with nothing left in them go away until you clear the search. Everyone can open the list; settings you can't change are greyed out and say whom to ask.
 
-**Company details** holds the company's name and contact details, legal structure, fiscal year, time zone, region for documents, report basis, account numbers, the menu (edition) and view new people start with, and whether you sell more stock than is on hand.
+**Company details** opens on **Name and address**, then **What your business uses** (I keep products in stock, I charge sales tax, trucking settlements, owner-operators, and whether payroll is on), and folds the rest under **How OpenBook is set up**: legal structure, fiscal year, time zone, region for documents, report basis, account numbers, the menu (edition) and view new people start with, and whether you sell more stock than is on hand.
 
 ## Help inside OpenBook
 
-This guide is part of OpenBook. **Help → The guide for this page** in the top bar opens the chapter about the page you're on; some pages have their own **Help** link to the right section. The guide's pages list every chapter down the side, link to each other, and have a search box that finds every heading and paragraph containing all the words you type. Press `g` then `?` to open the chapter for the current page, or `?` for the list of keyboard shortcuts, which links to the guide too.
+This guide is part of OpenBook. **Help → The whole user guide** opens on **Common jobs** (send an invoice, record a payment, enter and pay a bill, run payroll, sales tax, reconcile, back up), each with its chapter and an **Open the page** button, then every chapter. **Help → The guide for this page** in the top bar opens the chapter about the page you're on; some pages have their own **Help** link to the right section. The guide's pages list every chapter down the side, link to each other, and have a search box that finds every heading and paragraph containing all the words you type. Press `g` then `?` to open the chapter for the current page, or `?` for the list of keyboard shortcuts, which links to the guide too.
 
 ### Use with an AI
 
@@ -74,7 +75,7 @@ In the assistant, start a new conversation, attach the file, and ask in your own
 
 **Help → Send feedback** is for anything that would make OpenBook easier, however small: an idea or something missing, a screen or wording that could be better, or something that doesn't work. Choose which, write a few words and what would help, and select **Open it on GitHub**. The page you came from (without record numbers) and the version are filled in for you.
 
-GitHub opens in a new tab with an issue ready to send on the OpenBook project. OpenBook sends nothing itself: read it over and select **Create** there, with a free GitHub account. Issues on GitHub are public, so leave out names, amounts and anything else from your books. A security problem goes privately instead (the project's SECURITY.md says how).
+GitHub opens in a new tab with an issue ready to send on the OpenBook project. OpenBook sends nothing itself: read it over and select **Create** there, with a free GitHub account. Without one, select **No GitHub account: save it as a file** instead: `openbook-feedback.txt` holds the same words, the page and the version, to send by email or any other way. Issues on GitHub are public, so leave out names, amounts and anything else from your books. A security problem goes privately instead (the project's SECURITY.md says how).
 
 ## Editions
 
@@ -82,12 +83,14 @@ The edition you chose at setup decides what comes first:
 
 | Edition | Menu leads with | Customers are called |
 | --- | --- | --- |
-| General | Accounts, Banking, Sales, Purchases, Inventory, Projects | Customers |
+| General | Sales, Purchases, Inventory, Banking, Payroll, Projects | Customers |
 | Professional services | Projects, Time, Clients | Clients |
 | E-commerce | Sales, Inventory, Purchases | Customers |
 | Nonprofit | Nonprofit, Donors | Donors |
-| Trucking | Settlements, Banking, Purchases | Customers |
+| Trucking | Banking, Purchases, Sales (Settlements and Dispatch when you use them) | Customers |
 | Wholesale | Sales, Inventory, Purchases | Customers |
+
+Every edition ends with Payroll, Reports and Accounting.
 
 The professional services, e-commerce, nonprofit, trucking and wholesale editions also put shortcuts to their most-used pages on the home page, and list their report groups first on the Reports page.
 

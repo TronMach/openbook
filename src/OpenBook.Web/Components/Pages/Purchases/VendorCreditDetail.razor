@@ -171,8 +171,8 @@
 
     @if (_credit.Status == DocumentStatus.Posted && _credit.AmountApplied == 0m && _credit.AmountRefunded == 0m)
     {
-        <div class="card" style="margin-top: 1.5rem">
-            <h2>Void this credit</h2>
+        <details class="card record-fold void-fold" style="margin-top: 1.5rem" id="void">
+            <summary><h2>Void this credit</h2></summary>
             <EditForm Model="VoidInput" FormName="void" OnValidSubmit="VoidAsync" method="post"><FormAccess>
                 <DataAnnotationsValidator />
                 <div class="field">
@@ -184,7 +184,7 @@
                 <button type="submit" class="danger">Void vendor credit</button>
             </FormAccess>
             </EditForm>
-        </div>
+        </details>
     }
 
     <DocumentChangeList Changes="_changes" />
