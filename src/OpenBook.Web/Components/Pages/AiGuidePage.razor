@@ -1,0 +1,37 @@
+@page "/help/ai-guide"
+@using OpenBook.Web.Help
+@inject HelpGuide Guide
+
+@* Use with an AI (2026-12-21): two files to give an AI assistant so it can guide the person through OpenBook. *@
+<PageTitle>@L["Use with an AI"] · OpenBook</PageTitle>
+
+<h1>@L["Use with an AI"]</h1>
+<p>@L["Give this file to an AI assistant such as Claude, Gemini or ChatGPT, and it can tell you where things are in OpenBook and walk you through a job, step by step."]</p>
+
+<section class="card">
+    <h2>@L["The OpenBook guide for AI assistants"]</h2>
+    <p class="muted">@L["Every page you can open and where it is, the common jobs step by step, every setting, the keyboard shortcuts and the user guide's chapters, for OpenBook {0}. It's made now, so it always matches this version.", OpenBook.Web.Hosting.UpdateService.CurrentVersion]</p>
+    <p><a class="button" href="/help/ai-guide.md" download="@AiGuide.FileName">@L["Download the guide"]</a></p>
+    <p class="muted">@L["It holds nothing from your books: no names, amounts, documents or company name."]</p>
+</section>
+
+@if (Guide.IsInstalled)
+{
+    <section class="card">
+        <h2>@L["The whole user guide in one file"]</h2>
+        <p class="muted">@L["Every chapter of the user guide, for assistants that can read long files. Give it as well as the guide above when you want the most detailed answers."]</p>
+        <p><a class="button secondary" href="/help/user-guide.md" download="@AiGuide.FullGuideFileName">@L["Download the whole user guide"]</a></p>
+    </section>
+}
+
+<section class="card">
+    <h2>@L["How to use it"]</h2>
+    <ol>
+        <li>@L["Download the guide."]</li>
+        <li>@L["In your AI assistant, start a new conversation and attach the file (the paper clip or the + button). In Claude you can also add it to a project, so every conversation there knows OpenBook."]</li>
+        <li>@L["Ask in your own words, for example: “How do I record a payment from a customer?” or “Where do I change the logo on my invoices?”"]</li>
+        <li>@L["Download it again after OpenBook is updated, so it knows the new pages."]</li>
+    </ol>
+    <p class="muted">@L["Assistants can get things wrong. When an answer doesn't match your screen, the user guide has the last word."] <a href="/help">@L["Open the user guide"]</a></p>
+    <p class="muted">@L["Something an assistant couldn't help with is worth telling us about."] <a href="/help/feedback?from=/help/ai-guide">@L["Send feedback"]</a></p>
+</section>

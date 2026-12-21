@@ -2399,6 +2399,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<int>("BarRows")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("HideIcons")
                         .HasColumnType("boolean");
 

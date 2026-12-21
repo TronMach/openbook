@@ -268,9 +268,10 @@
         }
     });
 
-    // The top bar in the bar style (<nav data-bar>, 2026-12-17) stays on one line: the last pages that don't fit move into
-    // More ▾, in their order, and come back when there's room again. Home, More, Settings and the pin button always show.
-    // Without script the bar wraps as before (on phones its row scrolls sideways).
+    // The top bar in the bar style (<nav data-bar>, 2026-12-17) stays within the rows the person chose (data-bar-rows, 1
+    // to 3, 2026-12-21; phones always one): the last pages that don't fit move into More ▾, in their order, and come back
+    // when there's room again. Home, More, Settings and the pin button always show. Without script the bar wraps as
+    // before (on phones its row scrolls sideways).
     const barPages = () => [...document.querySelectorAll('nav[data-bar] a.bar-entry')];
     const fitBar = () => {
         const nav = document.querySelector('nav[data-bar]');
@@ -283,12 +284,26 @@
         more.open = false;
         for (const link of [...pages.children]) nav.insertBefore(link, more);
         more.hidden = true;
+        const phone = window.matchMedia('(max-width: 760px)').matches;
+        const rows = phone ? 1 : Math.min(3, Math.max(1, parseInt(nav.dataset.barRows || '1', 10) || 1));
         nav.classList.add('bar-fitted');
+        nav.classList.toggle('bar-wraps', rows > 1);
         // Measured by where the items end, not scrollWidth: the top bar clips what sticks out past the screen (app.css),
-        // so the page never scrolls sideways in the moment between a resize and the next fit.
+        // so the page never scrolls sideways in the moment between a resize and the next fit. With more than one row,
+        // the items wrap, and the bar overflows once they start a row past the last one allowed.
+        const rowsUsed = () => {
+            const tops = [];
+            for (const child of nav.children) {
+                if (child.hidden) continue;
+                const top = child.getBoundingClientRect().top;
+                if (!tops.some(t => Math.abs(t - top) < 6)) tops.push(top);
+            }
+            return tops.length;
+        };
         const overflows = () => {
             const end = nav.getBoundingClientRect().right;
-            return [...nav.children].some(child => !child.hidden && child.getBoundingClientRect().right > end + 1);
+            if ([...nav.children].some(child => !child.hidden && child.getBoundingClientRect().right > end + 1)) return true;
+            return rows > 1 && rowsUsed() > rows;
         };
         if (overflows()) {
             more.hidden = false;

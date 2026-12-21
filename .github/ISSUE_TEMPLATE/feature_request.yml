@@ -11,8 +11,6 @@ body:
     attributes:
       label: What you're trying to do
       description: The task, and who does it (a bookkeeper, an owner, an accountant at year end).
-    validations:
-      required: true
   - type: textarea
     id: today
     attributes:
@@ -22,6 +20,9 @@ body:
     id: idea
     attributes:
       label: What would help
+      description: Big or small, an idea is welcome: a missing report, a faster way to do something, a setting you wish you had.
+    validations:
+      required: true
   - type: dropdown
     id: area
     attributes:
@@ -38,3 +39,13 @@ body:
         - Moving in from another program
         - Users, security, backups
         - Something else
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The page it's about, if there is one (like /sales/invoices/new). Help → Send feedback fills it in.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Settings → System shows it. Help → Send feedback fills it in.

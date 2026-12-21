@@ -1,0 +1,60 @@
+@page "/help/feedback"
+@using OpenBook.Web.Help
+
+@* Send feedback (2026-12-21): a short form that opens a filled-in issue on GitHub, where the person reads it and submits
+   it themselves. OpenBook sends nothing: the form's GET goes to /help/feedback/send, which only builds GitHub's address. *@
+<PageTitle>@L["Send feedback"] · OpenBook</PageTitle>
+
+<h1>@L["Send feedback"]</h1>
+<p>@L["Tell us what would make OpenBook easier: an idea, a screen that's hard to use, a word that's unclear, or something that doesn't work. Nothing is too small."]</p>
+
+<form method="get" action="/help/feedback/send" class="card feedback-form" target="_blank" rel="noopener" data-enhance="false">
+    <fieldset class="feedback-kinds">
+        <legend>@L["What is it about?"]</legend>
+        <label class="inline-choice"><input type="radio" name="kind" value="idea" checked="@(Kind is not ("screen" or "bug"))" /> @L["An idea or something missing"]</label>
+        <label class="inline-choice"><input type="radio" name="kind" value="screen" checked="@(Kind == "screen")" /> @L["A screen or wording that could be better"]</label>
+        <label class="inline-choice"><input type="radio" name="kind" value="bug" checked="@(Kind == "bug")" /> @L["Something that doesn't work"]</label>
+    </fieldset>
+    <div class="field">
+        <label for="feedback-title">@L["In a few words"]</label>
+        <input id="feedback-title" name="title" maxlength="@Feedback.MaxTitle" placeholder="@L["For example: the Save button is hard to find on a new bill"]" />
+    </div>
+    <div class="field">
+        <label for="feedback-text">@L["Tell us more"]</label>
+        <textarea id="feedback-text" name="text" rows="6" maxlength="@Feedback.MaxText"></textarea>
+        <span class="hint">@L["What you were doing, what you expected, and what would help. Leave out names, amounts and anything else from your books."]</span>
+    </div>
+    <div class="field">
+        <label for="feedback-page">@L["Page"]</label>
+        <input id="feedback-page" name="page" value="@_page" maxlength="@Feedback.MaxPage" />
+        <span class="hint">@L["The page you came from. Record numbers are left out."]</span>
+    </div>
+    <p class="muted">@L["OpenBook {0} is added for you.", OpenBook.Web.Hosting.UpdateService.CurrentVersion]</p>
+    <div class="actions">
+        <button type="submit">@L["Open it on GitHub"]</button>
+    </div>
+</form>
+
+<section class="card">
+    <h2>@L["What happens next"]</h2>
+    <ol>
+        <li>@L["GitHub opens in a new tab with what you wrote filled in. Nothing is sent until you press Create there."]</li>
+        <li>@L["You need a free GitHub account to send it. Everything on GitHub's issue page is public, so read it over first."]</li>
+        <li>@L["The OpenBook team reads every one, and you can follow the answer on GitHub."]</li>
+    </ol>
+    <p class="muted">@L["For a security problem, don't open a public issue: the project's SECURITY.md says how to report it privately."] <a href="https://github.com/TronMach/openbook/security/policy" rel="noopener" target="_blank">@L["Report a security problem"]</a></p>
+</section>
+
+@code {
+    /// <summary>The page they came from (Help > Send feedback passes it), reduced to its path.</summary>
+    [SupplyParameterFromQuery(Name = "from")]
+    public string? From { get; set; }
+
+    /// <summary>Which kind to start with: idea (the usual), screen or bug.</summary>
+    [SupplyParameterFromQuery]
+    public string? Kind { get; set; }
+
+    private string _page = string.Empty;
+
+    protected override void OnParametersSet() => _page = Feedback.PagePath(From);
+}

@@ -547,6 +547,27 @@ public sealed class EmailService(
         return [.. sent.Select(s => new SentEmailEntry(s, s.DocumentLinkId is { } id ? links.GetValueOrDefault(id) : null))];
     }
 
+    /// <summary>
+    /// The latest emails and texts sent about anything, newest first, at most <paramref name="take"/> of them together
+    /// (the communications center's log). Reads only.
+    /// </summary>
+    public async Task<IReadOnlyList<SentMessage>> RecentAsync(int take = 50, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
+        var emails = await store.ListRecentSentAsync(take, ct);
+        var texts = await store.ListRecentSentTextsAsync(take, ct);
+        return [.. emails.Select(e => new SentMessage(e.SentAt, false, e.Kind, e.To, e.Subject, e.EntityType, e.EntityId, e.SentBy))
+            .Concat(texts.Select(t => new SentMessage(t.SentAt, true, t.Kind, t.To, Short(t.Body), t.EntityType, t.EntityId, t.SentBy)))
+            .OrderByDescending(m => m.SentAt)
+            .Take(take)];
+
+        static string Short(string body)
+        {
+            var line = body.ReplaceLineEndings(" ").Trim();
+            return line.Length <= 80 ? line : line[..79] + "…";
+        }
+    }
+
     /// <summary>Turns a "View" link off; it stops working at once. Audited on the document.</summary>
     public async Task<DocumentLink> RevokeLinkAsync(Guid linkId, CancellationToken ct = default)
     {

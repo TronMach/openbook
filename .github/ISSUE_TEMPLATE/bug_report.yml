@@ -44,6 +44,7 @@ body:
       label: Install
       options:
         - OpenBook Desktop (Windows installer)
+        - OpenBook Server for Windows
         - OpenBook Server (Docker)
         - Run from source
     validations:

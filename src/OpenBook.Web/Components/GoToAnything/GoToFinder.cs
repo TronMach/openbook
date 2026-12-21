@@ -123,6 +123,8 @@ public sealed class GoToFinder(
         Add("/search", L["Search"], L["Help"], "find");
         Add("/shortcuts", L["Keyboard shortcuts"], L["Help"], "keys");
         Add("/help", L["The whole user guide"], L["Help"], "manual documentation");
+        Add("/help/feedback", L["Send feedback"], L["Help"], "idea suggestion bug report problem issue github improve");
+        Add("/help/ai-guide", L["Use with an AI"], L["Help"], "claude gemini chatgpt openai llm assistant download guide file");
 
         // Pages only another edition's menus list still open; they come after the person's own.
         foreach (var edition in Enum.GetValues<Edition>().Where(e => e != view.Edition))
