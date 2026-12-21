@@ -5147,8 +5147,8 @@
   <data name="Not billable" xml:space="preserve">
     <value>Not billable</value>
   </data>
-  <data name="Not checked against the IRS schema: the IRS gives its 94x schemas only to registered e-file software developers. With the package, unzip it into {0} and this page checks the file against it." xml:space="preserve">
-    <value>Not checked against the IRS schema: the IRS gives its 94x schemas only to registered e-file software developers. With the package, unzip it into {0} and this page checks the file against it.</value>
+  <data name="Not checked against the IRS schema: the IRS gives its 94x schemas only to registered e-file software developers. With the package, unzip it into this folder and this page checks the file against it:" xml:space="preserve">
+    <value>Not checked against the IRS schema: the IRS gives its 94x schemas only to registered e-file software developers. With the package, unzip it into this folder and this page checks the file against it:</value>
   </data>
   <data name="Not chosen" xml:space="preserve">
     <value>Not chosen</value>

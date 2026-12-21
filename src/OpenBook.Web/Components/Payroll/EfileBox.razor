@@ -36,7 +36,7 @@
         }
         else
         {
-            <p class="hint">@L["Not checked against the IRS schema: the IRS gives its 94x schemas only to registered e-file software developers. With the package, unzip it into {0} and this page checks the file against it.", Report.SchemaFolder]</p>
+            <p class="hint">@L["Not checked against the IRS schema: the IRS gives its 94x schemas only to registered e-file software developers. With the package, unzip it into this folder and this page checks the file against it:"] <code class="path">@Report.SchemaFolder</code></p>
         }
 
         @if (Report.CanDownload)
