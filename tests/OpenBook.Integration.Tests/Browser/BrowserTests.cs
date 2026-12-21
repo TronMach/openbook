@@ -131,20 +131,25 @@ public sealed partial class BrowserTests(BrowserApp app)
 
             // Everything still sits on the one row chosen: the last pages went into More, which shows, before Settings.
             // Nothing runs past the bar's right edge.
+            // How many rows the bar takes: its height over its tallest item's, gaps between rows included; 99 when an item
+            // runs past its right edge.
             const string Rows = """
                 (() => {
                     const nav = document.querySelector('nav[data-bar]');
                     const box = nav.getBoundingClientRect();
-                    const shown = [...nav.children].filter(c => !c.hidden)
-                        .map(c => c.getBoundingClientRect()).filter(r => r.width > 0 || r.height > 0);
+                    const shown = [...nav.children].filter(c => !c.hidden).map(c => c.getBoundingClientRect());
                     if (!shown.every(r => r.right <= box.right + 1)) return 99;
-                    const rows = [];
-                    for (const r of shown) {
-                        const row = rows.find(b => r.top < b.bottom - 1 && r.bottom > b.top + 1);
-                        if (row) { row.top = Math.min(row.top, r.top); row.bottom = Math.max(row.bottom, r.bottom); }
-                        else rows.push({ top: r.top, bottom: r.bottom });
-                    }
-                    return rows.length;
+                    const line = Math.max(...shown.map(r => r.height));
+                    const gap = parseFloat(getComputedStyle(nav).rowGap) || 0;
+                    return Math.round((box.height + gap) / (line + gap));
+                })()
+                """;
+            const string Shape = """
+                (() => {
+                    const nav = document.querySelector('nav[data-bar]');
+                    const r = nav.getBoundingClientRect();
+                    return `nav ${Math.round(r.width)}x${Math.round(r.height)} wrap=${getComputedStyle(nav).flexWrap} classes=${nav.className}: `
+                        + [...nav.children].filter(c => !c.hidden).map(c => { const b = c.getBoundingClientRect(); return `${c.tagName}${c.className ? '.' + c.className.split(' ').join('.') : ''} ${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}`; }).join('; ');
                 })()
                 """;
             await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
@@ -187,9 +192,10 @@ public sealed partial class BrowserTests(BrowserApp app)
             await SaveRowsAsync(2);
             await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
             Assert.Equal("2", await p.Locator("nav[data-bar]").GetAttributeAsync("data-bar-rows"));
-            Assert.InRange(await p.EvaluateAsync<int>(Rows), 1, 2);
+            var shape = await p.EvaluateAsync<string>(Shape);
+            Assert.True(await p.EvaluateAsync<int>(Rows) is >= 1 and <= 2, shape);
             var inMoreOnTwoRows = await inMore.CountAsync();
-            Assert.True(inMoreOnTwoRows < inMoreOnOneRow, $"Under More: {inMoreOnTwoRows} on two rows, {inMoreOnOneRow} on one.");
+            Assert.True(inMoreOnTwoRows < inMoreOnOneRow, $"Under More: {inMoreOnTwoRows} on two rows, {inMoreOnOneRow} on one. {shape}");
             await page.AssertCleanAsync();
         }
         finally

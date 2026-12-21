@@ -291,23 +291,18 @@
         // Measured by where the items end, not scrollWidth: the top bar clips what sticks out past the screen (app.css),
         // so the page never scrolls sideways in the moment between a resize and the next fit. With more than one row,
         // the items wrap, and the bar overflows once they start a row past the last one allowed.
-        // Rows are told apart by height, not by exact tops: an item that overlaps a row already seen is on that row.
-        const rowsUsed = () => {
-            const rows = [];
-            for (const child of nav.children) {
-                if (child.hidden) continue;
-                const box = child.getBoundingClientRect();
-                if (box.width === 0 && box.height === 0) continue;
-                const row = rows.find(r => box.top < r.bottom - 1 && box.bottom > r.top + 1);
-                if (row) { row.top = Math.min(row.top, box.top); row.bottom = Math.max(row.bottom, box.bottom); }
-                else rows.push({ top: box.top, bottom: box.bottom });
-            }
-            return rows.length;
+        // With more than one row, the bar overflows once it's taller than that many of its tallest item, with the gaps
+        // between rows: what the items look like inside a row doesn't matter, only how far the bar has wrapped.
+        const tooTall = () => {
+            const shown = [...nav.children].filter(child => !child.hidden).map(child => child.getBoundingClientRect().height);
+            const line = Math.max(0, ...shown);
+            const gap = parseFloat(getComputedStyle(nav).rowGap) || 0;
+            return nav.getBoundingClientRect().height > rows * line + (rows - 1) * gap + 2;
         };
         const overflows = () => {
             const end = nav.getBoundingClientRect().right;
             if ([...nav.children].some(child => !child.hidden && child.getBoundingClientRect().right > end + 1)) return true;
-            return rows > 1 && rowsUsed() > rows;
+            return rows > 1 && tooTall();
         };
         if (overflows()) {
             more.hidden = false;
