@@ -73,25 +73,56 @@ public enum StatePayer
 /// <param name="FollowsFederal">The withholding is paid when the federal 941 deposits are (South Carolina's resident employers), not on a payer type of the state's own.</param>
 /// <param name="FourthQuarterIsAnnual">The fourth quarter's return is the yearly reconciliation (South Carolina's WH-1606), so it has no quarterly return of its own.</param>
 /// <param name="WithholdingDigits">How many digits the withholding account number has, where the state says (North Carolina's nine); null for any.</param>
+/// <param name="Statuses">The certificate's filing statuses, where the state has others than North Carolina's three (Alabama's five).</param>
+/// <param name="DefaultStatus">The status without a certificate (single; Alabama's "0", no personal exemption).</param>
+/// <param name="Payers">The payer types the state has (Alabama has no semiweekly); null for all three.</param>
+/// <param name="ThirdMonthWithReturn">A monthly payer pays a quarter's third month with the quarterly return, not on its monthly day (Alabama's A-6 and A-1).</param>
 public sealed record IncomeTaxState(
     string Code, string Name, string Revenue, string Certificate, string QuarterReturn, string AnnualReturn, string Portal, string Efw2Code,
     int MonthlyDueDay, bool DecemberDueJanuary31, int? AllowanceLimit, string Rules, PayrollAgency Withholding, PayrollForm QuarterForm, PayrollForm AnnualForm,
     PayrollState Unemployment, string W2FileName = "W2REPORT.txt", bool UsesFilingStatus = true, bool FollowsFederal = false, bool FourthQuarterIsAnnual = false,
-    int? WithholdingDigits = null)
+    int? WithholdingDigits = null, IReadOnlyList<StateFilingStatus>? Statuses = null, StateFilingStatus DefaultStatus = StateFilingStatus.SingleFiler,
+    IReadOnlyList<StatePayer>? Payers = null, bool ThirdMonthWithReturn = false)
 {
+    /// <summary>The certificate's filing statuses that change the withholding; none where the state's doesn't (South Carolina).</summary>
+    public IReadOnlyList<StateFilingStatus> FilingStatuses => Statuses
+        ?? (UsesFilingStatus ? [StateFilingStatus.SingleFiler, StateFilingStatus.MarriedJointly, StateFilingStatus.HeadOfHousehold] : []);
+
+    /// <summary>The status the withholding uses: the certificate's where the state has it, otherwise the state's default (North Carolina's married filing separately is single).</summary>
+    public StateFilingStatus StatusFor(StateFilingStatus? certificate) =>
+        certificate is { } s && FilingStatuses.Contains(s) ? s : DefaultStatus;
+
+    public IReadOnlyList<StatePayer> PayerTypes => Payers ?? [StatePayer.Monthly, StatePayer.Semiweekly, StatePayer.Quarterly];
+
     public string W2File(int year) => W2FileName.Replace("YY", (year % 100).ToString("00", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
 
     /// <summary>Whether a quarter has its own withholding return (not the fourth where the yearly return takes its place).</summary>
     public bool HasQuarterReturn(int quarter) => !(FourthQuarterIsAnnual && quarter == 4);
 }
 
-/// <summary>The filing status on a state certificate (NC-4): single or married filing separately, married filing jointly or a surviving spouse, or head of household.</summary>
+/// <summary>
+/// A state certificate's filing status. North Carolina's NC-4 uses the first three (married filing separately is
+/// withheld as single); Alabama's A-4 all five ("0", "S", "MS", "M", "H"). South Carolina's SC W-4 has none that counts.
+/// Stored by name, so new values go at the end.
+/// </summary>
 public enum StateFilingStatus
 {
     SingleFiler,
     MarriedJointly,
     HeadOfHousehold,
+    MarriedSeparately,
+    NoPersonalExemption,
 }
+
+/// <summary>Alabama's standard deduction, which shrinks as the yearly wages grow: <paramref name="Amount"/> up to <paramref name="Over"/>, less <paramref name="Reduce"/> for each <paramref name="Step"/> (or part) above it, never below <paramref name="Floor"/>.</summary>
+public sealed record PhasedDeduction(decimal Amount, decimal Over, decimal Step, decimal Reduce, decimal Floor)
+{
+    public decimal On(decimal annualWages) =>
+        annualWages <= Over ? Amount : Math.Max(Floor, Amount - (Math.Floor((annualWages - Over - 1m) / Step) + 1m) * Reduce);
+}
+
+/// <summary>An amount for each dependent while the yearly wages are at most <paramref name="UpTo"/> (Alabama's; null for any wages).</summary>
+public sealed record DependentTier(decimal? UpTo, decimal Amount);
 
 /// <summary>
 /// A state's withholding formula from one date on, all yearly: the wages less a standard deduction (a fixed amount by
@@ -103,19 +134,34 @@ public enum StateFilingStatus
 /// <param name="Brackets">Rows of at least, base and percent of the excess, as Pub 15-T's (South Carolina's addition method); null for a flat rate.</param>
 /// <param name="DeductionPercent">A standard deduction that's a percent of the yearly wages (South Carolina's 10%), up to <paramref name="DeductionCap"/>, in place of the fixed amounts.</param>
 /// <param name="DeductionNeedsAllowance">The percent deduction is given only to an employee who claims one or more allowances.</param>
+/// <param name="StatusBrackets">Brackets for a filing status that has its own (Alabama's married filing jointly), in place of <paramref name="Brackets"/>.</param>
+/// <param name="PhasedDeductions">A standard deduction by status that shrinks with the wages (Alabama's), in place of the fixed amounts.</param>
+/// <param name="PersonalExemption">A yearly amount by filing status taken off as well (Alabama's $1,500 or $3,000).</param>
+/// <param name="DependentTiers">The allowances are dependents worth an amount that depends on the wages (Alabama's $1,000, $500 or $300), in place of <paramref name="Allowance"/>.</param>
+/// <param name="DeductsFederalTax">The federal income tax withheld, made yearly, is taken off the wages too (Alabama).</param>
 public sealed record StateIncomeRates(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, IReadOnlyDictionary<StateFilingStatus, decimal> StandardDeduction, bool RoundToDollar,
-    IReadOnlyList<WithholdingRow>? Brackets = null, decimal? DeductionPercent = null, decimal? DeductionCap = null, bool DeductionNeedsAllowance = false)
+    IReadOnlyList<WithholdingRow>? Brackets = null, decimal? DeductionPercent = null, decimal? DeductionCap = null, bool DeductionNeedsAllowance = false,
+    IReadOnlyDictionary<StateFilingStatus, IReadOnlyList<WithholdingRow>>? StatusBrackets = null,
+    IReadOnlyDictionary<StateFilingStatus, PhasedDeduction>? PhasedDeductions = null,
+    IReadOnlyDictionary<StateFilingStatus, decimal>? PersonalExemption = null,
+    IReadOnlyList<DependentTier>? DependentTiers = null, bool DeductsFederalTax = false)
 {
     /// <summary>The standard deduction on a year's wages.</summary>
     public decimal Deduction(StateFilingStatus status, decimal annualWages, int allowances) =>
-        DeductionPercent is { } percent
+        PhasedDeductions?.GetValueOrDefault(status) is { } phased ? phased.On(annualWages)
+        : DeductionPercent is { } percent
             ? DeductionNeedsAllowance && allowances < 1 ? 0m : Math.Min(annualWages * percent / 100m, DeductionCap ?? decimal.MaxValue)
             : StandardDeduction.GetValueOrDefault(status);
 
+    /// <summary>What each allowance (or dependent) is worth on a year's wages.</summary>
+    public decimal AllowanceOn(decimal annualWages) =>
+        DependentTiers is { Count: > 0 } tiers ? tiers.First(t => t.UpTo is null || annualWages <= t.UpTo).Amount : Allowance;
+
     /// <summary>The yearly tax on taxable wages.</summary>
-    public decimal Tax(decimal taxable)
+    public decimal Tax(decimal taxable, StateFilingStatus status = StateFilingStatus.SingleFiler)
     {
-        if (Brackets is not { Count: > 0 } rows)
+        var brackets = StatusBrackets?.GetValueOrDefault(status) ?? Brackets;
+        if (brackets is not { Count: > 0 } rows)
             return taxable * Percent / 100m;
         var row = rows.Last(r => taxable >= r.From);
         return row.Base + (taxable - row.From) * row.Percent / 100m;
@@ -168,6 +214,7 @@ public static class PayrollStates
 
     public const string NorthCarolina = "NC";
     public const string SouthCarolina = "SC";
+    public const string Alabama = "AL";
 
     /// <summary>
     /// The states with income tax other than Georgia that payroll calculates (L10 P9), one a step: their withholding, and
@@ -189,6 +236,14 @@ public static class PayrollStates
                 true, 20, "the South Carolina New Hire Reporting Program (newhire.sc.gov)", "each employee's hours worked and occupation (SOC) code",
                 PayrollAgency.UnemploymentSC, PayrollForm.UnemploymentSC),
             "W2Report_YY.txt", UsesFilingStatus: false, FollowsFederal: true, FourthQuarterIsAnnual: true),
+        new(Alabama, "Alabama", "Alabama Department of Revenue", "A-4", "A-1", "A-3", "My Alabama Taxes (MAT)", "01", 15, false, null,
+            "Monthly with Form A-6 when more than $1,000 is withheld in the first or second month of a quarter (the third month is paid with the A-1); otherwise quarterly with the A-1. A payment of $750 or more is made electronically.",
+            PayrollAgency.WithholdingAL, PayrollForm.WithholdingAL, PayrollForm.AnnualAL,
+            new("AL", "Alabama", "Alabama Department of Workforce", "Contribution and Wage Report", "eGov", false, 7, "the Alabama New-Hire Program", null,
+                PayrollAgency.UnemploymentAL, PayrollForm.UnemploymentAL),
+            "W2Report.txt",
+            Statuses: [StateFilingStatus.NoPersonalExemption, StateFilingStatus.SingleFiler, StateFilingStatus.MarriedSeparately, StateFilingStatus.MarriedJointly, StateFilingStatus.HeadOfHousehold],
+            DefaultStatus: StateFilingStatus.NoPersonalExemption, Payers: [StatePayer.Monthly, StatePayer.Quarterly], ThirdMonthWithReturn: true),
     ];
 
     /// <summary>Every state whose unemployment payroll works out besides Georgia: the nine with no income tax and the states with income tax (L10 P7, P9).</summary>
@@ -225,6 +280,8 @@ public static class PayrollStates
         ArgumentNullException.ThrowIfNull(state);
         var due = payer switch
         {
+            StatePayer.Monthly when state.ThirdMonthWithReturn && periodStart.Month % 3 == 0 =>
+                PayrollCalendar.QuarterEnd(periodStart.Year, PayrollCalendar.QuarterOf(periodStart)).AddDays(1).AddMonths(1).AddDays(-1),
             StatePayer.Monthly => periodStart.Month == 12 && state.DecemberDueJanuary31
                 ? new DateOnly(periodStart.Year + 1, 1, 31)
                 : new DateOnly(periodStart.Year, periodStart.Month, state.MonthlyDueDay).AddMonths(1),
@@ -334,9 +391,19 @@ public sealed class StatePayrollSetup
             throw new DomainException("payroll.state", "This state has no income tax for OpenBook to work out.");
         WithholdingPayer = Enum.IsDefined(payer) ? payer : throw new DomainException("payroll.state_payer", "Choose how often the state's withholding is paid.");
         var value = Text.Optional(number, 20, "payroll.state_withholding_too_long", "Withholding account number");
-        if (value is not null)
+        var income = PayrollStates.FindIncomeTax(State)!;
+        if (!income.PayerTypes.Contains(payer))
+            throw new DomainException("payroll.state_payer", $"{income.Name} has no {payer.ToString().ToLowerInvariant()} payers.");
+        if (value is not null && State == PayrollStates.Alabama)
         {
-            var state = PayrollStates.FindIncomeTax(State)!;
+            // Alabama's withholding account: a number below 700000, or R and nine digits (Form 10, positions 248-257).
+            value = new string(value.Where(char.IsAsciiLetterOrDigit).ToArray()).ToUpperInvariant();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(value, "^(R[0-9]{9}|[0-9]{1,6})$"))
+                throw new DomainException("payroll.state_withholding", "Alabama's withholding account number is R and nine digits, or a number of up to six digits.");
+        }
+        else if (value is not null)
+        {
+            var state = income;
             value = new string(value.Where(char.IsAsciiDigit).ToArray());
             if (value.Length == 0 || state.WithholdingDigits is { } digits && value.Length != digits)
                 throw new DomainException("payroll.state_withholding", state.WithholdingDigits is { } n

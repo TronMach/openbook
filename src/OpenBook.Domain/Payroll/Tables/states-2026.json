@@ -53,6 +53,11 @@
       "assessmentName": "Departmental Administrative Contingency Assessment",
       "source": "South Carolina Department of Employment and Workforce, Tax Rate Information: tax on the first $14,000 each employee earns in 2026; a new employer is class 30 at 1% (the higher of class 30 and class 12) plus the 0.06% Departmental Administrative Contingency Assessment, 1.06% in all.",
       "url": "https://dew.sc.gov/employers/tax-rate-information"
+    },
+    {
+      "state": "AL", "wageBase": 8000, "employeePercent": 0, "newEmployerPercent": 2.7, "assessmentPercent": 0,
+      "source": "Alabama Department of Workforce, Employers FAQ and What is the new account rate? (read 2026-12-21): tax on the first $8,000 each worker earns in a calendar year; a newly liable employer pays 2.70%, which includes the 0.06% Employment Security Enhancement Assessment.",
+      "url": "https://workforce.alabama.gov/employers/faq/"
     }
   ],
   "washington": {
