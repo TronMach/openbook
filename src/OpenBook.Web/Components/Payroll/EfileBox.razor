@@ -1,0 +1,67 @@
+@using OpenBook.Application.Payroll
+@using OpenBook.Domain.Payroll
+
+@* A 941's or 940's IRS e-file data (L10 P8): what holds it up, what the check against the IRS's schema found, and the
+   download. Sending it to the IRS isn't built: the page says what that takes. *@
+<section class="card" id="efile" aria-labelledby="efile-title">
+    <h2 id="efile-title">@L["Form {0} as IRS e-file data", Report.Form]</h2>
+    <p class="muted">@L["The IRS takes e-filed returns only through software it has approved, sent by an authorized transmitter. OpenBook makes the return's data in the IRS's e-file format so it can be checked; it doesn't send it. File the PDF form until then."]</p>
+
+    @if (!Report.HasPaychecks)
+    {
+        <p>@L["There are no paychecks to report."]</p>
+    }
+    else
+    {
+        @foreach (var problem in Report.Problems)
+        {
+            <div class="alert @(problem.Stops ? "error" : "notice")" role="note">@problem.Text</div>
+        }
+
+        @if (Report.Schema.Passed)
+        {
+            <p class="alert success" role="status">@L["Checked against the IRS schema {0}: it matches.", Report.Schema.Schema ?? ""]</p>
+        }
+        else if (Report.Schema.Found)
+        {
+            <div class="alert error" role="status">
+                <p>@L["Checked against the IRS schema {0}: {1} problems.", Report.Schema.Schema ?? "", Report.Schema.Errors.Count]</p>
+                <ul>
+                    @foreach (var error in Report.Schema.Errors)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            </div>
+        }
+        else
+        {
+            <p class="hint">@L["Not checked against the IRS schema: the IRS gives its 94x schemas only to registered e-file software developers. With the package, unzip it into this folder and this page checks the file against it:"] <code class="path">@Report.SchemaFolder</code></p>
+        }
+
+        @if (Report.CanDownload)
+        {
+            <form method="get" action="@Href" class="row">
+                @if (Report.Overpayment > 0m)
+                {
+                    <fieldset class="field">
+                        <legend>@L["Overpayment of {0} (line 15)", Report.Overpayment.ToString("N2")]</legend>
+                        <label><input type="radio" name="refund" value="false" checked /> @L["Apply to the next return"]</label>
+                        <label><input type="radio" name="refund" value="true" /> @L["Send a refund"]</label>
+                    </fieldset>
+                }
+                <div class="actions"><button type="submit" class="secondary">@L["Download the e-file data (XML)"]</button></div>
+            </form>
+            <p class="hint">@L["Each download is noted in the audit log."]</p>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public EfileReport Report { get; set; } = default!;
+
+    /// <summary>The download's address.</summary>
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = "";
+}

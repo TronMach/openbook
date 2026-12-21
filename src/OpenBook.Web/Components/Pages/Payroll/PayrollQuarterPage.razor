@@ -1,6 +1,7 @@
 @page "/payroll/quarters/{Year:int}/{Quarter:int}"
 @inject PayrollService Payroll
 @inject PayrollQuarterService Quarters
+@inject PayrollEfileService Efile
 
 <PageTitle>@L["Quarter {0} of {1}", Quarter, Year] · OpenBook</PageTitle>
 
@@ -132,6 +133,11 @@
             }
             <FilingBox Filing="r.Filed(PayrollForm.Form941)" Form="PayrollForm.Form941" Ended="r.Ended(_today)" Page="@($"/payroll/quarters/{Year}/{Quarter}")" />
         </section>
+
+        @if (_efile is not null)
+        {
+            <EfileBox Report="_efile" Href="@($"/payroll/quarters/{Year}/{Quarter}/941.xml")" />
+        }
 
         <section class="card" id="g7" aria-labelledby="g7-title">
             <h2 id="g7-title">@L["Georgia G-7"] <span class="muted">@L["due {0}", r.DueGeorgia.ToString("d")]</span></h2>
@@ -313,6 +319,7 @@
     private bool _on;
     private DateOnly _today;
     private QuarterReport? _report;
+    private EfileReport? _efile;
 
     [Parameter]
     public int Year { get; set; }
@@ -331,7 +338,10 @@
         _today = CompanyTime.Today;
         _on = await Payroll.IsOnAsync();
         if (_on && Year is >= 2000 and <= 2100 && Quarter is >= 1 and <= 4)
+        {
             _report = await Quarters.QuarterAsync(Year, Quarter);
+            _efile = await Efile.Check941Async(Year, Quarter);
+        }
     }
 
     private string PayerLabel(GeorgiaPayer payer) => payer switch
