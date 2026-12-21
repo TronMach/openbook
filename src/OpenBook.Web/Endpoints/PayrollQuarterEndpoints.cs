@@ -143,6 +143,24 @@ public static class PayrollQuarterEndpoints
             }
         }).RequireAuthorization();
 
+        // The payroll reports as CSV: report (Register, ByEmployee, ByItem), from, to (yyyy-MM-dd).
+        app.MapGet("/payroll/reports.csv", async (string? report, string? from, string? to, PayrollReports reports, CancellationToken ct) =>
+        {
+            var today = OpenBook.Application.CompanyTime.Today;
+            var kind = Enum.TryParse<PayrollReport>(report, out var r) && Enum.IsDefined(r) ? r : PayrollReport.Register;
+            var start = DateOnly.TryParseExact(from, "yyyy-MM-dd", out var f) ? f : new DateOnly(today.Year, 1, 1);
+            var end = DateOnly.TryParseExact(to, "yyyy-MM-dd", out var t) ? t : today;
+            try
+            {
+                var table = await reports.RunAsync(kind, start, end, ct);
+                return Results.File(OpenBook.Application.Reporting.ReportCsv.Write(table), "text/csv", $"{table.Title} {start:yyyy-MM-dd} to {end:yyyy-MM-dd}.csv");
+            }
+            catch (DomainException ex)
+            {
+                return Back("/payroll/reports", ex.Message);
+            }
+        }).RequireAuthorization();
+
         app.MapGet("/payroll/quarters/{year:int}/{quarter:int}/dol4.csv", async (int year, int quarter, PayrollQuarterService quarters, CancellationToken ct) =>
         {
             try

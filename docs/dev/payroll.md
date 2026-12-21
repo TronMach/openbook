@@ -144,7 +144,7 @@ One state a step, Georgia's pattern repeated through shared pieces, so the next 
 - Pay schedules as records and rate history with effective dates (now: one frequency and one current rate on the employee).
 - Payroll items mapped to accounts by the user, and the payroll chart template (now: fixed line kinds and found-or-made accounts).
 - Pay register import from Gusto, ADP, Paychex or QuickBooks, the parallel run, and quarter totals per employee for a mid-year start (now: history paychecks one at a time).
-- Payroll reports (register, summary by employee and item, liabilities by agency).
+- Payroll reports: built 2026-12-21 as `PayrollReports` (`Register`, `ByEmployee`, `ByItem`) on `/payroll/reports` and `/payroll/reports.csv` (approved paychecks dated in the period, history ones included; state income tax = Georgia's + `StateIncomeTax`). Kept under `/payroll` so its Accountant rule covers them, not in `ReportCatalog` (wider roles open `/reports/{key}`, saved and scheduled reports). Liabilities by agency stays the **Pay liabilities** page.
 - The Tax tables page (tables typed or imported, checked against wage-bracket rows), `tools/payroll-tables.ps1` and the release tool's December check.
 - Pay schedules as records with their own next period and pay date (now: the frequency, P3 suggests from the last run).
 - Employees seeing their own stubs when they have a user (the plan's "later").

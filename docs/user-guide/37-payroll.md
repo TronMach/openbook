@@ -461,6 +461,16 @@ Georgia asks employers to report each new or rehired employee to the Georgia New
 
 **Payroll** shows each employee's paychecks, gross pay, taxes withheld and net pay for the year, with totals, and any pay runs and drafts waiting to be approved. **Paychecks** lists every paycheck, and **Pay runs** every run.
 
+## Payroll reports
+
+**Payroll → Payroll reports** shows three reports for the dates you choose (this year so far to begin with), each with **Download CSV**:
+
+- **Payroll register**: each approved paycheck, by pay date, with the employee, gross pay, federal income tax, Social Security, Medicare, state income tax, other employee taxes, deductions, net pay and your own payroll taxes, with totals.
+- **Summary by employee**: the same figures added up for each employee, with how many paychecks they had.
+- **Summary by item**: each kind of pay line (earnings, taxes withheld, deductions, your payroll taxes and contributions) added up, down to the net pay.
+
+They count approved paychecks, including those from before OpenBook; drafts and voided paychecks are left out. What's owed to each agency is on **Pay liabilities**, and the returns' figures are on the quarter's and year's pages. Like the rest of payroll, the reports need Accountant.
+
 ## Tax tables
 
 Each OpenBook version comes with the tax tables it knows: federal from IRS Publication 15-T for each year (2026 and 2027 in this version), Georgia from the Department of Revenue's Employer's Tax Guide (2026), and the states with no income tax from each state agency (2026, and 2027 where the state had published it). **Payroll settings** lists them with their sources.
