@@ -182,6 +182,7 @@ public sealed partial class BrowserTests(BrowserApp app)
             await p.WaitForURLAsync(new Regex(Regex.Escape(hrefs[8]) + "$"), new() { Timeout = Slow });
 
             // Back on a wide screen, g then 1 opens the first page after Home.
+            await p.SetViewportSizeAsync(1280, 900);
             await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
             await p.Locator("main h1").First.ClickAsync();
             await p.Keyboard.PressAsync("g");
