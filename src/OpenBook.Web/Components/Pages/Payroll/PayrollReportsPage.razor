@@ -1,0 +1,81 @@
+@page "/payroll/reports"
+@using OpenBook.Application.Reporting
+@using OpenBook.Web.Components.Reports
+@inject PayrollReports Reports
+
+<PageTitle>@L["Payroll reports"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Payroll reports"]</h1>
+        <ActionLink Class="button secondary" Href="/payroll">@L["Payroll"]</ActionLink>
+    </div>
+
+    <form method="get" action="/payroll/reports" class="filters">
+        <div class="row">
+            <div class="field">
+                <label for="report">@L["Report"]</label>
+                <select id="report" name="report">
+                    <option value="Register" selected="@(_report == PayrollReport.Register)">@L["Payroll register"]</option>
+                    <option value="ByEmployee" selected="@(_report == PayrollReport.ByEmployee)">@L["Summary by employee"]</option>
+                    <option value="ByItem" selected="@(_report == PayrollReport.ByItem)">@L["Summary by item"]</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="from">@L["From"]</label>
+                <input id="from" name="from" type="date" value="@_from.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="field">
+                <label for="to">@L["To"]</label>
+                <input id="to" name="to" type="date" value="@_to.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="field"><button type="submit">@L["Show"]</button></div>
+        </div>
+    </form>
+
+    @if (_error is not null)
+    {
+        <p class="error" role="alert">@_error</p>
+    }
+    else if (_table is not null)
+    {
+        <div class="actions">
+            <a class="button secondary" href="@($"/payroll/reports.csv?report={_report}&from={_from:yyyy-MM-dd}&to={_to:yyyy-MM-dd}")" download>@L["Download CSV"]</a>
+        </div>
+        <ReportTableView Table="_table" UnderPageTitle="true" />
+    }
+    <p class="hint">@L["What's owed to each agency and when is on Pay liabilities; each quarter's and year's returns are on their own pages."]</p>
+</div>
+
+@code {
+    private ReportTable? _table;
+    private string? _error;
+    private PayrollReport _report;
+    private DateOnly _from;
+    private DateOnly _to;
+
+    [SupplyParameterFromQuery(Name = "report")]
+    public string? Report { get; set; }
+
+    [SupplyParameterFromQuery(Name = "from")]
+    public string? From { get; set; }
+
+    [SupplyParameterFromQuery(Name = "to")]
+    public string? To { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = CompanyTime.Today;
+        _report = Enum.TryParse<PayrollReport>(Report, out var r) && Enum.IsDefined(r) ? r : PayrollReport.Register;
+        _from = DateOnly.TryParseExact(From, "yyyy-MM-dd", out var f) ? f : new DateOnly(today.Year, 1, 1);
+        _to = DateOnly.TryParseExact(To, "yyyy-MM-dd", out var t) ? t : today;
+        try
+        {
+            _table = await Reports.RunAsync(_report, _from, _to);
+        }
+        catch (DomainException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}
