@@ -48,6 +48,114 @@
           "deductionNeedsAllowance": true
         }
       ]
+    },
+    {
+      "state": "AL",
+      "source": "Alabama Department of Revenue, Withholding Tax Tables and Instructions for Employers and Withholding Agents (January 2025, the latest the Department publishes; the rates and amounts are set by law and unchanged since): the formula's yearly wages less the standard deduction (by status, shrinking from $25,999 of wages: $3,000 for 0 and S, $4,250 for MS from $12,999, $8,500 for M, $5,200 for H), the federal income tax withheld, the personal exemption ($1,500 S or MS, $3,000 M or H) and $1,000, $500 or $300 a dependent by wages; then 2% / 4% / 5% (married filing jointly on brackets twice as wide). Example: M with 2 dependents, $850 a week, $35.19 federal, $29.59.",
+      "url": "https://revenue.alabama.gov/wp-content/uploads/2025/01/whbooklet_0125.pdf",
+      "entries": [
+        {
+          "effectiveFrom": "2027-01-01",
+          "percent": 0,
+          "allowance": 0,
+          "roundToDollar": false,
+          "brackets": [
+            [
+              0,
+              0,
+              2
+            ],
+            [
+              500,
+              10,
+              4
+            ],
+            [
+              3000,
+              110,
+              5
+            ]
+          ],
+          "statusBrackets": {
+            "MarriedJointly": [
+              [
+                0,
+                0,
+                2
+              ],
+              [
+                1000,
+                20,
+                4
+              ],
+              [
+                6000,
+                220,
+                5
+              ]
+            ]
+          },
+          "phasedDeductions": {
+            "NoPersonalExemption": {
+              "amount": 3000,
+              "over": 25999,
+              "step": 500,
+              "reduce": 25,
+              "floor": 2500
+            },
+            "SingleFiler": {
+              "amount": 3000,
+              "over": 25999,
+              "step": 500,
+              "reduce": 25,
+              "floor": 2500
+            },
+            "MarriedSeparately": {
+              "amount": 4250,
+              "over": 12999,
+              "step": 250,
+              "reduce": 88,
+              "floor": 2500
+            },
+            "MarriedJointly": {
+              "amount": 8500,
+              "over": 25999,
+              "step": 500,
+              "reduce": 175,
+              "floor": 5000
+            },
+            "HeadOfHousehold": {
+              "amount": 5200,
+              "over": 25999,
+              "step": 500,
+              "reduce": 135,
+              "floor": 2500
+            }
+          },
+          "personalExemption": {
+            "NoPersonalExemption": 0,
+            "SingleFiler": 1500,
+            "MarriedSeparately": 1500,
+            "MarriedJointly": 3000,
+            "HeadOfHousehold": 3000
+          },
+          "dependentTiers": [
+            {
+              "upTo": 50000,
+              "amount": 1000
+            },
+            {
+              "upTo": 100000,
+              "amount": 500
+            },
+            {
+              "upTo": null,
+              "amount": 300
+            }
+          ],
+          "deductsFederalTax": true
+        }
+      ]
     }
   ]
 }

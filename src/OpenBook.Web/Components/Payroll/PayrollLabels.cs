@@ -80,9 +80,11 @@ public static class PayrollLabels
     /// <summary>A state certificate's filing status (North Carolina's NC-4, L10 P9).</summary>
     public static string StateStatus(IStringLocalizer<SharedResource> L, StateFilingStatus status) => status switch
     {
-        StateFilingStatus.MarriedJointly => L["Married filing jointly or surviving spouse"],
-        StateFilingStatus.HeadOfHousehold => L["Head of household"],
-        _ => L["Single or married filing separately"],
+        StateFilingStatus.MarriedJointly => L["Married filing jointly or surviving spouse (Alabama M)"],
+        StateFilingStatus.HeadOfHousehold => L["Head of household (Alabama H, head of family)"],
+        StateFilingStatus.MarriedSeparately => L["Married filing separately (Alabama MS; North Carolina withholds it as single)"],
+        StateFilingStatus.NoPersonalExemption => L["No personal exemption (Alabama 0)"],
+        _ => L["Single (Alabama S; North Carolina also married filing separately)"],
     };
 
     public static string StatePayerLabel(IStringLocalizer<SharedResource> L, StatePayer payer) => payer switch
