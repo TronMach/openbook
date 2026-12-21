@@ -32,7 +32,7 @@
                         <td>@(e.PayType == PayType.Hourly ? L["{0} an hour", e.Rate.ToString("N2")] : L["{0} a year", e.Rate.ToString("N2")])</td>
                         <td>@PayrollLabels.Frequency(L, e.Frequency)</td>
                         <td>@(e.HasW4 ? L["On file"] : L["Missing: withheld as single"])</td>
-                        <td>@(e.StateIncome is not null ? (e.HasStateW4 ? L["NC-4 on file ({0})", e.WorkState] : L["NC-4 missing: withheld as single ({0})", e.WorkState]) : e.WorksInNoIncomeTaxState ? L["No state income tax ({0})", e.WorkState] : !e.WorksInGeorgia ? L["Not in Georgia ({0})", e.WorkState] : e.HasG4 ? L["On file"] : L["Missing: withheld as single"])</td>
+                        <td>@(e.StateIncome is not null ? (e.HasStateW4 ? L["{0} on file ({1})", PayrollStates.FindIncomeTax(e.WorkState)!.Certificate, e.WorkState] : L["{0} missing ({1})", PayrollStates.FindIncomeTax(e.WorkState)!.Certificate, e.WorkState]) : e.WorksInNoIncomeTaxState ? L["No state income tax ({0})", e.WorkState] : !e.WorksInGeorgia ? L["Not in Georgia ({0})", e.WorkState] : e.HasG4 ? L["On file"] : L["Missing: withheld as single"])</td>
                         <td>@(e.SsnLast4 is { } last ? $"•••-••-{last}" : L["Missing"])</td>
                     </tr>
                 }
