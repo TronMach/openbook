@@ -13,7 +13,44 @@
           "percent": 4.09,
           "allowance": 2500,
           "roundToDollar": true,
-          "standardDeduction": { "single": 12750, "marriedJointly": 12750, "headOfHousehold": 19125 }
+          "standardDeduction": {
+            "single": 12750,
+            "marriedJointly": 12750,
+            "headOfHousehold": 19125
+          }
+        }
+      ]
+    },
+    {
+      "state": "SC",
+      "source": "South Carolina Department of Revenue, Form WH-1603F, 2026 Formula for Computing South Carolina Withholding Tax (Rev. 11/4/25): $5,000 an allowance; with one or more allowances a standard deduction of 10% of the wages up to $7,500 (none with no allowances); 0% up to $3,640, 3% to $18,230 and 6% over it. Example: $750 a week, 3 allowances, $10.58.",
+      "url": "https://dor.sc.gov/sites/dor/files/forms/WH1603F_2026.pdf",
+      "entries": [
+        {
+          "effectiveFrom": "2026-01-01",
+          "percent": 0,
+          "allowance": 5000,
+          "roundToDollar": false,
+          "brackets": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              3640,
+              0,
+              3
+            ],
+            [
+              18230,
+              437.7,
+              6
+            ]
+          ],
+          "deductionPercent": 10,
+          "deductionCap": 7500,
+          "deductionNeedsAllowance": true
         }
       ]
     }

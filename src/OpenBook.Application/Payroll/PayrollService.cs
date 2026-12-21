@@ -460,7 +460,7 @@ public sealed class PayrollService(
         // State income tax other than Georgia's is owed in its state's payable (L10 P9), which only a calculated state has.
         if (employee.StateIncome is null && typed.GetValueOrDefault(PayLineKind.StateIncomeTax) != 0m)
             throw new DomainException("paycheck.state_tax",
-                $"State income tax is kept for employees in North Carolina. For {PayrollStates.Name(employee.WorkState)}, record it outside payroll for now.");
+                $"State income tax is kept for employees in {string.Join(" and ", PayrollStates.IncomeTax.Select(s => s.Name))}. For {PayrollStates.Name(employee.WorkState)}, record it outside payroll for now.");
         var benefits = Benefits(await store.ListBenefitsAsync(employee.Id, ct), draft.PayDate, earnings, typed);
         var settings = await GetSettingsAsync(ct);
         paycheck.ForState(employee.WorkState);

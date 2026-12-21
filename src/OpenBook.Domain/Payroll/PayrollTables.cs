@@ -161,12 +161,16 @@ public static class PayrollTables
             {
                 var file = JsonSerializer.Deserialize<IncomeFile>(stream, Json)!;
                 income.AddRange(file.States.Select(s => new StateIncomeTable(file.Year, s.State, s.Source, s.Url, file.CheckedOn,
-                    [.. s.Entries.Select(e => new StateIncomeRates(e.EffectiveFrom, e.Percent, e.Allowance, new Dictionary<StateFilingStatus, decimal>
-                    {
-                        [StateFilingStatus.SingleFiler] = e.StandardDeduction.Single,
-                        [StateFilingStatus.MarriedJointly] = e.StandardDeduction.MarriedJointly,
-                        [StateFilingStatus.HeadOfHousehold] = e.StandardDeduction.HeadOfHousehold,
-                    }, e.RoundToDollar)).OrderBy(e => e.EffectiveFrom)])));
+                    [.. s.Entries.Select(e => new StateIncomeRates(e.EffectiveFrom, e.Percent, e.Allowance, e.StandardDeduction is { } d
+                        ? new Dictionary<StateFilingStatus, decimal>
+                        {
+                            [StateFilingStatus.SingleFiler] = d.Single,
+                            [StateFilingStatus.MarriedJointly] = d.MarriedJointly,
+                            [StateFilingStatus.HeadOfHousehold] = d.HeadOfHousehold,
+                        }
+                        : new Dictionary<StateFilingStatus, decimal>(), e.RoundToDollar,
+                        e.Brackets is { } b ? [.. b.Select(r => new WithholdingRow(r[0], r[1], r[2]))] : null,
+                        e.DeductionPercent, e.DeductionCap, e.DeductionNeedsAllowance)).OrderBy(e => e.EffectiveFrom)])));
             }
             else if (name.Contains(".states-", StringComparison.Ordinal))
             {
@@ -234,7 +238,8 @@ public static class PayrollTables
 
     private sealed record IncomeDeductions(decimal Single, decimal MarriedJointly, decimal HeadOfHousehold);
 
-    private sealed record IncomeEntry(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, bool RoundToDollar, IncomeDeductions StandardDeduction);
+    private sealed record IncomeEntry(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, bool RoundToDollar, IncomeDeductions? StandardDeduction,
+        decimal[][]? Brackets, decimal? DeductionPercent, decimal? DeductionCap, bool DeductionNeedsAllowance);
 
     private sealed record IncomeState(string State, string Source, string Url, IncomeEntry[] Entries);
 
