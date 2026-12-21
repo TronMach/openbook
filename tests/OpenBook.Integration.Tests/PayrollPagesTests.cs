@@ -27,7 +27,8 @@ public sealed partial class PayrollPagesTests(EmptyCompanyApp app) : IClassFixtu
         var browser = app.Browser;
         var off = await browser.GetStringAsync("/payroll");
         Assert.Contains("Turn on payroll", off, StringComparison.Ordinal);
-        Assert.DoesNotContain("href=\"/payroll\" class=\"area-link", await browser.GetStringAsync("/"), StringComparison.Ordinal);
+        // Payroll is in the menu while it's off too, so it can be found (first-look review, 2026-12-21).
+        Assert.Contains("href=\"/payroll\" class=\"area-link", await browser.GetStringAsync("/"), StringComparison.Ordinal);
 
         var on = await Post(off, "/payroll/turn-on");
         Assert.Equal("/payroll?on=1", on.Headers.Location?.OriginalString);
@@ -36,6 +37,9 @@ public sealed partial class PayrollPagesTests(EmptyCompanyApp app) : IClassFixtu
         Assert.Contains("href=\"/payroll\"", await browser.GetStringAsync("/"), StringComparison.Ordinal);
 
         var newEmployee = await browser.GetStringAsync("/payroll/employees/new");
+        // A new employee is entered in three steps (first-look review, 2026-12-21); shortcuts.js shows one at a time.
+        Assert.Contains("data-steps=\"true\"", newEmployee, StringComparison.Ordinal);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(newEmployee, "<section class=\"form-step\" data-step"));
         var saved = await Post(newEmployee, "/payroll/employees",
             ("firstName", "Dana"), ("lastName", "Reyes"), ("ssn", "123-45-6789"), ("hireDate", "2026-06-01"), ("payType", "Hourly"), ("rate", "25"),
             ("frequency", "Weekly"), ("defaultHours", "40"), ("workState", "GA"),
@@ -43,6 +47,8 @@ public sealed partial class PayrollPagesTests(EmptyCompanyApp app) : IClassFixtu
         var employeePath = saved.Headers.Location?.OriginalString ?? "";
         Assert.StartsWith("/payroll/employees/", employeePath, StringComparison.Ordinal);
         var employeePage = await browser.GetStringAsync(employeePath);
+        // Changing someone shows the whole form at once.
+        Assert.DoesNotContain("data-steps=\"true\"", employeePage, StringComparison.Ordinal);
         Assert.Contains("Dana Reyes", employeePage, StringComparison.Ordinal);
         var list = await browser.GetStringAsync("/payroll/employees");
         Assert.Contains("-6789", list, StringComparison.Ordinal);

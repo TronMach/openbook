@@ -147,6 +147,11 @@
     [Parameter]
     public Guid? Id { get; set; }
 
+    // ?type=Bank or ?type=CreditCard (Banking's Add a bank or card account, 2026-12-21): the new account starts as that type.
+    // A string, since SupplyParameterFromQuery can't bind enums.
+    [SupplyParameterFromQuery(Name = "type")]
+    private string? PresetType { get; set; }
+
     [SupplyParameterFromForm(FormName = "account")]
     private AccountModel Input { get; set; } = default!;
 
@@ -165,7 +170,7 @@
         _parents = _chart.Ordered(includeInactive: true).Where(x => (x.Account.IsActive || x.Account.Id == _account?.ParentId) && !excluded.Contains(x.Account.Id)).ToList();
 
         Input ??= _account is null
-            ? new AccountModel()
+            ? new AccountModel { Type = Enum.TryParse<AccountType>(PresetType, true, out var preset) && Enum.IsDefined(preset) ? preset : AccountType.Expense }
             : new AccountModel
             {
                 Name = _account.Name,

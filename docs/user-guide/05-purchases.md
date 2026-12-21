@@ -17,7 +17,7 @@ Use one or the other for the same purchase, never both, or it will be counted tw
 
 **Vendor Center** on the vendor list shows the list and one vendor side by side, with every bill, payment, expense, credit and purchase order they have; see [The simple view](28-simple-view.md#customer-vendor-and-item-centers).
 
-**Purchases → Vendor** under **Create** (or **Purchases → Vendors → New vendor**, or `n` then `v`):
+**Purchases → Vendor** under **Create** (or **New** in the Vendor Center, or `n` then `v`):
 
 - **Display name** (unique), **company**, **email**, **phone** and **address**.
 - **Your account number with them** is used as the memo on bill payments, so it prints on the check.
@@ -25,7 +25,7 @@ Use one or the other for the same purchase, never both, or it will be counted tw
 - **Default category** is the account their bills and expenses start with, for example "Rent" for your landlord.
 - **1099**: tick **Track payments for a 1099** for contractors, landlords, attorneys and others you report to the IRS, choose the form and box, and enter their **tax ID** from their W-9. After saving, the tax ID is only shown masked (last four digits).
 
-Vendors with unpaid bills can't be made inactive. Vendors can be imported from a CSV file or an Excel workbook (.xlsx; its first sheet is read) with **Vendors → Import CSV**. Besides names and contact details it reads a **1099** (or **Eligible for 1099**) yes/no column, a **Tax ID** and a **1099 box** (NEC, or MISC 1 rents, 3 other income, 6 medical, 10 attorney); a box alone turns tracking on. The preview shows only the last four digits of a tax ID.
+Vendors with unpaid bills can't be made inactive. Vendors can be imported from a CSV file or an Excel workbook (.xlsx; its first sheet is read) with **Import vendors from a spreadsheet** (under **More ▾** in the Vendor Center, or **Import CSV** on the vendor table). Besides names and contact details it reads a **1099** (or **Eligible for 1099**) yes/no column, a **Tax ID** and a **1099 box** (NEC, or MISC 1 rents, 3 other income, 6 medical, 10 attorney); a box alone turns tracking on. The preview shows only the last four digits of a tax ID.
 
 When a vendor asks for their data to be erased, an admin can use **Erase personal details…** at the bottom of the vendor's page; see [Erasing personal details](04-sales.md#erasing-personal-details).
 
@@ -37,7 +37,7 @@ A new bill, vendor credit, purchase order or expense is kept as a draft while yo
 
 1. Choose the **vendor**. Their terms fill in the **due date**, and their default category fills in the first line.
 2. Enter the vendor's **bill no.** (their invoice number; OpenBook won't let you enter the same number twice for one vendor) and the **bill date**.
-3. Add a line per category: the **account** the cost belongs to (Office Supplies, Rent, Cost of Goods Sold…), a description and the amount. A negative amount is a credit on the bill.
+3. Add a line per category: the **account** the cost belongs to (Office Supplies, Rent, Cost of Goods Sold…), a description and the amount. A negative amount is a credit on the bill. Typing in the **Category** box finds accounts by their name or their description, expenses first. When none fits, **+ Add category** (or **+ Add "…"** with what you typed) adds an expense account without leaving the bill: give it a name and, if you like, **What goes in it?**; it goes on the line and into your chart of accounts.
 4. For stock you buy, add **item lines** instead: the inventory item and quantity. They add to stock on hand at the line's cost. Product fields marked for bills show on the line once the item is chosen, and can be changed for that line ([Custom fields](25-custom-fields-notes-attachments.md#filling-them-in)).
 
    A blank line always waits at the end, and an invoice's line keys work here too: `Enter` in the category or item box chooses and goes on to the amount or quantity, the arrows move between lines and boxes, `Ctrl` + `D` copies a line, `Alt` + `↑`/`↓` moves it and `Ctrl` + `Delete` removes it ([Keyboard shortcuts](02-finding-your-way.md#keyboard-shortcuts)).

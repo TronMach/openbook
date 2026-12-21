@@ -256,8 +256,11 @@
             return;
         }
         if (e.key === '/') {
+            // The page's own search box, or else the Go to box (the top bar's only box since 2026-12-21).
             const search = document.querySelector('form.search input');
+            const goTo = document.querySelector('[data-goto-open]');
             if (search) { e.preventDefault(); search.focus(); search.select(); }
+            else if (goTo) { e.preventDefault(); goTo.click(); }
         } else if (e.key === '?') {
             e.preventDefault();
             toggleHelp();
@@ -341,8 +344,11 @@
             item.hidden = !match;
             if (match) shown++;
         }
-        for (const group of list.querySelectorAll('[data-filter-group]'))
+        for (const group of list.querySelectorAll('[data-filter-group]')) {
             group.hidden = !group.querySelector('[data-filter-item]:not([hidden])');
+            // A folded group (<details>) opens while a search finds something in it.
+            if (group instanceof HTMLDetailsElement && words.length && !group.hidden) group.open = true;
+        }
         for (const jump of document.querySelectorAll('[data-filter-jump]')) {
             const group = document.getElementById(jump.dataset.filterJump);
             if (group && list.contains(group)) jump.hidden = group.hidden;
@@ -409,15 +415,94 @@
     // Interactive pages draw their tables after loading.
     new MutationObserver(reachSoon).observe(document.body, { childList: true, subtree: true });
 
+    // A link to a part of a page that sits in a folded section (a record page's "More about…", 2026-12-21) opens the
+    // sections around it, so the part is shown and scrolled to.
+    const openTarget = () => {
+        const id = decodeURIComponent((location.hash || '').slice(1));
+        const target = id ? document.getElementById(id) : null;
+        if (!target) return;
+        let opened = false;
+        for (let d = target.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) {
+            d.open = true;
+            opened = true;
+        }
+        if (opened) target.scrollIntoView();
+    };
+    window.addEventListener('hashchange', openTarget);
+
+    // A refused save inside a folded section (a void form's reason, an option under More options) opens that section,
+    // so the message isn't hidden.
+    const openRefused = () => {
+        document.querySelectorAll('details:not([open])').forEach(d => {
+            if (d.querySelector(':scope .validation-message, :scope .alert.error')) d.open = true;
+        });
+    };
+
+    // Forms in steps (<div data-steps> holding <section data-step data-step-title>, first-look review 2026-12-21): one
+    // step shows at a time, under "Step 1 of 3: title", with Back and Next; the form's Save row ([data-steps-save])
+    // shows on the last step. Next checks the step's own boxes first. A box the browser or the server refuses opens the
+    // step it's in. Without script every step shows, as one form.
+    const formSteps = () => {
+        for (const box of document.querySelectorAll('[data-steps="true"]:not([data-steps-ready])')) {
+            box.dataset.stepsReady = '1';
+            const steps = [...box.querySelectorAll(':scope > [data-step]')];
+            const form = box.closest('form');
+            const save = form?.querySelector('[data-steps-save]');
+            if (steps.length < 2) continue;
+            const head = document.createElement('p');
+            head.className = 'form-step-head';
+            head.setAttribute('aria-live', 'polite');
+            box.prepend(head);
+            const nav = document.createElement('div');
+            nav.className = 'actions form-step-nav';
+            const back = document.createElement('button');
+            back.type = 'button'; back.className = 'secondary'; back.textContent = box.dataset.stepBack || 'Back';
+            const next = document.createElement('button');
+            next.type = 'button'; next.textContent = box.dataset.stepNext || 'Next';
+            nav.append(back, next);
+            box.append(nav);
+            let at = 0;
+            const show = i => {
+                at = Math.max(0, Math.min(steps.length - 1, i));
+                steps.forEach((s, n) => { s.hidden = n !== at; });
+                head.textContent = (box.dataset.stepOf || 'Step {0} of {1}').replace('{0}', String(at + 1)).replace('{1}', String(steps.length))
+                    + ': ' + (steps[at].dataset.stepTitle || '');
+                back.hidden = at === 0;
+                next.hidden = at === steps.length - 1;
+                if (save) save.hidden = at !== steps.length - 1;
+            };
+            back.addEventListener('click', () => { show(at - 1); head.scrollIntoView({ block: 'nearest' }); });
+            next.addEventListener('click', () => {
+                // Only the boxes this step shows: a state's form hidden by its choice doesn't count.
+                const bad = [...steps[at].querySelectorAll('input, select, textarea')].find(el => !el.closest('[hidden]') && !el.checkValidity());
+                if (bad) { bad.reportValidity(); return; }
+                show(at + 1);
+                steps[at].querySelector('input:not([type=hidden]), select, textarea')?.focus();
+            });
+            form?.addEventListener('invalid', e => {
+                const i = steps.findIndex(s => s.contains(e.target));
+                if (i >= 0 && i !== at) show(i);
+            }, true);
+            const refused = steps.findIndex(s => s.querySelector('.validation-message, [aria-invalid="true"]'));
+            show(refused >= 0 ? refused : 0);
+        }
+    };
+
     applyTheme();
     fitBar();
+    formSteps();
     showChosen();
     reachScrolling();
     macKeys(document);
+    openTarget();
+    openRefused();
     if (window.Blazor && typeof window.Blazor.addEventListener === 'function') {
+        window.Blazor.addEventListener('enhancedload', openTarget);
+        window.Blazor.addEventListener('enhancedload', openRefused);
         window.Blazor.addEventListener('enhancedload', () => macKeys(document));
         window.Blazor.addEventListener('enhancedload', applyTheme);
         window.Blazor.addEventListener('enhancedload', fitBar);
+        window.Blazor.addEventListener('enhancedload', formSteps);
         window.Blazor.addEventListener('enhancedload', showChosen);
         window.Blazor.addEventListener('enhancedload', reachScrolling);
     }

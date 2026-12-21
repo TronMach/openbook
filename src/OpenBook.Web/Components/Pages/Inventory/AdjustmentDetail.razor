@@ -70,8 +70,8 @@
 
     @if (_adjustment.Status == DocumentStatus.Posted)
     {
-        <div class="card">
-            <h2>Void this adjustment</h2>
+        <details class="card record-fold void-fold" id="void">
+            <summary><h2>Void this adjustment</h2></summary>
             <p class="muted">Voiding puts the quantities back and reverses the entry. Stock it added can't be taken back once some of it has been sold or adjusted.</p>
             @if (_error is not null)
             {
@@ -88,7 +88,7 @@
                 <button type="submit" class="danger">Void adjustment</button>
             </FormAccess>
             </EditForm>
-        </div>
+        </details>
     }
 </div>
 

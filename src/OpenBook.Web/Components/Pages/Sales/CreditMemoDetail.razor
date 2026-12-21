@@ -115,8 +115,8 @@
 
     @if (_credit.Status == DocumentStatus.Posted && _credit.AmountApplied == 0m && _credit.AmountRefunded == 0m)
     {
-        <div class="card no-print">
-            <h2>Void this credit memo</h2>
+        <details class="card record-fold void-fold no-print" id="void">
+            <summary><h2>Void this credit memo</h2></summary>
             <p class="muted">Voiding reverses its journal entry on the same date. Credit that's been applied or refunded can't be voided.</p>
             <EditForm Model="VoidInput" FormName="void" OnValidSubmit="VoidAsync" method="post"><FormAccess>
                 <DataAnnotationsValidator />
@@ -129,7 +129,7 @@
                 <button type="submit" class="danger">Void credit memo</button>
             </FormAccess>
             </EditForm>
-        </div>
+        </details>
     }
 
     <DocumentChangeList Changes="_changes" />

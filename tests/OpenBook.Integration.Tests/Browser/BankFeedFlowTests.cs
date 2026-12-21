@@ -228,6 +228,62 @@ public sealed class BankFeedFlowTests(BrowserApp app)
         await page.AssertCleanAsync();
     }
 
+    // First-look review (2026-12-21): a bill's Category box adds an expense account without leaving the bill.
+    [BrowserFact]
+    public async Task A_category_is_added_from_the_bills_category_box()
+    {
+        var tag = Tag();
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync("/purchases/bills/new");
+        var picker = p.GetByRole(AriaRole.Combobox, new() { Name = "Category" }).First;
+        await OpenPickerAsync(p, picker);
+        await picker.PressSequentiallyAsync($"Plants {tag}");
+        var list = p.Locator($"#{await picker.GetAttributeAsync("aria-controls")}");
+        await list.Locator(".search-add").ClickAsync(new() { Timeout = Slow });
+        var panel = p.GetByRole(AriaRole.Dialog, new() { Name = "Add a category" });
+        await Assertions.Expect(panel.GetByLabel("Name")).ToHaveValueAsync($"Plants {tag}", new() { Timeout = Slow });
+        await panel.GetByLabel("What goes in it?").FillAsync("Mulch and fertiliser for jobs");
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+        await Assertions.Expect(picker).ToHaveValueAsync($"Plants {tag}", new() { Timeout = Slow });
+        var account = await Db(db => db.Accounts.AsNoTracking().SingleAsync(a => a.Name == $"Plants {tag}"));
+        Assert.Equal((AccountType.Expense, "Mulch and fertiliser for jobs"), (account.Type, account.Description));
+        await page.AssertCleanAsync();
+    }
+
+    // First-look review (2026-12-21): a new employee is entered in three steps, one shown at a time.
+    [BrowserFact]
+    public async Task A_new_employee_is_entered_in_three_steps()
+    {
+        await app.InScope(async sp =>
+        {
+            await sp.GetRequiredService<OpenBook.Application.Payroll.PayrollService>().SetOnAsync(true);
+            return true;
+        });
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync("/payroll/employees/new");
+        var head = p.Locator(".form-step-head");
+        await Assertions.Expect(head).ToContainTextAsync("Step 1 of 3", new() { Timeout = Slow });
+        await Assertions.Expect(p.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true })).ToBeHiddenAsync();
+        // Next checks the step's own boxes first: the name is needed.
+        await p.GetByRole(AriaRole.Button, new() { Name = "Next", Exact = true }).ClickAsync();
+        await Assertions.Expect(head).ToContainTextAsync("Step 1 of 3");
+        await p.Locator("[name=firstName]").FillAsync("Dana");
+        await p.Locator("[name=lastName]").FillAsync("Reyes");
+        await p.Locator("[name=ssn]").FillAsync("123-45-6789");
+        await p.Locator("[name=hireDate]").FillAsync("2026-06-01");
+        await p.GetByRole(AriaRole.Button, new() { Name = "Next", Exact = true }).ClickAsync();
+        await Assertions.Expect(head).ToContainTextAsync("Step 2 of 3", new() { Timeout = Slow });
+        await p.Locator("#emp-state").SelectOptionAsync("GA");
+        await p.GetByRole(AriaRole.Button, new() { Name = "Back", Exact = true }).ClickAsync();
+        await Assertions.Expect(head).ToContainTextAsync("Step 1 of 3");
+        await p.GetByRole(AriaRole.Button, new() { Name = "Next", Exact = true }).ClickAsync();
+        await Assertions.Expect(head).ToContainTextAsync("Step 2 of 3");
+        await Assertions.Expect(p.Locator("[name=rate]")).ToBeVisibleAsync();
+        await page.AssertCleanAsync();
+    }
+
     [BrowserFact]
     public async Task The_drop_down_menu_opens_and_goes_places()
     {

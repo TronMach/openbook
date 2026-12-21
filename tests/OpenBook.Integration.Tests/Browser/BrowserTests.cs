@@ -58,8 +58,11 @@ public sealed partial class BrowserTests(BrowserApp app)
         await using var page = await app.SignedInAsync();
         var p = page.Page;
 
+        // "/" opens Go to, the top bar's one box since the first-look review (2026-12-21).
         await p.Keyboard.PressAsync("/");
-        Assert.True(await p.EvaluateAsync<bool>("document.activeElement === document.querySelector('form.search input')"));
+        await Assertions.Expect(p.Locator("dialog#goto-box")).ToBeVisibleAsync();
+        await p.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(p.Locator("dialog#goto-box")).ToBeHiddenAsync();
 
         await p.Locator("body").ClickAsync(new LocatorClickOptions { Position = new Position { X = 5, Y = 5 } });
         await p.Keyboard.PressAsync("Shift+Slash");
@@ -314,6 +317,8 @@ public sealed partial class BrowserTests(BrowserApp app)
         await using var page = await app.SignedInAsync();
         var p = page.Page;
         await p.GotoAsync($"/customers/{customer.Id}");
+        // Files are folded with the other rarely used cards on a customer's page (first-look review, 2026-12-21).
+        await p.Locator("details:has(#attachments) > summary").ClickAsync();
 
         // An apostrophe and an ampersand (which Windows file names may have) stay text in the question.
         const string file = "O'Brien & Sons receipt (1).txt";

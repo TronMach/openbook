@@ -17,11 +17,11 @@
                 @* The simple view's menus are in the bar below; here the nav only keeps the space. *@
                 @if (!_simple && _menu == MenuStyle.DropDowns)
                 {
-                    <FullMenu User="context.User" Edition="_edition" Settlements="_settlements" Dispatch="_dispatch" Payroll="_payroll" Icons="_icons" />
+                    <FullMenu User="context.User" Edition="_edition" Settlements="_settlements" Dispatch="_dispatch" Payroll="_payroll" Stock="_stock" Icons="_icons" />
                 }
                 else if (!_simple && _bar is null)
                 {
-                    @foreach (var href in Editions.Menu(_edition, _settlements, _dispatch, _payroll).Where(context.User.CanReach))
+                    @foreach (var href in Editions.Menu(_edition, _settlements, _dispatch, _payroll, _stock).Where(context.User.CanReach))
                     {
                         @MenuLink(href, entry: href != "/")
                     }
@@ -61,19 +61,18 @@
                         <input type="hidden" name="returnUrl" value="@ReturnUrl" />
                         @if (pinned)
                         {
-                            <button type="submit" class="link pin-button" title="@L["Unpin this page from the top bar"]">−<span class="visually-hidden"> @L["Unpin this page from the top bar"]</span></button>
+                            <button type="submit" class="link pin-button" title="@L["Unpin this page from the top bar"]">@AreaIcons.Svg(AreaIcons.Pin)<span>@L["Unpin"]</span><span class="visually-hidden"> @L["this page from the top bar"]</span></button>
                         }
                         else
                         {
-                            <button type="submit" class="link pin-button" title="@L["Pin this page to the top bar"]">＋<span class="visually-hidden"> @L["Pin this page to the top bar"]</span></button>
+                            <button type="submit" class="link pin-button" title="@L["Pin this page to the top bar"]">@AreaIcons.Svg(AreaIcons.Pin)<span>@L["Pin"]</span><span class="visually-hidden"> @L["this page to the top bar"]</span></button>
                         }
                     </form>
                 }
             </nav>
+            @* One box for everything (first-look review, 2026-12-21): Go to finds pages, settings, customers, documents
+               and the guide; the separate record search box beside it is gone (its page, /search, stays). *@
             <GoToBox />
-            <form class="search" method="get" action="/search" data-enhance="false" role="search" aria-label="@L["Search the books"]">
-                <input name="q" type="search" placeholder="@L["Search…"]" aria-label="@L["Search"]" />
-            </form>
             @if (_drafts.Yours + _drafts.Others > 0)
             {
                 @* Saved drafts (L20 E6): your own; admins see everyone else's beside them. *@
@@ -162,40 +161,22 @@
         </header>
         @if (_simple)
         {
-            <SimpleNav User="context.User" Edition="_edition" Settlements="_settlements" Dispatch="_dispatch" ReturnUrl="@ReturnUrl" />
+            <SimpleNav User="context.User" Edition="_edition" Settlements="_settlements" Dispatch="_dispatch" Payroll="_payroll" Stock="_stock" Icons="_icons" ReturnUrl="@ReturnUrl" />
         }
     </Authorized>
 </AuthorizeView>
 
-@if (_simple)
-{
-    <div class="simple-shell">
-        <AuthorizeView>
-            <SimpleShortcuts User="context.User" Edition="_edition" Settlements="_settlements" Dispatch="_dispatch" Icons="_icons" />
-        </AuthorizeView>
-        <main class="page" id="main" tabindex="-1">
-            <ClosingPasswordBox />
-            <ConnectionsPausedBanner />
-            @if (SetUpFrom is { } area)
-            {
-                <p class="setup-return"><a class="button secondary" href="@area">← @L["Back to {0}", AreaName(area)]</a></p>
-            }
-            @Body
-        </main>
-    </div>
-}
-else
-{
-    <main class="page" id="main" tabindex="-1">
-        <ClosingPasswordBox />
-        <ConnectionsPausedBanner />
+@* One menu in both views (first-look review, 2026-12-21): the simple view's menu bar above, no second column of
+   shortcuts beside the page. *@
+<main class="page" id="main" tabindex="-1">
+    <ClosingPasswordBox />
+    <ConnectionsPausedBanner />
     @if (SetUpFrom is { } area)
     {
         <p class="setup-return"><a class="button secondary" href="@area">← @L["Back to {0}", AreaName(area)]</a></p>
     }
-        @Body
-    </main>
-}
+    @Body
+</main>
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
@@ -208,6 +189,7 @@ else
     private bool _settlements;
     private bool _dispatch;
     private bool _payroll;
+    private bool _stock = true;
     private bool _simple;
     private MenuStyle _menu;
     private bool _icons = true;
@@ -226,7 +208,7 @@ else
         "/items" => L["Products and services"],
         "/inventory" => L["Inventory"],
         "/banking" => L["Banking"],
-        "/accounts" => L["Chart of Accounts"],
+        "/accounts" => L["Accounting"],
         _ => area,
     };
 
@@ -246,6 +228,7 @@ else
         _settlements = view.Settlements;
         _dispatch = view.Dispatch;
         _payroll = view.Payroll;
+        _stock = view.Stock;
         _simple = view.Mode == ViewMode.Simple;
         _menu = view.Menu;
         _icons = view.Icons;
@@ -266,7 +249,7 @@ else
 
     // Whether a page is on the person's top bar as it's drawn now (their own, else the edition's usual one).
     private bool OnBar(string path) => _bar is null
-        ? Editions.Menu(_edition, _settlements, _dispatch, _payroll).Contains(path, StringComparer.OrdinalIgnoreCase)
+        ? Editions.Menu(_edition, _settlements, _dispatch, _payroll, _stock).Contains(path, StringComparer.OrdinalIgnoreCase)
         : _bar.Any(e => string.Equals(e.Path, path, StringComparison.OrdinalIgnoreCase));
 
     // A page on the person's own bar: its picture, then their name for it, else its usual name.
@@ -277,7 +260,7 @@ else
     private RenderFragment MenuLink(string href, bool entry = false) => href switch
     {
         "/" => Area("/", L["Home"], NavLinkMatch.All),
-        "/accounts" => Area("/accounts", L["Accounts"], entry: entry),
+        "/accounts" => Area("/accounts", L["Accounting"], entry: entry),
         "/banking" => Area("/banking", L["Banking"], entry: entry),
         "/sales" => Area("/sales", L["Sales"], entry: entry),
         "/purchases" => Area("/purchases", L["Purchases"], entry: entry),

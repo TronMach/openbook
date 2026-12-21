@@ -206,17 +206,17 @@
             <section class="card" aria-labelledby="refresh-title">
                 <h2 id="refresh-title">@L["Work it out again"]</h2>
                 <p class="hint">@L["Reads the time sheets as they are now (a week approved since, or returned) and adds anyone on the schedule who wasn't on it. Hours and amounts you typed stay."]</p>
-                <div class="row">
-                    <PostForm Action="@($"/payroll/runs/{run.Id}/refresh")">
-                        <AntiforgeryToken />
-                        <div class="actions"><button type="submit" class="secondary">@L["Work it out again"]</button></div>
-                    </PostForm>
-                    <PostForm Action="@($"/payroll/runs/{run.Id}/discard")">
-                        <AntiforgeryToken />
-                        <div class="actions"><button type="submit" class="secondary" data-confirm="@L["Discard this pay run and its draft paychecks?"]">@L["Discard run"]</button></div>
-                    </PostForm>
-                </div>
+                <PostForm Action="@($"/payroll/runs/{run.Id}/refresh")">
+                    <AntiforgeryToken />
+                    <div class="actions"><button type="submit" class="secondary">@L["Work it out again"]</button></div>
+                </PostForm>
             </section>
+
+            @* Set apart from Work it out again, as a plain link that asks first (first-look review, 2026-12-21). *@
+            <PostForm Action="@($"/payroll/runs/{run.Id}/discard")" class="discard-run">
+                <AntiforgeryToken />
+                <button type="submit" class="link danger-link" data-confirm="@L["Discard this pay run and its draft paychecks?"]">@L["Discard this pay run"]</button>
+            </PostForm>
         }
         else if (run.Status == PayRunStatus.Approved)
         {

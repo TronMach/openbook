@@ -3988,6 +3988,9 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(p => p.Menu).HasConversion<string>().HasMaxLength(20);
             // How many rows of links their bar may take (2026-12-21); the migration fills 2 for everyone.
             b.Property(p => p.BarRows);
+            // Reports they starred for the Reports front page (2026-12-21): keys, comma-separated (at most 20 of 60).
+            b.Property(p => p.StarredReports).HasMaxLength(1300);
+            b.Ignore(p => p.Starred);
             // A person's own top bar (2026-12-13): their pages between Home and Settings.
             b.OwnsMany(p => p.Pins, pin =>
             {

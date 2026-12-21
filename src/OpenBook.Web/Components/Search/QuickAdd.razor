@@ -45,6 +45,14 @@
             <label class="check"><input type="checkbox" @bind="_taxable" /> <span>@L["Charge sales tax on it"]</span></label>
             <p class="hint">@L["For something you keep in stock, use Items: it asks about stock and costs."]</p>
         }
+        else if (Kind == QuickAddKind.Category)
+        {
+            <div class="field">
+                <label for="@($"{_titleId}-about")">@L["What goes in it?"] <span class="muted">@L["(optional)"]</span></label>
+                <input id="@($"{_titleId}-about")" @bind="_about" @bind:event="oninput" @onkeydown="EnterAsync" maxlength="500" autocomplete="off" placeholder="@L["For example: plants, mulch and fertiliser for jobs"]" />
+            </div>
+            <p class="hint">@L["It's added as an expense account to your chart of accounts, where you can rename or move it."]</p>
+        }
         else
         {
             <div class="field">
@@ -72,6 +80,7 @@
     private string _name = string.Empty;
     private string? _email;
     private string? _address;
+    private string? _about;
     private ItemType _type = ItemType.Service;
     private decimal? _rate;
     private bool _taxable = true;
@@ -97,6 +106,7 @@
     {
         QuickAddKind.Customer => L["Add a customer"],
         QuickAddKind.Vendor => L["Add a vendor"],
+        QuickAddKind.Category => L["Add a category"],
         _ => L["Add a product or service"],
     };
 
@@ -165,6 +175,8 @@
             {
                 QuickAddKind.Customer => new QuickAdded(await Ops.RunAsync<CustomerService, Customer>(s => s.CreateAsync(new CustomerDetails(name, Email: email, BillingAddress: address, TaxCodeId: _taxCodeId)))),
                 QuickAddKind.Vendor => new QuickAdded(await Ops.RunAsync<VendorService, Vendor>(s => s.CreateAsync(new VendorDetails(name, Email: email, Address: address)))),
+                QuickAddKind.Category => new QuickAdded(await Ops.RunAsync<OpenBook.Application.Accounts.AccountService, Account>(s => s.CreateAsync(
+                    new OpenBook.Application.Accounts.CreateAccountCommand(name, AccountType.Expense, Description: string.IsNullOrWhiteSpace(_about) ? null : _about.Trim())))),
                 _ => new QuickAdded(await Ops.RunAsync<ItemService, Item>(s => s.CreateQuickAsync(name, _type, _rate ?? 0m, _taxable, _incomeAccountId))),
             });
         }

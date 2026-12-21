@@ -77,8 +77,8 @@
 
     @if (_deposit.Status == DocumentStatus.Posted)
     {
-        <div class="card" style="margin-top: 1.5rem">
-            <h2>Void this deposit</h2>
+        <details class="card record-fold void-fold" style="margin-top: 1.5rem" id="void">
+            <summary><h2>Void this deposit</h2></summary>
             <p class="muted">Voiding puts the payments back in undeposited funds, ready to deposit again. A reconciled deposit can't be voided.</p>
             <EditForm Model="VoidInput" FormName="void" OnValidSubmit="VoidAsync" method="post"><FormAccess>
                 <DataAnnotationsValidator />
@@ -91,7 +91,7 @@
                 <button type="submit" class="danger">Void deposit</button>
             </FormAccess>
             </EditForm>
-        </div>
+        </details>
     }
 
     <Attachments EntityType="deposit" EntityId="_deposit.Id" />

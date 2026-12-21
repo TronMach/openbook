@@ -222,6 +222,24 @@ public sealed class Company
     public void SetUsesPayroll(bool uses) => UsesPayroll = uses;
 
     /// <summary>
+    /// Whether the company keeps products in stock (asked at setup since 2026-12-21; on for companies made before):
+    /// the Inventory area, the stock steps on Home and the stock reports are shown only while it's on. Only what's shown:
+    /// stock items and their pages work either way.
+    /// </summary>
+    public bool KeepsStock { get; private set; } = true;
+
+    public void SetKeepsStock(bool keeps) => KeepsStock = keeps;
+
+    /// <summary>
+    /// Whether the company says it charges sales tax (asked at setup since 2026-12-21; off for companies made before):
+    /// until a rate exists, Getting started asks for one and new invoices say no tax is charged yet. Only what's shown:
+    /// sales tax works the same either way.
+    /// </summary>
+    public bool ChargesSalesTax { get; private set; }
+
+    public void SetChargesSalesTax(bool charges) => ChargesSalesTax = charges;
+
+    /// <summary>
     /// Whether sales may take more stock than is on hand, for items that follow the company (<see cref="Sales.Item.SellShort"/>):
     /// for businesses that don't keep exact counts. Off by default.
     /// </summary>

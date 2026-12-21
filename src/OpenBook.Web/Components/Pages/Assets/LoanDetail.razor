@@ -211,8 +211,8 @@
                     </PostForm>
                 </div>
             }
-            <div class="card">
-                <h2>Void this loan</h2>
+            <details class="card record-fold void-fold" id="void">
+                <summary><h2>Void this loan</h2></summary>
                 @if (_loan.PaymentsMade.Any(p => !p.IsVoided))
                 {
                     <p class="hint">Its payments come first: void them, latest first.</p>
@@ -231,7 +231,7 @@
                         <div class="actions"><button type="submit" class="secondary">Void loan</button></div>
                     </PostForm>
                 }
-            </div>
+            </details>
         }
 
         @if (_remaining.Count > 0)

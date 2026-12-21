@@ -54,6 +54,12 @@
         <div class="alert error" role="alert">@_error</div>
     }
 
+    @if (_payment.DepositId is null && _payment.Status == DocumentStatus.Posted && !_inBank && _payment.PayoutId is null)
+    {
+        @* First-look review (2026-12-21): say where the money is, with the next step, at the top. *@
+        <div class="alert notice no-print" role="status">@Labels.Amount(_payment.Amount) is waiting to be deposited. <ActionLink Href="/banking/deposits/new">Deposit now</ActionLink></div>
+    }
+
     <div class="card">
         <dl class="facts">
             <dt>Customer</dt><dd><a href="/customers/@_payment.CustomerId">@_customer?.DisplayName</a></dd>
@@ -172,8 +178,8 @@
 
     @if (_payment.Status == DocumentStatus.Posted && _payment.ReturnedOn is null)
     {
-        <div class="card" style="margin-top: 1.5rem">
-            <h2>Void this payment</h2>
+        <details class="card record-fold void-fold" style="margin-top: 1.5rem" id="void">
+            <summary><h2>Void this payment</h2></summary>
             <p class="muted">Voiding reverses the deposit and reopens the invoices it paid. Payments already reconciled at the bank can't be voided.</p>
             <EditForm Model="VoidInput" FormName="void" OnValidSubmit="VoidAsync" method="post"><FormAccess>
                 <DataAnnotationsValidator />
@@ -186,7 +192,7 @@
                 <button type="submit" class="danger">Void payment</button>
             </FormAccess>
             </EditForm>
-        </div>
+        </details>
     }
 
     <DocumentChangeList Changes="_changes" />

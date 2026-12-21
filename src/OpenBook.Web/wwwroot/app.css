@@ -388,8 +388,7 @@ table.data tr.cleared td { background: color-mix(in srgb, var(--accent) 8%, tran
 @media (max-width: 860px) { .split-grid { grid-template-columns: minmax(0, 1fr); } }
 
 @media print {
-    .topbar, .menubar, .shortcuts, .toolbar a, .toolbar form, .toolbar button, .no-print { display: none !important; }
-    .simple-shell { display: block; }
+    .topbar, .menubar, .toolbar a, .toolbar form, .toolbar button, .no-print { display: none !important; }
     :root, :root[data-theme="dark"] { --text: #000; --muted: #444; --border: #ccc; --surface: #fff; }
     body { background: #fff; color: #000; }
     .card, table.data { background: #fff; border-color: #ccc; }
@@ -412,9 +411,11 @@ table.statement td:last-child { width: 10rem; }
 .report-filter { max-width: 28rem; }
 .report-list a.card[hidden] { display: none; }
 .report-groups > section + section { margin-top: 1.75rem; }
+.report-groups > details.report-group { margin-top: 1rem; }
+.report-groups > details.report-group > summary { cursor: pointer; display: flex; align-items: baseline; gap: .6rem; list-style-position: outside; }
+.report-groups > details.report-group > summary h2 { display: inline; margin: 0; }
+.report-groups > details.report-group[open] > summary { margin-bottom: .75rem; }
 .report-list h2 { color: var(--accent); }
-.topbar .search { margin: 0; }
-.topbar .search input { width: 10rem; padding: 0.3rem 0.5rem; }
 .search-group h2 { margin-top: 1.5rem; }
 
 /* V1.1: close books, audit log, recurring entries, chart templates */
@@ -612,7 +613,7 @@ code.path { overflow-wrap: anywhere; }
 .recovery-codes li { margin-bottom: 0.35rem; }
 input.copy-link { width: 100%; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.85rem; }
 
-/* Simple view: a menu bar of drop-downs under the top bar, a shortcut column beside the page, and the workflow home page. */
+/* Simple view: a menu bar of drop-downs under the top bar, with the same areas as the full view's bar (2026-12-21). */
 .view-switch button.link { text-decoration: underline; }
 .menubar {
     display: flex;
@@ -627,16 +628,23 @@ input.copy-link { width: 100%; font-family: ui-monospace, SFMono-Regular, Consol
 }
 .menubar .view-switch { margin: 0 0 0 auto; }
 .menu { position: relative; }
-.menubar .menu > summary {
+.menubar .menu > summary, .menubar-home {
     list-style: none;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2rem;
     padding: 0.3rem 0.65rem;
     border-radius: 4px;
     user-select: none;
+    color: var(--text);
+    text-decoration: none;
 }
+.menubar-home.active { font-weight: 600; background: var(--notice-bg); }
 .menu > summary { list-style: none; cursor: pointer; }
 .menu > summary::-webkit-details-marker { display: none; }
-.menubar .menu > summary:hover, .menubar .menu[open] > summary { background: var(--bg); }
+.menubar .menu > summary:hover, .menubar .menu[open] > summary, .menubar-home:hover { background: var(--bg); }
 .menu-list {
     position: absolute;
     top: 100%;
@@ -653,39 +661,13 @@ input.copy-link { width: 100%; font-family: ui-monospace, SFMono-Regular, Consol
 .menu-list a { padding: 0.35rem 1rem; color: var(--text); text-decoration: none; white-space: nowrap; }
 .menu-list a:hover, .menu-list a:focus { background: var(--bg); }
 
-.simple-shell { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); align-items: start; }
-.simple-shell > .page { width: 100%; }
-.shortcuts {
-    position: sticky;
-    top: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    padding: 1rem 0.5rem;
-    min-height: calc(100vh - 6rem);
-    background: var(--surface);
-    border-right: 1px solid var(--border);
-}
-.shortcuts a {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.2rem;
-    padding: 0.5rem 0.25rem;
-    border-radius: 6px;
-    color: var(--muted);
-    text-decoration: none;
-    font-size: 0.85rem;
-    text-align: center;
-}
-.shortcuts a:hover { background: var(--bg); color: var(--text); }
-.shortcuts a.active { background: var(--notice-bg); color: var(--text); font-weight: 600; }
 /* Each area's picture (AreaIcons), beside its name in the menus. */
 .area-icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .area-link { display: inline-flex; align-items: center; gap: 0.35rem; }
 /* Pin this page: a small form at the end of the top bar (the person's own bar, 2026-12-13). */
 .pin-form { display: inline-flex; margin: 0; }
-.pin-button { position: relative; min-width: 24px; min-height: 24px; padding: 0.15rem 0.45rem; font-size: 1rem; line-height: 1; color: var(--muted); }
+.pin-button { position: relative; display: inline-flex; align-items: center; gap: 0.3rem; min-width: 24px; min-height: 24px; padding: 0.15rem 0.45rem; font-size: 0.85rem; line-height: 1; color: var(--muted); text-decoration: none; }
+.pin-button .area-icon { width: 16px; height: 16px; }
 .pin-button:hover { color: var(--text); }
 /* The bar kept on one line by shortcuts.js (2026-12-17): the last pages that don't fit go into More ▾, before Settings.
    Its pages are big rows, easy to reach with a finger or an eye tracker. */
@@ -721,39 +703,31 @@ input.copy-link { width: 100%; font-family: ui-monospace, SFMono-Regular, Consol
    raggedly, the menu takes a row of its own under them, as on phones. */
 @media (max-width: 1440px) {
     .topbar:has(> nav .area-icon) > nav { order: 10; flex-basis: 100%; }
-    .topbar:has(> nav .area-icon) .search { margin-left: auto; }
+    .topbar:has(> nav .area-icon) .goto-open { margin-left: auto; }
 }
 
 @media (max-width: 760px) {
-    .simple-shell { grid-template-columns: minmax(0, 1fr); }
-    .shortcuts {
-        position: static;
-        flex-direction: row;
-        overflow-x: auto;
-        min-height: 0;
-        padding: 0.4rem 1rem;
-        border-right: 0;
-        border-bottom: 1px solid var(--border);
-    }
-    .shortcuts a { min-width: 4.5rem; }
+    /* One line of menus on a phone, scrolling sideways, so the page starts near the top (first-look review). */
+    .menubar { flex-wrap: nowrap; overflow-x: auto; }
+    .menubar > * { flex: none; }
     .menu-list { position: fixed; left: 1rem; right: 1rem; top: auto; min-width: 0; }
 }
 
+/* Home's work (both views, 2026-12-21): money in, then money out, on the left; banking, payroll and the company on
+   the right. */
 .workflow {
     display: grid;
     grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
-    grid-template-areas: "vendors company" "customers banking";
     gap: 1rem;
+    margin-bottom: 1.5rem;
 }
+.flow-column { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .flow-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem 1rem 1rem; }
 .flow-panel h2 { font-size: 1rem; margin: 0 0 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.flow-panel.vendors { grid-area: vendors; }
-.flow-panel.customers { grid-area: customers; }
-.flow-panel.company { grid-area: company; }
-.flow-panel.banking { grid-area: banking; }
 .flow-steps { display: grid; align-items: stretch; gap: 0.5rem 0.25rem; }
 .flow-steps.four, .flow-steps.sales { grid-template-columns: minmax(0, 1fr) 2rem minmax(0, 1fr) 2rem minmax(0, 1fr) 2rem minmax(0, 1fr); }
 .flow-steps.four { grid-template-areas: "po a1 recv a2 bill a3 pay"; }
+.flow-steps.two { grid-template-columns: minmax(0, 1fr) 2rem minmax(0, 1fr) 2rem minmax(0, 1fr); grid-template-areas: "bill a3 pay . chk"; }
 .flow-steps.sales { grid-template-areas: "est a1 inv a2 pay a3 dep" ". . . . rec a4 ."; }
 .flow-steps.list { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; }
 .flow-step { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
@@ -780,11 +754,12 @@ a.flow-box:hover, a.flow-box:focus { border-color: var(--accent); }
 .flow-steps.sales .flow-arrow.a4 { transform: rotate(-40deg); }
 
 @media (max-width: 1000px) {
-    .workflow { grid-template-columns: minmax(0, 1fr); grid-template-areas: "customers" "vendors" "banking" "company"; }
+    .workflow { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 760px) {
-    .flow-steps.four, .flow-steps.sales { grid-template-columns: minmax(0, 1fr); }
+    .flow-steps.four, .flow-steps.sales, .flow-steps.two { grid-template-columns: minmax(0, 1fr); }
+    .flow-steps.two { grid-template-areas: "bill" "a3" "pay" "chk"; }
     .flow-steps.four { grid-template-areas: "po" "a1" "recv" "a2" "bill" "a3" "pay"; }
     .flow-steps.sales { grid-template-areas: "est" "a1" "inv" "a2" "pay" "a3" "dep" "rec"; }
     .flow-arrow { width: 2rem; height: 1.5rem; justify-self: center; transform: rotate(90deg); }
@@ -890,6 +865,12 @@ td.actions-cell form.inline { display: inline-flex; gap: 0.35rem; align-items: c
 .help-text code { background: var(--bg); padding: 0 0.25rem; border-radius: 4px; }
 .help-text :target { scroll-margin-top: 1rem; background: var(--notice-bg); }
 .help-hits { list-style: none; padding: 0; display: grid; gap: 1rem; }
+.form-step-head { font-weight: 600; margin: 0 0 .75rem; }
+/* .actions is a flex row, which would otherwise show a step's hidden Save row or buttons. */
+.form-steps [hidden], [data-steps-save][hidden] { display: none; }
+.form-steps .form-step-nav { margin-top: 1rem; }
+.help-job-list { list-style: none; padding: 0; display: grid; gap: .5rem; }
+.help-job-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .help-hits .muted { margin-left: 0.5rem; font-size: 0.85rem; }
 .help-next { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1rem; }
 @media (max-width: 760px) {
@@ -957,7 +938,6 @@ details.company-facts[open] > summary { margin-bottom: 0.75rem; }
     .card { padding: 1rem; }
     code, .copy-link { overflow-wrap: anywhere; }
     .topbar { gap: 0.6rem 1rem; padding: 0.6rem 1rem; }
-    .topbar .search { flex: 1 1 10rem; }
     /* The menu gets a row of its own under the brand, search and account menu, wrapping across it. */
     .topbar > nav { order: 10; flex-basis: 100%; gap: 0.35rem 0.9rem; }
     /* The bar style keeps one line: without script it scrolls sideways; with it, what doesn't fit is under More ▾. */
@@ -1080,3 +1060,17 @@ button.small, .button.small { padding: 0.2rem 0.6rem; font-size: 0.85rem; min-he
 .home-cards dd.attention { color: var(--danger); }
 .link-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
 .link-list .muted { font-size: 0.85rem; }
+.home-more-figures { display: flex; align-items: center; }
+/* Record pages (first-look review, 2026-12-21): the edit form folds under "Edit details", the rarer cards under a
+   "More" section, and a page's extra actions sit in small menus beside its two main buttons. */
+details.record-fold > summary { list-style: none; cursor: pointer; }
+details.record-fold > summary::-webkit-details-marker { display: none; }
+details.record-fold > summary h2 { display: inline; margin: 0; }
+details.record-fold > summary::after { content: " ▾"; color: var(--muted); }
+details.record-fold[open] > summary { margin-bottom: 1rem; }
+details.record-more { margin-top: 1.5rem; }
+details.record-more > summary { font-weight: 600; }
+.page-menu > summary.button { display: inline-flex; align-items: center; }
+.page-menu .menu-list { left: auto; right: 0; z-index: 30; }
+.discard-run { margin: 0.5rem 0 1.5rem; }
+button.link.danger-link { color: var(--danger); }

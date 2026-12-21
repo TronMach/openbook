@@ -21,6 +21,7 @@ public static class GoToEndpoints
                 places = found.Places.Select(p => new { href = p.Href, label = p.Label, where = p.Where }),
                 records = found.Records.Select(r => new { href = r.Href, label = r.Label, where = r.Where }),
                 more = found.MoreRecords,
+                nothingMatched = found.NothingMatched,
             });
         }).RequireAuthorization();
         return app;

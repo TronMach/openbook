@@ -2,6 +2,8 @@
 
 OpenBook works out sales tax on invoices, sales receipts, estimates and credit memos, keeps track of what you owe each tax agency, and records the payments when you file. Set it up on **Sales → Sales tax**.
 
+**Starting out:** until you have an agency, the page's main button is **Add your tax agency**: type who you pay (for example "Georgia Department of Revenue"), the rate and how often you file, and select **Start charging sales tax**. OpenBook makes the agency, the rate and its tax code in one go. If you said **I charge sales tax** at setup, **Set your sales tax rate** is the first step under **Getting started** on the home page, and new invoices and sales receipts say "No sales tax is being charged yet" with a link here until a rate exists. **Nexus thresholds (when to register in a state)** is beside it.
+
 ## How it fits together
 
 - An **agency** is who you pay: a state's department of revenue, a city, a county. Each agency gets its own liability account (under "Sales Tax Payable"), so you always know what you owe it.

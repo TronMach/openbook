@@ -14,8 +14,9 @@ namespace OpenBook.Application.Companies;
 /// <param name="ShortcutsCard">Whether the home page shows the "Work faster with the keyboard" card (the default).</param>
 /// <param name="Bar">The person's own top bar between Home and Settings; null while they follow the edition's.</param>
 /// <param name="BarRows">How many rows of links the top bar may take on a wide screen (1 to 3).</param>
+/// <param name="Stock">Whether the company keeps stock (<see cref="Company.KeepsStock"/>): the menus show Inventory only then.</param>
 public sealed record ViewState(ViewMode Mode, Edition Edition, bool OwnChoice, MenuStyle Menu = MenuStyle.Bar, bool Icons = true, bool Settlements = false, bool Dispatch = false,
-    bool ShortcutsCard = true, IReadOnlyList<BarEntry>? Bar = null, bool Payroll = false, int BarRows = TopBar.DefaultRows);
+    bool ShortcutsCard = true, IReadOnlyList<BarEntry>? Bar = null, bool Payroll = false, int BarRows = TopBar.DefaultRows, bool Stock = true);
 
 /// <summary>A page on a person's own top bar: where it goes, and their own name for it (null: its usual name).</summary>
 public sealed record BarEntry(string Path, string? Name);
@@ -32,7 +33,7 @@ public sealed class ViewModeService(ICompanyStore store, ICurrentUser user)
         return new ViewState(own?.Mode ?? company.DefaultViewMode, company.Edition, own?.Mode is not null, own?.Menu ?? MenuStyle.Bar,
             own?.HideIcons != true, company.UsesSettlements, company.PaysOwnerOperators, own?.HideShortcutsCard != true,
             own?.OwnBar == true ? [.. own.Pins.Select(p => new BarEntry(p.Path, p.Name))] : null, company.UsesPayroll,
-            own?.BarRows ?? TopBar.DefaultRows);
+            own?.BarRows ?? TopBar.DefaultRows, company.KeepsStock);
     }
 
     /// <summary>Puts a page at the end of the person's top bar (the first change starts from <paramref name="usual"/>).</summary>
@@ -53,6 +54,14 @@ public sealed class ViewModeService(ICompanyStore store, ICurrentUser user)
 
     /// <summary>How many rows of links the person's top bar may take (1 to 3).</summary>
     public Task SetBarRowsAsync(int rows, CancellationToken ct = default) => ChangeBarAsync(own => own.SetBarRows(rows), ct);
+
+    /// <summary>The reports the person starred for the Reports front page, in the order starred.</summary>
+    public async Task<IReadOnlyList<string>> StarredReportsAsync(CancellationToken ct = default) =>
+        (await store.GetViewPreferenceAsync(user.Actor, ct))?.Starred ?? [];
+
+    /// <summary>Stars a report for the person's Reports front page, or takes the star off.</summary>
+    public Task StarReportAsync(string key, bool starred, CancellationToken ct = default) =>
+        ChangeBarAsync(own => own.Star(key, starred), ct);
 
     /// <summary>Puts the person's top bar back to the edition's usual one.</summary>
     public Task ResetBarAsync(CancellationToken ct = default) => ChangeBarAsync(own => own.ResetBar(), ct);

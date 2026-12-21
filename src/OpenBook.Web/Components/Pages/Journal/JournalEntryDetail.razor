@@ -158,8 +158,8 @@
     }
     else if (_entry.Status == JournalEntryStatus.Posted && _entry.Kind == JournalEntryKind.Standard)
     {
-        <div class="card" style="margin-top: 1.5rem">
-            <h2>Void this entry</h2>
+        <details class="card record-fold void-fold" style="margin-top: 1.5rem" id="void">
+            <summary><h2>Void this entry</h2></summary>
             <p class="muted">Voiding posts a reversing entry on the same date, so both stay in the books and the effect cancels out.@(_autoReversal is { } mirror ? $" Its automatic reversal, entry #{mirror.Number}, is voided with it." : "")</p>
             <EditForm Model="VoidInput" FormName="void" OnValidSubmit="VoidAsync" method="post"><FormAccess>
                 <DataAnnotationsValidator />
@@ -172,7 +172,7 @@
                 <button type="submit" class="danger">Void entry</button>
             </FormAccess>
             </EditForm>
-        </div>
+        </details>
 
         @if (_importStanding > 1)
         {

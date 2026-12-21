@@ -8,6 +8,8 @@
 <div class="wide">
     <div class="toolbar">
         <h1>Banking</h1>
+        @* First-look review (2026-12-21): adding an account no longer means a trip to the chart of accounts. *@
+        <ActionLink Class="button secondary" Href="/accounts/new?type=Bank">@L["Add a bank or card account"]</ActionLink>
         @if (_accounts.Count > 0)
         {
             <ActionLink Class="button secondary" Href="/banking/write-checks">@L["Write Checks"]</ActionLink>
@@ -24,7 +26,7 @@
     <div class="hub-actions">
         <div class="hub-group"><span class="hub-label">Tools</span>
             <ActionLink Class="button secondary" Href="/banking/checks">Print checks</ActionLink>
-            <ActionLink Class="button secondary" Href="/banking/positive-pay">Positive pay</ActionLink>
+            <ActionLink Class="button secondary" Href="/banking/positive-pay">@L["Positive pay (check list for your bank)"]</ActionLink>
             <ActionLink Class="button secondary" Href="/banking/petty-cash">Petty cash</ActionLink>
             <ActionLink Class="button secondary" Href="/banking/recurring">Recurring expenses</ActionLink>
             <PostForm Action="/banking/paid-personally" class="inline inline-form">
@@ -39,8 +41,8 @@
     {
         <div class="card">
             <p>
-                No bank or credit card accounts yet. <ActionLink Href="/accounts/new">Add an account</ActionLink> with type
-                <strong>Bank</strong> or <strong>Credit card</strong>, and it will appear here.
+                No bank or credit card accounts yet. <ActionLink Href="/accounts/new?type=Bank">Add a bank or card account</ActionLink>
+                (pick <strong>Credit card</strong> as the type for a card), and it will appear here.
             </p>
         </div>
     }

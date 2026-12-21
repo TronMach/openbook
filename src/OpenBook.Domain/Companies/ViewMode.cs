@@ -87,6 +87,34 @@ public sealed class ViewPreference
 
     public void ShowShortcutsCard(bool show) => HideShortcutsCard = !show;
 
+    /// <summary>The most reports a person can star.</summary>
+    public const int MaxStarred = 20;
+
+    /// <summary>
+    /// The reports they starred for the Reports front page (first-look review, 2026-12-21): report keys, comma-separated,
+    /// in the order starred. Null when none.
+    /// </summary>
+    public string? StarredReports { get; private set; }
+
+    /// <summary>The starred report keys, in the order starred.</summary>
+    public IReadOnlyList<string> Starred => (StarredReports ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>Stars a report (at the end) or takes its star off. A key is lower-case letters, digits and dashes.</summary>
+    public void Star(string key, bool starred)
+    {
+        if (string.IsNullOrEmpty(key) || key.Length > 60 || !key.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-'))
+            throw new DomainException("reports.star_invalid", "That isn't a report.");
+        var keys = Starred.Where(k => k != key).ToList();
+        if (starred)
+        {
+            if (keys.Count >= MaxStarred)
+                throw new DomainException("reports.star_limit", $"Up to {MaxStarred} reports can be starred. Take a star off one first.");
+            keys.Add(key);
+        }
+
+        StarredReports = keys.Count == 0 ? null : string.Join(',', keys);
+    }
+
     /// <summary>How many rows of links their top bar may take (<see cref="TopBar.MinRows"/> to <see cref="TopBar.MaxRows"/>).</summary>
     public void SetBarRows(int rows) =>
         BarRows = rows is >= TopBar.MinRows and <= TopBar.MaxRows
