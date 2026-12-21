@@ -12693,6 +12693,32 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .WithMany()
                         .HasForeignKey("WorkerId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.OwnsMany("OpenBook.Domain.Payroll.EmployeeRateChange", "RateChanges", b1 =>
+                        {
+                            b1.Property<Guid>("EmployeeId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<DateOnly>("EffectiveFrom")
+                                .HasColumnType("date");
+
+                            b1.Property<long>("NewRate")
+                                .HasColumnType("bigint")
+                                .HasColumnName("NewRateTenThousandths");
+
+                            b1.Property<long>("PreviousRate")
+                                .HasColumnType("bigint")
+                                .HasColumnName("PreviousRateTenThousandths");
+
+                            b1.HasKey("EmployeeId", "EffectiveFrom");
+
+                            b1.ToTable("EmployeeRateChanges", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("EmployeeId");
+                        });
+
+                    b.Navigation("RateChanges");
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Payroll.EmployeeBankAccount", b =>

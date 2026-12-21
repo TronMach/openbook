@@ -1813,6 +1813,16 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(e => e.StateW4Status).HasConversion<string>().HasMaxLength(30);
             b.Property(e => e.StateW4ExtraPerPeriod).HasColumnName("StateW4ExtraPerPeriodMinor").HasConversion(MinorUnits);
             b.Ignore(e => e.StateIncome);
+            // Changes of pay with the rate each replaced (rates in ten-thousandths, as the employee's).
+            b.OwnsMany(e => e.RateChanges, r =>
+            {
+                r.ToTable("EmployeeRateChanges");
+                r.WithOwner().HasForeignKey("EmployeeId");
+                r.HasKey("EmployeeId", nameof(OpenBook.Domain.Payroll.EmployeeRateChange.EffectiveFrom));
+                r.Property(x => x.PreviousRate).HasColumnName("PreviousRateTenThousandths").HasConversion(TenThousandths);
+                r.Property(x => x.NewRate).HasColumnName("NewRateTenThousandths").HasConversion(TenThousandths);
+            });
+            b.Navigation(e => e.RateChanges).UsePropertyAccessMode(PropertyAccessMode.Field);
             b.HasOne<OpenBook.Domain.Segments.Segment>().WithMany().HasForeignKey(e => e.ClassId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<OpenBook.Domain.Projects.Worker>().WithMany().HasForeignKey(e => e.WorkerId).OnDelete(DeleteBehavior.Restrict);
         });

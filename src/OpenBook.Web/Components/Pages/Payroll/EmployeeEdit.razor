@@ -287,6 +287,46 @@
             <div class="actions"><button type="submit">@L["Save"]</button></div>
         </PostForm>
 
+        @if (_employee is not null)
+        {
+            <section class="card" id="rate-changes" aria-labelledby="rate-changes-title">
+                <h2 id="rate-changes-title">@L["Changes of pay"]</h2>
+                @if (_employee.RateChanges.Count == 0)
+                {
+                    <p>@L["No changes of pay yet. A raise from a date keeps the old rate for paychecks before it; changing the rate above corrects it for every paycheck from now on."]</p>
+                }
+                else
+                {
+                    <table class="data">
+                        <thead><tr><th>@L["From"]</th><th class="num">@L["Old rate"]</th><th class="num">@L["New rate"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in _employee.RateChanges)
+                            {
+                                <tr><td>@c.EffectiveFrom.ToString("d")</td><td class="num">@c.PreviousRate.ToString("N2")</td><td class="num">@c.NewRate.ToString("N2")</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                    <PostForm Action="@($"/payroll/employees/{_employee.Id}/rate/undo")">
+                        <AntiforgeryToken />
+                        <button type="submit" class="secondary">@L["Take back the latest change"]</button>
+                    </PostForm>
+                }
+                <PostForm Action="@($"/payroll/employees/{_employee.Id}/rate")" class="row">
+                    <AntiforgeryToken />
+                    <div class="field">
+                        <label for="rate-from">@L["New rate starts on"]</label>
+                        <input id="rate-from" name="from" type="date" required />
+                        <span class="hint">@L["Paychecks for periods ending on or after this day use the new rate."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="rate-new">@(_employee.PayType == PayType.Hourly ? L["New hourly rate"] : L["New yearly salary"])</label>
+                        <input id="rate-new" name="rate" inputmode="decimal" required />
+                    </div>
+                    <div class="actions"><button type="submit">@L["Change the pay"]</button></div>
+                </PostForm>
+            </section>
+        }
+
         @if (_employee is not null && PayrollStates.IsCalculated(_employee.WorkState))
         {
             <section class="card" id="new-hire" aria-labelledby="new-hire-title">

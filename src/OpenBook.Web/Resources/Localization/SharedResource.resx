@@ -1583,6 +1583,9 @@
   <data name="Change the load" xml:space="preserve">
     <value>Change the load</value>
   </data>
+  <data name="Change the pay" xml:space="preserve">
+    <value>Change the pay</value>
+  </data>
   <data name="Change the prices and save it again: within the limit it needs no approval, past it it's asked again." xml:space="preserve">
     <value>Change the prices and save it again: within the limit it needs no approval, past it it's asked again.</value>
   </data>
@@ -1624,6 +1627,9 @@
   </data>
   <data name="Changes apply to settlements posted from now on; posted ones keep their entries." xml:space="preserve">
     <value>Changes apply to settlements posted from now on; posted ones keep their entries.</value>
+  </data>
+  <data name="Changes of pay" xml:space="preserve">
+    <value>Changes of pay</value>
   </data>
   <data name="Changing this leaves the runs you've made alone; the next run makes up the difference on every document." xml:space="preserve">
     <value>Changing this leaves the runs you've made alone; the next run makes up the difference on every document.</value>
@@ -4763,6 +4769,9 @@
   <data name="New hires to report to the state" xml:space="preserve">
     <value>New hires to report to the state</value>
   </data>
+  <data name="New hourly rate" xml:space="preserve">
+    <value>New hourly rate</value>
+  </data>
   <data name="New invoice" xml:space="preserve">
     <value>New invoice</value>
   </data>
@@ -4793,6 +4802,12 @@
   <data name="New price level" xml:space="preserve">
     <value>New price level</value>
   </data>
+  <data name="New rate" xml:space="preserve">
+    <value>New rate</value>
+  </data>
+  <data name="New rate starts on" xml:space="preserve">
+    <value>New rate starts on</value>
+  </data>
   <data name="New rates for the new year" xml:space="preserve">
     <value>New rates for the new year</value>
   </data>
@@ -4822,6 +4837,9 @@
   </data>
   <data name="New vendor return" xml:space="preserve">
     <value>New vendor return</value>
+  </data>
+  <data name="New yearly salary" xml:space="preserve">
+    <value>New yearly salary</value>
   </data>
   <data name="New: {0}, {1}." xml:space="preserve">
     <value>New: {0}, {1}.</value>
@@ -4885,6 +4903,9 @@
   </data>
   <data name="No bank account has its ACH details yet (the bank's routing number, your company ID and the origin it gave you)." xml:space="preserve">
     <value>No bank account has its ACH details yet (the bank's routing number, your company ID and the origin it gave you).</value>
+  </data>
+  <data name="No changes of pay yet. A raise from a date keeps the old rate for paychecks before it; changing the rate above corrects it for every paycheck from now on." xml:space="preserve">
+    <value>No changes of pay yet. A raise from a date keeps the old rate for paychecks before it; changing the rate above corrects it for every paycheck from now on.</value>
   </data>
   <data name="No charges yet." xml:space="preserve">
     <value>No charges yet.</value>
@@ -5413,6 +5434,9 @@
   </data>
   <data name="Old" xml:space="preserve">
     <value>Old</value>
+  </data>
+  <data name="Old rate" xml:space="preserve">
+    <value>Old rate</value>
   </data>
   <data name="Older" xml:space="preserve">
     <value>Older</value>
@@ -6121,6 +6145,9 @@
   </data>
   <data name="Paychecks dated in a year without federal tables can't be calculated: update OpenBook, or type the amounts. When Georgia's tables for a new year aren't in this version yet, the last year's are used with a warning on each paycheck." xml:space="preserve">
     <value>Paychecks dated in a year without federal tables can't be calculated: update OpenBook, or type the amounts. When Georgia's tables for a new year aren't in this version yet, the last year's are used with a warning on each paycheck.</value>
+  </data>
+  <data name="Paychecks for periods ending on or after this day use the new rate." xml:space="preserve">
+    <value>Paychecks for periods ending on or after this day use the new rate.</value>
   </data>
   <data name="Payday" xml:space="preserve">
     <value>Payday</value>
@@ -8164,6 +8191,9 @@
   </data>
   <data name="Tailscale's Users page" xml:space="preserve">
     <value>Tailscale's Users page</value>
+  </data>
+  <data name="Take back the latest change" xml:space="preserve">
+    <value>Take back the latest change</value>
   </data>
   <data name="Take off" xml:space="preserve">
     <value>Take off</value>

@@ -41,6 +41,10 @@ To turn it off again, use **Payroll → Payroll settings → Turn off payroll**.
 - **WA Cares exemption approved** (Washington only): tick it when the employee gives you the Employment Security Department's letter approving their WA Cares exemption, and keep the letter. No WA Cares premium is withheld from them.
 - **Exempt from overtime**: most salaried managers and professionals are. Anyone who isn't gets half again their regular rate for hours over 40 in a workweek. For salaried staff who aren't exempt, OpenBook takes the salary to pay for 40 hours a week.
 
+### Changes of pay
+
+For a raise, use **Changes of pay** on the employee's page: type the **New rate starts on** day and the new rate, then **Change the pay**. Paychecks for pay periods ending on or after that day use the new rate; earlier periods keep the old one, even when you make their paychecks later. A change that starts inside a pay period isn't split: the paycheck uses the new rate for the whole period and says so, so type the amounts if part of it should be at the old rate. **Take back the latest change** removes the most recent one. Changing **Rate** in the form above corrects the rate itself, for every paycheck from now on. Switching between hourly and salary clears the changes of pay.
+
 ### Form W-4
 
 Type the employee's federal Form W-4 as they filled it in:
