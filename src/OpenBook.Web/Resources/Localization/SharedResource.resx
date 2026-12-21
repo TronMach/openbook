@@ -6197,6 +6197,12 @@
   <data name="Payroll overview" xml:space="preserve">
     <value>Payroll overview</value>
   </data>
+  <data name="Payroll register" xml:space="preserve">
+    <value>Payroll register</value>
+  </data>
+  <data name="Payroll reports" xml:space="preserve">
+    <value>Payroll reports</value>
+  </data>
   <data name="Payroll returns to file" xml:space="preserve">
     <value>Payroll returns to file</value>
   </data>
@@ -7045,6 +7051,9 @@
   </data>
   <data name="Replenish it from the bank, back up to the float." xml:space="preserve">
     <value>Replenish it from the bank, back up to the float.</value>
+  </data>
+  <data name="Report" xml:space="preserve">
+    <value>Report</value>
   </data>
   <data name="Report {0} to {1}'s new hire registry by {2}" xml:space="preserve">
     <value>Report {0} to {1}'s new hire registry by {2}</value>
@@ -8122,6 +8131,12 @@
   </data>
   <data name="Suggested from your legal name; check it against the IRS's letter." xml:space="preserve">
     <value>Suggested from your legal name; check it against the IRS's letter.</value>
+  </data>
+  <data name="Summary by employee" xml:space="preserve">
+    <value>Summary by employee</value>
+  </data>
+  <data name="Summary by item" xml:space="preserve">
+    <value>Summary by item</value>
   </data>
   <data name="Support file" xml:space="preserve">
     <value>Support file</value>
@@ -9889,6 +9904,9 @@
   </data>
   <data name="What's in stock for it now (the rest stays on the order as a backorder)" xml:space="preserve">
     <value>What's in stock for it now (the rest stays on the order as a backorder)</value>
+  </data>
+  <data name="What's owed to each agency and when is on Pay liabilities; each quarter's and year's returns are on their own pages." xml:space="preserve">
+    <value>What's owed to each agency and when is on Pay liabilities; each quarter's and year's returns are on their own pages.</value>
   </data>
   <data name="What's owed when starting fresh, from a CSV." xml:space="preserve">
     <value>What's owed when starting fresh, from a CSV.</value>
