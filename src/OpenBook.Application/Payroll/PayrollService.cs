@@ -244,6 +244,30 @@ public sealed class PayrollService(
         return employee;
     }
 
+    /// <summary>Changes an employee's pay rate from a date (a raise), keeping the old rate for paychecks before it.</summary>
+    public async Task<Employee> ChangeRateAsync(Guid id, DateOnly from, decimal rate, CancellationToken ct = default)
+    {
+        await EnsureOnAsync(ct);
+        var employee = await store.GetEmployeeAsync(id, ct) ?? throw new EntityNotFoundException(EmployeeEntity, id);
+        var before = Snapshot(employee);
+        employee.ChangeRate(from, rate);
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, EmployeeEntity, employee.Id, before, Snapshot(employee)));
+        await store.SaveChangesAsync(ct);
+        return employee;
+    }
+
+    /// <summary>Takes back the employee's latest change of pay.</summary>
+    public async Task<Employee> UndoRateChangeAsync(Guid id, CancellationToken ct = default)
+    {
+        await EnsureOnAsync(ct);
+        var employee = await store.GetEmployeeAsync(id, ct) ?? throw new EntityNotFoundException(EmployeeEntity, id);
+        var before = Snapshot(employee);
+        employee.UndoLastRateChange();
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, EmployeeEntity, employee.Id, before, Snapshot(employee)));
+        await store.SaveChangesAsync(ct);
+        return employee;
+    }
+
     /// <summary>The full number, for an accountant who needs it for a form; null when none is on file or it can't be read here.</summary>
     public string? RevealSsn(Employee employee)
     {
@@ -543,7 +567,10 @@ public sealed class PayrollService(
         var qualifiedOvertime = 0m;
         if (overtimeHours > 0m && employee.OvertimeExempt)
             throw new DomainException("paycheck.overtime_exempt", $"{employee.Name} is exempt from overtime, so this paycheck can't have overtime hours.");
-        var rate = employee.HourlyRate;
+        // The rate on the period's last day (a change of pay that starts inside the period isn't split).
+        var rate = employee.HourlyRateOn(draft.PeriodEnd);
+        if (employee.RateChangeInside(draft.PeriodStart, draft.PeriodEnd) is { } change)
+            warnings.Add($"{employee.Name}'s pay changed on {change.EffectiveFrom:d}, inside this pay period: the new rate is used for all of it. If part of the period is at the old rate, type the amounts.");
         if (employee.PayType == PayType.Hourly)
         {
             if (regularHours > 0m)
@@ -551,7 +578,7 @@ public sealed class PayrollService(
         }
         else
         {
-            var salary = draft.SalaryAmount is { } typed ? Money2(typed, "Salary") : employee.SalaryPerPeriod;
+            var salary = draft.SalaryAmount is { } typed ? Money2(typed, "Salary") : employee.SalaryPerPeriodOn(draft.PeriodEnd);
             if (salary > 0m)
                 lines.Add((PayLineKind.Salary, salary, regularHours > 0m ? regularHours : null, null));
         }
@@ -899,6 +926,7 @@ public sealed class PayrollService(
         e.CaresExempt,
         PayType = e.PayType.ToString(),
         e.Rate,
+        RateChanges = e.RateChanges.Count == 0 ? null : e.RateChanges.Select(c => $"{c.EffectiveFrom:yyyy-MM-dd}: {c.PreviousRate:0.####} to {c.NewRate:0.####}").ToList(),
         Frequency = e.Frequency.ToString(),
         e.OvertimeExempt,
         e.WorkerId,

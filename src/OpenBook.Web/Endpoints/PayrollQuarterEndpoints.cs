@@ -188,6 +188,36 @@ public static class PayrollQuarterEndpoints
             }
         }).RequireAuthorization();
 
+        // A change of pay from a date (fields: from, rate), and taking back the latest one.
+        app.MapPost("/payroll/employees/{id:guid}/rate", async (Guid id, IFormCollection form, PayrollService payroll, CancellationToken ct) =>
+        {
+            try
+            {
+                var from = Date(form["from"]) ?? throw new DomainException("employee.rate_date", "Enter the day the new rate starts.");
+                var rate = FormNumbers.Number(form["rate"]) ?? throw new DomainException("employee.rate", "Enter the new rate.");
+                await payroll.ChangeRateAsync(id, from, rate, ct);
+                return Results.Redirect($"/payroll/employees/{id}?saved=1#rate-changes");
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/payroll/employees/{id}", ex.Message, "#rate-changes");
+            }
+        }).RequireAuthorization();
+
+        app.MapPost("/payroll/employees/{id:guid}/rate/undo", async (Guid id, IFormCollection form, PayrollService payroll, CancellationToken ct) =>
+        {
+            _ = form; // a form post, so the antiforgery token is checked
+            try
+            {
+                await payroll.UndoRateChangeAsync(id, ct);
+                return Results.Redirect($"/payroll/employees/{id}?saved=1#rate-changes");
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/payroll/employees/{id}", ex.Message, "#rate-changes");
+            }
+        }).RequireAuthorization();
+
         return app;
     }
 
