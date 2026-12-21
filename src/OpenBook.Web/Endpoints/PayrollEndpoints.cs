@@ -306,7 +306,7 @@ public static class PayrollEndpoints
     internal static readonly PayLineKind[] TypedKinds =
     [
         PayLineKind.FederalIncomeTax, PayLineKind.SocialSecurity, PayLineKind.Medicare, PayLineKind.AdditionalMedicare, PayLineKind.GeorgiaIncomeTax,
-        PayLineKind.EmployerSocialSecurity, PayLineKind.EmployerMedicare, PayLineKind.Futa, PayLineKind.GeorgiaSuta, PayLineKind.GeorgiaSutaAssessment,
+        PayLineKind.StateIncomeTax, PayLineKind.EmployerSocialSecurity, PayLineKind.EmployerMedicare, PayLineKind.Futa, PayLineKind.GeorgiaSuta, PayLineKind.GeorgiaSutaAssessment,
     ];
 
     private static PaycheckDraft Draft(IFormCollection form, Guid employeeId)

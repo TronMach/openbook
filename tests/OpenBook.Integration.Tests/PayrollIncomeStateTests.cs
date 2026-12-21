@@ -162,6 +162,15 @@ public sealed class PayrollIncomeStateTests : IAsyncLifetime
         var audit = await _db.InDb(db => db.AuditRecords.AsNoTracking().Where(a => a.EntityId == kim.Id && a.Action == AuditAction.Updated).ToListAsync());
         Assert.Contains(audit, a => a.After!.Contains("HeadOfHousehold 1", StringComparison.Ordinal));
 
+        // Typed over: allowed for North Carolina, refused where no state payable could take it.
+        var typed = await Payroll(s => s.CreateDraftAsync(new PaycheckDraft(kim.Id, D(3, 7), D(3, 13), D(3, 13), 40m,
+            Typed: new Dictionary<PayLineKind, decimal> { [PayLineKind.StateIncomeTax] = 30m })));
+        Assert.Equal((30m, true), (typed.Amount(PayLineKind.StateIncomeTax), typed.Lines.Single(l => l.Kind == PayLineKind.StateIncomeTax).Overridden));
+        var gus = await Payroll(s => s.CreateEmployeeAsync(new EmployeeDetails("Gus", "Hill", "2 Oak St\nMacon, GA 31201", new DateOnly(2025, 6, 2), null,
+            PayType.Hourly, 20m, PayFrequency.Weekly, DefaultHours: 40m), "123-45-6789", SingleW4, null));
+        Assert.Equal("paycheck.state_tax", (await Assert.ThrowsAsync<DomainException>(() => Payroll(s => s.CreateDraftAsync(new PaycheckDraft(gus.Id, D(3, 7), D(3, 13),
+            D(3, 13), 40m, Typed: new Dictionary<PayLineKind, decimal> { [PayLineKind.StateIncomeTax] = 30m }))))).Code);
+
         await Assert.ThrowsAsync<DomainException>(() => Payroll(s => s.SetStateAsync("NC", 1m, 2026, null, null, false, (StatePayer.Monthly, "123"))));
         var setup = await Payroll(s => s.SetStateAsync("NC", null, null, null, null, false, (StatePayer.Quarterly, null)));
         Assert.Equal(StatePayer.Quarterly, setup.WithholdingPayer);
