@@ -1910,6 +1910,11 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(s => s.W2ContactPhone).HasMaxLength(15);
             b.Property(s => s.W2ContactEmail).HasMaxLength(40);
             b.Property(s => s.BsoUserId).HasMaxLength(8);
+            b.Property(s => s.EfileNameControl).HasMaxLength(4);
+            b.Property(s => s.EfileSoftwareId).HasMaxLength(8);
+            b.Property(s => s.EfileSignerName).HasMaxLength(35);
+            b.Property(s => s.EfileSignerTitle).HasMaxLength(35);
+            b.Property(s => s.EfileSignerPhone).HasMaxLength(10);
             b.Property(s => s.KindOfEmployer).HasConversion(v => v.ToString(), v => string.IsNullOrEmpty(v) ? 'N' : v[0]).HasMaxLength(1);
             b.Ignore(s => s.HasAccounts);
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.WagesAccountId).OnDelete(DeleteBehavior.Restrict);

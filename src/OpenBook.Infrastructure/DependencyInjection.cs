@@ -94,6 +94,8 @@ public static class DependencyInjection
         services.AddScoped<OpenBook.Application.Settlements.IOwnerStore, EfOwnerStore>();
         services.AddScoped<OpenBook.Application.Payroll.IPayrollStore, EfPayrollStore>();
         services.AddSingleton<OpenBook.Application.Payroll.IPayrollFormFiller, OpenBook.Infrastructure.Forms.PayrollFormFiller>();
+        // The IRS's 94x schemas (L10 P8): the host registers its own folder first; otherwise irs-schemas in the working folder.
+        services.TryAddSingleton<OpenBook.Application.Payroll.IIrsSchemas>(new OpenBook.Infrastructure.Forms.IrsSchemaFolder("irs-schemas"));
         services.AddScoped<OpenBook.Application.Settlements.ITruckReceiptStore, EfTruckReceiptStore>();
         services.AddScoped<OpenBook.Application.Accounts.IPartnerStore, EfPartnerStore>();
         services.AddScoped<OpenBook.Application.Channels.IChannelOrderStore, EfChannelOrderStore>();

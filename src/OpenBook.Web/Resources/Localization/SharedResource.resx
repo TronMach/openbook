@@ -941,6 +941,9 @@
   <data name="Apply credit" xml:space="preserve">
     <value>Apply credit</value>
   </data>
+  <data name="Apply to the next return" xml:space="preserve">
+    <value>Apply to the next return</value>
+  </data>
   <data name="Appointment" xml:space="preserve">
     <value>Appointment</value>
   </data>
@@ -1730,6 +1733,12 @@
   <data name="Check {0} on the page" xml:space="preserve">
     <value>Check {0} on the page</value>
   </data>
+  <data name="Checked against the IRS schema {0}: it matches." xml:space="preserve">
+    <value>Checked against the IRS schema {0}: it matches.</value>
+  </data>
+  <data name="Checked against the IRS schema {0}: {1} problems." xml:space="preserve">
+    <value>Checked against the IRS schema {0}: {1} problems.</value>
+  </data>
   <data name="Checked against the statement by {0} on {1}." xml:space="preserve">
     <value>Checked against the statement by {0} on {1}.</value>
   </data>
@@ -2288,6 +2297,9 @@
   <data name="Days to get paid" xml:space="preserve">
     <value>Days to get paid</value>
   </data>
+  <data name="Daytime phone" xml:space="preserve">
+    <value>Daytime phone</value>
+  </data>
   <data name="Decides which day it is here: new documents' dates, what's overdue and when the scheduled jobs run." xml:space="preserve">
     <value>Decides which day it is here: new documents' dates, what's overdue and when the scheduled jobs run.</value>
   </data>
@@ -2489,6 +2501,9 @@
   <data name="Download support file" xml:space="preserve">
     <value>Download support file</value>
   </data>
+  <data name="Download the e-file data (XML)" xml:space="preserve">
+    <value>Download the e-file data (XML)</value>
+  </data>
   <data name="Draft" xml:space="preserve">
     <value>Draft</value>
   </data>
@@ -2575,6 +2590,9 @@
   </data>
   <data name="Each download is in the audit log, since the file holds the employees' account numbers. Delete it from your computer once it's uploaded." xml:space="preserve">
     <value>Each download is in the audit log, since the file holds the employees' account numbers. Delete it from your computer once it's uploaded.</value>
+  </data>
+  <data name="Each download is noted in the audit log." xml:space="preserve">
+    <value>Each download is noted in the audit log.</value>
   </data>
   <data name="Each employee's stub shows this paycheck and the year to date. Email sends each employee with an email address their own stub, attached; nothing goes until you press it." xml:space="preserve">
     <value>Each employee's stub shows this paycheck and the year to date. Email sends each employee with an email address their own stub, attached; nothing goes until you press it.</value>
@@ -3236,6 +3254,9 @@
   <data name="For something you keep in stock, use Items: it asks about stock and costs." xml:space="preserve">
     <value>For something you keep in stock, use Items: it asks about stock and costs.</value>
   </data>
+  <data name="For the 941 and 940 as IRS e-file data. The name control is on the IRS's letter giving your EIN (CP 575). The software ID comes from the IRS each tax year to a registered e-file software developer; leave it blank until there is one. The signer signs Form 8453-EMP, which goes with the return." xml:space="preserve">
+    <value>For the 941 and 940 as IRS e-file data. The name control is on the IRS's letter giving your EIN (CP 575). The software ID comes from the IRS each tax year to a registered e-file software developer; leave it blank until there is one. The signer signs Form 8453-EMP, which goes with the return.</value>
+  </data>
   <data name="For the W-2: qualified overtime (box 12 TT) {0}, tips reported (box 12 TP) {1}, Social Security tips (box 7) {2}." xml:space="preserve">
     <value>For the W-2: qualified overtime (box 12 TT) {0}, tips reported (box 12 TP) {1}, Social Security tips (box 7) {2}.</value>
   </data>
@@ -3280,6 +3301,9 @@
   </data>
   <data name="Form 941 (PDF)" xml:space="preserve">
     <value>Form 941 (PDF)</value>
+  </data>
+  <data name="Form {0} as IRS e-file data" xml:space="preserve">
+    <value>Form {0} as IRS e-file data</value>
   </data>
   <data name="Forwarded client addresses" xml:space="preserve">
     <value>Forwarded client addresses</value>
@@ -3916,6 +3940,12 @@
   </data>
   <data name="Invoices, estimates, credit memos and sales receipts can go to customers as a text with a link to view them (and, for invoices, to pay online). OpenBook sends them through your company's own Twilio account: its details go here." xml:space="preserve">
     <value>Invoices, estimates, credit memos and sales receipts can go to customers as a text with a link to view them (and, for invoices, to pay online). OpenBook sends them through your company's own Twilio account: its details go here.</value>
+  </data>
+  <data name="IRS e-file" xml:space="preserve">
+    <value>IRS e-file</value>
+  </data>
+  <data name="IRS software ID" xml:space="preserve">
+    <value>IRS software ID</value>
   </data>
   <data name="IRS tipped occupation codes" xml:space="preserve">
     <value>IRS tipped occupation codes</value>
@@ -4607,6 +4637,9 @@
   <data name="Name" xml:space="preserve">
     <value>Name</value>
   </data>
+  <data name="Name control" xml:space="preserve">
+    <value>Name control</value>
+  </data>
   <data name="Name for {0}" xml:space="preserve">
     <value>Name for {0}</value>
   </data>
@@ -5113,6 +5146,9 @@
   </data>
   <data name="Not billable" xml:space="preserve">
     <value>Not billable</value>
+  </data>
+  <data name="Not checked against the IRS schema: the IRS gives its 94x schemas only to registered e-file software developers. With the package, unzip it into this folder and this page checks the file against it:" xml:space="preserve">
+    <value>Not checked against the IRS schema: the IRS gives its 94x schemas only to registered e-file software developers. With the package, unzip it into this folder and this page checks the file against it:</value>
   </data>
   <data name="Not chosen" xml:space="preserve">
     <value>Not chosen</value>
@@ -5737,6 +5773,9 @@
   </data>
   <data name="Overdue invoices" xml:space="preserve">
     <value>Overdue invoices</value>
+  </data>
+  <data name="Overpayment of {0} (line 15)" xml:space="preserve">
+    <value>Overpayment of {0} (line 15)</value>
   </data>
   <data name="Overpayment: on the form, choose to apply it to the next return or have it refunded" xml:space="preserve">
     <value>Overpayment: on the form, choose to apply it to the next return or have it refunded</value>
@@ -7478,6 +7517,9 @@
   <data name="Send a prenote first: a zero-dollar test entry, and pay by check until {0} banking days after it" xml:space="preserve">
     <value>Send a prenote first: a zero-dollar test entry, and pay by check until {0} banking days after it</value>
   </data>
+  <data name="Send a refund" xml:space="preserve">
+    <value>Send a refund</value>
+  </data>
   <data name="Send a test" xml:space="preserve">
     <value>Send a test</value>
   </data>
@@ -8006,6 +8048,9 @@
   <data name="Suggested" xml:space="preserve">
     <value>Suggested</value>
   </data>
+  <data name="Suggested from your legal name; check it against the IRS's letter." xml:space="preserve">
+    <value>Suggested from your legal name; check it against the IRS's letter.</value>
+  </data>
   <data name="Support file" xml:space="preserve">
     <value>Support file</value>
   </data>
@@ -8435,6 +8480,9 @@
   <data name="The HTTPS certificate at {0} wasn't accepted ({1}). Customers' browsers would warn them too." xml:space="preserve">
     <value>The HTTPS certificate at {0} wasn't accepted ({1}). Customers' browsers would warn them too.</value>
   </data>
+  <data name="The IRS takes e-filed returns only through software it has approved, sent by an authorized transmitter. OpenBook makes the return's data in the IRS's e-file format so it can be checked; it doesn't send it. File the PDF form until then." xml:space="preserve">
+    <value>The IRS takes e-filed returns only through software it has approved, sent by an authorized transmitter. OpenBook makes the return's data in the IRS's e-file format so it can be checked; it doesn't send it. File the PDF form until then.</value>
+  </data>
   <data name="The IRS's own fillable form, filled in. Check it, answer Parts 3 and 4, sign it and file it (by mail, or through a filing service). OpenBook doesn't file it." xml:space="preserve">
     <value>The IRS's own fillable form, filled in. Check it, answer Parts 3 and 4, sign it and file it (by mail, or through a filing service). OpenBook doesn't file it.</value>
   </data>
@@ -8738,6 +8786,9 @@
   <data name="then" xml:space="preserve">
     <value>then</value>
   </data>
+  <data name="There are no paychecks to report." xml:space="preserve">
+    <value>There are no paychecks to report.</value>
+  </data>
   <data name="There {0} h {1} min" xml:space="preserve">
     <value>There {0} h {1} min</value>
   </data>
@@ -9010,6 +9061,9 @@
   </data>
   <data name="Tips the employee kept and reported to you: taxed, but not paid again." xml:space="preserve">
     <value>Tips the employee kept and reported to you: taxed, but not paid again.</value>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>Title</value>
   </data>
   <data name="To" xml:space="preserve">
     <value>To</value>
@@ -9856,6 +9910,9 @@
   </data>
   <data name="Who owes you (A/R aging)" xml:space="preserve">
     <value>Who owes you (A/R aging)</value>
+  </data>
+  <data name="Who signs" xml:space="preserve">
+    <value>Who signs</value>
   </data>
   <data name="Who you are and how your books are kept." xml:space="preserve">
     <value>Who you are and how your books are kept.</value>
