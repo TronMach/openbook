@@ -12,30 +12,30 @@ The view only changes what's on screen. Roles and permission sets decide what ea
 
 ## The menu bar
 
-Under the top bar is a row of menus. Select one to open it, select it again (or press Esc, or click elsewhere) to close it. While one is open, pointing at another opens that one.
+Under the top bar is a row of menus, the same areas in the same order as the full view, so switching views never moves anything. Select one to open it, select it again (or press Esc, or click elsewhere) to close it. While one is open, pointing at another opens that one. On a phone the row scrolls sideways.
 
 | Menu | What's in it |
 | --- | --- |
-| **Company** | Company information (Settings → Company details), All settings, Chart of Accounts, Make Journal Entries, Back Up Company, Users |
-| **Customers** | Customer Center, Create Estimates, Create Invoices, Enter Sales Receipts, Receive Payments, Create Credit Memos, All Sales |
-| **Vendors** | Vendor Center, Create Purchase Orders, Enter Bills, Pay Bills, Enter Vendor Credits, All Purchases |
-| **Inventory** | Item Center, New Item, Price Levels, Receive Inventory, Adjust Quantity on Hand, Build Assemblies, Stock on Hand |
-| **Banking** | Write Checks, Make Deposits, Transfer Funds, Record Mileage, Registers and Reconciling, Print Checks |
-| **Reports** | Dashboard, Profit & Loss, Balance Sheet, Who Owes You, What You Owe, Sales by Customer, Sales by Item, Stock Status, All Reports |
+| **Home** | The home page (below) |
+| **Sales** | Customers (the Customer Center), New invoice, Receive a payment, New sales receipt, New estimate, New credit memo, Sales overview; Products and services too when you don't keep stock |
+| **Purchases** | Vendors (the Vendor Center), Enter a bill, Pay your bills, Write a check or expense, New vendor credit, Purchases overview; Purchase orders and receiving when you keep stock |
+| **Inventory** | Only when you keep stock: Products and services (the Item Center), New product or service, Stock levels, Adjust quantities, Build an assembly, Pricing |
+| **Banking** | Accounts and registers, Write a check or expense, Make a deposit, Transfer money, Print your checks, Add a bank or card account |
+| **Payroll** | Run payroll, Employees, Paychecks, Payroll overview; while payroll is off, **Set up payroll** |
+| **Projects** | Enter time, Record mileage, Expense claims, Projects |
+| **Reports** | Every report, Figures at a glance, Profit and loss, Balance sheet, Who owes you (A/R aging), What you owe (A/P aging), Sales by customer, Sales by product or service, and Inventory stock status when you keep stock |
+| **Accounting** | Your chart of accounts, New journal entry, Journal, Fixed assets, Loans, Close the books |
+| **Settings** | All settings, Company details, Users and invitations, Back up and restore |
 
-Your edition adds its own: **Enter Time** (every edition with Projects in its full menu: the general and professional services editions) and **Record a Gift** (nonprofit) in the Customers menu, **Create Sales Orders** (wholesale) in the Customers menu, **Sales Channels and Payouts** (e-commerce), and **Carrier Settlements** and **Dispatch** in the Customers menu for trucking companies that use them. In the professional services and nonprofit editions the Customers menu is called **Clients** or **Donors**.
+Your edition changes the order and adds its own areas: **Clients** or **Donors** in the professional services and nonprofit editions, **Nonprofit** (gifts, pledges, thanking donors), **New sales order** (wholesale), **Sales channels** (e-commerce), and **Settlements** and **Dispatch** for trucking companies that use them.
 
-**Write Checks** goes straight to the spend form when you have one bank account. With several, it asks which one the check is from.
+**Write a check or expense** goes straight to the spend form when you have one bank account. With several, it asks which one the check is from.
 
-Links you aren't allowed to use are left out of the menus. A menu with nothing you can use isn't shown at all.
-
-## The shortcut column
-
-The column down the left side holds the places you'll go every day: **Home**, **Customers**, **Vendors**, **Items** (the three centers, below), **Banking** and **Reports**, plus **Time**, **Gifts**, **Sales orders** or **Sales channels** in those editions. Each has a picture above its name, the same one the full view's menu uses for that area; your username, then **Hide the menu pictures**, leaves only the names. On a phone it becomes a row you can scroll sideways, above the page.
+Links you aren't allowed to use are left out of the menus. A menu with nothing you can use isn't shown at all. **Switch to full view** is at the right end of the row.
 
 ## Customer, Vendor and Item Centers
 
-Each center puts a whole list and one record on the same page: the list down the left, the record you chose on the right. **Customers → Customer Center**, **Vendors → Vendor Center** and **Inventory → Item Center** open them, as do the shortcut column and the **Customer Center** / **Vendor Center** / **Item Center** buttons on the full view's lists. Both views can use them.
+Each center puts a whole list and one record on the same page: the list down the left, the record you chose on the right. **Sales → Customers**, **Purchases → Vendors** and **Inventory → Products and services** (under **Sales** when you don't keep stock) open them, in both views. Each center's **More** menu has the plain list as a table, with totals, and **Import from a spreadsheet**.
 
 - **The list** shows each customer's or vendor's open balance (in red when part of it is overdue), and each item's quantity on hand (in red at or below its reorder point) or, for items not kept in stock, its price. Type in **Find by name** and press Enter to narrow it; items can also be found by description or barcode. **Show inactive** adds the ones no longer in use. Sub-customers are indented under their parent.
 - **The record** shows its details and totals: open balance, overdue and open invoices for a customer; what you owe, overdue and unpaid bills for a vendor; on hand, value and reorder point for a stock item. **Edit details** opens the full record page, where everything else about it is (custom fields, attachments, pricing, sub-customers and so on). **New transaction** starts an invoice, payment, estimate, sales receipt, credit memo, sales order or statement for that customer, or a bill, bill payment, purchase order or vendor credit for that vendor, with the name already filled in; for an item, an invoice, sales receipt, estimate or purchase order starts with a line for it. Notes are at the bottom.
@@ -49,46 +49,45 @@ In the simple view, choices most people never need to change are folded under **
 
 | Form | Under More options |
 | --- | --- |
-| **Receive Payments** | **Deposit to** (Undeposited Funds, so you can deposit several payments together with **Make Deposits**) |
-| **Enter Sales Receipts** | **Deposit to**, and location and warehouse when you use them |
-| **Create Invoices**, **Create Estimates**, **Create Credit Memos**, **Enter Bills** | Location and warehouse, when you use them |
+| **Enter Sales Receipts**, **New invoice**, **New estimate**, **New credit memo**, **Enter a bill** | Location and warehouse, when you use them |
 | **New Item** | Income account, stock accounts, lot or serial numbers, costing, building automatically |
 | **New customer** | Price level, sub-customer, collections; sales tax (open when you have tax codes) |
 | **New vendor** | 1099 reporting |
+
+**Where does the money go?** is always in the open on **Receive a payment** and **New sales receipt**: **Hold it to deposit with other payments** (Undeposited Funds, deposited later with **Make a deposit**), **Straight into** one of your bank accounts, or another account. After a payment is saved, its page says how much is waiting to be deposited, with a **Deposit now** link.
 
 The item form also asks in plain words: **What is it?** (a service, or an inventory product you keep in stock), **What do you sell it for?**, and for stock **What does it cost you?** and **Reorder when you're down to**. The accounts are filled in for you: your first income account, and Inventory Asset and Cost of Goods Sold for stock.
 
 ## The home page
 
-The home page draws your work as steps, in the order they usually happen:
+The home page is the same in both views. Under your company's name and two totals (with **See more figures** for the dashboard), it draws your work as steps in two columns:
 
-- **Vendors**: Purchase Orders → Receive Inventory → Enter Bills → Pay Bills.
-- **Customers**: Estimates → Create Invoices → Receive Payments → Make Deposits. **Sales Receipts** (paid on the spot, no invoice) also lead to Make Deposits.
-- **Company**: Items, Chart of Accounts, Back Up Company.
-- **Banking**: Write Checks, Registers, Reconcile.
+- **Money in: Customers**: Estimates → Create Invoices → Receive Payments → Make Deposits. **Sales Receipts** (paid on the spot, no invoice) also lead to Make Deposits.
+- **Money out: Vendors**: Enter Bills → Pay Bills, and Write Checks for things you pay on the spot. When you keep stock, Purchase Orders → Receive Inventory come first.
+- **Banking**, **Payroll** (Run payroll and Employees, or **Set up payroll** while it's off) and **Company** (Products and services, Back Up).
 
 Select a step to start it: **Create Invoices** opens a new invoice, **Pay Bills** opens the list of bills to pay, and so on. Under each step's name is what's waiting there, for example "2 overdue · 1,250.00 on open invoices" or "3 to deposit · 480.00". Where there's a list to look at, **See them** opens it. Overdue invoices are shown in red.
 
-A step you haven't used yet stays on the page and says what it's for (Purchase Orders says "Order stock from vendors"), so you can find it when you need it. Bills waiting for approval don't count as bills to pay. **Pay Bills** counts bills due within a week, including overdue ones.
+A step you haven't used yet stays on the page and says what it's for, so you can find it when you need it. Bills waiting for approval don't count as bills to pay. **Pay Bills** counts bills due within a week, including overdue ones.
 
-Under the steps, **To do** lists anything else that's waiting: bank lines to review, accounts to reconcile, receipts to record, and figures in the books that don't agree. It's only there when there's something on it. **Getting started** follows until each of its steps is done.
+Beside the steps, **To do** lists anything else that's waiting: bank lines to review, accounts to reconcile, receipts to record, and figures in the books that don't agree. It's only there when there's something on it. **Getting started** follows until each of its steps is done: setting your sales tax rate (when you charge it), your bank and card accounts (Checking, Savings and a credit card are made for you: rename them or add your own), your employees (when you pay employees), and so on. The company, help and switch-company cards come after.
 
 ## Setting up in the simple view
 
-Company setup asks three more questions: **What do you sell?** (services and products, services, or products), **I keep products in stock and want them counted**, and **I charge sales tax**. When the company starts in the simple view, and you're not starting from an export, OpenBook sets up the starter chart of accounts for your business type, fitted to the answers:
+Company setup starts with **1. Your business**: its name, **What do you sell?** (services and products, services, or products), **I keep products in stock and want them counted**, **I charge sales tax** and **I pay employees**. Your answers decide what the menus show: without stock there's no Inventory menu, and Payroll's menu offers to set it up. You can change them later under **Settings → Company details → What your business uses**. When the company starts in the simple view, and you're not starting from an export, OpenBook sets up the starter chart of accounts for your business type, fitted to the answers:
 
 - Services only: no Product Sales or Cost of Goods Sold accounts.
 - Products only: no Service Revenue account.
 - Keeping stock: an Inventory Asset account for what your stock cost.
 
-A company that sells services also starts with a **Services** item, so a first invoice has something to put on a line; rename it, or add your own from the invoice. Anything left out is created the first time it's needed. If you charge sales tax, you go to **Sales tax** next to add the agency you pay it to and its rate; otherwise to the home page. In the full view you choose a starter chart yourself, as before.
+A company that sells services also starts with a **Services** item, so a first invoice has something to put on a line; rename it, or add your own from the invoice. Anything left out is created the first time it's needed. Setup then goes to the home page. If you charge sales tax, **Set your sales tax rate** is the first step under Getting started: it opens **Sales tax**, where **Add your tax agency** takes the agency and its rate on one short form. In the full view you choose a starter chart yourself, as before.
 
 ## Reports and the dashboard
 
-**Reports** in the simple view starts with the reports a one-person business uses: Profit and loss, Balance sheet, A/R aging, A/P aging, Sales by customer, Sales by product or service, Expenses by vendor, Inventory stock status, Sales tax liability and Tax summary, then your saved reports. **All reports** shows the whole list, the same as the full view.
+**Reports** in the simple view starts with the reports a one-person business uses: Profit and loss, Balance sheet, Who owes you (A/R aging), What you owe (A/P aging), Sales by customer, Sales by product or service, Expenses by vendor, Inventory stock status, Sales tax liability and Tax summary, then your saved reports. **All reports** shows the whole list, the same as the full view.
 
-The **Dashboard** (in the Reports menu) shows **Where you stand** (money in the bank, what's owed to you and what you owe, each with what's overdue), **Sales and profit** (this month, and this year against the same point last year), income and expenses by month, and your biggest expenses. The ratios and the month-end cash chart are left for the full view; choosing what the dashboard shows there keeps working as before.
+The **Dashboard** (**Reports → Figures at a glance**) shows **Where you stand** (money in the bank, what's owed to you and what you owe, each with what's overdue), **Sales and profit** (this month, and this year against the same point last year), income and expenses by month, and your biggest expenses. The ratios and the month-end cash chart are left for the full view; choosing what the dashboard shows there keeps working as before.
 
 ## Where the rest is
 
-Everything else (the journal, closing the books, budgets, classes and locations, fixed assets, approvals, permission sets, add-ins and so on) is in the full view. Every page also still opens from a link or its address, in either view.
+Everything else (budgets, classes and locations, approvals, permission sets, add-ins and so on) is in the full view, along with the longer menus. Every page also still opens from a link or its address, in either view.

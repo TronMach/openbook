@@ -75,8 +75,8 @@
 
     @if (_build.Status == DocumentStatus.Posted)
     {
-        <div class="card">
-            <h2>Void this build</h2>
+        <details class="card record-fold void-fold" id="void">
+            <summary><h2>Void this build</h2></summary>
             <p class="muted">Voiding puts the components back and takes the assemblies out. It's refused once any of these assemblies has been sold or adjusted.</p>
             @if (_error is not null)
             {
@@ -93,7 +93,7 @@
                 <button type="submit" class="danger">Void build</button>
             </FormAccess>
             </EditForm>
-        </div>
+        </details>
     }
 </div>
 

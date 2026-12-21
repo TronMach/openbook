@@ -1,72 +1,26 @@
 @using System.Security.Claims
 @using OpenBook.Domain.Companies
 
-@* The simple view's menu bar: drop-down menus by task, named the way people who used desktop accounting software
-   expect. Every label is written out so the string catalog finds it; links people can't reach are left out. *@
+@* The simple view's menu bar (first-look review, 2026-12-21): the same areas, names and order as the full view's bar
+   (Editions.Menu), each a short drop-down of its everyday pages (PageCatalog.SimpleGroup), then Settings where the full
+   view has its Settings link. Switching views only adds or removes pages; it never renames or moves an area. Links
+   people can't reach are left out, and a menu with nothing reachable isn't shown. *@
 <nav class="menubar" aria-label="@L["Menu"]">
-    @Menu(L["Company"],
-        ("/settings/company", L["Company information"]),
-        ("/settings", L["All settings"]),
-        ("/accounts", L["Chart of Accounts"]),
-        ("/journal/new", L["Make Journal Entries"]),
-        ("/backup", L["Back Up Company"]),
-        ("/settings/users", L["Users"]))
-    @Menu(Edition switch
+    @foreach (var href in Editions.Menu(Edition, Settlements, Dispatch, Payroll, Stock))
+    {
+        if (href == "/")
         {
-            Edition.Nonprofit => L["Donors"],
-            Edition.ProfessionalServices => L["Clients"],
-            _ => L["Customers"],
-        },
-        (Edition switch
+            @if (User.CanReach("/"))
+            {
+                <NavLink href="/" class="menubar-home" Match="NavLinkMatch.All">@if (Icons) { @AreaIcons.Svg(AreaIcons.Home) }<span>@L["Home"]</span></NavLink>
+            }
+        }
+        else if (Catalog.SimpleGroup(href, Edition, Payroll, Stock) is { } group)
         {
-            Edition.Nonprofit => ("/customers/center", L["Donor Center"]),
-            Edition.ProfessionalServices => ("/customers/center", L["Client Center"]),
-            _ => ("/customers/center", L["Customer Center"]),
-        }),
-        Edition == Edition.Nonprofit ? ("/nonprofit/gifts/new", L["Record a Gift"]) : default,
-        TracksTime ? ("/time", L["Enter Time"]) : default,
-        ("/sales/estimates/new", L["Create Estimates"]),
-        Edition == Edition.Wholesale ? ("/sales/orders/new", L["Create Sales Orders"]) : default,
-        ("/sales/invoices/new", L["Create Invoices"]),
-        ("/sales/receipts/new", L["Enter Sales Receipts"]),
-        ("/sales/payments/new", L["Receive Payments"]),
-        ("/sales/credit-memos/new", L["Create Credit Memos"]),
-        Edition == Edition.ECommerce ? ("/sales/channels", L["Sales Channels and Payouts"]) : default,
-        Settlements ? ("/settlements", L["Carrier Settlements"]) : default,
-        Dispatch ? ("/dispatch", L["Dispatch"]) : default,
-        ("/sales", L["All Sales"]))
-    @Menu(L["Vendors"],
-        ("/vendors/center", L["Vendor Center"]),
-        ("/purchases/orders/new", L["Create Purchase Orders"]),
-        ("/purchases/bills/new", L["Enter Bills"]),
-        ("/purchases/pay-bills", L["Pay Bills"]),
-        ("/purchases/vendor-credits/new", L["Enter Vendor Credits"]),
-        ("/purchases", L["All Purchases"]))
-    @Menu(L["Inventory"],
-        ("/items/center", L["Item Center"]),
-        ("/items/new", L["New Item"]),
-        ("/pricing", L["Price Levels"]),
-        ("/purchases/orders", L["Receive Inventory"]),
-        ("/inventory/adjustments/new", L["Adjust Quantity on Hand"]),
-        ("/inventory/builds/new", L["Build Assemblies"]),
-        ("/inventory", L["Stock on Hand"]))
-    @Menu(L["Banking"],
-        ("/banking/write-checks", L["Write Checks"]),
-        ("/banking/deposits/new", L["Make Deposits"]),
-        ("/banking/transfer", L["Transfer Funds"]),
-        ("/mileage", L["Record Mileage"]),
-        ("/banking", L["Registers and Reconciling"]),
-        ("/banking/checks", L["Print Checks"]))
-    @Menu(L["Reports"],
-        ("/dashboard", L["Dashboard"]),
-        ("/reports/profit-and-loss", L["Profit & Loss"]),
-        ("/reports/balance-sheet", L["Balance Sheet"]),
-        ("/reports/ar-aging", L["Who Owes You"]),
-        ("/reports/ap-aging", L["What You Owe"]),
-        ("/reports/sales-by-customer", L["Sales by Customer"]),
-        ("/reports/sales-by-item", L["Sales by Item"]),
-        ("/reports/inventory-stock", L["Stock Status"]),
-        ("/reports", L["All Reports"]))
+            @Menu(group)
+        }
+    }
+    @Menu(Catalog.SettingsGroup())
     <form method="post" action="/account/view" class="view-switch">
         <AntiforgeryToken />
         <input type="hidden" name="view" value="Full" />
@@ -89,25 +43,37 @@
     [Parameter]
     public bool Dispatch { get; set; }
 
-    // Editions whose full menu has Projects or Time: their people enter hours, so the simple view offers it too.
-    private bool TracksTime => Editions.Menu(Edition).Any(href => href is "/projects" or "/time");
+    /// <summary>Whether payroll is turned on: while it's off, the Payroll menu offers to set it up.</summary>
+    [Parameter]
+    public bool Payroll { get; set; }
+
+    /// <summary>Whether the company keeps stock: without it there's no Inventory menu.</summary>
+    [Parameter]
+    public bool Stock { get; set; } = true;
+
+    /// <summary>Whether each menu's picture is drawn beside its name (the person's choice).</summary>
+    [Parameter]
+    public bool Icons { get; set; } = true;
 
     [Parameter, EditorRequired]
     public string ReturnUrl { get; set; } = "/";
 
-    // A menu of links (a default tuple is a link this edition doesn't have); left out when the person can reach none.
-    private RenderFragment Menu(string title, params (string? Href, string? Label)[] links)
+    private PageCatalog Catalog => _catalog ??= new PageCatalog(L);
+    private PageCatalog? _catalog;
+
+    // A drop-down of the group's reachable links; left out when the person can reach none.
+    private RenderFragment Menu(PageGroup group)
     {
-        var shown = links.Where(l => l.Href is not null && User.CanReach(l.Href)).ToList();
+        var shown = group.Links.OfType<PageLink>().Where(l => User.CanReach(l.Href)).ToList();
         return @<text>
             @if (shown.Count > 0)
             {
                 <details class="menu">
-                    <summary>@title</summary>
+                    <summary>@if (Icons) { @AreaIcons.Svg(group.Icon) }<span>@group.Title</span></summary>
                     <div class="menu-list">
-                        @foreach (var (href, label) in shown)
+                        @foreach (var link in shown)
                         {
-                            <a href="@href">@label</a>
+                            <a href="@link.Href">@link.Label</a>
                         }
                     </div>
                 </details>

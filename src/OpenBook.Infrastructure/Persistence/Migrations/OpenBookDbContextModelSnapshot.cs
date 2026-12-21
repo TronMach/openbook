@@ -1568,6 +1568,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("ChargesSalesTax")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateOnly?>("ClosingDate")
                         .HasColumnType("TEXT");
 
@@ -1604,6 +1607,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(3)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("KeepsStock")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("LegalName")
                         .HasMaxLength(200)

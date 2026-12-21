@@ -64,6 +64,13 @@
             status.textContent = t.gotoNothing;
             return;
         }
+        if (found.nothingMatched) {
+            // Nothing matched: say so, then offer where to look next (the guide, settings, the AI guide).
+            const p = document.createElement('p');
+            p.className = 'goto-nothing';
+            p.textContent = t.gotoNothing;
+            body.append(p);
+        }
         if (found.places.length) body.append(group(t.gotoPlaces, found.places));
         if (found.records.length) body.append(group(t.gotoRecords, found.records));
         body.querySelector('.goto-results a')?.classList.add('goto-first');

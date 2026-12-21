@@ -19,7 +19,7 @@ Payroll keeps your employees in OpenBook and works out each paycheck: federal in
 
 ## Turning it on
 
-Payroll is off until you turn it on. Open **Payroll** (accountant or admin): the page says what payroll does and doesn't do, with **Turn on payroll**. **Payroll** then appears in the menu after **Banking**.
+Payroll is off until you turn it on. Open **Payroll** (accountant or admin): the page says in three short points what payroll works out, what you still do yourself and which states it calculates, with **Turn on payroll**. **Payroll** is in the menu even while it's off (its menu offers **Set up payroll**), and setup's **I pay employees** turns it on for you.
 
 Only accountants and admins see payroll, because it shows what each person is paid and their Social Security number. Standard and view-only users don't see it at all. In a permission set it's the **Payroll** area.
 
@@ -36,7 +36,7 @@ To turn it off again, use **Payroll → Payroll settings → Turn off payroll**.
 - **Usual hours a pay period** (hourly only) are filled in on each new paycheck, and on a pay run for someone not linked to Time.
 - **Hours from Time**: link the employee to their person in **Time**, and a pay run takes their hours from their approved time sheets (see **Pay runs**).
 - **Email**: where their pay stubs go when you email them.
-- **Works in (state)**: two letters. Georgia (GA), North Carolina (NC), South Carolina (SC), Alabama (AL) and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated.
+- **Works in (state)**: pick the state from the list. The states OpenBook calculates come first (Georgia, North Carolina, South Carolina, Alabama and the states with no income tax: Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming); for the others you type the state's amounts on each paycheck. Only the chosen state's form shows below it (Georgia's G-4, the NC-4, SC W-4 and A-4 boxes, or Washington's WA Cares box).
 - **Job title**: Washington's and Alaska's quarterly wage reports ask for it.
 - **WA Cares exemption approved** (Washington only): tick it when the employee gives you the Employment Security Department's letter approving their WA Cares exemption, and keep the letter. No WA Cares premium is withheld from them.
 - **Exempt from overtime**: most salaried managers and professionals are. Anyone who isn't gets half again their regular rate for hours over 40 in a workweek. For salaried staff who aren't exempt, OpenBook takes the salary to pay for 40 hours a week.
@@ -279,7 +279,7 @@ A pay run pays everyone on one pay schedule for one pay period at once. **Payrol
 3. Check the review screen: each employee's hours, gross pay, taxes and net pay, and the run's totals. **Change** opens a paycheck to change its hours or add a bonus or commission; it comes back to the run when you **Work it out again**. **Take off** removes someone from this run.
 4. **Approve all** with the bank account the pay comes out of. Every paycheck on the run gets its number and posts its entry, in one go.
 
-**Discard run** throws the run away with its draft paychecks.
+**Discard this pay run**, a link set apart below the run's buttons, throws the run away with its draft paychecks, after asking you to confirm.
 
 ### Overtime
 

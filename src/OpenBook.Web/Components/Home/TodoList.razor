@@ -207,10 +207,19 @@
 
         var sales = Get<ISalesStore>();
         var email = await Get<EmailService>().GetSettingsAsync();
-        _steps =
+        _steps = [];
+        // Sales tax first when they said they charge it (first-look review, 2026-12-21): until a rate exists, invoices
+        // charge none.
+        if (Company.ChargesSalesTax)
+            _steps.Add(new((await Get<OpenBook.Application.SalesTax.ISalesTaxStore>().ListRatesAsync(default)).Count > 0,
+                L["Set your sales tax rate"], "/sales-tax", L["who you pay it to and the rate: until then, invoices charge no tax"]));
+        _steps.AddRange(
         [
             new((await Get<AccountService>().ListAsync()).Count > 0, L["Set up your chart of accounts"], "/accounts", L["the accounts every amount is filed under"]),
-            new(banking.Count > 0, L["Add your bank and card accounts"], "/accounts/new", L["as accounts of type Bank or Credit card"]),
+            // Setup makes Checking, Savings and a credit card: say so, rather than tick a step they never did.
+            banking.Count > 0
+                ? new(true, L["Your bank and card accounts"], "/banking", L["Checking, Savings and a credit card were made for you: rename them or add your own"])
+                : new(false, L["Add your bank and card accounts"], "/accounts/new?type=Bank", L["as accounts of type Bank or Credit card"]),
             new((await sales.ListCustomersAsync(default)).Count > 0, L["Add a customer"], "/customers/new", L["or import a list"]),
             // The "Services" item setup makes has no price: the step is done once something has one.
             new((await sales.ListItemsAsync(default)).Any(i => i.Rate > 0m), L["Add the products and services you sell"], "/items/new", L["each with its price"]),
@@ -218,7 +227,10 @@
             // Saving to a folder is for trying things out: nothing reaches customers until a way to send is chosen.
             new(email.IsConfigured && email.Delivery != EmailDelivery.Folder, L["Set up email"], "/settings/email", L["so invoices and statements can be sent from OpenBook"]),
             new(banking.Any(a => a.LastReconciledDate is not null), L["Reconcile a bank account"], "/banking", L["check the books against a bank statement"]),
-        ];
+        ]);
+        if (Company.UsesPayroll && User.CanReach("/payroll/employees/new"))
+            _steps.Add(new((await Get<OpenBook.Application.Payroll.PayrollService>().ListEmployeesAsync()).Count > 0,
+                L["Add your employees"], "/payroll/employees/new", L["their pay and tax forms, so payroll can work out their paychecks"]));
         if (Storage.Provider != DatabaseProvider.Postgres)
         {
             var schedule = await Get<ScheduledBackupService>().GetAsync();

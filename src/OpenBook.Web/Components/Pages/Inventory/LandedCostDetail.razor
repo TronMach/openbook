@@ -69,8 +69,8 @@
 
     @if (_landed.Status == DocumentStatus.Posted)
     {
-        <div class="card">
-            <h2>Void this landed cost</h2>
+        <details class="card record-fold void-fold" id="void">
+            <summary><h2>Void this landed cost</h2></summary>
             <p class="muted">Voiding takes the cost back off the stock and puts it back where it came from. It's refused once stock it went on has been sold or adjusted since.</p>
             @if (_error is not null)
             {
@@ -87,7 +87,7 @@
                 <button type="submit" class="danger">Void landed cost</button>
             </FormAccess>
             </EditForm>
-        </div>
+        </details>
     }
 </div>
 

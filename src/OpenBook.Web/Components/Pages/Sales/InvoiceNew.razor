@@ -49,7 +49,7 @@
                 </div>
             </div>
 
-            <SalesTaxField Choices="_taxCodes" @bind-Value="_taxCodeId" CustomerCodeOff="@(TaxCustomer?.TaxCodeId is { } own && _taxCodes.All(c => c.Code.Id != own))" Exemption="@TaxExemption" Expired="TaxExemptionExpired" />
+            <SalesTaxField Choices="_taxCodes" NotSetUp="_chargesTax" @bind-Value="_taxCodeId" CustomerCodeOff="@(TaxCustomer?.TaxCodeId is { } own && _taxCodes.All(c => c.Code.Id != own))" Exemption="@TaxExemption" Expired="TaxExemptionExpired" />
 
             <SalesLinesEditor WarnStock="true" DropShip="true" Document="OpenBook.Domain.CustomFields.CustomFieldDocuments.Invoice" Classes="_segments.ClassColumn" Lines="_lines" Also="TickedLines" Items="_items" OnItemAdded="i => _items = [.. _items, i]" OnItemChanged="i => _items = SalesLineModel.WithChanged(_items, i)" OnChange="StateHasChanged" CustomerId="_customerId" Date="_date" Tax="SelectedTax" Exempt="@(TaxExemption is not null)" ExemptFrom="ExemptFrom" TypedTax="true" @bind-TaxAmount="_taxAmount" />
             <StockWarning Hold="_hold" Items="_items" Wanted="SalesLineModel.Stock(_lines, _items)" />
@@ -156,6 +156,9 @@
     private string? _closingPassword;
 
     private IReadOnlyList<TaxCodeChoice> _taxCodes = [];
+
+    // The company said it charges sales tax: with no codes yet, the form says no tax is charged.
+    private bool _chargesTax;
     private Guid? _taxCodeId;
 
     private TaxCodeChoice? SelectedTax => _taxCodes.FirstOrDefault(c => c.Code.Id == _taxCodeId);
@@ -271,6 +274,7 @@
         _warehouses = await Ops.RunAsync(sp => sp.GetRequiredService<OpenBook.Application.Inventory.WarehouseService>().ListAsync());
         _reps = await Ops.RunAsync<SalesReps, IReadOnlyList<Worker>>(s => s.ListAsync());
         _taxCodes = await LoadTaxCodesAsync();
+        _chargesTax = await Ops.RunAsync(async sp => (await sp.GetRequiredService<CompanySettingsService>().GetAsync()).ChargesSalesTax);
         (_customers, _items, _number) = await Ops.RunAsync(async sp => (
             (IReadOnlyList<Customer>)(await sp.GetRequiredService<CustomerService>().ListRecordsAsync()).Select(s => s.Customer).ToList(),
             await sp.GetRequiredService<ItemService>().ListAsync(),

@@ -20,7 +20,10 @@ public sealed record SetUpCompanyCommand(
     ViewMode DefaultViewMode = ViewMode.Full,
     string? Region = null,
     Domain.Ledger.ReportBasis DefaultReportBasis = Domain.Ledger.ReportBasis.Accrual,
-    string? TimeZoneId = null);
+    string? TimeZoneId = null,
+    bool KeepsStock = true,
+    bool UsesPayroll = false,
+    bool ChargesSalesTax = false);
 
 /// <summary>First-run wizard: creates the company and its owner in one save.</summary>
 public sealed class CompanySetupService(ICompanyStore store, Forms.IFormDesignStore designs, IPasswordHasher hasher, IClock clock)
@@ -48,6 +51,10 @@ public sealed class CompanySetupService(ICompanyStore store, Forms.IFormDesignSt
         company.SetUsesSettlements(command.Edition == Edition.Trucking);
         company.SetReservesStockForOrders(command.Edition == Edition.Wholesale);
         company.SetDefaultViewMode(command.DefaultViewMode);
+        company.SetKeepsStock(command.KeepsStock);
+        company.SetChargesSalesTax(command.ChargesSalesTax);
+        // "I pay employees" at setup turns payroll on, as the payroll page's own button does.
+        company.SetUsesPayroll(command.UsesPayroll);
         company.SetDefaultReportBasis(command.DefaultReportBasis);
         if (command.Region is { Length: > 0 } region)
             company.SetRegion(region);
@@ -76,6 +83,9 @@ public sealed class CompanySetupService(ICompanyStore store, Forms.IFormDesignSt
             DefaultViewMode = company.DefaultViewMode.ToString(),
             company.Region,
             company.TimeZoneId,
+            company.KeepsStock,
+            company.ChargesSalesTax,
+            company.UsesPayroll,
         })));
         store.Add(AuditRecord.Create(now, owner.Username, AuditAction.Created, "user", owner.Id, null,
             JsonSerializer.Serialize(new { owner.Username })));

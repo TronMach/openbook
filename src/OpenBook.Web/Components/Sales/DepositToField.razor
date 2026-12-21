@@ -1,0 +1,51 @@
+@using OpenBook.Domain.Accounts
+@* Where the money from a payment or sales receipt goes, said plainly and shown on the form (first-look review,
+   2026-12-21), not folded under More options: straight into a bank account, or held in Undeposited Funds to go to the
+   bank with others. Other current assets, which the books also accept, sit at the end under their own heading. *@
+<div class="field deposit-to">
+    <label for="deposit">@L["Where does the money go?"]</label>
+    <select id="deposit" value="@Value" @onchange="PickAsync">
+        @foreach (var a in Accounts.Where(IsHeld))
+        {
+            <option value="@a.Id">@L["Hold it to deposit later with other payments ({0})", Chart.FullName(a.Id)]</option>
+        }
+        @foreach (var a in Accounts.Where(a => a.Type == AccountType.Bank))
+        {
+            <option value="@a.Id">@L["Straight into {0}", Chart.FullName(a.Id)]</option>
+        }
+        @if (Accounts.Where(a => a.Type != AccountType.Bank && !IsHeld(a)).ToList() is { Count: > 0 } others)
+        {
+            <optgroup label="@L["Other accounts"]">
+                @foreach (var a in others)
+                {
+                    <option value="@a.Id">@Chart.FullName(a.Id)</option>
+                }
+            </optgroup>
+        }
+    </select>
+    @if (Accounts.FirstOrDefault(a => a.Id == Value) is { } chosen && IsHeld(chosen))
+    {
+        <span class="hint">@L["It waits under Make Deposits until you take it to the bank, so one deposit can match your bank statement."] <a href="/banking/deposits/new" target="_blank">@L["Make a deposit"]</a></span>
+    }
+</div>
+
+@code {
+    /// <summary>The accounts money can go into: bank accounts and other current assets.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Account> Accounts { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public ChartOfAccounts Chart { get; set; } = default!;
+
+    [Parameter]
+    public Guid Value { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> ValueChanged { get; set; }
+
+    private static bool IsHeld(Account a) =>
+        string.Equals(a.Name, OpenBook.Application.Sales.SalesAccounts.UndepositedFundsName, StringComparison.OrdinalIgnoreCase);
+
+    private Task PickAsync(ChangeEventArgs e) =>
+        Guid.TryParse(e.Value as string, out var id) ? ValueChanged.InvokeAsync(id) : Task.CompletedTask;
+}

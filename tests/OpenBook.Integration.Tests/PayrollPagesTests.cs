@@ -27,7 +27,8 @@ public sealed partial class PayrollPagesTests(EmptyCompanyApp app) : IClassFixtu
         var browser = app.Browser;
         var off = await browser.GetStringAsync("/payroll");
         Assert.Contains("Turn on payroll", off, StringComparison.Ordinal);
-        Assert.DoesNotContain("href=\"/payroll\" class=\"area-link", await browser.GetStringAsync("/"), StringComparison.Ordinal);
+        // Payroll is in the menu while it's off too, so it can be found (first-look review, 2026-12-21).
+        Assert.Contains("href=\"/payroll\" class=\"area-link", await browser.GetStringAsync("/"), StringComparison.Ordinal);
 
         var on = await Post(off, "/payroll/turn-on");
         Assert.Equal("/payroll?on=1", on.Headers.Location?.OriginalString);

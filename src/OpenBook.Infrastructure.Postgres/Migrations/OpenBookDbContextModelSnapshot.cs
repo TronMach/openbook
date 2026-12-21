@@ -1575,6 +1575,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<bool>("ChargesSalesTax")
+                        .HasColumnType("boolean");
+
                     b.Property<DateOnly?>("ClosingDate")
                         .HasColumnType("date");
 
@@ -1611,6 +1614,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .IsRequired()
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
+
+                    b.Property<bool>("KeepsStock")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("LegalName")
                         .HasMaxLength(200)

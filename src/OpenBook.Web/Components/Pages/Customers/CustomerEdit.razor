@@ -26,19 +26,32 @@
 <div class="wide">
     <div class="toolbar">
         <h1>@(_customer?.DisplayName ?? $"New {_terms.LowerCustomer}")</h1>
-        @if (_customer is not null)
-        {
-            <ActionLink Class="button secondary" Href="@($"/customers/{_customer.Id}/statement")">Statement</ActionLink>
-            <ActionLink Class="button secondary" Href="@($"/reports/price-list?customerId={_customer.Id}")">Price list</ActionLink>
-            <ActionLink Class="button secondary" Href="@($"/audit?entityId={_customer.Id}")">History</ActionLink>
-        }
+        @* Two main buttons and two menus (first-look review, 2026-12-21), instead of eight buttons in two rows. *@
         @if (_customer is { IsActive: true })
         {
-            <ActionLink Class="button secondary" Href="@($"/customers/new?parent={_customer.Id}")">New sub-customer</ActionLink>
-            <ActionLink Class="button secondary" Href="@($"/sales/estimates/new?customer={_customer.Id}")">New estimate</ActionLink>
-            <ActionLink Class="button secondary" Href="@($"/sales/credit-memos/new?customer={_customer.Id}")">Credit memo</ActionLink>
             <ActionLink Class="button secondary" Href="@($"/sales/payments/new?customer={_customer.Id}")">Receive payment</ActionLink>
             <ActionLink Class="button" Href="@($"/sales/invoices/new?customer={_customer.Id}")">New invoice</ActionLink>
+            <details class="menu page-menu">
+                <summary class="button secondary">New ▾</summary>
+                <div class="menu-list">
+                    <ActionLink Href="@($"/sales/estimates/new?customer={_customer.Id}")">Estimate</ActionLink>
+                    <ActionLink Href="@($"/sales/receipts/new?customer={_customer.Id}")">Sales receipt</ActionLink>
+                    <ActionLink Href="@($"/sales/credit-memos/new?customer={_customer.Id}")">Credit memo</ActionLink>
+                    <ActionLink Href="@($"/customers/new?parent={_customer.Id}")">Sub-customer</ActionLink>
+                </div>
+            </details>
+        }
+        @if (_customer is not null)
+        {
+            <details class="menu page-menu">
+                <summary class="button secondary">More ▾</summary>
+                <div class="menu-list">
+                    <ActionLink Href="@($"/customers/center?id={_customer.Id}")">Every transaction (Customer Center)</ActionLink>
+                    <ActionLink Href="@($"/customers/{_customer.Id}/statement")">Statement</ActionLink>
+                    <ActionLink Href="@($"/reports/price-list?customerId={_customer.Id}")">Price list</ActionLink>
+                    <ActionLink Href="@($"/audit?entityId={_customer.Id}")">History of changes</ActionLink>
+                </div>
+            </details>
         }
     </div>
 
@@ -59,6 +72,14 @@
         <div class="alert notice" role="status">This customer is inactive and can't be used on new sales.</div>
     }
 
+    @if (_customer is not null && _invoices.Count + _payments.Count == 0)
+    {
+        @* A customer opens on what they owe (first-look review): nothing yet, said plainly. *@
+        <div class="summary-bar">
+            <div><span class="label">Balance</span><span class="value">@Labels.Amount(0m)</span></div>
+            <div><span class="label">Invoices and payments</span><span class="value">None yet</span></div>
+        </div>
+    }
     @if (_customer is not null && _invoices.Count + _payments.Count > 0)
     {
         var today = CompanyTime.Today;
@@ -129,8 +150,9 @@
 
     @if (_customer?.ErasedAt is null)
     {
-    <div class="card" style="margin-top: 1.5rem">
-        <h2>Details</h2>
+    @* An existing customer's details fold under Edit details, so the page opens on their balance and documents. *@
+    <details class="card record-fold" style="margin-top: 1.5rem" open="@(_customer is null || _error is not null)">
+        <summary><h2>@(_customer is null ? "Details" : "Edit details")</h2></summary>
         <EditForm Model="Input" FormName="customer" OnValidSubmit="SaveAsync" method="post">
             <input type="hidden" name="Input.Version" value="@Input.Version" />
             <DataAnnotationsValidator />
@@ -320,7 +342,7 @@
             </div>
             </FormAccess>
         </EditForm>
-    </div>
+    </details>
     }
 
     @if (_customer is { ErasedAt: null })
@@ -332,6 +354,8 @@
             </FormAccess>
         </form>
 
+        <details class="more-options record-more" open="@(DesignError is not null || TerritoryError is not null || EmailError is not null || TextError is not null)">
+        <summary>Sending, the customer portal, files and who looks after @_customer.DisplayName</summary>
         <PortalLinks CustomerId="_customer.Id" CustomerName="@_customer.DisplayName" />
         <SavedCardPanel CustomerId="_customer.Id" CustomerName="@_customer.DisplayName" Email="@_customer.Email" />
 
@@ -363,6 +387,7 @@
         <TerritoryCard CustomerId="_customer.Id" Error="@TerritoryError" />
         <CustomerEmailCard Customer="_customer" Error="@EmailError" />
         <CustomerTextCard Customer="_customer" Error="@TextError" />
+        </details>
     }
 
     @if (_customer is not null)
@@ -450,10 +475,13 @@
         @if (_customer.ErasedAt is null)
         {
             <Notes EntityType="customer" EntityId="_customer.Id" />
-            <CustomerItemNumbers CustomerId="_customer.Id" Error="@ItemsError" Saved="ItemsSaved" />
-            <OpenBook.Web.Components.Documents.LearnedCodes PartyId="_customer.Id" Back="@($"/customers/{_customer.Id}")" />
-            <MergeCard Kind="customers" Id="_customer.Id" Name="@_customer.DisplayName" />
-            <EraseCard Kind="customers" Id="_customer.Id" />
+            <details class="more-options record-more" open="@(ItemsError is not null || ItemsSaved)">
+                <summary>Their item numbers, merging and erasing</summary>
+                <CustomerItemNumbers CustomerId="_customer.Id" Error="@ItemsError" Saved="ItemsSaved" />
+                <OpenBook.Web.Components.Documents.LearnedCodes PartyId="_customer.Id" Back="@($"/customers/{_customer.Id}")" />
+                <MergeCard Kind="customers" Id="_customer.Id" Name="@_customer.DisplayName" />
+                <EraseCard Kind="customers" Id="_customer.Id" />
+            </details>
         }
     }
 </div>

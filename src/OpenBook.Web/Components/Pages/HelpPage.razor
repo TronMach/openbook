@@ -58,6 +58,27 @@
         else
         {
             <h1>@(_chapter is null ? L["User guide"] : $"{_chapter.Number}. {_chapter.Title}")</h1>
+            @if (_chapter is null)
+            {
+                @* The guide opens on the everyday jobs, not on installing (first-look review, 2026-12-21). *@
+                <section class="help-jobs" aria-labelledby="help-jobs-title">
+                    <h2 id="help-jobs-title">@L["Common jobs"]</h2>
+                    <ul class="help-job-list">
+                        @foreach (var job in Jobs.Where(j => HttpContext.User.CanReach(j.Page)))
+                        {
+                            <li>
+                                <a href="@($"/help/{job.Chapter}{(job.Anchor is null ? "" : "#" + job.Anchor)}")"><strong>@L[job.Title]</strong></a>
+                                <ActionLink Class="button secondary" Href="@job.Page">@L["Open the page"]</ActionLink>
+                            </li>
+                        }
+                    </ul>
+                    <p class="muted">
+                        @L["Rather be talked through it?"] <a href="/help/ai-guide">@L["Use with an AI"]</a>:
+                        @L["a file that lets Claude, Gemini or ChatGPT guide you step by step."]
+                    </p>
+                </section>
+                <h2>@L["Every chapter"]</h2>
+            }
             <div class="help-text">@((MarkupString)_html)</div>
             @if (_chapter is not null)
             {
@@ -82,6 +103,22 @@
     private IReadOnlyList<HelpHit> _hits = [];
 
     [Parameter] public string? Chapter { get; set; }
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    private sealed record Job(string Title, string Chapter, string? Anchor, string Page);
+
+    // The jobs most people come for, each with its chapter and the page that does it.
+    private static readonly Job[] Jobs =
+    [
+        new("Send an invoice", "04-sales", null, "/sales/invoices/new"),
+        new("Record a payment from a customer", "04-sales", null, "/sales/payments/new"),
+        new("Enter and pay a bill", "05-purchases", null, "/purchases/bills/new"),
+        new("Run payroll", "37-payroll", null, "/payroll"),
+        new("Charge and pay sales tax", "12-sales-tax", null, "/sales-tax"),
+        new("Reconcile a bank account", "06-banking", null, "/banking"),
+        new("Back up your books", "08-users-and-backups", null, "/backup"),
+    ];
 
     private static string HitUrl(HelpHit hit) => "/help/" + hit.Chapter.Key + (hit.Anchor is null ? "" : "#" + hit.Anchor);
 

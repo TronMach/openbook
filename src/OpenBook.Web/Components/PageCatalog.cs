@@ -21,7 +21,7 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
     public string? AreaLabel(string href, Edition edition) => href switch
     {
         "/" => (string)L["Home"],
-        "/accounts" => L["Accounts"],
+        "/accounts" => L["Accounting"],
         "/banking" => L["Banking"],
         "/sales" => L["Sales"],
         "/purchases" => L["Purchases"],
@@ -58,13 +58,13 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
                 Edition.ProfessionalServices => L["Clients"],
                 _ => L["Sales"],
             },
-            ("/customers", edition switch
+            ("/customers/center", edition switch
             {
                 Edition.Nonprofit => L["Donors"],
                 Edition.ProfessionalServices => L["Clients"],
                 _ => L["Customers"],
             }),
-            ("/items", L["Products and services"]),
+            ("/items/center", L["Products and services"]),
             ("/sales", L["Sales overview"]),
             null,
             ("/sales/invoices/new", L["New invoice"]),
@@ -125,7 +125,7 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
             ("/payroll/paychecks", L["Paychecks"]),
             ("/payroll/settings", L["Payroll settings"])),
         "/purchases" => Group(AreaIcons.Store, L["Purchases"],
-            ("/vendors", L["Vendors"]),
+            ("/vendors/center", L["Vendors"]),
             ("/purchases", L["Purchases overview"]),
             null,
             ("/purchases/bills/new", L["Enter a bill"]),
@@ -142,6 +142,7 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
             ("/purchases/ach", L["ACH payments"])),
         "/banking" => Group(AreaIcons.Bank, L["Banking"],
             ("/banking", L["Accounts and registers"]),
+            ("/accounts/new?type=Bank", L["Add a bank or card account"]),
             null,
             ("/banking/write-checks", L["Write a check or expense"]),
             ("/banking/deposits/new", L["Make a deposit"]),
@@ -154,7 +155,7 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
             ("/banking/petty-cash", L["Petty cash"])),
         "/inventory" => Group(AreaIcons.Box, L["Inventory"],
             ("/inventory", L["Stock levels"]),
-            ("/items", L["Products and services"]),
+            ("/items/center", L["Products and services"]),
             null,
             ("/inventory/adjustments/new", L["Adjust quantities"]),
             ("/inventory/transfers/new", L["Transfer stock"]),
@@ -199,7 +200,7 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
         "/dashboard" when Editions.Menu(edition).Contains("/reports") => null,
         "/reports" or "/dashboard" => Group(AreaIcons.Chart, L["Reports"],
             ("/reports", L["Every report"]),
-            ("/dashboard", L["Dashboard"]),
+            ("/dashboard", L["Figures at a glance"]),
             null,
             ("/reports/profit-and-loss", L["Profit and loss report"]),
             ("/reports/balance-sheet", L["Balance sheet report"]),
@@ -212,6 +213,118 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
             ("/reports/cash-forecast", L["Cash forecast"])),
         _ => null,
     };
+
+    /// <summary>
+    /// The simple view's drop-down for an area of the edition's menu: the same area, title and order as the full view
+    /// (<see cref="MenuGroup"/>), with only the everyday pages (first-look review, 2026-12-21). Null for Home and for an
+    /// entry that belongs to another entry's drop-down.
+    /// </summary>
+    /// <param name="payroll">Whether payroll is on: while it's off, its drop-down offers to set it up.</param>
+    /// <param name="stock">Whether the company keeps stock: without it, products and services are under Sales.</param>
+    public PageGroup? SimpleGroup(string href, Edition edition, bool payroll, bool stock) => href switch
+    {
+        "/customers" when Editions.Menu(edition).Contains("/sales") => Group(AreaIcons.People, AreaLabel("/customers", edition)!,
+            ("/customers/center", edition switch
+            {
+                Edition.Nonprofit => L["Donor Center"],
+                Edition.ProfessionalServices => L["Client Center"],
+                _ => L["Customer Center"],
+            }),
+            ("/customers/new", edition switch
+            {
+                Edition.Nonprofit => L["New donor"],
+                Edition.ProfessionalServices => L["New client"],
+                _ => L["New customer"],
+            })),
+        "/customers" or "/sales" => Group(edition is Edition.Nonprofit or Edition.ProfessionalServices ? AreaIcons.People : AreaIcons.Invoice, edition switch
+            {
+                Edition.Nonprofit => L["Donors"],
+                Edition.ProfessionalServices => L["Clients"],
+                _ => L["Sales"],
+            },
+            Editions.Menu(edition).Contains("/customers") ? null : ("/customers/center", edition switch
+            {
+                Edition.Nonprofit => L["Donors"],
+                Edition.ProfessionalServices => L["Clients"],
+                _ => L["Customers"],
+            }),
+            stock ? null : ("/items/center", L["Products and services"]),
+            edition == Edition.Nonprofit ? ("/nonprofit/gifts/new", L["Record a new gift"]) : null,
+            ("/sales/invoices/new", L["New invoice"]),
+            ("/sales/payments/new", L["Receive a payment"]),
+            ("/sales/receipts/new", L["New sales receipt"]),
+            ("/sales/estimates/new", L["New estimate"]),
+            edition == Edition.Wholesale ? ("/sales/orders/new", L["New sales order"]) : null,
+            ("/sales/credit-memos/new", L["New credit memo"]),
+            edition == Edition.ECommerce ? ("/sales/channels", L["Sales channels"]) : null,
+            ("/sales", L["Sales overview"])),
+        "/purchases" => Group(AreaIcons.Store, L["Purchases"],
+            ("/vendors/center", L["Vendors"]),
+            ("/purchases/bills/new", L["Enter a bill"]),
+            ("/purchases/pay-bills", L["Pay your bills"]),
+            ("/banking/write-checks", L["Write a check or expense"]),
+            ("/purchases/vendor-credits/new", L["New vendor credit"]),
+            stock ? ("/purchases/orders", L["Purchase orders and receiving"]) : null,
+            ("/purchases", L["Purchases overview"])),
+        "/inventory" => Group(AreaIcons.Box, L["Inventory"],
+            ("/items/center", L["Products and services"]),
+            ("/items/new", L["New product or service"]),
+            ("/inventory", L["Stock levels"]),
+            ("/inventory/adjustments/new", L["Adjust quantities"]),
+            ("/inventory/builds/new", L["Build an assembly"]),
+            ("/pricing", L["Pricing"])),
+        "/banking" => Group(AreaIcons.Bank, L["Banking"],
+            ("/banking", L["Accounts and registers"]),
+            ("/banking/write-checks", L["Write a check or expense"]),
+            ("/banking/deposits/new", L["Make a deposit"]),
+            ("/banking/transfer", L["Transfer money"]),
+            ("/banking/checks", L["Print your checks"]),
+            ("/accounts/new?type=Bank", L["Add a bank or card account"])),
+        "/payroll" when !payroll => Group(AreaIcons.People, L["Payroll"],
+            ("/payroll", L["Set up payroll"])),
+        "/payroll" => Group(AreaIcons.People, L["Payroll"],
+            ("/payroll/runs/new", L["Run payroll"]),
+            ("/payroll/employees", L["Employees"]),
+            ("/payroll/paychecks", L["Paychecks"]),
+            ("/payroll", L["Payroll overview"])),
+        "/time" when Editions.Menu(edition).Contains("/projects") => null,
+        "/projects" or "/time" => Group(AreaIcons.Clipboard, L["Projects"],
+            ("/time", L["Enter time"]),
+            ("/mileage", L["Record mileage"]),
+            ("/time/claims", L["Expense claims"]),
+            ("/projects", L["Projects"])),
+        "/nonprofit" => Group(AreaIcons.Gift, L["Nonprofit"],
+            ("/nonprofit/gifts/new", L["Record a new gift"]),
+            ("/nonprofit/gifts", L["Gifts"]),
+            ("/nonprofit/pledges", L["Pledges"]),
+            ("/nonprofit/thanks", L["Thank donors"]),
+            ("/nonprofit", L["Donor restrictions"])),
+        "/accounts" => Group(AreaIcons.Ledger, L["Accounting"],
+            ("/accounts", L["Your chart of accounts"]),
+            ("/journal/new", L["New journal entry"]),
+            ("/journal", L["Journal"]),
+            ("/assets", L["Fixed assets"]),
+            ("/loans", L["Loans"]),
+            ("/settings/close-books", L["Close the books"])),
+        "/reports" => Group(AreaIcons.Chart, L["Reports"],
+            ("/reports", L["Every report"]),
+            ("/dashboard", L["Figures at a glance"]),
+            ("/reports/profit-and-loss", L["Profit and loss report"]),
+            ("/reports/balance-sheet", L["Balance sheet report"]),
+            ("/reports/ar-aging", L["Who owes you (A/R aging)"]),
+            ("/reports/ap-aging", L["What you owe (A/P aging)"]),
+            ("/reports/sales-by-customer", L["Sales by customer"]),
+            ("/reports/sales-by-item", L["Sales by product or service"]),
+            stock ? ("/reports/inventory-stock", L["Inventory stock status"]) : null),
+        _ => MenuGroup(href, edition),
+    };
+
+    /// <summary>The Settings drop-down at the end of the simple view's menu, where the full view has its Settings link.</summary>
+    public PageGroup SettingsGroup() => Group(AreaIcons.Gear, L["Settings"],
+        ("/settings", L["All settings"]),
+        ("/settings/company", L["Company details"]),
+        ("/settings/users", L["Users and invitations"]),
+        ("/backup", L["Back up and restore"]));
 
     /// <summary>The centers: one page per kind of name with its documents beside it.</summary>
     public PageGroup Centers(Edition edition) => Group(AreaIcons.People, L["Centers"],

@@ -6,7 +6,7 @@
    pages, so pages two clicks deep on the bar are one click here. Links the person can't reach are left out, like the
    bar; a menu with nothing reachable isn't shown. Every label is written out so the string catalog finds it. *@
 <nav class="full-menu" aria-label="@L["Menu"]">
-    @foreach (var href in Editions.Menu(Edition, Settlements, Dispatch, Payroll))
+    @foreach (var href in Editions.Menu(Edition, Settlements, Dispatch, Payroll, Stock))
     {
         @Group(href)
     }
@@ -30,6 +30,10 @@
     /// <summary>Whether payroll is turned on.</summary>
     [Parameter]
     public bool Payroll { get; set; }
+
+    /// <summary>Whether the company keeps stock: without it there's no Inventory menu.</summary>
+    [Parameter]
+    public bool Stock { get; set; } = true;
 
     /// <summary>Whether each area's picture is drawn beside its name (the person's choice).</summary>
     [Parameter]

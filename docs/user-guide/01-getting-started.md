@@ -72,32 +72,35 @@ Before you do, put two long random passwords in a file named `.env` beside `dock
 
 ## Set up your company
 
-The first time you open OpenBook it shows **Set up your company**. On OpenBook Server it first asks for the **Setup code**; OpenBook Desktop doesn't. With Docker it's in the server's log (see above). On Windows the installer opens the page with the code filled in; afterwards it's in `C:\ProgramData\OpenBook\setup-code.txt` on the server, which an administrator can open. Then fill in three parts:
+The first time you open OpenBook it shows **Set up your company**. On OpenBook Server it first asks for the **Setup code**; OpenBook Desktop doesn't. With Docker it's in the server's log (see above). On Windows the installer opens the page with the code filled in; afterwards it's in `C:\ProgramData\OpenBook\setup-code.txt` on the server, which an administrator can open. Then fill in three parts: what the business is and uses, your sign-in, and details you can usually leave as they are.
 
 **Moving from QuickBooks or another program?** Before filling anything in, open **Moving from QuickBooks or another program?** at the top of the page, choose your export under **Export from**, pick the file and select **Read the file**. OpenBook fills in the company details it finds (name, legal name, address, phone, email, fiscal year, currency, and the legal structure from QuickBooks Desktop's tax form) and says what the file holds. QuickBooks Desktop qbXML files with a company query, QuickBooks Online files with CompanyInfo and GnuCash books carry these details; IIF and CSV exports don't, so type them in. The button then reads **Create company and import**: the company is created and everything in the file is imported with it, or, if any row has a problem, nothing is created and the problems are listed. See [Moving in](24-moving-in.md#importing-the-history) for what to export.
 
-**1. Company**
+**1. Your business**
 
-- **Company name** is what appears on screens; **legal name** (optional) is for forms.
+- **Company name** is what appears on screens.
+- **What do you sell?** (services, products or both), **I keep products in stock and want them counted**, **I charge sales tax** and **I pay employees**: these decide what the menus and the home page show (no Inventory menu without stock; sales tax and adding employees as the first steps under **Getting started** when you said yes). In the simple view they also set up your chart of accounts for you (see below); in the full view you choose a starter chart on the next page instead. Change them later under **Settings → Company details → What your business uses**.
+
+**2. Your sign-in**
+
+Choose a username and a password of at least 12 characters that isn't one of the common ones (OpenBook refuses those, such as `password1234`; a few unrelated words make a good one). This first person is an administrator and can add everyone else later.
+
+**3. Details you can leave as they are**
+
+These start at sensible choices and are folded shut; open them to change any. If one of them needs fixing when you select **Create company**, the part opens by itself.
+
+- **Legal name** (optional) is for forms.
 - **Legal structure** (sole proprietor, partnership, corporation, nonprofit and so on) picks the starter chart of accounts and the tax form your accounts are mapped to.
 - **Which menu suits your work?** picks an *edition*: General, Professional services, E-commerce, Nonprofit, Trucking or Wholesale. It only changes the order of the menu and the home page shortcuts; every feature stays available. You can change it later in **Settings → Company details**.
 - **How should OpenBook look?** picks the view people start with: the *simple view* (a short menu bar by task and a home page that walks through each step, suggested when one person runs the business) or the *full view* (every area in the menu). Both work on the same books, and anyone can switch at any time. See [The simple view](28-simple-view.md).
 - **When do you count income and expenses?**: when you send the invoice or get the bill (accrual), or when the money comes in or goes out (cash). Reports start on this basis, and each can show the other; it can be changed under **Settings → Company details**. Many small businesses file on cash; ask your tax adviser if you aren't sure.
-- **What do you sell?** (services, products or both), **I keep products in stock and want them counted** and **I charge sales tax**: in the simple view these set up your chart of accounts for you (see below). In the full view you choose a starter chart on the next page instead.
 - **Region** sets how dates look on invoices, statements and emails. It starts at your browser's region.
 - **Time zone** is where the business is. It starts at your browser's time zone (a server, especially one in Docker, usually runs on UTC, which would make "today" turn over in the evening). It decides which day "today" is for new documents, what's overdue, when the scheduled jobs run, and the times shown on pages. You can change it later under **Settings → Company details**.
-- **Email, phone and address** are optional; the address is printed on invoices.
-
-**2. Books**
-
 - **Fiscal year starts in**: the first month of your financial year. Most small businesses use January.
 - **Home currency**: a three-letter code such as `USD`. **This can't be changed later.** OpenBook keeps books in one currency.
+- **Email, phone and address** are optional; the address is printed on invoices.
 
-**3. Your sign-in**
-
-Choose a username and a password of at least 12 characters that isn't one of the common ones (OpenBook refuses those, such as `password1234`; a few unrelated words make a good one). This first person is an administrator and can add everyone else later.
-
-Select **Create company**. You're signed in and taken to the **Chart of accounts** page, which offers starter charts, or, after an import, shows the accounts that came in. In the simple view (without an import) the starter chart for your legal structure is set up for you, trimmed to what you sell (no product sales or cost of goods sold for a services business, an Inventory Asset account when you keep stock), and you go to the home page, or to **Sales tax** to add your tax agency if you said you charge it. The home page has a **Getting started** list that ticks off each step as you do it. On OpenBook Desktop, backups are already on, to a folder beside your books; its last step, **Keep backups off this computer**, is ticked once they go to another drive or a cloud-synced folder. The usual order is:
+Select **Create company**. You're signed in and taken to the **Chart of accounts** page, which offers starter charts, or, after an import, shows the accounts that came in. In the simple view (without an import) the starter chart for your legal structure is set up for you, trimmed to what you sell (no product sales or cost of goods sold for a services business, an Inventory Asset account when you keep stock), and you go to the home page, where **Set your sales tax rate** is the first step if you said you charge it. The home page has a **Getting started** list that ticks off each step as you do it. On OpenBook Desktop, backups are already on, to a folder beside your books; its last step, **Keep backups off this computer**, is ticked once they go to another drive or a cloud-synced folder. The usual order is:
 
 1. Pick a chart of accounts ([chapter 3](03-chart-of-accounts.md)).
 2. Enter opening balances, if you're moving from other books.

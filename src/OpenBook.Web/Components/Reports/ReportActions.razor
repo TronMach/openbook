@@ -12,6 +12,8 @@
 }
 
 <div class="report-actions no-print">
+    @* Print sits with the exports (first-look review, 2026-12-21: on the filter form it wrapped onto a line of its own). *@
+    <button type="button" class="secondary" onclick="window.print()">Print</button>
     <span class="muted">Export</span>
     <a class="button secondary" href="@Export("csv")">CSV</a>
     <a class="button secondary" href="@Export("xlsx")">Excel</a>

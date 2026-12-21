@@ -11,6 +11,7 @@
 @inject ScheduledEmailService ScheduledEmails
 @inject RetainerService RetainerService
 @inject WorkerService WorkerService
+@inject ItemService ItemService
 
 <PageTitle>Invoice @(_invoice?.Number) · OpenBook</PageTitle>
 
@@ -28,30 +29,44 @@
     <div class="toolbar">
         <h1>Invoice @_invoice.Number</h1>
         <span class="badge @(status == "Overdue" ? "warn" : status == "Paid" ? "ok" : null)">@status</span>
-        <ActionLink Class="button secondary" Href="/sales">@L["Back to sales"]</ActionLink>
-        <a class="button secondary" href="/api/sales/invoices/@_invoice.Id/pdf" target="_blank">@L["PDF"]</a>
-        <PrintButtons Document="OpenBook.Domain.Companies.FormDocuments.Invoice" Id="_invoice.Id" PdfUrl="@($"/api/sales/invoices/{_invoice.Id}/pdf")" />
+        @* The few things done most (first-look review, 2026-12-21): receive a payment, email, print; the rest under More. *@
+        @if (_invoice.IsOpen)
+        {
+            <ActionLink Class="button" Href="@($"/sales/payments/new?customer={(_billTo ?? _customer.Id)}&invoice={_invoice.Id}")">@L["Receive payment"]</ActionLink>
+        }
         @if (_invoice.Status == DocumentStatus.Posted)
         {
             <ActionLink Class="button secondary" Href="@($"/sales/email/invoices/{_invoice.Id}")">@L["Email"]</ActionLink>
-            <ActionLink Class="button secondary" Href="@($"/sales/text/invoices/{_invoice.Id}")">@L["Text"]</ActionLink>
         }
-        <ActionLink Class="button secondary" Href="@($"/sales/invoices/new?copy={_invoice.Id}")">@L["Copy"]</ActionLink>
-        <ActionLink Class="button secondary" Href="@($"/audit?entityId={_invoice.Id}")">@L["History"]</ActionLink>
-        @if (_invoice.Status == DocumentStatus.Posted)
-        {
-            <ActionLink Class="button secondary" Href="@($"/sales/invoices/{_invoice.Id}/edit")">@L["Change"]</ActionLink>
-            @if (_invoice.Lines.Any(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && l.Quantity > 0m))
-            {
-                <ActionLink Class="button secondary" Href="@($"/sales/returns/new?invoice={_invoice.Id}")">@L["Return goods"]</ActionLink>
-            }
-        }
-        @if (_invoice.IsOpen)
-        {
-            <ActionLink Class="button secondary" Href="@($"/sales/credits/apply?customer={_customer.Id}")">@L["Apply credit"]</ActionLink>
-            <ActionLink Class="button secondary" Href="@($"/sales/write-offs/new?invoice={_invoice.Id}")">@L["Write off"]</ActionLink>
-            <ActionLink Class="button" Href="@($"/sales/payments/new?customer={(_billTo ?? _customer.Id)}&invoice={_invoice.Id}")">@L["Receive payment"]</ActionLink>
-        }
+        <PrintButtons Document="OpenBook.Domain.Companies.FormDocuments.Invoice" Id="_invoice.Id" PdfUrl="@($"/api/sales/invoices/{_invoice.Id}/pdf")" />
+        <details class="menu page-menu">
+            <summary class="button secondary">@L["More"] ▾</summary>
+            <div class="menu-list">
+                @if (_invoice.Status == DocumentStatus.Posted)
+                {
+                    <ActionLink Href="@($"/sales/invoices/{_invoice.Id}/edit")">@L["Change"]</ActionLink>
+                    <ActionLink Href="@($"/sales/text/invoices/{_invoice.Id}")">@L["Text"]</ActionLink>
+                }
+                <a href="/api/sales/invoices/@_invoice.Id/pdf" target="_blank">@L["PDF"]</a>
+                <ActionLink Href="@($"/sales/invoices/new?copy={_invoice.Id}")">@L["Copy"]</ActionLink>
+                @if (_invoice.IsOpen)
+                {
+                    <ActionLink Href="@($"/sales/credits/apply?customer={_customer.Id}")">@L["Apply credit"]</ActionLink>
+                    <ActionLink Href="@($"/sales/write-offs/new?invoice={_invoice.Id}")">@L["Write off"]</ActionLink>
+                }
+                @* Goods only: a service can't be sent back. *@
+                @if (_invoice.Status == DocumentStatus.Posted && _invoice.Lines.Any(l => l.Kind == SalesLineKind.Item && l.ItemId is { } item && _stockItems.Contains(item) && l.Quantity > 0m))
+                {
+                    <ActionLink Href="@($"/sales/returns/new?invoice={_invoice.Id}")">@L["Return goods"]</ActionLink>
+                }
+                <ActionLink Href="@($"/audit?entityId={_invoice.Id}")">@L["History"]</ActionLink>
+                @if (_invoice.Status == DocumentStatus.Posted && _invoice.AmountPaid == 0m)
+                {
+                    <a href="#void">@L["Void this invoice"]</a>
+                }
+                <ActionLink Href="/sales">@L["Back to sales"]</ActionLink>
+            </div>
+        </details>
     </div>
 
     @if (_changes.Count > 0)
@@ -296,8 +311,9 @@
 
     @if (_invoice.Status == DocumentStatus.Posted)
     {
-        <div class="card no-print">
-            <h2>@L["Void this invoice"]</h2>
+        @* Folded (first-look review): a big red button under every invoice was too easy to reach. More ▾ links here. *@
+        <details class="card no-print record-fold" id="void" open="@(_error is not null && VoidInput.Reason is not null)">
+            <summary><h2>@L["Void this invoice"]</h2></summary>
             <p class="muted">
                 @(_invoice.AmountPaid > 0m
                     ? "This invoice has payments, credits or write-offs applied. Void or remove those first."
@@ -317,7 +333,7 @@
                 </FormAccess>
                 </EditForm>
             }
-        </div>
+        </details>
     }
 
     <OnlinePaymentPanel InvoiceId="_invoice.Id" IsOpen="_invoice.IsOpen" CustomerId="_invoice.CustomerId" HoldAutoCharge="_invoice.HoldAutoCharge" />
@@ -393,6 +409,9 @@
     [SupplyParameterFromForm(FormName = "void")]
     private VoidModel VoidInput { get; set; } = default!;
 
+    // Items on the invoice kept in stock: only those can come back as a return.
+    private HashSet<Guid> _stockItems = [];
+
     protected override async Task OnInitializedAsync()
     {
         VoidInput ??= new();
@@ -402,6 +421,7 @@
         if (_invoice is null)
             return;
         _customer = await CustomerService.GetAsync(_invoice.CustomerId);
+        _stockItems = [.. (await ItemService.ListForDocumentAsync(_invoice.Lines.Select(l => l.ItemId))).Where(i => i.Type == ItemType.Inventory).Select(i => i.Id)];
         // A retainer of the customer, or of the parent it's billed with, may have paid part of it.
         _retainerApplications = [.. (await RetainerService.AvailableForInvoiceAsync(_invoice.CustomerId)).Concat(await RetainerService.ListAsync(_invoice.CustomerId))
             .DistinctBy(r => r.Id)

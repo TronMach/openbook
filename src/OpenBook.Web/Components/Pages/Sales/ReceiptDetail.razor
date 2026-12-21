@@ -104,8 +104,8 @@
 
     @if (_receipt.Status == DocumentStatus.Posted)
     {
-        <div class="card no-print">
-            <h2>Void this sales receipt</h2>
+        <details class="card record-fold void-fold no-print" id="void">
+            <summary><h2>Void this sales receipt</h2></summary>
             <p class="muted">Voiding reverses its journal entry on the same date. Receipts already reconciled at the bank can't be voided.</p>
             <EditForm Model="VoidInput" FormName="void" OnValidSubmit="VoidAsync" method="post"><FormAccess>
                 <DataAnnotationsValidator />
@@ -118,7 +118,7 @@
                 <button type="submit" class="danger">Void sales receipt</button>
             </FormAccess>
             </EditForm>
-        </div>
+        </details>
     }
 
     <DocumentChangeList Changes="_changes" />

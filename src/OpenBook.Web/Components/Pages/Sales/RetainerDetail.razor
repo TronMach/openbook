@@ -168,8 +168,8 @@
 
     @if (_retainer.Status == DocumentStatus.Posted && _retainer.AmountApplied == 0m && _retainer.AmountRefunded == 0m)
     {
-        <div class="card" style="margin-top: 1.5rem">
-            <h2>Void this retainer</h2>
+        <details class="card record-fold void-fold" style="margin-top: 1.5rem" id="void">
+            <summary><h2>Void this retainer</h2></summary>
             <PostForm Action="@($"/sales/retainers/{_retainer.Id}/void")" data-enhance="false">
                 <AntiforgeryToken />
                 <div class="field">
@@ -178,7 +178,7 @@
                 </div>
                 <button type="submit" class="danger">Void retainer</button>
             </PostForm>
-        </div>
+        </details>
     }
 
     <Attachments EntityType="retainer" EntityId="_retainer.Id" />

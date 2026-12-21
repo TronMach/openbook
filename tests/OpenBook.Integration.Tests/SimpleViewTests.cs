@@ -297,9 +297,11 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
 
         var home = await browser.GetStringAsync("/");
         Assert.Contains("class=\"menubar\"", home, StringComparison.Ordinal);
-        Assert.Contains("class=\"shortcuts\"", home, StringComparison.Ordinal);
+        // One menu since the first-look review (2026-12-21): no shortcut column beside it.
+        Assert.DoesNotContain("class=\"shortcuts\"", home, StringComparison.Ordinal);
         Assert.Contains("Create Invoices", home, StringComparison.Ordinal);
-        Assert.Contains("Order stock from vendors", home, StringComparison.Ordinal);
+        // The company didn't say it keeps stock, so Home leaves purchase orders out.
+        Assert.DoesNotContain("Order stock from vendors", home, StringComparison.Ordinal);
         Assert.Contains("href=\"/banking/write-checks\"", home, StringComparison.Ordinal);
         Assert.Contains("Getting started", home, StringComparison.Ordinal);
 
@@ -382,7 +384,7 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
         await Switch(browser, home, "Simple", "/");
         home = await browser.GetStringAsync("/");
         Assert.DoesNotContain("area-icon", home, StringComparison.Ordinal);
-        Assert.Contains("class=\"shortcuts\"", home, StringComparison.Ordinal);
+        Assert.Contains("class=\"menubar\"", home, StringComparison.Ordinal);
 
         await Icons(home, "show");
         Assert.Contains("class=\"area-icon\"", await browser.GetStringAsync("/"), StringComparison.Ordinal);
@@ -478,13 +480,15 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
     public async Task Simple_setup_sets_up_the_accounts_from_the_answers()
     {
         var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        Assert.Equal("/sales-tax?welcome=true", await SetUp(browser, ("Input.Sells", "Services"), ("Input.ChargesSalesTax", "true")));
+        // Home, where setting the rate is the first Getting started step (first-look review, 2026-12-21).
+        Assert.Equal("/", await SetUp(browser, ("Input.Sells", "Services"), ("Input.ChargesSalesTax", "true")));
         var names = await AccountNames();
         Assert.Contains("Service Revenue", names);
         Assert.Contains("Checking", names);
         Assert.DoesNotContain("Product Sales", names);
         Assert.DoesNotContain("Cost of Goods Sold", names);
-        Assert.Contains("add the agency you pay it to", await browser.GetStringAsync("/sales-tax?welcome=true"), StringComparison.Ordinal);
+        Assert.Contains("Set your sales tax rate", await browser.GetStringAsync("/"), StringComparison.Ordinal);
+        Assert.Contains("Add your tax agency", await browser.GetStringAsync("/sales-tax"), StringComparison.Ordinal);
 
         // The chart's changes are audited as the owner.
         await using var scope = _app.Services.CreateAsyncScope();
@@ -516,10 +520,11 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
         var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         await SetUp(browser);
 
-        // The simple view: journal entries in the Company menu, and time in every edition whose full menu has projects.
+        // The simple view: journal entries under Accounting, and time under Projects in every edition whose menu has
+        // projects (the same areas as the full view since the first-look review, 2026-12-21).
         var home = await browser.GetStringAsync("/");
-        Assert.Contains("<a href=\"/journal/new\">Make Journal Entries</a>", home, StringComparison.Ordinal);
-        Assert.Contains("<a href=\"/time\">Enter Time</a>", home, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"/journal/new\">New journal entry</a>", home, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"/time\">Enter time</a>", home, StringComparison.Ordinal);
 
         static string Button(string href) => $"class=\"button secondary\" href=\"{href}\"";
         var sales = await browser.GetStringAsync("/sales");

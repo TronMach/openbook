@@ -32,7 +32,7 @@
 
     @if (!_on)
     {
-        <p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn it on"]</ActionLink></p>
+        <p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn on payroll"]</ActionLink></p>
     }
     else if (Id is not null && _employee is null)
     {
@@ -110,15 +110,30 @@
                     </div>
                     <div class="field">
                         <label for="emp-state">@L["Works in (state)"]</label>
-                        <input id="emp-state" name="workState" maxlength="2" required value="@(_employee?.WorkState ?? "GA")" />
-                        <span class="hint">@L["Two letters. Georgia, North Carolina, South Carolina, Alabama and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated. In another state, type that state's amounts on each paycheck."]</span>
+                        @* A pick list (first-look review, 2026-12-21): the states OpenBook works out first, from the one list in
+                           PayrollStates, then the rest; the forms below follow the choice. *@
+                        <select id="emp-state" name="workState" required>
+                            <optgroup label="@L["OpenBook works out the taxes"]">
+                                @foreach (var st in PayrollStates.Calculated.OrderBy(c => StateName(c)))
+                                {
+                                    <option value="@st" selected="@(st == WorkState)">@StateName(st)</option>
+                                }
+                            </optgroup>
+                            <optgroup label="@L["You type the state's amounts on each paycheck"]">
+                                @foreach (var (st, name) in UsStates.Where(s => !PayrollStates.IsCalculated(s.Code)))
+                                {
+                                    <option value="@st" selected="@(st == WorkState)">@name</option>
+                                }
+                            </optgroup>
+                        </select>
+                        <span class="hint">@L["Only the chosen state's form is shown below."]</span>
                     </div>
                     <div class="field">
                         <label for="emp-job">@L["Job title"]</label>
                         <input id="emp-job" name="jobTitle" maxlength="60" value="@_employee?.JobTitle" />
                         <span class="hint">@L["Washington's and Alaska's wage reports ask for it (Washington takes a title or an occupation code)."]</span>
                     </div>
-                    <div class="field checkbox">
+                    <div class="field checkbox" data-shown-by="#emp-state" data-shown-for="WA">
                         <label><input type="checkbox" name="caresExempt" value="true" checked="@(_employee?.CaresExempt == true)" /> @L["WA Cares exemption approved"]</label>
                         <span class="hint">@L["Washington only: tick when the employee gave you ESD's letter approving their exemption, and keep the letter. No WA Cares premium is withheld."]</span>
                     </div>
@@ -210,7 +225,7 @@
                 </div>
             </fieldset>
 
-            <fieldset>
+            <fieldset data-shown-by="#emp-state" data-shown-for="@PayrollStates.Georgia">
                 <legend>@L["Georgia Form G-4"]</legend>
                 <div class="field checkbox">
                     <label><input type="checkbox" name="hasG4" value="true" checked="@(_employee?.HasG4 ?? true)" /> @L["A G-4 is on file"]</label>
@@ -249,7 +264,7 @@
                 </div>
             </fieldset>
 
-            <fieldset>
+            <fieldset data-shown-by="#emp-state" data-shown-for="@string.Join(' ', PayrollStates.IncomeTax.Select(s => s.Code).Where(c => c != PayrollStates.Georgia))">
                 <legend>@L["State withholding certificate (NC-4, SC W-4 or A-4)"]</legend>
                 <p class="hint">@L["Only for an employee who works in North Carolina (Form NC-4), South Carolina (Form SC W-4) or Alabama (Form A-4). Without one, North Carolina tax is withheld as single with no allowances, South Carolina tax with no allowances, and Alabama tax with no exemptions (status 0)."]</p>
                 <div class="field checkbox">
@@ -452,6 +467,15 @@
 </div>
 
 @code {
+    // The employee's state, Georgia for a new one.
+    private string WorkState => _employee?.WorkState ?? PayrollStates.Georgia;
+
+    private static string StateName(string code) => OpenBook.Domain.Settlements.Jurisdictions.All.FirstOrDefault(j => j.Code == code).Name ?? PayrollStates.Name(code);
+
+    // The fifty states and the District of Columbia (the fuel-tax list also holds Canada's provinces).
+    private static readonly IReadOnlyList<(string Code, string Name)> UsStates =
+        [.. OpenBook.Domain.Settlements.Jurisdictions.All.Where(j => !"AB BC MB NB NL NS NT NU ON PE QC SK YT".Split(' ').Contains(j.Code))];
+
     private bool _on;
     private Employee? _employee;
     private IReadOnlyList<Paycheck> _paychecks = [];

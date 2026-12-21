@@ -58,8 +58,8 @@
 
     @if (_refund.Status == DocumentStatus.Posted)
     {
-        <div class="card" style="margin-top: 1.5rem">
-            <h2>Void this refund</h2>
+        <details class="card record-fold void-fold" style="margin-top: 1.5rem" id="void">
+            <summary><h2>Void this refund</h2></summary>
             <p class="muted">Voiding reverses the payment out and gives the customer their credit back.</p>
             <EditForm Model="VoidInput" FormName="void" OnValidSubmit="VoidAsync" method="post"><FormAccess>
                 <DataAnnotationsValidator />
@@ -72,7 +72,7 @@
                 <button type="submit" class="danger">Void refund</button>
             </FormAccess>
             </EditForm>
-        </div>
+        </details>
     }
 
     <Attachments EntityType="refund" EntityId="_refund.Id" />

@@ -256,8 +256,11 @@
             return;
         }
         if (e.key === '/') {
+            // The page's own search box, or else the Go to box (the top bar's only box since 2026-12-21).
             const search = document.querySelector('form.search input');
+            const goTo = document.querySelector('[data-goto-open]');
             if (search) { e.preventDefault(); search.focus(); search.select(); }
+            else if (goTo) { e.preventDefault(); goTo.click(); }
         } else if (e.key === '?') {
             e.preventDefault();
             toggleHelp();
@@ -341,8 +344,11 @@
             item.hidden = !match;
             if (match) shown++;
         }
-        for (const group of list.querySelectorAll('[data-filter-group]'))
+        for (const group of list.querySelectorAll('[data-filter-group]')) {
             group.hidden = !group.querySelector('[data-filter-item]:not([hidden])');
+            // A folded group (<details>) opens while a search finds something in it.
+            if (group instanceof HTMLDetailsElement && words.length && !group.hidden) group.open = true;
+        }
         for (const jump of document.querySelectorAll('[data-filter-jump]')) {
             const group = document.getElementById(jump.dataset.filterJump);
             if (group && list.contains(group)) jump.hidden = group.hidden;
@@ -409,12 +415,39 @@
     // Interactive pages draw their tables after loading.
     new MutationObserver(reachSoon).observe(document.body, { childList: true, subtree: true });
 
+    // A link to a part of a page that sits in a folded section (a record page's "More about…", 2026-12-21) opens the
+    // sections around it, so the part is shown and scrolled to.
+    const openTarget = () => {
+        const id = decodeURIComponent((location.hash || '').slice(1));
+        const target = id ? document.getElementById(id) : null;
+        if (!target) return;
+        let opened = false;
+        for (let d = target.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) {
+            d.open = true;
+            opened = true;
+        }
+        if (opened) target.scrollIntoView();
+    };
+    window.addEventListener('hashchange', openTarget);
+
+    // A refused save inside a folded section (a void form's reason, an option under More options) opens that section,
+    // so the message isn't hidden.
+    const openRefused = () => {
+        document.querySelectorAll('details:not([open])').forEach(d => {
+            if (d.querySelector(':scope .validation-message, :scope .alert.error')) d.open = true;
+        });
+    };
+
     applyTheme();
     fitBar();
     showChosen();
     reachScrolling();
     macKeys(document);
+    openTarget();
+    openRefused();
     if (window.Blazor && typeof window.Blazor.addEventListener === 'function') {
+        window.Blazor.addEventListener('enhancedload', openTarget);
+        window.Blazor.addEventListener('enhancedload', openRefused);
         window.Blazor.addEventListener('enhancedload', () => macKeys(document));
         window.Blazor.addEventListener('enhancedload', applyTheme);
         window.Blazor.addEventListener('enhancedload', fitBar);

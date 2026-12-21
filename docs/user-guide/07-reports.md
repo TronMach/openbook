@@ -1,6 +1,6 @@
 # Reports
 
-**Reports** in the menu lists every report, in groups (in the simple view it starts with a short list; **All reports** shows the rest, see [The simple view](28-simple-view.md#reports-and-the-dashboard)). To go straight to one, type part of its name in **Find a report** (for example "aging" or "1099"): the page keeps only the reports that match. This chapter covers the ones most businesses use and how all reports work. Budgets, the custom report builder, the dashboard and scheduled reports are in [chapter 20](20-budgets-and-analysis.md).
+**Reports** in the menu lists every report, in groups (in the simple view it starts with a short list; **All reports** shows the rest, see [The simple view](28-simple-view.md#reports-and-the-dashboard)). To go straight to one, type part of its name in **Find a report** (for example "aging" or "1099"): the page keeps only the reports that match, and opens their groups. Only **Financial statements** and your edition's own groups start open; select a group's name to open or close it. Groups for areas you don't use (Nonprofit, Trucking, and Inventory when you don't keep stock) are left out; **Show them too**, at the bottom, brings them back. This chapter covers the ones most businesses use and how all reports work. Budgets, the custom report builder, the dashboard and scheduled reports are in [chapter 20](20-budgets-and-analysis.md).
 
 ## The main reports
 
@@ -13,9 +13,9 @@
 | Statement of cash flows | Where did the cash come from and go over a period? Operating, investing and financing |
 | Profit and loss by class / by location | The profit and loss with a column per class or location |
 
-**Sales and customers**: Sales by customer, Sales by product or service, Open invoices, A/R aging (who owes you, by how overdue), Customer balance summary, Customer contact list, Product and service list, Open sales orders (what's still to invoice), Backorders (order lines stock doesn't cover yet, and how many days each has waited), Fill rate (how completely sales orders shipped the first time: units on each order's first shipment against what was ordered, and the share of orders shipped complete), Estimates by customer (with their status), Deposit detail (each bank deposit with the payments in it), Price list, Discounts given.
+**Sales and customers**: Sales by customer, Sales by product or service, Open invoices, Who owes you (A/R aging: by how overdue), Customer balance summary, Customer contact list, Product and service list, Open sales orders (what's still to invoice), Backorders (order lines stock doesn't cover yet, and how many days each has waited), Fill rate (how completely sales orders shipped the first time: units on each order's first shipment against what was ordered, and the share of orders shipped complete), Estimates by customer (with their status), Deposit detail (each bank deposit with the payments in it), Price list, Discounts given.
 
-**Expenses and vendors**: Expenses by vendor, Unpaid bills, A/P aging (what you owe, by how overdue), Vendor balance summary, Vendor contact list, Open purchase orders (what's still to receive and bill), Received not billed (goods in from purchase orders the vendor hasn't billed yet on a date, beside the Received Not Billed account then).
+**Expenses and vendors**: Expenses by vendor, Unpaid bills, What you owe (A/P aging: by how overdue), Vendor balance summary, Vendor contact list, Open purchase orders (what's still to receive and bill), Received not billed (goods in from purchase orders the vendor hasn't billed yet on a date, beside the Received Not Billed account then).
 
 **Inventory**: Inventory valuation, Inventory stock status, Physical inventory worksheet, Purchases by product (quantity, amount and average cost bought in a period), Stock turnover (each product's cost of sales over its average stock value in a period, taken at each month's end: how many times its stock was sold through, and how many days the stock lasts at that rate).
 
@@ -61,7 +61,7 @@ Amounts in the statements are links. Select one to see the general ledger lines 
 
 Every report can be:
 
-- **Printed** from the browser (**Print**); the page prints without the menus.
+- **Printed** from the browser (**Print**, beside the export buttons); the page prints without the menus.
 - **Exported** to **CSV**, **Excel** or **PDF**. Exports contain exactly what's on screen.
 - **Saved** with **Save report**: give it a name and it keeps its settings (period, basis, comparison, filters). A relative period like "last month" stays relative, so a saved report always shows the latest last month. Saved reports are listed at the top of the Reports page. Saving under a name you already used updates that report.
 

@@ -92,7 +92,7 @@
         </details>
     }
 
-    <EditForm Model="Input" FormName="setup" OnValidSubmit="SetUpAsync" method="post">
+    <EditForm Model="Input" FormName="setup" OnValidSubmit="SetUpAsync" OnInvalidSubmit="() => _detailsOpen = true" method="post">
         <DataAnnotationsValidator />
         <input type="hidden" name="Input.ImportToken" value="@Input.ImportToken" />
 
@@ -105,24 +105,80 @@
                     <InputText id="setup-code" @bind-Value="Input.SetupCode" autocomplete="off" spellcheck="false" />
                     @if (Code.File is { } codeFile)
                     {
-                        <span class="hint">Proves you run this server. It's in @codeFile on the server computer, which only administrators can open.</span>
+                        <span class="hint">It shows that you run this OpenBook. Find it in @codeFile on the server computer, which only administrators can open.</span>
                     }
                     else
                     {
-                        <span class="hint">Proves you run this server. OpenBook writes it to its log when it starts without a company
-                            (with Docker: <code>docker compose logs openbook</code>), unless it was chosen in the setting OpenBook:SetupCode.</span>
+                        <span class="hint">It shows that you run this OpenBook. OpenBook printed it in the window or log where it started.
+                            <span class="muted">With Docker: <code>docker compose logs openbook</code>. It can also be set in OpenBook:SetupCode.</span></span>
                     }
                 </div>
             </fieldset>
         }
 
+        @* First-look review (2026-12-21): the business questions first, then the sign-in; everything that can stay as it
+           is (legal structure, menu, view, region, time zone, books, contact details) is folded under 3. *@
         <fieldset>
-            <legend>1. Company</legend>
+            <legend>1. Your business</legend>
             <div class="field">
                 <label for="company-name">Company name</label>
                 <InputText id="company-name" @bind-Value="Input.CompanyName" autocomplete="organization" />
                 <ValidationMessage For="() => Input.CompanyName" />
             </div>
+            <div class="row">
+                <div class="field">
+                    <label for="sells">What do you sell?</label>
+                    <InputSelect id="sells" @bind-Value="Input.Sells">
+                        <option value="@StarterSales.Both">Services and products</option>
+                        <option value="@StarterSales.Services">Services: work I do</option>
+                        <option value="@StarterSales.Products">Products: things I sell</option>
+                    </InputSelect>
+                </div>
+                <div class="field">
+                    <label class="check">
+                        <InputCheckbox @bind-Value="Input.KeepsStock" />
+                        <span>I keep products in stock and want them counted</span>
+                    </label>
+                    <label class="check">
+                        <InputCheckbox @bind-Value="Input.ChargesSalesTax" />
+                        <span>I charge sales tax</span>
+                    </label>
+                    <label class="check">
+                        <InputCheckbox @bind-Value="Input.PaysEmployees" />
+                        <span>I pay employees</span>
+                    </label>
+                    <span class="hint">Payroll works out paychecks and posts them to the books; you still pay people, deposit the taxes and file the forms.</span>
+                </div>
+            </div>
+            <span class="hint">These only decide what the menus and Home show first. You can change them later in Settings › Company details, and nothing is ever locked away.</span>
+        </fieldset>
+
+        <fieldset>
+            <legend>2. Your sign-in</legend>
+            <div class="field">
+                <label for="username">Username</label>
+                <InputText id="username" @bind-Value="Input.Username" autocomplete="username" />
+                <ValidationMessage For="() => Input.Username" />
+            </div>
+            <div class="row">
+                <div class="field">
+                    <label for="password">Password</label>
+                    <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="new-password" />
+                    <span class="hint">At least @User.MinPasswordLength characters.</span>
+                    <ValidationMessage For="() => Input.Password" />
+                </div>
+                <div class="field">
+                    <label for="confirm">Confirm password</label>
+                    <InputText id="confirm" type="password" @bind-Value="Input.ConfirmPassword" autocomplete="new-password" />
+                    <ValidationMessage For="() => Input.ConfirmPassword" />
+                </div>
+            </div>
+            <ResetPasswordHint Setup="true" />
+        </fieldset>
+
+        <details class="more-options setup-details" open="@_detailsOpen">
+            <summary>3. Details you can leave as they are</summary>
+            <p class="hint">Legal structure, the menu and view, region, time zone, the books and contact details. Each is already set to a sensible choice, and each can be changed later in Settings.</p>
             <div class="row">
                 <div class="field">
                     <label for="legal-name">Legal name <span class="muted">(optional)</span></label>
@@ -150,85 +206,47 @@
                 <span class="hint">Sets the menu and home page to suit. You can change it later in Settings; everything stays available either way.</span>
             </div>
             <div class="field">
-                <label for="region">Region</label>
-                <InputSelect id="region" @bind-Value="Input.Region">
-                    @foreach (var region in OpenBook.Web.Localization.AppCulture.Regions)
-                    {
-                        <option value="@region">@OpenBook.Web.Localization.AppCulture.RegionName(region): @CompanyTime.Today.ToString("d", System.Globalization.CultureInfo.GetCultureInfo(region))</option>
-                    }
-                </InputSelect>
-                <span class="hint">How dates look on invoices, statements and emails. You can change it later in Settings.</span>
-            </div>
-            <div class="field">
-                <label for="time-zone">Time zone</label>
-                @* data-browser-zone: forms.js chooses this browser's own zone while nothing is chosen, since the server's is
-                   often UTC (a container), which made "today" turn over in the evening. *@
-                <InputSelect id="time-zone" @bind-Value="Input.TimeZoneId" data-search data-browser-zone>
-                    <option value="">@(Install.IsDesktop ? L["This computer's: {0}", TimeZoneInfo.Local.DisplayName] : L["The server's: {0}", TimeZoneInfo.Local.DisplayName])</option>
-                    @foreach (var (id, name) in TimeZones)
-                    {
-                        <option value="@id">@name</option>
-                    }
-                </InputSelect>
-                <span class="hint">Where the business is: decides which day it is for new documents' dates, what's overdue and when scheduled jobs run. You can change it later in Settings.</span>
-            </div>
-            <div class="field">
                 <label for="view">How should OpenBook look?</label>
                 <InputSelect id="view" @bind-Value="Input.DefaultViewMode">
                     <option value="@ViewMode.Simple">Simple view: a short menu and a home page that walks through each step (suggested when one person runs the business)</option>
                     <option value="@ViewMode.Full">Full view: every area of OpenBook in the menu</option>
                 </InputSelect>
-                <span class="hint">Both work on the same books. Anyone can switch between them at any time, from the menu under their username.</span>
+                <span class="hint">Both work on the same books and have the same menus; the full view lists more pages in each. Anyone can switch at any time, from the menu under their username.</span>
             </div>
             <div class="row">
                 <div class="field">
-                    <label for="sells">What do you sell?</label>
-                    <InputSelect id="sells" @bind-Value="Input.Sells">
-                        <option value="@StarterSales.Both">Services and products</option>
-                        <option value="@StarterSales.Services">Services: work I do</option>
-                        <option value="@StarterSales.Products">Products: things I sell</option>
+                    <label for="region">Region</label>
+                    <InputSelect id="region" @bind-Value="Input.Region">
+                        @foreach (var region in OpenBook.Web.Localization.AppCulture.Regions)
+                        {
+                            <option value="@region">@OpenBook.Web.Localization.AppCulture.RegionName(region): @CompanyTime.Today.ToString("d", System.Globalization.CultureInfo.GetCultureInfo(region))</option>
+                        }
                     </InputSelect>
+                    <span class="hint">How dates look on invoices, statements and emails.</span>
                 </div>
                 <div class="field">
-                    <label class="check">
-                        <InputCheckbox @bind-Value="Input.KeepsStock" />
-                        <span>I keep products in stock and want them counted</span>
-                    </label>
-                    <label class="check">
-                        <InputCheckbox @bind-Value="Input.ChargesSalesTax" />
-                        <span>I charge sales tax</span>
-                    </label>
+                    <label for="time-zone">Time zone</label>
+                    @* data-browser-zone: forms.js chooses this browser's own zone while nothing is chosen, since the server's is
+                       often UTC (a container), which made "today" turn over in the evening. *@
+                    <InputSelect id="time-zone" @bind-Value="Input.TimeZoneId" data-search data-browser-zone>
+                        <option value="">@(Install.IsDesktop ? L["This computer's: {0}", TimeZoneInfo.Local.DisplayName] : L["The server's: {0}", TimeZoneInfo.Local.DisplayName])</option>
+                        @foreach (var (id, name) in TimeZones)
+                        {
+                            <option value="@id">@name</option>
+                        }
+                    </InputSelect>
+                    <span class="hint">Where the business is (this browser's, unless you choose another): decides which day it is for new documents' dates, what's overdue and when scheduled jobs run.</span>
                 </div>
             </div>
-            <div class="field">
-                <label for="basis">When do you count income and expenses?</label>
-                <InputSelect id="basis" @bind-Value="Input.DefaultReportBasis">
-                    <option value="@ReportBasis.Accrual">When I send the invoice or get the bill (accrual)</option>
-                    <option value="@ReportBasis.Cash">When the money comes in or goes out (cash)</option>
-                </InputSelect>
-                <span class="hint">Reports start on this; each report can show the other. Many small businesses file on cash; ask your tax adviser if you aren't sure.</span>
-            </div>
-            <span class="hint">In the simple view these set up your chart of accounts for you, and sales tax is next if you charge it. In the full view you choose a starter chart on the next page. Starting from an export uses the accounts in it instead.</span>
             <div class="row">
                 <div class="field">
-                    <label for="email">Email <span class="muted">(optional)</span></label>
-                    <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="email" />
-                    <ValidationMessage For="() => Input.Email" />
+                    <label for="basis">When do you count income and expenses?</label>
+                    <InputSelect id="basis" @bind-Value="Input.DefaultReportBasis">
+                        <option value="@ReportBasis.Accrual">When I send the invoice or get the bill (accrual)</option>
+                        <option value="@ReportBasis.Cash">When the money comes in or goes out (cash)</option>
+                    </InputSelect>
+                    <span class="hint">Reports start on this; each report can show the other. Many small businesses file on cash; ask your tax adviser if you aren't sure.</span>
                 </div>
-                <div class="field">
-                    <label for="phone">Phone <span class="muted">(optional)</span></label>
-                    <InputText id="phone" type="tel" @bind-Value="Input.Phone" autocomplete="tel" />
-                </div>
-            </div>
-            <div class="field">
-                <label for="address">Address <span class="muted">(optional, printed on invoices)</span></label>
-                <InputTextArea id="address" rows="3" @bind-Value="Input.Address" autocomplete="street-address" />
-            </div>
-        </fieldset>
-
-        <fieldset>
-            <legend>2. Books</legend>
-            <div class="row">
                 <div class="field">
                     <label for="fiscal-month">Fiscal year starts in</label>
                     <InputSelect id="fiscal-month" @bind-Value="Input.FiscalYearStartMonth">
@@ -246,30 +264,23 @@
                     <ValidationMessage For="() => Input.HomeCurrency" />
                 </div>
             </div>
-        </fieldset>
-
-        <fieldset>
-            <legend>3. Your sign-in</legend>
-            <div class="field">
-                <label for="username">Username</label>
-                <InputText id="username" @bind-Value="Input.Username" autocomplete="username" />
-                <ValidationMessage For="() => Input.Username" />
-            </div>
             <div class="row">
                 <div class="field">
-                    <label for="password">Password</label>
-                    <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="new-password" />
-                    <span class="hint">At least @User.MinPasswordLength characters.</span>
-                    <ValidationMessage For="() => Input.Password" />
+                    <label for="email">Email <span class="muted">(optional)</span></label>
+                    <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="email" />
+                    <ValidationMessage For="() => Input.Email" />
                 </div>
                 <div class="field">
-                    <label for="confirm">Confirm password</label>
-                    <InputText id="confirm" type="password" @bind-Value="Input.ConfirmPassword" autocomplete="new-password" />
-                    <ValidationMessage For="() => Input.ConfirmPassword" />
+                    <label for="phone">Phone <span class="muted">(optional)</span></label>
+                    <InputText id="phone" type="tel" @bind-Value="Input.Phone" autocomplete="tel" />
                 </div>
             </div>
-            <ResetPasswordHint Setup="true" />
-        </fieldset>
+            <div class="field">
+                <label for="address">Address <span class="muted">(optional, printed on invoices)</span></label>
+                <InputTextArea id="address" rows="3" @bind-Value="Input.Address" autocomplete="street-address" />
+            </div>
+            <span class="hint">In the simple view your answers set up the chart of accounts for you. In the full view you choose a starter chart on the next page. Starting from an export uses the accounts in it instead.</span>
+        </details>
 
         <button type="submit">@(Upload is null ? "Create company" : "Create company and import")</button>
     </EditForm>
@@ -278,6 +289,9 @@
 @code {
     private string? _error;
     private IReadOnlyList<MigrationRow> _errorRows = [];
+
+    // Section 3 opens when a save is refused, so a problem in it (the currency, the email) can be seen.
+    private bool _detailsOpen;
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -419,7 +433,10 @@
             Input.DefaultViewMode ?? ViewMode.Simple,
             Input.Region,
             Input.DefaultReportBasis,
-            Input.TimeZoneId);
+            Input.TimeZoneId,
+            Input.KeepsStock,
+            Input.PaysEmployees,
+            Input.ChargesSalesTax);
         try
         {
             User owner;
@@ -454,14 +471,16 @@
             }
 
             // The simple view sets the accounts up from the answers; the full view's next page offers the starter charts.
+            // Home either way (2026-12-21): sales tax is the first step of its Getting started list when they charge it.
             if (command.DefaultViewMode == ViewMode.Simple && await StarterChartAsync(owner))
-                Navigation.NavigateTo(Input.ChargesSalesTax ? "/sales-tax?welcome=true" : "/");
+                Navigation.NavigateTo("/");
             else
                 Navigation.NavigateTo("/accounts");
         }
         catch (DomainException ex)
         {
             _error = ex.Message;
+            _detailsOpen = true;
         }
     }
 
@@ -516,6 +535,9 @@
         public bool KeepsStock { get; set; }
 
         public bool ChargesSalesTax { get; set; }
+
+        /// <summary>"I pay employees": turns payroll on for the new company.</summary>
+        public bool PaysEmployees { get; set; }
 
         public ReportBasis DefaultReportBasis { get; set; } = ReportBasis.Accrual;
 
