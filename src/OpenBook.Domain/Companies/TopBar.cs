@@ -38,6 +38,13 @@ public static class TopBar
 
     public const int MaxPathLength = 300;
 
+    /// <summary>Rows of links the bar may take on a wide screen (2026-12-21): two unless the person chose.</summary>
+    public const int DefaultRows = 2;
+
+    public const int MinRows = 1;
+
+    public const int MaxRows = 3;
+
     /// <summary>Always on the bar, first and last, so nobody loses the way home or to settings.</summary>
     public static readonly IReadOnlyList<string> Fixed = ["/", "/settings"];
 

@@ -215,6 +215,9 @@
   <data name="1 rate" xml:space="preserve">
     <value>1 rate</value>
   </data>
+  <data name="1 row" xml:space="preserve">
+    <value>1 row</value>
+  </data>
   <data name="1 rule" xml:space="preserve">
     <value>1 rule</value>
   </data>
@@ -245,6 +248,9 @@
   <data name="2 Federal tax" xml:space="preserve">
     <value>2 Federal tax</value>
   </data>
+  <data name="2 rows (the usual)" xml:space="preserve">
+    <value>2 rows (the usual)</value>
+  </data>
   <data name="2. Use the new address" xml:space="preserve">
     <value>2. Use the new address</value>
   </data>
@@ -253,6 +259,9 @@
   </data>
   <data name="2020 or later" xml:space="preserve">
     <value>2020 or later</value>
+  </data>
+  <data name="3 rows" xml:space="preserve">
+    <value>3 rows</value>
   </data>
   <data name="3 Social Security wages" xml:space="preserve">
     <value>3 Social Security wages</value>
@@ -350,6 +359,9 @@
   <data name="A drop-ship order goes straight to the customer: record what the vendor says it shipped, to match against their bill. Nothing comes into stock, and the bill posts to cost of goods sold." xml:space="preserve">
     <value>A drop-ship order goes straight to the customer: record what the vendor says it shipped, to match against their bill. Nothing comes into stock, and the bill posts to cost of goods sold.</value>
   </data>
+  <data name="a file that lets Claude, Gemini or ChatGPT guide you" xml:space="preserve">
+    <value>a file that lets Claude, Gemini or ChatGPT guide you</value>
+  </data>
   <data name="A fixed amount" xml:space="preserve">
     <value>A fixed amount</value>
   </data>
@@ -436,6 +448,9 @@
   </data>
   <data name="a saved {0}" xml:space="preserve">
     <value>a saved {0}</value>
+  </data>
+  <data name="A screen or wording that could be better" xml:space="preserve">
+    <value>A screen or wording that could be better</value>
   </data>
   <data name="A semiweekly depositor: Schedule B shows the liability on each payday, and comes with the 941 PDF." xml:space="preserve">
     <value>A semiweekly depositor: Schedule B shows the liability on each payday, and comes with the 941 PDF.</value>
@@ -773,6 +788,9 @@
   <data name="All dates" xml:space="preserve">
     <value>All dates</value>
   </data>
+  <data name="All email wording" xml:space="preserve">
+    <value>All email wording</value>
+  </data>
   <data name="All employees" xml:space="preserve">
     <value>All employees</value>
   </data>
@@ -898,6 +916,9 @@
   </data>
   <data name="an hour" xml:space="preserve">
     <value>an hour</value>
+  </data>
+  <data name="An idea or something missing" xml:space="preserve">
+    <value>An idea or something missing</value>
   </data>
   <data name="An open bill has this amount. Paying it needs standard access to purchases: ask an admin." xml:space="preserve">
     <value>An open bill has this amount. Paying it needs standard access to purchases: ask an admin.</value>
@@ -1040,6 +1061,9 @@
   <data name="Ask for a code from an authenticator app as well as your password." xml:space="preserve">
     <value>Ask for a code from an authenticator app as well as your password.</value>
   </data>
+  <data name="Ask in your own words, for example: “How do I record a payment from a customer?” or “Where do I change the logo on my invoices?”" xml:space="preserve">
+    <value>Ask in your own words, for example: “How do I record a payment from a customer?” or “Where do I change the logo on my invoices?”</value>
+  </data>
   <data name="Ask the customer for another card, or to pay another way" xml:space="preserve">
     <value>Ask the customer for another card, or to pay another way</value>
   </data>
@@ -1060,6 +1084,9 @@
   </data>
   <data name="Assign one" xml:space="preserve">
     <value>Assign one</value>
+  </data>
+  <data name="Assistants can get things wrong. When an answer doesn't match your screen, the user guide has the last word." xml:space="preserve">
+    <value>Assistants can get things wrong. When an answer doesn't match your screen, the user guide has the last word.</value>
   </data>
   <data name="At least {0} characters." xml:space="preserve">
     <value>At least {0} characters.</value>
@@ -1613,6 +1640,9 @@
   <data name="Change {0} item(s)" xml:space="preserve">
     <value>Change {0} item(s)</value>
   </data>
+  <data name="Changed {0} by {1}" xml:space="preserve">
+    <value>Changed {0} by {1}</value>
+  </data>
   <data name="Changed {0} by {1}: {2}" xml:space="preserve">
     <value>Changed {0} by {1}: {2}</value>
   </data>
@@ -2000,6 +2030,9 @@
   <data name="Commodity" xml:space="preserve">
     <value>Commodity</value>
   </data>
+  <data name="Communications center" xml:space="preserve">
+    <value>Communications center</value>
+  </data>
   <data name="Companies" xml:space="preserve">
     <value>Companies</value>
   </data>
@@ -2369,6 +2402,9 @@
   <data name="Description of line {0}" xml:space="preserve">
     <value>Description of line {0}</value>
   </data>
+  <data name="Designs" xml:space="preserve">
+    <value>Designs</value>
+  </data>
   <data name="Detention" xml:space="preserve">
     <value>Detention</value>
   </data>
@@ -2468,6 +2504,9 @@
   <data name="Document reading" xml:space="preserve">
     <value>Document reading</value>
   </data>
+  <data name="Documents marked to print later, printed together in one go." xml:space="preserve">
+    <value>Documents marked to print later, printed together in one go.</value>
+  </data>
   <data name="Documents started and not saved yet" xml:space="preserve">
     <value>Documents started and not saved yet</value>
   </data>
@@ -2504,6 +2543,9 @@
   <data name="Download CSV" xml:space="preserve">
     <value>Download CSV</value>
   </data>
+  <data name="Download it again after OpenBook is updated, so it knows the new pages." xml:space="preserve">
+    <value>Download it again after OpenBook is updated, so it knows the new pages.</value>
+  </data>
   <data name="Download OpenBook-Setup {0}" xml:space="preserve">
     <value>Download OpenBook-Setup {0}</value>
   </data>
@@ -2515,6 +2557,15 @@
   </data>
   <data name="Download the e-file data (XML)" xml:space="preserve">
     <value>Download the e-file data (XML)</value>
+  </data>
+  <data name="Download the guide" xml:space="preserve">
+    <value>Download the guide</value>
+  </data>
+  <data name="Download the guide." xml:space="preserve">
+    <value>Download the guide.</value>
+  </data>
+  <data name="Download the whole user guide" xml:space="preserve">
+    <value>Download the whole user guide</value>
   </data>
   <data name="Draft" xml:space="preserve">
     <value>Draft</value>
@@ -2687,6 +2738,9 @@
   <data name="Email pay stubs" xml:space="preserve">
     <value>Email pay stubs</value>
   </data>
+  <data name="Email set-up" xml:space="preserve">
+    <value>Email set-up</value>
+  </data>
   <data name="Email the link to {0}" xml:space="preserve">
     <value>Email the link to {0}</value>
   </data>
@@ -2695,6 +2749,9 @@
   </data>
   <data name="Emailed to {0}." xml:space="preserve">
     <value>Emailed to {0}.</value>
+  </data>
+  <data name="Emails waiting to be sent later" xml:space="preserve">
+    <value>Emails waiting to be sent later</value>
   </data>
   <data name="Employee" xml:space="preserve">
     <value>Employee</value>
@@ -2840,11 +2897,17 @@
   <data name="Every area of OpenBook in the menu" xml:space="preserve">
     <value>Every area of OpenBook in the menu</value>
   </data>
+  <data name="every area, step by step" xml:space="preserve">
+    <value>every area, step by step</value>
+  </data>
   <data name="Every bank and card account" xml:space="preserve">
     <value>Every bank and card account</value>
   </data>
   <data name="Every change, who made it and when." xml:space="preserve">
     <value>Every change, who made it and when.</value>
+  </data>
+  <data name="Every chapter of the user guide, for assistants that can read long files. Give it as well as the guide above when you want the most detailed answers." xml:space="preserve">
+    <value>Every chapter of the user guide, for assistants that can read long files. Give it as well as the guide above when you want the most detailed answers.</value>
   </data>
   <data name="Every check of this upload is dealt with." xml:space="preserve">
     <value>Every check of this upload is dealt with.</value>
@@ -2860,6 +2923,9 @@
   </data>
   <data name="Every other session is signed out. This browser stays signed in." xml:space="preserve">
     <value>Every other session is signed out. This browser stays signed in.</value>
+  </data>
+  <data name="Every page you can open and where it is, the common jobs step by step, every setting, the keyboard shortcuts and the user guide's chapters, for OpenBook {0}. It's made now, so it always matches this version." xml:space="preserve">
+    <value>Every page you can open and where it is, the common jobs step by step, every setting, the keyboard shortcuts and the user guide's chapters, for OpenBook {0}. It's made now, so it always matches this version.</value>
   </data>
   <data name="Every paycheck" xml:space="preserve">
     <value>Every paycheck</value>
@@ -2909,8 +2975,11 @@
   <data name="Everything else" xml:space="preserve">
     <value>Everything else</value>
   </data>
-  <data name="Everything is also available through the REST API under /api." xml:space="preserve">
-    <value>Everything is also available through the REST API under /api.</value>
+  <data name="Everything that goes out to customers and vendors in one place: email and texts, how invoices look, what each message says, reminders, and a log of what was sent." xml:space="preserve">
+    <value>Everything that goes out to customers and vendors in one place: email and texts, how invoices look, what each message says, reminders, and a log of what was sent.</value>
+  </data>
+  <data name="Everything that goes out to customers and vendors: how it's sent, how it looks, what it says, and what went out lately." xml:space="preserve">
+    <value>Everything that goes out to customers and vendors: how it's sent, how it looks, what it says, and what went out lately.</value>
   </data>
   <data name="Everything you can set up, grouped by what it's for. Each line says what the setting does and how it's set now. Greyed-out ones need more access: the line says whom to ask." xml:space="preserve">
     <value>Everything you can set up, grouped by what it's for. Each line says what the setting does and how it's set now. Greyed-out ones need more access: the line says whom to ask.</value>
@@ -3185,6 +3254,9 @@
   <data name="Fiscal year starts in" xml:space="preserve">
     <value>Fiscal year starts in</value>
   </data>
+  <data name="Fiscal year starts in {0}" xml:space="preserve">
+    <value>Fiscal year starts in {0}</value>
+  </data>
   <data name="Fix what stopped a draft (reopen the period, reactivate the customer) and try again, or dismiss it and enter it by hand." xml:space="preserve">
     <value>Fix what stopped a draft (reopen the period, reactivate the customer) and try again, or dismiss it and enter it by hand.</value>
   </data>
@@ -3218,6 +3290,9 @@
   <data name="For a sales team that shares customers. Put each customer in a territory (on this page or on the customer's page; sub-customers without one go with their parent's), and choose on Projects → People which territories each salesperson covers. Someone whose permission set reaches only their own customers then also reaches every customer in the territories they cover. Territories are optional: without them, each customer is reached by its responsible person." xml:space="preserve">
     <value>For a sales team that shares customers. Put each customer in a territory (on this page or on the customer's page; sub-customers without one go with their parent's), and choose on Projects → People which territories each salesperson covers. Someone whose permission set reaches only their own customers then also reaches every customer in the territories they cover. Territories are optional: without them, each customer is reached by its responsible person.</value>
   </data>
+  <data name="For a security problem, don't open a public issue: the project's SECURITY.md says how to report it privately." xml:space="preserve">
+    <value>For a security problem, don't open a public issue: the project's SECURITY.md says how to report it privately.</value>
+  </data>
   <data name="For a shop or chain you want in Expenses by vendor." xml:space="preserve">
     <value>For a shop or chain you want in Expenses by vendor.</value>
   </data>
@@ -3238,6 +3313,9 @@
   </data>
   <data name="For example: aging, sales by customer, 1099" xml:space="preserve">
     <value>For example: aging, sales by customer, 1099</value>
+  </data>
+  <data name="For example: the Save button is hard to find on a new bill" xml:space="preserve">
+    <value>For example: the Save button is hard to find on a new bill</value>
   </data>
   <data name="For lines without a truck; a truck's own class comes first." xml:space="preserve">
     <value>For lines without a truck; a truck's own class comes first.</value>
@@ -3497,6 +3575,9 @@
   <data name="Gifts not yet thanked" xml:space="preserve">
     <value>Gifts not yet thanked</value>
   </data>
+  <data name="GitHub opens in a new tab with what you wrote filled in. Nothing is sent until you press Create there." xml:space="preserve">
+    <value>GitHub opens in a new tab with what you wrote filled in. Nothing is sent until you press Create there.</value>
+  </data>
   <data name="Give" xml:space="preserve">
     <value>Give</value>
   </data>
@@ -3532,6 +3613,9 @@
   </data>
   <data name="Give them all the same price" xml:space="preserve">
     <value>Give them all the same price</value>
+  </data>
+  <data name="Give this file to an AI assistant such as Claude, Gemini or ChatGPT, and it can tell you where things are in OpenBook and walk you through a job, step by step." xml:space="preserve">
+    <value>Give this file to an AI assistant such as Claude, Gemini or ChatGPT, and it can tell you where things are in OpenBook and walk you through a job, step by step.</value>
   </data>
   <data name="Give to {0}" xml:space="preserve">
     <value>Give to {0}</value>
@@ -3653,6 +3737,9 @@
   <data name="Help" xml:space="preserve">
     <value>Help</value>
   </data>
+  <data name="Help and guide" xml:space="preserve">
+    <value>Help and guide</value>
+  </data>
   <data name="Hidden from the list above. Their files and backups are where they were." xml:space="preserve">
     <value>Hidden from the list above. Their files and backups are where they were.</value>
   </data>
@@ -3740,6 +3827,9 @@
   <data name="Households" xml:space="preserve">
     <value>Households</value>
   </data>
+  <data name="How" xml:space="preserve">
+    <value>How</value>
+  </data>
   <data name="How dates and numbers are shown to you, and the language of the screens. This is kept in this browser." xml:space="preserve">
     <value>How dates and numbers are shown to you, and the language of the screens. This is kept in this browser.</value>
   </data>
@@ -3779,6 +3869,9 @@
   <data name="How many of line {0} go back now" xml:space="preserve">
     <value>How many of line {0} go back now</value>
   </data>
+  <data name="How many rows the top bar may take on a wide screen" xml:space="preserve">
+    <value>How many rows the top bar may take on a wide screen</value>
+  </data>
   <data name="How many {0}" xml:space="preserve">
     <value>How many {0}</value>
   </data>
@@ -3790,6 +3883,9 @@
   </data>
   <data name="How the owner is paid for each load its trucks deliver. The weekly run works it out from the load board; a load split between trucks pays each its share. Leave it as typed to enter pay by hand in each run." xml:space="preserve">
     <value>How the owner is paid for each load its trucks deliver. The weekly run works it out from the load board; a load split between trucks pays each its share. Leave it as typed to enter pay by hand in each run.</value>
+  </data>
+  <data name="How to use it" xml:space="preserve">
+    <value>How to use it</value>
   </data>
   <data name="HSA (employer)" xml:space="preserve">
     <value>HSA (employer)</value>
@@ -3808,6 +3904,9 @@
   </data>
   <data name="I've saved them" xml:space="preserve">
     <value>I've saved them</value>
+  </data>
+  <data name="ideas, screens, wording, problems: nothing is too small" xml:space="preserve">
+    <value>ideas, screens, wording, problems: nothing is too small</value>
   </data>
   <data name="If it keeps happening, give your administrator this reference:" xml:space="preserve">
     <value>If it keeps happening, give your administrator this reference:</value>
@@ -3863,6 +3962,9 @@
   <data name="In a box where you type to find a name." xml:space="preserve">
     <value>In a box where you type to find a name.</value>
   </data>
+  <data name="In a few words" xml:space="preserve">
+    <value>In a few words</value>
+  </data>
   <data name="In stock for it" xml:space="preserve">
     <value>In stock for it</value>
   </data>
@@ -3880,6 +3982,9 @@
   </data>
   <data name="In the product or account box: choose the highlighted match and go on to the quantity or amount" xml:space="preserve">
     <value>In the product or account box: choose the highlighted match and go on to the quantity or amount</value>
+  </data>
+  <data name="In your AI assistant, start a new conversation and attach the file (the paper clip or the + button). In Claude you can also add it to a project, so every conversation there knows OpenBook." xml:space="preserve">
+    <value>In your AI assistant, start a new conversation and attach the file (the paper clip or the + button). In Claude you can also add it to a project, so every conversation there knows OpenBook.</value>
   </data>
   <data name="In {0}, file the {1} with the amounts above and upload the W-2 file, which holds only the employees with {2} wages. Both are filed electronically." xml:space="preserve">
     <value>In {0}, file the {1} with the amounts above and upload the W-2 file, which holds only the employees with {2} wages. Both are filed electronically.</value>
@@ -4006,6 +4111,9 @@
   </data>
   <data name="It explains each step in plain words: a free Tailscale account, Tailscale on that computer, its name and HTTPS, then connecting OpenBook. It takes about 15 minutes, and nothing is changed until you press Connect. Then come back to this page." xml:space="preserve">
     <value>It explains each step in plain words: a free Tailscale account, Tailscale on that computer, its name and HTTPS, then connecting OpenBook. It takes about 15 minutes, and nothing is changed until you press Connect. Then come back to this page.</value>
+  </data>
+  <data name="It holds nothing from your books: no names, amounts, documents or company name." xml:space="preserve">
+    <value>It holds nothing from your books: no names, amounts, documents or company name.</value>
   </data>
   <data name="It isn't HTTPS: browsers will call it not secure, and online payments and passkeys need HTTPS. Let the tunnel or proxy in front give it a certificate." xml:space="preserve">
     <value>It isn't HTTPS: browsers will call it not secure, and online payments and passkeys need HTTPS. Let the tunnel or proxy in front give it a certificate.</value>
@@ -5312,6 +5420,9 @@
   <data name="Nothing due this week" xml:space="preserve">
     <value>Nothing due this week</value>
   </data>
+  <data name="Nothing has been emailed or texted from OpenBook yet." xml:space="preserve">
+    <value>Nothing has been emailed or texted from OpenBook yet.</value>
+  </data>
   <data name="Nothing here yet." xml:space="preserve">
     <value>Nothing here yet.</value>
   </data>
@@ -5386,6 +5497,9 @@
   </data>
   <data name="Nothing: the list price" xml:space="preserve">
     <value>Nothing: the list price</value>
+  </data>
+  <data name="Now:" xml:space="preserve">
+    <value>Now:</value>
   </data>
   <data name="Number" xml:space="preserve">
     <value>Number</value>
@@ -5606,6 +5720,9 @@
   <data name="Open it in Banking" xml:space="preserve">
     <value>Open it in Banking</value>
   </data>
+  <data name="Open it on GitHub" xml:space="preserve">
+    <value>Open it on GitHub</value>
+  </data>
   <data name="Open loads only" xml:space="preserve">
     <value>Open loads only</value>
   </data>
@@ -5614,6 +5731,9 @@
   </data>
   <data name="open now by {0}" xml:space="preserve">
     <value>open now by {0}</value>
+  </data>
+  <data name="Open now: {0}. Opening another backs this one up first, then closes it for everyone signed in." xml:space="preserve">
+    <value>Open now: {0}. Opening another backs this one up first, then closes it for everyone signed in.</value>
   </data>
   <data name="Open only" xml:space="preserve">
     <value>Open only</value>
@@ -5665,6 +5785,9 @@
   </data>
   <data name="Open the receipt" xml:space="preserve">
     <value>Open the receipt</value>
+  </data>
+  <data name="Open the user guide" xml:space="preserve">
+    <value>Open the user guide</value>
   </data>
   <data name="Open the user guide at the chapter for this page" xml:space="preserve">
     <value>Open the user guide at the chapter for this page</value>
@@ -5725,6 +5848,9 @@
   </data>
   <data name="OpenBook works out the taxes from the employee's W-4 and G-4 and their paychecks so far this year. You'll see every amount, and the math behind it, before anything is posted." xml:space="preserve">
     <value>OpenBook works out the taxes from the employee's W-4 and G-4 and their paychecks so far this year. You'll see every amount, and the math behind it, before anything is posted.</value>
+  </data>
+  <data name="OpenBook {0} is added for you." xml:space="preserve">
+    <value>OpenBook {0} is added for you.</value>
   </data>
   <data name="Opening balances" xml:space="preserve">
     <value>Opening balances</value>
@@ -5879,6 +6005,9 @@
   <data name="Owner-operators" xml:space="preserve">
     <value>Owner-operators</value>
   </data>
+  <data name="Page" xml:space="preserve">
+    <value>Page</value>
+  </data>
   <data name="Page not found" xml:space="preserve">
     <value>Page not found</value>
   </data>
@@ -5911,6 +6040,9 @@
   </data>
   <data name="Pages outside every area (home, search, your own password and API keys) are open to everyone who can sign in; search only shows what a set can open." xml:space="preserve">
     <value>Pages outside every area (home, search, your own password and API keys) are open to everyone who can sign in; search only shows what a set can open.</value>
+  </data>
+  <data name="Pages that don't fit in these rows go under More at the end of the bar. Phones always keep one row." xml:space="preserve">
+    <value>Pages that don't fit in these rows go under More at the end of the bar. Phones always keep one row.</value>
   </data>
   <data name="Pages, reports and settings" xml:space="preserve">
     <value>Pages, reports and settings</value>
@@ -6497,6 +6629,9 @@
   <data name="Print paychecks" xml:space="preserve">
     <value>Print paychecks</value>
   </data>
+  <data name="Print queue" xml:space="preserve">
+    <value>Print queue</value>
+  </data>
   <data name="Print your checks" xml:space="preserve">
     <value>Print your checks</value>
   </data>
@@ -6992,6 +7127,9 @@
   <data name="Reminder emails before and after invoices fall due, and late fees on overdue balances." xml:space="preserve">
     <value>Reminder emails before and after invoices fall due, and late fees on overdue balances.</value>
   </data>
+  <data name="Reminders and late fees" xml:space="preserve">
+    <value>Reminders and late fees</value>
+  </data>
   <data name="Reminders are off" xml:space="preserve">
     <value>Reminders are off</value>
   </data>
@@ -7081,6 +7219,9 @@
   </data>
   <data name="Report" xml:space="preserve">
     <value>Report</value>
+  </data>
+  <data name="Report a security problem" xml:space="preserve">
+    <value>Report a security problem</value>
   </data>
   <data name="Report {0} to {1}'s new hire registry by {2}" xml:space="preserve">
     <value>Report {0} to {1}'s new hire registry by {2}</value>
@@ -7250,6 +7391,9 @@
   <data name="Row {0} was drop shipped" xml:space="preserve">
     <value>Row {0} was drop shipped</value>
   </data>
+  <data name="Rows of links" xml:space="preserve">
+    <value>Rows of links</value>
+  </data>
   <data name="Rows to add" xml:space="preserve">
     <value>Rows to add</value>
   </data>
@@ -7399,6 +7543,9 @@
   </data>
   <data name="Save return" xml:space="preserve">
     <value>Save return</value>
+  </data>
+  <data name="Save rows" xml:space="preserve">
+    <value>Save rows</value>
   </data>
   <data name="Save settings" xml:space="preserve">
     <value>Save settings</value>
@@ -7625,6 +7772,9 @@
   <data name="Send back" xml:space="preserve">
     <value>Send back</value>
   </data>
+  <data name="Send feedback" xml:space="preserve">
+    <value>Send feedback</value>
+  </data>
   <data name="Send from" xml:space="preserve">
     <value>Send from</value>
   </data>
@@ -7640,6 +7790,9 @@
   <data name="Sends the claim back to be fixed and handed in again." xml:space="preserve">
     <value>Sends the claim back to be fixed and handed in again.</value>
   </data>
+  <data name="Sent" xml:space="preserve">
+    <value>Sent</value>
+  </data>
   <data name="Sent back" xml:space="preserve">
     <value>Sent back</value>
   </data>
@@ -7654,6 +7807,9 @@
   </data>
   <data name="Sent in the last hour already, so left out: {0}." xml:space="preserve">
     <value>Sent in the last hour already, so left out: {0}.</value>
+  </data>
+  <data name="Sent lately" xml:space="preserve">
+    <value>Sent lately</value>
   </data>
   <data name="Sent to" xml:space="preserve">
     <value>Sent to</value>
@@ -7705,6 +7861,9 @@
   </data>
   <data name="Setting it up, step by step" xml:space="preserve">
     <value>Setting it up, step by step</value>
+  </data>
+  <data name="setting up a new company" xml:space="preserve">
+    <value>setting up a new company</value>
   </data>
   <data name="Setting up Cloudflare stopped part way. Run OpenBook Server - Reach from outside again on the server computer to finish it." xml:space="preserve">
     <value>Setting up Cloudflare stopped part way. Run OpenBook Server - Reach from outside again on the server computer to finish it.</value>
@@ -7946,8 +8105,14 @@
   <data name="Someone whose permission set reaches only their own customers, linked to this person, also reaches every customer in these." xml:space="preserve">
     <value>Someone whose permission set reaches only their own customers, linked to this person, also reaches every customer in these.</value>
   </data>
+  <data name="Something an assistant couldn't help with is worth telling us about." xml:space="preserve">
+    <value>Something an assistant couldn't help with is worth telling us about.</value>
+  </data>
   <data name="Something answered at {0}, but not this OpenBook ({1}). Check where the tunnel or proxy points." xml:space="preserve">
     <value>Something answered at {0}, but not this OpenBook ({1}). Check where the tunnel or proxy points.</value>
+  </data>
+  <data name="Something that doesn't work" xml:space="preserve">
+    <value>Something that doesn't work</value>
   </data>
   <data name="Something went wrong" xml:space="preserve">
     <value>Something went wrong</value>
@@ -7969,6 +8134,9 @@
   </data>
   <data name="Start a new company" xml:space="preserve">
     <value>Start a new company</value>
+  </data>
+  <data name="Start a new company, or see them all" xml:space="preserve">
+    <value>Start a new company, or see them all</value>
   </data>
   <data name="Start a new invoice" xml:space="preserve">
     <value>Start a new invoice</value>
@@ -8150,6 +8318,12 @@
   <data name="Store address" xml:space="preserve">
     <value>Store address</value>
   </data>
+  <data name="Subject" xml:space="preserve">
+    <value>Subject</value>
+  </data>
+  <data name="Subject or message" xml:space="preserve">
+    <value>Subject or message</value>
+  </data>
   <data name="Subtotal" xml:space="preserve">
     <value>Subtotal</value>
   </data>
@@ -8167,6 +8341,9 @@
   </data>
   <data name="Support file" xml:space="preserve">
     <value>Support file</value>
+  </data>
+  <data name="Switch company" xml:space="preserve">
+    <value>Switch company</value>
   </data>
   <data name="Switch off" xml:space="preserve">
     <value>Switch off</value>
@@ -8273,6 +8450,12 @@
   <data name="Tell other systems about changes as they happen." xml:space="preserve">
     <value>Tell other systems about changes as they happen.</value>
   </data>
+  <data name="Tell us more" xml:space="preserve">
+    <value>Tell us more</value>
+  </data>
+  <data name="Tell us what would make OpenBook easier: an idea, a screen that's hard to use, a word that's unclear, or something that doesn't work. Nothing is too small." xml:space="preserve">
+    <value>Tell us what would make OpenBook easier: an idea, a screen that's hard to use, a word that's unclear, or something that doesn't work. Nothing is too small.</value>
+  </data>
   <data name="Terms" xml:space="preserve">
     <value>Terms</value>
   </data>
@@ -8290,6 +8473,9 @@
   </data>
   <data name="Text messages" xml:space="preserve">
     <value>Text messages</value>
+  </data>
+  <data name="Text set-up" xml:space="preserve">
+    <value>Text set-up</value>
   </data>
   <data name="Texts carry a link, which needs the address customers open OpenBook at." xml:space="preserve">
     <value>Texts carry a link, which needs the address customers open OpenBook at.</value>
@@ -8612,6 +8798,9 @@
   <data name="The last good one was {0}" xml:space="preserve">
     <value>The last good one was {0}</value>
   </data>
+  <data name="The latest {0} emails and texts. Each document also lists its own under Email history." xml:space="preserve">
+    <value>The latest {0} emails and texts. Each document also lists its own under Email history.</value>
+  </data>
   <data name="The lines" xml:space="preserve">
     <value>The lines</value>
   </data>
@@ -8660,6 +8849,12 @@
   <data name="The office's own networks, one to a line, such as 192.168.1.0/24 or a single address. Not this computer's 127.0.0.1, and never a whole internet provider's." xml:space="preserve">
     <value>The office's own networks, one to a line, such as 192.168.1.0/24 or a single address. Not this computer's 127.0.0.1, and never a whole internet provider's.</value>
   </data>
+  <data name="The OpenBook guide for AI assistants" xml:space="preserve">
+    <value>The OpenBook guide for AI assistants</value>
+  </data>
+  <data name="The OpenBook team reads every one, and you can follow the answer on GitHub." xml:space="preserve">
+    <value>The OpenBook team reads every one, and you can follow the answer on GitHub.</value>
+  </data>
   <data name="The owner's share of the customer's other charges, in percent; blank passes none of it. Tolls are paid as a reimbursement, the rest as earnings." xml:space="preserve">
     <value>The owner's share of the customer's other charges, in percent; blank passes none of it. Tolls are paid as a reimbursement, the rest as earnings.</value>
   </data>
@@ -8671,6 +8866,9 @@
   </data>
   <data name="The page holds several checks; this one is outlined." xml:space="preserve">
     <value>The page holds several checks; this one is outlined.</value>
+  </data>
+  <data name="The page you came from. Record numbers are left out." xml:space="preserve">
+    <value>The page you came from. Record numbers are left out.</value>
   </data>
   <data name="The pages between Home and Settings, counted from the left, including any under More. With the menu shown as a bar." xml:space="preserve">
     <value>The pages between Home and Settings, counted from the left, including any under More. With the menu shown as a bar.</value>
@@ -8780,6 +8978,9 @@
   <data name="The steps below work the same way once it's done." xml:space="preserve">
     <value>The steps below work the same way once it's done.</value>
   </data>
+  <data name="The subject and message each kind of email starts with. Each email can still be changed before it goes." xml:space="preserve">
+    <value>The subject and message each kind of email starts with. Each email can still be changed before it goes.</value>
+  </data>
   <data name="The test text has gone. If it doesn't arrive within a minute, look it up in the Twilio Console under Monitor, Messaging." xml:space="preserve">
     <value>The test text has gone. If it doesn't arrive within a minute, look it up in the Twilio Console under Monitor, Messaging.</value>
   </data>
@@ -8789,17 +8990,26 @@
   <data name="The third page" xml:space="preserve">
     <value>The third page</value>
   </data>
+  <data name="The top bar takes 1 to 3 rows." xml:space="preserve">
+    <value>The top bar takes 1 to 3 rows.</value>
+  </data>
   <data name="The truck spent {0} hours at this load's stops beyond 2 free hours at each. Charge it here; charging it again replaces the detention charge." xml:space="preserve">
     <value>The truck spent {0} hours at this load's stops beyond 2 free hours at each. Charge it here; charging it again replaces the detention charge.</value>
   </data>
   <data name="The upload" xml:space="preserve">
     <value>The upload</value>
   </data>
-  <data name="The user guide and the keyboard shortcuts" xml:space="preserve">
-    <value>The user guide and the keyboard shortcuts</value>
+  <data name="The user guide" xml:space="preserve">
+    <value>The user guide</value>
+  </data>
+  <data name="The user guide, the keyboard shortcuts, and sending feedback" xml:space="preserve">
+    <value>The user guide, the keyboard shortcuts, and sending feedback</value>
   </data>
   <data name="The user ID is the one you sign in to Business Services Online with, to upload the file. The SSA and Georgia write to the contact about any problem with the file." xml:space="preserve">
     <value>The user ID is the one you sign in to Business Services Online with, to upload the file. The SSA and Georgia write to the contact about any problem with the file.</value>
+  </data>
+  <data name="The usual" xml:space="preserve">
+    <value>The usual</value>
   </data>
   <data name="The usual one for what it's for" xml:space="preserve">
     <value>The usual one for what it's for</value>
@@ -8824,6 +9034,9 @@
   </data>
   <data name="The whole user guide" xml:space="preserve">
     <value>The whole user guide</value>
+  </data>
+  <data name="The whole user guide in one file" xml:space="preserve">
+    <value>The whole user guide in one file</value>
   </data>
   <data name="The wording of each email (invoices, statements, reminders and more), with a live preview in your design's look." xml:space="preserve">
     <value>The wording of each email (invoices, statements, reminders and more), with a live preview in your design's look.</value>
@@ -9034,6 +9247,9 @@
   </data>
   <data name="This is a Tailscale address. From this server it opens through your own tailnet, so the check shows that OpenBook answers there, not that the internet can reach it: that's Tailscale Funnel's setting, which OpenBook Server - Reach from outside turns on and checks on the server." xml:space="preserve">
     <value>This is a Tailscale address. From this server it opens through your own tailnet, so the check shows that OpenBook answers there, not that the internet can reach it: that's Tailscale Funnel's setting, which OpenBook Server - Reach from outside turns on and checks on the server.</value>
+  </data>
+  <data name="This is your only company." xml:space="preserve">
+    <value>This is your only company.</value>
   </data>
   <data name="This is your own claim (or you handed it in), so someone else with the accountant role approves or returns it." xml:space="preserve">
     <value>This is your own claim (or you handed it in), so someone else with the accountant role approves or returns it.</value>
@@ -9554,6 +9770,9 @@
   <data name="Use this bar somewhere else" xml:space="preserve">
     <value>Use this bar somewhere else</value>
   </data>
+  <data name="Use with an AI" xml:space="preserve">
+    <value>Use with an AI</value>
+  </data>
   <data name="Use {0} in customers' links" xml:space="preserve">
     <value>Use {0} in customers' links</value>
   </data>
@@ -9836,11 +10055,20 @@
   <data name="What do you sell it for?" xml:space="preserve">
     <value>What do you sell it for?</value>
   </data>
+  <data name="What each email says" xml:space="preserve">
+    <value>What each email says</value>
+  </data>
   <data name="What for" xml:space="preserve">
     <value>What for</value>
   </data>
+  <data name="What happens next" xml:space="preserve">
+    <value>What happens next</value>
+  </data>
   <data name="What is erased" xml:space="preserve">
     <value>What is erased</value>
+  </data>
+  <data name="What is it about?" xml:space="preserve">
+    <value>What is it about?</value>
   </data>
   <data name="What is it on?" xml:space="preserve">
     <value>What is it on?</value>
@@ -9919,6 +10147,9 @@
   </data>
   <data name="What you sell and buy" xml:space="preserve">
     <value>What you sell and buy</value>
+  </data>
+  <data name="What you were doing, what you expected, and what would help. Leave out names, amounts and anything else from your books." xml:space="preserve">
+    <value>What you were doing, what you expected, and what would help. Leave out names, amounts and anything else from your books.</value>
   </data>
   <data name="What's available is then what's on hand less what open sales orders still have to deliver, and an invoice, sales receipt or order that would use stock held for another order says so before you save. Nothing is refused. The wholesale edition turns this on." xml:space="preserve">
     <value>What's available is then what's on hand less what open sales orders still have to deliver, and an invoice, sales receipt or order that would use stock held for another order says so before you save. Nothing is refused. The wholesale edition turns this on.</value>
@@ -10106,6 +10337,12 @@
   <data name="Without one, Georgia tax is withheld as single with no allowances." xml:space="preserve">
     <value>Without one, Georgia tax is withheld as single with no allowances.</value>
   </data>
+  <data name="Worded with the reminder schedule." xml:space="preserve">
+    <value>Worded with the reminder schedule.</value>
+  </data>
+  <data name="Wording" xml:space="preserve">
+    <value>Wording</value>
+  </data>
   <data name="Work faster with the keyboard" xml:space="preserve">
     <value>Work faster with the keyboard</value>
   </data>
@@ -10214,6 +10451,9 @@
   <data name="You have {0} keys" xml:space="preserve">
     <value>You have {0} keys</value>
   </data>
+  <data name="You need a free GitHub account to send it. Everything on GitHub's issue page is public, so read it over first." xml:space="preserve">
+    <value>You need a free GitHub account to send it. Everything on GitHub's issue page is public, so read it over first.</value>
+  </data>
   <data name="You owe" xml:space="preserve">
     <value>You owe</value>
   </data>
@@ -10273,6 +10513,9 @@
   </data>
   <data name="Your companies" xml:space="preserve">
     <value>Your companies</value>
+  </data>
+  <data name="Your company" xml:space="preserve">
+    <value>Your company</value>
   </data>
   <data name="Your company's name and contact details (printed on invoices and other forms), how its books are kept, and what the menu leads with. Saving changes nothing already entered." xml:space="preserve">
     <value>Your company's name and contact details (printed on invoices and other forms), how its books are kept, and what the menu leads with. Saving changes nothing already entered.</value>
@@ -10528,6 +10771,9 @@
   </data>
   <data name="{0} loaded, {1} empty" xml:space="preserve">
     <value>{0} loaded, {1} empty</value>
+  </data>
+  <data name="{0} logo" xml:space="preserve">
+    <value>{0} logo</value>
   </data>
   <data name="{0} matches. Enter opens the first." xml:space="preserve">
     <value>{0} matches. Enter opens the first.</value>

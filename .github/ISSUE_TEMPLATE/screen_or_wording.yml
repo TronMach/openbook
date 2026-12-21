@@ -1,0 +1,30 @@
+name: A screen or wording that could be better
+description: A page that's hard to use, a button in the wrong place, a step that takes too many clicks, or words that are unclear. Nothing is too small.
+labels: ['interface']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you: small things like these are how OpenBook gets easier to use. **Leave out anything private**: no customer or vendor names, amounts from real books, passwords or keys. A screenshot helps, with private details covered.
+  - type: textarea
+    id: what
+    attributes:
+      label: What could be better
+      description: What you were doing, what got in the way, and what you'd expect instead (for example "On a new bill the Save button is below the fold, so I scroll every time").
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The address after the server name, like /sales/invoices/new. Help → Send feedback fills it in.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Settings → System shows it. Help → Send feedback fills it in.
+  - type: textarea
+    id: idea
+    attributes:
+      label: An idea for it (optional)
+      description: How you'd change it, if you have a thought. "I'm not sure, it just feels slow" is fine too.

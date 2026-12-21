@@ -92,6 +92,25 @@ else if (Imported is { } imported)
     </form>
 }
 
+<h2 id="rows">@L["Rows of links"]</h2>
+<form method="post" action="/account/top-bar/rows" class="bar-rows">
+    <AntiforgeryToken />
+    <input type="hidden" name="returnUrl" value="/account/top-bar#rows" />
+    <fieldset>
+        <legend>@L["How many rows the top bar may take on a wide screen"]</legend>
+        @for (var rows = TopBar.MinRows; rows <= TopBar.MaxRows; rows++)
+        {
+            var value = rows;
+            <label class="inline-choice">
+                <input type="radio" name="rows" value="@value" checked="@(_view?.BarRows == value)" />
+                @(value switch { 1 => L["1 row"], 2 => L["2 rows (the usual)"], _ => L["3 rows"] })
+            </label>
+        }
+    </fieldset>
+    <p class="hint">@L["Pages that don't fit in these rows go under More at the end of the bar. Phones always keep one row."]</p>
+    <button type="submit" class="secondary">@L["Save rows"]</button>
+</form>
+
 <h2>@L["Use this bar somewhere else"]</h2>
 <p class="muted">@L["Export saves your bar to a file. Import that file in another copy of OpenBook, or in another company, to get the same bar without setting it up again."]</p>
 <p><a class="button secondary" href="/account/top-bar/export" download>@L["Export to a file"]</a></p>
@@ -198,6 +217,7 @@ else if (Imported is { } imported)
     private string? Message(string? code) => code switch
     {
         null or "" => null,
+        "topbar.rows_invalid" => L["The top bar takes 1 to 3 rows."],
         "topbar.full" => (string)L["Your top bar is full. Remove a page to make room for another."],
         "topbar.name_too_long" => L["A name on the top bar can be at most {0} characters.", TopBar.MaxNameLength],
         "topbar.cant_pin" => L["That page can't go on the top bar."],

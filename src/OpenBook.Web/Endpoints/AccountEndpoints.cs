@@ -142,6 +142,14 @@ public static class AccountEndpoints
             return await ChangeBar(() => views.RenamePinAsync(form["path"].ToString(), form["name"].ToString(), UsualBar(view), ct), form);
         }).RequireAuthorization();
 
+        // How many rows of links the bar may take on a wide screen (2026-12-21): 1, 2 (the usual) or 3.
+        app.MapPost("/account/top-bar/rows", async (IFormCollection form, ViewModeService views, CancellationToken ct) =>
+        {
+            if (!int.TryParse(form["rows"], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var rows))
+                return Results.BadRequest();
+            return await ChangeBar(() => views.SetBarRowsAsync(rows, ct), form);
+        }).RequireAuthorization();
+
         app.MapPost("/account/top-bar/reset", async (IFormCollection form, ViewModeService views, CancellationToken ct) =>
             await ChangeBar(() => views.ResetBarAsync(ct), form)).RequireAuthorization();
 

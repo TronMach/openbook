@@ -56,6 +56,12 @@ public sealed class ViewPreference
     /// </summary>
     public bool OwnBar { get; private set; }
 
+    /// <summary>
+    /// How many rows of links the bar may take on a wide screen before the rest go under More ▾ (1 to 3; 2 unless they
+    /// chose, 2026-12-21). Phones keep one row whatever this says.
+    /// </summary>
+    public int BarRows { get; private set; } = TopBar.DefaultRows;
+
     /// <summary>Their own top bar between Home and Settings, in order (only while <see cref="OwnBar"/>).</summary>
     public IReadOnlyList<PinnedPage> Pins => [.. _pins.OrderBy(p => p.Position)];
 
@@ -80,6 +86,12 @@ public sealed class ViewPreference
     public void ShowIcons(bool show) => HideIcons = !show;
 
     public void ShowShortcutsCard(bool show) => HideShortcutsCard = !show;
+
+    /// <summary>How many rows of links their top bar may take (<see cref="TopBar.MinRows"/> to <see cref="TopBar.MaxRows"/>).</summary>
+    public void SetBarRows(int rows) =>
+        BarRows = rows is >= TopBar.MinRows and <= TopBar.MaxRows
+            ? rows
+            : throw new DomainException("topbar.rows_invalid", $"The top bar takes {TopBar.MinRows} to {TopBar.MaxRows} rows.");
 
     /// <summary>
     /// Adds a page at the end of their bar; nothing happens when it's there already. The first change to the bar
