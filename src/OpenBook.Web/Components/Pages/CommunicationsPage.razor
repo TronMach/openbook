@@ -1,0 +1,145 @@
+@page "/settings/communications"
+@inject SettingsCatalog Settings
+@inject EmailService Email
+
+@* The communications center (2026-12-21): everything about what goes out to customers and vendors in one place — how
+   email and texts are sent, how invoices and statements look, what each message says, reminders, and a log of what went.
+   Each part still has its own settings page; this one shows how each is set now and opens it. *@
+<PageTitle>@L["Communications center"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Communications center"]</h1>
+        <ActionLink Class="button secondary" Href="/settings">@L["Settings"]</ActionLink>
+    </div>
+    <p class="muted">@L["Everything that goes out to customers and vendors: how it's sent, how it looks, what it says, and what went out lately."] <HelpLink Chapter="29-email" Text="@L["More in the user guide"]" /></p>
+
+    <div class="report-list comms-grid">
+        @foreach (var part in _parts)
+        {
+            <section class="card comms-part">
+                <h2>@part.Entry.Title</h2>
+                <p class="muted">@part.Entry.About</p>
+                @if (part.Status is { } status)
+                {
+                    <p class="@(status.Attention ? "status attention" : "status")"><strong>@L["Now:"]</strong> @status.Text</p>
+                }
+                <p><ActionLink Class="button secondary" Href="@part.Entry.Href">@part.Open</ActionLink></p>
+            </section>
+        }
+    </div>
+
+    @if (_wording.Count > 0)
+    {
+        <section class="card">
+            <h2 id="wording">@L["What each email says"]</h2>
+            <p class="muted">@L["The subject and message each kind of email starts with. Each email can still be changed before it goes."]</p>
+            <div class="table-scroll">
+                <table class="table">
+                    <thead><tr><th>@L["Email"]</th><th>@L["Subject"]</th><th>@L["Wording"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var t in _wording)
+                        {
+                            <tr>
+                                <td>@EmailTemplates.Label(t.Kind)</td>
+                                <td>@t.Subject</td>
+                                <td class="muted">@(t.IsUsual ? L["The usual"] : L["Changed {0} by {1}", t.UpdatedAt!.Value.InCompanyTime().ToString("d"), t.UpdatedBy ?? ""])</td>
+                                <td><ActionLink Href="@($"/settings/email-templates/{EmailTemplates.Key(t.Kind)}")">@L["Change"]</ActionLink></td>
+                            </tr>
+                        }
+                        <tr>
+                            <td>@EmailTemplates.Label(EmailKind.Reminder)</td>
+                            <td colspan="2" class="muted">@L["Worded with the reminder schedule."]</td>
+                            <td><ActionLink Href="/sales/collections/settings">@L["Late fees and reminders"]</ActionLink></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    <section class="card">
+        <h2 id="sent">@L["Sent lately"]</h2>
+        @if (_sent.Count == 0)
+        {
+            <p class="muted">@L["Nothing has been emailed or texted from OpenBook yet."]</p>
+        }
+        else
+        {
+            <p class="muted">@L["The latest {0} emails and texts. Each document also lists its own under Email history.", _sent.Count]</p>
+            <div class="table-scroll">
+                <table class="table">
+                    <thead><tr><th>@L["Sent"]</th><th>@L["How"]</th><th>@L["What"]</th><th>@L["To"]</th><th>@L["Subject or message"]</th><th>@L["By"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var m in _sent)
+                        {
+                            <tr>
+                                <td>@m.SentAt.InCompanyTime().ToString("g")</td>
+                                <td>@(m.IsText ? L["Text"] : L["Email"])</td>
+                                <td>
+                                    @if (Links.ForAuditEntity(m.EntityType, m.EntityId) is { } href)
+                                    {
+                                        <ActionLink Href="@href">@EmailTemplates.Label(m.Kind)</ActionLink>
+                                    }
+                                    else
+                                    {
+                                        @EmailTemplates.Label(m.Kind)
+                                    }
+                                </td>
+                                <td class="wrap-anywhere">@m.To</td>
+                                <td>@m.Summary</td>
+                                <td>@m.SentBy</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p><ActionLink Href="/sales/scheduled-emails">@L["Emails waiting to be sent later"]</ActionLink></p>
+        }
+    </section>
+</div>
+
+@code {
+    /// <summary>How many emails and texts the log shows.</summary>
+    public const int LogSize = 50;
+
+    /// <summary>The settings this page gathers, in order, each with the words of its button.</summary>
+    public static readonly IReadOnlyList<string> Parts =
+        ["/settings/email", "/settings/forms", "/settings/email-templates", "/settings/texts", "/sales/collections/settings", "/print"];
+
+    private sealed record Part(SettingsEntry Entry, SettingsStatus? Status, string Open);
+
+    private readonly List<Part> _parts = [];
+    private IReadOnlyList<EmailWording> _wording = [];
+    private IReadOnlyList<SentMessage> _sent = [];
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var entries = (await Settings.BuildAsync(HttpContext.User)).SelectMany(s => s.Entries).ToList();
+        foreach (var href in Parts)
+        {
+            var entry = entries.FirstOrDefault(e => string.Equals(e.Href, href, StringComparison.OrdinalIgnoreCase))
+                ?? (href == "/print" ? new SettingsEntry("/print", L["Print queue"], L["Documents marked to print later, printed together in one go."]) : null);
+            if (entry is null)
+                continue;
+            // A setting the person can't open still shows how it's set, greyed out: an admin changes it.
+            var status = entry.Status is null ? null : await entry.Status();
+            _parts.Add(new Part(entry, status, href switch
+            {
+                "/settings/email" => L["Email set-up"],
+                "/settings/forms" => L["Designs"],
+                "/settings/email-templates" => L["All email wording"],
+                "/settings/texts" => L["Text set-up"],
+                "/sales/collections/settings" => L["Reminders and late fees"],
+                _ => L["Print queue"],
+            }));
+        }
+
+        if (HttpContext.User.CanReach("/settings/email-templates"))
+            _wording = await Email.TemplatesAsync(HttpContext.RequestAborted);
+        _sent = await Email.RecentAsync(LogSize, HttpContext.RequestAborted);
+    }
+}

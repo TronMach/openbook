@@ -67,6 +67,21 @@ public sealed partial class HelpGuide
         });
     }
 
+    /// <summary>A chapter's own Markdown, as written (null when there's no such chapter).</summary>
+    public string? MarkdownOf(HelpChapter chapter)
+    {
+        ArgumentNullException.ThrowIfNull(chapter);
+        var file = Path.Combine(_folder, chapter.Key + ".md");
+        return Find(chapter.Key) is null || !File.Exists(file) ? null : File.ReadAllText(file);
+    }
+
+    /// <summary>A chapter's section headings (## and ###), in order, without their marks.</summary>
+    public IReadOnlyList<string> Headings(HelpChapter chapter) =>
+        MarkdownOf(chapter) is not { } text
+            ? []
+            : [.. text.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.StartsWith("## ", StringComparison.Ordinal) || l.StartsWith("### ", StringComparison.Ordinal))
+                .Select(l => (l.StartsWith("### ", StringComparison.Ordinal) ? "  " : "") + Plain(l))];
+
     /// <summary>Headings and lines containing every word of the query, at most 30, chapters in order.</summary>
     public IReadOnlyList<HelpHit> Search(string query)
     {
@@ -185,6 +200,7 @@ public static class HelpTopics
         ("/settings/api-keys", "26-offline-cli-api"),
         ("/settings/plugins", "26-offline-cli-api"),
         ("/settings/webhooks", "26-offline-cli-api"),
+        ("/settings/communications", "29-email"),
         ("/settings/email-templates", "29-email"),
         ("/settings/email", "29-email"),
         ("/settings/texts", "29-email"),

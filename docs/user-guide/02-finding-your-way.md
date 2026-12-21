@@ -7,7 +7,7 @@ Every page has the same bar across the top:
 - **The menu**: Home, Accounts, Banking, Sales, Purchases, Inventory, Projects, Journal, Reports and Dashboard (the order depends on your edition, below), then **Settings**. Each has a small picture beside its name (a bank for **Banking**, a box for **Inventory**, a chart for **Reports**), the same picture wherever that area appears, so you can spot it at a glance.
 - **Go to…** opens a box where you type part of the name of any page, report, setting, customer, vendor, product or document and go straight to it (see [Go to anything](#go-to-anything)). **Ctrl + K** opens the same box on any page.
 - **Search** finds customers, vendors, products, accounts and transactions.
-- **Help** opens a short menu: **The guide for this page** (the chapter of this guide about the page you're on, see [Help inside OpenBook](#help-inside-openbook)), **The whole user guide** and **Keyboard shortcuts**.
+- **Help** opens a short menu: **The guide for this page** (the chapter of this guide about the page you're on, see [Help inside OpenBook](#help-inside-openbook)), **The whole user guide**, **Keyboard shortcuts**, **Use with an AI** and **Send feedback** (see [Use with an AI](#use-with-an-ai) and [Send feedback](#send-feedback)).
 - **Your username** opens a menu of your own things: who you're signed in as and your role, **Password and sessions**, **Two-factor sign-in**, **Passkeys**, **Offline capture on your phone**, **Language and region**, **Theme** (automatic, light or dark), **Switch to simple view** (a menu bar by task and a home page that walks through each step; see [The simple view](28-simple-view.md)), **Customize the top bar** (see below), **Show the menu as drop-downs**, **Hide the menu pictures** (names only; **Show the menu pictures** brings them back, and the choice is remembered wherever you sign in), and **Sign out**.
 
 ### The menu as a bar or as drop-downs
@@ -20,8 +20,9 @@ You can choose which pages sit on the menu bar, so the ones you use most are one
 
 - **Pin a page you're on:** select **＋** at the end of the bar. The page goes on the end of your bar. On a page that's already there, **−** takes it off.
 - **Customize the top bar** (under your username) lists the pages on your bar in order, each with **Move up**, **Move down**, **Rename** (type a shorter name, or clear it to go back to the usual one) and **Remove**. Under **Add a page**, every page you can open is listed by area, with the centers, the reports and the settings pages; type in **Find a page** to narrow the list, then select **Add**.
-- **Go back to the usual bar** takes off the pages you added and the names you gave them, and the bar follows your edition again.
-- **More:** when the bar has more pages than fit across your screen (or your phone), the last ones go under **More ▾**, just before **Settings**, in the same order. Select **More** to see them; **Customize the top bar** is at the bottom of its list. Make the window wider and they come back onto the bar. When the page you're on is one of them, **More** shows in bold.
+- **Go back to the usual bar** takes off the pages you added and the names you gave them, and the bar follows your edition again. Your choice of rows stays.
+- **Rows of links:** on **Customize the top bar**, choose **1 row**, **2 rows (the usual)** or **3 rows**, then select **Save rows**. The bar wraps onto that many rows on a wide screen before anything goes under **More**. On a phone it always keeps one row.
+- **More:** when the bar has more pages than fit in its rows across your screen (or your phone), the last ones go under **More ▾**, just before **Settings**, in the same order. Select **More** to see them; **Customize the top bar** is at the bottom of its list. Make the window wider, or choose more rows, and they come back onto the bar. When the page you're on is one of them, **More** shows in bold.
 - **Keys:** press `g` then `1` to `9` to open the first nine pages after **Home**, counted from the left, including the ones under **More**.
 - **Use this bar somewhere else:** **Export to a file** saves your bar, with the names you gave its pages, as `openbook-top-bar.json`. In another copy of OpenBook, or another company, open **Customize the top bar**, choose that file under **Top bar file** and select **Import**. The pages in the file replace the ones on your bar. A page you can't open there, or that that copy of OpenBook doesn't have, is left off, and the page says how many were.
 
@@ -39,9 +40,17 @@ When your role or permission set doesn't allow something, its button or link sti
 
 ## The home page
 
-In the full view the home page starts with two totals: **Customers owe you** (what's left on unpaid invoices less credits and payments not yet used, the same total as the A/R aging report it opens) and **You owe vendors** (bills that can be paid; it opens **Pay bills**). They show only to people who can see the dashboard. Below them it lists what's waiting under **To do**, each line linking to where it's done: overdue invoices, payments to deposit, bills due within a week, bills waiting for approval, bank lines to review, accounts to reconcile (not reconciled through the end of last month), estimates waiting for an answer, purchase orders still to receive, items to reorder, documents to check, receipts to record, figures in the books that don't agree and, for nonprofits, gifts not yet thanked. Only what you can act on is listed.
+In the full view, **Home** is your company's own page. Under the company's name (with its logo, when your usual form design has one), the edition, fiscal year and currency, it starts with two totals: **Customers owe you** (what's left on unpaid invoices less credits and payments not yet used, the same total as the A/R aging report it opens) and **You owe vendors** (bills that can be paid; it opens **Pay bills**). They show only to people who can see the dashboard.
 
-Under it, **Getting started** checks off the first steps as you do them: setting up the chart of accounts, adding bank accounts, a customer and your products and services, the first invoice, email, reconciling and scheduled backups. It goes away once every step is done. **Company** at the bottom shows the company's legal structure, currency and fiscal year.
+Three cards follow:
+
+- **Your company:** the legal name and structure, the fiscal year, and how the broad settings stand now, as **Settings** states them: **Sales tax**, **Email**, **Users and invitations**, **Backups** and **Closing date**. Each opens its page; only the ones you can open are listed. **Company details** and **All settings** are under them.
+- **Switch company** (OpenBook Desktop and OpenBook Server for Windows, for admins): which company is open, and a short form to open another. Choose the company, type your password and select **Back up and open**: the open company is backed up, closed for everyone signed in, and the other opens. **Start a new company, or see them all** opens **Settings → Companies** (see [Several companies](35-companies.md)).
+- **Help and guide:** the user guide, its **Getting started** chapter, the keyboard shortcuts, **Use with an AI** and **Send feedback**.
+
+Below the cards, **To do** lists what's waiting, each line linking to where it's done: overdue invoices, payments to deposit, bills due within a week, bills waiting for approval, bank lines to review, accounts to reconcile (not reconciled through the end of last month), estimates waiting for an answer, purchase orders still to receive, items to reorder, documents to check, receipts to record, figures in the books that don't agree and, for nonprofits, gifts not yet thanked. Only what you can act on is listed.
+
+Under it, **Getting started** checks off the first steps as you do them: setting up the chart of accounts, adding bank accounts, a customer and your products and services, the first invoice, email, reconciling and scheduled backups. It goes away once every step is done; its chapter stays under **Help and guide**.
 
 The simple view has its own home page; see [The simple view](28-simple-view.md#the-home-page).
 
@@ -54,6 +63,18 @@ The simple view has its own home page; see [The simple view](28-simple-view.md#t
 ## Help inside OpenBook
 
 This guide is part of OpenBook. **Help → The guide for this page** in the top bar opens the chapter about the page you're on; some pages have their own **Help** link to the right section. The guide's pages list every chapter down the side, link to each other, and have a search box that finds every heading and paragraph containing all the words you type. Press `g` then `?` to open the chapter for the current page, or `?` for the list of keyboard shortcuts, which links to the guide too.
+
+### Use with an AI
+
+**Help → Use with an AI** offers a file to give an AI assistant such as Claude, Gemini or ChatGPT, so it can tell you where things are in OpenBook and walk you through a job. **Download the guide** saves `openbook-ai-guide.md`: every page you can open and where it is, common jobs step by step, every setting, the keyboard shortcuts and this guide's chapters, for the version you're running. It holds nothing from your books (no names, amounts, documents or company name). **Download the whole user guide** saves every chapter of this guide in one file, for assistants that can read long files.
+
+In the assistant, start a new conversation, attach the file, and ask in your own words ("How do I record a payment from a customer?"). Download it again after OpenBook is updated. When an answer doesn't match your screen, this guide has the last word.
+
+### Send feedback
+
+**Help → Send feedback** is for anything that would make OpenBook easier, however small: an idea or something missing, a screen or wording that could be better, or something that doesn't work. Choose which, write a few words and what would help, and select **Open it on GitHub**. The page you came from (without record numbers) and the version are filled in for you.
+
+GitHub opens in a new tab with an issue ready to send on the OpenBook project. OpenBook sends nothing itself: read it over and select **Create** there, with a free GitHub account. Issues on GitHub are public, so leave out names, amounts and anything else from your books. A security problem goes privately instead (the project's SECURITY.md says how).
 
 ## Editions
 

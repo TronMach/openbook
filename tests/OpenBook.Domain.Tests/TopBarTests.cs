@@ -11,6 +11,23 @@ public class TopBarTests
     private static List<(string Path, string? Name)> Bar(ViewPreference view) => [.. view.Pins.Select(p => (p.Path, p.Name))];
 
     [Fact]
+    public void The_bar_takes_one_to_three_rows_two_until_chosen_and_keeps_them_when_reset()
+    {
+        var view = ViewPreference.Create("owner");
+        Assert.Equal(2, view.BarRows);
+        view.SetBarRows(3);
+        Assert.Equal(3, view.BarRows);
+        view.Pin("/customers/center", null, Usual);
+        view.ResetBar();
+        Assert.Equal(3, view.BarRows);
+        view.SetBarRows(1);
+        Assert.Equal(1, view.BarRows);
+        Assert.Equal("topbar.rows_invalid", Assert.Throws<DomainException>(() => view.SetBarRows(0)).Code);
+        Assert.Equal("topbar.rows_invalid", Assert.Throws<DomainException>(() => view.SetBarRows(4)).Code);
+        Assert.Equal(1, view.BarRows);
+    }
+
+    [Fact]
     public void The_first_change_starts_from_the_usual_bar_without_home_and_settings()
     {
         var view = ViewPreference.Create("owner");

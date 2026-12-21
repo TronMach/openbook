@@ -694,6 +694,11 @@ input.copy-link { width: 100%; font-family: ui-monospace, SFMono-Regular, Consol
 .topbar > nav.bar-fitted { flex-wrap: nowrap; min-width: 0; }
 .topbar:has(> nav.bar-fitted) { overflow-x: clip; }
 .topbar > nav.bar-fitted > * { flex: none; }
+/* Two or three rows (the person's choice, 2026-12-21): the bar wraps up to that many, then More ▾ takes the rest. */
+.topbar > nav.bar-fitted.bar-wraps { flex-wrap: wrap; row-gap: 0.35rem; }
+.bar-rows fieldset { border: 0; padding: 0; margin: 0 0 0.25rem; display: flex; flex-wrap: wrap; gap: 0.35rem 1.5rem; }
+.bar-rows legend { width: 100%; margin-bottom: 0.35rem; }
+.inline-choice { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2rem; }
 .bar-more > summary { display: inline-flex; align-items: center; min-height: 2rem; padding: 0.2rem 0.6rem; border-radius: 4px; color: var(--muted); user-select: none; white-space: nowrap; }
 .bar-more > summary:hover, .bar-more[open] > summary { background: var(--bg); color: var(--text); }
 .bar-more > summary.active { color: var(--text); font-weight: 600; }
@@ -1053,3 +1058,25 @@ button.small, .button.small { padding: 0.2rem 0.6rem; font-size: 0.85rem; min-he
     .goto-dialog { margin-top: 0.75rem; max-height: calc(100vh - 1.5rem); }
     .goto-hint { display: none; }
 }
+
+/* The communications center (2026-12-21): a card for each part of what goes out, then the wording and the log. */
+.comms-grid { margin-bottom: 1.5rem; }
+.comms-part h2 { font-size: 1.05rem; margin: 0 0 0.35rem; }
+.comms-part .status { margin: 0.5rem 0; }
+.comms-part .status.attention { color: var(--danger); }
+.wrap-anywhere { overflow-wrap: anywhere; }
+/* Send feedback (2026-12-21). */
+.feedback-kinds { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.35rem; }
+.feedback-kinds legend { font-weight: 600; margin-bottom: 0.35rem; }
+.feedback-form textarea { width: 100%; }
+/* Home as the company's own page (2026-12-21): its name and logo, then the company, switching and help cards. */
+.company-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.company-head h1 { margin: 0; }
+.company-head p { margin: 0.15rem 0 0; }
+.company-logo { max-height: 4rem; max-width: 10rem; object-fit: contain; }
+.home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.home-cards .card { margin: 0; }
+.home-cards h2 { font-size: 1.1rem; margin-top: 0; }
+.home-cards dd.attention { color: var(--danger); }
+.link-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.link-list .muted { font-size: 0.85rem; }

@@ -90,6 +90,9 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
             ]),
             new("sales", L["Sales and getting paid"], L["How invoices look, how they're sent and paid, and what you charge."],
             [
+                new("/settings/communications", L["Communications center"],
+                    L["Everything that goes out to customers and vendors in one place: email and texts, how invoices look, what each message says, reminders, and a log of what was sent."],
+                    Keywords: "communications email text sms invoice look design wording messages log sent history outbox reminders"),
                 new("/settings/forms", L["Invoice and form designs"],
                     L["The look of printed invoices, estimates, statements and purchase orders: logo, colors, fonts, columns and wording."],
                     Status("/settings/forms", async () =>

@@ -171,9 +171,56 @@ public sealed partial class SimpleViewWebTests
     }
 
     [Fact]
+    public async Task Each_person_chooses_one_to_three_rows_of_links_starting_at_two()
+    {
+        // 2026-12-21: the bar wraps to the rows chosen on Customize the top bar (two unless chosen) before More takes the
+        // rest; shortcuts.js reads them from data-bar-rows. Phones keep one row whatever is chosen.
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SetUp(browser, ("Input.DefaultViewMode", "Full"));
+        Assert.Contains("data-bar-rows=\"2\"", await browser.GetStringAsync("/"), StringComparison.Ordinal);
+
+        var customize = await browser.GetStringAsync("/account/top-bar");
+        Assert.Contains("Rows of links", customize, StringComparison.Ordinal);
+        Assert.Matches("<input type=\"radio\" name=\"rows\" value=\"2\" checked", customize);
+
+        Task<HttpResponseMessage> Rows(string rows) => browser.PostAsync("/account/top-bar/rows", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = TokenIn(customize),
+            ["rows"] = rows,
+            ["returnUrl"] = "/account/top-bar#rows",
+        }));
+
+        var saved = await Rows("3");
+        Assert.Equal("/account/top-bar#rows", saved.Headers.Location?.OriginalString);
+        Assert.Contains("data-bar-rows=\"3\"", await browser.GetStringAsync("/"), StringComparison.Ordinal);
+        Assert.Matches("<input type=\"radio\" name=\"rows\" value=\"3\" checked", await browser.GetStringAsync("/account/top-bar"));
+
+        // Rows are kept apart from the pages: going back to the usual bar keeps them.
+        await browser.PostAsync("/account/top-bar/reset", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = TokenIn(customize),
+            ["returnUrl"] = "/account/top-bar",
+        }));
+        Assert.Contains("data-bar-rows=\"3\"", await browser.GetStringAsync("/"), StringComparison.Ordinal);
+
+        // Only 1 to 3, said so on the page; anything that isn't a number is refused outright (a bad request, which a
+        // browser's form post sees as the not-found page).
+        Assert.Equal("/account/top-bar?error=topbar.rows_invalid", (await Rows("4")).Headers.Location?.OriginalString);
+        Assert.Equal("/account/top-bar?error=topbar.rows_invalid", (await Rows("0")).Headers.Location?.OriginalString);
+        Assert.Contains("The top bar takes 1 to 3 rows.", await browser.GetStringAsync("/account/top-bar?error=topbar.rows_invalid"), StringComparison.Ordinal);
+        var notANumber = await Rows("two");
+        Assert.True(notANumber.StatusCode == HttpStatusCode.BadRequest || notANumber.Headers.Location?.OriginalString == "/not-found",
+            $"{notANumber.StatusCode} {notANumber.Headers.Location}");
+        Assert.Contains("data-bar-rows=\"3\"", await browser.GetStringAsync("/"), StringComparison.Ordinal);
+
+        Assert.Equal("/account/top-bar#rows", (await Rows("1")).Headers.Location?.OriginalString);
+        Assert.Contains("data-bar-rows=\"1\"", await browser.GetStringAsync("/"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_bar_carries_a_More_menu_and_marks_the_pages_it_may_move()
     {
-        // Milestone 3 (2026-12-17): shortcuts.js keeps the bar on one line, moving the last pages that don't fit into
+        // Milestone 3 (2026-12-17): shortcuts.js keeps the bar to its rows (one, then 1 to 3 from 2026-12-21), moving the last pages that don't fit into
         // More, and g then 1 to 9 counts them. Here, what the server draws for it; the moving is BrowserTests'.
         var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         await SetUp(browser, ("Input.DefaultViewMode", "Full"));

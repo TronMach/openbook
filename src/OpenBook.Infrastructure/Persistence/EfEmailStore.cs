@@ -35,6 +35,15 @@ internal sealed class EfEmailStore(OpenBookDbContext db) : IEmailStore
         [.. (await db.SentTexts.AsNoTracking().Where(t => t.EntityType == entityType && t.EntityId == entityId).ToListAsync(ct))
             .OrderByDescending(t => t.SentAt).ThenByDescending(t => t.Id)];
 
+    // Ids are version 7 (time-ordered), so the newest are found by id; the few taken are then ordered by when they went.
+    public async Task<IReadOnlyList<SentEmail>> ListRecentSentAsync(int take, CancellationToken ct) =>
+        [.. (await db.SentEmails.AsNoTracking().OrderByDescending(e => e.Id).Take(take).ToListAsync(ct))
+            .OrderByDescending(e => e.SentAt).ThenByDescending(e => e.Id)];
+
+    public async Task<IReadOnlyList<SentText>> ListRecentSentTextsAsync(int take, CancellationToken ct) =>
+        [.. (await db.SentTexts.AsNoTracking().OrderByDescending(t => t.Id).Take(take).ToListAsync(ct))
+            .OrderByDescending(t => t.SentAt).ThenByDescending(t => t.Id)];
+
     public void Add(TextSettings settings) => db.TextSettings.Add(settings);
 
     public void Add(SentText text) => db.SentTexts.Add(text);

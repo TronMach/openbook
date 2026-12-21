@@ -5,6 +5,9 @@
 @inject HomeWorkflowService Workflow
 @inject ReceivablesService Receivables
 @inject IPurchasesStore Purchases
+@inject SettingsCatalog Settings
+@inject FormDesignService Designs
+@inject OpenBook.Web.Hosting.CompanySwitch Switch
 
 <PageTitle>@(_company?.Name ?? "OpenBook")</PageTitle>
 
@@ -17,7 +20,19 @@
 }
 else if (_company is not null)
 {
-    <h1>@_company.Name</h1>
+    @* Home is the company's own page (2026-12-21): the company at a glance, switching to another company, and help; then
+       the two totals, what's waiting, and the getting-started list until it's done. *@
+    <div class="wide">
+    <div class="company-head">
+        @if (_hasLogo)
+        {
+            <img class="company-logo" src="/home/logo" alt="@L["{0} logo", _company.Name]" />
+        }
+        <div>
+            <h1>@_company.Name</h1>
+            <p class="muted">@Editions.Label(_company.Edition) · @L["Fiscal year starts in {0}", Labels.Month(_company.FiscalYearStartMonth)] · @_company.HomeCurrency</p>
+        </div>
+    </div>
 
     @if (_owedToYou is not null || _youOwe is not null)
     {
@@ -35,6 +50,79 @@ else if (_company is not null)
         </div>
     }
 
+    <div class="home-cards">
+        <section class="card company-card" aria-labelledby="company-card-title">
+            <h2 id="company-card-title">@L["Your company"]</h2>
+            <dl class="facts">
+                @if (_company.LegalName is not null)
+                {
+                    <dt>@L["Legal name"]</dt>
+                    <dd>@_company.LegalName</dd>
+                }
+                <dt>@L["Legal structure"]</dt>
+                <dd>@Labels.For(_company.BusinessType)</dd>
+                <dt>@L["Fiscal year"]</dt>
+                <dd>@L["Starts in {0}; current year began {1}", Labels.Month(_company.FiscalYearStartMonth), _company.FiscalYearStart(CompanyTime.Today).ToString("d")]</dd>
+                @foreach (var fact in _facts)
+                {
+                    <dt><a href="@fact.Href">@fact.Title</a></dt>
+                    <dd class="@(fact.Attention ? "attention" : null)">@fact.Status</dd>
+                }
+            </dl>
+            <p class="inline-actions">
+                <ActionLink Href="/settings/company">@L["Company details"]</ActionLink>
+                <ActionLink Href="/settings">@L["All settings"]</ActionLink>
+            </p>
+        </section>
+
+        @if (Switch.Companies is { } companies && HttpContext.User.CanReach("/settings/companies"))
+        {
+            var others = companies.Shown.Where(c => c.Id != companies.Open.Id).ToList();
+            <section class="card switch-card" aria-labelledby="switch-card-title">
+                <h2 id="switch-card-title">@L["Switch company"]</h2>
+                <p class="muted">@L["Open now: {0}. Opening another backs this one up first, then closes it for everyone signed in.", companies.Open.DisplayName]</p>
+                @if (others.Count > 0)
+                {
+                    <PostForm Action="/settings/companies/open">
+                        <AntiforgeryToken />
+                        <div class="field">
+                            <label for="home-open-id">@L["Company"]</label>
+                            <select id="home-open-id" name="id" required>
+                                @foreach (var other in others)
+                                {
+                                    <option value="@other.Id">@other.DisplayName</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="home-open-password">@L["Your password"]</label>
+                            <input id="home-open-password" name="password" type="password" autocomplete="current-password" required />
+                        </div>
+                        <div class="actions"><button type="submit">@L["Back up and open"]</button></div>
+                    </PostForm>
+                }
+                else
+                {
+                    <p>@L["This is your only company."]</p>
+                }
+                <p><a href="/settings/companies">@L["Start a new company, or see them all"]</a></p>
+            </section>
+        }
+
+        <section class="card help-card" aria-labelledby="help-card-title">
+            <h2 id="help-card-title">@L["Help and guide"]</h2>
+            <ul class="link-list">
+                <li><a href="/help">@L["The user guide"]</a> <span class="muted">@L["every area, step by step"]</span></li>
+                <li><a href="/help/01-getting-started">@L["Getting started"]</a> <span class="muted">@L["setting up a new company"]</span></li>
+                <li><a href="/shortcuts">@L["Keyboard shortcuts"]</a></li>
+                <li><a href="/help/ai-guide">@L["Use with an AI"]</a> <span class="muted">@L["a file that lets Claude, Gemini or ChatGPT guide you"]</span></li>
+                <li><a href="/help/feedback?from=/">@L["Send feedback"]</a> <span class="muted">@L["ideas, screens, wording, problems: nothing is too small"]</span></li>
+            </ul>
+        </section>
+    </div>
+
+    <TodoList User="HttpContext.User" Company="_company" />
+
     @if (Editions.Shortcuts(_company.Edition) is { Count: > 0 } shortcuts)
     {
         <div class="report-list" style="margin-bottom: 1.5rem">
@@ -48,26 +136,8 @@ else if (_company is not null)
         </div>
     }
 
-    <TodoList User="HttpContext.User" Company="_company" />
     @KeyboardCard
-
-    <details class="card company-facts">
-        <summary>@L["Company"]</summary>
-        <dl class="facts">
-            @if (_company.LegalName is not null)
-            {
-                <dt>@L["Legal name"]</dt>
-                <dd>@_company.LegalName</dd>
-            }
-            <dt>@L["Legal structure"]</dt>
-            <dd>@Labels.For(_company.BusinessType)</dd>
-            <dt>@L["Home currency"]</dt>
-            <dd>@_company.HomeCurrency</dd>
-            <dt>@L["Fiscal year"]</dt>
-            <dd>@L["Starts in {0}; current year began {1}", Labels.Month(_company.FiscalYearStartMonth), _company.FiscalYearStart(CompanyTime.Today).ToString("d")]</dd>
-        </dl>
-        <p class="muted">@L["Everything is also available through the REST API under /api."] <ActionLink Href="/settings/company">@L["Company details"]</ActionLink></p>
-    </details>
+    </div>
 }
 
 @code {
@@ -105,6 +175,16 @@ else if (_company is not null)
     private decimal? _owedToYou;
     private decimal? _youOwe;
 
+    // The company card's settings at a glance, as the Settings page states them, and whether a logo is set.
+    private sealed record Fact(string Href, string Title, string Status, bool Attention);
+
+    private readonly List<Fact> _facts = [];
+    private bool _hasLogo;
+
+    /// <summary>The settings the company card shows, in order: only those the person can open.</summary>
+    public static readonly IReadOnlyList<string> CompanyFacts =
+        ["/sales-tax", "/settings/email", "/settings/users", "/backup", "/settings/close-books"];
+
     protected override async Task OnInitializedAsync()
     {
         _company = await Companies.GetCompanyAsync(HttpContext.RequestAborted);
@@ -114,7 +194,12 @@ else if (_company is not null)
         _keyboardCard = view.ShortcutsCard;
         if (view.Mode == OpenBook.Domain.Companies.ViewMode.Simple)
             _figures = await Workflow.FiguresAsync(CompanyTime.Today, HttpContext.RequestAborted);
-        else if (HttpContext.User.CanReach("/dashboard"))
+        else
+        {
+            await LoadCompanyCardAsync();
+        }
+
+        if (view.Mode != OpenBook.Domain.Companies.ViewMode.Simple && HttpContext.User.CanReach("/dashboard"))
         {
             // The A/R aging total, which the figure links to: open invoices less unused credits and payments, as the
             // balance sheet's Accounts receivable. Open invoices alone came out higher than the page it opens.
@@ -123,5 +208,19 @@ else if (_company is not null)
             if (HttpContext.User.CanReach("/purchases/pay-bills"))
                 _youOwe = (await Purchases.ListOpenBillsAsync(null, HttpContext.RequestAborted)).Where(b => b.CanBePaid).Sum(b => b.Balance);
         }
+    }
+
+    private async Task LoadCompanyCardAsync()
+    {
+        var entries = (await Settings.BuildAsync(HttpContext.User)).SelectMany(s => s.Entries).ToList();
+        foreach (var href in CompanyFacts)
+        {
+            if (!HttpContext.User.CanReach(href) || entries.FirstOrDefault(e => e.Href == href) is not { Status: { } status } entry)
+                continue;
+            if (await status() is { } now)
+                _facts.Add(new Fact(href, entry.Title, now.Text, now.Attention));
+        }
+
+        _hasLogo = (await Designs.DefaultAsync(HttpContext.RequestAborted)).Logo is { Length: > 0 };
     }
 }
