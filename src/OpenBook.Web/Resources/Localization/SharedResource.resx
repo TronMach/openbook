@@ -5762,9 +5762,6 @@
   <data name="Only posted invoices can be changed." xml:space="preserve">
     <value>Only posted invoices can be changed.</value>
   </data>
-  <data name="Only the chosen state's form is shown below." xml:space="preserve">
-    <value>Only the chosen state's form is shown below.</value>
-  </data>
   <data name="Only the names in the menus, without a picture beside each area" xml:space="preserve">
     <value>Only the names in the menus, without a picture beside each area</value>
   </data>
@@ -9127,6 +9124,9 @@
   </data>
   <data name="The subject and message each kind of email starts with. Each email can still be changed before it goes." xml:space="preserve">
     <value>The subject and message each kind of email starts with. Each email can still be changed before it goes.</value>
+  </data>
+  <data name="The tax forms step asks only for this state's form." xml:space="preserve">
+    <value>The tax forms step asks only for this state's form.</value>
   </data>
   <data name="The test text has gone. If it doesn't arrive within a minute, look it up in the Twilio Console under Monitor, Messaging." xml:space="preserve">
     <value>The test text has gone. If it doesn't arrive within a minute, look it up in the Twilio Console under Monitor, Messaging.</value>
