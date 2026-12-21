@@ -135,24 +135,25 @@ public sealed partial class BrowserTests(BrowserApp app)
                 (() => {
                     const nav = document.querySelector('nav[data-bar]');
                     const box = nav.getBoundingClientRect();
-                    const shown = [...nav.children].filter(c => !c.hidden);
-                    if (!shown.every(c => c.getBoundingClientRect().right <= box.right + 1)) return 99;
-                    const tops = [];
-                    for (const c of shown) {
-                        const top = c.getBoundingClientRect().top;
-                        if (!tops.some(t => Math.abs(t - top) < 6)) tops.push(top);
+                    const shown = [...nav.children].filter(c => !c.hidden)
+                        .map(c => c.getBoundingClientRect()).filter(r => r.width > 0 || r.height > 0);
+                    if (!shown.every(r => r.right <= box.right + 1)) return 99;
+                    const rows = [];
+                    for (const r of shown) {
+                        const row = rows.find(b => r.top < b.bottom - 1 && r.bottom > b.top + 1);
+                        if (row) { row.top = Math.min(row.top, r.top); row.bottom = Math.max(row.bottom, r.bottom); }
+                        else rows.push({ top: r.top, bottom: r.bottom });
                     }
-                    return tops.length;
+                    return rows.length;
                 })()
                 """;
-            const string OneLine = "(" + Rows + ") === 1";
             await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
             var more = p.Locator("nav[data-bar] details.bar-more");
             await Assertions.Expect(more).ToBeVisibleAsync();
-            Assert.True(await p.EvaluateAsync<bool>(OneLine));
+            Assert.Equal(1, await p.EvaluateAsync<int>(Rows));
             var inMore = p.Locator("nav[data-bar] .bar-more-pages a.bar-entry");
             var inMoreOnOneRow = await inMore.CountAsync();
-            Assert.True(inMoreOnOneRow > 0);
+            Assert.True(inMoreOnOneRow > 0, "Nothing went under More on one row.");
             var hrefs = await p.EvaluateAsync<string[]>("[...document.querySelectorAll('nav[data-bar] a.bar-entry')].map(a => a.getAttribute('href'))");
             Assert.Equal(hrefs[^1], await inMore.Last.GetAttributeAsync("href"));
 
@@ -168,8 +169,8 @@ public sealed partial class BrowserTests(BrowserApp app)
             await p.SetViewportSizeAsync(375, 800);
             await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
             await Assertions.Expect(more).ToBeVisibleAsync();
-            Assert.True(await p.EvaluateAsync<bool>(OneLine));
-            Assert.True(await p.EvaluateAsync<bool>("document.documentElement.scrollWidth <= window.innerWidth"));
+            Assert.Equal(1, await p.EvaluateAsync<int>(Rows));
+            Assert.True(await p.EvaluateAsync<bool>("document.documentElement.scrollWidth <= window.innerWidth"), "The phone page scrolls sideways.");
             await p.Locator("main h1").First.ClickAsync();
             await p.Keyboard.PressAsync("g");
             await p.Keyboard.PressAsync("9");
@@ -187,7 +188,8 @@ public sealed partial class BrowserTests(BrowserApp app)
             await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
             Assert.Equal("2", await p.Locator("nav[data-bar]").GetAttributeAsync("data-bar-rows"));
             Assert.InRange(await p.EvaluateAsync<int>(Rows), 1, 2);
-            Assert.True(await inMore.CountAsync() < inMoreOnOneRow);
+            var inMoreOnTwoRows = await inMore.CountAsync();
+            Assert.True(inMoreOnTwoRows < inMoreOnOneRow, $"Under More: {inMoreOnTwoRows} on two rows, {inMoreOnOneRow} on one.");
             await page.AssertCleanAsync();
         }
         finally

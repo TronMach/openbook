@@ -291,14 +291,18 @@
         // Measured by where the items end, not scrollWidth: the top bar clips what sticks out past the screen (app.css),
         // so the page never scrolls sideways in the moment between a resize and the next fit. With more than one row,
         // the items wrap, and the bar overflows once they start a row past the last one allowed.
+        // Rows are told apart by height, not by exact tops: an item that overlaps a row already seen is on that row.
         const rowsUsed = () => {
-            const tops = [];
+            const rows = [];
             for (const child of nav.children) {
                 if (child.hidden) continue;
-                const top = child.getBoundingClientRect().top;
-                if (!tops.some(t => Math.abs(t - top) < 6)) tops.push(top);
+                const box = child.getBoundingClientRect();
+                if (box.width === 0 && box.height === 0) continue;
+                const row = rows.find(r => box.top < r.bottom - 1 && box.bottom > r.top + 1);
+                if (row) { row.top = Math.min(row.top, box.top); row.bottom = Math.max(row.bottom, box.bottom); }
+                else rows.push({ top: box.top, bottom: box.bottom });
             }
-            return tops.length;
+            return rows.length;
         };
         const overflows = () => {
             const end = nav.getBoundingClientRect().right;
