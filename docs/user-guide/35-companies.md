@@ -18,6 +18,10 @@ Anything that runs on a schedule in a company (recurring invoices and bills, sch
 
 On OpenBook Server for Windows, switching closes the company for everyone signed in to it. The **Companies** page lists who else is signed in before you switch, so you can tell them first. Only administrators can open another company.
 
+## Switching from Home
+
+On OpenBook Desktop and OpenBook Server for Windows, **Home** has a **Switch company** card for administrators. It says which company is open; choose another under **Company**, type **Your password** and select **Back up and open**. **Start a new company, or see them all** opens the **Companies** page below.
+
 ## The Companies page
 
 Open **Settings → Companies** (under **Your data**). On OpenBook Desktop, right-click OpenBook's icon by the clock and choose **Companies**, then **New or archived companies…**. The page needs an administrator.

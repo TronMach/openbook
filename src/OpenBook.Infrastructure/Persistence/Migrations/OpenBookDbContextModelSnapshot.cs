@@ -2392,6 +2392,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("BarRows")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("HideIcons")
                         .HasColumnType("INTEGER");
 

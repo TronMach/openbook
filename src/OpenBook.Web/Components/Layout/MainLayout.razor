@@ -11,8 +11,9 @@
         <header class="topbar">
             <a class="brand" href="/">OpenBook</a>
             @{ var barStyle = !_simple && _menu == MenuStyle.Bar; }
-            @* data-bar: shortcuts.js keeps the bar style on one line, moving the last pages that don't fit into More ▾. *@
-            <nav aria-label="@L["Main menu"]" data-bar="@(barStyle ? "" : null)">
+            @* data-bar: shortcuts.js keeps the bar style to the person's rows (data-bar-rows, 1 to 3; phones one), moving the
+               last pages that don't fit into More ▾. *@
+            <nav aria-label="@L["Main menu"]" data-bar="@(barStyle ? "" : null)" data-bar-rows="@(barStyle ? _barRows : null)">
                 @* The simple view's menus are in the bar below; here the nav only keeps the space. *@
                 @if (!_simple && _menu == MenuStyle.DropDowns)
                 {
@@ -81,11 +82,14 @@
                 </a>
             }
             <details class="menu help-menu">
-                <summary title="@L["The user guide and the keyboard shortcuts"]">@L["Help"] ▾</summary>
+                <summary title="@L["The user guide, the keyboard shortcuts, and sending feedback"]">@L["Help"] ▾</summary>
                 <div class="menu-list">
                     <a class="help-topic" href="/help/@OpenBook.Web.Help.HelpTopics.For(ReturnUrl)">@L["The guide for this page"]</a>
                     <a href="/help">@L["The whole user guide"]</a>
                     <a href="/shortcuts">@L["Keyboard shortcuts"]</a>
+                    <a href="/help/ai-guide">@L["Use with an AI"]</a>
+                    <hr />
+                    <a href="/help/feedback?from=@Uri.EscapeDataString(CurrentPath)">@L["Send feedback"]</a>
                 </div>
             </details>
             <details class="menu user-menu">
@@ -246,9 +250,11 @@ else
         _menu = view.Menu;
         _icons = view.Icons;
         _bar = view.Bar;
+        _barRows = view.BarRows;
         _drafts = await DraftService.CountAsync(HttpContext.User.CanReach("/drafts/everyone"), HttpContext.RequestAborted);
     }
 
+    private int _barRows = OpenBook.Domain.Companies.TopBar.DefaultRows;
     private (int Yours, int Others) _drafts;
     private IReadOnlyList<OpenBook.Application.Companies.BarEntry>? _bar;
     private PageCatalog? _catalog;

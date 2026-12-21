@@ -52,6 +52,12 @@ public sealed record EmailRun(IReadOnlyList<string> Sent, IReadOnlyList<string> 
 /// <summary>An email from the history, with its link when one was sent.</summary>
 public sealed record SentEmailEntry(SentEmail Email, DocumentLink? Link);
 
+/// <summary>
+/// One email or text in the communications center's log (2026-12-21): when, what kind, to whom, what it said in short,
+/// what it was about and who sent it.
+/// </summary>
+public sealed record SentMessage(DateTimeOffset SentAt, bool IsText, EmailKind Kind, string To, string Summary, string EntityType, Guid EntityId, string SentBy);
+
 /// <summary>A kind of email's subject and message, and whether they're still the usual ones.</summary>
 public sealed record EmailWording(EmailKind Kind, string Subject, string Body, bool IsUsual, DateTimeOffset? UpdatedAt = null, string? UpdatedBy = null);
 
@@ -115,6 +121,12 @@ public interface IEmailStore
 
     /// <summary>Newest first.</summary>
     Task<IReadOnlyList<SentText>> ListSentTextsAsync(string entityType, Guid entityId, CancellationToken ct);
+
+    /// <summary>The latest emails sent about anything, newest first, at most <paramref name="take"/>.</summary>
+    Task<IReadOnlyList<SentEmail>> ListRecentSentAsync(int take, CancellationToken ct);
+
+    /// <summary>The latest texts sent about anything, newest first, at most <paramref name="take"/>.</summary>
+    Task<IReadOnlyList<SentText>> ListRecentSentTextsAsync(int take, CancellationToken ct);
 
     void Add(EmailTemplate emailTemplate);
     void Remove(EmailTemplate emailTemplate);

@@ -302,6 +302,7 @@ async Task<int> ServeAsync(CancellationToken stopping)
             builder.Services.AddScoped<OpenBook.Web.Components.RenderTurn>();
             builder.Services.AddScoped<OpenBook.Web.Components.SettingsCatalog>();
             builder.Services.AddScoped<OpenBook.Web.Components.GoToAnything.GoToFinder>();
+            builder.Services.AddScoped<OpenBook.Web.Help.AiGuide>();
 
             var app = builder.Build();
             app.UseOpenBookTrustedProxies();
@@ -401,6 +402,7 @@ async Task<int> ServeAsync(CancellationToken stopping)
             app.MapAccountEndpoints();
             app.MapCompanyEndpoints();
             app.MapGoToEndpoints();
+            app.MapHelpEndpoints();
             app.MapNexusEndpoints();
             app.MapMicrosoftMailEndpoints();
             app.MapPasskeyEndpoints();

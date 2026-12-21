@@ -101,14 +101,25 @@ public sealed partial class BrowserTests(BrowserApp app)
     }
 
     [BrowserFact]
-    public async Task The_top_bar_stays_on_one_line_with_More_and_g_then_a_number_opens_its_pages()
+    public async Task The_top_bar_keeps_to_its_rows_with_More_and_g_then_a_number_opens_its_pages()
     {
         await using var page = await app.SignedInAsync();
         var p = page.Page;
         p.Dialog += async (_, dialog) => await dialog.AcceptAsync();
+
+        async Task SaveRowsAsync(int rows)
+        {
+            await p.GotoAsync("/account/top-bar");
+            await p.Locator($"input[name='rows'][value='{rows}']").CheckAsync();
+            await p.GetByRole(AriaRole.Button, new() { Name = "Save rows" }).ClickAsync();
+            await Assertions.Expect(p.Locator("nav[data-bar]")).ToHaveAttributeAsync("data-bar-rows", rows.ToString(System.Globalization.CultureInfo.InvariantCulture), new() { Timeout = Slow });
+        }
+
         try
         {
-            // More pages than fit across a laptop: the edition's areas and eight more.
+            // One row of links (Customize the top bar, 2026-12-21), and more pages than fit across a laptop: the edition's
+            // areas and eight more.
+            await SaveRowsAsync(1);
             await p.GotoAsync("/account/top-bar");
             var used = p.Locator("p.muted").Filter(new() { HasTextRegex = new Regex(@"\d+ of \d+ places used") });
             for (var i = 0; i < 8; i++)
@@ -118,21 +129,36 @@ public sealed partial class BrowserTests(BrowserApp app)
                 await Assertions.Expect(used).ToContainTextAsync($"{before + 1} of", new() { Timeout = Slow });
             }
 
-            // Everything still sits on one line: the last pages went into More, which shows, before Settings.
-            const string OneLine = """
+            // Everything still sits on the one row chosen: the last pages went into More, which shows, before Settings.
+            // Nothing runs past the bar's right edge.
+            // How many rows the bar takes: its height over its tallest item's, gaps between rows included; 99 when an item
+            // runs past its right edge.
+            const string Rows = """
                 (() => {
                     const nav = document.querySelector('nav[data-bar]');
                     const box = nav.getBoundingClientRect();
-                    return [...nav.children].filter(c => !c.hidden).every(c => c.getBoundingClientRect().right <= box.right + 1
-                        && c.getBoundingClientRect().top < box.top + c.getBoundingClientRect().height);
+                    const shown = [...nav.children].filter(c => !c.hidden).map(c => c.getBoundingClientRect());
+                    if (!shown.every(r => r.right <= box.right + 1)) return 99;
+                    const line = Math.max(...shown.map(r => r.height));
+                    const gap = parseFloat(getComputedStyle(nav).rowGap) || 0;
+                    return Math.round((box.height + gap) / (line + gap));
+                })()
+                """;
+            const string Shape = """
+                (() => {
+                    const nav = document.querySelector('nav[data-bar]');
+                    const r = nav.getBoundingClientRect();
+                    return `nav ${Math.round(r.width)}x${Math.round(r.height)} wrap=${getComputedStyle(nav).flexWrap} classes=${nav.className}: `
+                        + [...nav.children].filter(c => !c.hidden).map(c => { const b = c.getBoundingClientRect(); return `${c.tagName}${c.className ? '.' + c.className.split(' ').join('.') : ''} ${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}`; }).join('; ');
                 })()
                 """;
             await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
             var more = p.Locator("nav[data-bar] details.bar-more");
             await Assertions.Expect(more).ToBeVisibleAsync();
-            Assert.True(await p.EvaluateAsync<bool>(OneLine));
+            Assert.Equal(1, await p.EvaluateAsync<int>(Rows));
             var inMore = p.Locator("nav[data-bar] .bar-more-pages a.bar-entry");
-            Assert.True(await inMore.CountAsync() > 0);
+            var inMoreOnOneRow = await inMore.CountAsync();
+            Assert.True(inMoreOnOneRow > 0, "Nothing went under More on one row.");
             var hrefs = await p.EvaluateAsync<string[]>("[...document.querySelectorAll('nav[data-bar] a.bar-entry')].map(a => a.getAttribute('href'))");
             Assert.Equal(hrefs[^1], await inMore.Last.GetAttributeAsync("href"));
 
@@ -148,8 +174,8 @@ public sealed partial class BrowserTests(BrowserApp app)
             await p.SetViewportSizeAsync(375, 800);
             await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
             await Assertions.Expect(more).ToBeVisibleAsync();
-            Assert.True(await p.EvaluateAsync<bool>(OneLine));
-            Assert.True(await p.EvaluateAsync<bool>("document.documentElement.scrollWidth <= window.innerWidth"));
+            Assert.Equal(1, await p.EvaluateAsync<int>(Rows));
+            Assert.True(await p.EvaluateAsync<bool>("document.documentElement.scrollWidth <= window.innerWidth"), "The phone page scrolls sideways.");
             await p.Locator("main h1").First.ClickAsync();
             await p.Keyboard.PressAsync("g");
             await p.Keyboard.PressAsync("9");
@@ -162,12 +188,22 @@ public sealed partial class BrowserTests(BrowserApp app)
             await p.Keyboard.PressAsync("g");
             await p.Keyboard.PressAsync("1");
             await p.WaitForURLAsync(new Regex(Regex.Escape(hrefs[0]) + "$"), new() { Timeout = Slow });
+
+            // Two rows (the usual): the bar wraps onto a second row before anything goes into More, and never a third.
+            await SaveRowsAsync(2);
+            await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+            Assert.Equal("2", await p.Locator("nav[data-bar]").GetAttributeAsync("data-bar-rows"));
+            var shape = await p.EvaluateAsync<string>(Shape);
+            Assert.True(await p.EvaluateAsync<int>(Rows) is >= 1 and <= 2, shape);
+            var inMoreOnTwoRows = await inMore.CountAsync();
+            Assert.True(inMoreOnTwoRows < inMoreOnOneRow, $"Under More: {inMoreOnTwoRows} on two rows, {inMoreOnOneRow} on one. {shape}");
             await page.AssertCleanAsync();
         }
         finally
         {
-            // The tests share the owner: the usual bar again for the rest.
+            // The tests share the owner: the usual bar, in its usual two rows, again for the rest.
             await p.SetViewportSizeAsync(1280, 900);
+            await SaveRowsAsync(2);
             await p.GotoAsync("/account/top-bar");
             var reset = p.GetByRole(AriaRole.Button, new() { Name = "Go back to the usual bar" });
             if (await reset.CountAsync() > 0)

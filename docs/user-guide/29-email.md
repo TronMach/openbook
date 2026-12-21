@@ -4,6 +4,12 @@ Invoices, estimates, credit memos, sales receipts, statements, purchase orders a
 
 Before OpenBook can send email itself, an administrator sets up **Settings → Email** (see [Sales](04-sales.md#sending-it)). Until then you can still write the email here and send it from your own email program: see [Sending from your own email program](#sending-from-your-own-email-program).
 
+## The communications center
+
+**Settings → Communications center** gathers everything that goes out to customers and vendors on one page, so you needn't hunt through **Settings** for it. A card for each part says how it's set now and opens its page: **Email** (how mail is sent), **Invoice and form designs** (how invoices, statements and orders look), **Email messages** (the wording of each email), **Text messages**, **Late fees and reminders**, and the **Print queue**. Under them, **What each email says** lists every kind of email with its subject and whether it's still the usual wording, each with **Change**, and **Sent lately** lists the latest 50 emails and texts sent from OpenBook, newest first: when, by email or text, what it was about (opening that document or customer), who it went to, its subject or message, and who sent it.
+
+The email, form design, email message and text message pages each have a **Communications center** button at the top to come back. The page needs the accountant role; parts only an admin can change (email and texts) are greyed out for others but still say how they're set.
+
 ## Sending through Microsoft 365 or Outlook.com
 
 Microsoft is closing password sign-in for sending email. From the end of December 2026 it's switched off for existing organizations unless an administrator turns it back on, and new organizations don't have it. OpenBook signs in Microsoft's own way instead:
@@ -88,7 +94,7 @@ Links need the address customers open OpenBook at: an administrator enters it in
 
 ## What was sent
 
-Each document's page (and the customer's page, for statements) lists **Emails sent**: the subject, who it went to and when, and by whom. Open one to see its copies, what was attached and the message as sent. For an email sent as a link it shows whether it has been opened (first and last time), and **Turn the link off** stops that link working at once; sending the document again makes a new one.
+Each document's page (and the customer's page, for statements) lists **Emails sent** (the [communications center](#the-communications-center) lists the latest from every document together): the subject, who it went to and when, and by whom. Open one to see its copies, what was attached and the message as sent. For an email sent as a link it shows whether it has been opened (first and last time), and **Turn the link off** stops that link working at once; sending the document again makes a new one.
 
 Every send is also in the audit log (**Emailed**), and a changed wording is recorded there as well.
 
