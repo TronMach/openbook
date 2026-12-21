@@ -192,7 +192,11 @@ public sealed class Employee
             throw new DomainException("employee.dates", "The last day is before the hire date.");
         if (details.BirthDate is { } born && born >= details.HireDate)
             throw new DomainException("employee.birth_date", "The date of birth is on or after the hire date.");
-        PayType = Enum.IsDefined(details.PayType) ? details.PayType : throw new DomainException("employee.pay_type", "Choose hourly or salary.");
+        var payType = Enum.IsDefined(details.PayType) ? details.PayType : throw new DomainException("employee.pay_type", "Choose hourly or salary.");
+        // Earlier rates of the other pay type mean nothing for the new one: the changes go (the audit log keeps them).
+        if (payType != PayType)
+            _rateChanges.Clear();
+        PayType = payType;
         Frequency = Enum.IsDefined(details.Frequency) ? details.Frequency : throw new DomainException("employee.frequency", "Choose how often the employee is paid.");
         Rate = details.Rate > 0m && details.Rate <= Money.MaxAmount && decimal.Round(details.Rate, PayType == PayType.Hourly ? 4 : 2) == details.Rate
             ? details.Rate
@@ -318,9 +322,9 @@ public sealed class Employee
         var from = HireDate > start ? HireDate : start;
         var to = EndDate is { } last && last < end ? last : end;
         if (from == start && to == end)
-            return SalaryPerPeriod;
+            return SalaryPerPeriodOn(end);
         var all = Weekdays(start, end);
-        return all == 0 ? 0m : decimal.Round(SalaryPerPeriod * Weekdays(from, to) / all, 2, MidpointRounding.AwayFromZero);
+        return all == 0 ? 0m : decimal.Round(SalaryPerPeriodOn(end) * Weekdays(from, to) / all, 2, MidpointRounding.AwayFromZero);
     }
 
     private static int Weekdays(DateOnly from, DateOnly to)
@@ -340,4 +344,54 @@ public sealed class Employee
     /// year (the salary is taken to pay for 40 hours a week).
     /// </summary>
     public decimal HourlyRate => PayType == PayType.Hourly ? Rate : Rate / 2080m;
+
+    private readonly List<EmployeeRateChange> _rateChanges = [];
+
+    /// <summary>
+    /// Raises and other pay rate changes, oldest first (L10, "still to do in P1 + P2"): each keeps the rate it replaced, so
+    /// a paycheck for a period before it uses the rate then. <see cref="Rate"/> is always the latest.
+    /// </summary>
+    public IReadOnlyList<EmployeeRateChange> RateChanges => _rateChanges;
+
+    /// <summary>
+    /// Changes the pay rate from a date, keeping the old one for paychecks before it. The date is after any earlier change
+    /// and not before the hire date; it may be in the future.
+    /// </summary>
+    public void ChangeRate(DateOnly from, decimal rate)
+    {
+        if (from <= HireDate)
+            throw new DomainException("employee.rate_date", "A change of pay starts after the hire date. To fix the starting rate, change the rate itself.");
+        if (_rateChanges.Count > 0 && from <= _rateChanges[^1].EffectiveFrom)
+            throw new DomainException("employee.rate_date", $"A change of pay already starts on {_rateChanges[^1].EffectiveFrom:d}. A new one starts after it.");
+        if (!(rate > 0m && rate <= Money.MaxAmount && decimal.Round(rate, PayType == PayType.Hourly ? 4 : 2) == rate))
+            throw new DomainException("employee.rate", PayType == PayType.Hourly ? "Enter the hourly rate, more than zero." : "Enter the yearly salary, more than zero, in cents.");
+        if (rate == Rate)
+            throw new DomainException("employee.rate_same", "That's the rate already.");
+        _rateChanges.Add(new EmployeeRateChange(from, Rate, rate));
+        Rate = rate;
+    }
+
+    /// <summary>Takes back the latest change of pay, putting its old rate back.</summary>
+    public void UndoLastRateChange()
+    {
+        if (_rateChanges.Count == 0)
+            throw new DomainException("employee.no_rate_change", "There's no change of pay to take back.");
+        Rate = _rateChanges[^1].PreviousRate;
+        _rateChanges.RemoveAt(_rateChanges.Count - 1);
+    }
+
+    /// <summary>The rate in effect on a day: the old rate of the first change after it, or the latest rate.</summary>
+    public decimal RateOn(DateOnly day) => _rateChanges.FirstOrDefault(c => c.EffectiveFrom > day)?.PreviousRate ?? Rate;
+
+    /// <summary>The hourly rate on a day (a salary's for 2,080 hours a year).</summary>
+    public decimal HourlyRateOn(DateOnly day) => PayType == PayType.Hourly ? RateOn(day) : RateOn(day) / 2080m;
+
+    /// <summary>A salary's usual share for one paycheck on a day's rate.</summary>
+    public decimal SalaryPerPeriodOn(DateOnly day) => PayType == PayType.Salary ? decimal.Round(RateOn(day) / (int)Frequency, 2, MidpointRounding.AwayFromZero) : 0m;
+
+    /// <summary>A change of pay that starts inside a period (after its first day, by its last), which the period's pay can't split.</summary>
+    public EmployeeRateChange? RateChangeInside(DateOnly start, DateOnly end) => _rateChanges.FirstOrDefault(c => c.EffectiveFrom > start && c.EffectiveFrom <= end);
 }
+
+/// <summary>A change of pay rate from a day, with the rate it replaced.</summary>
+public sealed record EmployeeRateChange(DateOnly EffectiveFrom, decimal PreviousRate, decimal NewRate);
