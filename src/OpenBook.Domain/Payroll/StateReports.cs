@@ -73,3 +73,58 @@ public sealed record WashingtonPremiumsReport(int Year, int Quarter, DateOnly Du
                 g.Sum(c => c.PaidLeaveEmployer), g.Sum(c => c.Cares)))]);
     }
 }
+
+/// <summary>
+/// A state with income tax's withholding for one quarter (L10 P9), like Georgia's G-7: what the paychecks withheld each
+/// month, what was paid for each month, each payday's withholding for a semiweekly payer, and when the quarter's return
+/// (North Carolina's NC-5 or NC-5Q) is due.
+/// </summary>
+public sealed record StateWithholdingReport(
+    IncomeTaxState State, int Year, int Quarter, StatePayer Payer, DateOnly Due, IReadOnlyList<decimal> Withheld, IReadOnlyList<decimal> Paid,
+    IReadOnlyList<(DateOnly Day, decimal Amount)> Paydays, decimal Wages)
+{
+    public decimal TotalWithheld => Withheld.Sum();
+    public decimal TotalPaid => Paid.Sum();
+    public decimal BalanceDue => Math.Max(0m, TotalWithheld - TotalPaid);
+
+    /// <param name="payments">Each payment of the state's withholding recorded for the quarter, by the last day of the period it paid for.</param>
+    public static StateWithholdingReport Build(IncomeTaxState state, int year, int quarter, IReadOnlyList<QuarterCheck> checks,
+        IReadOnlyList<(DateOnly PeriodEnd, decimal Amount)> payments, StatePayer payer)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(checks);
+        ArgumentNullException.ThrowIfNull(payments);
+        var start = PayrollCalendar.QuarterStart(year, quarter);
+        var end = PayrollCalendar.QuarterEnd(year, quarter);
+        var mine = checks.Where(c => c.PayDate >= start && c.PayDate <= end && c.WorkState == state.Code).ToList();
+        return new StateWithholdingReport(state, year, quarter, payer, PayrollStates.WithholdingDue(state, StatePayer.Quarterly, start, end),
+            [.. Enumerable.Range(0, 3).Select(m => mine.Where(c => c.PayDate.Month == start.Month + m).Sum(c => c.StateIncomeTax))],
+            [.. Enumerable.Range(0, 3).Select(m => payments.Where(p => p.PeriodEnd >= start && p.PeriodEnd <= end && p.PeriodEnd.Month == start.Month + m).Sum(p => p.Amount))],
+            [.. mine.Where(c => c.StateIncomeTax != 0m).GroupBy(c => c.PayDate).OrderBy(g => g.Key).Select(g => (g.Key, g.Sum(c => c.StateIncomeTax)))],
+            mine.Sum(c => c.StateIncomeWages));
+    }
+}
+
+/// <summary>
+/// A state with income tax's yearly reconciliation (L10 P9), North Carolina's NC-3: the year's withholding by month (the
+/// form's twelve amounts), what was paid for the year, and the W-2s with the state's wages and tax that go with it.
+/// </summary>
+public sealed record StateAnnualReturn(
+    IncomeTaxState State, int Year, DateOnly Due, IReadOnlyList<decimal> Withheld, decimal Paid, int Forms, decimal W2Wages, decimal W2Tax)
+{
+    public decimal TotalWithheld => Withheld.Sum();
+    public decimal BalanceDue => Math.Max(0m, W2Tax - Paid);
+    public decimal Overpaid => Math.Max(0m, Paid - W2Tax);
+
+    public static StateAnnualReturn Build(IncomeTaxState state, int year, IReadOnlyList<QuarterCheck> checks, IReadOnlyList<W2Form> forms, decimal paid)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(checks);
+        ArgumentNullException.ThrowIfNull(forms);
+        var mine = checks.Where(c => c.PayDate.Year == year && c.WorkState == state.Code).ToList();
+        var lines = forms.Select(f => f.StateLine(state.Code)).Where(l => l is not null).Select(l => l!).ToList();
+        return new StateAnnualReturn(state, year, PayrollStates.AnnualDue(state, year),
+            [.. Enumerable.Range(1, 12).Select(m => mine.Where(c => c.PayDate.Month == m).Sum(c => c.StateIncomeTax))], paid,
+            lines.Count, lines.Sum(l => l.Wages), lines.Sum(l => l.Tax));
+    }
+}

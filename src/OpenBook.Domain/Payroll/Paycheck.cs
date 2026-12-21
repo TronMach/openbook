@@ -85,6 +85,9 @@ public sealed class Paycheck
     /// <summary>Washington paid leave wages (without tips), up to the cap.</summary>
     public decimal PaidLeaveWages { get; private set; }
 
+    /// <summary>Wages for a state with income tax other than Georgia, the paycheck's work state (L10 P9): W-2 box 16.</summary>
+    public decimal StateIncomeWages { get; private set; }
+
     /// <summary>Notes the state the paycheck is worked out for (the employee's work state now).</summary>
     public void ForState(string state)
     {
@@ -348,13 +351,13 @@ public sealed class Paycheck
 
     private void SetTaxable(TaxableWages t)
     {
-        foreach (var value in new[] { t.FederalIncome, t.SocialSecurity, t.Medicare, t.Futa, t.GeorgiaIncome, t.GeorgiaSuta, t.SocialSecurityTips, t.StateUnemployment, t.PaidLeave })
+        foreach (var value in new[] { t.FederalIncome, t.SocialSecurity, t.Medicare, t.Futa, t.GeorgiaIncome, t.GeorgiaSuta, t.SocialSecurityTips, t.StateUnemployment, t.PaidLeave, t.StateIncome })
             Cents(value, "Taxable wages");
         if (t.SocialSecurityTips > t.SocialSecurity)
             throw new DomainException("paycheck.tips_wages", "Social Security tips can't be more than the Social Security wages.");
         (FederalIncomeWages, SocialSecurityWages, MedicareWages, FutaWages, GeorgiaIncomeWages, GeorgiaSutaWages, SocialSecurityTips) =
             (t.FederalIncome, t.SocialSecurity, t.Medicare, t.Futa, t.GeorgiaIncome, t.GeorgiaSuta, t.SocialSecurityTips);
-        (StateUnemploymentWages, PaidLeaveWages) = (t.StateUnemployment, t.PaidLeave);
+        (StateUnemploymentWages, PaidLeaveWages, StateIncomeWages) = (t.StateUnemployment, t.PaidLeave, t.StateIncome);
     }
 
     private void EnsureNet()

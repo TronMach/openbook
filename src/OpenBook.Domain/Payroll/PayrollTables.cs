@@ -58,7 +58,7 @@ public sealed record GeorgiaTable(int Year, string Source, string Url, DateOnly 
 public static class PayrollTables
 {
     private static readonly Lazy<(IReadOnlyList<FederalTable> Federal, IReadOnlyList<GeorgiaTable> Georgia, IReadOnlyList<StateTable> States,
-        IReadOnlyList<WashingtonTable> Washington)> Loaded = new(Load);
+        IReadOnlyList<WashingtonTable> Washington, IReadOnlyList<StateIncomeTable> Income)> Loaded = new(Load);
 
     public static IReadOnlyList<FederalTable> Federal => Loaded.Value.Federal;
 
@@ -68,6 +68,25 @@ public static class PayrollTables
     public static IReadOnlyList<StateTable> States => Loaded.Value.States;
 
     public static IReadOnlyList<WashingtonTable> Washington => Loaded.Value.Washington;
+
+    /// <summary>The withholding figures of the states with income tax other than Georgia, every year OpenBook has (L10 P9).</summary>
+    public static IReadOnlyList<StateIncomeTable> Income => Loaded.Value.Income;
+
+    /// <summary>
+    /// A state with income tax's withholding rates for a pay date (L10 P9): that year's entry in effect on the day, else
+    /// the latest earlier year's with a warning; null rates with a warning before the first.
+    /// </summary>
+    public static (StateIncomeTable? Table, StateIncomeRates? Rates, string? Warning) StateIncomeFor(string state, DateOnly payDate)
+    {
+        var name = PayrollStates.Name(state);
+        var table = Income.Where(t => t.State == state && t.Year <= payDate.Year).OrderByDescending(t => t.Year).FirstOrDefault();
+        var rates = table?.Entries.Where(e => e.EffectiveFrom <= payDate).OrderByDescending(e => e.EffectiveFrom).FirstOrDefault();
+        if (table is null || rates is null)
+            return (null, null, $"OpenBook has no {name} withholding table for {payDate:MMM d, yyyy}, so {name} income tax wasn't worked out. Type it in.");
+        return (table, rates, table.Year < payDate.Year
+            ? $"{name} hasn't published its {payDate.Year} withholding tables in this version of OpenBook, so the {table.Year} rate ({rates.Percent}%) is used. Check the state's employer instructions."
+            : null);
+    }
 
     /// <summary>
     /// A state's unemployment figures for a pay date: that year's, else the latest earlier year's with a warning (states
@@ -123,13 +142,14 @@ public static class PayrollTables
         return (table, rates, warning);
     }
 
-    private static (IReadOnlyList<FederalTable>, IReadOnlyList<GeorgiaTable>, IReadOnlyList<StateTable>, IReadOnlyList<WashingtonTable>) Load()
+    private static (IReadOnlyList<FederalTable>, IReadOnlyList<GeorgiaTable>, IReadOnlyList<StateTable>, IReadOnlyList<WashingtonTable>, IReadOnlyList<StateIncomeTable>) Load()
     {
         var assembly = typeof(PayrollTables).Assembly;
         var federal = new List<FederalTable>();
         var georgia = new List<GeorgiaTable>();
         var states = new List<StateTable>();
         var washington = new List<WashingtonTable>();
+        var income = new List<StateIncomeTable>();
         foreach (var name in assembly.GetManifestResourceNames().Where(n => n.StartsWith("OpenBook.Domain.Payroll.Tables.", StringComparison.Ordinal)).Order(StringComparer.Ordinal))
         {
             using var stream = assembly.GetManifestResourceStream(name)!;
@@ -137,6 +157,17 @@ public static class PayrollTables
                 federal.Add(ReadFederal(JsonSerializer.Deserialize<FederalFile>(stream, Json)!));
             else if (name.Contains(".georgia-", StringComparison.Ordinal))
                 georgia.Add(ReadGeorgia(JsonSerializer.Deserialize<GeorgiaFile>(stream, Json)!));
+            else if (name.Contains(".income-", StringComparison.Ordinal))
+            {
+                var file = JsonSerializer.Deserialize<IncomeFile>(stream, Json)!;
+                income.AddRange(file.States.Select(s => new StateIncomeTable(file.Year, s.State, s.Source, s.Url, file.CheckedOn,
+                    [.. s.Entries.Select(e => new StateIncomeRates(e.EffectiveFrom, e.Percent, e.Allowance, new Dictionary<StateFilingStatus, decimal>
+                    {
+                        [StateFilingStatus.SingleFiler] = e.StandardDeduction.Single,
+                        [StateFilingStatus.MarriedJointly] = e.StandardDeduction.MarriedJointly,
+                        [StateFilingStatus.HeadOfHousehold] = e.StandardDeduction.HeadOfHousehold,
+                    }, e.RoundToDollar)).OrderBy(e => e.EffectiveFrom)])));
+            }
             else if (name.Contains(".states-", StringComparison.Ordinal))
             {
                 var file = JsonSerializer.Deserialize<StatesFile>(stream, Json)!;
@@ -147,7 +178,8 @@ public static class PayrollTables
             }
         }
 
-        return ([.. federal.OrderBy(t => t.Year)], [.. georgia.OrderBy(t => t.Year)], [.. states.OrderBy(t => t.State).ThenBy(t => t.Year)], [.. washington.OrderBy(t => t.Year)]);
+        return ([.. federal.OrderBy(t => t.Year)], [.. georgia.OrderBy(t => t.Year)], [.. states.OrderBy(t => t.State).ThenBy(t => t.Year)], [.. washington.OrderBy(t => t.Year)],
+            [.. income.OrderBy(t => t.State).ThenBy(t => t.Year)]);
     }
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip };
@@ -199,6 +231,14 @@ public static class PayrollTables
         string Source, string Url);
 
     private sealed record WashingtonEntry(decimal PaidLeavePercent, decimal EmployeeSharePercent, decimal PaidLeaveWageCap, decimal CaresPercent, string Source, string Url);
+
+    private sealed record IncomeDeductions(decimal Single, decimal MarriedJointly, decimal HeadOfHousehold);
+
+    private sealed record IncomeEntry(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, bool RoundToDollar, IncomeDeductions StandardDeduction);
+
+    private sealed record IncomeState(string State, string Source, string Url, IncomeEntry[] Entries);
+
+    private sealed record IncomeFile(int Year, DateOnly CheckedOn, IncomeState[] States);
 
     private sealed record StatesFile(int Year, DateOnly CheckedOn, StateEntry[] States, WashingtonEntry? Washington);
 

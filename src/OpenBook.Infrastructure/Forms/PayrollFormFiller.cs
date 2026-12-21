@@ -114,7 +114,7 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
         }
     }
 
-    public byte[] FillW2(int year, IReadOnlyList<W2Copy> copies, PayrollEmployer employer, string? georgiaWithholdingId)
+    public byte[] FillW2(int year, IReadOnlyList<W2Copy> copies, PayrollEmployer employer, IReadOnlyDictionary<string, string?> stateIds)
     {
         ArgumentNullException.ThrowIfNull(copies);
         ArgumentNullException.ThrowIfNull(employer);
@@ -137,9 +137,9 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
             {
                 foreach (var (copy, _) in W2EmployeeCopies)
                 {
-                    FillW2Fields(f, $"topmostSubform[0].{copy}[0].{copy}_Top[0].", 0, top, employer, georgiaWithholdingId);
+                    FillW2Fields(f, $"topmostSubform[0].{copy}[0].{copy}_Top[0].", 0, top, employer, stateIds);
                     if (bottom is not null)
-                        FillW2Fields(f, $"topmostSubform[0].{copy}[0].{copy}_Bottom[0].", 1, bottom, employer, georgiaWithholdingId);
+                        FillW2Fields(f, $"topmostSubform[0].{copy}[0].{copy}_Bottom[0].", 1, bottom, employer, stateIds);
                 }
             }), PdfDocumentOpenMode.Import);
             foreach (var (_, page) in W2EmployeeCopies)
@@ -155,7 +155,7 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
     }
 
     /// <summary>One W-2 on a copy's top (<paramref name="half"/> 0) or bottom form (1): the bottom's fields are numbered 44 on, its boxes 4 on.</summary>
-    private static void FillW2Fields(Fields f, string scope, int half, W2Copy c, PayrollEmployer e, string? georgiaWithholdingId)
+    private static void FillW2Fields(Fields f, string scope, int half, W2Copy c, PayrollEmployer e, IReadOnlyDictionary<string, string?> stateIds)
     {
         void Text(int n, string? value) => f.TextIn(scope, $"f2_{n + 44 * half:00}[0]", value);
         void Money(int n, decimal amount)
@@ -189,12 +189,14 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
         // Box 14b: the Treasury tipped occupation code, once tips are reported (box 12 TP).
         if (w.Code("TP") > 0m)
             Text(29, c.TipOccupationCode);
-        if (w.HasGeorgia)
+        // Boxes 15 to 17: two state lines, Georgia's first (fields 31, 32, 35, 37 and 33, 34, 36, 38).
+        var states = w.AllStates;
+        for (var i = 0; i < Math.Min(2, states.Count); i++)
         {
-            Text(31, "GA");
-            Text(32, georgiaWithholdingId);
-            Money(35, w.StateWages);
-            Money(37, w.StateTax);
+            Text(31 + 2 * i, states[i].Code);
+            Text(32 + 2 * i, stateIds.GetValueOrDefault(states[i].Code));
+            Money(35 + i, states[i].Wages);
+            Money(37 + i, states[i].Tax);
         }
     }
 

@@ -20,8 +20,12 @@ public sealed record YearStatus(int Year, int Paychecks, bool Ended, bool HasGeo
 public sealed record YearReport(
     int Year, IReadOnlyList<W2Form> W2s, FormW3 W3, Form940 Federal, FormG1003 Georgia, PayrollEmployer Employer, PayrollSettings Settings,
     IReadOnlyDictionary<Guid, Employee> Employees, IReadOnlyList<PayrollFiling> Filings, int Paychecks, DateOnly DueW2, DateOnly Due940, DateOnly DueGeorgia,
-    bool CanFill940, bool CanFillW2, IReadOnlyList<string> Warnings, IReadOnlyList<string> FileProblems)
+    bool CanFill940, bool CanFillW2, IReadOnlyList<string> Warnings, IReadOnlyList<string> FileProblems,
+    IReadOnlyList<StateAnnualReturn>? StateReturns = null, IReadOnlyDictionary<string, string?>? StateIds = null)
 {
+    /// <summary>The yearly reconciliations of the states with income tax other than Georgia the year paid wages in (L10 P9).</summary>
+    public IReadOnlyList<StateAnnualReturn> States => StateReturns ?? [];
+
     public PayrollFiling? Filed(PayrollForm form) => Filings.FirstOrDefault(f => f.Form == form);
 
     public bool Ended(DateOnly today) => new DateOnly(Year, 12, 31) < today;
@@ -34,7 +38,8 @@ public sealed record YearReport(
     {
         PayrollForm.Form940 => Federal.Tax,
         PayrollForm.FormW2 => W3.Wages,
-        _ => Georgia.Withheld,
+        PayrollForm.GeorgiaG1003 => Georgia.Withheld,
+        _ => States.FirstOrDefault(r => r.State.AnnualForm == form)?.W2Tax ?? 0m,
     };
 
     /// <summary>Employees with a W-2 who agreed to get it by email.</summary>
@@ -155,11 +160,32 @@ public sealed class PayrollYearService(
                 warnings.Add($"The four G-7s reported {g7.Sum(f => f!.AmountReported):N2} of Georgia withholding; the W-2s show {georgia.Withheld:N2}. The G-1003 compares them.");
         }
 
+        // The states with income tax other than Georgia (L10 P9): their yearly reconciliation, against what was paid and the quarters' returns.
+        var setups = await store.ListStateSetupsAsync(ct);
+        var payments = await store.ListPaymentsAsync(ct);
+        var stateReturns = new List<StateAnnualReturn>();
+        var stateIds = new Dictionary<string, string?> { [PayrollStates.Georgia] = Efw2.GeorgiaWithholdingId(settings.GeorgiaWithholdingId) };
+        foreach (var state in PayrollStates.IncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code)))
+        {
+            var setup = setups.FirstOrDefault(x => x.State == state.Code);
+            stateIds[state.Code] = setup?.WithholdingNumber;
+            var paid = payments.Where(p => p.Counts && p.Agency == state.Withholding && p.PeriodEnd.Year == year).Sum(p => p.Amount);
+            var annual = StateAnnualReturn.Build(state, year, checks, w2s, paid);
+            stateReturns.Add(annual);
+            if (string.IsNullOrWhiteSpace(setup?.WithholdingNumber))
+                warnings.Add($"Add your {state.Name} withholding account number in Payroll settings: it goes in box 15 of the W-2s, on the {state.AnnualReturn} and in its W-2 file.");
+            var returns = Enumerable.Range(1, 4).Select(q => filings.FirstOrDefault(f => f.Year == year && f.Quarter == q && f.Form == state.QuarterForm)).ToList();
+            if (returns.All(f => f is not null && !f.Outside) && returns.Sum(f => f!.AmountReported) != annual.W2Tax)
+                warnings.Add($"The {state.Name} withholding returns ({state.QuarterReturn}) reported {returns.Sum(f => f!.AmountReported):N2}; the W-2s show {annual.W2Tax:N2}. The {state.AnnualReturn} compares them.");
+            if (annual.Paid != annual.W2Tax)
+                warnings.Add($"{annual.Paid:N2} of {state.Name} withholding is recorded as paid for {year}; the W-2s show {annual.W2Tax:N2}. The {state.AnnualReturn} settles the difference.");
+        }
+
         var problems = FileProblems(year, w2s, employees, settings, employer);
         return new YearReport(year, w2s, w3, federal, georgia, employer, settings, employees,
             [.. filings.Where(f => f.Year == year && f.Quarter == 0).OrderBy(f => f.Form)], checks.Count,
             YearForms.W2Due(year, HolidayCalendar.DistrictOfColumbia), YearForms.Form940Due(year), YearForms.W2Due(year, HolidayCalendar.Georgia),
-            forms.Has940For(year), forms.HasW2For(year), [.. federal.Warnings, .. warnings], problems);
+            forms.Has940For(year), forms.HasW2For(year), [.. federal.Warnings, .. warnings], problems, stateReturns, stateIds);
     }
 
     /// <summary>What stops the W-2 file being written: settings and employees' details the file needs.</summary>
@@ -217,6 +243,36 @@ public sealed class PayrollYearService(
     }
 
     /// <summary>
+    /// A state with income tax other than Georgia's W-2 file (L10 P9): North Carolina's eNC3 upload, "W2REPORT.txt" in
+    /// the EFW2 layout with the state's RS records, for the employees with its wages. It needs what the SSA file needs and
+    /// the state withholding number; it holds full Social Security numbers, so each download is recorded.
+    /// </summary>
+    public async Task<(string FileName, byte[] Content)> StateW2FileAsync(int year, string state, CancellationToken ct = default)
+    {
+        await EnsureOnAsync(ct);
+        var income = PayrollStates.FindIncomeTax(state) ?? throw new DomainException("payroll.state", "OpenBook doesn't make a W-2 file for that state.");
+        var report = await YearAsync(year, ct);
+        if (report.FileProblems.Count > 0)
+            throw new DomainException("efw2.incomplete", "The W-2 file needs: " + string.Join(" ", report.FileProblems));
+        var number = report.StateIds?.GetValueOrDefault(income.Code)
+            ?? throw new DomainException("efw2.no_state_id", $"Add your {income.Name} withholding account number in Payroll settings first.");
+        var s = report.Settings;
+        var e = report.Employer;
+        var employer = new Efw2Employer(e.Ein, e.Name, new Efw2Address(e.Street, e.City, e.State, e.Zip), s.BsoUserId!, s.W2ContactName!, s.W2ContactPhone!,
+            s.W2ContactEmail!, s.KindOfEmployer, null);
+        var people = report.Sorted.Where(w => w.StateLine(income.Code) is not null).Select(w =>
+        {
+            var person = report.Employees[w.EmployeeId];
+            return new Efw2Employee(protector.Unprotect(person.ProtectedSsn!) ?? "", person.FirstName, person.LastName, Address(person.Address), w, person.TipOccupationCode);
+        }).ToList();
+        var content = Efw2.BuildState(year, employer, people, income, number);
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Exported, PayrollQuarterService.FilingEntity, Guid.Empty, null,
+            JsonSerializer.Serialize(new { File = $"{income.Name} W-2 file", Year = year, Employees = people.Count })));
+        await store.SaveChangesAsync(ct);
+        return ("W2REPORT.txt", Encoding.ASCII.GetBytes(content));
+    }
+
+    /// <summary>
     /// Georgia's G-1003 as the Georgia Tax Center's "G1003 CSV File Upload" takes it: one line, every field filled (period
     /// end, software, version, amended, FEIN, withholding number, due date, year, no tax, forms, Georgia wages, tax withheld).
     /// </summary>
@@ -259,7 +315,7 @@ public sealed class PayrollYearService(
             throw new DomainException("formw2.none", employeeId is null ? $"No paychecks were paid in {year}." : $"This employee wasn't paid in {year}.");
         var copies = w2s.Select(w => Copy(w, report.Employees[w.EmployeeId])).ToList();
         var name = employeeId is null ? $"W-2 copies {year}.pdf" : $"W-2 {year} {Letters(report.Employees[employeeId.Value].Name)}.pdf";
-        return (name, forms.FillW2(year, copies, report.Employer, Efw2.GeorgiaWithholdingId(report.Settings.GeorgiaWithholdingId)));
+        return (name, forms.FillW2(year, copies, report.Employer, report.StateIds ?? new Dictionary<string, string?>()));
     }
 
     /// <summary>

@@ -4602,6 +4602,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<bool>("HasG4")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("HasStateW4")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("HasW4")
                         .HasColumnType("boolean");
 
@@ -4643,6 +4646,24 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<string>("SsnLast4")
                         .HasMaxLength(4)
                         .HasColumnType("character varying(4)");
+
+                    b.Property<int>("StateW4Allowances")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("StateW4Exempt")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("StateW4ExtraPerPeriod")
+                        .HasColumnType("bigint")
+                        .HasColumnName("StateW4ExtraPerPeriodMinor");
+
+                    b.Property<DateOnly?>("StateW4ReceivedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("StateW4Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<string>("TipOccupationCode")
                         .HasMaxLength(3)
@@ -4995,6 +5016,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<long>("SocialSecurityWages")
                         .HasColumnType("bigint")
                         .HasColumnName("SocialSecurityWagesMinor");
+
+                    b.Property<long>("StateIncomeWages")
+                        .HasColumnType("bigint")
+                        .HasColumnName("StateIncomeWagesMinor");
 
                     b.Property<long>("StateUnemploymentWages")
                         .HasColumnType("bigint")
@@ -5368,6 +5393,18 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<Guid?>("UnemploymentAccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("WithholdingAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("WithholdingNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("WithholdingPayer")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CaresAccountId");
@@ -5378,6 +5415,8 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .IsUnique();
 
                     b.HasIndex("UnemploymentAccountId");
+
+                    b.HasIndex("WithholdingAccountId");
 
                     b.ToTable("StatePayrollSetups", (string)null);
                 });
@@ -12863,6 +12902,11 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasOne("OpenBook.Domain.Accounts.Account", null)
                         .WithMany()
                         .HasForeignKey("UnemploymentAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("WithholdingAccountId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

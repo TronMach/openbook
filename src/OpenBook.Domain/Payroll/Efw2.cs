@@ -62,6 +62,58 @@ public static class Efw2
         return file.ToString();
     }
 
+    /// <summary>
+    /// The W-2 file a state with income tax other than Georgia takes with its yearly return (L10 P9): North Carolina's
+    /// eNC3 upload ("W2REPORT.txt", its tax year 2026 W-2 specification): the SSA's EFW2 layout with only the employees
+    /// who have the state's wages or tax, each with the state's RS record (its code, the nine-digit withholding account
+    /// number at 248, the state's wages and tax at 276 and 287), then RT and RF as in the SSA file.
+    /// </summary>
+    public static string BuildState(int year, Efw2Employer employer, IReadOnlyList<Efw2Employee> employees, IncomeTaxState state, string withholdingNumber)
+    {
+        ArgumentNullException.ThrowIfNull(employer);
+        ArgumentNullException.ThrowIfNull(employees);
+        ArgumentNullException.ThrowIfNull(state);
+        var mine = employees.Where(e => e.W2.StateLine(state.Code) is not null).ToList();
+        if (mine.Count == 0)
+            throw new DomainException("efw2.empty", $"No W-2s with {state.Name} wages for {year}.");
+        var file = new StringBuilder();
+        file.Append(Submitter(employer)).Append(Employer(year, employer));
+        foreach (var e in mine)
+        {
+            file.Append(Employee(e));
+            if (NeedsOptional(e.W2))
+                file.Append(Optional(e.W2));
+            file.Append(StateRecord(state, withholdingNumber, e, e.W2.StateLine(state.Code)!));
+        }
+
+        var forms = mine.Select(e => e.W2).ToList();
+        file.Append(Total(forms));
+        if (forms.Any(NeedsOptional))
+            file.Append(TotalOptional(forms.Where(NeedsOptional).ToList()));
+        file.Append(Final(mine.Count));
+        return file.ToString();
+    }
+
+    /// <summary>A state with income tax's RS record for one employee (North Carolina's layout).</summary>
+    internal static string StateRecord(IncomeTaxState state, string withholdingNumber, Efw2Employee e, W2State line)
+    {
+        var r = new Record("RS");
+        r.Put(3, 2, state.Efw2Code);
+        r.Put(10, 9, Digits(e.Ssn));
+        r.Put(19, 15, Name(e.FirstName));
+        r.Put(49, 20, Name(e.LastName));
+        r.Put(95, 22, Upper(e.Address.Street));
+        r.Put(117, 22, Upper(e.Address.City));
+        r.Put(139, 2, Upper(e.Address.State));
+        r.Put(141, 5, Zip(e.Address.Zip));
+        r.Put(146, 4, ZipExtension(e.Address.Zip));
+        r.Put(248, 20, Digits(withholdingNumber));
+        r.Put(274, 2, state.Efw2Code);
+        r.Money(276, 11, line.Wages);
+        r.Money(287, 11, line.Tax);
+        return r.ToString();
+    }
+
     /// <summary>The RA (submitter) record.</summary>
     internal static string Submitter(Efw2Employer e)
     {

@@ -1,6 +1,6 @@
 # Payroll for OpenBook (L10 revived, planned 2026-12-17)
 
-A plan, not code. L10 has been "on hold indefinitely" since 2026-10-25 (`ROADMAP.md`); the user asked on 2026-12-17 to research and plan it again, and made the choices the same day (see **Decisions** at the end). Built so far: P1 + P2 (first part), P3, P4a, P4b, P5, P6 and P7; see `payroll.md`. Each step is its own pull request with its tests, the user guide chapter it changes and its area notes; move each step's rules into `docs/dev/payroll.md` as it's built.
+A plan, not code. L10 has been "on hold indefinitely" since 2026-10-25 (`ROADMAP.md`); the user asked on 2026-12-17 to research and plan it again, and made the choices the same day (see **Decisions** at the end). Built so far: P1 + P2 (first part), P3, P4a, P4b, P5, P6, P7, P8's first part and P9's first state (North Carolina); see `payroll.md`. Each step is its own pull request with its tests, the user guide chapter it changes and its area notes; move each step's rules into `docs/dev/payroll.md` as it's built.
 
 Sizes follow `ROADMAP.md`: S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
@@ -233,6 +233,8 @@ Decided: fill and print forms first (P4a, P4b), and aim to e-file later. What it
 ### P9+ Other states with income tax
 
 One state per step, Georgia's pattern repeated. Local taxes and paid-leave premiums much later, if ever.
+
+Order chosen 2026-12-21: Georgia's neighbours with income tax first, North Carolina (built 2026-12-21; rules in `payroll.md`, **States with income tax (P9)**), then South Carolina and Alabama (Alabama's city occupational taxes stay typed). After those, the user's choice.
 
 ## Data model sketch
 

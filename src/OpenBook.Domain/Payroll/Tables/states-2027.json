@@ -32,6 +32,11 @@
       "state": "WA", "wageBase": 82000, "employeePercent": 0, "assessmentPercent": 0,
       "source": "Washington Employment Security Department news release of 2026-06-10: the 2027 taxable wage base is $82,000.",
       "url": "https://esd.wa.gov/about-us/news-release/2026/new-average-annual-wage-estimates-adjust-unemployment-insurance-and-paid-leave-benefits"
+    },
+    {
+      "state": "NC", "wageBase": 35600, "employeePercent": 0, "newEmployerPercent": 1.0, "assessmentPercent": 0,
+      "source": "North Carolina Division of Employment Security, Tax Rate Information: 2027 taxable wage base $35,600; a beginning employer's rate is 1%. The 20% surtax, when the trust fund is under $1 billion, is part of the rate DES assigns, not a line of its own.",
+      "url": "https://www.des.nc.gov/employers/tax-rate-information"
     }
   ],
   "washington": {

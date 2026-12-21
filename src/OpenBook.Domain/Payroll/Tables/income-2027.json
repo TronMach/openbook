@@ -1,0 +1,21 @@
+{
+  "jurisdiction": "income",
+  "year": 2027,
+  "checkedOn": "2026-12-21",
+  "states": [
+    {
+      "state": "NC",
+      "source": "North Carolina Department of Revenue, Form NC-30, 2027 Income Tax Withholding Tables and Instructions for Employers (print code 12-26): the 2027 rate of 3.49% plus 0.1%, so 3.59%; standard deduction $12,750 single, married or surviving spouse and $19,125 head of household; $2,500 an allowance; the annualized method, rounded to the whole dollar.",
+      "url": "https://www.ncdor.gov/income-tax-withholding-tables-and-instructions-employers/open",
+      "entries": [
+        {
+          "effectiveFrom": "2027-01-01",
+          "percent": 3.59,
+          "allowance": 2500,
+          "roundToDollar": true,
+          "standardDeduction": { "single": 12750, "marriedJointly": 12750, "headOfHousehold": 19125 }
+        }
+      ]
+    }
+  ]
+}

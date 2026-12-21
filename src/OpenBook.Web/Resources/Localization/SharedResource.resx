@@ -236,11 +236,11 @@
   <data name="1099" xml:space="preserve">
     <value>1099</value>
   </data>
-  <data name="16 Georgia wages" xml:space="preserve">
-    <value>16 Georgia wages</value>
+  <data name="16 State wages" xml:space="preserve">
+    <value>16 State wages</value>
   </data>
-  <data name="17 Georgia tax" xml:space="preserve">
-    <value>17 Georgia tax</value>
+  <data name="17 State tax" xml:space="preserve">
+    <value>17 State tax</value>
   </data>
   <data name="2 Federal tax" xml:space="preserve">
     <value>2 Federal tax</value>
@@ -812,6 +812,9 @@
   <data name="Allowances (2019 or earlier only)" xml:space="preserve">
     <value>Allowances (2019 or earlier only)</value>
   </data>
+  <data name="Allowances (line 1)" xml:space="preserve">
+    <value>Allowances (line 1)</value>
+  </data>
   <data name="Already counted on the owner's 1099" xml:space="preserve">
     <value>Already counted on the owner's 1099</value>
   </data>
@@ -895,6 +898,9 @@
   </data>
   <data name="an hour" xml:space="preserve">
     <value>an hour</value>
+  </data>
+  <data name="An NC-4 is on file" xml:space="preserve">
+    <value>An NC-4 is on file</value>
   </data>
   <data name="An open bill has this amount. Paying it needs standard access to purchases: ask an admin." xml:space="preserve">
     <value>An open bill has this amount. Paying it needs standard access to purchases: ask an admin.</value>
@@ -1859,6 +1865,9 @@
   <data name="Claims exemption from Georgia withholding" xml:space="preserve">
     <value>Claims exemption from Georgia withholding</value>
   </data>
+  <data name="Claims exemption from North Carolina withholding" xml:space="preserve">
+    <value>Claims exemption from North Carolina withholding</value>
+  </data>
   <data name="Claims exemption from withholding" xml:space="preserve">
     <value>Claims exemption from withholding</value>
   </data>
@@ -2618,6 +2627,9 @@
   <data name="Each shipment is an invoice: its stock leaves with it, and what's left stays on the order. Priced as on the order; an amount discount goes on the first invoice, percent discounts and notes on each one, and tax is worked out on each invoice. Print the invoice with a packing slip design to go in the box." xml:space="preserve">
     <value>Each shipment is an invoice: its stock leaves with it, and what's left stays on the order. Priced as on the order; an amount discount goes on the first invoice, percent discounts and notes on each one, and tax is worked out on each invoice. Print the invoice with a packing slip design to go in the box.</value>
   </data>
+  <data name="Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina also has income tax to withhold, paid on the schedule its Department of Revenue gave you." xml:space="preserve">
+    <value>Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina also has income tax to withhold, paid on the schedule its Department of Revenue gave you.</value>
+  </data>
   <data name="Each text gets its own link to view the document as it stands, which you can turn off in the history below. Twilio charges for each part it's split into." xml:space="preserve">
     <value>Each text gets its own link to view the document as it stands, which you can turn off in the history below. Twilio charges for each part it's split into.</value>
   </data>
@@ -2948,6 +2960,9 @@
   <data name="Extra Georgia withholding each paycheck" xml:space="preserve">
     <value>Extra Georgia withholding each paycheck</value>
   </data>
+  <data name="Extra North Carolina withholding each paycheck (line 2)" xml:space="preserve">
+    <value>Extra North Carolina withholding each paycheck (line 2)</value>
+  </data>
   <data name="Extra ways to slice reports: by department, branch, project or anything you choose." xml:space="preserve">
     <value>Extra ways to slice reports: by department, branch, project or anything you choose.</value>
   </data>
@@ -2999,6 +3014,9 @@
   <data name="File" xml:space="preserve">
     <value>File</value>
   </data>
+  <data name="File in {0}. A quarterly payer files the NC-5 with the quarter's payment; a monthly payer files an NC-5 with each month's payment (mark the quarter filed after the third); a semiweekly payer pays with NC-5P and files the NC-5Q for the quarter." xml:space="preserve">
+    <value>File in {0}. A quarterly payer files the NC-5 with the quarter's payment; a monthly payer files an NC-5 with each month's payment (mark the quarter filed after the third); a semiweekly payer pays with NC-5P and files the NC-5Q for the quarter.</value>
+  </data>
   <data name="File withdrawn." xml:space="preserve">
     <value>File withdrawn.</value>
   </data>
@@ -3040,6 +3058,9 @@
   </data>
   <data name="Files can be at most {0} MB." xml:space="preserve">
     <value>Files can be at most {0} MB.</value>
+  </data>
+  <data name="Filing status" xml:space="preserve">
+    <value>Filing status</value>
   </data>
   <data name="Filing status (line 3)" xml:space="preserve">
     <value>Filing status (line 3)</value>
@@ -3341,6 +3362,9 @@
   <data name="From the internet, also accept a password with a two-factor code" xml:space="preserve">
     <value>From the internet, also accept a password with a two-factor code</value>
   </data>
+  <data name="From the {0}: it goes on the {1}, in box 15 of the W-2s and in the W-2 file." xml:space="preserve">
+    <value>From the {0}: it goes on the {1}, in box 15 of the W-2s and in the W-2 file.</value>
+  </data>
   <data name="From warehouse" xml:space="preserve">
     <value>From warehouse</value>
   </data>
@@ -3379,9 +3403,6 @@
   </data>
   <data name="G-1003 upload file (CSV)" xml:space="preserve">
     <value>G-1003 upload file (CSV)</value>
-  </data>
-  <data name="G-4" xml:space="preserve">
-    <value>G-4</value>
   </data>
   <data name="Gallons" xml:space="preserve">
     <value>Gallons</value>
@@ -3850,6 +3871,9 @@
   </data>
   <data name="In the product or account box: choose the highlighted match and go on to the quantity or amount" xml:space="preserve">
     <value>In the product or account box: choose the highlighted match and go on to the quantity or amount</value>
+  </data>
+  <data name="In {0}, file the {1} with the monthly amounts above and upload the W-2 file, which holds only the employees with {2} wages. Both are filed electronically." xml:space="preserve">
+    <value>In {0}, file the {1} with the monthly amounts above and upload the W-2 file, which holds only the employees with {2} wages. Both are filed electronically.</value>
   </data>
   <data name="Inactive" xml:space="preserve">
     <value>Inactive</value>
@@ -4466,6 +4490,9 @@
   <data name="Married filing jointly" xml:space="preserve">
     <value>Married filing jointly</value>
   </data>
+  <data name="Married filing jointly or surviving spouse" xml:space="preserve">
+    <value>Married filing jointly or surviving spouse</value>
+  </data>
   <data name="Married filing jointly, both spouses working" xml:space="preserve">
     <value>Married filing jointly, both spouses working</value>
   </data>
@@ -4592,6 +4619,9 @@
   <data name="More options" xml:space="preserve">
     <value>More options</value>
   </data>
+  <data name="More than 10 allowances, or exempt: North Carolina asks for a copy of the NC-4." xml:space="preserve">
+    <value>More than 10 allowances, or exempt: North Carolina asks for a copy of the NC-4.</value>
+  </data>
   <data name="More than 14 allowances, or exempt: send a copy of the G-4 to the Department of Revenue." xml:space="preserve">
     <value>More than 14 allowances, or exempt: send a copy of the G-4 to the Department of Revenue.</value>
   </data>
@@ -4669,6 +4699,12 @@
   </data>
   <data name="Names in error messages, such as a customer's, stay in. Open the file and read it before you send it. Issues on GitHub are public, so anyone can read a file attached there." xml:space="preserve">
     <value>Names in error messages, such as a customer's, stay in. Open the file and read it before you send it. Issues on GitHub are public, so anyone can read a file attached there.</value>
+  </data>
+  <data name="NC-4 missing: withheld as single ({0})" xml:space="preserve">
+    <value>NC-4 missing: withheld as single ({0})</value>
+  </data>
+  <data name="NC-4 on file ({0})" xml:space="preserve">
+    <value>NC-4 on file ({0})</value>
   </data>
   <data name="Needed for fuel: a fuel tax return counts the gallons bought in each state." xml:space="preserve">
     <value>Needed for fuel: a fuel tax return counts the gallons bought in each state.</value>
@@ -5132,6 +5168,9 @@
   <data name="Nonprofit" xml:space="preserve">
     <value>Nonprofit</value>
   </data>
+  <data name="North Carolina Form NC-4" xml:space="preserve">
+    <value>North Carolina Form NC-4</value>
+  </data>
   <data name="Not allowed" xml:space="preserve">
     <value>Not allowed</value>
   </data>
@@ -5483,6 +5522,9 @@
   <data name="Only approved devices, everywhere (best when OpenBook can be reached from the internet)" xml:space="preserve">
     <value>Only approved devices, everywhere (best when OpenBook can be reached from the internet)</value>
   </data>
+  <data name="Only for an employee who works in North Carolina. Without an NC-4, North Carolina tax is withheld as single with no allowances." xml:space="preserve">
+    <value>Only for an employee who works in North Carolina. Without an NC-4, North Carolina tax is withheld as single with no allowances.</value>
+  </data>
   <data name="Only invoices, estimates, credit memos and sales receipts can be sent by text." xml:space="preserve">
     <value>Only invoices, estimates, credit memos and sales receipts can be sent by text.</value>
   </data>
@@ -5744,6 +5786,9 @@
   <data name="Other OpenID Connect provider" xml:space="preserve">
     <value>Other OpenID Connect provider</value>
   </data>
+  <data name="Other states" xml:space="preserve">
+    <value>Other states</value>
+  </data>
   <data name="Other units {0} is sold or bought in, such as a case of 12. Lines in a unit count its base units in stock and cost; leave the price blank to charge the base price times the number in it." xml:space="preserve">
     <value>Other units {0} is sold or bought in, such as a case of 12. Lines in a unit count its base units in stock and cost; leave the price blank to charge the base price times the number in it.</value>
   </data>
@@ -5873,6 +5918,9 @@
   <data name="Paid for something for the business with your own money?" xml:space="preserve">
     <value>Paid for something for the business with your own money?</value>
   </data>
+  <data name="Paid for the year" xml:space="preserve">
+    <value>Paid for the year</value>
+  </data>
   <data name="Paid from" xml:space="preserve">
     <value>Paid from</value>
   </data>
@@ -5905,6 +5953,9 @@
   </data>
   <data name="Paid on, when the file doesn't say" xml:space="preserve">
     <value>Paid on, when the file doesn't say</value>
+  </data>
+  <data name="Paid over the W-2s" xml:space="preserve">
+    <value>Paid over the W-2s</value>
   </data>
   <data name="Paid quarterly." xml:space="preserve">
     <value>Paid quarterly.</value>
@@ -6505,6 +6556,9 @@
   </data>
   <data name="Quarter {0} of {1}" xml:space="preserve">
     <value>Quarter {0} of {1}</value>
+  </data>
+  <data name="Quarterly" xml:space="preserve">
+    <value>Quarterly</value>
   </data>
   <data name="Quarterly (with the G-7)" xml:space="preserve">
     <value>Quarterly (with the G-7)</value>
@@ -7511,6 +7565,9 @@
   <data name="See your drafts" xml:space="preserve">
     <value>See your drafts</value>
   </data>
+  <data name="Semiweekly" xml:space="preserve">
+    <value>Semiweekly</value>
+  </data>
   <data name="Semiweekly (Wednesday or Friday after payday)" xml:space="preserve">
     <value>Semiweekly (Wednesday or Friday after payday)</value>
   </data>
@@ -7928,6 +7985,12 @@
   <data name="State" xml:space="preserve">
     <value>State</value>
   </data>
+  <data name="State form" xml:space="preserve">
+    <value>State form</value>
+  </data>
+  <data name="State income tax" xml:space="preserve">
+    <value>State income tax</value>
+  </data>
   <data name="State or province" xml:space="preserve">
     <value>State or province</value>
   </data>
@@ -7963,9 +8026,6 @@
   </data>
   <data name="States past their sales tax threshold" xml:space="preserve">
     <value>States past their sales tax threshold</value>
-  </data>
-  <data name="States with no income tax" xml:space="preserve">
-    <value>States with no income tax</value>
   </data>
   <data name="Status" xml:space="preserve">
     <value>Status</value>
@@ -8005,6 +8065,9 @@
   </data>
   <data name="Still to go" xml:space="preserve">
     <value>Still to go</value>
+  </data>
+  <data name="Still to pay" xml:space="preserve">
+    <value>Still to pay</value>
   </data>
   <data name="Still to record" xml:space="preserve">
     <value>Still to record</value>
@@ -8807,9 +8870,6 @@
   <data name="There's no one on People and rates to pay back yet. An accountant adds people there, with the vendor record their bills go to." xml:space="preserve">
     <value>There's no one on People and rates to pay back yet. An accountant adds people there, with the vendor record their bills go to.</value>
   </data>
-  <data name="There's no state income tax to withhold in these states, but each has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone." xml:space="preserve">
-    <value>There's no state income tax to withhold in these states, but each has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone.</value>
-  </data>
   <data name="There's no such quarter." xml:space="preserve">
     <value>There's no such quarter.</value>
   </data>
@@ -9269,8 +9329,8 @@
   <data name="Twilio id" xml:space="preserve">
     <value>Twilio id</value>
   </data>
-  <data name="Two letters. Georgia and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated. In another state, type that state's amounts on each paycheck." xml:space="preserve">
-    <value>Two letters. Georgia and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated. In another state, type that state's amounts on each paycheck.</value>
+  <data name="Two letters. Georgia, North Carolina and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated. In another state, type that state's amounts on each paycheck." xml:space="preserve">
+    <value>Two letters. Georgia, North Carolina and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated. In another state, type that state's amounts on each paycheck.</value>
   </data>
   <data name="Two-factor optional" xml:space="preserve">
     <value>Two-factor optional</value>
@@ -9604,6 +9664,9 @@
   </data>
   <data name="W-2s with Georgia wages" xml:space="preserve">
     <value>W-2s with Georgia wages</value>
+  </data>
+  <data name="W-2s with {0} wages" xml:space="preserve">
+    <value>W-2s with {0} wages</value>
   </data>
   <data name="W-3 totals ({0} forms)" xml:space="preserve">
     <value>W-3 totals ({0} forms)</value>
@@ -9967,6 +10030,12 @@
   </data>
   <data name="Withdrawn {0}: {1}" xml:space="preserve">
     <value>Withdrawn {0}: {1}</value>
+  </data>
+  <data name="Withholding account number" xml:space="preserve">
+    <value>Withholding account number</value>
+  </data>
+  <data name="Withholding by payday" xml:space="preserve">
+    <value>Withholding by payday</value>
   </data>
   <data name="Withholding by payday (the G-7's schedule for semiweekly payers)" xml:space="preserve">
     <value>Withholding by payday (the G-7's schedule for semiweekly payers)</value>
@@ -10505,6 +10574,9 @@
   <data name="{0} so far" xml:space="preserve">
     <value>{0} so far</value>
   </data>
+  <data name="{0} tax withheld on the W-2s" xml:space="preserve">
+    <value>{0} tax withheld on the W-2s</value>
+  </data>
   <data name="{0} to deposit · {1}" xml:space="preserve">
     <value>{0} to deposit · {1}</value>
   </data>
@@ -10523,6 +10595,12 @@
   <data name="{0} unpaid · {1} you owe" xml:space="preserve">
     <value>{0} unpaid · {1} you owe</value>
   </data>
+  <data name="{0} W-2 file (W2REPORT.txt)" xml:space="preserve">
+    <value>{0} W-2 file (W2REPORT.txt)</value>
+  </data>
+  <data name="{0} wages" xml:space="preserve">
+    <value>{0} wages</value>
+  </data>
   <data name="{0} waiting to go into the bank" xml:space="preserve">
     <value>{0} waiting to go into the bank</value>
   </data>
@@ -10537,6 +10615,21 @@
   </data>
   <data name="{0} webhooks" xml:space="preserve">
     <value>{0} webhooks</value>
+  </data>
+  <data name="{0} withholding account number: {1}." xml:space="preserve">
+    <value>{0} withholding account number: {1}.</value>
+  </data>
+  <data name="{0} withholding is paid" xml:space="preserve">
+    <value>{0} withholding is paid</value>
+  </data>
+  <data name="{0} withholding {1}: {2}, checked {3}." xml:space="preserve">
+    <value>{0} withholding {1}: {2}, checked {3}.</value>
+  </data>
+  <data name="{0} withholding: {1}" xml:space="preserve">
+    <value>{0} withholding: {1}</value>
+  </data>
+  <data name="{0} {1}" xml:space="preserve">
+    <value>{0} {1}</value>
   </data>
   <data name="{0} · last {1}" xml:space="preserve">
     <value>{0} · last {1}</value>

@@ -222,6 +222,45 @@
             <FilingBox Filing="r.Filed(PayrollForm.GeorgiaDol4)" Form="PayrollForm.GeorgiaDol4" Ended="r.Ended(_today)" Page="@($"/payroll/quarters/{Year}/{Quarter}")" />
         </section>
 
+        @foreach (var sw in r.Withholding ?? [])
+        {
+            var income = sw.State;
+            var setup = _setups.FirstOrDefault(x => x.State == income.Code);
+            <section class="card" id="withholding-@income.Code" aria-labelledby="withholding-@income.Code-title">
+                <h2 id="withholding-@income.Code-title">@L["{0} withholding: {1}", income.Name, income.QuarterReturn] <span class="muted">@L["due {0}", sw.Due.ToString("d")]</span></h2>
+                <p class="muted">@L["{0} withholding account number: {1}.", income.Name, setup?.WithholdingNumber ?? L["not set"].Value] @StatePayerText(sw.Payer)</p>
+                <table class="data">
+                    <thead><tr><th>@L["Month"]</th><th class="num">@L["Tax withheld"]</th><th class="num">@L["Tax paid"]</th></tr></thead>
+                    <tbody>
+                        @for (var m = 0; m < 3; m++)
+                        {
+                            <tr><td>@PayrollCalendar.QuarterStart(Year, Quarter).AddMonths(m).ToString("MMMM")</td><td class="num">@sw.Withheld[m].ToString("N2")</td><td class="num">@sw.Paid[m].ToString("N2")</td></tr>
+                        }
+                        <tr><td><strong>@L["Quarter"]</strong></td><td class="num"><strong>@sw.TotalWithheld.ToString("N2")</strong></td><td class="num"><strong>@sw.TotalPaid.ToString("N2")</strong></td></tr>
+                    </tbody>
+                </table>
+                @if (sw.BalanceDue > 0m)
+                {
+                    <p>@L["Left to pay: {0}.", sw.BalanceDue.ToString("N2")]</p>
+                }
+                @if (sw.Payer == StatePayer.Semiweekly && sw.Paydays.Count > 0)
+                {
+                    <h3>@L["Withholding by payday"]</h3>
+                    <table class="data">
+                        <thead><tr><th>@L["Payday"]</th><th class="num">@L["Tax withheld"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var (day, amount) in sw.Paydays)
+                            {
+                                <tr><td>@day.ToString("d")</td><td class="num">@amount.ToString("N2")</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                <p class="hint">@L["File in {0}. A quarterly payer files the NC-5 with the quarter's payment; a monthly payer files an NC-5 with each month's payment (mark the quarter filed after the third); a semiweekly payer pays with NC-5P and files the NC-5Q for the quarter.", income.Portal]</p>
+                <FilingBox Filing="r.Filed(income.QuarterForm)" Form="income.QuarterForm" Ended="r.Ended(_today)" Page="@($"/payroll/quarters/{Year}/{Quarter}")" />
+            </section>
+        }
+
         @foreach (var st in r.States ?? [])
         {
             var state = st.State;
@@ -320,6 +359,7 @@
     private DateOnly _today;
     private QuarterReport? _report;
     private EfileReport? _efile;
+    private IReadOnlyList<StatePayrollSetup> _setups = [];
 
     [Parameter]
     public int Year { get; set; }
@@ -341,8 +381,16 @@
         {
             _report = await Quarters.QuarterAsync(Year, Quarter);
             _efile = await Efile.Check941Async(Year, Quarter);
+            _setups = await Payroll.ListStateSetupsAsync();
         }
     }
+
+    private string StatePayerText(StatePayer payer) => payer switch
+    {
+        StatePayer.Monthly => L["Paid monthly."].Value,
+        StatePayer.Semiweekly => L["Paid semiweekly."].Value,
+        _ => L["Paid quarterly."].Value,
+    };
 
     private string PayerLabel(GeorgiaPayer payer) => payer switch
     {

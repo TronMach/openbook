@@ -31,6 +31,9 @@ public sealed record W4Details(
 public sealed record G4Details(
     DateOnly? ReceivedOn, GeorgiaFilingStatus Status, int DependentAllowances, int AdditionalAllowances, decimal ExtraPerPeriod, bool Exempt);
 
+/// <summary>The certificate a state with income tax other than Georgia asks for (North Carolina's NC-4), and when it came in (L10 P9).</summary>
+public sealed record StateW4Details(DateOnly? ReceivedOn, StateFilingStatus Status, int Allowances, decimal ExtraPerPeriod, bool Exempt);
+
 /// <summary>
 /// Someone the company pays through payroll (L10 P1): pay, schedule, and their W-4 and G-4. The Social Security number is
 /// kept protected (<see cref="ProtectedSsn"/>) and shown as its last four; it never goes into the audit log. Ended, never
@@ -103,6 +106,15 @@ public sealed class Employee
     public decimal GeorgiaExtraPerPeriod { get; private set; }
     public bool GeorgiaExempt { get; private set; }
 
+    /// <summary>A state certificate (NC-4) is on file, for a work state with income tax other than Georgia (L10 P9).</summary>
+    public bool HasStateW4 { get; private set; }
+
+    public DateOnly? StateW4ReceivedOn { get; private set; }
+    public StateFilingStatus StateW4Status { get; private set; }
+    public int StateW4Allowances { get; private set; }
+    public decimal StateW4ExtraPerPeriod { get; private set; }
+    public bool StateW4Exempt { get; private set; }
+
     /// <summary>When the hire was reported to the work state's new hire registry (Georgia within 10 days of the hire date, the others 20); null until then.</summary>
     public DateOnly? NewHireReportedOn { get; private set; }
 
@@ -127,7 +139,10 @@ public sealed class Employee
     /// <summary>Days the work state gives to report a new hire.</summary>
     public int NewHireDays => PayrollStates.NewHireDays(WorkState);
 
-    /// <summary>The work state is one of the nine with no income tax on wages (L10 P7).</summary>
+    /// <summary>
+    /// The work state's unemployment is worked out through a state setup: one of the nine with no income tax on wages
+    /// (L10 P7) or a state with income tax other than Georgia (L10 P9).
+    /// </summary>
     public bool WorksInNoIncomeTaxState => PayrollStates.Find(WorkState) is not null;
 
     /// <summary>Notes the day the hire was reported to the new hire registry, or clears it.</summary>
@@ -249,6 +264,28 @@ public sealed class Employee
             ? g4.ExtraPerPeriod : throw new DomainException("employee.g4_amount", "Extra Georgia withholding: enter zero or more, in cents.");
         (HasG4, G4ReceivedOn, GeorgiaExempt) = (true, g4.ReceivedOn, g4.Exempt);
     }
+
+    /// <summary>Sets or clears the state certificate (NC-4) for a work state with income tax other than Georgia.</summary>
+    public void SetStateW4(StateW4Details? certificate)
+    {
+        if (certificate is null)
+        {
+            HasStateW4 = false;
+            StateW4ReceivedOn = null;
+            return;
+        }
+
+        StateW4Status = Enum.IsDefined(certificate.Status) ? certificate.Status : throw new DomainException("employee.state_w4_status", "Choose the certificate's filing status.");
+        StateW4Allowances = certificate.Allowances is >= 0 and <= 99 ? certificate.Allowances : throw new DomainException("employee.state_w4_allowances", "Allowances are between 0 and 99.");
+        StateW4ExtraPerPeriod = certificate.ExtraPerPeriod >= 0m && certificate.ExtraPerPeriod <= Money.MaxAmount && decimal.Round(certificate.ExtraPerPeriod, 2) == certificate.ExtraPerPeriod
+            ? certificate.ExtraPerPeriod : throw new DomainException("employee.state_w4_amount", "Extra state withholding: enter zero or more, in cents.");
+        (HasStateW4, StateW4ReceivedOn, StateW4Exempt) = (true, certificate.ReceivedOn, certificate.Exempt);
+    }
+
+    /// <summary>The work state's income tax certificate as the calculator reads it, when it's a state with income tax other than Georgia (L10 P9); null elsewhere.</summary>
+    public StateIncomeSetup? StateIncome => PayrollStates.FindIncomeTax(WorkState) is null ? null
+        : HasStateW4 ? new StateIncomeSetup(WorkState, true, StateW4Status, StateW4Allowances, StateW4ExtraPerPeriod, StateW4Exempt)
+        : new StateIncomeSetup(WorkState, false);
 
     /// <summary>The W-4 as the calculator reads it.</summary>
     public FederalSetup Federal => HasW4

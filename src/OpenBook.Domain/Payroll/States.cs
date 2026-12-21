@@ -41,6 +41,54 @@ public sealed record StateTable(
 public sealed record WashingtonTable(
     int Year, decimal PaidLeavePercent, decimal EmployeeSharePercent, decimal PaidLeaveWageCap, decimal CaresPercent, string Source, string Url, DateOnly CheckedOn);
 
+/// <summary>How often a state's income tax withheld is paid, as its revenue department assigned it from the amounts withheld.</summary>
+public enum StatePayer
+{
+    /// <summary>A month's withholding by a day of the next month.</summary>
+    Monthly,
+
+    /// <summary>Wednesday to Friday paydays by the next Wednesday, Saturday to Tuesday by the next Friday.</summary>
+    Semiweekly,
+
+    /// <summary>The quarter's withholding with its quarterly return.</summary>
+    Quarterly,
+}
+
+/// <summary>
+/// A state with its own income tax on wages, other than Georgia (L10 P9): who takes the withholding, the employee's
+/// certificate, the returns and when they're due, and the state's code in the W-2 file. Its unemployment side is a
+/// <see cref="PayrollState"/> like the states with no income tax (<see cref="Unemployment"/>). The yearly withholding
+/// figures are in <see cref="StateIncomeTable"/>.
+/// </summary>
+/// <param name="Certificate">The employee's withholding certificate (NC-4).</param>
+/// <param name="QuarterReturn">The return a quarter's withholding is reported on, for the quarter page and the filing note.</param>
+/// <param name="AnnualReturn">The yearly reconciliation sent with the W-2s (NC-3).</param>
+/// <param name="Efw2Code">The state's numeric code in the W-2 file (EFW2 Appendix F).</param>
+/// <param name="MonthlyDueDay">A monthly payer's day of the next month.</param>
+/// <param name="DecemberDueJanuary31">December's withholding is due with the yearly return on January 31 instead of on <paramref name="MonthlyDueDay"/>.</param>
+/// <param name="AllowanceLimit">More allowances than this (or exempt) on a certificate is a copy the state wants to see.</param>
+/// <param name="Rules">One line on the payer types and their thresholds, for settings and the guide.</param>
+public sealed record IncomeTaxState(
+    string Code, string Name, string Revenue, string Certificate, string QuarterReturn, string AnnualReturn, string Portal, string Efw2Code,
+    int MonthlyDueDay, bool DecemberDueJanuary31, int AllowanceLimit, string Rules, PayrollAgency Withholding, PayrollForm QuarterForm, PayrollForm AnnualForm,
+    PayrollState Unemployment);
+
+/// <summary>The filing status on a state certificate (NC-4): single or married filing separately, married filing jointly or a surviving spouse, or head of household.</summary>
+public enum StateFilingStatus
+{
+    SingleFiler,
+    MarriedJointly,
+    HeadOfHousehold,
+}
+
+/// <summary>A state's withholding formula from one date on: a flat rate after a standard deduction and an amount an allowance, all yearly.</summary>
+/// <param name="Percent">The withholding rate, in percent (North Carolina's is its income tax rate plus 0.1).</param>
+/// <param name="RoundToDollar">The state rounds the withholding to the whole dollar (North Carolina's percentage and annualized methods).</param>
+public sealed record StateIncomeRates(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, IReadOnlyDictionary<StateFilingStatus, decimal> StandardDeduction, bool RoundToDollar);
+
+/// <summary>A year's withholding figures for a state with income tax other than Georgia, typed from its revenue department's own employer instructions (each file names its source).</summary>
+public sealed record StateIncomeTable(int Year, string State, string Source, string Url, DateOnly CheckedOn, IReadOnlyList<StateIncomeRates> Entries);
+
 /// <summary>The states payroll knows (L10 P7): Georgia, and the nine with no income tax on wages.</summary>
 public static class PayrollStates
 {
@@ -77,17 +125,71 @@ public static class PayrollStates
             true, 20, "the Wyoming New Hire Reporting Center", null, PayrollAgency.UnemploymentWY, PayrollForm.UnemploymentWY),
     ];
 
-    /// <summary>One of the nine states with no income tax on wages, or null.</summary>
-    public static PayrollState? Find(string? code) => NoIncomeTax.FirstOrDefault(s => s.Code == code);
+    public const string NorthCarolina = "NC";
 
-    public static PayrollState? ForAgency(PayrollAgency agency) => NoIncomeTax.FirstOrDefault(s => s.Unemployment == agency);
+    /// <summary>
+    /// The states with income tax other than Georgia that payroll calculates (L10 P9), one a step: their withholding, and
+    /// their unemployment through the same setup as the states with no income tax.
+    /// </summary>
+    public static IReadOnlyList<IncomeTaxState> IncomeTax { get; } =
+    [
+        new(NorthCarolina, "North Carolina", "North Carolina Department of Revenue", "NC-4", "NC-5 or NC-5Q", "NC-3", "the Department of Revenue's eNC3 and online filing",
+            "37", 15, true, 10,
+            "Quarterly under $250 a month on average, monthly from $250 to under $2,000, semiweekly from $2,000 (Form NC-30).",
+            PayrollAgency.WithholdingNC, PayrollForm.WithholdingNC, PayrollForm.AnnualNC,
+            new("NC", "North Carolina", "North Carolina Division of Employment Security", "Quarterly Tax and Wage Report", "NCSUITS", true, 20,
+                "the North Carolina New Hire Directory", null, PayrollAgency.UnemploymentNC, PayrollForm.UnemploymentNC)),
+    ];
 
-    public static PayrollState? ForForm(PayrollForm form) => NoIncomeTax.FirstOrDefault(s => s.Form == form);
+    /// <summary>Every state whose unemployment payroll works out besides Georgia: the nine with no income tax and the states with income tax (L10 P7, P9).</summary>
+    public static IReadOnlyList<PayrollState> Unemployment { get; } = [.. NoIncomeTax, .. IncomeTax.Select(s => s.Unemployment)];
 
-    /// <summary>The states payroll calculates: Georgia and the nine.</summary>
+    /// <summary>A state whose unemployment payroll works out besides Georgia (one of the nine, or a state with income tax), or null.</summary>
+    public static PayrollState? Find(string? code) => Unemployment.FirstOrDefault(s => s.Code == code);
+
+    public static PayrollState? ForAgency(PayrollAgency agency) => Unemployment.FirstOrDefault(s => s.Unemployment == agency);
+
+    public static PayrollState? ForForm(PayrollForm form) => Unemployment.FirstOrDefault(s => s.Form == form);
+
+    /// <summary>A state with income tax other than Georgia that payroll calculates, or null.</summary>
+    public static IncomeTaxState? FindIncomeTax(string? code) => IncomeTax.FirstOrDefault(s => s.Code == code);
+
+    public static IncomeTaxState? ForWithholdingAgency(PayrollAgency agency) => IncomeTax.FirstOrDefault(s => s.Withholding == agency);
+
+    public static IncomeTaxState? ForWithholdingForm(PayrollForm form) => IncomeTax.FirstOrDefault(s => s.QuarterForm == form);
+
+    public static IncomeTaxState? ForAnnualForm(PayrollForm form) => IncomeTax.FirstOrDefault(s => s.AnnualForm == form);
+
+    /// <summary>The states payroll calculates: Georgia, the nine, and the states with income tax added since.</summary>
     public static bool IsCalculated(string? code) => code == Georgia || Find(code) is not null;
 
     public static string Name(string code) => code == Georgia ? "Georgia" : Find(code)?.Name ?? code;
+
+    /// <summary>
+    /// When a state's withholding is due (L10 P9): monthly by its day of the next month (December's by January 31 where the
+    /// state says so), semiweekly by the next Wednesday or Friday, quarterly by the last day of the month after the
+    /// quarter; each moved past a weekend (a state holiday it might also skip would only make OpenBook's date a day early).
+    /// </summary>
+    public static DateOnly WithholdingDue(IncomeTaxState state, StatePayer payer, DateOnly periodStart, DateOnly nominalEnd)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var due = payer switch
+        {
+            StatePayer.Monthly => periodStart.Month == 12 && state.DecemberDueJanuary31
+                ? new DateOnly(periodStart.Year + 1, 1, 31)
+                : new DateOnly(periodStart.Year, periodStart.Month, state.MonthlyDueDay).AddMonths(1),
+            StatePayer.Semiweekly => nominalEnd.AddDays(nominalEnd.DayOfWeek == DayOfWeek.Friday ? 5 : 3),
+            _ => PayrollCalendar.QuarterEnd(periodStart.Year, PayrollCalendar.QuarterOf(periodStart)).AddDays(1).AddMonths(1).AddDays(-1),
+        };
+        return PayrollCalendar.OnOrAfter(due, HolidayCalendar.WeekendsOnly);
+    }
+
+    /// <summary>A state's yearly reconciliation and W-2s: January 31 after the year, moved past a weekend.</summary>
+    public static DateOnly AnnualDue(IncomeTaxState state, int year)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return PayrollCalendar.OnOrAfter(new DateOnly(year + 1, 1, 31), HolidayCalendar.WeekendsOnly);
+    }
 
     /// <summary>Days after the hire date a new hire report is due in a state: 10 in Georgia, 20 in the others (the federal longest).</summary>
     public static int NewHireDays(string? code) => code == Georgia ? GeorgiaNewHireDays : Find(code)?.NewHireDays ?? UsualNewHireDays;
@@ -146,10 +248,38 @@ public sealed class StatePayrollSetup
     public Guid? PaidLeaveAccountId { get; private set; }
     public Guid? CaresAccountId { get; private set; }
 
+    /// <summary>A state with income tax (L10 P9): how often its withholding is paid, as its revenue department assigned it.</summary>
+    public StatePayer WithholdingPayer { get; private set; } = StatePayer.Monthly;
+
+    /// <summary>A state with income tax: the company's withholding account number with the state's revenue department (North Carolina's is nine digits).</summary>
+    public string? WithholdingNumber { get; private set; }
+
+    /// <summary>A state with income tax: the payable its withholding is owed in, made the first time a paycheck withholds it.</summary>
+    public Guid? WithholdingAccountId { get; private set; }
+
     public static StatePayrollSetup Create(string state) =>
         PayrollStates.Find(state) is null
-            ? throw new DomainException("payroll.state", "OpenBook keeps unemployment figures for the nine states with no income tax on wages.")
+            ? throw new DomainException("payroll.state", "OpenBook keeps figures for the states whose taxes it works out.")
             : new StatePayrollSetup { Id = Guid.CreateVersion7(), State = state };
+
+    /// <summary>Sets a state with income tax's payer type and withholding account number (L10 P9).</summary>
+    public void SetWithholding(StatePayer payer, string? number)
+    {
+        if (PayrollStates.FindIncomeTax(State) is null)
+            throw new DomainException("payroll.state", "This state has no income tax for OpenBook to work out.");
+        WithholdingPayer = Enum.IsDefined(payer) ? payer : throw new DomainException("payroll.state_payer", "Choose how often the state's withholding is paid.");
+        var value = Text.Optional(number, 20, "payroll.state_withholding_too_long", "Withholding account number");
+        if (value is not null && State == PayrollStates.NorthCarolina)
+        {
+            value = new string(value.Where(char.IsAsciiDigit).ToArray());
+            if (value.Length != 9)
+                throw new DomainException("payroll.state_withholding", "North Carolina's withholding account number is nine digits.");
+        }
+
+        WithholdingNumber = value;
+    }
+
+    public void SetWithholdingAccount(Guid account) => WithholdingAccountId = account;
 
     public void Set(decimal? ratePercent, int? rateYear, decimal? assessmentPercent, string? accountNumber, bool largeEmployer)
     {
