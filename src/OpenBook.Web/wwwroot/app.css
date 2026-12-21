@@ -866,6 +866,8 @@ td.actions-cell form.inline { display: inline-flex; gap: 0.35rem; align-items: c
 .help-text :target { scroll-margin-top: 1rem; background: var(--notice-bg); }
 .help-hits { list-style: none; padding: 0; display: grid; gap: 1rem; }
 .form-step-head { font-weight: 600; margin: 0 0 .75rem; }
+/* .actions is a flex row, which would otherwise show a step's hidden Save row or buttons. */
+.form-steps [hidden], [data-steps-save][hidden] { display: none; }
 .form-steps .form-step-nav { margin-top: 1rem; }
 .help-job-list { list-style: none; padding: 0; display: grid; gap: .5rem; }
 .help-job-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
