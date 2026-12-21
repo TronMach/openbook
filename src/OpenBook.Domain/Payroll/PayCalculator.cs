@@ -413,8 +413,8 @@ public static class PayCalculator
             {
                 stateIncomeWages = incomeWages;
                 Add(lines, PayLineKind.StateIncomeTax, StateIncomeTax(incomeState, rates, certificate, regular, supplementalTaxable, periods, steps));
-                georgiaNote += $"; {incomeState.Name} {table!.Year} ({rates.Percent}%)";
-                if (certificate.HasCertificate && (certificate.Exempt || certificate.Allowances > incomeState.AllowanceLimit))
+                georgiaNote += $"; {incomeState.Name} {table!.Year} ({rates.Rates})";
+                if (incomeState.AllowanceLimit is { } limit && certificate.HasCertificate && (certificate.Exempt || certificate.Allowances > limit))
                     warnings.Add($"The employee's {incomeState.Certificate} claims {(certificate.Exempt ? "exemption" : $"{certificate.Allowances} allowances")}: {incomeState.Name} asks employers to send it a copy of such a certificate. Check {incomeState.Revenue}'s instructions.");
             }
         }
@@ -815,25 +815,31 @@ public static class PayCalculator
             return 0m;
         }
 
-        var status = certificate.HasCertificate ? certificate.Status : StateFilingStatus.SingleFiler;
+        var status = certificate.HasCertificate && state.UsesFilingStatus ? certificate.Status : StateFilingStatus.SingleFiler;
         var allowances = certificate.HasCertificate ? certificate.Allowances : 0;
         if (!certificate.HasCertificate)
-            Step(state.Certificate, $"No {state.Certificate} on file: withheld as single with no allowances", null);
+            Step(state.Certificate, state.UsesFilingStatus ? $"No {state.Certificate} on file: withheld as single with no allowances" : $"No {state.Certificate} on file: withheld with no allowances", null);
         var wages = regular + supplemental;
         var annual = wages * periods;
-        var deduction = rates.StandardDeduction[status];
+        var deduction = rates.Deduction(status, annual, allowances);
         var allowanceAmount = allowances * rates.Allowance;
         var taxable = Math.Max(0m, annual - deduction - allowanceAmount);
-        var yearly = taxable * rates.Percent / 100m;
+        var yearly = rates.Tax(taxable);
         var perPeriod = yearly / periods;
         var rounded = rates.RoundToDollar ? decimal.Round(perPeriod, 0, MidpointRounding.AwayFromZero) : decimal.Round(perPeriod, 2, MidpointRounding.AwayFromZero);
         var extra = certificate.HasCertificate ? certificate.ExtraPerPeriod : 0m;
         Step("1", supplemental > 0m ? $"Wages this pay period, {supplemental:N2} of them supplemental (added to regular wages)" : "Wages this pay period", wages);
         Step("2", $"Line 1 × {periods} pay periods", annual);
-        Step("3", $"Standard deduction, {StatusLabel(status)}", deduction);
+        Step("3", rates.DeductionPercent is { } dp
+            ? rates.DeductionNeedsAllowance && allowances < 1
+                ? "Standard deduction: none, since no allowance is claimed"
+                : $"Standard deduction, {dp}% of line 2{(rates.DeductionCap is { } cap ? $" up to {cap:N0}" : "")}"
+            : $"Standard deduction, {StatusLabel(status)}", deduction);
         Step("4", $"{allowances} allowance{(allowances == 1 ? "" : "s")} × {rates.Allowance:N0}", allowanceAmount);
         Step("5", "Line 2 − 3 − 4, not below zero", taxable);
-        Step("6", $"Line 5 × {rates.Percent}%", decimal.Round(yearly, 2, MidpointRounding.AwayFromZero));
+        Step("6", rates.Brackets is { Count: > 0 } brackets && brackets.Last(r => taxable >= r.From) is var row
+            ? $"Line 5: {row.Base:N2} plus {row.Percent}% of the amount over {row.From:N0}"
+            : $"Line 5 × {rates.Percent}%", decimal.Round(yearly, 2, MidpointRounding.AwayFromZero));
         Step("7", rates.RoundToDollar ? $"Line 6 ÷ {periods}, rounded to the whole dollar" : $"Line 6 ÷ {periods}", rounded);
         if (extra > 0m)
             Step("8", $"Extra withholding on the {state.Certificate}", extra);

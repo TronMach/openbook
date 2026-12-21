@@ -212,7 +212,7 @@ public sealed partial class PayrollQuarterService(
         var setups = await store.ListStateSetupsAsync(ct);
         foreach (var state in PayrollStates.IncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code)))
         {
-            var payer = setups.FirstOrDefault(x => x.State == state.Code)?.WithholdingPayer ?? StatePayer.Monthly;
+            var payer = PayrollStates.PayerFor(state, setups.FirstOrDefault(x => x.State == state.Code)?.WithholdingPayer, settings.FederalSchedule);
             plans.Add((state.Withholding, Deposits.StateWithholding(state, checks.Where(c => c.WorkState == state.Code).Select(c => new Liability(c.PayDate, c.StateIncomeTax)), payer)));
         }
 
@@ -398,7 +398,7 @@ public sealed partial class PayrollQuarterService(
             // Each state with income tax other than Georgia wages were paid in (L10 P9): its quarter's withholding return.
             foreach (var state in PayrollStates.IncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code && c.PayDate >= start && c.PayDate <= end)))
             {
-                if (q.Filed(state.QuarterForm) is null)
+                if (state.HasQuarterReturn(q.Quarter) && q.Filed(state.QuarterForm) is null)
                     due.Add(new PayrollReturnDue(state.QuarterForm, q.Year, q.Quarter, PayrollStates.WithholdingDue(state, StatePayer.Quarterly, start, end)));
             }
 
@@ -480,7 +480,7 @@ public sealed partial class PayrollQuarterService(
         {
             var setup = setups.FirstOrDefault(x => x.State == state.Code);
             withholding.Add(StateWithholdingReport.Build(state, year, quarter, checks,
-                [.. payments.Where(p => p.Agency == state.Withholding).Select(p => (p.PeriodEnd, p.Amount))], setup?.WithholdingPayer ?? StatePayer.Monthly));
+                [.. payments.Where(p => p.Agency == state.Withholding).Select(p => (p.PeriodEnd, p.Amount))], PayrollStates.PayerFor(state, setup?.WithholdingPayer, settings.FederalSchedule)));
             if (string.IsNullOrWhiteSpace(setup?.WithholdingNumber))
                 warnings.Add($"Add your {state.Name} withholding account number in Payroll settings: the {state.QuarterReturn} and the W-2s need it.");
         }

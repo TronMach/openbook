@@ -37,6 +37,12 @@
       "state": "NC", "wageBase": 35600, "employeePercent": 0, "newEmployerPercent": 1.0, "assessmentPercent": 0,
       "source": "North Carolina Division of Employment Security, Tax Rate Information: 2027 taxable wage base $35,600; a beginning employer's rate is 1%. The 20% surtax, when the trust fund is under $1 billion, is part of the rate DES assigns, not a line of its own.",
       "url": "https://www.des.nc.gov/employers/tax-rate-information"
+    },
+    {
+      "state": "SC", "wageBase": 14000, "employeePercent": 0, "newEmployerPercent": 1.0, "assessmentPercent": 0.06,
+      "assessmentName": "Departmental Administrative Contingency Assessment",
+      "source": "South Carolina Department of Employment and Workforce, Tax Rate Information: tax on the first $14,000 each employee earns in 2027; a new employer is class 30 at 1% (the higher of class 30 and class 12) plus the 0.06% Departmental Administrative Contingency Assessment, 1.06% in all.",
+      "url": "https://dew.sc.gov/employers/tax-rate-information"
     }
   ],
   "washington": {

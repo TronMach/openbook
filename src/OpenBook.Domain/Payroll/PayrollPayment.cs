@@ -166,6 +166,9 @@ public enum PayrollForm
     UnemploymentNC,
     WithholdingNC,
     AnnualNC,
+    UnemploymentSC,
+    WithholdingSC,
+    AnnualSC,
 }
 
 /// <summary>

@@ -174,8 +174,9 @@ public sealed class PayrollYearService(
             stateReturns.Add(annual);
             if (string.IsNullOrWhiteSpace(setup?.WithholdingNumber))
                 warnings.Add($"Add your {state.Name} withholding account number in Payroll settings: it goes in box 15 of the W-2s, on the {state.AnnualReturn} and in its W-2 file.");
-            var returns = Enumerable.Range(1, 4).Select(q => filings.FirstOrDefault(f => f.Year == year && f.Quarter == q && f.Form == state.QuarterForm)).ToList();
-            if (returns.All(f => f is not null && !f.Outside) && returns.Sum(f => f!.AmountReported) != annual.W2Tax)
+            // South Carolina's fourth quarter is its yearly return (WH-1606), which compares the quarters itself.
+            var returns = !state.HasQuarterReturn(4) ? [] : Enumerable.Range(1, 4).Select(q => filings.FirstOrDefault(f => f.Year == year && f.Quarter == q && f.Form == state.QuarterForm)).ToList();
+            if (returns.Count == 4 && returns.All(f => f is not null && !f.Outside) && returns.Sum(f => f!.AmountReported) != annual.W2Tax)
                 warnings.Add($"The {state.Name} withholding returns ({state.QuarterReturn}) reported {returns.Sum(f => f!.AmountReported):N2}; the W-2s show {annual.W2Tax:N2}. The {state.AnnualReturn} compares them.");
             if (annual.Paid != annual.W2Tax)
                 warnings.Add($"{annual.Paid:N2} of {state.Name} withholding is recorded as paid for {year}; the W-2s show {annual.W2Tax:N2}. The {state.AnnualReturn} settles the difference.");
@@ -243,8 +244,8 @@ public sealed class PayrollYearService(
     }
 
     /// <summary>
-    /// A state with income tax other than Georgia's W-2 file (L10 P9): North Carolina's eNC3 upload, "W2REPORT.txt" in
-    /// the EFW2 layout with the state's RS records, for the employees with its wages. It needs what the SSA file needs and
+    /// A state with income tax other than Georgia's W-2 file (L10 P9): North Carolina's eNC3 upload ("W2REPORT.txt") or
+    /// South Carolina's MyDORWAY upload ("W2Report_YY.txt"), in the EFW2 layout with the state's RS records, for the employees with its wages. It needs what the SSA file needs and
     /// the state withholding number; it holds full Social Security numbers, so each download is recorded.
     /// </summary>
     public async Task<(string FileName, byte[] Content)> StateW2FileAsync(int year, string state, CancellationToken ct = default)
@@ -269,7 +270,7 @@ public sealed class PayrollYearService(
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Exported, PayrollQuarterService.FilingEntity, Guid.Empty, null,
             JsonSerializer.Serialize(new { File = $"{income.Name} W-2 file", Year = year, Employees = people.Count })));
         await store.SaveChangesAsync(ct);
-        return ("W2REPORT.txt", Encoding.ASCII.GetBytes(content));
+        return (income.W2File(year), Encoding.ASCII.GetBytes(content));
     }
 
     /// <summary>

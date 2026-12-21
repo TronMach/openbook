@@ -111,7 +111,7 @@
                     <div class="field">
                         <label for="emp-state">@L["Works in (state)"]</label>
                         <input id="emp-state" name="workState" maxlength="2" required value="@(_employee?.WorkState ?? "GA")" />
-                        <span class="hint">@L["Two letters. Georgia, North Carolina and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated. In another state, type that state's amounts on each paycheck."]</span>
+                        <span class="hint">@L["Two letters. Georgia, North Carolina, South Carolina and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated. In another state, type that state's amounts on each paycheck."]</span>
                     </div>
                     <div class="field">
                         <label for="emp-job">@L["Job title"]</label>
@@ -250,10 +250,10 @@
             </fieldset>
 
             <fieldset>
-                <legend>@L["North Carolina Form NC-4"]</legend>
-                <p class="hint">@L["Only for an employee who works in North Carolina. Without an NC-4, North Carolina tax is withheld as single with no allowances."]</p>
+                <legend>@L["State withholding certificate (NC-4 or SC W-4)"]</legend>
+                <p class="hint">@L["Only for an employee who works in North Carolina (Form NC-4) or South Carolina (Form SC W-4). Without one, North Carolina tax is withheld as single with no allowances, and South Carolina tax with no allowances."]</p>
                 <div class="field checkbox">
-                    <label><input type="checkbox" name="hasStateW4" value="true" checked="@(_employee?.HasStateW4 == true)" /> @L["An NC-4 is on file"]</label>
+                    <label><input type="checkbox" name="hasStateW4" value="true" checked="@(_employee?.HasStateW4 == true)" /> @L["The state certificate is on file"]</label>
                 </div>
                 <div class="row">
                     <div class="field">
@@ -261,7 +261,7 @@
                         <input id="nc4-received" name="stateW4ReceivedOn" type="date" value="@_employee?.StateW4ReceivedOn?.ToString("yyyy-MM-dd")" />
                     </div>
                     <div class="field">
-                        <label for="nc4-status">@L["Filing status"]</label>
+                        <label for="nc4-status">@L["Filing status (North Carolina only)"]</label>
                         <select id="nc4-status" name="stateW4Status">
                             @foreach (var s in Enum.GetValues<StateFilingStatus>())
                             {
@@ -270,16 +270,16 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label for="nc4-allowances">@L["Allowances (line 1)"]</label>
+                        <label for="nc4-allowances">@L["Allowances (NC-4 line 1, SC W-4 line 5)"]</label>
                         <input id="nc4-allowances" name="stateW4Allowances" type="number" min="0" max="99" value="@(_employee?.StateW4Allowances ?? 0)" />
                         <span class="hint">@L["More than 10 allowances, or exempt: North Carolina asks for a copy of the NC-4."]</span>
                     </div>
                     <div class="field">
-                        <label for="nc4-extra">@L["Extra North Carolina withholding each paycheck (line 2)"]</label>
+                        <label for="nc4-extra">@L["Extra state withholding each paycheck (NC-4 line 2, SC W-4 line 6)"]</label>
                         <input id="nc4-extra" name="stateW4Extra" inputmode="decimal" value="@Amount(_employee?.StateW4ExtraPerPeriod)" />
                     </div>
                     <div class="field checkbox">
-                        <label><input type="checkbox" name="stateW4Exempt" value="true" checked="@(_employee?.StateW4Exempt == true)" /> @L["Claims exemption from North Carolina withholding"]</label>
+                        <label><input type="checkbox" name="stateW4Exempt" value="true" checked="@(_employee?.StateW4Exempt == true)" /> @L["Claims exemption from state withholding (SC W-4 line 7: until December 31)"]</label>
                     </div>
                 </div>
             </fieldset>

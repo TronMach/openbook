@@ -61,6 +61,8 @@ public enum PayrollAgency
     // A state with income tax other than Georgia (L10 P9): its unemployment, and its income tax withheld. Stored by name.
     UnemploymentNC,
     WithholdingNC,
+    UnemploymentSC,
+    WithholdingSC,
 }
 
 public enum DepositKind

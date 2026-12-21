@@ -66,12 +66,24 @@ public enum StatePayer
 /// <param name="Efw2Code">The state's numeric code in the W-2 file (EFW2 Appendix F).</param>
 /// <param name="MonthlyDueDay">A monthly payer's day of the next month.</param>
 /// <param name="DecemberDueJanuary31">December's withholding is due with the yearly return on January 31 instead of on <paramref name="MonthlyDueDay"/>.</param>
-/// <param name="AllowanceLimit">More allowances than this (or exempt) on a certificate is a copy the state wants to see.</param>
+/// <param name="AllowanceLimit">More allowances than this (or exempt) on a certificate is a copy the state wants to see; null when the state names no number.</param>
 /// <param name="Rules">One line on the payer types and their thresholds, for settings and the guide.</param>
+/// <param name="W2FileName">The name the state's W-2 upload wants; "YY" is replaced by the tax year's last two digits.</param>
+/// <param name="UsesFilingStatus">The certificate's filing status changes the withholding (North Carolina's standard deduction); South Carolina's doesn't.</param>
+/// <param name="FollowsFederal">The withholding is paid when the federal 941 deposits are (South Carolina's resident employers), not on a payer type of the state's own.</param>
+/// <param name="FourthQuarterIsAnnual">The fourth quarter's return is the yearly reconciliation (South Carolina's WH-1606), so it has no quarterly return of its own.</param>
+/// <param name="WithholdingDigits">How many digits the withholding account number has, where the state says (North Carolina's nine); null for any.</param>
 public sealed record IncomeTaxState(
     string Code, string Name, string Revenue, string Certificate, string QuarterReturn, string AnnualReturn, string Portal, string Efw2Code,
-    int MonthlyDueDay, bool DecemberDueJanuary31, int AllowanceLimit, string Rules, PayrollAgency Withholding, PayrollForm QuarterForm, PayrollForm AnnualForm,
-    PayrollState Unemployment);
+    int MonthlyDueDay, bool DecemberDueJanuary31, int? AllowanceLimit, string Rules, PayrollAgency Withholding, PayrollForm QuarterForm, PayrollForm AnnualForm,
+    PayrollState Unemployment, string W2FileName = "W2REPORT.txt", bool UsesFilingStatus = true, bool FollowsFederal = false, bool FourthQuarterIsAnnual = false,
+    int? WithholdingDigits = null)
+{
+    public string W2File(int year) => W2FileName.Replace("YY", (year % 100).ToString("00", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+
+    /// <summary>Whether a quarter has its own withholding return (not the fourth where the yearly return takes its place).</summary>
+    public bool HasQuarterReturn(int quarter) => !(FourthQuarterIsAnnual && quarter == 4);
+}
 
 /// <summary>The filing status on a state certificate (NC-4): single or married filing separately, married filing jointly or a surviving spouse, or head of household.</summary>
 public enum StateFilingStatus
@@ -81,10 +93,39 @@ public enum StateFilingStatus
     HeadOfHousehold,
 }
 
-/// <summary>A state's withholding formula from one date on: a flat rate after a standard deduction and an amount an allowance, all yearly.</summary>
-/// <param name="Percent">The withholding rate, in percent (North Carolina's is its income tax rate plus 0.1).</param>
+/// <summary>
+/// A state's withholding formula from one date on, all yearly: the wages less a standard deduction (a fixed amount by
+/// filing status, or a percent of the wages up to a cap, where some states give it only with an allowance) and an
+/// amount an allowance, then a flat rate or brackets.
+/// </summary>
+/// <param name="Percent">The flat withholding rate, in percent (North Carolina's is its income tax rate plus 0.1); unused with <paramref name="Brackets"/>.</param>
 /// <param name="RoundToDollar">The state rounds the withholding to the whole dollar (North Carolina's percentage and annualized methods).</param>
-public sealed record StateIncomeRates(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, IReadOnlyDictionary<StateFilingStatus, decimal> StandardDeduction, bool RoundToDollar);
+/// <param name="Brackets">Rows of at least, base and percent of the excess, as Pub 15-T's (South Carolina's addition method); null for a flat rate.</param>
+/// <param name="DeductionPercent">A standard deduction that's a percent of the yearly wages (South Carolina's 10%), up to <paramref name="DeductionCap"/>, in place of the fixed amounts.</param>
+/// <param name="DeductionNeedsAllowance">The percent deduction is given only to an employee who claims one or more allowances.</param>
+public sealed record StateIncomeRates(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, IReadOnlyDictionary<StateFilingStatus, decimal> StandardDeduction, bool RoundToDollar,
+    IReadOnlyList<WithholdingRow>? Brackets = null, decimal? DeductionPercent = null, decimal? DeductionCap = null, bool DeductionNeedsAllowance = false)
+{
+    /// <summary>The standard deduction on a year's wages.</summary>
+    public decimal Deduction(StateFilingStatus status, decimal annualWages, int allowances) =>
+        DeductionPercent is { } percent
+            ? DeductionNeedsAllowance && allowances < 1 ? 0m : Math.Min(annualWages * percent / 100m, DeductionCap ?? decimal.MaxValue)
+            : StandardDeduction.GetValueOrDefault(status);
+
+    /// <summary>The yearly tax on taxable wages.</summary>
+    public decimal Tax(decimal taxable)
+    {
+        if (Brackets is not { Count: > 0 } rows)
+            return taxable * Percent / 100m;
+        var row = rows.Last(r => taxable >= r.From);
+        return row.Base + (taxable - row.From) * row.Percent / 100m;
+    }
+
+    /// <summary>The rate or the brackets' rates, for the paycheck's note: "3.59%" or "1.99% to 5.21%".</summary>
+    public string Rates => Brackets is { Count: > 0 } rows
+        ? $"{rows.First(r => r.Percent > 0m).Percent}% to {rows[^1].Percent}%"
+        : $"{Percent}%";
+}
 
 /// <summary>A year's withholding figures for a state with income tax other than Georgia, typed from its revenue department's own employer instructions (each file names its source).</summary>
 public sealed record StateIncomeTable(int Year, string State, string Source, string Url, DateOnly CheckedOn, IReadOnlyList<StateIncomeRates> Entries);
@@ -126,6 +167,7 @@ public static class PayrollStates
     ];
 
     public const string NorthCarolina = "NC";
+    public const string SouthCarolina = "SC";
 
     /// <summary>
     /// The states with income tax other than Georgia that payroll calculates (L10 P9), one a step: their withholding, and
@@ -138,7 +180,15 @@ public static class PayrollStates
             "Quarterly under $250 a month on average, monthly from $250 to under $2,000, semiweekly from $2,000 (Form NC-30).",
             PayrollAgency.WithholdingNC, PayrollForm.WithholdingNC, PayrollForm.AnnualNC,
             new("NC", "North Carolina", "North Carolina Division of Employment Security", "Quarterly Tax and Wage Report", "NCSUITS", true, 20,
-                "the North Carolina New Hire Directory", null, PayrollAgency.UnemploymentNC, PayrollForm.UnemploymentNC)),
+                "the North Carolina New Hire Directory", null, PayrollAgency.UnemploymentNC, PayrollForm.UnemploymentNC),
+            WithholdingDigits: 9),
+        new(SouthCarolina, "South Carolina", "South Carolina Department of Revenue", "SC W-4", "WH-1605", "WH-1606", "MyDORWAY", "45", 15, false, null,
+            "A South Carolina employer pays its withholding when its federal deposits are due (Form WH-105), so it follows the federal deposit schedule in Payroll settings.",
+            PayrollAgency.WithholdingSC, PayrollForm.WithholdingSC, PayrollForm.AnnualSC,
+            new("SC", "South Carolina", "South Carolina Department of Employment and Workforce", "quarterly wage report", "the State Unemployment Insurance Tax System (SUITS)",
+                true, 20, "the South Carolina New Hire Reporting Program (newhire.sc.gov)", "each employee's hours worked and occupation (SOC) code",
+                PayrollAgency.UnemploymentSC, PayrollForm.UnemploymentSC),
+            "W2Report_YY.txt", UsesFilingStatus: false, FollowsFederal: true, FourthQuarterIsAnnual: true),
     ];
 
     /// <summary>Every state whose unemployment payroll works out besides Georgia: the nine with no income tax and the states with income tax (L10 P7, P9).</summary>
@@ -182,6 +232,21 @@ public static class PayrollStates
             _ => PayrollCalendar.QuarterEnd(periodStart.Year, PayrollCalendar.QuarterOf(periodStart)).AddDays(1).AddMonths(1).AddDays(-1),
         };
         return PayrollCalendar.OnOrAfter(due, HolidayCalendar.WeekendsOnly);
+    }
+
+    /// <summary>
+    /// How an employer pays a state's withholding: on the payer type set for the state, or, where the state follows the
+    /// federal schedule (South Carolina), the federal one (paid with the return becomes quarterly).
+    /// </summary>
+    public static StatePayer PayerFor(IncomeTaxState state, StatePayer? set, DepositSchedule federal)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return !state.FollowsFederal ? set ?? StatePayer.Monthly : federal switch
+        {
+            DepositSchedule.Monthly => StatePayer.Monthly,
+            DepositSchedule.Semiweekly => StatePayer.Semiweekly,
+            _ => StatePayer.Quarterly,
+        };
     }
 
     /// <summary>A state's yearly reconciliation and W-2s: January 31 after the year, moved past a weekend.</summary>
@@ -269,11 +334,14 @@ public sealed class StatePayrollSetup
             throw new DomainException("payroll.state", "This state has no income tax for OpenBook to work out.");
         WithholdingPayer = Enum.IsDefined(payer) ? payer : throw new DomainException("payroll.state_payer", "Choose how often the state's withholding is paid.");
         var value = Text.Optional(number, 20, "payroll.state_withholding_too_long", "Withholding account number");
-        if (value is not null && State == PayrollStates.NorthCarolina)
+        if (value is not null)
         {
+            var state = PayrollStates.FindIncomeTax(State)!;
             value = new string(value.Where(char.IsAsciiDigit).ToArray());
-            if (value.Length != 9)
-                throw new DomainException("payroll.state_withholding", "North Carolina's withholding account number is nine digits.");
+            if (value.Length == 0 || state.WithholdingDigits is { } digits && value.Length != digits)
+                throw new DomainException("payroll.state_withholding", state.WithholdingDigits is { } n
+                    ? $"{state.Name}'s withholding account number is {(n == 9 ? "nine" : n.ToString(System.Globalization.CultureInfo.InvariantCulture))} digits."
+                    : $"{state.Name}'s withholding account number is digits.");
         }
 
         WithholdingNumber = value;
