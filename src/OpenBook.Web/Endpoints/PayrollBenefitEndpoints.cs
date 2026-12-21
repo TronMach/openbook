@@ -78,7 +78,8 @@ public static class PayrollBenefitEndpoints
             }
         }).RequireAuthorization();
 
-        // L10 P7: the company's figures for a state with no income tax.
+        // L10 P7: the company's figures for a state with no income tax; L10 P9: and a state with income tax's withholding
+        // (withholdingPayer: Monthly, Semiweekly or Quarterly; withholdingNumber).
         app.MapPost("/payroll/settings/state", async (IFormCollection form, PayrollService payroll, CancellationToken ct) =>
         {
             var state = form["state"].ToString();
@@ -86,7 +87,8 @@ public static class PayrollBenefitEndpoints
             {
                 int? year = int.TryParse(form["rateYear"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var y) ? y : null;
                 await payroll.SetStateAsync(state, FormNumbers.Number(form["ratePercent"]), year, FormNumbers.Number(form["assessmentPercent"]), form["accountNumber"],
-                    form["largeEmployer"] == "true", ct);
+                    form["largeEmployer"] == "true",
+                    Enum.TryParse<StatePayer>(form["withholdingPayer"], out var payer) && Enum.IsDefined(payer) ? (payer, form["withholdingNumber"].ToString()) : null, ct);
                 return Results.Redirect($"/payroll/settings?saved=1#state-{Uri.EscapeDataString(state)}");
             }
             catch (DomainException ex)

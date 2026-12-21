@@ -53,7 +53,7 @@ public static class PayrollEndpoints
         {
             try
             {
-                var employee = await payroll.CreateEmployeeAsync(Details(form), form["ssn"], W4(form), G4(form), ct);
+                var employee = await payroll.CreateEmployeeAsync(Details(form), form["ssn"], W4(form), G4(form), StateW4(form), ct);
                 return Results.Redirect($"/payroll/employees/{employee.Id}?saved=1");
             }
             catch (DomainException ex)
@@ -66,7 +66,7 @@ public static class PayrollEndpoints
         {
             try
             {
-                await payroll.UpdateEmployeeAsync(id, Details(form), form["ssn"], W4(form), G4(form), ct);
+                await payroll.UpdateEmployeeAsync(id, Details(form), form["ssn"], W4(form), G4(form), StateW4(form), ct);
                 return Results.Redirect($"/payroll/employees/{id}?saved=1");
             }
             catch (DomainException ex)
@@ -306,7 +306,7 @@ public static class PayrollEndpoints
     internal static readonly PayLineKind[] TypedKinds =
     [
         PayLineKind.FederalIncomeTax, PayLineKind.SocialSecurity, PayLineKind.Medicare, PayLineKind.AdditionalMedicare, PayLineKind.GeorgiaIncomeTax,
-        PayLineKind.EmployerSocialSecurity, PayLineKind.EmployerMedicare, PayLineKind.Futa, PayLineKind.GeorgiaSuta, PayLineKind.GeorgiaSutaAssessment,
+        PayLineKind.StateIncomeTax, PayLineKind.EmployerSocialSecurity, PayLineKind.EmployerMedicare, PayLineKind.Futa, PayLineKind.GeorgiaSuta, PayLineKind.GeorgiaSutaAssessment,
     ];
 
     private static PaycheckDraft Draft(IFormCollection form, Guid employeeId)
@@ -354,6 +354,14 @@ public static class PayrollEndpoints
         int.TryParse(form["g4Additional"], out var additional) ? additional : 0,
         FormNumbers.Amount(form["g4Extra"]) ?? 0m,
         form["g4Exempt"] == "true");
+
+    // L10 P9: a work state with income tax other than Georgia's certificate (NC-4).
+    private static StateW4Details? StateW4(IFormCollection form) => form["hasStateW4"] != "true" ? null : new StateW4Details(
+        Date(form["stateW4ReceivedOn"]),
+        Enum.TryParse<StateFilingStatus>(form["stateW4Status"], out var status) && Enum.IsDefined(status) ? status : StateFilingStatus.SingleFiler,
+        int.TryParse(form["stateW4Allowances"], out var allowances) ? allowances : 0,
+        FormNumbers.Amount(form["stateW4Extra"]) ?? 0m,
+        form["stateW4Exempt"] == "true");
 
     private static DateOnly? Date(string? value) =>
         DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;

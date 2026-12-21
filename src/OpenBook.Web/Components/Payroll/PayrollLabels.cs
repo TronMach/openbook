@@ -27,6 +27,7 @@ public static class PayrollLabels
         PayLineKind.Medicare => L["Medicare"],
         PayLineKind.AdditionalMedicare => L["Additional Medicare"],
         PayLineKind.GeorgiaIncomeTax => L["Georgia income tax"],
+        PayLineKind.StateIncomeTax => L["State income tax"],
         PayLineKind.EmployerSocialSecurity => L["Social Security (employer)"],
         PayLineKind.EmployerMedicare => L["Medicare (employer)"],
         PayLineKind.Futa => L["Federal unemployment (FUTA)"],
@@ -74,6 +75,21 @@ public static class PayrollLabels
         GeorgiaFilingStatus.MarriedSeparate => L["Married filing separately"],
         GeorgiaFilingStatus.HeadOfHousehold => L["Head of household"],
         _ => L["Single"],
+    };
+
+    /// <summary>A state certificate's filing status (North Carolina's NC-4, L10 P9).</summary>
+    public static string StateStatus(IStringLocalizer<SharedResource> L, StateFilingStatus status) => status switch
+    {
+        StateFilingStatus.MarriedJointly => L["Married filing jointly or surviving spouse"],
+        StateFilingStatus.HeadOfHousehold => L["Head of household"],
+        _ => L["Single or married filing separately"],
+    };
+
+    public static string StatePayerLabel(IStringLocalizer<SharedResource> L, StatePayer payer) => payer switch
+    {
+        StatePayer.Semiweekly => L["Semiweekly"],
+        StatePayer.Quarterly => L["Quarterly"],
+        _ => L["Monthly"],
     };
 
     public static string RunStatus(IStringLocalizer<SharedResource> L, PayRunStatus status) => status switch

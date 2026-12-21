@@ -1,6 +1,6 @@
 # Payroll
 
-Payroll keeps your employees in OpenBook and works out each paycheck: federal income tax, Social Security, Medicare, federal unemployment (FUTA), Georgia income tax and unemployment, and the unemployment tax of the nine states with no income tax on wages (with Washington's paid leave and WA Cares premiums). Each paycheck you approve is posted to your books. OpenBook calculates and records; **you** pay your employees, deposit the taxes and file the returns.
+Payroll keeps your employees in OpenBook and works out each paycheck: federal income tax, Social Security, Medicare, federal unemployment (FUTA), Georgia income tax and unemployment, North Carolina income tax and unemployment, and the unemployment tax of the nine states with no income tax on wages (with Washington's paid leave and WA Cares premiums). Each paycheck you approve is posted to your books. OpenBook calculates and records; **you** pay your employees, deposit the taxes and file the returns.
 
 > **Payroll is a preview.** Check every calculated paycheck against your current payroll service, or against a pay register you trust, before you pay anyone from it. OpenBook fills the quarterly returns (941 with Schedule B, Georgia G-7 and DOL-4) and the year-end forms (W-2s, the W-2 file, 940 and Georgia G-1003), and makes the direct deposit file you upload to your bank.
 
@@ -14,7 +14,7 @@ Payroll keeps your employees in OpenBook and works out each paycheck: federal in
 - For direct deposit it makes the payday's bank file (NACHA) for you to upload to your bank. It doesn't send the file or move the money itself.
 - It doesn't pay anyone, move money, deposit taxes or file anything. You pay your employees, deposit the taxes (EFTPS for the IRS, the Georgia Tax Center and the Department of Labor's Employer Portal for Georgia) and file the 941, 940, G-7, DOL-4, W-2s and G-1003 yourself.
 - It takes out deductions (401(k) and 403(b), Roth, cafeteria plan health premiums, HSA, garnishments and others), adds your own contributions, and handles cash and card tips, each taxed the way the IRS and Georgia treat it.
-- It calculates Georgia, and the nine states with no income tax on wages: Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming (see [States with no income tax](#states-with-no-income-tax)). For an employee who works in another state, type that state's amounts on each paycheck.
+- It calculates Georgia, North Carolina (see [North Carolina](#north-carolina)), and the nine states with no income tax on wages: Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming (see [States with no income tax](#states-with-no-income-tax)). For an employee who works in another state, type that state's amounts on each paycheck.
 - Not handled yet: dependent care and other cafeteria plan benefits besides health premiums and HSA, the legal limits on garnishments, nonresident aliens, employees who live in one state and work in another, and corrections to a quarter you've already filed.
 
 ## Turning it on
@@ -36,7 +36,7 @@ To turn it off again, use **Payroll → Payroll settings → Turn off payroll**.
 - **Usual hours a pay period** (hourly only) are filled in on each new paycheck, and on a pay run for someone not linked to Time.
 - **Hours from Time**: link the employee to their person in **Time**, and a pay run takes their hours from their approved time sheets (see **Pay runs**).
 - **Email**: where their pay stubs go when you email them.
-- **Works in (state)**: two letters. Georgia (GA) and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated.
+- **Works in (state)**: two letters. Georgia (GA), North Carolina (NC) and the states with no income tax (AK, FL, NV, NH, SD, TN, TX, WA, WY) are calculated.
 - **Job title**: Washington's and Alaska's quarterly wage reports ask for it.
 - **WA Cares exemption approved** (Washington only): tick it when the employee gives you the Employment Security Department's letter approving their WA Cares exemption, and keep the letter. No WA Cares premium is withheld from them.
 - **Exempt from overtime**: most salaried managers and professionals are. Anyone who isn't gets half again their regular rate for hours over 40 in a workweek. For salaried staff who aren't exempt, OpenBook takes the salary to pay for 40 hours a week.
@@ -58,12 +58,38 @@ Type the employee's Georgia Form G-4: the **filing status** (keeping married fil
 
 With no G-4 on file, Georgia tax is withheld as single with no allowances.
 
+## North Carolina
+
+For an employee who works in North Carolina, OpenBook withholds North Carolina income tax and works out North Carolina unemployment, in place of Georgia's.
+
+### Form NC-4
+
+Type the employee's North Carolina Form NC-4 in **North Carolina Form NC-4** on the employee's page: the **filing status** (single or married filing separately, married filing jointly or surviving spouse, or head of household), the **allowances** (line 1), any extra withholding each paycheck (line 2), and whether they claim exemption. With no NC-4 on file, North Carolina tax is withheld as single with no allowances. North Carolina asks for a copy of an NC-4 that claims more than 10 allowances or exemption; each paycheck reminds you.
+
+### How the withholding is worked out
+
+OpenBook uses the annualized method in the Department of Revenue's Form NC-30: the paycheck's wages times the paychecks in a year, less the standard deduction ($12,750, or $19,125 for head of household) and $2,500 for each allowance, times the withholding rate, divided back by the paychecks in a year and rounded to the whole dollar, plus any extra the NC-4 asks for. The rate is North Carolina's income tax rate plus 0.1%: 4.09% for 2026 and 3.59% for 2027. A bonus or commission is added to the paycheck's regular pay. The wages are the same as for federal income tax, so 401(k), 403(b) and cafeteria plan deductions lower them. **Show the math** on each paycheck lists the lines.
+
+### Unemployment
+
+North Carolina's unemployment is worked out like the [states with no income tax](#states-with-no-income-tax): on each employee's wages up to the year's wage base ($34,200 in 2026, $35,600 in 2027), at the rate on the Division of Employment Security's rate notice, which you type in **Payroll settings → Other states**. Until you do, the beginning employer rate of 1% is used. When the state adds its 20% surtax, it's part of the rate on your notice.
+
+### Settings, payments and returns
+
+In **Payroll settings → Other states → North Carolina**, choose how often your North Carolina withholding is paid, as the Department of Revenue told you (quarterly under $250 a month on average, monthly from $250, semiweekly from $2,000), and type your nine-digit withholding account number and your unemployment account number.
+
+- **Accounts**: North Carolina income tax withheld goes to **North Carolina Withholding Payable**, and its unemployment to **North Carolina Unemployment Payable**, each made the first time a paycheck needs it.
+- **Paying**: on **Pay liabilities**, a monthly payer's withholding is due by the 15th of the next month (December's by January 31), a semiweekly payer's by the next Wednesday for paydays from Wednesday to Friday and by the next Friday for Saturday to Tuesday, and a quarterly payer's by the last day of the month after the quarter. Unemployment is due with its quarterly report, the last day of the month after the quarter. Dates on a weekend move to the next weekday.
+- **The quarter**: the quarter's page shows the withholding and what was paid for each month (and each payday for a semiweekly payer), for the NC-5 or NC-5Q, and the unemployment report's figures. A monthly payer files an NC-5 with each month's payment: mark the quarter filed after the third.
+- **The year**: the year's page shows each employee's North Carolina wages and tax (W-2 boxes 15 to 17, with your withholding account number), the NC-3's figures (the year's withholding by month, the W-2s' total and what you've paid), and **North Carolina W-2 file (W2REPORT.txt)**: the W-2 file in the layout the Department of Revenue's eNC3 takes, with only the employees who have North Carolina wages. File the NC-3 and upload the file in eNC3 by January 31; both have to be filed electronically. The file holds full Social Security numbers, and each download is recorded in the audit log.
+- **New hires**: report each new or rehired North Carolina employee to the North Carolina New Hire Directory within 20 days.
+
 ## States with no income tax
 
 In Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming there's no state income tax to withhold, and the employee needs no state form like Georgia's G-4. Each state still has its own unemployment tax, which OpenBook works out on each paycheck:
 
 - **The wage base**: each state taxes each employee's wages only up to a yearly amount (2026: Alaska $54,200, Florida $7,000, Nevada $43,700, South Dakota $15,000, Tennessee $7,000, Texas $9,000, Washington $78,200, Wyoming $33,800). Wages count as for Social Security: tips in, cafeteria plan premiums and HSA out. Only paychecks worked out for the same state count toward its base.
-- **Your rate**: each state sends you a rate notice. Type the rate in **Payroll settings → States with no income tax**, with the year it's for. Until you do, the state's new employer rate is used where it has one for everyone (Alaska 1.0%, Florida 2.7%, Nevada 2.95%, South Dakota 1.2%, Tennessee 2.7%, Texas 2.7%), and each paycheck says so. Washington and Wyoming give a new employer its industry's rate, so their unemployment isn't worked out until you type yours.
+- **Your rate**: each state sends you a rate notice. Type the rate in **Payroll settings → Other states**, with the year it's for. Until you do, the state's new employer rate is used where it has one for everyone (Alaska 1.0%, Florida 2.7%, Nevada 2.95%, South Dakota 1.2%, Tennessee 2.7%, Texas 2.7%), and each paycheck says so. Washington and Wyoming give a new employer its industry's rate, so their unemployment isn't worked out until you type yours.
 - **Assessments**: Nevada adds its Career Enhancement Program (0.05%, none at the 5.4% rate) and South Dakota its investment fee (0.55% for a new employer), each worked out on the same wages and shown on its own line. Type your own in the assessment box, or 0 when you don't owe one. For Texas and Washington, put the whole rate from your notice (with its training assessment or funds) in the rate.
 - **Alaska's employee share**: Alaska employees pay 0.5% of the same wages, withheld from their pay.
 - **New Hampshire**: this version doesn't have New Hampshire's wage base yet, so its unemployment isn't worked out. Type it on each paycheck.
@@ -276,7 +302,8 @@ These paychecks count toward the year's totals and limits but post nothing, beca
 - **IRS: FUTA**: a quarter's FUTA is due by the end of the next month once the year's unpaid FUTA is over $500; otherwise it's carried on, and whatever's left is due by January 31 (with Form 940 if it's $500 or less).
 - **Georgia withholding**: monthly, semiweekly or quarterly, as the Department of Revenue told you (**Georgia withholding paid** in **Payroll settings**).
 - **Georgia unemployment**: each quarter's, with its DOL-4, by the end of the next month.
-- **A state with no income tax**: its unemployment (and in Washington, paid leave and WA Cares), with its quarterly report (see [States with no income tax](#states-with-no-income-tax)).
+- **North Carolina withholding**: monthly, semiweekly or quarterly, as the Department of Revenue told you (see [North Carolina](#north-carolina)).
+- **Another state's unemployment**: with its quarterly report (and in Washington, paid leave and WA Cares; see [States with no income tax](#states-with-no-income-tax)).
 
 Due dates that fall on a weekend or a legal holiday move to the next business day. For the IRS that's the District of Columbia's holidays, as Publication 15 says; for Georgia, OpenBook moves dates only past holidays Georgia surely keeps, so a Georgia date may be a day earlier than Georgia allows, never later.
 
@@ -324,7 +351,7 @@ Once a quarter has ended and you've filed a return, fill in **Filed on** and the
 
 ### W-2s and W-3
 
-The page lists each employee's W-2: wages (box 1), federal income tax (2), Social Security wages and tax (3 and 4), Medicare wages and tax (5 and 6, Additional Medicare included), Social Security tips (7), box 12's codes (A and B uncollected tax on tips, D 401(k), E 403(b), W HSA, AA Roth 401(k), BB Roth 403(b), DD health coverage when you chose to show it, TP tips, TT overtime premium), **Retirement plan** in box 13 for anyone with 401(k) or 403(b) deferrals or your retirement contribution, the tipped occupation code (14b) and Georgia wages and tax (16 and 17), with the W-3's totals below. Box 12 has room for four codes; an employee with more gets a second W-2 with the rest. Boxes OpenBook doesn't keep data for yet (dependent care, box 14a) are left empty. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail.
+The page lists each employee's W-2: wages (box 1), federal income tax (2), Social Security wages and tax (3 and 4), Medicare wages and tax (5 and 6, Additional Medicare included), Social Security tips (7), box 12's codes (A and B uncollected tax on tips, D 401(k), E 403(b), W HSA, AA Roth 401(k), BB Roth 403(b), DD health coverage when you chose to show it, TP tips, TT overtime premium), **Retirement plan** in box 13 for anyone with 401(k) or 403(b) deferrals or your retirement contribution, the tipped occupation code (14b) and the state wages and tax (16 and 17: Georgia's, and North Carolina's for an employee who worked there; the W-2 has room for two states), with the W-3's totals below. Box 12 has room for four codes; an employee with more gets a second W-2 with the rest. Boxes OpenBook doesn't keep data for yet (dependent care, box 14a) are left empty. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail.
 
 ### Employees' copies
 

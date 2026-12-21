@@ -75,8 +75,8 @@
                             <th class="num">@L["4 Social Security tax"]</th>
                             <th class="num">@L["5 Medicare wages"]</th>
                             <th class="num">@L["6 Medicare tax"]</th>
-                            <th class="num">@L["16 Georgia wages"]</th>
-                            <th class="num">@L["17 Georgia tax"]</th>
+                            <th class="num">@L["16 State wages"]</th>
+                            <th class="num">@L["17 State tax"]</th>
                             <th><span class="visually-hidden">@L["Copy"]</span></th>
                         </tr>
                     </thead>
@@ -92,8 +92,8 @@
                                 <td class="num">@w.SocialSecurityTax.ToString("N2")</td>
                                 <td class="num">@w.MedicareWages.ToString("N2")</td>
                                 <td class="num">@w.MedicareTax.ToString("N2")</td>
-                                <td class="num">@w.StateWages.ToString("N2")</td>
-                                <td class="num">@w.StateTax.ToString("N2")</td>
+                                <td class="num">@w.AllStates.Sum(x => x.Wages).ToString("N2")@(w.AllStates.Count > 0 ? $" ({string.Join(", ", w.AllStates.Select(x => x.Code))})" : "")</td>
+                                <td class="num">@w.AllStates.Sum(x => x.Tax).ToString("N2")</td>
                                 <td>
                                     @if (r.CanFillW2)
                                     {
@@ -291,6 +291,48 @@
             }
             <FilingBox Filing="r.Filed(PayrollForm.GeorgiaG1003)" Form="PayrollForm.GeorgiaG1003" Ended="r.Ended(_today)" Page="@($"/payroll/years/{Year}")" />
         </section>
+
+        @foreach (var annual in r.States)
+        {
+            var income = annual.State;
+            <section class="card" id="state-@income.Code" aria-labelledby="state-@income.Code-title">
+                <h2 id="state-@income.Code-title">@L["{0} {1}", income.Name, income.AnnualReturn] <span class="muted">@L["due {0}", annual.Due.ToString("d")]</span></h2>
+                <dl class="facts">
+                    <dt>@L["W-2s with {0} wages", income.Name]</dt>
+                    <dd>@annual.Forms</dd>
+                    <dt>@L["{0} wages", income.Name]</dt>
+                    <dd>@annual.W2Wages.ToString("N2")</dd>
+                    <dt>@L["{0} tax withheld on the W-2s", income.Name]</dt>
+                    <dd><strong>@annual.W2Tax.ToString("N2")</strong></dd>
+                    <dt>@L["Paid for the year"]</dt>
+                    <dd>@annual.Paid.ToString("N2")</dd>
+                    @if (annual.BalanceDue > 0m)
+                    {
+                        <dt>@L["Still to pay"]</dt>
+                        <dd>@annual.BalanceDue.ToString("N2")</dd>
+                    }
+                    @if (annual.Overpaid > 0m)
+                    {
+                        <dt>@L["Paid over the W-2s"]</dt>
+                        <dd>@annual.Overpaid.ToString("N2")</dd>
+                    }
+                </dl>
+                <table class="data">
+                    <thead><tr><th>@L["Month"]</th><th class="num">@L["Tax withheld"]</th></tr></thead>
+                    <tbody>
+                        @for (var m = 0; m < 12; m++)
+                        {
+                            <tr><td>@(new DateOnly(Year, m + 1, 1).ToString("MMMM"))</td><td class="num">@annual.Withheld[m].ToString("N2")</td></tr>
+                        }
+                    </tbody>
+                </table>
+                <div class="actions">
+                    <ActionLink Class="button secondary" Href="@($"/payroll/years/{Year}/w2-{income.Code.ToLowerInvariant()}.txt")">@L["{0} W-2 file (W2REPORT.txt)", income.Name]</ActionLink>
+                </div>
+                <p class="hint">@L["In {0}, file the {1} with the monthly amounts above and upload the W-2 file, which holds only the employees with {2} wages. Both are filed electronically.", income.Portal, income.AnnualReturn, income.Name]</p>
+                <FilingBox Filing="r.Filed(income.AnnualForm)" Form="income.AnnualForm" Ended="r.Ended(_today)" Page="@($"/payroll/years/{Year}")" />
+            </section>
+        }
     }
 </div>
 

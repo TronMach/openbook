@@ -140,8 +140,8 @@
         @if (_states.Count > 0)
         {
             <section id="states" aria-labelledby="states-title">
-                <h2 id="states-title">@L["States with no income tax"]</h2>
-                <p>@L["There's no state income tax to withhold in these states, but each has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone."]</p>
+                <h2 id="states-title">@L["Other states"]</h2>
+                <p>@L["Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina also has income tax to withhold, paid on the schedule its Department of Revenue gave you."]</p>
                 @foreach (var state in _states)
                 {
                     var setup = _setups.FirstOrDefault(x => x.State == state.Code);
@@ -181,6 +181,24 @@
                             <label for="account-@state.Code">@L["Account number"]</label>
                             <input id="account-@state.Code" name="accountNumber" maxlength="30" value="@setup?.AccountNumber" />
                         </div>
+                        @if (PayrollStates.FindIncomeTax(state.Code) is { } income)
+                        {
+                            <div class="field">
+                                <label for="payer-@state.Code">@L["{0} withholding is paid", state.Name]</label>
+                                <select id="payer-@state.Code" name="withholdingPayer">
+                                    @foreach (var p in Enum.GetValues<StatePayer>())
+                                    {
+                                        <option value="@p" selected="@((setup?.WithholdingPayer ?? StatePayer.Monthly) == p)">@PayrollLabels.StatePayerLabel(L, p)</option>
+                                    }
+                                </select>
+                                <span class="hint">@income.Rules</span>
+                            </div>
+                            <div class="field">
+                                <label for="withholding-@state.Code">@L["Withholding account number"]</label>
+                                <input id="withholding-@state.Code" name="withholdingNumber" maxlength="20" value="@setup?.WithholdingNumber" />
+                                <span class="hint">@L["From the {0}: it goes on the {1}, in box 15 of the W-2s and in the W-2 file.", income.Revenue, income.QuarterReturn]</span>
+                            </div>
+                        }
                         @if (state.Code == PayrollStates.Washington)
                         {
                             <div class="field checkbox">
@@ -240,6 +258,10 @@
                 {
                     <li>@L["Georgia {0}: {1}, checked {2}.", t.Year, t.Source, t.CheckedOn.ToString("d")]</li>
                 }
+                @foreach (var t in PayrollTables.Income.Where(t => _states.Any(s => s.Code == t.State)))
+                {
+                    <li>@L["{0} withholding {1}: {2}, checked {3}.", PayrollStates.Name(t.State), t.Year, t.Source, t.CheckedOn.ToString("d")]</li>
+                }
                 @foreach (var t in PayrollTables.States.Where(t => _states.Any(s => s.Code == t.State)))
                 {
                     <li>@L["{0} unemployment {1}: {2}, checked {3}.", PayrollStates.Name(t.State), t.Year, t.Source, t.CheckedOn.ToString("d")]</li>
@@ -289,6 +311,6 @@
         _chart = await Accounts.GetChartAsync();
         _setups = await Payroll.ListStateSetupsAsync();
         var used = (await Payroll.ListEmployeesAsync()).Where(e => e.IsActive).Select(e => e.WorkState).Concat(_setups.Select(x => x.State)).ToHashSet();
-        _states = [.. PayrollStates.NoIncomeTax.Where(s => used.Contains(s.Code))];
+        _states = [.. PayrollStates.Unemployment.Where(s => used.Contains(s.Code))];
     }
 }

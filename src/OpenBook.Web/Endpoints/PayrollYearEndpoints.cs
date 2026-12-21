@@ -116,6 +116,20 @@ public static class PayrollYearEndpoints
             }
         }).RequireAuthorization();
 
+        // L10 P9: a state with income tax other than Georgia's W-2 file (North Carolina's eNC3 W2REPORT.txt).
+        app.MapGet("/payroll/years/{year:int}/w2-{state:alpha:length(2)}.txt", async (int year, string state, PayrollYearService years, CancellationToken ct) =>
+        {
+            try
+            {
+                var (name, content) = await years.StateW2FileAsync(year, state.ToUpperInvariant(), ct);
+                return Results.File(content, "text/plain", name);
+            }
+            catch (DomainException ex)
+            {
+                return Error($"/payroll/years/{year}", ex.Message, $"#state-{state.ToUpperInvariant()}");
+            }
+        }).RequireAuthorization();
+
         app.MapGet("/payroll/years/{year:int}/g1003.csv", async (int year, PayrollYearService years, CancellationToken ct) =>
         {
             try

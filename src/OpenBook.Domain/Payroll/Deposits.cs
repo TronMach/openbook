@@ -57,6 +57,10 @@ public enum PayrollAgency
 
     /// <summary>Washington's WA Cares Fund premiums (paid separately from paid leave, on the same report).</summary>
     WashingtonCares,
+
+    // A state with income tax other than Georgia (L10 P9): its unemployment, and its income tax withheld. Stored by name.
+    UnemploymentNC,
+    WithholdingNC,
 }
 
 public enum DepositKind
@@ -201,6 +205,32 @@ public static class Deposits
         }
 
         return new([.. deposits.OrderBy(d => d.Due).ThenBy(d => d.PeriodStart)], []);
+    }
+
+    /// <summary>
+    /// A state with income tax's withholding other than Georgia's (L10 P9), on its payer type: a month's by its day of the
+    /// next month, a Wednesday-to-Friday or Saturday-to-Tuesday period's by the next Wednesday or Friday, or a quarter's
+    /// with its return (see <see cref="PayrollStates.WithholdingDue"/>).
+    /// </summary>
+    public static DepositPlan StateWithholding(IncomeTaxState state, IEnumerable<Liability> liabilities, StatePayer payer)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var schedule = payer switch
+        {
+            StatePayer.Monthly => DepositSchedule.Monthly,
+            StatePayer.Semiweekly => DepositSchedule.Semiweekly,
+            _ => DepositSchedule.WithReturn,
+        };
+        var kind = payer switch
+        {
+            StatePayer.Monthly => DepositKind.Monthly,
+            StatePayer.Semiweekly => DepositKind.Semiweekly,
+            _ => DepositKind.Quarterly,
+        };
+        return new([.. Days(liabilities).GroupBy(d => Window(d.Day, schedule))
+            .Select(g => new DepositDue(state.Withholding, g.First().Day, g.Last().Day, PayrollStates.WithholdingDue(state, payer, g.Key.Start, g.Key.NominalEnd),
+                g.Sum(d => d.Amount), kind))
+            .OrderBy(d => d.Due).ThenBy(d => d.PeriodStart)], []);
     }
 
     /// <summary>

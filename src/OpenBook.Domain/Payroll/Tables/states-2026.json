@@ -42,6 +42,11 @@
       "state": "WY", "wageBase": 33800, "employeePercent": 0, "assessmentPercent": 0,
       "source": "Wyoming Department of Workforce Services, Unemployment Taxable Wage Base: 2026 $33,800; a new employer's rate goes by its industry.",
       "url": "https://dws.wyo.gov/dws-division/unemployment-insurance/wyui/unemployment-taxable-wage-base/"
+    },
+    {
+      "state": "NC", "wageBase": 34200, "employeePercent": 0, "newEmployerPercent": 1.0, "assessmentPercent": 0,
+      "source": "North Carolina Division of Employment Security, Tax Rate Information: 2026 taxable wage base $34,200; a beginning employer's rate is 1%. The 20% surtax, when the trust fund is under $1 billion, is part of the rate DES assigns, not a line of its own.",
+      "url": "https://www.des.nc.gov/employers/tax-rate-information"
     }
   ],
   "washington": {

@@ -61,6 +61,9 @@ public enum PayLineKind
     AdditionalMedicare,
     GeorgiaIncomeTax,
 
+    /// <summary>Income tax withheld for a state with income tax other than Georgia, the paycheck's work state (L10 P9).</summary>
+    StateIncomeTax,
+
     /// <summary>The employee's own unemployment contribution in a state that has one (Alaska), on the state's unemployment wages (L10 P7).</summary>
     StateUnemploymentEmployee,
 
@@ -183,6 +186,7 @@ public static class PayLineKinds
         PayLineKind.Medicare => "Medicare",
         PayLineKind.AdditionalMedicare => "Additional Medicare",
         PayLineKind.GeorgiaIncomeTax => "Georgia income tax",
+        PayLineKind.StateIncomeTax => "State income tax",
         PayLineKind.StateUnemploymentEmployee => "State unemployment (employee)",
         PayLineKind.WaPaidLeave => "WA paid family and medical leave",
         PayLineKind.WaCares => "WA Cares Fund",
@@ -230,6 +234,13 @@ public sealed record GeorgiaSetup(bool HasG4, GeorgiaFilingStatus Status = Georg
     public static GeorgiaSetup None { get; } = new(false);
 }
 
+/// <summary>
+/// The employee's certificate for a state with income tax other than Georgia (L10 P9), such as North Carolina's NC-4:
+/// without one the state withholds as single with no allowances.
+/// </summary>
+public sealed record StateIncomeSetup(string Code, bool HasCertificate, StateFilingStatus Status = StateFilingStatus.SingleFiler, int Allowances = 0,
+    decimal ExtraPerPeriod = 0m, bool Exempt = false);
+
 /// <summary>What the employee was paid earlier in the calendar year, from their other paychecks.</summary>
 /// <param name="FederalIncomeTaxWithheld">Federal income tax already withheld: supplemental wages may go at the flat rate only once some has been.</param>
 /// <param name="ElectiveDeferrals">401(k) and 403(b) deferrals, traditional and Roth, for the 402(g) limit.</param>
@@ -259,7 +270,7 @@ public sealed record StateSetup(string Code, decimal? RatePercent = null, decima
 public sealed record PayInput(
     PayFrequency Frequency, DateOnly PayDate, IReadOnlyList<(PayLineKind Kind, decimal Amount)> Earnings, FederalSetup Federal, GeorgiaSetup? Georgia,
     YearToDate YearToDate, decimal SutaPercent, IReadOnlyList<BenefitLine>? Benefits = null, int? AgeAtYearEnd = null, bool HsaFamily = false,
-    StateSetup? State = null);
+    StateSetup? State = null, StateIncomeSetup? StateIncome = null);
 
 /// <summary>A line of the worksheet behind an amount, for "Show the math".</summary>
 public sealed record PayStep(string Tax, string Line, string Text, decimal? Amount);
@@ -268,8 +279,9 @@ public sealed record PayStep(string Tax, string Line, string Text, decimal? Amou
 /// <param name="SocialSecurityTips">The part of <paramref name="SocialSecurity"/> that is tips (W-2 box 7, Form 941 line 5b).</param>
 /// <param name="StateUnemployment">Unemployment wages in a state with no income tax, up to its wage base (L10 P7).</param>
 /// <param name="PaidLeave">Washington paid leave wages (no tips), up to the cap.</param>
+/// <param name="StateIncome">Wages for a state with income tax other than Georgia (L10 P9): the same wages as federal income tax.</param>
 public sealed record TaxableWages(decimal FederalIncome, decimal SocialSecurity, decimal Medicare, decimal Futa, decimal GeorgiaIncome, decimal GeorgiaSuta,
-    decimal SocialSecurityTips = 0m, decimal StateUnemployment = 0m, decimal PaidLeave = 0m)
+    decimal SocialSecurityTips = 0m, decimal StateUnemployment = 0m, decimal PaidLeave = 0m, decimal StateIncome = 0m)
 {
     public static TaxableWages Zero { get; } = new(0m, 0m, 0m, 0m, 0m, 0m);
 }
@@ -388,6 +400,25 @@ public static class PayCalculator
             }
         }
 
+        // A state with income tax other than Georgia (L10 P9), on the same wages as federal income tax.
+        var stateIncomeWages = 0m;
+        StateIncomeRates? stateRates = null;
+        if (input.StateIncome is { } certificate && PayrollStates.FindIncomeTax(certificate.Code) is { } incomeState)
+        {
+            var (table, rates, warning) = PayrollTables.StateIncomeFor(incomeState.Code, input.PayDate);
+            stateRates = rates;
+            if (warning is not null)
+                warnings.Add(warning);
+            if (rates is not null)
+            {
+                stateIncomeWages = incomeWages;
+                Add(lines, PayLineKind.StateIncomeTax, StateIncomeTax(incomeState, rates, certificate, regular, supplementalTaxable, periods, steps));
+                georgiaNote += $"; {incomeState.Name} {table!.Year} ({rates.Percent}%)";
+                if (certificate.HasCertificate && (certificate.Exempt || certificate.Allowances > incomeState.AllowanceLimit))
+                    warnings.Add($"The employee's {incomeState.Certificate} claims {(certificate.Exempt ? "exemption" : $"{certificate.Allowances} allowances")}: {incomeState.Name} asks employers to send it a copy of such a certificate. Check {incomeState.Revenue}'s instructions.");
+            }
+        }
+
         // The deductions come out after the taxes.
         foreach (var b in benefits.Where(b => PayLineKinds.IsDeduction(b.Kind)))
             Add(lines, b.Kind, b.Amount);
@@ -425,12 +456,13 @@ public static class PayCalculator
 
         // Pay too small to cover the taxes on tips (a server's): what can't be withheld (Pub 15, section 6).
         var (uncollectedSs, uncollectedMedicare) = tips > 0m
-            ? TipShortfall(lines, steps, warnings, federal, input, georgiaRates, regularPay, beforeIncome, supplementalTaxable, tips, ssOther, ficaOther, periods)
+            ? TipShortfall(lines, steps, warnings, federal, input, georgiaRates, stateRates, regularPay, beforeIncome, supplementalTaxable, tips, ssOther, ficaOther, periods)
             : (0m, 0m);
 
         var tables = $"Federal {federal.Year} (IRS Pub 15-T){georgiaNote}{stateNote}";
         var planned = benefits.Where(b => b.Planned != b.Amount).ToDictionary(b => b.Kind, b => b.Planned);
-        return new PayResult(lines, new TaxableWages(incomeWages, ssWages, ficaWages, futaWages, gaWages, sutaWages, ssTips, stateWages, paidLeaveWages), steps, warnings, tables,
+        return new PayResult(lines, new TaxableWages(incomeWages, ssWages, ficaWages, futaWages, gaWages, sutaWages, ssTips, stateWages, paidLeaveWages, stateIncomeWages),
+            steps, warnings, tables,
             planned.Count == 0 ? null : planned, uncollectedSs, uncollectedMedicare);
     }
 
@@ -442,7 +474,7 @@ public static class PayCalculator
     /// 12 A and B, and the 941 takes it off on line 9. The employer's own share is still due in full.
     /// </summary>
     private static (decimal SocialSecurity, decimal Medicare) TipShortfall(List<(PayLineKind, decimal)> lines, List<PayStep> steps, List<string> warnings,
-        FederalTable federal, PayInput input, GeorgiaRates? georgiaRates, decimal regularPay, decimal beforeIncome, decimal supplemental, decimal tips,
+        FederalTable federal, PayInput input, GeorgiaRates? georgiaRates, StateIncomeRates? stateRates, decimal regularPay, decimal beforeIncome, decimal supplemental, decimal tips,
         decimal ssOther, decimal ficaOther, int periods)
     {
         var pay = lines.Where(l => PayLineKinds.IsEarning(l.Item1) && l.Item1 != PayLineKind.CashTips).Sum(l => l.Item2);
@@ -472,6 +504,9 @@ public static class PayCalculator
         var notWithheld = Cut(PayLineKind.FederalIncomeTax, fitOnTips);
         if (input.Georgia is { } georgia && georgiaRates is not null)
             notWithheld += Cut(PayLineKind.GeorgiaIncomeTax, Amount(lines, PayLineKind.GeorgiaIncomeTax) - GeorgiaIncomeTax(georgiaRates, georgia, regularWithoutTips, supplemental, periods));
+        if (input.StateIncome is { } certificate && stateRates is not null && PayrollStates.FindIncomeTax(certificate.Code) is { } incomeState)
+            notWithheld += Cut(PayLineKind.StateIncomeTax, Amount(lines, PayLineKind.StateIncomeTax)
+                - StateIncomeTax(incomeState, stateRates, certificate, regularWithoutTips, supplemental, periods));
         var ss = Cut(PayLineKind.SocialSecurity, Amount(lines, PayLineKind.SocialSecurity) - Percent(ssOther, federal.SocialSecurityPercent));
         var medicare = Cut(PayLineKind.Medicare, Amount(lines, PayLineKind.Medicare) - Percent(ficaOther, federal.MedicarePercent));
         if (short_ > 0m)
@@ -757,6 +792,60 @@ public static class PayCalculator
         Step("4b", "3c + 4a, to withhold", decimal.Round(result, 2, MidpointRounding.AwayFromZero));
         return result;
     }
+
+    /// <summary>
+    /// A state with income tax's withholding other than Georgia's (L10 P9), North Carolina's annualized method (Form
+    /// NC-30): the period's wages times the periods in a year, less the standard deduction for the certificate's filing
+    /// status and the allowance amount for each allowance, times the withholding rate, back to the pay period, rounded to
+    /// the whole dollar where the state says so, plus any extra the certificate asks for. Supplemental wages go with the
+    /// regular wages (the aggregate method, which the state allows whether or not tax was withheld from regular pay).
+    /// No certificate withholds as single with no allowances.
+    /// </summary>
+    public static decimal StateIncomeTax(IncomeTaxState state, StateIncomeRates rates, StateIncomeSetup certificate, decimal regular, decimal supplemental, int periods,
+        List<PayStep>? steps = null)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(rates);
+        ArgumentNullException.ThrowIfNull(certificate);
+        var tax = $"{state.Name} income tax";
+        void Step(string line, string text, decimal? amount) => steps?.Add(new(tax, line, text, amount));
+        if (certificate.HasCertificate && certificate.Exempt)
+        {
+            Step("Exempt", $"The employee's {state.Certificate} claims exemption from {state.Name} withholding.", 0m);
+            return 0m;
+        }
+
+        var status = certificate.HasCertificate ? certificate.Status : StateFilingStatus.SingleFiler;
+        var allowances = certificate.HasCertificate ? certificate.Allowances : 0;
+        if (!certificate.HasCertificate)
+            Step(state.Certificate, $"No {state.Certificate} on file: withheld as single with no allowances", null);
+        var wages = regular + supplemental;
+        var annual = wages * periods;
+        var deduction = rates.StandardDeduction[status];
+        var allowanceAmount = allowances * rates.Allowance;
+        var taxable = Math.Max(0m, annual - deduction - allowanceAmount);
+        var yearly = taxable * rates.Percent / 100m;
+        var perPeriod = yearly / periods;
+        var rounded = rates.RoundToDollar ? decimal.Round(perPeriod, 0, MidpointRounding.AwayFromZero) : decimal.Round(perPeriod, 2, MidpointRounding.AwayFromZero);
+        var extra = certificate.HasCertificate ? certificate.ExtraPerPeriod : 0m;
+        Step("1", supplemental > 0m ? $"Wages this pay period, {supplemental:N2} of them supplemental (added to regular wages)" : "Wages this pay period", wages);
+        Step("2", $"Line 1 × {periods} pay periods", annual);
+        Step("3", $"Standard deduction, {StatusLabel(status)}", deduction);
+        Step("4", $"{allowances} allowance{(allowances == 1 ? "" : "s")} × {rates.Allowance:N0}", allowanceAmount);
+        Step("5", "Line 2 − 3 − 4, not below zero", taxable);
+        Step("6", $"Line 5 × {rates.Percent}%", decimal.Round(yearly, 2, MidpointRounding.AwayFromZero));
+        Step("7", rates.RoundToDollar ? $"Line 6 ÷ {periods}, rounded to the whole dollar" : $"Line 6 ÷ {periods}", rounded);
+        if (extra > 0m)
+            Step("8", $"Extra withholding on the {state.Certificate}", extra);
+        return rounded + extra;
+    }
+
+    private static string StatusLabel(StateFilingStatus status) => status switch
+    {
+        StateFilingStatus.MarriedJointly => "married filing jointly or surviving spouse",
+        StateFilingStatus.HeadOfHousehold => "head of household",
+        _ => "single or married filing separately",
+    };
 
     /// <summary>
     /// Georgia's percentage method (Employer's Tax Guide): yearly wages less the standard deduction and $5,000 an

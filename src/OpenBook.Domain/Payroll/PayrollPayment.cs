@@ -160,6 +160,12 @@ public enum PayrollForm
 
     /// <summary>Washington's quarterly Paid Family and Medical Leave report, which carries WA Cares too.</summary>
     WashingtonPaidLeave,
+
+    // A state with income tax other than Georgia (L10 P9): its unemployment report, its quarter's withholding returns and its
+    // yearly reconciliation. Stored by name (at most 20 letters).
+    UnemploymentNC,
+    WithholdingNC,
+    AnnualNC,
 }
 
 /// <summary>
@@ -201,11 +207,15 @@ public sealed class PayrollFiling
         PayrollForm.FormW2 => "W-2s",
         PayrollForm.GeorgiaG1003 => "Georgia G-1003",
         PayrollForm.WashingtonPaidLeave => "Washington paid leave and WA Cares report",
-        _ => PayrollStates.ForForm(form) is { } state ? $"{state.Name} unemployment report" : form.ToString(),
+        _ => PayrollStates.ForForm(form) is { } state ? $"{state.Name} unemployment report"
+            : PayrollStates.ForWithholdingForm(form) is { } income ? $"{income.Name} withholding returns ({income.QuarterReturn})"
+            : PayrollStates.ForAnnualForm(form) is { } annual ? $"{annual.Name} {annual.AnnualReturn}"
+            : form.ToString(),
     };
 
     /// <summary>A yearly return, noted with quarter 0.</summary>
-    public static bool IsAnnual(PayrollForm form) => form is PayrollForm.Form940 or PayrollForm.FormW2 or PayrollForm.GeorgiaG1003;
+    public static bool IsAnnual(PayrollForm form) => form is PayrollForm.Form940 or PayrollForm.FormW2 or PayrollForm.GeorgiaG1003
+        || PayrollStates.ForAnnualForm(form) is not null;
 
     public static PayrollFiling Create(int year, int quarter, PayrollForm form, DateOnly filedOn, bool outside, decimal amountReported, string? reference,
         string actor, DateTimeOffset now)

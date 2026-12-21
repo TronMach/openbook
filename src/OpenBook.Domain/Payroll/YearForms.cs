@@ -13,14 +13,26 @@ public sealed record W2Code(string Code, decimal Amount);
 public sealed record W2Form(
     Guid EmployeeId, int Year, decimal Wages, decimal FederalIncomeTax, decimal SocialSecurityWages, decimal SocialSecurityTax,
     decimal MedicareWages, decimal MedicareTax, decimal StateWages, decimal StateTax,
-    decimal SocialSecurityTips = 0m, IReadOnlyList<W2Code>? Box12 = null, bool RetirementPlan = false)
+    decimal SocialSecurityTips = 0m, IReadOnlyList<W2Code>? Box12 = null, bool RetirementPlan = false, IReadOnlyList<W2State>? OtherStates = null)
 {
+    /// <summary>Georgia's line (boxes 15 to 17): <see cref="StateWages"/> and <see cref="StateTax"/> are Georgia's.</summary>
     public bool HasGeorgia => StateWages != 0m || StateTax != 0m;
+
+    /// <summary>The lines for states with income tax other than Georgia (L10 P9), after Georgia's.</summary>
+    public IReadOnlyList<W2State> States => OtherStates ?? [];
+
+    /// <summary>Every state line, Georgia's first: the W-2 has room for two.</summary>
+    public IReadOnlyList<W2State> AllStates => [.. HasGeorgia ? [new W2State(PayrollStates.Georgia, StateWages, StateTax)] : Array.Empty<W2State>(), .. States];
+
+    public W2State? StateLine(string code) => AllStates.FirstOrDefault(s => s.Code == code);
 
     public IReadOnlyList<W2Code> Codes => Box12 ?? [];
 
     public decimal Code(string code) => Codes.Where(c => c.Code == code).Sum(c => c.Amount);
 }
+
+/// <summary>A W-2's state line (boxes 15 to 17): the state, its wages and the tax withheld for it.</summary>
+public sealed record W2State(string Code, decimal Wages, decimal Tax);
 
 /// <summary>The W-3: the W-2s' totals, which go to the SSA with them (the W-2 file's RT record carries them).</summary>
 public sealed record FormW3(
@@ -206,7 +218,10 @@ public static class YearForms
                 g.Sum(c => c.FederalIncomeWages), g.Sum(c => c.FederalIncomeTax), g.Sum(c => c.SocialSecurityWages) - tips, g.Sum(c => c.SocialSecurity),
                 g.Sum(c => c.MedicareWages), g.Sum(c => c.Medicare + c.AdditionalMedicare), g.Sum(c => c.GeorgiaIncomeWages), g.Sum(c => c.GeorgiaIncomeTax),
                 tips, [.. Box12Order.Where(code => amounts[code] != 0m).Select(code => new W2Code(code, amounts[code]))],
-                Sum(PayLineKind.Retirement401k, PayLineKind.Retirement403b, PayLineKind.Roth401k, PayLineKind.Roth403b, PayLineKind.EmployerRetirement) > 0m);
+                Sum(PayLineKind.Retirement401k, PayLineKind.Retirement403b, PayLineKind.Roth401k, PayLineKind.Roth403b, PayLineKind.EmployerRetirement) > 0m,
+                [.. g.Where(c => PayrollStates.FindIncomeTax(c.WorkState) is not null).GroupBy(c => c.WorkState!).OrderBy(s => s.Key)
+                    .Select(s => new W2State(s.Key, s.Sum(c => c.StateIncomeWages), s.Sum(c => c.StateIncomeTax)))
+                    .Where(s => s.Wages != 0m || s.Tax != 0m)]);
         })];
     }
 
@@ -214,8 +229,8 @@ public static class YearForms
     {
         ArgumentNullException.ThrowIfNull(forms);
         return new FormW3(year, forms.Count, forms.Sum(f => f.Wages), forms.Sum(f => f.FederalIncomeTax), forms.Sum(f => f.SocialSecurityWages),
-            forms.Sum(f => f.SocialSecurityTax), forms.Sum(f => f.MedicareWages), forms.Sum(f => f.MedicareTax), forms.Sum(f => f.StateWages), forms.Sum(f => f.StateTax),
-            forms.Sum(f => f.SocialSecurityTips));
+            forms.Sum(f => f.SocialSecurityTax), forms.Sum(f => f.MedicareWages), forms.Sum(f => f.MedicareTax),
+            forms.Sum(f => f.StateWages + f.States.Sum(s => s.Wages)), forms.Sum(f => f.StateTax + f.States.Sum(s => s.Tax)), forms.Sum(f => f.SocialSecurityTips));
     }
 
     public static FormG1003 G1003(int year, IReadOnlyList<W2Form> forms)

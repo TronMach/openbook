@@ -1809,6 +1809,10 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(e => e.JobTitle).HasMaxLength(60);
             b.Ignore(e => e.NewHireDays);
             b.Ignore(e => e.WorksInNoIncomeTaxState);
+            // L10 P9: a work state with income tax other than Georgia's certificate (NC-4).
+            b.Property(e => e.StateW4Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(e => e.StateW4ExtraPerPeriod).HasColumnName("StateW4ExtraPerPeriodMinor").HasConversion(MinorUnits);
+            b.Ignore(e => e.StateIncome);
             b.HasOne<OpenBook.Domain.Segments.Segment>().WithMany().HasForeignKey(e => e.ClassId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<OpenBook.Domain.Projects.Worker>().WithMany().HasForeignKey(e => e.WorkerId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -1867,6 +1871,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(p => p.WorkState).HasMaxLength(2);
             b.Property(p => p.StateUnemploymentWages).HasColumnName("StateUnemploymentWagesMinor").HasConversion(MinorUnits);
             b.Property(p => p.PaidLeaveWages).HasColumnName("PaidLeaveWagesMinor").HasConversion(MinorUnits);
+            b.Property(p => p.StateIncomeWages).HasColumnName("StateIncomeWagesMinor").HasConversion(MinorUnits);
             b.Ignore(p => p.Gross);
             b.Ignore(p => p.EmployeeTaxes);
             b.Ignore(p => p.EmployerTaxes);
@@ -1934,7 +1939,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.TipsOwedAccountId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        // Payroll (L10 P7): the company's own figures for each state with no income tax it pays wages in.
+        // Payroll (L10 P7, P9): the company's own figures for each other state it pays wages in.
         modelBuilder.Entity<OpenBook.Domain.Payroll.StatePayrollSetup>(b =>
         {
             b.ToTable("StatePayrollSetups");
@@ -1948,6 +1953,10 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasOne<Account>().WithMany().HasForeignKey(x => x.UnemploymentAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(x => x.PaidLeaveAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(x => x.CaresAccountId).OnDelete(DeleteBehavior.Restrict);
+            // L10 P9: a state with income tax's withholding.
+            b.Property(x => x.WithholdingPayer).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.WithholdingNumber).HasMaxLength(20);
+            b.HasOne<Account>().WithMany().HasForeignKey(x => x.WithholdingAccountId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // Payroll (L10 P6): an employee's deductions and the employer's contributions beside the pay.

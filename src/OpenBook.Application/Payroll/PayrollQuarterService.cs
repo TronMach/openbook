@@ -61,7 +61,8 @@ public sealed record PayrollEmployer(string Name, string? TradeName, string Ein,
 public sealed record QuarterReport(
     int Year, int Quarter, Form941 Federal, FormG7 Georgia, FormDol4 Unemployment, PayrollEmployer Employer, PayrollSettings Settings,
     IReadOnlyDictionary<Guid, Employee> Employees, IReadOnlyList<PayrollFiling> Filings, int Paychecks, DateOnly Due941, DateOnly DueGeorgia,
-    bool CanFillPdf, IReadOnlyList<string> Warnings, IReadOnlyList<StateUnemploymentReport>? States = null, WashingtonPremiumsReport? Washington = null)
+    bool CanFillPdf, IReadOnlyList<string> Warnings, IReadOnlyList<StateUnemploymentReport>? States = null, WashingtonPremiumsReport? Washington = null,
+    IReadOnlyList<StateWithholdingReport>? Withholding = null)
 {
     public PayrollFiling? Filed(PayrollForm form) => Filings.FirstOrDefault(f => f.Form == form);
 
@@ -74,7 +75,7 @@ public sealed record QuarterReport(
         PayrollForm.GeorgiaG7 => Georgia.TotalWithheld,
         PayrollForm.GeorgiaDol4 => Unemployment.Total,
         PayrollForm.WashingtonPaidLeave => Washington is { } wa ? wa.PaidLeave + wa.Cares : 0m,
-        _ => States?.FirstOrDefault(r => r.State.Form == form)?.Total ?? 0m,
+        _ => Withholding?.FirstOrDefault(r => r.State.QuarterForm == form)?.TotalWithheld ?? States?.FirstOrDefault(r => r.State.Form == form)?.Total ?? 0m,
     };
 }
 
@@ -100,7 +101,8 @@ public interface IPayrollFormFiller
     /// The employees' copies of their W-2s (B, C and 2, each with its back): two employees to a sheet, as the IRS prints
     /// them, or one when <paramref name="copies"/> holds one.
     /// </summary>
-    byte[] FillW2(int year, IReadOnlyList<W2Copy> copies, PayrollEmployer employer, string? georgiaWithholdingId);
+    /// <param name="stateIds">Each state's withholding number for box 15, by its two letters.</param>
+    byte[] FillW2(int year, IReadOnlyList<W2Copy> copies, PayrollEmployer employer, IReadOnlyDictionary<string, string?> stateIds);
 }
 
 /// <summary>One employee's W-2 as printed: the Social Security number shown (XXX-XX-1234 on the employee's copies), name and address.</summary>
@@ -131,7 +133,8 @@ public sealed partial class PayrollQuarterService(
         PayrollAgency.GeorgiaLabor => "Georgia Department of Labor: unemployment",
         PayrollAgency.WashingtonPaidLeave => "Washington Employment Security: paid family and medical leave",
         PayrollAgency.WashingtonCares => "Washington Employment Security: WA Cares Fund",
-        _ => PayrollStates.ForAgency(agency) is { } state ? $"{state.Agency}: unemployment" : agency.ToString(),
+        _ => PayrollStates.ForAgency(agency) is { } state ? $"{state.Agency}: unemployment"
+            : PayrollStates.ForWithholdingAgency(agency) is { } income ? $"{income.Revenue}: withholding" : agency.ToString(),
     };
 
     public static string AgencyShort(PayrollAgency agency) => agency switch
@@ -142,16 +145,18 @@ public sealed partial class PayrollQuarterService(
         PayrollAgency.GeorgiaLabor => "Georgia unemployment",
         PayrollAgency.WashingtonPaidLeave => "Washington paid leave",
         PayrollAgency.WashingtonCares => "WA Cares",
-        _ => PayrollStates.ForAgency(agency) is { } state ? $"{state.Name} unemployment" : agency.ToString(),
+        _ => PayrollStates.ForAgency(agency) is { } state ? $"{state.Name} unemployment"
+            : PayrollStates.ForWithholdingAgency(agency) is { } income ? $"{income.Name} withholding" : agency.ToString(),
     };
 
-    /// <summary>The agencies a business records payments to: the IRS and Georgia always, and each state with no income tax it has paid wages in (L10 P7).</summary>
+    /// <summary>The agencies a business records payments to: the IRS and Georgia always, and each other state it has paid wages in (L10 P7, P9).</summary>
     public async Task<IReadOnlyList<PayrollAgency>> AgenciesAsync(CancellationToken ct = default)
     {
         var states = (await store.ListPaychecksAsync(null, ct)).Where(p => p.Counts).Select(p => p.WorkState)
             .Concat((await store.ListEmployeesAsync(ct)).Where(e => e.IsActive).Select(e => e.WorkState)).ToHashSet();
         var list = new List<PayrollAgency> { PayrollAgency.Irs941, PayrollAgency.Irs940, PayrollAgency.GeorgiaRevenue, PayrollAgency.GeorgiaLabor };
-        list.AddRange(PayrollStates.NoIncomeTax.Where(s => states.Contains(s.Code)).Select(s => s.Unemployment));
+        list.AddRange(PayrollStates.IncomeTax.Where(s => states.Contains(s.Code)).Select(s => s.Withholding));
+        list.AddRange(PayrollStates.Unemployment.Where(s => states.Contains(s.Code)).Select(s => s.Unemployment));
         if (states.Contains(PayrollStates.Washington))
             list.AddRange([PayrollAgency.WashingtonPaidLeave, PayrollAgency.WashingtonCares]);
         return list;
@@ -203,8 +208,16 @@ public sealed partial class PayrollQuarterService(
             (PayrollAgency.GeorgiaRevenue, Deposits.Georgia(checks.Select(c => new Liability(c.PayDate, c.GeorgiaIncomeTax)), settings.GeorgiaPayer)),
             (PayrollAgency.GeorgiaLabor, Deposits.Unemployment(checks.Select(c => new Liability(c.PayDate, c.GeorgiaSuta + c.GeorgiaSutaAssessment)))),
         }.ToList();
-        // The states with no income tax (L10 P7): each one's unemployment, and Washington's two premiums, with their quarterly reports.
-        foreach (var state in PayrollStates.NoIncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code)))
+        // The states with income tax other than Georgia (L10 P9): their withholding, on the company's payer type.
+        var setups = await store.ListStateSetupsAsync(ct);
+        foreach (var state in PayrollStates.IncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code)))
+        {
+            var payer = setups.FirstOrDefault(x => x.State == state.Code)?.WithholdingPayer ?? StatePayer.Monthly;
+            plans.Add((state.Withholding, Deposits.StateWithholding(state, checks.Where(c => c.WorkState == state.Code).Select(c => new Liability(c.PayDate, c.StateIncomeTax)), payer)));
+        }
+
+        // The other states (L10 P7, P9): each one's unemployment, and Washington's two premiums, with their quarterly reports.
+        foreach (var state in PayrollStates.Unemployment.Where(s => checks.Any(c => c.WorkState == s.Code)))
         {
             var mine = checks.Where(c => c.WorkState == state.Code).ToList();
             plans.Add((state.Unemployment, Deposits.Quarterly(state.Unemployment, mine.Select(c => new Liability(c.PayDate, c.StateUnemploymentOwed)),
@@ -316,7 +329,8 @@ public sealed partial class PayrollQuarterService(
         {
             PayrollAgency.WashingtonPaidLeave => setups.FirstOrDefault(s => s.State == PayrollStates.Washington)?.PaidLeaveAccountId,
             PayrollAgency.WashingtonCares => setups.FirstOrDefault(s => s.State == PayrollStates.Washington)?.CaresAccountId,
-            _ => PayrollStates.ForAgency(agency) is { } state ? setups.FirstOrDefault(s => s.State == state.Code)?.UnemploymentAccountId : null,
+            _ => PayrollStates.ForAgency(agency) is { } state ? setups.FirstOrDefault(s => s.State == state.Code)?.UnemploymentAccountId
+                : PayrollStates.ForWithholdingAgency(agency) is { } income ? setups.FirstOrDefault(s => s.State == income.Code)?.WithholdingAccountId : null,
         };
     }
 
@@ -381,8 +395,15 @@ public sealed partial class PayrollQuarterService(
                     due.Add(new PayrollReturnDue(PayrollForm.GeorgiaDol4, q.Year, q.Quarter, q.DueGeorgia));
             }
 
-            // Each state with no income tax wages were paid in (L10 P7), and Washington's paid leave report.
-            foreach (var state in PayrollStates.NoIncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code && c.PayDate >= start && c.PayDate <= end)))
+            // Each state with income tax other than Georgia wages were paid in (L10 P9): its quarter's withholding return.
+            foreach (var state in PayrollStates.IncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code && c.PayDate >= start && c.PayDate <= end)))
+            {
+                if (q.Filed(state.QuarterForm) is null)
+                    due.Add(new PayrollReturnDue(state.QuarterForm, q.Year, q.Quarter, PayrollStates.WithholdingDue(state, StatePayer.Quarterly, start, end)));
+            }
+
+            // Each other state wages were paid in (L10 P7, P9): its unemployment report, and Washington's paid leave report.
+            foreach (var state in PayrollStates.Unemployment.Where(s => checks.Any(c => c.WorkState == s.Code && c.PayDate >= start && c.PayDate <= end)))
             {
                 if (q.Filed(state.Form) is null)
                     due.Add(new PayrollReturnDue(state.Form, q.Year, q.Quarter, PayrollStates.QuarterDue(state, q.Year, q.Quarter)));
@@ -402,6 +423,11 @@ public sealed partial class PayrollQuarterService(
                 due.Add(new PayrollReturnDue(PayrollForm.Form940, year, 0, YearForms.Form940Due(year)));
             if (checks.Any(c => c.PayDate.Year == year && (c.GeorgiaIncomeTax != 0m || c.GeorgiaIncomeWages != 0m)) && !Filed(PayrollForm.GeorgiaG1003))
                 due.Add(new PayrollReturnDue(PayrollForm.GeorgiaG1003, year, 0, YearForms.W2Due(year, HolidayCalendar.Georgia)));
+            foreach (var state in PayrollStates.IncomeTax.Where(s => checks.Any(c => c.PayDate.Year == year && c.WorkState == s.Code && (c.StateIncomeTax != 0m || c.StateIncomeWages != 0m))))
+            {
+                if (!Filed(state.AnnualForm))
+                    due.Add(new PayrollReturnDue(state.AnnualForm, year, 0, PayrollStates.AnnualDue(state, year)));
+            }
         }
 
         return [.. due.OrderBy(d => d.Due).ThenBy(d => d.Form)];
@@ -447,10 +473,21 @@ public sealed partial class PayrollQuarterService(
         foreach (var row in unemployment.Rows.Where(r => employees.GetValueOrDefault(r.EmployeeId)?.ProtectedSsn is null))
             warnings.Add($"{employees.GetValueOrDefault(row.EmployeeId)?.Name ?? "An employee"} has no Social Security number on file: the DOL-4 wage file needs one for everyone.");
 
-        // The states with no income tax (L10 P7): each one's report from its paychecks, at the company's rate (or the new employer rate).
+        // The states with income tax other than Georgia (L10 P9): the quarter's withholding by month, and what was paid.
         var setups = await store.ListStateSetupsAsync(ct);
+        var withholding = new List<StateWithholdingReport>();
+        foreach (var state in PayrollStates.IncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code)))
+        {
+            var setup = setups.FirstOrDefault(x => x.State == state.Code);
+            withholding.Add(StateWithholdingReport.Build(state, year, quarter, checks,
+                [.. payments.Where(p => p.Agency == state.Withholding).Select(p => (p.PeriodEnd, p.Amount))], setup?.WithholdingPayer ?? StatePayer.Monthly));
+            if (string.IsNullOrWhiteSpace(setup?.WithholdingNumber))
+                warnings.Add($"Add your {state.Name} withholding account number in Payroll settings: the {state.QuarterReturn} and the W-2s need it.");
+        }
+
+        // The other states (L10 P7, P9): each one's unemployment report from its paychecks, at the company's rate (or the new employer rate).
         var states = new List<StateUnemploymentReport>();
-        foreach (var state in PayrollStates.NoIncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code)))
+        foreach (var state in PayrollStates.Unemployment.Where(s => checks.Any(c => c.WorkState == s.Code)))
         {
             var setup = setups.FirstOrDefault(x => x.State == state.Code);
             var (table, _) = PayrollTables.StateFor(state.Code, start);
@@ -474,7 +511,7 @@ public sealed partial class PayrollQuarterService(
         return new QuarterReport(year, quarter, federal, georgia, unemployment, employer, settings, employees,
             [.. filings.Where(f => f.Year == year && f.Quarter == quarter).OrderBy(f => f.Form)], checks.Count,
             PayrollCalendar.QuarterReturnDue(year, quarter, HolidayCalendar.DistrictOfColumbia), PayrollCalendar.QuarterReturnDue(year, quarter, HolidayCalendar.Georgia),
-            forms.Has941For(year), [.. federal.Warnings, .. warnings], states, washington);
+            forms.Has941For(year), [.. federal.Warnings, .. warnings], states, washington, withholding);
     }
 
     /// <summary>Notes that a quarter's return was filed, with what it reported (worked out now, unless a previous payroll service filed it).</summary>
@@ -655,7 +692,8 @@ public sealed partial class PayrollQuarterService(
             p.WorkState ?? (InGeorgia(p) ? PayrollStates.Georgia : employees.GetValueOrDefault(p.EmployeeId)?.WorkState),
             p.StateUnemploymentWages, p.Amount(PayLineKind.StateUnemployment), p.Amount(PayLineKind.StateUnemploymentAssessment),
             p.Amount(PayLineKind.StateUnemploymentEmployee), p.PaidLeaveWages, p.Amount(PayLineKind.WaPaidLeave), p.Amount(PayLineKind.WaPaidLeaveEmployer),
-            p.Amount(PayLineKind.WaCares), PayrollService.HoursOn(p).Regular + PayrollService.HoursOn(p).Overtime)))];
+            p.Amount(PayLineKind.WaCares), PayrollService.HoursOn(p).Regular + PayrollService.HoursOn(p).Overtime,
+            p.StateIncomeWages, p.Amount(PayLineKind.StateIncomeTax))))];
     }
 
     private async Task<bool> IsOnAsync(CancellationToken ct) => (await companies.GetCompanyAsync(ct))?.UsesPayroll == true;
