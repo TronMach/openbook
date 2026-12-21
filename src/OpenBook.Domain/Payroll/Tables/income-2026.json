@@ -1,0 +1,21 @@
+{
+  "jurisdiction": "income",
+  "year": 2026,
+  "checkedOn": "2026-12-21",
+  "states": [
+    {
+      "state": "NC",
+      "source": "North Carolina Department of Revenue, Tax Rate Schedules: the individual income tax rate for taxable years after 2025 is 3.99%. Withholding uses the rate plus 0.1% (Form NC-30's method), so 4.09%; standard deductions and the $2,500 allowance as in NC-30. The 2026 NC-30 itself couldn't be read (its address now serves 2027's); the National Finance Center's bulletin of June 2, 2026 gives the same 4.09%, $12,750 / $19,125 and $2,500.",
+      "url": "https://www.ncdor.gov/taxes-forms/individual-income-tax/tax-rate-schedules",
+      "entries": [
+        {
+          "effectiveFrom": "2026-01-01",
+          "percent": 4.09,
+          "allowance": 2500,
+          "roundToDollar": true,
+          "standardDeduction": { "single": 12750, "marriedJointly": 12750, "headOfHousehold": 19125 }
+        }
+      ]
+    }
+  ]
+}
