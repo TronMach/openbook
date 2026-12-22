@@ -495,3 +495,6 @@ mail/
 
 # OpenBook log files (written beside the company file)
 logs/
+
+# Python packages downloaded by a tool or a coding session; nothing here uses them.
+*.whl
