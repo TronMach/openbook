@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/*.Designer.cs)",
+      "Read(**/*ModelSnapshot.cs)"
+    ]
+  }
+}
