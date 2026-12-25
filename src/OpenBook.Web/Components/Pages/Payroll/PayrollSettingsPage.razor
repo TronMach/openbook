@@ -28,12 +28,12 @@
     {
         <section aria-labelledby="suta-title">
             <h2 id="suta-title">@L["Georgia unemployment rate"]</h2>
-            <p class="muted">@L["The Georgia Department of Labor sends your rate each year on the DOL-626 notice. New employers start at {0}%. The 0.06% administrative assessment is added on its own line.", PayrollSettings.NewEmployerSutaPercent]</p>
+            <p class="muted">@L["The Georgia Department of Labor sends your rate each year on the DOL-626 notice. New employers start at {0}% through 2026 and 2.7% from 2027. The 0.06% administrative assessment is added on its own line for pay through December 31, 2026, when it ends under current law.", PayrollSettings.NewEmployerSutaPercent]</p>
             <PostForm Action="/payroll/settings" class="row">
                 <AntiforgeryToken />
                 <div class="field">
                     <label for="suta-percent">@L["Rate (percent)"]</label>
-                    <input id="suta-percent" name="sutaPercent" inputmode="decimal" required value="@_settings.SutaPercent.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" />
+                    <input id="suta-percent" name="sutaPercent" inputmode="decimal" required value="@_settings.SutaPercentFor(CompanyTime.Today.Year).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" />
                 </div>
                 <div class="field">
                     <label for="suta-year">@L["For the year"]</label>

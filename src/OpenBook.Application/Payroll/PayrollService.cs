@@ -186,7 +186,8 @@ public sealed class PayrollService(
         }
 
         var before = settings.SutaPercent;
-        settings.SetSuta(percent, year);
+        // A typed rate always has its year: without one it couldn't be told from the new employer rate, which changes by law.
+        settings.SetSuta(percent, year ?? CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone).Year);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, SettingsEntity, settings.Id,
             JsonSerializer.Serialize(new { SutaPercent = before }), JsonSerializer.Serialize(new { settings.SutaPercent, settings.SutaYear })));
         await store.SaveChangesAsync(ct);
@@ -522,8 +523,11 @@ public sealed class PayrollService(
         try
         {
             var result = PayCalculator.Calculate(new PayInput(employee.Frequency, draft.PayDate, [.. earnings.Select(e => (e.Kind, e.Amount))],
-                employee.Federal, employee.Georgia, ytd, settings.SutaPercent, benefits, employee.AgeAtEndOf(draft.PayDate.Year),
+                employee.Federal, employee.Georgia, ytd, settings.SutaPercentFor(draft.PayDate.Year), benefits, employee.AgeAtEndOf(draft.PayDate.Year),
                 benefits.Count > 0 && (await store.ListBenefitsAsync(employee.Id, ct)).Any(b => b.HsaFamily && b.RunsOn(draft.PayDate)), state, employee.StateIncome));
+            // An unemployment rate for another year than the pay date's, while it still matters (wages under the wage base).
+            if (result.Taxable.GeorgiaSuta > 0m && settings.SutaWarning(draft.PayDate.Year) is { } rateWarning)
+                warnings.Add(rateWarning);
             if (warnings.Count > 0)
                 result = result with { Warnings = [.. result.Warnings, .. warnings] };
             paycheck.Calculated(earnings, result, typed, JsonSerializer.Serialize(result.Steps), qualifiedOvertime);

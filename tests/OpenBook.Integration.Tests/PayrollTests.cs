@@ -97,14 +97,15 @@ public sealed class PayrollTests : IAsyncLifetime
         Assert.Equal(75m, draft.Amount(PayLineKind.Overtime));
         Assert.Equal(1075m, draft.Gross);
         var expected = PayCalculator.Calculate(new PayInput(PayFrequency.Weekly, PayDay, [(PayLineKind.Regular, 1000m), (PayLineKind.Overtime, 75m)],
-            employee.Federal, employee.Georgia, YearToDate.Zero, PayrollSettings.NewEmployerSutaPercent));
+            employee.Federal, employee.Georgia, YearToDate.Zero, 2.7m));
         Assert.Equal(expected.Amount(PayLineKind.FederalIncomeTax), draft.Amount(PayLineKind.FederalIncomeTax));
         Assert.Equal(66.65m, draft.Amount(PayLineKind.SocialSecurity));
         Assert.Equal(15.59m, draft.Amount(PayLineKind.Medicare));
         Assert.Equal(expected.Amount(PayLineKind.GeorgiaIncomeTax), draft.Amount(PayLineKind.GeorgiaIncomeTax));
         Assert.Equal(6.45m, draft.Amount(PayLineKind.Futa));
-        Assert.Equal(28.38m, draft.Amount(PayLineKind.GeorgiaSuta));
-        Assert.Equal(0.65m, draft.Amount(PayLineKind.GeorgiaSutaAssessment));
+        // Paid in 2027: the new employer rate is 2.7%, with no assessment.
+        Assert.Equal(29.03m, draft.Amount(PayLineKind.GeorgiaSuta));
+        Assert.Equal(0m, draft.Amount(PayLineKind.GeorgiaSutaAssessment));
         Assert.Equal(expected.Net, draft.Net);
         Assert.Equal(1075m, draft.SocialSecurityWages);
         Assert.Contains("Georgia 2026", draft.TablesUsed, StringComparison.Ordinal);
