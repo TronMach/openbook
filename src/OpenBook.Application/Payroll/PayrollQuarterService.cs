@@ -455,13 +455,16 @@ public sealed partial class PayrollQuarterService(
         if (priorTotal is null && all.Any(c => c.PayDate >= PayrollCalendar.QuarterStart(prior.Item1, prior.Item2) && c.PayDate <= PayrollCalendar.QuarterEnd(prior.Item1, prior.Item2)))
             priorTotal = Form941.Build(prior.Item1, prior.Item2, all, 0m, settings.FederalSchedule, null).TotalTaxes;
 
-        var federal = Form941.Build(year, quarter, checks, deposits, settings.FederalSchedule, priorTotal);
+        // The builders get every paycheck: they pick the quarter's by pay date, but count workers by the pay period, which may be paid in the next quarter.
+        // One from before OpenBook may sum up months, so it's no $100,000 day (Pay liabilities leaves them out too).
+        var federal = Form941.Build(year, quarter, all, deposits, settings.FederalSchedule, priorTotal,
+            Deposits.SemiweeklySince100000Day(all.Where(c => !c.IsHistory).Select(c => new Liability(c.PayDate, c.Liability941)), settings.FederalSchedule, start));
         var georgia = FormG7.Build(year, quarter, checks, [.. payments.Where(p => p.Agency == PayrollAgency.GeorgiaRevenue).Select(p => (p.PeriodEnd, p.Amount))],
             settings.GeorgiaPayer);
         var sutaLater = settings.SutaYear > year;
         var (usedSuta, sutaTotals) = sutaLater ? RateUsed(all, year, quarter, c => c.InGeorgia, c => (c.GeorgiaSutaWages, c.GeorgiaSuta)) : (null, false);
         var sutaPercent = usedSuta ?? settings.SutaPercentFor(year);
-        var unemployment = FormDol4.Build(year, quarter, checks, sutaPercent, PayrollTables.GeorgiaTableFor(year).AssessmentPercentOn(end, sutaPercent), sutaTotals);
+        var unemployment = FormDol4.Build(year, quarter, all, sutaPercent, PayrollTables.GeorgiaTableFor(year).AssessmentPercentOn(end, sutaPercent), sutaTotals);
         var employer = Employer(company);
         var employees = (await store.ListEmployeesAsync(ct)).ToDictionary(e => e.Id);
 
@@ -519,7 +522,7 @@ public sealed partial class PayrollQuarterService(
                 paycheckTotals = noRate || noAssessment;
             }
 
-            var report = StateUnemploymentReport.Build(state, year, quarter, checks, rate, assessmentPercent, table?.EmployeePercent ?? 0m, paycheckTotals);
+            var report = StateUnemploymentReport.Build(state, year, quarter, all, rate, assessmentPercent, table?.EmployeePercent ?? 0m, paycheckTotals);
             states.Add(report);
             // Paychecks approved before OpenBook counted cafeteria plan pay in this state's wages keep their figures.
             var leftOut = !state.CafeteriaPlanIsWages || table is null ? 0m : checks.Where(c => c.WorkState == state.Code).GroupBy(c => c.EmployeeId).Sum(g =>

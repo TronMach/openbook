@@ -40,7 +40,7 @@ public sealed record StateUnemploymentReport(
         return new StateUnemploymentReport(state, year, quarter, PayrollStates.QuarterDue(state, year, quarter),
             [.. mine.GroupBy(c => c.EmployeeId).Select(g => new StateWageRow(g.Key, g.Sum(c => state.UnemploymentWages(c.Gross, c.CafeteriaPlan)), g.Sum(c => c.StateUnemploymentWages),
                 g.Sum(c => c.StateUnemploymentEmployee), g.Sum(c => c.Hours)))],
-            [.. Enumerable.Range(0, 3).Select(m => mine.Where(c => c.Covers(new DateOnly(year, start.Month + m, 12))).Select(c => c.EmployeeId).Distinct().Count())],
+            [.. Enumerable.Range(0, 3).Select(m => checks.Where(c => c.WorkState == state.Code && c.Covers(new DateOnly(year, start.Month + m, 12))).Select(c => c.EmployeeId).Distinct().Count())],
             ratePercent, assessmentPercent, employeePercent, mine.Sum(c => c.StateUnemploymentOwed),
             paycheckTotals ? (mine.Sum(c => c.StateUnemployment), mine.Sum(c => c.StateUnemploymentAssessment)) : null);
     }

@@ -195,6 +195,46 @@ public sealed class PayrollQuarterTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task After_a_100000_day_the_later_quarters_941_is_a_semiweekly_depositors()
+    {
+        // Pub 15, section 11: semiweekly from the next day, for the rest of that year and all of the next.
+        var dana = await Hire("Dana", 60m, "123-45-6789");
+        async Task Bonus(DateOnly day, decimal bonus)
+        {
+            var draft = await Payroll(s => s.CreateDraftAsync(new PaycheckDraft(dana.Id, day.AddDays(-6), day, day, 40m, Bonus: bonus)));
+            await Payroll(s => s.ApproveAsync(draft.Id, _checking.Id, null));
+        }
+
+        await Bonus(D(2, 6), 500_000m);
+        await Bonus(D(5, 8), 20_000m);
+        await Pay(dana, D(8, 7));
+        await Bonus(new DateOnly(2027, 2, 5), 20_000m);
+        Assert.Equal(Form941Schedule.Semiweekly, (await Quarters(q => q.QuarterAsync(2026, 2))).Federal.Schedule);
+        Assert.Equal(Form941Schedule.UnderLimit, (await Quarters(q => q.QuarterAsync(2026, 3))).Federal.Schedule);
+        Assert.Equal(Form941Schedule.Semiweekly, (await Quarters(q => q.QuarterAsync(2027, 1))).Federal.Schedule);
+    }
+
+    [Fact]
+    public async Task Workers_are_counted_by_the_pay_period_even_when_its_paid_in_the_next_quarter()
+    {
+        // Form 941 line 1: the pay period including March 12. Paid monthly, on the 1st of the next month.
+        var dana = await Hire("Dana", 25m, "123-45-6789");
+        await Payroll(s => s.UpdateEmployeeAsync(dana.Id, new EmployeeDetails("Dana", "Baker", "1 Oak St\nAtlanta, GA 30303", new DateOnly(2025, 6, 2), null, PayType.Salary, 60_000m, PayFrequency.Monthly),
+            null, null, null));
+        for (var month = 1; month <= 4; month++)
+        {
+            var start = D(month, 1);
+            var draft = await Payroll(s => s.CreateDraftAsync(new PaycheckDraft(dana.Id, start, start.AddMonths(1).AddDays(-1), start.AddMonths(1))));
+            await Payroll(s => s.ApproveAsync(draft.Id, _checking.Id, null));
+        }
+
+        var first = await Quarters(q => q.QuarterAsync(2026, 1));
+        Assert.Equal((2, 1, 10_000m), (first.Paychecks, first.Federal.Employees, first.Federal.Wages));
+        Assert.Equal([1, 1, 1], first.Unemployment.Workers);
+        Assert.Equal([1, 0, 0], (await Quarters(q => q.QuarterAsync(2026, 2))).Unemployment.Workers);
+    }
+
+    [Fact]
     public async Task The_IRS_Form_941_comes_back_filled_in()
     {
         var dana = await Hire("Dana", 25m, "123-45-6789");
