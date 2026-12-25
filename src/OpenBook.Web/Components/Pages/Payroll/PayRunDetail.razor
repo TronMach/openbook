@@ -205,7 +205,7 @@
 
             <section class="card" aria-labelledby="refresh-title">
                 <h2 id="refresh-title">@L["Work it out again"]</h2>
-                <p class="hint">@L["Reads the time sheets as they are now (a week approved since, or returned) and adds anyone on the schedule who wasn't on it. Hours and amounts you typed stay."]</p>
+                <p class="hint">@L["Reads the time sheets, rates, deductions and the year so far as they are now, adds anyone on the schedule who wasn't on it, and takes off anyone who left or was already paid. Hours and amounts you typed stay."]</p>
                 <PostForm Action="@($"/payroll/runs/{run.Id}/refresh")">
                     <AntiforgeryToken />
                     <div class="actions"><button type="submit" class="secondary">@L["Work it out again"]</button></div>

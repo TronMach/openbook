@@ -339,8 +339,7 @@ public sealed class PayrollService(
         ArgumentNullException.ThrowIfNull(draft);
         await EnsureOnAsync(ct);
         var employee = await store.GetEmployeeAsync(draft.EmployeeId, ct) ?? throw new EntityNotFoundException(EmployeeEntity, draft.EmployeeId);
-        if (draft.PayDate < employee.HireDate.AddDays(-31) || employee.EndDate is { } end && draft.PeriodStart > end)
-            throw new DomainException("paycheck.not_employed", $"{employee.Name} wasn't employed in that pay period.");
+        EnsureEmployed(employee, draft.PeriodStart, draft.PayDate);
         var paycheck = Paycheck.Create(employee.Id, draft.PeriodStart, draft.PeriodEnd, draft.PayDate, draft.IsHistory, draft.Memo, clock.UtcNow, user.Actor);
         await FillAsync(paycheck, employee, draft, ct);
         store.Add(paycheck);
@@ -364,6 +363,7 @@ public sealed class PayrollService(
             draft = draft with { PeriodStart = run.PeriodStart, PeriodEnd = run.PeriodEnd, PayDate = run.PayDate };
         }
 
+        EnsureEmployed(employee, draft.PeriodStart, draft.PayDate);
         var sameHours = SameHours(paycheck, draft);
         paycheck.SetPeriod(draft.PeriodStart, draft.PeriodEnd, draft.PayDate, draft.Memo);
         await FillAsync(paycheck, employee, draft, ct);
@@ -377,6 +377,8 @@ public sealed class PayrollService(
     /// <summary>
     /// Approves a draft: gives it the next number and posts its entry (nothing for one from before OpenBook). The net pay
     /// comes out of <paramref name="bankAccountId"/>; <paramref name="checkNumber"/> is the printed check's, if any.
+    /// Refused, with nothing changed, when it would come to something else if it were worked out now
+    /// (<see cref="HasChangedAsync"/>); one from before OpenBook is what its old service says, so it isn't looked at again.
     /// </summary>
     public async Task<Paycheck> ApproveAsync(Guid id, Guid? bankAccountId, string? checkNumber, CancellationToken ct = default)
     {
@@ -412,6 +414,16 @@ public sealed class PayrollService(
             throw new DomainException("paycheck.not_draft", "This paycheck isn't a draft any more.");
         if (paycheck.PayRunId is not null)
             throw new DomainException("paycheck.on_run", "This paycheck is on a pay run. Approve it with the run's Approve all.");
+        if (!paycheck.IsHistory)
+        {
+            EnsureEmployed(employee, paycheck.PeriodStart, paycheck.PayDate);
+            if (await HasChangedAsync(paycheck, employee, ct))
+            {
+                throw new DomainException("paycheck.changed",
+                    $"This paycheck's amounts would be different now: another of {employee.Name}'s paychecks was approved, or something on their page, their deductions or Payroll settings changed since it was worked out. Press Work it out again, check it, then approve.");
+            }
+        }
+
         var before = Snapshot(paycheck, employee.Name);
         var number = await store.LastPaycheckNumberAsync(ct) + 1;
         var plan = DirectDepositService.Plan(paycheck, employee, await store.ListBankAccountsAsync(employee.Id, ct));
@@ -475,6 +487,70 @@ public sealed class PayrollService(
         ArgumentNullException.ThrowIfNull(paycheck);
         return (paycheck.Lines.Where(l => l.Kind is PayLineKind.Regular or PayLineKind.Salary).Sum(l => l.Hours ?? 0m),
             paycheck.Lines.Where(l => l.Kind == PayLineKind.Overtime).Sum(l => l.Hours ?? 0m));
+    }
+
+    /// <summary>Employed by the period's first day, or hired soon enough after the pay date; the rule a paycheck is made, changed and approved by.</summary>
+    private static void EnsureEmployed(Employee employee, DateOnly periodStart, DateOnly payDate)
+    {
+        if (payDate < employee.HireDate.AddDays(-31) || employee.EndDate is { } end && periodStart > end)
+            throw new DomainException("paycheck.not_employed", $"{employee.Name} wasn't employed in that pay period, by the hire date and last day on their page.");
+    }
+
+    /// <summary>
+    /// What a draft is worked out again from: its own hours, salary, one-off pay and typed amounts. Its taxes and
+    /// deductions that weren't typed over are left out, so they come from the employee's setup and year so far as they are now.
+    /// </summary>
+    /// <param name="hours">Its hours read again from the time sheets; null keeps its own.</param>
+    internal static PaycheckDraft DraftOf(Paycheck paycheck, (decimal Regular, decimal Overtime)? hours = null)
+    {
+        ArgumentNullException.ThrowIfNull(paycheck);
+        var (regular, overtime) = hours ?? HoursOn(paycheck);
+        // No salary line is a salary of nothing (a bonus on its own), not the usual share, unless it was worked out as hourly pay.
+        decimal? salary = paycheck.Lines.Any(l => l.Kind == PayLineKind.Regular) ? null : paycheck.Amount(PayLineKind.Salary);
+        return new PaycheckDraft(paycheck.EmployeeId, paycheck.PeriodStart, paycheck.PeriodEnd, paycheck.PayDate, regular, overtime, salary,
+            paycheck.Amount(PayLineKind.Bonus), paycheck.Amount(PayLineKind.Commission), paycheck.Lines.Where(l => l.Overridden).ToDictionary(l => l.Kind, l => l.Amount),
+            paycheck.IsHistory, paycheck.Memo, paycheck.Amount(PayLineKind.CashTips), paycheck.Amount(PayLineKind.ChargedTips));
+    }
+
+    /// <summary>
+    /// Whether a draft would come to other amounts, or couldn't be worked out at all, if it were worked out now: its
+    /// figures are as old as the draft, and paychecks approved since may have used up a yearly limit. It's worked out the
+    /// way Work it out again does (<see cref="DraftOf"/>), so doing that is always enough, on a paycheck of its own that
+    /// is never saved. Inside the turn that approves it, before anything is staged.
+    /// </summary>
+    internal async Task<bool> HasChangedAsync(Paycheck draft, Employee employee, CancellationToken ct)
+    {
+        var now = Paycheck.Create(draft.EmployeeId, draft.PeriodStart, draft.PeriodEnd, draft.PayDate, draft.IsHistory, null, clock.UtcNow, user.Actor);
+        try
+        {
+            await FillAsync(now, employee, DraftOf(draft), ct);
+        }
+        catch (DomainException)
+        {
+            return true;
+        }
+
+        return !draft.SameFiguresAs(now);
+    }
+
+    /// <summary>
+    /// The posted paychecks with regular pay (hours or a salary, not only a bonus, commission or tips) for a period that has
+    /// a day in this one, newest first. What was paid before OpenBook isn't among them.
+    /// </summary>
+    internal async Task<IReadOnlyList<Paycheck>> PaidForPeriodAsync(DateOnly start, DateOnly end, Guid? employeeId, CancellationToken ct) =>
+        [.. (await store.ReadPaychecksAsync(new PaycheckFilter(employeeId, PaycheckStatus.Approved, PeriodFrom: start, PeriodTo: end), ct)).Where(p => !p.IsHistory && HasRegularPay(p))];
+
+    private static bool HasRegularPay(Paycheck paycheck) =>
+        paycheck.Lines.Any(l => l.Kind is PayLineKind.Regular or PayLineKind.Salary or PayLineKind.Overtime);
+
+    /// <summary>For a draft made by hand with regular pay: the paycheck its employee already has for that period, to say so. More pay for a period can be meant.</summary>
+    public async Task<Paycheck?> AlreadyPaidAsync(Paycheck draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        if (draft.Status != PaycheckStatus.Draft || draft.IsHistory || !HasRegularPay(draft))
+            return null;
+        var paid = await PaidForPeriodAsync(draft.PeriodStart, draft.PeriodEnd, draft.EmployeeId, ct);
+        return paid.Count > 0 ? paid[0] : null;
     }
 
     private static bool SameHours(Paycheck paycheck, PaycheckDraft draft) =>

@@ -223,6 +223,8 @@ OpenBook makes these accounts the first time you approve a paycheck, or uses you
 
 When you deposit a tax, record it on **Payroll → Pay liabilities** (see [Paying payroll taxes](#paying-payroll-taxes)), so the payable accounts show what's still owed and the 941 counts the deposit.
 
+A draft keeps the amounts it was worked out with. If they would be different now (another of the employee's paychecks was approved since and used up a yearly limit, or their W-4, deductions, rate or your settings changed), **Approve and post** stops and asks you to **Work it out again**, which keeps what you typed. Check it, then approve. A paycheck for a period that starts after the employee's last day is refused too. When the employee already has a paycheck for the same period, the draft's page says so: approve it only if it's pay on top of that, such as a correction.
+
 **Discard draft** throws away a draft you don't want.
 
 ### Voiding
@@ -276,8 +278,12 @@ A pay run pays everyone on one pay schedule for one pay period at once. **Payrol
    - **Hourly, linked to Time**: the hours on their **approved** time sheets in the period. A week that's waiting for approval, was returned or wasn't handed in isn't counted, and the run lists it so you can approve it and **Work it out again**.
    - **Hourly, not linked to Time**: their usual hours.
    - Someone with a paycheck for that period already (made on its own or on another run) isn't added, and the run says so.
+   - Someone whose paycheck can't be worked out, because their taxes and deductions come to more than their pay, or whose class is inactive, is left off too, and the run says why. The others aren't held up.
 3. Check the review screen: each employee's hours, gross pay, taxes and net pay, and the run's totals. **Change** opens a paycheck to change its hours or add a bonus or commission; it comes back to the run when you **Work it out again**. **Take off** removes someone from this run.
 4. **Approve all** with the bank account the pay comes out of. Every paycheck on the run gets its number and posts its entry, in one go.
+
+**Approve all** looks at everyone again first. If someone on the run has left, was paid for the period another way (a bonus on its own doesn't count), or would get other amounts now because of a paycheck approved or a change made since, it stops, names each of them, and posts nothing. **Work it out again** puts it right: it takes in the changes, keeps the hours and amounts you typed, and takes off anyone who shouldn't be on the run, with a note. A salary stays as it was on the paycheck; if the employee's page would now give another one (a raise or a last day you entered since), the run says both so you can change it. If you do owe someone more for a period they've been paid for, make them a paycheck of their own with **New paycheck**.
+
 
 **Discard this pay run**, a link set apart below the run's buttons, throws the run away with its draft paychecks, after asking you to confirm.
 

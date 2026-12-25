@@ -234,18 +234,19 @@ public sealed class Paycheck
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(typed);
         EnsureDraft();
-        _lines.Clear();
+        var lines = new List<PaycheckLine>();
         foreach (var e in earnings.Where(e => e.Amount != 0m))
-            _lines.Add(new PaycheckLine(e.Kind, Cents(e.Amount, PayLineKinds.Label(e.Kind)), null, e.Hours, e.Rate));
+            lines.Add(new PaycheckLine(e.Kind, Cents(e.Amount, PayLineKinds.Label(e.Kind)), null, e.Hours, e.Rate));
         foreach (var kind in Enum.GetValues<PayLineKind>().Where(k => !PayLineKinds.IsEarning(k)))
         {
             var calculated = result.Planned is { } planned && planned.TryGetValue(kind, out var usual) ? usual : result.Amount(kind);
             var amount = PayLineKinds.IsBenefit(kind) ? result.Amount(kind)
                 : typed.TryGetValue(kind, out var t) ? Cents(t, PayLineKinds.Label(kind)) : calculated;
             if (amount != 0m || calculated != 0m)
-                _lines.Add(new PaycheckLine(kind, Cents(amount, PayLineKinds.Label(kind)), calculated, null, null));
+                lines.Add(new PaycheckLine(kind, Cents(amount, PayLineKinds.Label(kind)), calculated, null, null));
         }
 
+        SetLines(lines);
         SetTaxable(result.Taxable);
         QualifiedOvertime = Cents(qualifiedOvertime, "Qualified overtime");
         // Typed taxes replace what was worked out, the uncollected part with them.
@@ -253,7 +254,24 @@ public sealed class Paycheck
             typed.ContainsKey(PayLineKind.Medicare) ? 0m : result.UncollectedMedicare);
         (Steps, TablesUsed) = (steps, result.TablesUsed);
         Warnings = result.Warnings.Count == 0 ? null : string.Join('\n', result.Warnings);
-        EnsureNet();
+    }
+
+    /// <summary>
+    /// Whether another working out of the same paycheck comes to the same money: every line, every wage a tax was on, and
+    /// the state. Not the worksheet, the tables' names or the warnings.
+    /// </summary>
+    public bool SameFiguresAs(Paycheck other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        static Dictionary<PayLineKind, decimal> Amounts(Paycheck p) => p._lines.GroupBy(l => l.Kind).Select(g => (g.Key, Amount: g.Sum(l => l.Amount)))
+            .Where(l => l.Amount != 0m).ToDictionary(l => l.Key, l => l.Amount);
+        static TaxableWages Wages(Paycheck p) => new(p.FederalIncomeWages, p.SocialSecurityWages, p.MedicareWages, p.FutaWages, p.GeorgiaIncomeWages, p.GeorgiaSutaWages,
+            p.SocialSecurityTips, p.StateUnemploymentWages, p.PaidLeaveWages, p.StateIncomeWages);
+        // Paychecks from before L10 P7 name no state: they were Georgia's.
+        static string State(Paycheck p) => p.WorkState ?? "GA";
+        var (mine, theirs) = (Amounts(this), Amounts(other));
+        return State(this) == State(other) && Wages(this) == Wages(other) && mine.Count == theirs.Count
+            && mine.All(l => theirs.TryGetValue(l.Key, out var amount) && amount == l.Value);
     }
 
     /// <summary>Every line typed (a paycheck from before OpenBook, or one OpenBook can't calculate), with the wages each tax was on.</summary>
@@ -261,14 +279,11 @@ public sealed class Paycheck
     {
         ArgumentNullException.ThrowIfNull(taxable);
         EnsureDraft();
-        _lines.Clear();
-        foreach (var l in lines.Where(l => l.Amount != 0m))
-            _lines.Add(new PaycheckLine(l.Kind, Cents(l.Amount, PayLineKinds.Label(l.Kind)), null, l.Hours, l.Rate));
+        SetLines([.. lines.Where(l => l.Amount != 0m).Select(l => new PaycheckLine(l.Kind, Cents(l.Amount, PayLineKinds.Label(l.Kind)), null, l.Hours, l.Rate))]);
         SetTaxable(taxable);
         QualifiedOvertime = Cents(qualifiedOvertime, "Qualified overtime");
         (UncollectedSocialSecurity, UncollectedMedicare) = (0m, 0m);
         (Steps, TablesUsed, Warnings) = (null, null, null);
-        EnsureNet();
     }
 
     /// <summary>Where the hours came from: approved time sheets (locked once it's approved), or typed.</summary>
@@ -370,12 +385,21 @@ public sealed class Paycheck
         (StateUnemploymentWages, PaidLeaveWages, StateIncomeWages) = (t.StateUnemployment, t.PaidLeave, t.StateIncome);
     }
 
-    private void EnsureNet()
+    /// <summary>Puts the new lines in place of the old ones; refused when they take more than the pay, with the old ones left as they were.</summary>
+    private void SetLines(List<PaycheckLine> lines)
     {
-        if (Net < 0m)
-            throw new DomainException("paycheck.net_negative", CashTips > 0m
-                ? $"Taxes and deductions of {EmployeeTaxes + Deductions:N2} are more than the pay of {Gross - CashTips:N2} (the cash tips are already the employee's). Lower a typed tax or a deduction."
-                : $"Taxes and deductions of {EmployeeTaxes + Deductions:N2} are more than the gross pay of {Gross:N2}.");
+        var gross = lines.Where(l => PayLineKinds.IsEarning(l.Kind)).Sum(l => l.Amount);
+        var cashTips = lines.Where(l => l.Kind == PayLineKind.CashTips).Sum(l => l.Amount);
+        var taken = lines.Where(l => PayLineKinds.IsEmployeeTax(l.Kind) || PayLineKinds.IsDeduction(l.Kind)).Sum(l => l.Amount);
+        if (gross - cashTips - taken < 0m)
+        {
+            throw new DomainException("paycheck.net_negative", cashTips > 0m
+                ? $"Taxes and deductions of {taken:N2} are more than the pay of {gross - cashTips:N2} (the cash tips are already the employee's). Lower a typed tax or a deduction."
+                : $"Taxes and deductions of {taken:N2} are more than the gross pay of {gross:N2}.");
+        }
+
+        _lines.Clear();
+        _lines.AddRange(lines);
     }
 
     private void EnsureDraft()
