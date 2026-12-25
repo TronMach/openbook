@@ -281,6 +281,35 @@ public sealed class BankFeedFlowTests(BrowserApp app)
         await p.GetByRole(AriaRole.Button, new() { Name = "Next", Exact = true }).ClickAsync();
         await Assertions.Expect(head).ToContainTextAsync("Step 2 of 3");
         await Assertions.Expect(p.Locator("[name=rate]")).ToBeVisibleAsync();
+
+        // Enter goes on to the next step; only the last one saves.
+        await p.Locator("[name=rate]").FillAsync("22,5x");
+        await p.Locator("[name=rate]").PressAsync("Enter");
+        await Assertions.Expect(head).ToContainTextAsync("Step 3 of 3");
+
+        // Refused: the step with the box it's about is open, and everything but the Social Security number is still there.
+        var save = p.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true });
+        await save.ClickAsync();
+        await p.WaitForURLAsync(new Regex(@"/payroll/employees/new\?error="), new() { Timeout = Slow });
+        await Assertions.Expect(head).ToContainTextAsync("Step 2 of 3");
+        await Assertions.Expect(p.Locator("[name=rate]")).ToHaveValueAsync("22,5x");
+        await Assertions.Expect(p.Locator("[name=firstName]")).ToHaveValueAsync("Dana");
+        await Assertions.Expect(p.Locator("[name=ssn]")).ToHaveValueAsync("");
+        await Assertions.Expect(p.Locator("p[data-typed-back]")).ToContainTextAsync("Social Security");
+
+        // Sent after the session ended: back on the form after signing in, saying it wasn't saved, still filled in.
+        await p.Locator("[name=rate]").FillAsync("22.50");
+        await p.Locator("[name=rate]").PressAsync("Enter");
+        await page.Context.ClearCookiesAsync(new() { Name = "OpenBook.Auth" });
+        await save.ClickAsync();
+        await p.WaitForURLAsync(new Regex("/login"), new() { Timeout = Slow });
+        await p.Locator("#username").FillAsync(BrowserApp.Username);
+        await p.Locator("#password").FillAsync(BrowserApp.Password);
+        await p.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
+        await p.WaitForURLAsync(new Regex(@"/payroll/employees/new\?lost=1$"), new() { Timeout = Slow });
+        await Assertions.Expect(p.Locator("[data-lost]")).ToContainTextAsync("wasn't saved");
+        await Assertions.Expect(p.Locator("[name=firstName]")).ToHaveValueAsync("Dana");
+        await Assertions.Expect(p.Locator("[name=rate]")).ToHaveValueAsync("22.50");
         await page.AssertCleanAsync();
     }
 

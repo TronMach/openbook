@@ -211,7 +211,9 @@
         // Ctrl/Cmd + Enter: submit the form you're in, from any field (quick entry everywhere).
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
             const form = e.target instanceof Element ? e.target.closest('form') : null;
-            if (form) { e.preventDefault(); if (!e.repeat) form.requestSubmit(); return; }
+            // Before the last step of a form in steps, as Enter does: on to the next one.
+            const next = form?.querySelector('[data-step-forward]:not([hidden])');
+            if (form) { e.preventDefault(); if (!e.repeat) { if (next) next.click(); else form.requestSubmit(); } return; }
             // An interactive form has no form element, just its save button, which may be waiting for the field
             // being typed in: leaving the field sends its value, and the button comes alive once that's back.
             const save = () => document.querySelector('.actions button:not(.secondary):not(.link)');
@@ -474,7 +476,7 @@
             const back = document.createElement('button');
             back.type = 'button'; back.className = 'secondary'; back.textContent = box.dataset.stepBack || 'Back';
             const next = document.createElement('button');
-            next.type = 'button'; next.textContent = box.dataset.stepNext || 'Next';
+            next.type = 'button'; next.textContent = box.dataset.stepNext || 'Next'; next.dataset.stepForward = '';
             nav.append(back, next);
             box.append(nav);
             let at = 0;
@@ -494,6 +496,13 @@
                 if (bad) { bad.reportValidity(); return; }
                 show(at + 1);
                 steps[at].querySelector('input:not([type=hidden]), select, textarea')?.focus();
+            });
+            // Enter presses a form's save button even while it's hidden: before the last step it goes on to the next one.
+            form?.addEventListener('keydown', e => {
+                if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || at === steps.length - 1) return;
+                if (!(e.target instanceof HTMLInputElement) || /^(button|submit|reset|file|image)$/.test(e.target.type) || !box.contains(e.target)) return;
+                e.preventDefault();
+                if (!e.ctrlKey && !e.metaKey && !e.repeat) next.click();
             });
             form?.addEventListener('invalid', e => {
                 const i = steps.findIndex(s => s.contains(e.target));
