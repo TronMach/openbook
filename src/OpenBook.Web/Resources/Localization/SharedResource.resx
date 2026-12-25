@@ -7004,8 +7004,8 @@
   <data name="Reading {0}" xml:space="preserve">
     <value>Reading {0}</value>
   </data>
-  <data name="Reads the time sheets as they are now (a week approved since, or returned) and adds anyone on the schedule who wasn't on it. Hours and amounts you typed stay." xml:space="preserve">
-    <value>Reads the time sheets as they are now (a week approved since, or returned) and adds anyone on the schedule who wasn't on it. Hours and amounts you typed stay.</value>
+  <data name="Reads the time sheets, rates, deductions and the year so far as they are now, adds anyone on the schedule who wasn't on it, and takes off anyone who left or was already paid. Hours and amounts you typed stay." xml:space="preserve">
+    <value>Reads the time sheets, rates, deductions and the year so far as they are now, adds anyone on the schedule who wasn't on it, and takes off anyone who left or was already paid. Hours and amounts you typed stay.</value>
   </data>
   <data name="Ready" xml:space="preserve">
     <value>Ready</value>
@@ -10861,6 +10861,9 @@
   </data>
   <data name="{0} agreed on {1} to get their W-2 by email, so it's emailed to {2}." xml:space="preserve">
     <value>{0} agreed on {1} to get their W-2 by email, so it's emailed to {2}.</value>
+  </data>
+  <data name="{0} already has paycheck {1} for {2} to {3}. Approve this one only if it's pay on top of that, such as a correction." xml:space="preserve">
+    <value>{0} already has paycheck {1} for {2} to {3}. Approve this one only if it's pay on top of that, such as a correction.</value>
   </data>
   <data name="{0} an hour" xml:space="preserve">
     <value>{0} an hour</value>

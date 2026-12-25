@@ -79,6 +79,10 @@
         {
             <div class="alert notice" role="note">@L["Preview: check these amounts against your current payroll service before you pay from them."]</div>
         }
+        @if (_already is { } already)
+        {
+            <div class="alert notice" role="note" id="already-paid">@L["{0} already has paycheck {1} for {2} to {3}. Approve this one only if it's pay on top of that, such as a correction.", _view.EmployeeName, already.Number, already.PeriodStart.ToString("d"), already.PeriodEnd.ToString("d")]</div>
+        }
         @if (p.Warnings is { } warnings)
         {
             <div class="alert notice" role="note">
@@ -350,6 +354,7 @@
     private string? _nextCheck;
     private PayPlan? _plan;
     private bool _hasAccounts;
+    private Paycheck? _already;
     private IReadOnlyList<PayLineKind> _benefitKinds = [];
 
     [Parameter]
@@ -388,6 +393,8 @@
         {
             _hasAccounts = (await Deposits.AccountsAsync(p.EmployeeId)).Count > 0;
             _plan = await Deposits.PlanAsync(p);
+            if (p.PayRunId is null)
+                _already = await Payroll.AlreadyPaidAsync(p);
         }
         if (p.Status == PaycheckStatus.Approved && p.CheckNumber is null && p.BankAccountId is { } bank)
             _nextCheck = await Stubs.SuggestCheckNumberAsync(bank);
