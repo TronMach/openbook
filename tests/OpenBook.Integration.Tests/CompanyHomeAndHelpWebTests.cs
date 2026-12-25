@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using OpenBook.Application.Forms;
@@ -44,7 +45,7 @@ public sealed partial class SimpleViewWebTests
         Assert.DoesNotContain("Switch company", home, StringComparison.Ordinal);
 
         // No logo yet; once the usual design has one, Home shows it.
-        Assert.DoesNotContain("src=\"/home/logo\"", home, StringComparison.Ordinal);
+        Assert.DoesNotContain("src=\"/home/logo", home, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync("/home/logo")).StatusCode);
         await using (var scope = _app.Services.CreateAsyncScope())
         {
@@ -52,11 +53,22 @@ public sealed partial class SimpleViewWebTests
             await designs.SetLogoAsync((await designs.DefaultAsync()).Id, Pixel);
         }
 
-        Assert.Contains("src=\"/home/logo\"", await browser.GetStringAsync("/"), StringComparison.Ordinal);
-        var logo = await browser.GetAsync("/home/logo");
+        static string LogoIn(string page) => Regex.Match(page, "src=\"(/home/logo[^\"]*)\"").Groups[1].Value;
+        var first = LogoIn(await browser.GetStringAsync("/"));
+        Assert.StartsWith("/home/logo?v=", first, StringComparison.Ordinal);
+        var logo = await browser.GetAsync(first);
         Assert.Equal(HttpStatusCode.OK, logo.StatusCode);
         Assert.Equal("image/png", logo.Content.Headers.ContentType?.MediaType);
         Assert.Equal(Pixel, await logo.Content.ReadAsByteArrayAsync());
+
+        // Another picture has another address, so the browser doesn't show the one it kept (another company's, say).
+        await using (var scope = _app.Services.CreateAsyncScope())
+        {
+            var designs = scope.ServiceProvider.GetRequiredService<FormDesignService>();
+            await designs.SetLogoAsync((await designs.DefaultAsync()).Id, [.. Pixel, 0]);
+        }
+
+        Assert.NotEqual(first, LogoIn(await browser.GetStringAsync("/")));
 
         // Signed out, the logo isn't served.
         var stranger = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -77,26 +89,40 @@ public sealed partial class SimpleViewWebTests
         Assert.Contains("id=\"feedback-page\" name=\"page\" value=\"/sales/invoices/{id}\"", page, StringComparison.Ordinal);
 
         // The form goes to GitHub's new-issue page for OpenBook, with the issue form for its kind and its fields filled in.
-        var screen = await browser.GetAsync("/help/feedback/send?kind=screen&title=Save+is+hard+to+find&text=On+a+new+bill+I+scroll+to+Save&page=/purchases/bills/new");
-        Assert.Equal(HttpStatusCode.Redirect, screen.StatusCode);
-        var to = screen.Headers.Location!.OriginalString;
+        async Task<HttpResponseMessage> SendAsync(HttpClient from, params (string Name, string Value)[] fields) => await from.PostAsync("/help/feedback/send",
+            new FormUrlEncodedContent(fields.ToDictionary(f => f.Name, f => f.Value).Append(new("__RequestVerificationToken", TokenIn(page)))));
+        async Task<string> OpenedAsync(params (string Name, string Value)[] fields)
+        {
+            var sent = await SendAsync(browser, fields);
+            Assert.Equal(HttpStatusCode.Redirect, sent.StatusCode);
+            return sent.Headers.Location!.OriginalString;
+        }
+
+        var to = await OpenedAsync(("kind", "screen"), ("title", "Save is hard to find"), ("text", "On a new bill I scroll to Save"), ("page", "/purchases/bills/new"));
         Assert.StartsWith("https://github.com/TronMach/openbook/issues/new?template=screen_or_wording.yml&", to, StringComparison.Ordinal);
         Assert.Contains("title=Save%20is%20hard%20to%20find", to, StringComparison.Ordinal);
         Assert.Contains("what=On%20a%20new%20bill%20I%20scroll%20to%20Save", to, StringComparison.Ordinal);
         Assert.Contains("page=%2Fpurchases%2Fbills%2Fnew", to, StringComparison.Ordinal);
         Assert.Contains("version=" + Uri.EscapeDataString(UpdateService.CurrentVersion), to, StringComparison.Ordinal);
 
-        var bug = (await browser.GetAsync("/help/feedback/send?kind=bug&text=It+broke")).Headers.Location!.OriginalString;
+        var bug = await OpenedAsync(("kind", "bug"), ("text", "It broke"));
         Assert.StartsWith("https://github.com/TronMach/openbook/issues/new?template=bug_report.yml&", bug, StringComparison.Ordinal);
         Assert.Contains("install=" + Uri.EscapeDataString("OpenBook Server (Docker)"), bug, StringComparison.Ordinal);
         // Anything else is an idea; the address is always OpenBook's own repository, whatever is sent.
-        var idea = (await browser.GetAsync("/help/feedback/send?kind=https://evil.example&page=//evil.example/x")).Headers.Location!.OriginalString;
+        var idea = await OpenedAsync(("kind", "https://evil.example"), ("page", "//evil.example/x"));
         Assert.StartsWith("https://github.com/TronMach/openbook/issues/new?template=feature_request.yml&", idea, StringComparison.Ordinal);
         Assert.DoesNotContain("evil", idea, StringComparison.Ordinal);
 
+        // As long as the form allows, in an alphabet an address spells out: GitHub's is cut to fit, the file has it all.
+        var letters = new string('ж', Feedback.MaxText);
+        var cut = Uri.UnescapeDataString(await OpenedAsync(("kind", "idea"), ("text", letters)));
+        Assert.Contains("ж" + Feedback.CutNote, cut, StringComparison.Ordinal);
+        var file = await SendAsync(browser, ("kind", "idea"), ("text", letters), ("how", "file"));
+        Assert.Contains(letters, await file.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
         // Signed out, there's no form.
         var stranger = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var signedOut = await stranger.GetAsync("/help/feedback/send?kind=bug");
+        var signedOut = await SendAsync(stranger, ("kind", "bug"));
         Assert.DoesNotContain("github.com", signedOut.Headers.Location?.OriginalString ?? string.Empty, StringComparison.Ordinal);
     }
 
@@ -110,7 +136,11 @@ public sealed partial class SimpleViewWebTests
         Assert.Equal("", Feedback.PagePath("/\\evil"));
         Assert.Equal(FeedbackKind.Idea, Feedback.Parse("anything"));
         Assert.Equal(FeedbackKind.Screen, Feedback.Parse("Screen"));
-        Assert.True(Feedback.IssueUrl(FeedbackKind.Idea, new string('a', 900), new string('b', 9000), null, "1.0.0", InstallKind.Server).Length < 8000);
+        Assert.True(Feedback.IssueUrl(FeedbackKind.Idea, new string('a', 900), new string('b', 9000), null, "1.0.0", InstallKind.Server).Length <= Feedback.MaxAddress);
+        // Cut between whole characters, whatever they take in an address.
+        var pictures = Feedback.IssueUrl(FeedbackKind.Bug, "語", string.Concat(Enumerable.Repeat("🚚語", 900)), "/sales", "1.0.0", InstallKind.Server);
+        Assert.InRange(pictures.Length, Feedback.MaxAddress - 40, Feedback.MaxAddress);
+        Assert.DoesNotContain("%EF%BF%BD", pictures, StringComparison.Ordinal);
 
         // GitHub fills in a form's field only by its id: each one Send feedback fills must be in the repository's form.
         var templates = Path.Combine(RepositoryRoot(), ".github", "ISSUE_TEMPLATE");
