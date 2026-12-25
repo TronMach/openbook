@@ -65,4 +65,38 @@ public sealed partial class PayrollFormsTests(EmptyCompanyApp app) : IClassFixtu
         await Post(draft, bonus, Untouched(draft, bonus));
         Assert.Matches("Gross pay</th><td></td><td class=\"num\">500.00", await browser.GetStringAsync(bonus));
     }
+
+    [Fact]
+    public async Task A_payday_on_a_bank_holiday_says_when_direct_deposits_arrive_and_in_which_year()
+    {
+        var browser = app.Browser;
+        await Post(await browser.GetStringAsync("/payroll"), "/payroll/turn-on");
+        var saved = await Post(await browser.GetStringAsync("/payroll/employees/new"), "/payroll/employees", ("firstName", "Ira"), ("lastName", "Vale"), ("hireDate", "2025-06-02"),
+            ("payType", "Salary"), ("rate", "60000"), ("frequency", "Semimonthly"), ("workState", "GA"), ("overtimeExempt", "true"));
+        var id = saved.Headers.Location!.OriginalString.Split('/')[3].Split('?')[0];
+        async Task<string> Run(string start, string end, string payDate)
+        {
+            var started = await Post(await browser.GetStringAsync("/payroll/runs/new"), "/payroll/runs", ("frequency", "Semimonthly"), ("periodStart", start), ("periodEnd", end), ("payDate", payDate));
+            var path = started.Headers.Location!.OriginalString;
+            var page = await browser.GetStringAsync(path);
+            await Post(page, $"{path}/discard");
+            return page;
+        }
+
+        // By check nothing arrives early, so there's nothing to say.
+        Assert.DoesNotContain("run-payday", await Run("2026-12-16", "2026-12-31", "2027-01-01"), StringComparison.Ordinal);
+        var accounts = await browser.GetStringAsync($"/payroll/employees/{id}/direct-deposit");
+        await Post(accounts, $"/payroll/employees/{id}/direct-deposit", ("routing", "021000021"), ("accountNumber", "123456789"), ("kind", "Checking"), ("split", "Rest"));
+
+        // Friday, January 1, 2027 is a bank holiday: the money arrives on Thursday, in 2026.
+        var newYear = await Run("2026-12-16", "2026-12-31", "2027-01-01");
+        Assert.Contains("run-payday", newYear, StringComparison.Ordinal);
+        Assert.Contains("12/31/2026", newYear, StringComparison.Ordinal);
+        Assert.Contains("ask your accountant", newYear, StringComparison.Ordinal);
+        // A Saturday inside a year: the day it arrives, nothing about the year. A banking day: nothing.
+        var saturday = await Run("2027-01-01", "2027-01-15", "2027-01-16");
+        Assert.Contains("1/15/2027", saturday, StringComparison.Ordinal);
+        Assert.DoesNotContain("ask your accountant", saturday, StringComparison.Ordinal);
+        Assert.DoesNotContain("run-payday", await Run("2027-01-01", "2027-01-15", "2027-01-15"), StringComparison.Ordinal);
+    }
 }
