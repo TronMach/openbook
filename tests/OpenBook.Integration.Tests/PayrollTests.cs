@@ -273,6 +273,16 @@ public sealed class PayrollTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_salaried_weeks_bonus_is_spread_over_the_salarys_40_hours_and_the_overtime()
+    {
+        await On();
+        var employee = await NewEmployee(Hourly() with { FirstName = "Dee", PayType = PayType.Salary, Rate = 41_600m });
+        // $20 an hour (29 CFR 778.209): 5 × $30, plus 5 × half of $500 ÷ 45 = $27.78. The premium half goes on the W-2.
+        var draft = await In(s => s.CreateDraftAsync(Week(employee.Id) with { RegularHours = null, OvertimeHours = 5m, Bonus = 500m }));
+        Assert.Equal((177.78m, 77.78m), (draft.Amount(PayLineKind.Overtime), draft.QualifiedOvertime));
+    }
+
+    [Fact]
     public async Task A_pay_date_past_the_tables_is_refused_with_a_plain_message()
     {
         await On();
