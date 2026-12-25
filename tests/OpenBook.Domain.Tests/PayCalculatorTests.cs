@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenBook.Domain.Common;
 using OpenBook.Domain.Payroll;
 
@@ -85,6 +86,103 @@ public class PayCalculatorTests
         Assert.Equal(hoh2, Rounded(FederalFilingStatus.HeadOfHousehold, true));
         Assert.Equal(alone, Rounded(FederalFilingStatus.SingleOrSeparate, false));
         Assert.Equal(alone2, Rounded(FederalFilingStatus.SingleOrSeparate, true));
+    }
+
+    /// <summary>
+    /// Rows from every wage bracket table of Pub 15-T for 2026 and 2027 (sections 2 and 3, weekly to monthly): the year, the
+    /// Form W-4, pay periods, the 2019-or-earlier table's status, the band, then the withholding the IRS prints. For a 2020 or
+    /// later W-4 the columns are married jointly, head of household and single, each standard then Step 2; for an earlier
+    /// one, 0 allowances and up.
+    /// </summary>
+    private const string BracketRows = """
+        2026 new 52 - 235 245 0 0 0 1 0 9
+        2026 new 52 - 685 695 7 41 23 52 41 67
+        2026 new 52 - 1215 1225 63 104 84 149 104 184
+        2026 new 52 - 1835 1845 137 235 166 297 235 333
+        2026 new 26 - 390 400 0 0 0 0 0 9
+        2026 new 26 - 985 1000 0 37 6 57 37 77
+        2026 new 26 - 1945 1965 72 151 110 191 151 260
+        2026 new 26 - 3605 3635 267 457 319 580 457 652
+        2026 new 24 - 430 440 0 0 0 0 0 10
+        2026 new 24 - 1025 1040 0 36 3 56 36 78
+        2026 new 24 - 2000 2020 67 150 106 184 150 258
+        2026 new 24 - 3835 3870 281 480 330 612 480 690
+        2026 new 12 - 855 875 0 0 0 0 0 19
+        2026 new 12 - 2065 2095 0 74 7 114 74 159
+        2026 new 12 - 4025 4065 136 304 214 373 304 522
+        2026 new 12 - 7695 7765 564 965 666 1230 965 1386
+        2026 old 52 MFJ 845 855 48 40 31 23 15 7 0 0 0 0 0
+        2026 old 52 MFJ 1740 1755 156 146 136 126 116 106 96 86 76 66 56
+        2026 old 52 S 775 790 72 62 52 42 32 22 14 6 0 0 0
+        2026 old 52 S 1735 1750 250 232 214 195 177 159 141 123 108 98 88
+        2026 old 26 MFJ 1275 1285 54 37 21 4 0 0 0 0 0 0 0
+        2026 old 26 MFJ 2905 2955 243 224 204 184 164 144 124 105 86 70 53
+        2026 old 26 S 800 830 54 36 20 3 0 0 0 0 0 0 0
+        2026 old 26 S 2990 3040 396 360 324 287 251 218 199 179 159 139 119
+        2026 old 24 MFJ 1375 1385 58 40 22 4 0 0 0 0 0 0 0
+        2026 old 24 MFJ 3095 3145 257 236 214 193 171 150 128 107 88 70 52
+        2026 old 24 S 815 825 51 33 15 0 0 0 0 0 0 0 0
+        2026 old 24 S 3635 3675 515 476 436 397 357 318 279 240 219 197 176
+        2026 old 12 MFJ 3650 3690 206 170 135 99 63 27 0 0 0 0 0
+        2026 old 12 MFJ 7530 7590 673 630 587 544 501 458 415 372 329 286 243
+        2026 old 12 S 2640 2700 225 182 139 97 61 25 0 0 0 0 0
+        2026 old 12 S 7100 7180 993 914 835 756 677 598 520 460 417 374 331
+        2027 new 52 - 240 250 0 0 0 1 0 9
+        2027 new 52 - 690 700 6 40 22 51 40 65
+        2027 new 52 - 1220 1230 61 104 82 146 104 182
+        2027 new 52 - 1840 1850 135 231 159 294 231 331
+        2027 new 26 - 400 410 0 0 0 0 0 9
+        2027 new 26 - 960 975 0 33 1 52 33 73
+        2027 new 26 - 1880 1900 61 140 98 169 140 241
+        2027 new 26 - 3410 3440 238 403 282 524 403 598
+        2027 new 24 - 430 440 0 0 0 0 0 9
+        2027 new 24 - 1015 1030 0 33 0 53 33 76
+        2027 new 24 - 1935 1955 56 140 94 163 140 238
+        2027 new 24 - 3580 3615 244 412 292 541 412 621
+        2027 new 12 - 855 875 0 0 0 0 0 17
+        2027 new 12 - 2015 2045 0 65 0 104 65 150
+        2027 new 12 - 3845 3885 110 276 184 324 276 471
+        2027 new 12 - 7135 7205 486 818 581 1075 818 1236
+        2027 old 52 MFJ 865 875 48 40 31 23 15 7 0 0 0 0 0
+        2027 old 52 MFJ 1755 1770 155 145 135 125 115 105 95 85 75 66 56
+        2027 old 52 S 780 795 71 61 51 41 31 22 14 5 0 0 0
+        2027 old 52 S 1740 1755 246 227 209 191 173 155 136 118 107 97 87
+        2027 old 26 MFJ 1315 1325 54 37 21 4 0 0 0 0 0 0 0
+        2027 old 26 MFJ 2825 2875 229 209 189 169 149 129 110 91 75 58 42
+        2027 old 26 S 800 830 51 34 18 1 0 0 0 0 0 0 0
+        2027 old 26 S 2930 2980 372 336 300 263 228 209 189 169 149 129 109
+        2027 old 24 MFJ 1420 1430 58 40 22 4 0 0 0 0 0 0 0
+        2027 old 24 MFJ 3060 3110 247 226 204 183 161 140 118 99 81 63 45
+        2027 old 24 S 835 845 51 33 15 0 0 0 0 0 0 0 0
+        2027 old 24 S 3605 3645 497 457 418 378 339 300 260 234 212 191 169
+        2027 old 12 MFJ 3735 3775 206 171 135 99 63 27 0 0 0 0 0
+        2027 old 12 MFJ 7575 7635 667 624 581 538 495 452 409 366 323 280 237
+        2027 old 12 S 2650 2710 220 177 134 94 58 22 0 0 0 0 0
+        2027 old 12 S 7050 7130 958 879 801 722 643 564 491 448 405 362 319
+        """;
+
+    [Fact]
+    public void Every_pay_frequency_matches_the_IRS_wage_bracket_tables()
+    {
+        var wrong = new List<string>();
+        foreach (var row in BracketRows.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            var f = row.Split(' ');
+            var table = PayrollTables.Federal.Single(t => t.Year == int.Parse(f[0], CultureInfo.InvariantCulture));
+            var periods = int.Parse(f[2], CultureInfo.InvariantCulture);
+            var figures = f[4..].Select(x => decimal.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+            for (var i = 0; i < figures.Length - 2; i++)
+            {
+                var w4 = f[1] == "old"
+                    ? new FederalSetup(W4Version.Before2020, f[3] == "MFJ" ? FederalFilingStatus.MarriedJointly : FederalFilingStatus.SingleOrSeparate, Allowances: i)
+                    : new FederalSetup(W4Version.From2020, (i / 2) switch { 0 => FederalFilingStatus.MarriedJointly, 1 => FederalFilingStatus.HeadOfHousehold, _ => FederalFilingStatus.SingleOrSeparate }, i % 2 == 1);
+                var withheld = decimal.Round(PayCalculator.Worksheet1AExact(table, w4, (figures[0] + figures[1]) / 2m, periods), 0, MidpointRounding.AwayFromZero);
+                if (withheld != figures[i + 2])
+                    wrong.Add($"{row}: column {i + 1} is {withheld}");
+            }
+        }
+
+        Assert.Empty(wrong);
     }
 
     // The 2027 weekly rows the payroll plan checked by hand on 2026-12-17 (docs/dev/payroll-plan.md, Verified test data 1).
