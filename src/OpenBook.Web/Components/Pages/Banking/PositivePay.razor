@@ -54,6 +54,26 @@
             }
         </form>
 
+        @if (_paychecks.Count > 0)
+        {
+            <div class="alert notice" role="note" id="paychecks-left-out">
+                @if (HttpContext.User.CanReach("/payroll/paychecks"))
+                {
+                    <p><strong>@L["Paychecks aren't in this file."]</strong> @L["Add these checks on your bank's positive pay page yourself, or the bank may refuse them:"]</p>
+                    <ul>
+                        @foreach (var p in _paychecks)
+                        {
+                            <li><a href="/payroll/paychecks/@p.Id">@L["Check {0}", p.Number]</a>: @Labels.Date(p.Date), @Labels.Amount(p.Amount), @p.Employee@(p.Void ? L[" (voided: tell the bank not to pay it)"] : "")</li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p><strong>@L["Paychecks aren't in this file."]</strong> @L["The bank may refuse these checks until someone who runs payroll adds them on the bank's positive pay page: {0}.", string.Join(", ", _paychecks.Select(p => p.Number))]</p>
+                }
+            </div>
+        }
+
         @if (_checks.Count == 0)
         {
             <div class="card"><p>@(_from is null && _to is null ? "The bank knows of every numbered check on this account." : "No numbered checks on this account in that range.") Only references made of digits count as check numbers.</p></div>
@@ -116,6 +136,10 @@
     private DateOnly? _to;
     private PositivePaySettings? _settings;
     private IReadOnlyList<PositivePayCheck> _checks = [];
+    private IReadOnlyList<PaycheckLeftOut> _paychecks = [];
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
 
     [SupplyParameterFromQuery] private Guid? AccountId { get; set; }
     [SupplyParameterFromQuery] private string? From { get; set; }
@@ -137,6 +161,7 @@
         _checks = _from is null && _to is null
             ? await PayService.UnsentAsync(_accountId)
             : await PayService.ListAsync(_accountId, _from ?? DateOnly.MinValue, _to ?? CompanyTime.Today);
+        _paychecks = await PayService.PaychecksLeftOutAsync(_accountId, _from, _to);
     }
 
     private static DateOnly? Parse(string? text) =>
