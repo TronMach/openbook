@@ -28,6 +28,7 @@ public sealed record SegmentFilter(Guid? ClassId = null, Guid? LocationId = null
 /// refund date; a refund of an unapplied payment just reverses that cash. The inventory cost lines on invoices
 /// and credit memos (cost of goods sold against the inventory asset) are kept as posted: stock leaves when it's sold. So
 /// are a bill's corrections of the cost of stock sold before it came in (<see cref="Inventory.InventoryService.ShortfallMemo"/>),
+/// a vendor credit's difference between what the vendor gave and what the stock sent back cost (<see cref="Inventory.InventoryService.SentBackMemo"/>),
 /// and the use tax on bills and vendor credits: it's owed to the state from the day of the purchase, whatever the basis.
 /// </summary>
 public sealed class ReportLedger(
@@ -249,7 +250,9 @@ public sealed class ReportLedger(
             && (!AccrualDocuments.Contains(l.Source) || l.Source is Invoice.Source or CreditMemo.Source && stockAccounts.Contains(l.AccountId)
                 || l.Source == Invoice.Source && l.SourceId is { } invoiceId && zeroInvoices.Contains(invoiceId)
                 // A bill's correction of the cost of stock sold before it came in: cost of goods sold, recognized as posted.
-                || l.Source == Bill.Source && l.LineMemo?.StartsWith(Inventory.InventoryService.ShortfallMemo, StringComparison.Ordinal) == true)).ToList();
+                || l.Source == Bill.Source && l.LineMemo?.StartsWith(Inventory.InventoryService.ShortfallMemo, StringComparison.Ordinal) == true
+                // What the vendor didn't give for stock sent back: the stock left at its cost, whenever the credit is used.
+                || l.Source == VendorCredit.Source && l.LineMemo?.EndsWith(Inventory.InventoryService.SentBackMemo, StringComparison.Ordinal) == true)).ToList();
         var entryNumbers = lines.GroupBy(l => l.JournalEntryId).ToDictionary(g => g.Key, g => g.First().EntryNumber);
         // Each document's posted lines, looked up once rather than by scanning every line per document.
         var byEntry = lines.ToLookup(l => l.JournalEntryId);
