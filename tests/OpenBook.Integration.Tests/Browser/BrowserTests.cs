@@ -140,6 +140,20 @@ public sealed partial class BrowserTests(BrowserApp app)
         await page.AssertCleanAsync();
     }
 
+    [BrowserFact]
+    public async Task A_click_beside_a_tick_box_in_its_cell_ticks_it()
+    {
+        await app.InScope(sp => sp.GetRequiredService<ItemService>().CreateQuickAsync($"Loaf {Guid.NewGuid():N}", ItemType.NonInventory, 8m, false, null));
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync("/items", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        var box = p.Locator("td.select-col input[type=checkbox]").First;
+        var size = await box.BoundingBoxAsync();
+        Assert.True(size!.Width >= 24 && size.Height >= 24, $"{size.Width} by {size.Height}");
+        await p.Locator("td.select-col").First.ClickAsync(new LocatorClickOptions { Position = new Position { X = 2, Y = 2 } });
+        await Assertions.Expect(box).ToBeCheckedAsync();
+        await box.ClickAsync();
+        await Assertions.Expect(box).Not.ToBeCheckedAsync();
         await page.AssertCleanAsync();
     }
 

@@ -47,11 +47,11 @@
             ? ("Charges", "Payments and credits")
             : ("Deposits and other credits", "Checks and payments");
 
-        <div class="summary-bar">
+        <div class="summary-bar stays">
             <div><span class="label">Beginning balance</span><span class="value">@Labels.Amount(w.Reconciliation.BeginningBalance)</span></div>
             <div><span class="label">Cleared (net)</span><span class="value">@Labels.Amount(w.ClearedTotal)</span></div>
             <div><span class="label">Statement ending balance</span><span class="value">@Labels.Amount(w.Reconciliation.StatementEndingBalance)</span></div>
-            <div><span class="label">Difference</span><span class="value @(difference == 0m ? "zero" : "off")">@Labels.Amount(difference)</span></div>
+            <div role="status" aria-atomic="true"><span class="label">Difference</span><span class="value @(difference == 0m ? "zero" : "off")">@Labels.Amount(difference)</span></div>
         </div>
 
         <details class="card no-print">

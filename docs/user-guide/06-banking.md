@@ -81,7 +81,7 @@ Reconciling checks your books against the bank's statement, line by line, so you
 
 1. On the Banking page, select **Reconcile** on the account. (An investment or other asset account reconciles the same way, from **Reconcile to a statement** on its register.)
 2. Enter the **statement ending date** and the **statement ending balance** (for a card, the amount owed), then **Start reconciling**. The beginning balance is where your last reconciliation ended.
-3. Tick each transaction that appears on the statement. Lines the bank feed already added or matched, dated by the statement, start out ticked: the bank has said those cleared. The **difference** at the top goes down as you go. Your ticks are saved as you make them, so you can stop and come back.
+3. Tick each transaction that appears on the statement. Lines the bank feed already added or matched, dated by the statement, start out ticked: the bank has said those cleared. The **difference** at the top goes down as you go, and stays in view as you scroll. A click anywhere in the tick box's cell ticks it. Your ticks are saved as you make them, so you can stop and come back.
 4. When the difference is zero, select **Finish reconciliation**.
 
 If the difference won't reach zero:

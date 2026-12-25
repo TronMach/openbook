@@ -456,6 +456,15 @@
         });
     };
 
+    // A click anywhere in a tick box's own cell ticks it: the box is a small target, the cell a big one.
+    document.addEventListener('click', e => {
+        const cell = e.target instanceof Element ? e.target.closest('td.check, th.check, td.select-col, th.select-col') : null;
+        if (!cell || e.target.closest('a, button, input, select, textarea, label, summary')) return;
+        const ticks = cell.querySelectorAll('input[type=checkbox]:enabled');
+        if (ticks.length === 1) ticks[0].click();
+    });
+
+
     // Forms in steps (<div data-steps> holding <section data-step data-step-title>, first-look review 2026-12-21): one
     // step shows at a time, under "Step 1 of 3: title", with Back and Next; the form's Save row ([data-steps-save])
     // shows on the last step. Next checks the step's own boxes first. A box the browser or the server refuses opens the
