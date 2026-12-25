@@ -74,6 +74,19 @@ public sealed class AllocationAndOnlineGiftTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Two_people_running_the_rules_at_once_move_a_cost_once()
+    {
+        await Rent(1000m);
+        await Rule();
+        Task<IReadOnlyList<AllocationRun>>? other = null;
+        await _db.InScope(sp => ActivatorUtilities.CreateInstance<AllocationService>(sp, AtTheSameTime.After(sp.GetRequiredService<INonprofitStore>(),
+            nameof(INonprofitStore.ListAllocationRulesAsync), () => other = In<AllocationService, IReadOnlyList<AllocationRun>>(s => s.RunAsync(Mar1, Mar31)))).RunAsync(Mar1, Mar31));
+
+        Assert.Empty(await other!);
+        Assert.Equal(0m, (await Lines()).Where(l => l.AccountId == _rent.Id && l.ClassId is null).Sum(l => l.Amount));
+    }
+
+    [Fact]
     public async Task A_rule_set_to_run_monthly_runs_once_for_the_month_just_ended()
     {
         await Rent(1000m);

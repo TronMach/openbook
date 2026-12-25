@@ -87,6 +87,8 @@ public sealed class AllocationService(INonprofitStore store, AccountService acco
     {
         if (to < from)
             throw new DomainException("report.range_invalid", "The start date is after the end date.");
+        // In a turn: two runs at once would each find the same cost in the pool.
+        await using var turn = await engine.TurnAsync(ct);
         var runs = new List<AllocationRun>();
         var moved = new HashSet<(Guid, Guid?)>();
         foreach (var preview in await PreviewAsync(from, to, ct))
@@ -110,6 +112,7 @@ public sealed class AllocationService(INonprofitStore store, AccountService acco
         }
 
         await store.SaveChangesAsync(ct);
+        await turn.CommitAsync(ct);
         return runs;
     }
 
