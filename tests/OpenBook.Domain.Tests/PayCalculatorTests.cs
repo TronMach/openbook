@@ -293,6 +293,24 @@ public class PayCalculatorTests
     }
 
     [Fact]
+    public void A_bonus_on_its_own_check_takes_the_flat_rate_and_not_the_periods_extra_again()
+    {
+        PayResult Bonus(YearToDate ytd, StateIncomeSetup? state = null, params BenefitLine[] benefits) => PayCalculator.Calculate(new PayInput(PayFrequency.Weekly, In2026,
+            [(PayLineKind.Bonus, 1000m)], new FederalSetup(W4Version.From2020, Step4aOtherIncome: 40_000m, ExtraPerPeriod: 100m),
+            state is null ? new GeorgiaSetup(true, ExtraPerPeriod: 25m) : null, ytd, 0m, benefits, StateIncome: state));
+        var paid = new YearToDate(FederalIncomeTaxWithheld: 900m, StateIncomeTaxWithheld: 300m);
+        // Pub 15 section 7, 1a: a flat 22%, no other percentage. Georgia's 4.99% on the bonus.
+        Assert.Equal((220m, 49.90m), (Bonus(paid).Amount(PayLineKind.FederalIncomeTax), Bonus(paid).Amount(PayLineKind.GeorgiaIncomeTax)));
+        Assert.Equal(198m, Bonus(paid, null, new BenefitLine(PayLineKind.Retirement401k, 100m, 100m)).Amount(PayLineKind.FederalIncomeTax));
+        // NC-30 section 12 and Alabama's booklet: their flat rates, once their tax was withheld from regular pay.
+        decimal State(string code, YearToDate ytd) => Bonus(ytd, new StateIncomeSetup(code, true, ExtraPerPeriod: 10m)).Amount(PayLineKind.StateIncomeTax);
+        Assert.Equal((40.90m, 50m), (State("NC", paid), State("AL", paid)));
+        // Nothing withheld yet: worked out as the period's pay, with the extra (NC: (52,000 − 12,750) × 4.09% ÷ 52 = 31, plus 10).
+        Assert.Equal(41m, State("NC", YearToDate.Zero));
+        Assert.Equal(State("SC", YearToDate.Zero) - 10m, State("SC", paid));
+    }
+
+    [Fact]
     public void Supplemental_wages_over_a_million_in_the_year_go_at_37_percent()
     {
         var result = PayCalculator.Calculate(new PayInput(PayFrequency.Monthly, In2027, [(PayLineKind.Bonus, 100000m)],

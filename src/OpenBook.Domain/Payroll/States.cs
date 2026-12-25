@@ -144,12 +144,13 @@ public sealed record DependentTier(decimal? UpTo, decimal Amount);
 /// <param name="PersonalExemption">A yearly amount by filing status taken off as well (Alabama's $1,500 or $3,000).</param>
 /// <param name="DependentTiers">The allowances are dependents worth an amount that depends on the wages (Alabama's $1,000, $500 or $300), in place of <paramref name="Allowance"/>.</param>
 /// <param name="DeductsFederalTax">The federal income tax withheld, made yearly, is taken off the wages too (Alabama).</param>
+/// <param name="SupplementalPercent">The flat rate the state allows on supplemental wages paid apart from regular wages; null where it names none (South Carolina).</param>
 public sealed record StateIncomeRates(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, IReadOnlyDictionary<StateFilingStatus, decimal> StandardDeduction, bool RoundToDollar,
     IReadOnlyList<WithholdingRow>? Brackets = null, decimal? DeductionPercent = null, decimal? DeductionCap = null, bool DeductionNeedsAllowance = false,
     IReadOnlyDictionary<StateFilingStatus, IReadOnlyList<WithholdingRow>>? StatusBrackets = null,
     IReadOnlyDictionary<StateFilingStatus, PhasedDeduction>? PhasedDeductions = null,
     IReadOnlyDictionary<StateFilingStatus, decimal>? PersonalExemption = null,
-    IReadOnlyList<DependentTier>? DependentTiers = null, bool DeductsFederalTax = false)
+    IReadOnlyList<DependentTier>? DependentTiers = null, bool DeductsFederalTax = false, decimal? SupplementalPercent = null)
 {
     /// <summary>The standard deduction on a year's wages.</summary>
     public decimal Deduction(StateFilingStatus status, decimal annualWages, int allowances) =>

@@ -72,7 +72,7 @@ Type the employee's North Carolina Form NC-4 in **State withholding certificate 
 
 ### How the withholding is worked out
 
-OpenBook uses the annualized method in the Department of Revenue's Form NC-30: the paycheck's wages times the paychecks in a year, less the standard deduction ($12,750, or $19,125 for head of household) and $2,500 for each allowance, times the withholding rate, divided back by the paychecks in a year and rounded to the whole dollar, plus any extra the NC-4 asks for. The rate is North Carolina's income tax rate plus 0.1%: 4.09% for 2026 and 3.59% for 2027. A bonus or commission is added to the paycheck's regular pay. The wages are the same as for federal income tax, so 401(k), 403(b) and cafeteria plan deductions lower them. **Show the math** on each paycheck lists the lines.
+OpenBook uses the annualized method in the Department of Revenue's Form NC-30: the paycheck's wages times the paychecks in a year, less the standard deduction ($12,750, or $19,125 for head of household) and $2,500 for each allowance, times the withholding rate, divided back by the paychecks in a year and rounded to the whole dollar, plus any extra the NC-4 asks for. The rate is North Carolina's income tax rate plus 0.1%: 4.09% for 2026 and 3.59% for 2027. A bonus or commission is added to the paycheck's regular pay; on its own paycheck, once tax has been withheld from the employee's regular pay this year, it's taxed at that rate alone. The wages are the same as for federal income tax, so 401(k), 403(b) and cafeteria plan deductions lower them. **Show the math** on each paycheck lists the lines.
 
 ### Unemployment
 
@@ -131,7 +131,7 @@ OpenBook uses the formula in the Department of Revenue's Withholding Tax Tables 
 - the personal exemption ($1,500 for S and MS, $3,000 for M and H, none for 0);
 - $1,000 for each dependent ($500 with yearly wages over $50,000, $300 over $100,000).
 
-What's left is taxed at 2% on the first $500, 4% on the next $2,500 and 5% above (for M: the first $1,000, the next $5,000 and above $6,000), divided back by the paychecks in a year, plus any extra the A-4 asks for. A bonus or commission is added to the paycheck's regular pay. **Show the math** on each paycheck lists the lines.
+What's left is taxed at 2% on the first $500, 4% on the next $2,500 and 5% above (for M: the first $1,000, the next $5,000 and above $6,000), divided back by the paychecks in a year, plus any extra the A-4 asks for. A bonus or commission is added to the paycheck's regular pay; on its own paycheck, once tax has been withheld from the employee's regular pay this year, it's taxed at a flat 5%. **Show the math** on each paycheck lists the lines.
 
 ### Unemployment
 
@@ -186,7 +186,7 @@ The quarter's page shows each state's report: each employee's gross wages, the p
 ### How the amounts are worked out
 
 - **Federal income tax** follows the worksheet in IRS Publication 15-T for payroll software. The tables for each year come with OpenBook.
-- **Bonuses and commissions** are supplemental wages. Once income tax has been withheld from the employee's regular pay this year, they're taxed at the IRS's flat 22% (37% on supplemental wages over $1 million in a year). Before that, they're added to the paycheck's regular pay.
+- **Bonuses and commissions** are supplemental wages. Once income tax has been withheld from the employee's regular pay this year, they're taxed at the IRS's flat 22% (37% on supplemental wages over $1 million in a year). Before that, they're added to the paycheck's regular pay. A bonus on its own paycheck is taxed at the flat rate alone: the extra withholding on the W-4 and the G-4 stays on the regular paychecks. The usual deductions of a fixed amount are still taken, and the paycheck says so: type 0 for any the period's regular paycheck already takes.
 - **Overtime** is half again the regular rate. On a weekly paycheck, a bonus or commission earned that week raises the regular rate, as the Fair Labor Standards Act requires. On a paycheck covering more than one week, OpenBook warns you to work out each week's overtime and type it in if it differs.
 - **Social Security** (6.2%) stops at the year's wage base ($184,500 in 2026, $192,300 in 2027), and **Medicare** (1.45%) has no limit. The employer pays the same again. **Additional Medicare** (0.9%) is withheld on wages over $200,000 in the year, with no employer share.
 - **FUTA** is 0.6% of each employee's first $7,000 in the year.
