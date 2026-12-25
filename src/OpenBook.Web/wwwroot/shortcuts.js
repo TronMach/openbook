@@ -378,14 +378,15 @@
 
     // A wide table (.table-wrap) or a long sample (pre) scrolls inside its box: while it does, the box takes keyboard focus, so the arrow keys
     // scroll it, and is named after the heading above it. A box that fits the screen stays out of the tab order.
+    const plain = el => el?.textContent.replace(/\s+/g, ' ').trim() || '';
     const headingBefore = el => {
         for (let node = el; node && node !== document.body; node = node.parentElement) {
             for (let prev = node.previousElementSibling; prev; prev = prev.previousElementSibling) {
                 const heading = /^H[1-6]$/.test(prev.tagName) ? prev : prev.querySelector?.('h1, h2, h3, h4, h5, h6');
-                if (heading && heading.textContent.trim()) return heading.textContent.trim();
+                if (plain(heading)) return plain(heading);
             }
         }
-        return document.querySelector('h1')?.textContent.trim() || document.title;
+        return plain(document.querySelector('h1')) || document.title;
     };
     const reachScrolling = () => {
         for (const wrap of document.querySelectorAll('.table-wrap, pre')) {
@@ -394,8 +395,10 @@
                 wrap.setAttribute('tabindex', '0');
                 wrap.setAttribute('role', 'region');
                 // Two boxes under one heading are numbered: each region on a page needs a name of its own.
-                const name = wrap.querySelector('caption')?.textContent.trim() || headingBefore(wrap);
-                const taken = new Set([...document.querySelectorAll('[role="region"][aria-label]')].map(r => r.getAttribute('aria-label')));
+                const name = plain(wrap.querySelector('caption')) || headingBefore(wrap);
+                // A section named by that same heading counts too, so its table is numbered as well.
+                const taken = new Set([...document.querySelectorAll('[role="region"][aria-label]')].map(r => r.getAttribute('aria-label'))
+                    .concat([...document.querySelectorAll('section[aria-labelledby]')].map(s => plain(document.getElementById(s.getAttribute('aria-labelledby'))))));
                 let label = name;
                 for (let n = 2; taken.has(label); n++) label = `${name} (${n})`;
                 wrap.setAttribute('aria-label', label);
