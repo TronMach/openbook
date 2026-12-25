@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using OpenBook.Application;
 using OpenBook.Application.Accounts;
@@ -190,6 +191,28 @@ public sealed class SettlementTests : IAsyncLifetime
         await In<SegmentService, int>(s => s.ReclassifyAsync(new ReclassifyCommand([line.Id], true, other.Id, false, null)));
         var after = await In<SettlementService, Settlement?>(s => s.GetAsync(settlement.Id));
         Assert.Equal([other.Id, other.Id, truck.Id], after!.Lines.Select(l => l.PostedClassId!.Value));
+    }
+
+    [Fact]
+    public async Task A_code_keeps_its_new_class_and_description_when_nothing_else_changes()
+    {
+        var truck = await In<SegmentService, Segment>(s => s.CreateAsync(SegmentKind.Class, "Truck 4411"));
+        var fees = Account("Carrier Fees");
+        Task<Carrier> Set(string? name, Guid? classId) => In<SettlementService, Carrier>(s => s.SetCodesAsync(_carrier.Id, [new CarrierCodeDraft(Deduction, "IM", fees, name, classId)]));
+        async Task<CarrierCode> Kept() => (await In<SettlementService, Carrier?>(s => s.GetCarrierAsync(_carrier.Id)))!.CodeFor(Deduction, "IM")!;
+        Task<List<string?>> Audit() => _db.InDb(db => db.AuditRecords.Where(a => a.EntityId == _carrier.Id).OrderBy(a => a.Id).Select(a => a.After).ToListAsync());
+
+        await Set("INSURANCE", null);
+        await Set("INSURANCE", truck.Id);
+        Assert.Equal(truck.Id, (await Kept()).ClassId);
+        Assert.Contains(truck.Id.ToString(), (await Audit())[^1]!, StringComparison.Ordinal);
+        await Set("INSURANCE PAT EXAMPLE", truck.Id);
+        Assert.Equal("INSURANCE PAT EXAMPLE", (await Kept()).Name);
+        var log = await Audit();
+        Assert.Contains("Descriptions changed", log[^1]!, StringComparison.Ordinal);
+        Assert.All(log, a => Assert.DoesNotContain("PAT EXAMPLE", a!, StringComparison.Ordinal));
+        await Set("INSURANCE PAT EXAMPLE", truck.Id);
+        Assert.Equal(log.Count, (await Audit()).Count);
     }
 
     [Fact]

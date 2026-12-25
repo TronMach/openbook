@@ -154,8 +154,11 @@ public sealed class MicrosoftMailService(
     {
         var signIn = await RowAsync(purpose, ct);
         var before = Snapshot(signIn);
-        signIn.SetApp(clientId, tenant, clearSecret ? "" : string.IsNullOrWhiteSpace(secret) ? null : secrets.Protect(secret.Trim()));
-        if (Snapshot(signIn) is var after && after != before)
+        // A new secret replaces the saved one (they expire); the audit log only says that it changed.
+        var typed = clearSecret || string.IsNullOrWhiteSpace(secret) ? null : secret.Trim();
+        var newSecret = typed is not null && (signIn.ProtectedSecret is not { } saved || secrets.Unprotect(saved) != typed);
+        signIn.SetApp(clientId, tenant, clearSecret ? "" : typed is null ? null : secrets.Protect(typed));
+        if (Snapshot(signIn, newSecret) is var after && after != before)
             await SaveAsync(before, after, ct);
         tokens.Forget(purpose);
         return signIn;
@@ -213,12 +216,13 @@ public sealed class MicrosoftMailService(
     }
 
     /// <summary>No secret or token in here: audit records feed webhooks.</summary>
-    private static string Snapshot(MicrosoftMailSignIn s) => JsonSerializer.Serialize(new
+    private static string Snapshot(MicrosoftMailSignIn s, bool secretChanged = false) => JsonSerializer.Serialize(new
     {
         Purpose = s.Purpose.ToString(),
         s.ClientId,
         s.Tenant,
         HasSecret = s.ProtectedSecret is not null,
+        SecretChanged = secretChanged ? true : (bool?)null,
         s.Mailbox,
         s.ConnectedAt,
     });
