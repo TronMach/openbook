@@ -136,13 +136,14 @@ public sealed class BackupSchedule
     /// <summary>
     /// Due when enabled and nothing has run since the latest slot (so the first backup runs right away), or when the last run
     /// failed, an hour has passed, and fewer than <see cref="Retries"/> tries have followed the slot: a full disk or a bucket
-    /// down for a while shouldn't leave the books unsaved until the next day, or the next week.
+    /// down for a while shouldn't leave the books unsaved until the next day, or the next week. A last run later than now was
+    /// noted while the computer's clock was ahead, and says nothing.
     /// </summary>
     public bool IsDue(DateTimeOffset now, TimeZoneInfo zone)
     {
         if (!Enabled)
             return false;
-        if (LastAttemptAt is not { } last)
+        if (LastAttemptAt is not { } last || last > now)
             return true;
         var slot = LatestSlot(now, zone);
         return last < slot || (LastError is not null && now - last >= RetryAfter && last < slot + RetryAfter * Retries);
@@ -159,7 +160,7 @@ public sealed class BackupSchedule
         if (LastError is not null)
             return true;
         var period = Frequency == BackupFrequency.Weekly ? TimeSpan.FromDays(7) : TimeSpan.FromDays(1);
-        return LastSuccessAt is { } good ? now - good > period * 2 + TimeSpan.FromDays(1) : now - attempted > TimeSpan.FromDays(1);
+        return LastSuccessAt is { } good && good <= now ? now - good > period * 2 + TimeSpan.FromDays(1) : now - attempted > TimeSpan.FromDays(1);
     }
 
     public void Started(DateTimeOffset at) => LastAttemptAt = at.ToUniversalTime();
