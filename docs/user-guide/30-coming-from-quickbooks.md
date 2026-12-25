@@ -168,9 +168,9 @@ The paths below are for the full view, with the simple view's menu item where it
 
 ### What isn't there
 
-- **Payroll.** Run payroll in a payroll service and record its totals with a journal entry, or import them on **Settings → Import transactions**.
 - **More than one currency.** A company keeps its books in its home currency, chosen at setup and fixed after that.
-- **Several companies in one file.** Each company file (or PostgreSQL database) holds one company.
+- **Two companies open side by side.** OpenBook Desktop and OpenBook Server for Windows can keep several companies, each in its own file with its own users, one open at a time ([Several companies](35-companies.md)). A server run with Docker or on Linux keeps one.
+- **Payroll that files and pays by itself.** OpenBook has payroll, turned off until you want it: it works out paychecks for federal taxes and the states listed in its chapter, makes the direct deposit file, and fills the 941, 940, W-2s and Georgia's returns. You deposit the taxes and file the returns yourself. It's a preview in its first year, so check it against your current payroll service first ([Payroll](37-payroll.md)). Past paychecks aren't moved over from QuickBooks: you enter what each employee was paid so far this year.
 - **Opening a QuickBooks company file.** OpenBook can't read a .QBW itself; the QuickBooks export helper brings its contents over ([Moving in](24-moving-in.md)).
 - **An Accountant's Copy.** Your accountant works in the same books instead: invite them on **Settings → Users and invitations** with the accountant role (and **Access ends on** for tax season, if you like), set the closing date so earlier periods stay as filed, and send the **Year-end package** from **Accountant tools** if they prefer files.
 
