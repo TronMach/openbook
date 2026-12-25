@@ -76,6 +76,42 @@ public sealed class FixedAssetsTests : IAsyncLifetime
         Assert.Equal((-3_600m, 3_000m), (await Balance("Equipment"), await Balance("Checking")));
     }
 
+    private Task<Domain.Ledger.JournalEntry> BuyVan(DateOnly on) => _db.InScope(sp => sp.GetRequiredService<OpenBook.Application.Ledger.PostingEngine>().PostAsync(
+        new OpenBook.Application.Ledger.PostJournalEntryCommand(on,
+            [Domain.Ledger.JournalLineDraft.Dr(_equipment.Id, 3_600m), Domain.Ledger.JournalLineDraft.Cr(_checking.Id, 3_600m)], "Van")));
+
+    [Fact]
+    public async Task Catching_up_in_February_leaves_last_years_depreciation_in_last_year()
+    {
+        await BuyVan(new DateOnly(2026, 1, 15));
+        await Van();
+        var january = new DateOnly(2027, 1, 31);
+
+        var parts = await In<DepreciationService, IReadOnlyList<DepreciationPart>>(s => s.PartsAsync(january));
+        Assert.Equal([(YearEnd, 1_200m), (january, 100m)], parts.Select(p => (p.Date, p.Total)));
+        var latest = await In<DepreciationService, DepreciationRun>(s => s.RunAsync(january));
+
+        Assert.Equal((january, 100m), (latest.Date, latest.Total));
+        Assert.Equal(1_200m, await Balance(AssetAccounts.ExpenseName, YearEnd));
+        Assert.Equal(100m, await Balance(AssetAccounts.ExpenseName, new DateOnly(2027, 12, 31)));
+        Assert.Equal(-1_300m, await Balance(AssetAccounts.AccumulatedName));
+        Assert.Equal("depreciation.nothing_due", await Refused(() => In<DepreciationService, DepreciationRun>(s => s.RunAsync(january))));
+        // Each is voided on its own, the latest first.
+        await In<DepreciationService, DepreciationRun>(s => s.VoidAsync(latest.Id, "Wrong"));
+        var december = (await In<DepreciationService, IReadOnlyList<DepreciationRun>>(s => s.ListRunsAsync())).Single(r => r.Date == YearEnd);
+        await In<DepreciationService, DepreciationRun>(s => s.VoidAsync(december.Id, "Wrong"));
+        Assert.Equal(0m, await Balance(AssetAccounts.AccumulatedName));
+    }
+
+    [Fact]
+    public async Task Depreciation_from_before_the_books_began_goes_in_their_first_year()
+    {
+        await BuyVan(new DateOnly(2027, 1, 1));
+        await Van();
+        var part = Assert.Single(await In<DepreciationService, IReadOnlyList<DepreciationPart>>(s => s.PartsAsync(new DateOnly(2027, 1, 31))));
+        Assert.Equal((new DateOnly(2027, 1, 31), 1_300m), (part.Date, part.Total));
+    }
+
     [Fact]
     public async Task Depreciation_runs_post_what_is_due_and_only_the_latest_can_be_voided()
     {

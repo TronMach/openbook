@@ -188,6 +188,11 @@ public sealed class ReportLedger(
             .ToDictionary(g => g.Key, g => g.Sum(l => l.Amount));
     }
 
+    /// <summary>These accounts' sums on the accrual basis by day and by what posted them, for telling charges from payments.</summary>
+    public Task<IReadOnlyList<(Guid AccountId, DateOnly Date, string Source, decimal Amount)>> SourceTotalsAsync(
+        IReadOnlyCollection<Guid> accountIds, DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        ledger.GetAccrualSourceTotalsAsync(accountIds, from, to, ct);
+
     /// <summary>
     /// The period's amounts for figures that need only each account's sum by date (the profit and loss, close books'
     /// net income per year): on the accrual basis without a segment filter, one line per account and day that the

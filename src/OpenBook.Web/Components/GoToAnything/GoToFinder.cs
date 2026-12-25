@@ -109,6 +109,7 @@ public sealed class GoToFinder(
         ["/payroll/paychecks"] = "fix correct void a paycheck pay stub check",
         ["/payroll/liabilities"] = "payroll taxes owed deposit irs eftps 941 940 futa withholding unemployment late",
         ["/payroll/quarters"] = "file form 941 940 w-2 w-3 year end payroll taxes g-7 dol-4 g-1003",
+        ["/reports/january"] = "1099 1099-nec 1099-misc w-2 year end irs iris file contractors deadline due dates",
         ["/payroll/direct-deposit"] = "pay employees bank file ach nacha prenote",
         ["/payroll/reports"] = "payroll register summary wages by employee",
         ["/accounts/new?type=Bank"] = "add bank account credit card checking savings new",

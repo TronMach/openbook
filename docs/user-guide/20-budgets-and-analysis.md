@@ -63,7 +63,7 @@ Reports go out in the background within the hour. If OpenBook was off at the tim
 
 - **Check the books**: see [Checking the books](#checking-the-books) below.
 - **Year-end package**: choose **from**, **to** and the **basis** (accrual or cash; the company's unless you choose) and **Download package**: a ZIP of the main reports as Excel files (statements, trial balance, general ledger, aging, 1099 and more) with the 1099 data and a README, plus the mileage log, sales tax liability, inventory valuation and channel sales when you have any. Send it to your accountant instead of exporting reports one by one.
-- **1099 filing data**: a CSV for the **tax year** with each vendor over the threshold, their full tax ID, address, form and box, and amount, ready for a 1099 e-filing service. It contains full tax IDs, so handle it carefully.
+- **1099 filing data**: a CSV for the **tax year** with each vendor over the threshold, their full tax ID, address, form and box, and amount, ready for a 1099 e-filing service. For the IRS's own portal, use **File for the IRS** on the 1099 summary instead ([Filing 1099s](05-purchases.md#filing-1099s)). It contains full tax IDs, so handle it carefully.
 - **Audit requests**: the auditor's list of what to prepare, who has each item and when it's due; see [Audit requests](#audit-requests) below.
 - **Adjusting entries**: journal entries your accountant marks as *adjusting* (the **Adjusting entry** box on the journal entry form or page). The **Trial balance worksheet** report shows unadjusted balances, the adjustments and adjusted balances side by side, and **Adjusting journal entries** lists them.
 

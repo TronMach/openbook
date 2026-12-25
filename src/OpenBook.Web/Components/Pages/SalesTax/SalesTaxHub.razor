@@ -82,6 +82,46 @@
         can change both.
     </p>
 
+    @if (_missed.Count > 0)
+    {
+        <section class="card" aria-labelledby="missed-returns">
+            <h2 id="missed-returns">Earlier returns not filed yet</h2>
+            <p class="muted">These periods still have tax to pay and no return noted as filed. Mark each one filed once you've sent it, or record its payment.</p>
+            <div class="table-wrap">
+                <table class="data">
+                    <thead><tr><th>Agency</th><th>Period</th><th>Was due</th><th class="num">Still to pay</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var m in _missed)
+                        {
+                            var id = $"{m.Agency.Id:N}-{m.To:yyyyMMdd}";
+                            <tr>
+                                <td><a href="/sales-tax/agencies/@m.Agency.Id">@m.Agency.Name</a></td>
+                                <td><a href="/reports/sales-tax?preset=Custom&amp;from=@m.From.ToString("yyyy-MM-dd")&amp;to=@m.To.ToString("yyyy-MM-dd")">@Labels.Date(m.From) – @Labels.Date(m.To)</a></td>
+                                <td>@Labels.Date(m.DueOn)</td>
+                                <td class="num">@Labels.Amount(m.Unpaid)</td>
+                                <td>
+                                    <ActionLink Class="button secondary" Href="@($"/sales-tax/pay?agency={m.Agency.Id}&period={m.To:yyyy-MM-dd}")">Pay</ActionLink>
+                                    <details class="menu">
+                                        <summary class="button secondary">Mark filed</summary>
+                                        <PostForm Action="/sales-tax/filings" data-enhance="false">
+                                            <AntiforgeryToken />
+                                            <input type="hidden" name="agencyId" value="@m.Agency.Id" />
+                                            <input type="hidden" name="periodTo" value="@m.To.ToString("yyyy-MM-dd")" />
+                                            <div class="field"><label for="filed-@id">Filed on</label><input id="filed-@id" name="filedOn" type="date" value="@_today.ToString("yyyy-MM-dd")" /></div>
+                                            <div class="field"><label for="reported-@id">Tax reported</label><input id="reported-@id" name="amount" class="amount" inputmode="decimal" value="@m.Tax.ToString("0.00")" /></div>
+                                            <div class="field"><label for="ref-@id">Confirmation number <span class="muted">(optional)</span></label><input id="ref-@id" name="reference" maxlength="100" /></div>
+                                            <div class="actions"><button type="submit">Record the return as filed</button></div>
+                                        </PostForm>
+                                    </details>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
     <section class="card">
         <div class="toolbar">
             <h2>Agencies</h2>
@@ -122,7 +162,7 @@
                                                 <input type="hidden" name="agencyId" value="@a.Id" />
                                                 <input type="hidden" name="periodTo" value="@to.ToString("yyyy-MM-dd")" />
                                                 <div class="field"><label for="filed-@a.Id">Filed on</label><input id="filed-@a.Id" name="filedOn" type="date" value="@_today.ToString("yyyy-MM-dd")" /></div>
-                                                <div class="field"><label for="reported-@a.Id">Tax reported</label><input id="reported-@a.Id" name="amount" class="amount" inputmode="decimal" value="@_owed.GetValueOrDefault(a.Id).ToString("0.00")" /></div>
+                                                <div class="field"><label for="reported-@a.Id">Tax reported</label><input id="reported-@a.Id" name="amount" class="amount" inputmode="decimal" value="@Math.Max(0m, _periods.FirstOrDefault(p => p.Agency.Id == a.Id && p.To == to)?.Tax ?? 0m).ToString("0.00")" /></div>
                                                 <div class="field"><label for="ref-@a.Id">Confirmation number <span class="muted">(optional)</span></label><input id="ref-@a.Id" name="reference" maxlength="100" /></div>
                                                 <div class="actions"><button type="submit">Record the return as filed</button></div>
                                             </PostForm>
@@ -347,6 +387,8 @@
     private IReadOnlyList<SalesTaxFiling> _filings = [];
     private IReadOnlyList<ExemptCustomer> _exempt = [];
     private IReadOnlyDictionary<Guid, decimal> _owed = new Dictionary<Guid, decimal>();
+    private IReadOnlyList<TaxPeriod> _periods = [];
+    private IReadOnlyList<TaxPeriod> _missed = [];
     private Dictionary<Guid, string> _agencyNames = [];
     private Dictionary<Guid, TaxRate> _rateById = [];
 
@@ -360,6 +402,11 @@
         _filings = await Payments.FilingsAsync();
         _exempt = await Reports.ExemptCustomersAsync();
         _owed = await Payments.OwedAsync(_today);
+        _periods = await Payments.PeriodsAsync(_today);
+        // The newest period has its own place beside the agency; these are the ones before it.
+        var due = SalesTaxPaymentService.ReturnsDue(_periods).Select(r => (r.Agency.Id, r.To)).ToHashSet();
+        var newest = _periods.GroupBy(p => p.Agency.Id).ToDictionary(g => g.Key, g => g.Max(p => p.To));
+        _missed = [.. _periods.Where(p => due.Contains((p.Agency.Id, p.To)) && p.To != newest[p.Agency.Id]).OrderBy(p => p.DueOn)];
         _agencyNames = _agencies.ToDictionary(a => a.Id, a => a.Name);
         _rateById = _rates.ToDictionary(r => r.Id);
     }

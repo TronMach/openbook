@@ -245,6 +245,9 @@
   <data name="1099" xml:space="preserve">
     <value>1099</value>
   </data>
+  <data name="1099s to send and file" xml:space="preserve">
+    <value>1099s to send and file</value>
+  </data>
   <data name="16 State wages" xml:space="preserve">
     <value>16 State wages</value>
   </data>
@@ -2666,6 +2669,9 @@
   <data name="due {0}" xml:space="preserve">
     <value>due {0}</value>
   </data>
+  <data name="Due {0}" xml:space="preserve">
+    <value>Due {0}</value>
+  </data>
   <data name="Due {0}, once the quarter ends" xml:space="preserve">
     <value>Due {0}, once the quarter ends</value>
   </data>
@@ -4300,6 +4306,9 @@
   </data>
   <data name="Its settlement" xml:space="preserve">
     <value>Its settlement</value>
+  </data>
+  <data name="January filing" xml:space="preserve">
+    <value>January filing</value>
   </data>
   <data name="Job title" xml:space="preserve">
     <value>Job title</value>
