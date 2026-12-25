@@ -123,6 +123,8 @@ public sealed class TaxBalanceSheetTests : IAsyncLifetime
         Assert.Equal("Loans from shareholders", TaxLines.Find("s.L19")!.Name);
         Assert.Equal("Retained earnings", TaxLines.Find("s.L24")!.Name);
         Assert.Equal("Retained earnings, unappropriated", TaxLines.Find("k.L25")!.Name);
+        // The 2026 Schedule C moved these two; accounts keep the key they were mapped to.
+        Assert.Equal(("16c", "27b"), (TaxLines.Find("c.16b")!.Line, TaxLines.Find("c.27a")!.Line));
         Assert.Equal("Less cost of treasury stock", TaxLines.Find("k.L27")!.Name);
         Assert.Equal("Other investments", TaxLines.Find("s.L9")!.Name);
         Assert.Equal("Other investments", TaxLines.Find("p.L8")!.Name);

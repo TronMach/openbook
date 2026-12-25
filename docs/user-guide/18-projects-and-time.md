@@ -61,7 +61,7 @@ Billable time needs a customer or project and a service. A **rate per hour** typ
 
 The mileage log by year is your record for taxes. The IRS business rates are filled in at the bottom of the page; check them before filing, and an accountant can add later years as they're announced (**Set rate**).
 
-A trip that's been paid back keeps its date, miles and driver, and can't be deleted, until its bill is voided. **Pay people back for their trips** (on the Mileage page, once someone on **People and rates** is linked to a vendor record): choose the person and **Trips through** a date, and **Enter the bill**. OpenBook bills their trips not paid back yet, each at its year's mileage rate, to their vendor record on "Mileage Reimbursement" (an expense account it adds the first time), to pay with **Pay bills** like any other. Voiding that bill makes the trips due again. Other out-of-pocket costs go on an expense claim (below).
+A trip that's been paid back keeps its date, miles and driver, and can't be deleted, until its bill is voided. **Pay people back for their trips** (on the Mileage page, once someone on **People and rates** is linked to a vendor record): choose the person and **Trips through** a date, and **Enter the bill**. OpenBook bills their trips not paid back yet, each at the mileage rate for its day (for 2026, 72.5 cents through June and 76 cents from July 1), to their vendor record on "Mileage Reimbursement" (an expense account it adds the first time), to pay with **Pay bills** like any other. Voiding that bill makes the trips due again. Other out-of-pocket costs go on an expense claim (below).
 
 ## Expense claims
 
