@@ -134,8 +134,6 @@
     };
     document.addEventListener('input', watchChanges);
     document.addEventListener('change', watchChanges);
-    // A form that comes back with an error loses what was typed; a long sheet (a stock count) shouldn't.
-    const typedKey = form => 'ob-typed:' + location.pathname;
     // The closing date password box on a refused page goes with whichever form is sent next.
     document.addEventListener('submit', e => {
         const box = document.getElementById('ob-closing-password');
@@ -153,32 +151,6 @@
         const name = form.querySelector('input[name="name"]');
         if (name && !name.value) name.value = document.title.replace(/\s*·\s*OpenBook\s*$/, '').trim().slice(0, 40);
     });
-    document.addEventListener('submit', e => {
-        const form = e.target;
-        if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-keep-typed')) return;
-        // Everything but what mustn't be kept: a password stays out of storage, whichever form it's on.
-        const typed = {};
-        for (const field of form.querySelectorAll('input:not([type="password"], [type="hidden"], [type="file"], [type="radio"]), select:not([multiple]), textarea'))
-            if (field.name) typed[field.name] = field.type === 'checkbox' ? field.checked : field.value;
-        try { sessionStorage.setItem(typedKey(form), JSON.stringify(typed)); } catch { /* the sheet just comes back empty */ }
-    });
-    function restoreTyped() {
-        const form = document.querySelector('form[data-keep-typed]');
-        if (!form) return;
-        try {
-            const saved = sessionStorage.getItem(typedKey(form));
-            sessionStorage.removeItem(typedKey(form));
-            if (!saved || !new URLSearchParams(location.search).has('error')) return;
-            for (const [name, value] of Object.entries(JSON.parse(saved))) {
-                const field = form.querySelector(`[name="${CSS.escape(name)}"]`);
-                if (field?.type === 'checkbox') field.checked = value === true;
-                else if (field) field.value = value;
-            }
-        } catch { /* nothing to bring back */ }
-    }
-    restoreTyped();
-    window.Blazor?.addEventListener?.('enhancedload', restoreTyped);
-
     document.addEventListener('submit', e => {
         const form = e.target;
         if (form instanceof HTMLFormElement && form.hasAttribute('data-needs-saved') && unsaved

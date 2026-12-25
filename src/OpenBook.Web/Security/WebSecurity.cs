@@ -214,6 +214,8 @@ public static class WebSecurity
     {
         if (ctx.Request.Path.StartsWithSegments("/api"))
             ctx.Response.StatusCode = apiStatus;
+        else if (apiStatus == StatusCodes.Status401Unauthorized && LostPost.ReturnUrl(ctx.Request) is { } page)
+            ctx.Response.Redirect(ctx.Request.PathBase + ctx.Options.LoginPath + QueryString.Create(ctx.Options.ReturnUrlParameter, page));
         else
             ctx.Response.Redirect(ctx.RedirectUri);
         return Task.CompletedTask;

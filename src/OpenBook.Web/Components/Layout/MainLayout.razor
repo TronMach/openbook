@@ -1,4 +1,7 @@
 @using OpenBook.Domain.Companies
+@using System.Security.Claims
+@using System.Security.Cryptography
+@using System.Text
 @using Microsoft.AspNetCore.Diagnostics
 @inherits OrderedLayout
 @inject OpenBook.Application.Companies.ViewModeService Views
@@ -168,7 +171,14 @@
 
 @* One menu in both views (first-look review, 2026-12-21): the simple view's menu bar above, no second column of
    shortcuts beside the page. *@
-<main class="page" id="main" tabindex="-1">
+@* data-who and the two texts are typed.js's: whose typing it may put back after a refused save, and what it says then. *@
+<main class="page" id="main" tabindex="-1" data-who="@_who"
+      data-typed-back="@(_who is null ? null : L["What you typed is back in the form. Check it, then save again."].Value)"
+      data-type-again="@(_who is null ? null : L["For safety these aren't kept, so enter them again:"].Value)">
+    @if (_lost)
+    {
+        <div class="alert error" role="alert" data-lost>@L["You had been signed out, so what you just sent wasn't saved."]</div>
+    }
     <ClosingPasswordBox />
     <ConnectionsPausedBanner />
     @if (SetUpFrom is { } area)
@@ -218,6 +228,12 @@
     // The page's own address, then #main: a page drawn for a missing address keeps that address.
     private string _toMain = "#main";
 
+    // An opaque mark for this person in this company (typed.js); null while signed out.
+    private string? _who;
+
+    // A form came in after the session had ended (LostPost).
+    private bool _lost;
+
     protected override async Task OnInitializedAsync()
     {
         var missing = HttpContext?.Features.Get<IStatusCodeReExecuteFeature>();
@@ -229,6 +245,9 @@
         if (missing is not null)
             return;
         var view = await Views.CurrentAsync(HttpContext.RequestAborted);
+        if (HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) is { } person)
+            _who = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{view.CompanyId}:{person}")))[..16];
+        _lost = HttpContext.Request.Query.ContainsKey(LostPost.Query);
         _edition = view.Edition;
         _settlements = view.Settlements;
         _dispatch = view.Dispatch;

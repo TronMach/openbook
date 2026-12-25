@@ -135,6 +135,12 @@ Wherever you pick a customer, vendor, product or account, the field is a search 
 
 Products can be found by barcode too: scan into the product field and press Enter.
 
+## When a save is refused
+
+When OpenBook can't save a form, the message at the top says why, and what you typed is still in the boxes: put right what it names and save again. For safety a few things aren't kept and have to be entered again, and the page names them: passwords, dates of birth, Social Security, tax ID, bank account, routing and card numbers, keys and codes, and files you'd chosen.
+
+If you'd been signed out while the form was open (see [Getting started](01-getting-started.md#signing-in-and-out)), sign in again and you're back on the form, with a message that it wasn't saved and what you typed still in it. Only you get it back, in the same tab and within half an hour. Longer documents such as invoices and bills keep a draft as you type instead.
+
 ## Keyboard shortcuts
 
 **Help → Keyboard shortcuts** (or press `?` anywhere outside a text box) lists every shortcut, grouped by where it works: anywhere, going to an area, your top bar, starting something new, choosing a customer, item or account, account registers and writing an email. The page has a **Print** button for a one-page sheet to keep by the keyboard. On a Mac the list shows `⌘` (Command) where other computers have `Ctrl`, and `⌥` (Option) for `Alt`.

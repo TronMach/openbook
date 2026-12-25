@@ -3413,6 +3413,9 @@
   <data name="For people whose computer can't make a passkey. They need two-factor sign-in turned on, and passkeys they add from there still wait for an admin. Only with Any device chosen." xml:space="preserve">
     <value>For people whose computer can't make a passkey. They need two-factor sign-in turned on, and passkeys they add from there still wait for an admin. Only with Any device chosen.</value>
   </data>
+  <data name="For safety these aren't kept, so enter them again:" xml:space="preserve">
+    <value>For safety these aren't kept, so enter them again:</value>
+  </data>
   <data name="For sales order" xml:space="preserve">
     <value>For sales order</value>
   </data>
@@ -10415,6 +10418,9 @@
   <data name="What you still do:" xml:space="preserve">
     <value>What you still do:</value>
   </data>
+  <data name="What you typed is back in the form. Check it, then save again." xml:space="preserve">
+    <value>What you typed is back in the form. Check it, then save again.</value>
+  </data>
   <data name="What you were doing, what you expected, and what would help. Leave out names, amounts and anything else from your books." xml:space="preserve">
     <value>What you were doing, what you expected, and what would help. Leave out names, amounts and anything else from your books.</value>
   </data>
@@ -10717,6 +10723,9 @@
   </data>
   <data name="You don't have access to that" xml:space="preserve">
     <value>You don't have access to that</value>
+  </data>
+  <data name="You had been signed out, so what you just sent wasn't saved." xml:space="preserve">
+    <value>You had been signed out, so what you just sent wasn't saved.</value>
   </data>
   <data name="You have 1 key" xml:space="preserve">
     <value>You have 1 key</value>
