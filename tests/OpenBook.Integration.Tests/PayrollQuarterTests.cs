@@ -399,6 +399,50 @@ public sealed class PayrollQuarterTests : IAsyncLifetime
         Assert.Empty(await Quarters(q => q.NewHiresAsync(D(1, 31))));
     }
 
+    [Fact]
+    public async Task Someone_hired_again_is_listed_as_a_new_hire_again()
+    {
+        var robin = await Hire("Robin", 20m, "123-45-6786", hired: D(1, 5));
+        await Quarters(q => q.SetNewHireReportedAsync(robin.Id, D(1, 8)));
+        Task<Employee> Save(DateOnly hired, DateOnly? left) => Payroll(s => s.UpdateEmployeeAsync(robin.Id,
+            new EmployeeDetails("Robin", "Baker", null, hired, left, PayType.Hourly, 20m, PayFrequency.Weekly), null, null, null));
+
+        // A hire date put right by a few days is the same hire.
+        Assert.Equal(D(1, 8), (await Save(D(1, 12), null)).NewHireReportedOn);
+        Assert.Equal(D(1, 8), (await Save(D(1, 12), D(3, 31))).NewHireReportedOn);
+        // Back in July after more than 60 days away, they're reported again.
+        Assert.Null((await Save(D(7, 1), null)).NewHireReportedOn);
+        Assert.Equal((robin.Id, D(7, 11)), (await Quarters(q => q.NewHiresAsync(D(7, 2)))).Select(e => (e.Id, e.NewHireDue)).Single());
+    }
+
+    [Fact]
+    public async Task A_states_payment_still_shows_once_its_only_paycheck_is_voided()
+    {
+        var sam = await Payroll(s => s.CreateEmployeeAsync(new EmployeeDetails("Sam", "Baker", "1 Oak St\nMobile, AL 36602", new DateOnly(2025, 6, 2), null, PayType.Hourly, 20m,
+            PayFrequency.Weekly, WorkState: "AL"), null, null, null));
+        var paycheck = await Pay(sam, D(1, 9));
+        var owed = (await Quarters(q => q.LiabilitiesAsync())).Agencies.Single(a => a.Agency == PayrollAgency.UnemploymentAL).Owed;
+        Assert.True(owed > 0m);
+        await Quarters(q => q.RecordPaymentAsync(new RecordPayrollPayment(PayrollAgency.UnemploymentAL, D(1, 1), D(3, 31), D(4, 10), owed, _checking.Id)));
+        await Payroll(s => s.VoidAsync(paycheck.Id, "Not cashed"));
+
+        var left = (await Quarters(q => q.LiabilitiesAsync())).Agencies.Single(a => a.Agency == PayrollAgency.UnemploymentAL);
+        Assert.Equal((0m, owed), (left.Owed, left.Unapplied));
+    }
+
+    [Fact]
+    public async Task A_payable_that_still_holds_payroll_taxes_stays_active()
+    {
+        var paycheck = await Pay(await Hire("Lee", 25m, "123-45-6787"), D(1, 9));
+        var fica = (await Payroll(s => s.GetSettingsAsync())).FicaAccountId!.Value;
+        Task<Account> Deactivate() => _db.InScope(sp => sp.GetRequiredService<OpenBook.Application.Accounts.AccountService>().DeactivateAsync(fica));
+        Assert.Equal("account.in_use", (await Assert.ThrowsAsync<DomainException>(Deactivate)).Code);
+
+        // With nothing left in it, it can go.
+        await Payroll(s => s.VoidAsync(paycheck.Id, "Not cashed"));
+        Assert.False((await Deactivate()).IsActive);
+    }
+
     private static string Dollars(decimal amount) => decimal.Truncate(amount).ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture);
 
     private static string Cents(decimal amount) => ((int)((amount - decimal.Truncate(amount)) * 100m)).ToString("00", System.Globalization.CultureInfo.InvariantCulture);

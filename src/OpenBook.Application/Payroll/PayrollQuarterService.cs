@@ -231,6 +231,10 @@ public sealed partial class PayrollQuarterService(
             }
         }
 
+        // An agency with a payment that stands and no paychecks left (its last one voided) still shows what was paid.
+        plans.AddRange(payments.Where(p => p.Counts && !p.Outside).Select(p => p.Agency).Distinct().Where(a => plans.All(x => x.Item1 != a))
+            .Order().Select(a => (a, new DepositPlan([], []))).ToList());
+
         var agencies = new List<AgencyLiabilities>();
         foreach (var (agency, plan) in plans)
         {
