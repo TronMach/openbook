@@ -231,6 +231,17 @@ public sealed class PayrollTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_hourly_quarter_from_before_OpenBook_is_entered_in_one_paycheck()
+    {
+        await On();
+        var hourly = await NewEmployee();
+        // 13 weeks of 40 hours. A paycheck OpenBook pays covers a month at most, so it stops at 400.
+        PaycheckDraft Hours(bool history) => new(hourly.Id, new DateOnly(2027, history ? 1 : 3, 1), new DateOnly(2027, 3, 31), new DateOnly(2027, 3, 31), 520m, IsHistory: history);
+        Assert.Equal(13_000m, (await In(s => s.CreateDraftAsync(Hours(true)))).Gross);
+        Assert.Equal("paycheck.hours", (await Assert.ThrowsAsync<DomainException>(() => In(s => s.CreateDraftAsync(Hours(false))))).Code);
+    }
+
+    [Fact]
     public async Task Voiding_reverses_the_entry_and_a_discarded_draft_posts_nothing()
     {
         await On();
