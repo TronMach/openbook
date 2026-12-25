@@ -227,7 +227,7 @@ When you deposit a tax, record it on **Payroll → Pay liabilities** (see [Payin
 
 ### Voiding
 
-Void a paycheck only if it wasn't cashed and its quarter hasn't been filed: its entry is reversed on the same date. If its taxes were already deposited, they count toward your next deposit. A cashed paycheck that was wrong is put right on the employee's next paycheck instead.
+Void a paycheck only if it wasn't cashed and its quarter hasn't been filed: its entry is reversed on the same date. If its taxes were already deposited, they count toward the quarter's next deposit (for FUTA, the year's): **Pay liabilities** shows it as partly paid. A cashed paycheck that was wrong is put right on the employee's next paycheck instead.
 
 Once a quarter's 941 is marked filed, OpenBook won't void or approve a paycheck dated in that quarter, because the return would no longer match. Correct it on a later paycheck and file a Form 941-X for the quarter (see the IRS's instructions for Form 941-X). If the 941 was marked filed by mistake, **Remove the filing note** on the quarter's page opens it again.
 
@@ -375,7 +375,9 @@ Due dates that fall on a weekend or a legal holiday move to the next business da
 
 The IRS sets your deposit schedule each year from the 941 taxes of the July to June before (the "lookback period"); check it each fall in **Payroll settings**. When it changes on January 1, wait to change the setting until you've filed the fourth quarter's 941, because a change applies to last year's return and deposits too; make January's deposits on the new schedule meanwhile.
 
-When you've paid, choose **Record payment** beside the deposit, or fill in **Record a payment**: who it went to, the paydays it covers, the day you paid, the amount, the bank account and the EFTPS or Georgia confirmation number. OpenBook posts it from the bank to the payable accounts (a 941 deposit is split between Federal Withholding Payable and FICA Payable as the paydays' taxes were). A payment that went wrong is voided from the **Payments** list, which reverses its entry.
+When you've paid, choose **Record payment** beside the deposit, or fill in **Record a payment**: who it went to, the paydays it covers (in one quarter; FUTA carried over several quarters can be paid for all of them at once, within a year), the day you paid, the amount, the bank account and the EFTPS or Georgia confirmation number. OpenBook posts it from the bank to the payable accounts (a 941 deposit is split between Federal Withholding Payable and FICA Payable as the paydays' taxes were). A payment that went wrong is voided from the **Payments** list, which reverses its entry.
+
+When more was paid than its paydays owe (a paycheck was voided after its taxes were deposited, or the payment was too large), the rest counts toward the same quarter's other deposits, or the same year's for FUTA. What's still left is shown under the agency. It isn't carried into the next quarter: on the 941's line 15 you choose whether an overpayment is applied to the next return or refunded.
 
 What's due in the next 10 days, or is late, also shows on the home page's to-do list and on **Payroll**.
 
