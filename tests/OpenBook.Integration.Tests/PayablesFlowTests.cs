@@ -181,7 +181,7 @@ public sealed class PayablesFlowTests : IAsyncLifetime
 
         var strict = await In<PayablesService, Report1099>(s => s.Report1099Async(2026, threshold: 5000m));
         Assert.False(Assert.Single(strict.Vendors).MeetsThreshold);
-        Assert.Equal(600m, PayablesService.DefaultThreshold(2025));
+        Assert.Equal((600m, 2000m, 2100m), (PayablesService.DefaultThreshold(2025), PayablesService.DefaultThreshold(2026), PayablesService.DefaultThreshold(2027)));
     }
 
     [Theory] // Instructions for Forms 1099-MISC and 1099-NEC (Rev. December 2026): box 10 stayed at $600 when the others went to $2,000.
