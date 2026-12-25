@@ -2,6 +2,7 @@
 @using OpenBook.Domain.Companies
 @using OpenBook.Web.Endpoints
 @inject FormDesignService Designs
+@inject NavigationManager Navigation
 @inject FormFontService Fonts
 
 <PageTitle>Invoice style · OpenBook</PageTitle>
@@ -87,7 +88,7 @@
             </ul>
             <div class="design-preview">
                 <iframe name="preset-preview" title="Preview of a ready-made design" src="@PresetPreview(FormDesignPresets.All[0].Key, FormDocuments.Invoice)"></iframe>
-                <p class="muted">A sample document with your company's details. <a class="preset-back" href="#ready-made">Back to the designs</a></p>
+                <p class="muted">A sample document with your company's details. <a class="preset-back" href="@OnThisPage.Part(Navigation, "ready-made")">Back to the designs</a></p>
             </div>
         </div>
     </section>

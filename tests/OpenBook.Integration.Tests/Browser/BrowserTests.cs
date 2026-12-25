@@ -73,6 +73,31 @@ public sealed partial class BrowserTests(BrowserApp app)
         await p.Keyboard.PressAsync("g");
         await p.Keyboard.PressAsync("s");
         await p.WaitForURLAsync(new Regex("/sales$"));
+    [BrowserFact]
+    public async Task Links_to_a_part_of_the_page_open_it_and_take_the_focus_there()
+    {
+        var invoice = await app.InScope(async sp =>
+        {
+            var item = await sp.GetRequiredService<ItemService>().CreateQuickAsync($"Loaf {Guid.NewGuid():N}", ItemType.NonInventory, 8m, false, null);
+            var customer = await sp.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails($"Rosa {Guid.NewGuid():N}"));
+            return (await sp.GetRequiredService<InvoiceService>().CreateAsync(new CreateInvoiceCommand(customer.Id, DateOnly.FromDateTime(DateTime.Today), [new SalesLineDraft(item.Id, null, 1m, 8m)]))).Id;
+        });
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync($"/sales/invoices/{invoice}", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await p.Locator("details.page-menu summary").Filter(new() { HasTextRegex = new Regex("More") }).First.ClickAsync();
+        await p.GetByRole(AriaRole.Link, new() { Name = "Void this invoice" }).ClickAsync();
+        await Assertions.Expect(p.Locator("details#void")).ToHaveAttributeAsync("open", "", new() { Timeout = Slow });
+        await Assertions.Expect(p.Locator("details#void > summary")).ToBeFocusedAsync();
+        Assert.EndsWith($"/sales/invoices/{invoice}#void", p.Url, StringComparison.Ordinal);
+
+        await p.Locator(".skip-link").FocusAsync();
+        await p.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(p.Locator("#main")).ToBeFocusedAsync(new() { Timeout = Slow });
+        Assert.EndsWith($"/sales/invoices/{invoice}#main", p.Url, StringComparison.Ordinal);
+        await page.AssertCleanAsync();
+    }
+
         await page.AssertCleanAsync();
     }
 

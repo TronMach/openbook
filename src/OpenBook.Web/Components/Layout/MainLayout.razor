@@ -5,7 +5,7 @@
 @inject NavigationManager Navigation
 @inject OpenBook.Application.Drafts.DraftService DraftService
 
-<a class="skip-link" href="#main">@L["Skip to content"]</a>
+<a class="skip-link" href="@_toMain">@L["Skip to content"]</a>
 <AuthorizeView>
     <Authorized>
         <header class="topbar">
@@ -215,13 +215,18 @@
     // Where the view switch comes back to: this page, query included.
     private string ReturnUrl => "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
 
+    // The page's own address, then #main: a page drawn for a missing address keeps that address.
+    private string _toMain = "#main";
+
     protected override async Task OnInitializedAsync()
     {
+        var missing = HttpContext?.Features.Get<IStatusCodeReExecuteFeature>();
+        _toMain = missing is null ? OnThisPage.Part(Navigation, "main") : OnThisPage.Part(missing.OriginalPath + missing.OriginalQueryString, "main");
         if (HttpContext?.User.Identity?.IsAuthenticated != true)
             return;
         // A re-executed status page must draw without waiting: the framework doesn't wait for it, and would dispose
         // its services under a query on a database that really waits. So "not found" shows the usual menu.
-        if (HttpContext.Features.Get<IStatusCodeReExecuteFeature>() is not null)
+        if (missing is not null)
             return;
         var view = await Views.CurrentAsync(HttpContext.RequestAborted);
         _edition = view.Edition;
