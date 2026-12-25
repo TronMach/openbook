@@ -407,6 +407,9 @@
   <data name="A new document you leave before saving is kept here, and so is one you save as a draft. Continue it to finish it; it disappears once it's saved. Drafts aren't in the books or reports and take no number until they're saved." xml:space="preserve">
     <value>A new document you leave before saving is kept here, and so is one you save as a draft. Continue it to finish it; it disappears once it's saved. Drafts aren't in the books or reports and take no number until they're saved.</value>
   </data>
+  <data name="A new document you've started is kept as a draft." xml:space="preserve">
+    <value>A new document you've started is kept as a draft.</value>
+  </data>
   <data name="A new owner or class applies to what's entered from now on." xml:space="preserve">
     <value>A new owner or class applies to what's entered from now on.</value>
   </data>
@@ -2008,6 +2011,9 @@
   </data>
   <data name="Close the rest of the return" xml:space="preserve">
     <value>Close the rest of the return</value>
+  </data>
+  <data name="Close this message" xml:space="preserve">
+    <value>Close this message</value>
   </data>
   <data name="Close this return? Nothing more can be received on it." xml:space="preserve">
     <value>Close this return? Nothing more can be received on it.</value>
@@ -4619,6 +4625,9 @@
   <data name="Load board" xml:space="preserve">
     <value>Load board</value>
   </data>
+  <data name="Load the page again" xml:space="preserve">
+    <value>Load the page again</value>
+  </data>
   <data name="Load {0}" xml:space="preserve">
     <value>Load {0}</value>
   </data>
@@ -5957,6 +5966,9 @@
   <data name="Open: {0}{1}. Type the amount and it's applied to the oldest first." xml:space="preserve">
     <value>Open: {0}{1}. Type the amount and it's applied to the oldest first.</value>
   </data>
+  <data name="OpenBook can't be reached. Check that it's running, then try again or load the page again." xml:space="preserve">
+    <value>OpenBook can't be reached. Check that it's running, then try again or load the page again.</value>
+  </data>
   <data name="OpenBook can't send this return to the IRS yet. Print the PDF form above, sign it and mail it, or have a payroll or tax service e-file it. There's nothing you need to do here." xml:space="preserve">
     <value>OpenBook can't send this return to the IRS yet. Print the PDF form above, sign it and mail it, or have a payroll or tax service e-file it. There's nothing you need to do here.</value>
   </data>
@@ -5986,6 +5998,9 @@
   </data>
   <data name="OpenBook fills in the tips on lines 5b and 9. It leaves lines 5f (tips the IRS sent you a notice about), 8 (third-party sick pay) and 11 (the research credit) blank, and any group-term life insurance out of line 9: fill those in yourself if they apply to you." xml:space="preserve">
     <value>OpenBook fills in the tips on lines 5b and 9. It leaves lines 5f (tips the IRS sent you a notice about), 8 (third-party sick pay) and 11 (the research credit) blank, and any group-term life insurance out of line 9: fill those in yourself if they apply to you.</value>
+  </data>
+  <data name="OpenBook paused this page." xml:space="preserve">
+    <value>OpenBook paused this page.</value>
   </data>
   <data name="OpenBook sees this browser at {0}: {1}." xml:space="preserve">
     <value>OpenBook sees this browser at {0}: {1}.</value>
@@ -7499,6 +7514,9 @@
   <data name="Restricted or secret key" xml:space="preserve">
     <value>Restricted or secret key</value>
   </data>
+  <data name="Resume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
   <data name="Retainage" xml:space="preserve">
     <value>Retainage</value>
   </data>
@@ -8330,6 +8348,9 @@
   <data name="Something went wrong" xml:space="preserve">
     <value>Something went wrong</value>
   </data>
+  <data name="Something went wrong on this page. Load it again to go on: a new document's draft is kept." xml:space="preserve">
+    <value>Something went wrong on this page. Load it again to go on: a new document's draft is kept.</value>
+  </data>
   <data name="Sorry, there is no page at this address." xml:space="preserve">
     <value>Sorry, there is no page at this address.</value>
   </data>
@@ -8485,6 +8506,9 @@
   </data>
   <data name="Still added to" xml:space="preserve">
     <value>Still added to</value>
+  </data>
+  <data name="Still not connected. Seconds until the next try:" xml:space="preserve">
+    <value>Still not connected. Seconds until the next try:</value>
   </data>
   <data name="Still open" xml:space="preserve">
     <value>Still open</value>
@@ -8936,6 +8960,9 @@
   <data name="The company that's open can't be archived. Open another company first." xml:space="preserve">
     <value>The company that's open can't be archived. Open another company first.</value>
   </data>
+  <data name="The connection to OpenBook was lost. Trying again…" xml:space="preserve">
+    <value>The connection to OpenBook was lost. Trying again…</value>
+  </data>
   <data name="The contributions and assessment are what the paychecks took." xml:space="preserve">
     <value>The contributions and assessment are what the paychecks took.</value>
   </data>
@@ -9365,9 +9392,6 @@
   <data name="Their stock and cost aren't in the books until they are" xml:space="preserve">
     <value>Their stock and cost aren't in the books until they are</value>
   </data>
-  <data name="Theme" xml:space="preserve">
-    <value>Theme</value>
-  </data>
   <data name="then" xml:space="preserve">
     <value>then</value>
   </data>
@@ -9529,6 +9553,9 @@
   </data>
   <data name="This OpenBook server keeps one company. For another company, run another OpenBook server with its own database. OpenBook Desktop and OpenBook Server for Windows keep several companies and switch between them here." xml:space="preserve">
     <value>This OpenBook server keeps one company. For another company, run another OpenBook server with its own database. OpenBook Desktop and OpenBook Server for Windows keep several companies and switch between them here.</value>
+  </data>
+  <data name="This page couldn't be resumed. Try again, or load the page again." xml:space="preserve">
+    <value>This page couldn't be resumed. Try again, or load the page again.</value>
   </data>
   <data name="this page from the top bar" xml:space="preserve">
     <value>this page from the top bar</value>

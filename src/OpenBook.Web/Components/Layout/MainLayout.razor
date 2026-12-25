@@ -111,7 +111,7 @@
                         <a href="/account/top-bar">@L["Customize the top bar"]</a>
                     }
                     <hr />
-                    <button type="button" id="theme-toggle" class="link theme-toggle" aria-label="@L["Theme"]">Theme: auto</button>
+                    <button type="button" id="theme-toggle" class="link theme-toggle">Theme: auto</button>
                     <form method="post" action="/account/view">
                         <AntiforgeryToken />
                         <input type="hidden" name="view" value="@(_simple ? "Full" : "Simple")" />
@@ -188,10 +188,10 @@
     @Body
 </main>
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+<div id="blazor-error-ui" role="alert" data-nosnippet>
+    @L["Something went wrong on this page. Load it again to go on: a new document's draft is kept."]
+    <a href="." class="reload">@L["Load the page again"]</a>
+    <button type="button" class="link dismiss" aria-label="@L["Close this message"]">🗙</button>
 </div>
 
 @code {
