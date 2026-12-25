@@ -162,8 +162,10 @@ public static class DependencyInjection
         {
             if (storage is { Provider: DatabaseProvider.Sqlite })
                 await SqliteBackupService.PrepareToMigrateAsync(db, storage, ct);
-            await RefuseNewerAsync(db, storage, ct);
-            await db.Database.MigrateAsync(ct);
+            // Only when there's something to apply: MigrateAsync first compares the whole model with the last migration's, which
+            // took seconds of every start (speed audit SP-3). A new database and every update still do.
+            if (await RefuseNewerAsync(db, storage, ct))
+                await db.Database.MigrateAsync(ct);
         }
         catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 26 && storage is { Encrypted: true })
         {
@@ -190,12 +192,14 @@ public static class DependencyInjection
     /// A database a newer OpenBook has updated would be misread, and could be damaged, by this one, which knows nothing of
     /// what changed. Going back a version means going back to the data from before the update too.
     /// </summary>
-    private static async Task RefuseNewerAsync(OpenBookDbContext db, OpenBookStorage? storage, CancellationToken ct)
+    /// <returns>Whether this version has migrations the database hasn't had yet.</returns>
+    private static async Task<bool> RefuseNewerAsync(OpenBookDbContext db, OpenBookStorage? storage, CancellationToken ct)
     {
         var known = db.Database.GetMigrations().ToHashSet(StringComparer.Ordinal);
-        var newer = (await db.Database.GetAppliedMigrationsAsync(ct)).Where(m => !known.Contains(m)).ToList();
+        var applied = (await db.Database.GetAppliedMigrationsAsync(ct)).ToList();
+        var newer = applied.Where(m => !known.Contains(m)).ToList();
         if (newer.Count == 0)
-            return;
+            return applied.Count < known.Count;
         var goBack = storage is { Provider: DatabaseProvider.Sqlite }
             ? $"the newest pre-upgrade-… copy in {storage.BackupDirectory}, with the restore-backup command"
             : "the backup you took before that update, with pg_restore";
