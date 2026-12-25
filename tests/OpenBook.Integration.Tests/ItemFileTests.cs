@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using OpenBook.Application.CustomFields;
 using OpenBook.Application.Inventory;
@@ -107,6 +108,41 @@ public sealed class ItemFileTests : IAsyncLifetime
         Assert.False(preview.CanImport);
         var refused = await Assert.ThrowsAsync<DomainException>(() => In<ItemFileService, ItemFilePlan>(s => s.ImportAsync(csv, Options)));
         Assert.Equal("import.nothing_new", refused.Code);
+    }
+
+    [Fact]
+    public async Task Many_new_columns_become_fields_with_one_audit_record_for_each_item()
+    {
+        var names = Enumerable.Range(1, 20).Select(c => $"Extra {c}").ToList();
+        var csv = "Item,Color," + string.Join(',', names) + "\n"
+            + string.Join('\n', new[] { "Mug", "Design work" }.Select(item => $"{item},Red,{string.Join(',', names.Select(n => $"{item} {n}"))}")) + "\n";
+        var audited = await _db.InDb(d => d.AuditRecords.CountAsync(a => a.EntityType == "item"));
+
+        await In<ItemFileService, ItemFilePlan>(s => s.ImportAsync(csv, Options with { NewFields = names }));
+
+        foreach (var item in new[] { _mug, _design })
+        {
+            var values = (await In<CustomFieldService, IReadOnlyList<CustomFieldEntry>>(s => s.EntriesAsync("item", item.Id))).ToDictionary(e => e.Field.Name, e => e.Value);
+            Assert.Equal("Red", values["Color"]);
+            Assert.All(names, n => Assert.Equal($"{item.Name} {n}", values[n]));
+        }
+
+        var added = await _db.InDb(d => d.AuditRecords.Where(a => a.EntityType == "item").ToListAsync());
+        Assert.Equal(audited + 2, added.Count);
+        Assert.Contains(added, a => a.EntityId == _mug.Id && a.Before?.Contains("Blue", StringComparison.Ordinal) == true && a.After!.Contains("Mug Extra 20", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_import_makes_only_so_many_new_fields()
+    {
+        var names = Enumerable.Range(0, ItemFileService.MaxNewFields + 1).Select(c => $"Extra {c}").ToList();
+        var csv = "Item," + string.Join(',', names) + "\nMug," + string.Join(',', names) + "\n";
+
+        var refused = await Assert.ThrowsAsync<DomainException>(() => In<ItemFileService, ItemFilePlan>(s => s.PreviewAsync(csv, Options with { NewFields = names })));
+
+        Assert.Equal("import.too_many_fields", refused.Code);
+        // Without them the file is read, and lists them all to choose from.
+        Assert.Equal(names.Count, (await In<ItemFileService, ItemFilePlan>(s => s.PreviewAsync(csv, Options))).NewFields.Count);
     }
 
     [Fact]

@@ -106,6 +106,27 @@ public sealed class CustomFieldService(ICustomFieldStore store, IAttachmentStore
         return field;
     }
 
+    /// <summary>Adds several fields in one save (an import's new columns), each checked and audited as <see cref="CreateAsync"/> does.</summary>
+    public async Task<IReadOnlyList<CustomField>> CreateManyAsync(CustomFieldTarget target, IReadOnlyList<CustomFieldDetails> details, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(details);
+        var fields = (await store.ListFieldsAsync(ct)).ToList();
+        var added = new List<CustomField>();
+        foreach (var one in details)
+        {
+            var field = CustomField.Create(target, one with { Position = one.Position == 0 ? NextPosition(fields, target) : one.Position }, clock.UtcNow);
+            EnsureUnique(fields, field.Target, field.Name, field.Id);
+            fields.Add(field);
+            added.Add(field);
+            store.Add(field);
+            store.Add(Audit(AuditAction.Created, field.Id, null, Snapshot(field)));
+        }
+
+        if (added.Count > 0)
+            await store.SaveChangesAsync(ct);
+        return added;
+    }
+
     /// <summary>Adds ready-made fields (by key) not added yet, in one save; returns those added.</summary>
     public async Task<IReadOnlyList<CustomField>> AddPresetsAsync(IReadOnlyCollection<string> keys, CancellationToken ct = default)
     {
@@ -189,6 +210,35 @@ public sealed class CustomFieldService(ICustomFieldStore store, IAttachmentStore
 
         var shown = (await EntriesAsync(entityType, entityId, ct)).ToDictionary(e => e.Field.Id, e => e.Field);
         var stored = (await store.ListValuesAsync([entityId], ct)).Where(v => v.LineNumber == 0).ToDictionary(v => v.FieldId);
+        if (Change(entityType, entityId, shown, stored, values))
+            await store.SaveChangesAsync(ct);
+        return await EntriesAsync(entityType, entityId, ct);
+    }
+
+    /// <summary>
+    /// <see cref="SaveAsync"/> for many items, customers or vendors at once, by record id: one read of the fields and values
+    /// and one save, with an audit record on each that changed. The caller has read or made the records.
+    /// </summary>
+    public async Task SaveManyAsync(string entityType, IReadOnlyDictionary<Guid, IReadOnlyDictionary<Guid, string?>> values, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        var (target, document) = Kind(entityType);
+        if (target == CustomFieldTarget.Document)
+            throw new ArgumentException("Documents carry fields of their own, so each is saved with SaveAsync.", nameof(entityType));
+        if (values.Count == 0)
+            return;
+        var shown = Ordered((await store.ListFieldsAsync(ct)).Where(f => Editable(f, target, document))).ToDictionary(f => f.Id);
+        var stored = (await store.ListValuesAsync([.. values.Keys], ct)).Where(v => v.LineNumber == 0).ToLookup(v => v.EntityId);
+        var changed = false;
+        foreach (var (entityId, own) in values)
+            changed |= Change(entityType, entityId, shown, stored[entityId].ToDictionary(v => v.FieldId), own);
+        if (changed)
+            await store.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Checks and stages one record's values with their audit record; false when nothing is different.</summary>
+    private bool Change(string entityType, Guid entityId, Dictionary<Guid, CustomField> shown, Dictionary<Guid, CustomFieldValue> stored, IReadOnlyDictionary<Guid, string?> values)
+    {
         var before = Named(shown.Values, stored.ToDictionary(s => s.Key, s => s.Value.Value));
         var changed = false;
         foreach (var (fieldId, raw) in values)
@@ -224,10 +274,9 @@ public sealed class CustomFieldService(ICustomFieldStore store, IAttachmentStore
         {
             store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, entityType, entityId,
                 JsonSerializer.Serialize(new { CustomFields = before }), JsonSerializer.Serialize(new { CustomFields = Named(shown.Values, stored.ToDictionary(s => s.Key, s => s.Value.Value)) })));
-            await store.SaveChangesAsync(ct);
         }
 
-        return await EntriesAsync(entityType, entityId, ct);
+        return changed;
     }
 
     /// <summary>The item field values a document's lines carry, by line number, in field order.</summary>

@@ -42,6 +42,21 @@ public sealed class ApiParityTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_items_file_is_sent_as_csv_with_a_custom_field_for_a_new_column()
+    {
+        var api = await PageSmokeTests.SetUpAsync(_app);
+        await Json(await api.PostAsJsonAsync("/api/accounts", new { name = "Mug sales", type = "Income" }));
+        async Task<JsonElement> SendAsync(string query) => await Json(await api.PostAsync("/api/inventory/items/file" + query,
+            new StringContent("Item,Type,Income account,Price,Colour,Finish\nMug,Service,Mug sales,5,Blue,Matt\n", System.Text.Encoding.UTF8, "text/csv")));
+
+        var preview = await SendAsync("?dryRun=true");
+        Assert.All(preview.GetProperty("newFields").EnumerateArray(), f => Assert.False(f.GetProperty("chosen").GetBoolean()));
+        var imported = await SendAsync("?addField=Colour&addField=Finish");
+        Assert.Equal(1, imported.GetProperty("newCount").GetInt32());
+        Assert.All(imported.GetProperty("newFields").EnumerateArray(), f => Assert.True(f.GetProperty("chosen").GetBoolean()));
+    }
+
+    [Fact]
     public async Task A_write_with_an_old_version_is_refused_and_one_without_goes_through()
     {
         var api = await PageSmokeTests.SetUpAsync(_app);

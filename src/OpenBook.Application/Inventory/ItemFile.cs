@@ -128,6 +128,9 @@ public sealed class ItemFileService(
     public const int MaxRows = 5000;
     public const string AdjustmentReference = "Item file";
 
+    /// <summary>The most item custom fields one import makes: each is a value on every row.</summary>
+    public const int MaxNewFields = 100;
+
     private const string IdHeader = "Item ID";
     private const string LevelPrefix = "Price level: ";
     private const string FieldPrefix = "Field: ";
@@ -194,12 +197,13 @@ public sealed class ItemFileService(
     }
 
     /// <summary>What the file would do, row by row; when the rows are good, the import is tried and rolled back to find anything else in the way.</summary>
-    public async Task<ItemFilePlan> PreviewAsync(string csv, ItemFileOptions options, CancellationToken ct = default)
+    /// <param name="tryIt">False leaves that try out, which makes every item: enough to see what the file asks to be chosen.</param>
+    public async Task<ItemFilePlan> PreviewAsync(string csv, ItemFileOptions options, bool tryIt = true, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(options);
         var plan = await PlanAsync(csv, options, ct);
         var result = plan.Result();
-        if (result.ErrorCount > 0 || result.NewCount + result.ChangedCount == 0)
+        if (!tryIt || result.ErrorCount > 0 || result.NewCount + result.ChangedCount == 0)
             return result;
 
         // Without a commit, disposing the transaction rolls everything back.
@@ -239,13 +243,21 @@ public sealed class ItemFileService(
         var made = new Dictionary<Guid, Guid>();
         foreach (var (name, standIn) in plan.NewVendors)
             made[standIn] = (await vendors.CreateAsync(new VendorDetails(name), ct)).Id;
-        foreach (var field in plan.NewFields)
-            made[field.Id] = (await fields.CreateAsync(CustomFieldTarget.Item, new CustomFieldDetails(field.Name, CustomFieldType.Text), ct)).Id;
+        var madeFields = await fields.CreateManyAsync(CustomFieldTarget.Item, [.. plan.NewFields.Select(f => new CustomFieldDetails(f.Name, CustomFieldType.Text))], ct);
+        for (var i = 0; i < madeFields.Count; i++)
+            made[plan.NewFields[i].Id] = madeFields[i].Id;
+
+        // Everything the rows are checked against is read once, after the usual stock accounts are made: a read for each row
+        // made the time grow with the square of the list.
+        var changed = plan.Rows.Where(r => r.Status is ItemFileRowStatus.New or ItemFileRowStatus.Changed).ToList();
+        foreach (var row in changed.Where(r => r.Existing is null || r.DetailsChanged))
+            row.Details = await items.WithInventoryAccountsAsync(row.Details!, ct);
+        var known = await items.ReadKnownAsync(ct);
 
         var ids = new Dictionary<RowPlan, Guid>();
         // Made inactive after the stock adjustment, so an inactive item's starting stock still comes in.
         var deactivate = new List<(RowPlan Row, Guid Id)>();
-        foreach (var row in plan.Rows.Where(r => r.Status is ItemFileRowStatus.New or ItemFileRowStatus.Changed))
+        foreach (var row in changed)
         {
             try
             {
@@ -254,26 +266,22 @@ public sealed class ItemFileService(
                     details = details with { PreferredVendorId = madeVendor };
                 Item item;
                 if (row.Existing is null)
-                    item = await items.CreateAsync(details, ct);
+                    item = await items.StageAsync(details, known, ct);
                 else
                 {
                     item = row.Existing;
                     if (row.DetailsChanged)
-                        item = await items.UpdateAsync(item.Id, details, ct);
+                        item = await items.UpdateAsync(item.Id, details, known, ct);
                 }
 
                 if (row.Active is { } active && active != item.IsActive)
                 {
                     if (active)
-                        await items.SetActiveAsync(item.Id, active, ct);
+                        await items.StageActiveAsync(item.Id, active, ct);
                     else
                         deactivate.Add((row, item.Id));
                 }
 
-                if (row.Breaks is { } breaks && !SameBreaks(item.QuantityBreaks, breaks))
-                    await pricing.SetQuantityBreaksAsync(item.Id, breaks, ct);
-                if (row.FieldChanges.Count > 0)
-                    await fields.SaveAsync("item", item.Id, row.FieldChanges.ToDictionary(kv => made.GetValueOrDefault(kv.Key, kv.Key), kv => kv.Value), ct);
                 ids[row] = item.Id;
             }
             catch (DomainException ex)
@@ -281,6 +289,23 @@ public sealed class ItemFileService(
                 throw new DomainException(ex.Code, $"Line {row.Line} ({row.Name}): {ex.Message}");
             }
         }
+
+        await items.SaveStagedAsync(ct);
+        foreach (var row in changed.Where(r => r.Breaks is { } breaks && !SameBreaks(r.Existing?.QuantityBreaks ?? [], breaks)))
+        {
+            try
+            {
+                await pricing.SetQuantityBreaksAsync(ids[row], row.Breaks!, ct);
+            }
+            catch (DomainException ex)
+            {
+                throw new DomainException(ex.Code, $"Line {row.Line} ({row.Name}): {ex.Message}");
+            }
+        }
+
+        // All the rows' values in one save: a save each reads every field again and looks through everything saved before it.
+        await fields.SaveManyAsync("item", ids.Where(x => x.Key.FieldChanges.Count > 0).ToDictionary(x => x.Value,
+            x => (IReadOnlyDictionary<Guid, string?>)x.Key.FieldChanges.ToDictionary(kv => made.GetValueOrDefault(kv.Key, kv.Key), kv => kv.Value)), ct);
 
         foreach (var level in plan.Levels)
         {
@@ -324,13 +349,16 @@ public sealed class ItemFileService(
         {
             try
             {
-                await items.SetActiveAsync(id, false, ct);
+                await items.StageActiveAsync(id, false, ct);
             }
             catch (DomainException ex)
             {
                 throw new DomainException(ex.Code, $"Line {row.Line} ({row.Name}): {ex.Message}");
             }
         }
+
+        if (deactivate.Count > 0)
+            await items.SaveStagedAsync(ct);
     }
 
     private sealed class RowPlan
@@ -361,7 +389,7 @@ public sealed class ItemFileService(
         /// <summary>Vendors to make, by name, with the stand-in id the rows use until then.</summary>
         public IReadOnlyDictionary<string, Guid> NewVendors { get; init; } = new Dictionary<string, Guid>();
         /// <summary>Custom fields to make; rows use these (unsaved) fields' ids until then.</summary>
-        public IReadOnlyList<CustomField> NewFields { get; init; } = [];
+        public List<CustomField> NewFields { get; init; } = [];
         public IReadOnlyList<ItemFileNewField> OfferedFields { get; init; } = [];
         public IReadOnlyList<string> IgnoredColumns { get; init; } = [];
         public IReadOnlyList<string> MissingVendors { get; init; } = [];
@@ -540,6 +568,9 @@ public sealed class ItemFileService(
                 fieldCols.Add((field, i));
             }
         }
+
+        if (newFields.Count > MaxNewFields)
+            throw new DomainException("import.too_many_fields", $"One import can make at most {MaxNewFields} item custom fields, and {newFields.Count} are chosen. Delete the columns you don't need from the file, or choose fewer.");
 
         var missingVendors = new List<string>();
         var newVendors = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
