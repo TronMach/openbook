@@ -22,7 +22,7 @@ public sealed class PayrollPayment
     public Guid Id { get; private set; }
     public PayrollAgency Agency { get; private set; }
 
-    /// <summary>The first and last day of the deposit period it pays for.</summary>
+    /// <summary>The first and last day of the deposit period it pays for: in one quarter, or for FUTA one year.</summary>
     public DateOnly PeriodStart { get; private set; }
     public DateOnly PeriodEnd { get; private set; }
 
@@ -48,7 +48,7 @@ public sealed class PayrollPayment
     {
         if (!Enum.IsDefined(agency))
             throw new DomainException("payrollpayment.agency", "Choose who the payment went to.");
-        Validate(periodStart, periodEnd, amount);
+        Validate(agency, periodStart, periodEnd, amount);
         if (!outside && (bankAccountId is null || journalEntryId is null))
             throw new DomainException("payrollpayment.bank_required", "Choose the bank account the payment came out of.");
         return new PayrollPayment
@@ -70,11 +70,17 @@ public sealed class PayrollPayment
         };
     }
 
-    public static void Validate(DateOnly periodStart, DateOnly periodEnd, decimal amount)
+    /// <remarks>FUTA of $500 or less is carried from quarter to quarter, so one payment can be for several quarters of a year. Every other tax is paid by quarter.</remarks>
+    public static void Validate(PayrollAgency agency, DateOnly periodStart, DateOnly periodEnd, decimal amount)
     {
         if (periodEnd < periodStart)
             throw new DomainException("payrollpayment.period", "The period's last day is before its first.");
-        if (PayrollCalendar.QuarterOf(periodStart) != PayrollCalendar.QuarterOf(periodEnd) || periodStart.Year != periodEnd.Year)
+        if (agency == PayrollAgency.Irs940)
+        {
+            if (periodStart.Year != periodEnd.Year)
+                throw new DomainException("payrollpayment.period_years", "A FUTA payment is for paydays in one year. Record one for each year.");
+        }
+        else if (PayrollCalendar.QuarterOf(periodStart) != PayrollCalendar.QuarterOf(periodEnd) || periodStart.Year != periodEnd.Year)
             throw new DomainException("payrollpayment.period_quarters", "A payment is for paydays in one quarter. Record one for each quarter.");
         if (amount <= 0m || amount > Money.MaxAmount || decimal.Round(amount, 2) != amount)
             throw new DomainException("payrollpayment.amount", "Enter the amount paid, more than zero, in cents.");

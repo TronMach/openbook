@@ -5777,8 +5777,8 @@
   <data name="Only their own customers" xml:space="preserve">
     <value>Only their own customers</value>
   </data>
-  <data name="Only void a paycheck that wasn't cashed, in a quarter you haven't filed: its entry is reversed on the same date. If the taxes were already deposited, they count toward the next deposit. A cashed paycheck is put right on the next one instead." xml:space="preserve">
-    <value>Only void a paycheck that wasn't cashed, in a quarter you haven't filed: its entry is reversed on the same date. If the taxes were already deposited, they count toward the next deposit. A cashed paycheck is put right on the next one instead.</value>
+  <data name="Only void a paycheck that wasn't cashed, in a quarter you haven't filed: its entry is reversed on the same date. If the taxes were already deposited, they count toward the quarter's next deposit. A cashed paycheck is put right on the next one instead." xml:space="preserve">
+    <value>Only void a paycheck that wasn't cashed, in a quarter you haven't filed: its entry is reversed on the same date. If the taxes were already deposited, they count toward the quarter's next deposit. A cashed paycheck is put right on the next one instead.</value>
   </data>
   <data name="Only {0} in stock" xml:space="preserve">
     <value>Only {0} in stock</value>
@@ -11048,8 +11048,8 @@
   <data name="{0} pages in the file were left off: you can't open them here, this OpenBook doesn't have them, or the bar was full." xml:space="preserve">
     <value>{0} pages in the file were left off: you can't open them here, this OpenBook doesn't have them, or the bar was full.</value>
   </data>
-  <data name="{0} paid that isn't matched to taxes owed yet: it counts toward the next deposit." xml:space="preserve">
-    <value>{0} paid that isn't matched to taxes owed yet: it counts toward the next deposit.</value>
+  <data name="{0} paid that isn't matched to taxes owed yet: it counts toward the next deposit in the same quarter (for FUTA, the same year)." xml:space="preserve">
+    <value>{0} paid that isn't matched to taxes owed yet: it counts toward the next deposit in the same quarter (for FUTA, the same year).</value>
   </data>
   <data name="{0} pay run for {1}" xml:space="preserve">
     <value>{0} pay run for {1}</value>

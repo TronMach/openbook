@@ -235,24 +235,28 @@ public sealed partial class PayrollQuarterService(
         foreach (var (agency, plan) in plans)
         {
             var lines = plan.Deposits.Select(d => new TaxDeposit(d, 0m)).ToList();
-            var unapplied = 0m;
-            // Each payment settles the deposits its period overlaps, earliest due first; any left over is a credit.
-            foreach (var payment in payments.Where(p => p.Counts && !p.Outside && p.Agency == agency).OrderBy(p => p.Date).ThenBy(p => p.CreatedAt.UtcTicks))
+            // Settles the unpaid deposits asked for with an amount, earliest due first, and gives what's left of it.
+            decimal Settle(decimal amount, Func<DepositDue, bool> which)
             {
-                var left = payment.Amount;
-                for (var i = 0; i < lines.Count && left > 0m; i++)
+                for (var i = 0; i < lines.Count && amount > 0m; i++)
                 {
-                    var d = lines[i].Deposit;
-                    if (payment.PeriodStart > d.PeriodEnd || payment.PeriodEnd < d.PeriodStart || lines[i].IsPaid)
+                    if (lines[i].IsPaid || !which(lines[i].Deposit))
                         continue;
-                    var take = Math.Min(left, lines[i].Owed);
+                    var take = Math.Min(amount, lines[i].Owed);
                     lines[i] = lines[i] with { Paid = lines[i].Paid + take };
-                    left -= take;
+                    amount -= take;
                 }
 
-                unapplied += left;
+                return amount;
             }
 
+            // Each payment settles the deposits its period overlaps first. What's left of one (a paycheck it paid the taxes of
+            // was voided since, or it was too much) counts toward the same return's other deposits: the quarter's, or the
+            // year's for FUTA. Past that it's a credit: the return says whether an overpayment is applied or refunded.
+            var left = payments.Where(p => p.Counts && !p.Outside && p.Agency == agency).OrderBy(p => p.Date).ThenBy(p => p.CreatedAt.UtcTicks)
+                .Select(p => (Payment: p, Amount: Settle(p.Amount, d => p.PeriodStart <= d.PeriodEnd && p.PeriodEnd >= d.PeriodStart))).ToList();
+            var unapplied = left.Sum(l => Settle(l.Amount, d => d.PeriodEnd.Year == l.Payment.PeriodEnd.Year
+                && (agency == PayrollAgency.Irs940 || PayrollCalendar.QuarterOf(d.PeriodEnd) == PayrollCalendar.QuarterOf(l.Payment.PeriodEnd))));
             agencies.Add(new AgencyLiabilities(agency, lines, unapplied));
         }
 
@@ -273,7 +277,7 @@ public sealed partial class PayrollQuarterService(
     {
         ArgumentNullException.ThrowIfNull(command);
         await EnsureOnAsync(ct);
-        PayrollPayment.Validate(command.PeriodStart, command.PeriodEnd, command.Amount);
+        PayrollPayment.Validate(command.Agency, command.PeriodStart, command.PeriodEnd, command.Amount);
         var id = Guid.CreateVersion7();
         Guid? entryId = null;
         Guid? bankId = null;

@@ -321,7 +321,7 @@
             }
             <section class="card" aria-labelledby="void-title">
                 <h2 id="void-title">@L["Void"]</h2>
-                <p class="hint">@L["Only void a paycheck that wasn't cashed, in a quarter you haven't filed: its entry is reversed on the same date. If the taxes were already deposited, they count toward the next deposit. A cashed paycheck is put right on the next one instead."]</p>
+                <p class="hint">@L["Only void a paycheck that wasn't cashed, in a quarter you haven't filed: its entry is reversed on the same date. If the taxes were already deposited, they count toward the quarter's next deposit. A cashed paycheck is put right on the next one instead."]</p>
                 <PostForm Action="@($"/payroll/paychecks/{p.Id}/void")" class="row">
                     <AntiforgeryToken />
                     <div class="field">

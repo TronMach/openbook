@@ -285,9 +285,12 @@ public class PayrollQuarterTests
     [Fact]
     public void A_payment_is_for_one_quarter_in_cents()
     {
-        Assert.Throws<DomainException>(() => PayrollPayment.Validate(D(2027, 3, 31), D(2027, 4, 1), 10m));
-        Assert.Throws<DomainException>(() => PayrollPayment.Validate(D(2027, 3, 1), D(2027, 3, 31), 10.001m));
-        Assert.Throws<DomainException>(() => PayrollPayment.Validate(D(2027, 3, 1), D(2027, 3, 31), 0m));
-        PayrollPayment.Validate(D(2027, 3, 1), D(2027, 3, 31), 10.01m);
+        Assert.Throws<DomainException>(() => PayrollPayment.Validate(PayrollAgency.Irs941, D(2027, 3, 31), D(2027, 4, 1), 10m));
+        Assert.Throws<DomainException>(() => PayrollPayment.Validate(PayrollAgency.Irs941, D(2027, 3, 1), D(2027, 3, 31), 10.001m));
+        Assert.Throws<DomainException>(() => PayrollPayment.Validate(PayrollAgency.Irs941, D(2027, 3, 1), D(2027, 3, 31), 0m));
+        PayrollPayment.Validate(PayrollAgency.Irs941, D(2027, 3, 1), D(2027, 3, 31), 10.01m);
+        // Carried FUTA is for several quarters of one year.
+        PayrollPayment.Validate(PayrollAgency.Irs940, D(2027, 1, 8), D(2027, 12, 31), 84m);
+        Assert.Throws<DomainException>(() => PayrollPayment.Validate(PayrollAgency.Irs940, D(2026, 12, 31), D(2027, 1, 8), 84m));
     }
 }
