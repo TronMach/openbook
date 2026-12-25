@@ -61,6 +61,7 @@ public class PayrollStateTests
         Assert.Equal(9_000m, PayrollTables.StateFor("TX", In2026).Table!.WageBase);
         Assert.Equal(78_200m, PayrollTables.StateFor("WA", In2026).Table!.WageBase);
         Assert.Equal(33_800m, PayrollTables.StateFor("WY", In2026).Table!.WageBase);
+        Assert.Equal((34_900m, null), (PayrollTables.StateFor("WY", new DateOnly(2027, 1, 8)).Table!.WageBase, PayrollTables.StateFor("WY", new DateOnly(2027, 1, 8)).Warning));
         Assert.Equal(56_900m, PayrollTables.StateFor("AK", In2027).Table!.WageBase);
         Assert.Equal(45_400m, PayrollTables.StateFor("NV", In2027).Table!.WageBase);
         Assert.Equal(82_000m, PayrollTables.StateFor("WA", In2027).Table!.WageBase);
