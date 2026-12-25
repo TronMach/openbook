@@ -287,7 +287,8 @@ async Task<int> ServeAsync(CancellationToken stopping)
                     connectionString,
                     backupDirectory,
                     builder.Configuration["OpenBook:EncryptionKey"],
-                    installation.CompanyFile is not null ? DatabaseProvider.Sqlite : DatabaseProviders.Parse(builder.Configuration["OpenBook:Database"], connectionString))
+                    installation.CompanyFile is not null ? DatabaseProvider.Sqlite : DatabaseProviders.Parse(builder.Configuration["OpenBook:Database"], connectionString),
+                    installation.RestoreHint(companies.Companies is { All.Count: > 1 } ? opening?.Id : null))
                 .AddOpenBookApi()
                 .AddOpenBookWebSecurity(installation.KeysFolder ?? builder.Configuration["OpenBook:DataProtectionKeys"]);
             builder.Services.AddOpenBookRateLimits(builder.Configuration);

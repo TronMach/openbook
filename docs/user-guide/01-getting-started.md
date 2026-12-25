@@ -53,10 +53,10 @@ The first start creates `openbook.db` in `src/OpenBook.Web`, the folder the proj
 Each release has a ready-made image. Use the newest version from the [releases page](https://github.com/TronMach/openbook/releases) in place of `1.2.0`:
 
 ```bash
-docker run -p 8080:8080 -v openbook-data:/data ghcr.io/tronmach/openbook:1.2.0
+docker run -d --name openbook --restart unless-stopped -p 127.0.0.1:8080:8080 -v openbook-data:/data ghcr.io/tronmach/openbook:1.2.0
 ```
 
-Then open `http://localhost:8080`. The company file is kept in the `openbook-data` volume, so it survives restarts and upgrades.
+Then open `http://localhost:8080`. It runs in the background and starts again with the computer. The setup page asks for a setup code, which `docker logs openbook` shows. Only this computer can open it; for other people, set it up as below, with HTTPS. The company file is kept in the `openbook-data` volume, so it survives restarts and upgrades.
 
 ### On a server, with PostgreSQL
 

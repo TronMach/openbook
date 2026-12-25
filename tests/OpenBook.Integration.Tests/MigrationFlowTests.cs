@@ -294,6 +294,36 @@ public sealed class MigrationFlowTests : IAsyncLifetime
     }
 
     [SqliteFact]
+    public async Task Backups_made_while_the_clock_was_ahead_go_before_the_ones_made_since()
+    {
+        var folder = Path.Combine(_db.BackupDirectory, "scheduled");
+        await _db.InScope(sp => sp.GetRequiredService<ScheduledBackupService>().UpdateAsync(
+            new BackupScheduleDetails(true, BackupFrequency.Daily, DayOfWeek.Sunday, 2, BackupDestination.Folder, folder, Keep: 2), null));
+        async Task<string> RunAsync()
+        {
+            var result = await _db.InScope(sp => sp.GetRequiredService<ScheduledBackupService>().RunDueAsync(TimeZoneInfo.Utc));
+            Assert.True(result!.Succeeded, result.Error);
+            return result.FileName!;
+        }
+
+        string[] Files() => [.. Directory.GetFiles(folder).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal)];
+
+        var now = _db.Clock.UtcNow;
+        _db.Clock.UtcNow = now.AddYears(1);
+        await RunAsync();
+        _db.Clock.UtcNow = now.AddYears(1).AddDays(1);
+        var ahead = await RunAsync();
+
+        // The clock is right again: due at once, and the backup just made stays.
+        _db.Clock.UtcNow = now;
+        var first = await RunAsync();
+        Assert.Equal([first, ahead], Files());
+        _db.Clock.UtcNow = now.AddDays(1);
+        var second = await RunAsync();
+        Assert.Equal([first, second], Files());
+    }
+
+    [SqliteFact]
     public async Task Backups_before_quitting_keep_their_own_last_few_beside_the_daily_ones()
     {
         var folder = Path.Combine(_db.BackupDirectory, "scheduled");

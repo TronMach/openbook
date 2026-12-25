@@ -158,8 +158,9 @@ const areas = [
 					<p><a class="home-button" href={latestRelease}>Download for Windows</a></p>
 					<p class="home-small">
 						Choose <b>Several people on our network</b>; the{' '}
-						<a href={inRepo('docs/admin/windows-server.md')}>Windows server guide</a> covers the rest. With Docker, change the
-						passwords in <code>docker-compose.yml</code>, then <code>docker compose up -d</code> (
+						<a href={inRepo('docs/admin/windows-server.md')}>Windows server guide</a> covers the rest. With Docker, put two
+						passwords in a <code>.env</code> file beside <code>docker-compose.yml</code>, then{' '}
+						<code>docker compose up -d</code> (
 						<a href={inRepo('docs/admin/server.md')}>server guide</a>).
 					</p>
 				</div>
