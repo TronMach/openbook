@@ -321,8 +321,12 @@ public static class PayrollEndpoints
         var periodStart = Date(form["periodStart"]) ?? throw new DomainException("paycheck.period", "Enter the pay period's first day.");
         var periodEnd = Date(form["periodEnd"]) ?? throw new DomainException("paycheck.period", "Enter the pay period's last day.");
         var payDate = Date(form["payDate"]) ?? throw new DomainException("paycheck.pay_date", "Enter the pay date.");
+        // The usual salary the form filled in, left as it was, isn't typed: the one in force for the period is used.
+        var salary = FormNumbers.Amount(form["salary"]);
+        if (salary is not null && salary == FormNumbers.Amount(form["salaryFilledIn"]))
+            salary = null;
         return new PaycheckDraft(employeeId, periodStart, periodEnd, payDate, FormNumbers.Number(form["regularHours"]), FormNumbers.Number(form["overtimeHours"]),
-            FormNumbers.Amount(form["salary"]), FormNumbers.Amount(form["bonus"]) ?? 0m, FormNumbers.Amount(form["commission"]) ?? 0m, typed,
+            salary, FormNumbers.Amount(form["bonus"]) ?? 0m, FormNumbers.Amount(form["commission"]) ?? 0m, typed,
             form["history"] == "true", form["memo"], FormNumbers.Amount(form["cashTips"]) ?? 0m, FormNumbers.Amount(form["chargedTips"]) ?? 0m);
     }
 
