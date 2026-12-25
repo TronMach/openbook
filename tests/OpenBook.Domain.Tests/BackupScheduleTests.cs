@@ -52,6 +52,20 @@ public sealed class BackupScheduleTests
     }
 
     [Fact]
+    public void Backups_go_on_after_the_computers_clock_was_ahead()
+    {
+        var schedule = Schedule();
+        schedule.Started(At(10, 2).AddYears(1));
+        schedule.Succeeded(At(10, 2).AddYears(1), "a.openbook.db");
+        Assert.True(schedule.IsDue(At(10, 3), TimeZoneInfo.Utc));
+
+        // The good backup noted a year from now doesn't hide that none has worked since.
+        schedule.Started(At(10, 3));
+        Assert.False(schedule.IsDue(At(10, 4), TimeZoneInfo.Utc));
+        Assert.True(schedule.IsFailing(At(12, 3)));
+    }
+
+    [Fact]
     public void Weekly_backups_wait_for_their_weekday()
     {
         // 2026-03-09 is a Monday.
