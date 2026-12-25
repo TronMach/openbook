@@ -352,6 +352,7 @@ These paychecks count toward the year's totals and limits but post nothing, beca
 
 - Quarters your old service filed: on **Payroll → Quarterly returns**, open each one and mark its returns filed with **Filed by a previous payroll service, not from OpenBook** ticked. OpenBook then doesn't list them as returns to file, and the 941's $2,500 rule uses what they reported if you type it.
 - Switching in the middle of a quarter: that quarter's 941 counts the paychecks from before OpenBook too. Record the deposits your old service made for them on **Pay liabilities**, with **Paid by a previous payroll service** ticked: they post nothing and count on the 941's line 13.
+- Georgia paychecks dated before May 11, 2026: OpenBook has no Georgia rate for those dates, so type the Georgia tax withheld. Their wages still count in box 16 of the W-2 and on the G-1003.
 
 ## Paying payroll taxes
 

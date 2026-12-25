@@ -685,12 +685,15 @@ public sealed partial class PayrollQuarterService(
             PayrollTables.Federal.OrderBy(t => t.Year).Last().AdditionalMedicareThreshold);
         bool InGeorgia(Paycheck p) => (p.WorkState ?? employees.GetValueOrDefault(p.EmployeeId)?.WorkState) == PayrollStates.Georgia
             || p.GeorgiaSutaWages > 0m || p.Amount(PayLineKind.GeorgiaIncomeTax) > 0m;
+        // Georgia paychecks dated before OpenBook's first Georgia rates recorded no Georgia wages: Georgia taxes the federal wages all year.
+        decimal GeorgiaWages(Paycheck p) => p.GeorgiaIncomeWages == 0m && (p.WorkState ?? (InGeorgia(p) ? PayrollStates.Georgia : null)) == PayrollStates.Georgia
+            ? p.FederalIncomeWages : p.GeorgiaIncomeWages;
         return [.. approved.Select(p => (p, new QuarterCheck(p.EmployeeId, p.PayDate, p.PeriodStart, p.PeriodEnd, p.IsHistory, InGeorgia(p),
             p.Gross, p.FederalIncomeWages, p.Amount(PayLineKind.FederalIncomeTax), p.SocialSecurityWages, p.MedicareWages, over[p.Id],
             p.Amount(PayLineKind.SocialSecurity), p.Amount(PayLineKind.Medicare), p.Amount(PayLineKind.AdditionalMedicare),
             p.Amount(PayLineKind.EmployerSocialSecurity), p.Amount(PayLineKind.EmployerMedicare), p.Amount(PayLineKind.GeorgiaIncomeTax),
             p.GeorgiaSutaWages, p.Amount(PayLineKind.GeorgiaSuta), p.Amount(PayLineKind.GeorgiaSutaAssessment),
-            p.FutaWages, p.Amount(PayLineKind.Futa), p.GeorgiaIncomeWages,
+            p.FutaWages, p.Amount(PayLineKind.Futa), GeorgiaWages(p),
             p.SocialSecurityTips, p.Amount(PayLineKind.HealthPremium) + p.Amount(PayLineKind.HsaContribution), p.EmployerContributions,
             p.Lines.Where(l => PayLineKinds.IsBenefit(l.Kind)).GroupBy(l => l.Kind).ToDictionary(g => g.Key, g => g.Sum(l => l.Amount)),
             p.Tips, p.QualifiedOvertime, p.UncollectedSocialSecurity, p.UncollectedMedicare,

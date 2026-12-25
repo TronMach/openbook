@@ -269,6 +269,7 @@ public class PayCalculatorTests
 
         var early = Pay(1000m, date: new DateOnly(2026, 2, 6));
         Assert.Equal(0m, early.Amount(PayLineKind.GeorgiaIncomeTax));
+        Assert.Equal(1000m, early.Taxable.GeorgiaIncome);
         Assert.Contains(early.Warnings, w => w.Contains("Georgia", StringComparison.Ordinal));
         Assert.True(early.Amount(PayLineKind.FederalIncomeTax) > 0m);
     }
