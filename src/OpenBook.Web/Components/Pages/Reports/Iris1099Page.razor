@@ -1,0 +1,178 @@
+@page "/reports/1099/file"
+@using OpenBook.Domain.Purchases
+@inject Filing1099Service Filing
+
+<PageTitle>1099 file for the IRS · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>1099 file for the IRS, @YearValue</h1>
+        <HelpLink Chapter="05-purchases" Section="filing-1099s" />
+        <ActionLink Class="button secondary" Href="@($"/reports/1099?year={YearValue}{ThresholdQuery}")">1099 summary</ActionLink>
+    </div>
+    <p class="muted">
+        A file for the IRS's free IRIS portal, one for each kind of form. OpenBook makes it; you upload it, check it there and submit it.
+        The portal needs its own code (a TCC), which the IRS says can take 45 days:
+        <a href="https://www.irs.gov/tax-professionals/iris-application-for-tcc" target="_blank" rel="noopener">apply on irs.gov</a>.
+    </p>
+
+    @if (Error is not null || _error is not null)
+    {
+        <div class="alert error" role="alert">@(Error ?? _error)</div>
+    }
+
+    @if (_review is { } review)
+    {
+        @if (review.PayerProblems.Count > 0)
+        {
+            <div class="alert notice" role="note">
+                <strong>Your own details need a change first.</strong>
+                <ul>
+                    @foreach (var problem in review.PayerProblems)
+                    {
+                        <li>@problem</li>
+                    }
+                </ul>
+                <ActionLink Href="/settings/company">Company details</ActionLink>
+            </div>
+        }
+
+        @if (review.Rows.Count == 0)
+        {
+            <p>No vendor needs a 1099 for @review.Year.</p>
+        }
+        else
+        {
+            var stuck = review.Rows.Count(r => r.Problems.Count > 0);
+            <section class="card" id="check" aria-labelledby="check-title">
+                <h2 id="check-title">Check what goes in</h2>
+                <p class="muted">
+                    Names and addresses are written with only the characters the IRS takes. A vendor with a Social Security number goes in under a first and last name.
+                    @if (stuck > 0)
+                    {
+                        <strong>@stuck @(stuck == 1 ? "vendor needs" : "vendors need") a change first.</strong>
+                    }
+                </p>
+                <div class="table-wrap">
+                    <table class="data">
+                        <thead>
+                            <tr><th>Vendor</th><th>Name in the file</th><th>Address in the file</th><th>Tax ID</th><th>Form and box</th><th class="num">Amount</th><th class="num">Withheld (box 4)</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in review.Rows)
+                            {
+                                var to = row.Return.Recipient;
+                                <tr>
+                                    <td>
+                                        <a href="/vendors/@row.Due.Vendor.Id">@row.Due.Vendor.DisplayName</a>
+                                        @foreach (var problem in row.Problems)
+                                        {
+                                            <br /><span class="badge warn">Fix</span> @problem
+                                        }
+                                    </td>
+                                    <td>@to.ShownName <span class="muted">(@(to.IsPerson ? "person" : "business"))</span></td>
+                                    <td>@string.Join(", ", new[] { to.Address1, to.Address2, $"{to.City} {to.State} {to.Zip}".Trim() }.Where(p => p.Length > 0))</td>
+                                    <td>@if (row.NoTaxId) { <span class="badge warn">Missing</span> } else { @row.Due.Vendor.MaskedTaxId }</td>
+                                    <td>@Labels.For(row.Return.Box)</td>
+                                    <td class="num">@Labels.Amount(row.Return.Amount)</td>
+                                    <td class="num">@Labels.AmountOrBlank(row.Return.Withheld)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            @foreach (var form in new[] { IrisFile.Nec, IrisFile.Misc })
+            {
+                var rows = review.Of(form);
+                if (rows.Count == 0)
+                {
+                    continue;
+                }
+
+                var id = form == IrisFile.Nec ? "nec" : "misc";
+                <section class="card" id="@id" aria-labelledby="@id-title">
+                    <h2 id="@id-title">Form @form: @rows.Count @(rows.Count == 1 ? "vendor" : "vendors")</h2>
+                    @if (review.Blocked)
+                    {
+                        <p>The file can be made once everything marked above is fixed.</p>
+                    }
+                    else
+                    {
+                        <PostForm Action="/accountant/1099/iris" enctype="multipart/form-data" data-enhance="false">
+                            <input type="hidden" name="year" value="@YearValue" />
+                            <input type="hidden" name="threshold" value="@ThresholdValue" />
+                            <input type="hidden" name="form" value="@form" />
+                            <div class="row">
+                                <div class="field">
+                                    <label for="@id-template">The IRS's blank template for @YearValue@(review.HasLayout ? " (optional)" : "")</label>
+                                    <input id="@id-template" name="template" type="file" accept=".csv,text/csv" required="@(!review.HasLayout)" />
+                                    <span class="hint">
+                                        In the portal: <strong>Upload CSV with Form Data</strong>, choose the year and Form @form, then <strong>Download</strong>.
+                                        OpenBook fills it in and gives it back.
+                                        @(review.HasLayout ? "Without one, OpenBook uses the columns the IRS published for this year." : "")
+                                    </span>
+                                </div>
+                                @if (review.Files(form) > 1)
+                                {
+                                    <div class="field">
+                                        <label for="@id-part">Which file</label>
+                                        <select id="@id-part" name="part">
+                                            @for (var part = 1; part <= review.Files(form); part++)
+                                            {
+                                                <option value="@part">@part of @review.Files(form)</option>
+                                            }
+                                        </select>
+                                        <span class="hint">The portal takes @IrisFile.MaxReturns forms in one file, so make each of these.</span>
+                                    </div>
+                                }
+                            </div>
+                            @if (rows.Any(r => r.NoTaxId))
+                            {
+                                <label class="check"><input type="checkbox" name="withoutTaxIds" value="true" /> Send the forms with no tax ID as they are</label>
+                                <p class="hint">Ask for a W-9 first. A vendor who won't give a number still gets a 1099, and you may have to hold back 24% of what you pay them.</p>
+                            }
+                            <div class="actions"><button type="submit">Make the @form file</button></div>
+                        </PostForm>
+                    }
+                </section>
+            }
+
+            <section class="card" id="after" aria-labelledby="after-title">
+                <h2 id="after-title">Then, in the portal</h2>
+                <ol>
+                    <li>Choose <strong>Upload CSV with Form Data</strong>, pick the file and press <strong>Start</strong>. Don't open it in Excel first: Excel drops leading zeros.</li>
+                    <li>Check the forms it lists, press <strong>Add All</strong>, then submit them from <strong>Unsubmitted Forms</strong>. Keep the receipt number.</li>
+                    <li>Back here, on the 1099 summary, note the year as filed and send the vendors their copies.</li>
+                </ol>
+                <p class="hint">The file holds full tax IDs: delete it once it's uploaded. States aren't filled in: if yours takes part in combined filing, tick it in the portal, otherwise file with the state yourself.</p>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private IrisReview? _review;
+    private string? _error;
+
+    [SupplyParameterFromQuery] private int? Year { get; set; }
+    [SupplyParameterFromQuery] private decimal? Threshold { get; set; }
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    private string? ThresholdValue => Threshold?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+    private string ThresholdQuery => Threshold is null ? "" : $"&threshold={ThresholdValue}";
+    private int YearValue => Year ?? CompanyTime.Today.Year - 1;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _review = await Filing.IrisReviewAsync(YearValue, Threshold);
+        }
+        catch (DomainException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}
