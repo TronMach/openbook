@@ -524,8 +524,12 @@ public sealed class PayrollService(
         try
         {
             var result = PayCalculator.Calculate(new PayInput(employee.Frequency, draft.PayDate, [.. earnings.Select(e => (e.Kind, e.Amount))],
-                employee.Federal, employee.Georgia, ytd, settings.SutaPercentFor(draft.PayDate.Year), benefits, employee.AgeAtEndOf(draft.PayDate.Year),
+                employee.FederalOn(draft.PayDate), employee.Georgia, ytd, settings.SutaPercentFor(draft.PayDate.Year), benefits, employee.AgeAtEndOf(draft.PayDate.Year),
                 benefits.Count > 0 && (await store.ListBenefitsAsync(employee.Id, ct)).Any(b => b.HsaFamily && b.RunsOn(draft.PayDate)), state, employee.StateIncome));
+            if (!draft.IsHistory && draft.PayDate > employee.ExemptThrough)
+                warnings.Add($"{employee.Name}'s exemption from federal income tax ended {employee.ExemptThrough:MMMM d, yyyy}, so tax is withheld as single with no adjustments. When you have a new W-4, type it on {employee.Name}'s page with the day you got it, and work this paycheck out again.");
+            else if (!draft.IsHistory && employee is { HasW4: true, FederalExempt: true, W4ReceivedOn: null })
+                warnings.Add($"{employee.Name}'s W-4 claims exemption but has no date. An exemption ends each February 15 unless a new W-4 comes: type the day you got it on {employee.Name}'s page.");
             // An unemployment rate for another year than the pay date's, while it still matters (wages under the wage base).
             if (result.Taxable.GeorgiaSuta > 0m && settings.SutaWarning(draft.PayDate.Year) is { } rateWarning)
                 warnings.Add(rateWarning);

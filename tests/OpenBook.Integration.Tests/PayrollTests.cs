@@ -283,6 +283,30 @@ public sealed class PayrollTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_exemption_from_income_tax_runs_out_on_February_15()
+    {
+        await On();
+        Task<Employee> Exempt(string first, DateOnly? signed) => In(s => s.CreateEmployeeAsync(Hourly() with { FirstName = first }, "123-45-6789",
+            SingleW4 with { ReceivedOn = signed, Exempt = true }, SingleG4));
+        var fay = await Exempt("Fay", new DateOnly(2026, 1, 5));
+        var last = await In(s => s.CreateDraftAsync(Week(fay.Id, payDate: new DateOnly(2027, 2, 15))));
+        Assert.Equal(0m, last.Amount(PayLineKind.FederalIncomeTax));
+        var after = await In(s => s.CreateDraftAsync(Week(fay.Id, payDate: new DateOnly(2027, 2, 16))));
+        // Pub 15, section 9: as single or married filing separately, with no entries in steps 2 to 4.
+        var single = PayCalculator.Worksheet1A(PayrollTables.FederalFor(after.PayDate), FederalSetup.None, 1_000m, 52);
+        Assert.Equal(single, after.Amount(PayLineKind.FederalIncomeTax));
+        Assert.Contains("ended February 15, 2027", after.Warnings, StringComparison.Ordinal);
+
+        // This year's W-4 keeps the exemption; one with no date does too, and says to add it.
+        var gus = await Exempt("Gus", new DateOnly(2027, 1, 4));
+        Assert.Equal(0m, (await In(s => s.CreateDraftAsync(Week(gus.Id, payDate: new DateOnly(2027, 3, 5))))).Amount(PayLineKind.FederalIncomeTax));
+        var hal = await Exempt("Hal", null);
+        var undated = await In(s => s.CreateDraftAsync(Week(hal.Id, payDate: new DateOnly(2027, 3, 5))));
+        Assert.Equal(0m, undated.Amount(PayLineKind.FederalIncomeTax));
+        Assert.Contains("has no date", undated.Warnings, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_pay_date_past_the_tables_is_refused_with_a_plain_message()
     {
         await On();
