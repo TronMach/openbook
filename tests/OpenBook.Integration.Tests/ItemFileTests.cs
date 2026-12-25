@@ -60,6 +60,7 @@ public sealed class ItemFileTests : IAsyncLifetime
     private Task<string> Export() => In<ItemFileService, string>(s => s.ExportAsync());
 
     private static readonly ItemFileOptions Options = new(Mar20);
+    private static readonly string[] BothItems = ["Mug", "Design work"];
 
     /// <summary>The file with one cell changed: the row whose Item column is <paramref name="item"/>, the column named <paramref name="column"/>.</summary>
     private static string With(string csv, string item, string column, string value)
@@ -115,7 +116,7 @@ public sealed class ItemFileTests : IAsyncLifetime
     {
         var names = Enumerable.Range(1, 20).Select(c => $"Extra {c}").ToList();
         var csv = "Item,Color," + string.Join(',', names) + "\n"
-            + string.Join('\n', new[] { "Mug", "Design work" }.Select(item => $"{item},Red,{string.Join(',', names.Select(n => $"{item} {n}"))}")) + "\n";
+            + string.Join('\n', BothItems.Select(item => $"{item},Red,{string.Join(',', names.Select(n => $"{item} {n}"))}")) + "\n";
         var audited = await _db.InDb(d => d.AuditRecords.CountAsync(a => a.EntityType == "item"));
 
         await In<ItemFileService, ItemFilePlan>(s => s.ImportAsync(csv, Options with { NewFields = names }));

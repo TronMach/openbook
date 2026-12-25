@@ -114,7 +114,7 @@ public static class RekeyCommands
             var withSecrets = new List<OneCompany>();
             foreach (var company in companies.All)
             {
-                var check = await companies.CheckAsync(company, old);
+                var check = await KeptCompanies.CheckAsync(company, old);
                 if (check is null)
                     continue;
                 withSecrets.Add(company);
@@ -157,8 +157,8 @@ public static class RekeyCommands
                 // One that fails doesn't keep the others under the revoked keys.
                 try
                 {
-                    written += await companies.RewriteAsync(company, old, protector, now);
-                    if (await companies.CheckAsync(company, protector) is { Unreadable.Count: > 0 } after)
+                    written += await KeptCompanies.RewriteAsync(company, old, protector, now);
+                    if (await KeptCompanies.CheckAsync(company, protector) is { Unreadable.Count: > 0 } after)
                         again.Add($"{company.Says}These can't be read with the new key: {string.Join(", ", after.Unreadable)}.");
                 }
                 catch (Exception ex) when (ex is DomainException or System.Data.Common.DbException or IOException)
@@ -222,7 +222,7 @@ public static class RekeyCommands
         public IReadOnlyList<OneCompany> All => all;
 
         /// <summary>Brings the company up to date and reads its secrets; null when no company is set up in the file.</summary>
-        public async Task<SecretSweep?> CheckAsync(OneCompany company, ISecretProtector protector)
+        public static async Task<SecretSweep?> CheckAsync(OneCompany company, ISecretProtector protector)
         {
             try
             {
@@ -238,7 +238,7 @@ public static class RekeyCommands
             return await db.Companies.AnyAsync() ? await SecretRekey.CheckAsync(db, protector) : null;
         }
 
-        public async Task<int> RewriteAsync(OneCompany company, ISecretProtector from, ISecretProtector to, DateTimeOffset now)
+        public static async Task<int> RewriteAsync(OneCompany company, ISecretProtector from, ISecretProtector to, DateTimeOffset now)
         {
             await using var scope = company.Services.CreateAsyncScope();
             return (await SecretRekey.RewriteAsync(scope.ServiceProvider.GetRequiredService<OpenBookDbContext>(), from, to, $"console:{Environment.UserName}", now)).Secrets;
