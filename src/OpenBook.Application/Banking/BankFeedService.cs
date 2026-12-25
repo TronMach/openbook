@@ -25,7 +25,7 @@ public sealed record FeedImportResult(int Queued, int AutoAdded, int Skipped, st
 public sealed record FeedSuggestion(Guid CategoryAccountId, string? Payee, Guid? VendorId, BankRule Rule, Guid? ClassId = null, Guid? LocationId = null,
     IReadOnlyList<BankSplit>? Splits = null);
 
-/// <summary>A transaction already in the books that looks like the line: same amount, within a week.</summary>
+/// <summary>A transaction already in the books that looks like the line: same amount, near its day (<see cref="BankFeedService.LooksLike"/>).</summary>
 public sealed record FeedMatch(Guid JournalEntryId, long EntryNumber, DateOnly Date, decimal Amount, string Description, string Source, Guid? SourceId);
 
 /// <param name="Matches">Entries for exactly this amount.</param>
@@ -58,12 +58,23 @@ public sealed class BankFeedService(
     BankingService banking,
     BankImportService csvImport,
     OpenBook.Application.Sales.BillableExpenseService billable,
+    OpenBook.Application.Sales.ISalesStore sales,
+    OpenBook.Application.Purchases.IPurchasesStore purchases,
     IUnitOfWork unitOfWork,
     IClock clock,
     ICurrentUser user)
 {
     internal const string EntityType = "bank_feed_item";
     public const int MatchWindowDays = 7;
+
+    /// <summary>
+    /// How long after its date an entry is looked for on the bank's lines: a mailed check takes weeks to clear. Under a
+    /// month, so a monthly payment's last one isn't taken for this one.
+    /// </summary>
+    public const int ClearingDays = 25;
+
+    /// <summary>How long after its date an entry can be matched by hand: banks may refuse a check after six months.</summary>
+    public const int LatestClearingDays = 180;
     private const int MostPartMatches = 30;
 
     /// <summary>Reads a CSV or OFX/QFX/QBO statement and flags lines already imported or already in the books.</summary>
@@ -153,6 +164,7 @@ public sealed class BankFeedService(
         }
 
         List<FeedMatch>? inTheBooks = null;
+        List<(DateOnly Date, decimal Amount)>? open = null;
         foreach (var item in fresh)
         {
             // A bank connected again, or through another service, numbers its lines afresh: one the feed holds already
@@ -164,10 +176,10 @@ public sealed class BankFeedService(
             var rule = rules.FirstOrDefault(r => r.Fits(item));
             item.SuggestedBy(rule?.Id);
             // A line that looks like something already entered waits for review, as the page's bulk Add holds it back:
-            // added, it would be in the books twice.
+            // added, it would be in the books twice. So does one for just what an open invoice or bill owes: it's likely the payment.
             inTheBooks ??= rule is { AutoAdd: true } ? await MatchCandidatesAsync(accountId, ct) : null;
             if (rule is { AutoAdd: true } && !item.PossibleDuplicate
-                && !inTheBooks!.Any(c => c.Amount == item.Amount && Math.Abs(c.Date.DayNumber - item.Date.DayNumber) <= MatchWindowDays))
+                && !inTheBooks!.Any(c => LooksLike(c, item)) && !(open ??= await OpenDocumentsAsync(accountId, ct)).Any(d => d.Amount == item.Amount && d.Date <= item.Date))
             {
                 // One line a rule can't post (a closed period, a category switched off since) waits for review and stops nothing else.
                 try
@@ -207,7 +219,7 @@ public sealed class BankFeedService(
             var rule = item.Status == BankFeedStatus.Pending ? rules.FirstOrDefault(r => r.Fits(item)) : null;
             var suggestion = rule is null ? null : new FeedSuggestion(rule.CategoryAccountId, rule.Payee, rule.VendorId, rule, rule.ClassId, rule.LocationId, rule.SplitsFor(Math.Abs(item.Amount)));
             var matches = item.Status == BankFeedStatus.Pending
-                ? candidates.Where(c => c.Amount == item.Amount && Math.Abs(c.Date.DayNumber - item.Date.DayNumber) <= MatchWindowDays)
+                ? candidates.Where(c => LooksLike(c, item))
                     .OrderBy(c => Math.Abs(c.Date.DayNumber - item.Date.DayNumber)).Take(5).ToList()
                 : [];
             var parts = item.Status == BankFeedStatus.Pending
@@ -272,8 +284,12 @@ public sealed class BankFeedService(
         var total = chosen.Sum(c => c.Amount);
         if (total != item.Amount)
             throw new DomainException("feed.match_amount", $"{(chosen.Count == 1 ? "That transaction is" : "Those transactions add up to")} {total:N2}, not {item.Amount:N2}.");
-        if (chosen.Any(c => Math.Abs(c.Date.DayNumber - item.Date.DayNumber) > MatchWindowDays))
-            throw new DomainException("feed.match_window", $"That transaction is more than {MatchWindowDays} days from this line. Add the line, or change the transaction's date first.");
+        if (chosen.FirstOrDefault(c => !IsNear(c, item, LatestClearingDays)) is { } far)
+        {
+            throw new DomainException("feed.match_window", far.Date > item.Date
+                ? $"That transaction is dated {far.Date:MMM d, yyyy}, more than {MatchWindowDays} days after the bank's line, so it can't be what the bank shows. If its date is wrong, change it first."
+                : $"That transaction is dated {far.Date:MMM d, yyyy}, more than {LatestClearingDays} days before the bank's line. If its date is wrong, change it first; if the bank's line is something else, add the line.");
+        }
 
         var before = Snapshot(item);
         item.MarkMatched(ids, clock.UtcNow, user.Actor);
@@ -448,6 +464,20 @@ public sealed class BankFeedService(
                 e.First.Source, e.First.SourceId))
             .ToList();
     }
+
+    /// <summary>Whether an entry is likely what the bank's line shows: the same amount, from a week after the line's day to <see cref="ClearingDays"/> before it.</summary>
+    internal static bool LooksLike(FeedMatch entry, BankFeedItem item) => entry.Amount == item.Amount && IsNear(entry, item, ClearingDays);
+
+    private static bool IsNear(FeedMatch entry, BankFeedItem item, int before) => item.Date.DayNumber - entry.Date.DayNumber is var days && days >= -MatchWindowDays && days <= before;
+
+    /// <summary>What each open invoice (money in) and bill (money out) owes, for a bank account's lines, as <see cref="FeedDocumentService"/> offers them.</summary>
+    private async Task<List<(DateOnly Date, decimal Amount)>> OpenDocumentsAsync(Guid accountId, CancellationToken ct) =>
+        (await accounts.GetChartAsync(ct)).Find(accountId)?.Type != OpenBook.Domain.Accounts.AccountType.Bank ? []
+        :
+        [
+            .. (await sales.ListOpenInvoicesAsync(null, ct)).Select(i => (i.Date, i.Balance)),
+            .. (await purchases.ListOpenBillsAsync(null, ct)).Where(b => b.CanBePaid).Select(b => (b.Date, -b.Balance)),
+        ];
 
     /// <summary>1 for the first line with this key in the file, 2 for the next identical one, and so on.</summary>
     private static int Occurrence(Dictionary<string, int> seen, string baseKey) =>
