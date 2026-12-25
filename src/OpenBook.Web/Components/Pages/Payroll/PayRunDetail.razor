@@ -86,6 +86,18 @@
             </div>
         }
 
+        @if (draft && !DirectDeposits.IsBankingDay(run.PayDate) && _plans.Values.Any(p => p.PaidBy == PaidBy.DirectDeposit))
+        {
+            var arrives = DirectDeposits.EffectiveDateFor(run.PayDate);
+            <div class="alert notice" role="note" id="run-payday">
+                @L["Banks are closed on the pay date, {0}, so direct deposits arrive on {1}.", run.PayDate.ToString("d"), arrives.ToString("d")]
+                @if (arrives.Year != run.PayDate.Year)
+                {
+                    <span> @L["That's in {0}, but OpenBook counts this pay in {1}, by its pay date. Pay an employee can already use in December may belong to {0}'s W-2 and taxes: ask your accountant, or discard this run and start it again with another pay date.", arrives.Year, run.PayDate.Year]</span>
+                }
+            </div>
+        }
+
         @if (_view.Paychecks.Count == 0)
         {
             <p>@L["No one is on this run."]</p>

@@ -1283,6 +1283,9 @@
   <data name="Banking" xml:space="preserve">
     <value>Banking</value>
   </data>
+  <data name="Banks are closed on the pay date, {0}, so direct deposits arrive on {1}." xml:space="preserve">
+    <value>Banks are closed on the pay date, {0}, so direct deposits arrive on {1}.</value>
+  </data>
   <data name="Banks usually want the file {0} banking days before the effective date, so by {1}. That's passed: send it now and ask your bank whether it can still settle on time, or pay by check." xml:space="preserve">
     <value>Banks usually want the file {0} banking days before the effective date, so by {1}. That's passed: send it now and ask your bank whether it can still settle on time, or pay by check.</value>
   </data>
@@ -8749,6 +8752,9 @@
   </data>
   <data name="That vendor return doesn't exist." xml:space="preserve">
     <value>That vendor return doesn't exist.</value>
+  </data>
+  <data name="That's in {0}, but OpenBook counts this pay in {1}, by its pay date. Pay an employee can already use in December may belong to {0}'s W-2 and taxes: ask your accountant, or discard this run and start it again with another pay date." xml:space="preserve">
+    <value>That's in {0}, but OpenBook counts this pay in {1}, by its pay date. Pay an employee can already use in December may belong to {0}'s W-2 and taxes: ask your accountant, or discard this run and start it again with another pay date.</value>
   </data>
   <data name="The 1099s recorded as filed, ACH files already made (encrypted), and what the person is called as someone whose time is entered." xml:space="preserve">
     <value>The 1099s recorded as filed, ACH files already made (encrypted), and what the person is called as someone whose time is entered.</value>

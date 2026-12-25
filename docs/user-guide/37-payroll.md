@@ -284,6 +284,7 @@ A pay run pays everyone on one pay schedule for one pay period at once. **Payrol
 
 **Approve all** looks at everyone again first. If someone on the run has left, was paid for the period another way (a bonus on its own doesn't count), or would get other amounts now because of a paycheck approved or a change made since, it stops, names each of them, and posts nothing. **Work it out again** puts it right: it takes in the changes, keeps the hours and amounts you typed, and takes off anyone who shouldn't be on the run, with a note. A salary stays as it was on the paycheck; if the employee's page would now give another one (a raise or a last day you entered since), the run says both so you can change it. If you do owe someone more for a period they've been paid for, make them a paycheck of their own with **New paycheck**.
 
+**A payday the banks are closed on.** Direct deposits then arrive on the banking day before, and the run says which day that is. For a payday of January 1 the money arrives in the old year, while OpenBook counts the pay in the new one, by its pay date. Pay an employee can already use in December may belong to that year's W-2 and taxes, so ask your accountant, or discard the run and start it again with another pay date.
 
 **Discard this pay run**, a link set apart below the run's buttons, throws the run away with its draft paychecks, after asking you to confirm.
 
