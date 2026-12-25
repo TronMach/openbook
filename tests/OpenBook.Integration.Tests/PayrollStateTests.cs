@@ -165,7 +165,7 @@ public sealed class PayrollStateTests : IAsyncLifetime
         Assert.DoesNotContain(report.Warnings, w => w.Contains("cafeteria", StringComparison.Ordinal));
 
         // One approved when the premium was still left out.
-        await _db.InDb(db => db.Database.ExecuteSqlAsync($"UPDATE Paychecks SET StateUnemploymentWagesMinor = 90000"));
+        await _db.InDb(db => db.Database.ExecuteSqlAsync($"UPDATE \"Paychecks\" SET \"StateUnemploymentWagesMinor\" = 90000"));
         Assert.Contains((await Quarters(q => q.QuarterAsync(2026, 1))).Warnings, w => w.Contains("left 100.00 of cafeteria plan deductions", StringComparison.Ordinal));
     }
 
