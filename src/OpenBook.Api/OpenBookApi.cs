@@ -175,6 +175,14 @@ public static class OpenBookApi
         var request = context.HttpContext.Request;
         if (!request.HasJsonContentType())
             request.EnableBuffering();
+        if (NullItems.Find(context) is { } list)
+        {
+            return Results.Problem(
+                title: list.Length == 0 ? "The list in the request has an empty (null) item." : $"'{list}' in the request has an empty (null) item.",
+                statusCode: StatusCodes.Status400BadRequest,
+                extensions: new Dictionary<string, object?> { ["code"] = "request.null_item" });
+        }
+
         var work = context.HttpContext.RequestServices.GetRequiredService<IUnitOfWork>();
         work.ForgetEarlierSaves();
         for (var attempt = 1; ; attempt++)

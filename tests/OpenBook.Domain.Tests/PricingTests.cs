@@ -59,6 +59,7 @@ public sealed class PricingTests
 
         Assert.Equal("pricing.percent_off_invalid", CodeOf(() => smith.SetLines([new PriceLevelLine(item.Id, PriceLevelLineKind.PercentOff, 101m)])));
         Assert.Equal("pricing.price_invalid", CodeOf(() => smith.SetLines([PriceLevelLine.SetPrice(item.Id, -1m)])));
+        Assert.Equal("money.too_large", CodeOf(() => smith.SetLines([PriceLevelLine.SetPrice(item.Id, Money.MaxAmount + 1m)])));
         Assert.Equal("pricing.level_item_required", CodeOf(() => smith.SetLines([PriceLevelLine.SetPrice(Guid.Empty, 1m)])));
     }
 

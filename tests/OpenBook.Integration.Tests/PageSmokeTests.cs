@@ -1,6 +1,8 @@
 ﻿using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components.Endpoints;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
@@ -403,6 +405,64 @@ public sealed partial class PageSmokeTests(EmptyCompanyApp app) : IClassFixture<
         }
 
         Assert.Empty(failed);
+    }
+
+    [Fact]
+    public async Task Every_api_write_refuses_an_empty_item_in_a_list()
+    {
+        var writes = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText!.TrimStart('/').StartsWith("api/", StringComparison.Ordinal))
+            .Select(e => (Endpoint: e, Body: e.Metadata.GetMetadata<IAcceptsMetadata>()?.RequestType))
+            .Where(x => x.Body?.Assembly.GetName().Name?.StartsWith("OpenBook.", StringComparison.Ordinal) == true)
+            .SelectMany(x => x.Body!.GetProperties().Where(p => p.CanWrite && p.PropertyType.IsGenericType && p.PropertyType.GenericTypeArguments is [{ IsValueType: false }] && p.PropertyType.IsAssignableTo(typeof(System.Collections.IEnumerable)))
+                .Select(p => (x.Endpoint, List: JsonNamingPolicy.CamelCase.ConvertName(p.Name))))
+            .ToList();
+        Assert.True(writes.Count > 40, $"Only {writes.Count} lists in API requests found.");
+
+        var failed = new List<string>();
+        foreach (var (endpoint, list) in writes)
+        {
+            var method = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods[0];
+            var response = await app.Browser.SendAsync(new HttpRequestMessage(new HttpMethod(method), Fill(endpoint))
+            {
+                Content = new StringContent($"{{\"{list}\":[null]}}", System.Text.Encoding.UTF8, "application/json"),
+            });
+            var answer = await response.Content.ReadAsStringAsync();
+            if (response.StatusCode != HttpStatusCode.BadRequest || !answer.Contains("request.null_item", StringComparison.Ordinal))
+                failed.Add($"{method} {Fill(endpoint)} {list}: {(int)response.StatusCode} {answer.Split('\n')[0]}");
+        }
+
+        Assert.Empty(failed);
+    }
+
+    [Fact]
+    public async Task A_form_with_fields_left_out_or_unreadable_gets_a_message()
+    {
+        var browser = app.Browser;
+        async Task<string> Post(string page, Dictionary<string, string> fields)
+        {
+            fields["__RequestVerificationToken"] = WebUtility.HtmlDecode(Token().Match(await browser.GetStringAsync("/settings/company")).Groups[1].Value);
+            var response = await browser.PostAsync(page, new FormUrlEncodedContent(fields));
+            Assert.True((int)response.StatusCode < 400, $"{page} answered {(int)response.StatusCode}");
+            return WebUtility.UrlDecode(response.Headers.Location?.OriginalString) ?? await response.Content.ReadAsStringAsync();
+        }
+
+        // A list with no rows on the page posts nothing at all for it.
+        Assert.Contains("role=\"alert\"", await Post("/sales-tax/codes/new", new() { ["_handler"] = "code", ["Input.Name"] = "Austin" }), StringComparison.Ordinal);
+        Assert.Contains("role=\"alert\"", await Post("/inventory/adjustments/new", new() { ["_handler"] = "adjustment", ["Input.Date"] = "2026-03-15" }), StringComparison.Ordinal);
+        Assert.Contains("role=\"alert\"", await Post("/inventory/transfers/new", new() { ["_handler"] = "transfer", ["Input.Date"] = "2026-03-15" }), StringComparison.Ordinal);
+
+        Assert.StartsWith("/nonprofit/allocations?error=", await Post("/nonprofit/allocations/rules", new() { ["name"] = "Rent", ["percent:0"] = "a third" }), StringComparison.Ordinal);
+        Assert.StartsWith("/nonprofit/grants/01a00000-0000-7000-8000-000000000001?error=",
+            await Post("/nonprofit/grants/01a00000-0000-7000-8000-000000000001/budget", new() { ["account:0"] = "01a00000-0000-7000-8000-000000000001", ["amount:0"] = "a lot" }), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Go_to_answers_when_its_longest_text_ends_in_half_an_emoji()
+    {
+        var text = Uri.EscapeDataString(new string('a', 99) + "\U0001F600");
+        Assert.Equal(HttpStatusCode.OK, (await app.Browser.GetAsync("/go/find?q=" + text)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await app.Browser.GetAsync("/go?q=" + text)).StatusCode);
     }
 
     // The route with an id nothing has, a year, or a word where it takes a parameter.

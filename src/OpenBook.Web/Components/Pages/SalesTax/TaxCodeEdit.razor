@@ -110,6 +110,10 @@
         {
             Input ??= new CodeModel { Rates = Choices([]) };
         }
+
+        // A post with no rate fields (a company without rates) leaves the list null.
+        if (Input.Rates is not { Count: > 0 })
+            Input.Rates = Choices(_code?.RateIds ?? []);
     }
 
     /// <summary>The active rates, plus any inactive ones the code already charges; the code's rates first, in its order.</summary>
