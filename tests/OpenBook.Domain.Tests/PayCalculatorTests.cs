@@ -311,6 +311,23 @@ public class PayCalculatorTests
     }
 
     [Fact]
+    public void A_years_Social_Security_comes_to_exactly_the_wage_bases_tax()
+    {
+        // W-2 box 4 for 2026 should not exceed $11,439. Each week's 6.2% of $3,999.60 rounds up.
+        var ytd = YearToDate.Zero with { SocialSecurityTax = 0m };
+        for (var week = 0; week < 52; week++)
+        {
+            var result = Pay(3_999.60m, date: new DateOnly(2026, 1, 2).AddDays(7 * week), ytd: ytd);
+            Assert.Equal(result.Amount(PayLineKind.SocialSecurity), result.Amount(PayLineKind.EmployerSocialSecurity));
+            ytd = ytd with { SocialSecurityWages = ytd.SocialSecurityWages + result.Taxable.SocialSecurity, SocialSecurityTax = ytd.SocialSecurityTax + result.Amount(PayLineKind.SocialSecurity) };
+        }
+
+        Assert.Equal((184_500m, 11_439m), (ytd.SocialSecurityWages, ytd.SocialSecurityTax));
+        // Tax typed short earlier isn't collected on the last check: that isn't rounding.
+        Assert.Equal(31m, Pay(1_000m, date: In2026, ytd: new YearToDate(SocialSecurityWages: 184_000m, SocialSecurityTax: 9_000m)).Amount(PayLineKind.SocialSecurity));
+    }
+
+    [Fact]
     public void Supplemental_wages_over_a_million_in_the_year_go_at_37_percent()
     {
         var result = PayCalculator.Calculate(new PayInput(PayFrequency.Monthly, In2027, [(PayLineKind.Bonus, 100000m)],

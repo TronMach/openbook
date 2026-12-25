@@ -495,7 +495,8 @@ public sealed class PayrollService(
             others.Sum(p => p.Lines.Where(l => PayLineKinds.IsSupplemental(l.Kind)).Sum(l => l.Amount)), others.Sum(p => p.Amount(PayLineKind.FederalIncomeTax)),
             others.Sum(p => p.Lines.Where(l => PayLineKinds.IsElectiveDeferral(l.Kind)).Sum(l => l.Amount)),
             others.Sum(p => p.Lines.Where(l => PayLineKinds.IsHsa(l.Kind)).Sum(l => l.Amount)),
-            sameState.Sum(p => p.StateUnemploymentWages), sameState.Sum(p => p.PaidLeaveWages), sameState.Sum(p => p.Amount(PayLineKind.StateIncomeTax)));
+            sameState.Sum(p => p.StateUnemploymentWages), sameState.Sum(p => p.PaidLeaveWages), sameState.Sum(p => p.Amount(PayLineKind.StateIncomeTax)),
+            others.Sum(p => p.Amount(PayLineKind.SocialSecurity) + p.UncollectedSocialSecurity));
     }
 
     internal async Task FillAsync(Paycheck paycheck, Employee employee, PaycheckDraft draft, CancellationToken ct)
