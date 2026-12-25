@@ -247,11 +247,12 @@ public sealed record StateIncomeSetup(string Code, bool HasCertificate, StateFil
 /// <param name="HsaContributions">HSA contributions, the employee's and the employer's, for the yearly limit.</param>
 /// <param name="StateUnemploymentWages">Unemployment wages already taxed in the same state with no income tax this year (L10 P7).</param>
 /// <param name="PaidLeaveWages">Wages already taken for Washington's paid leave premium this year, for its cap.</param>
+/// <param name="SocialSecurityTax">Social Security already withheld (or owed by the employee on tips), so the year's tax comes to exactly the wage base's; null when it isn't known.</param>
 /// <param name="StateIncomeTaxWithheld">Income tax already withheld for the same state (other than Georgia): a bonus on its own check may go at the state's flat rate only once some has been.</param>
 public sealed record YearToDate(
     decimal SocialSecurityWages = 0m, decimal MedicareWages = 0m, decimal FutaWages = 0m, decimal GeorgiaSutaWages = 0m, decimal SupplementalWages = 0m,
     decimal FederalIncomeTaxWithheld = 0m, decimal ElectiveDeferrals = 0m, decimal HsaContributions = 0m, decimal StateUnemploymentWages = 0m, decimal PaidLeaveWages = 0m,
-    decimal StateIncomeTaxWithheld = 0m)
+    decimal StateIncomeTaxWithheld = 0m, decimal? SocialSecurityTax = null)
 {
     public static YearToDate Zero { get; } = new();
 }
@@ -314,6 +315,9 @@ public static class PayCalculator
 {
     private const decimal SupplementalMillion = 1_000_000m;
 
+    /// <summary>The most a year of paychecks' rounding can add up to (half a cent each, with room for extra checks).</summary>
+    private const decimal SocialSecurityRounding = 0.50m;
+
     public static PayResult Calculate(PayInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -370,6 +374,15 @@ public static class PayCalculator
         var ssWages = ssOther + ssTips;
         var ss = Percent(ssWages, federal.SocialSecurityPercent);
         steps.Add(new("Social Security", "Wages", $"{ficaWages:N2} this check{(beforeFica > 0m ? $" after {beforeFica:N2} of cafeteria plan deductions" : "")}{(ficaTips > 0m ? $", {ficaTips:N2} of it tips" : "")}; {ytd.SocialSecurityWages:N2} earlier this year; the {federal.Year} wage base is {federal.SocialSecurityWageBase:N2}", ssWages));
+        // The check that reaches the wage base takes what's left of the year's tax, so the cents each check was rounded by
+        // don't carry W-2 box 4 past its maximum. A bigger difference isn't rounding (a tax was typed), and is left alone.
+        if (ssWages > 0m && ytd.SocialSecurityWages + ssWages == federal.SocialSecurityWageBase && ytd.SocialSecurityTax is { } soFar
+            && Percent(federal.SocialSecurityWageBase, federal.SocialSecurityPercent) - soFar is var left && left != ss && Math.Abs(left - ss) <= SocialSecurityRounding)
+        {
+            steps.Add(new("Social Security", "Rounding", $"The year's {federal.SocialSecurityPercent}% on {federal.SocialSecurityWageBase:N2} less the {soFar:N2} so far, instead of {ss:N2} on this check alone", left));
+            ss = Math.Max(0m, left);
+        }
+
         steps.Add(new("Social Security", "Tax", $"{ssWages:N2} × {federal.SocialSecurityPercent}%, withheld and matched by the employer", ss));
         if (ssWages < ficaWages)
             warnings.Add($"This check reaches the {federal.Year} Social Security wage base: only {ssWages:N2} of it is taxed for Social Security.");
