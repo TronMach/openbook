@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using OpenBook.Application.Banking;
 using OpenBook.Application.Forms;
 using OpenBook.Application.Ledger;
 using OpenBook.Application.Payroll;
@@ -314,6 +315,14 @@ public sealed class PayRunTests : IAsyncLifetime
         // Printed again, they keep their numbers.
         await In<PayStubs, PrintedPaychecks>(s => s.PrintChecksAsync(ids, "5000"));
         Assert.Equal(["001041", "001042"], (await View(run.Id)).Paychecks.Select(p => p.Paycheck.CheckNumber));
+
+        // The positive pay file leaves paychecks out, so its page names them.
+        var (from, to) = (Jan4.AddDays(-7), Jan4.AddDays(31));
+        Assert.Empty(await In<PositivePayService, IReadOnlyList<PositivePayCheck>>(s => s.ListAsync(_checking.Id, from, to)));
+        await In<PayrollService, Paycheck>(s => s.VoidAsync(ids[1], "Not cashed"));
+        var leftOut = await In<PositivePayService, IReadOnlyList<PaycheckLeftOut>>(s => s.PaychecksLeftOutAsync(_checking.Id, from, to));
+        Assert.Equal([("001041", checks[0].Net, false), ("001042", checks[1].Net, true)], leftOut.Select(c => (c.Number, c.Amount, c.Void)));
+        Assert.Empty(await In<PositivePayService, IReadOnlyList<PaycheckLeftOut>>(s => s.PaychecksLeftOutAsync(_checking.Id, to, to)));
     }
 
     [Fact]
