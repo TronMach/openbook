@@ -264,6 +264,25 @@ public class PayrollQuarterTests
     }
 
     [Fact]
+    public void A_100000_day_makes_later_quarters_semiweekly_through_the_next_year()
+    {
+        bool Since(DateOnly quarter) => Deposits.SemiweeklySince100000Day([new Liability(D(2026, 2, 6), 150_000m)], DepositSchedule.Monthly, quarter);
+        Assert.Equal([false, true, true, false], new[] { D(2026, 1, 1), D(2026, 4, 1), D(2027, 10, 1), D(2028, 1, 1) }.Select(Since));
+    }
+
+    [Fact]
+    public void Line_16_needs_the_liability_at_100000_even_after_a_quarter_under_2500()
+    {
+        // Form 941 (Rev. March 2026), line 16's first box.
+        var a = Guid.NewGuid();
+        Form941 With(decimal each) => Form941.Build(2027, 2, [Check(a, D(2027, 4, 9), 60_000m, each), Check(a, D(2027, 5, 7), 60_000m, each), Check(a, D(2027, 6, 4), 60_000m, each)],
+            0m, DepositSchedule.Monthly, 2_000m);
+        Assert.Equal(Form941Schedule.UnderLimit, With(1_000m).Schedule);
+        Assert.True(With(30_000m).TotalTaxes >= 100_000m);
+        Assert.Equal(Form941Schedule.Monthly, With(30_000m).Schedule);
+    }
+
+    [Fact]
     public void A_payment_is_for_one_quarter_in_cents()
     {
         Assert.Throws<DomainException>(() => PayrollPayment.Validate(D(2027, 3, 31), D(2027, 4, 1), 10m));
