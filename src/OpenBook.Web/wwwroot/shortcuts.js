@@ -464,6 +464,44 @@
         if (ticks.length === 1) ticks[0].click();
     });
 
+    // A panel over the page (+ Add, Change a product) says it's modal: while one is open, nothing behind it can be
+    // reached with Tab, by voice or by a stray click, Esc closes it wherever the focus went, and closing puts the focus
+    // back where it was. A <dialog> looks after itself, and the messages at the end of the page stay in reach.
+    let heldBy = null;
+    let heldFrom = null;
+    const holdBehind = () => {
+        const panels = document.querySelectorAll('.quick-add-backdrop');
+        const panel = panels[panels.length - 1] || null;
+        if (!panel && !heldBy) return;
+        if (!heldBy) heldFrom = document.activeElement;
+        const behind = new Set();
+        for (let node = panel; node && node !== document.body; node = node.parentElement)
+            for (const other of node.parentElement?.children ?? [])
+                if (other !== node && !other.matches('dialog, script, style, link, #blazor-error-ui')) behind.add(other);
+        for (const el of document.querySelectorAll('[data-behind-panel]')) {
+            if (behind.has(el)) continue;
+            el.inert = false;
+            el.removeAttribute('data-behind-panel');
+        }
+        for (const el of behind) {
+            if (el.inert) continue;
+            el.inert = true;
+            el.setAttribute('data-behind-panel', '');
+        }
+        const closed = heldBy && !panel;
+        heldBy = panel;
+        // The picker takes the focus back itself; this is for a panel opened any other way.
+        if (closed) {
+            const back = heldFrom;
+            heldFrom = null;
+            setTimeout(() => { if (back?.isConnected && (!document.activeElement || document.activeElement === document.body)) back.focus(); }, 50);
+        }
+    };
+    new MutationObserver(holdBehind).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || !heldBy || heldBy.contains(document.activeElement) || document.querySelector('dialog[open]')) return;
+        heldBy.querySelector('.actions button.secondary')?.click();
+    });
 
     // Forms in steps (<div data-steps> holding <section data-step data-step-title>, first-look review 2026-12-21): one
     // step shows at a time, under "Step 1 of 3: title", with Back and Next; the form's Save row ([data-steps-save])
@@ -524,6 +562,7 @@
 
     applyTheme();
     showSingleKeys();
+    holdBehind();
     fitBar();
     formSteps();
     showChosen();
