@@ -195,6 +195,37 @@ public sealed class PayrollTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Putting_one_payroll_account_away_moves_no_other_and_unused_ones_can_be_put_away()
+    {
+        await On();
+        var dana = await NewEmployee(Hourly() with { WorkState = "NC" });
+        await In(async s => await s.ApproveAsync((await s.CreateDraftAsync(Week(dana.Id))).Id, _checking.Id, null));
+        var before = await In(s => s.GetSettingsAsync());
+        Task Accounts(Func<AccountService, Task> work) => _db.InScope(sp => work(sp.GetRequiredService<AccountService>()));
+
+        // Renamed, as the guide allows; the business uses its own wages account; and it has nobody in Georgia.
+        await Accounts(a => a.UpdateAsync(new UpdateAccountCommand(before.FicaAccountId!.Value, "941 Social Security and Medicare", AccountType.OtherCurrentLiability, null, null, null)));
+        await Accounts(a => a.DeactivateAsync(before.WagesAccountId!.Value));
+        var wages = await _db.CreateAccount("Wages", AccountType.Expense, "6000");
+        await Accounts(a => a.DeactivateAsync(before.GeorgiaWithholdingAccountId!.Value));
+        await Accounts(a => a.DeactivateAsync(before.GeorgiaSutaAccountId!.Value));
+
+        await In(async s => await s.ApproveAsync((await s.CreateDraftAsync(Week(dana.Id, payDate: PayDay.AddDays(7)))).Id, _checking.Id, null));
+        var after = await In(s => s.GetSettingsAsync());
+        Assert.Equal((wages.Id, before.FicaAccountId, before.EmployerTaxesAccountId, before.GeorgiaSutaAccountId),
+            (after.WagesAccountId, after.FicaAccountId, after.EmployerTaxesAccountId, after.GeorgiaSutaAccountId));
+
+        // Someone working in Georgia needs them: said by name, nothing posted.
+        var lee = await NewEmployee(Hourly() with { FirstName = "Lee" });
+        var draft = await In(s => s.CreateDraftAsync(Week(lee.Id)));
+        var ex = await Assert.ThrowsAsync<DomainException>(() => In(s => s.ApproveAsync(draft.Id, _checking.Id, null)));
+        Assert.Contains("Georgia Withholding Payable", ex.Message, StringComparison.Ordinal);
+        await Accounts(a => a.ReactivateAsync(before.GeorgiaWithholdingAccountId!.Value));
+        await Accounts(a => a.ReactivateAsync(before.GeorgiaSutaAccountId!.Value));
+        Assert.NotNull((await In(s => s.ApproveAsync(draft.Id, _checking.Id, null))).JournalEntryId);
+    }
+
+    [Fact]
     public async Task Paychecks_from_before_OpenBook_count_toward_the_wage_bases_and_post_nothing()
     {
         await On();
