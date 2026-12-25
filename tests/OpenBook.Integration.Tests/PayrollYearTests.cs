@@ -168,6 +168,22 @@ public sealed class PayrollYearTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_W2_file_is_refused_while_a_Social_Security_number_cant_be_read()
+    {
+        await AYearOfPay();
+        await Years(y => y.SetW2DetailsAsync("Pat Rivera", "404-555-0100", "pat@bakery.test", "ab12cd34", 'N'));
+
+        // The books restored on a new computer without the keys folder.
+        await _db.InDb(db => db.Database.ExecuteSqlRawAsync("""UPDATE "Employees" SET "ProtectedSsn" = 'under other keys' WHERE "FirstName" = 'Lee'"""));
+
+        Assert.Contains("Lee Baker's Social Security number, which can't be read", Assert.Single((await Years(y => y.YearAsync(2026))).FileProblems), StringComparison.Ordinal);
+        var refused = new List<DomainException> { await Assert.ThrowsAsync<DomainException>(() => Years(y => y.W2FileAsync(2026))) };
+        foreach (var state in new[] { "NC", "SC", "AL" })
+            refused.Add(await Assert.ThrowsAsync<DomainException>(() => Years(y => y.StateW2FileAsync(2026, state))));
+        Assert.All(refused, ex => Assert.Contains("Lee Baker's Social Security number, which can't be read", ex.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task The_G1003_upload_line_has_every_field_Georgia_asks_for()
     {
         var (_, _, checks) = await AYearOfPay();
