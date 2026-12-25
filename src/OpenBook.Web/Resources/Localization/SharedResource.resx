@@ -2669,9 +2669,6 @@
   <data name="due {0}" xml:space="preserve">
     <value>due {0}</value>
   </data>
-  <data name="Due {0}" xml:space="preserve">
-    <value>Due {0}</value>
-  </data>
   <data name="Due {0}, once the quarter ends" xml:space="preserve">
     <value>Due {0}, once the quarter ends</value>
   </data>
@@ -10153,6 +10150,9 @@
   </data>
   <data name="Vendors needing a tax ID for their 1099" xml:space="preserve">
     <value>Vendors needing a tax ID for their 1099</value>
+  </data>
+  <data name="Vendors' copies are due {0}" xml:space="preserve">
+    <value>Vendors' copies are due {0}</value>
   </data>
   <data name="Version, database, background jobs and recent errors." xml:space="preserve">
     <value>Version, database, background jobs and recent errors.</value>

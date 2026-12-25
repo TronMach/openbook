@@ -159,7 +159,7 @@
                     L["Ask them for a W-9 before the end of January"], urgent: true);
             var filed = forms.Count == 0 ? null : await filing.FiledAsync(year);
             Add(forms.Count(r => !filed!.ContainsKey(r.Due.Vendor.Id)), L["1099s to send and file"], $"/reports/january?year={year}",
-                L["Due {0}", Labels.Date(OpenBook.Application.Reporting.JanuaryService.Due1099(year))]);
+                L["Vendors' copies are due {0}", Labels.Date(OpenBook.Application.Reporting.JanuaryService.Due1099(year))]);
         }
         if (Storage.Provider != DatabaseProvider.Postgres && await Get<ScheduledBackupService>().GetAsync() is { } backup && backup.IsFailing(DateTimeOffset.UtcNow))
             Add(1, L["Automatic backups aren't working"], "/backup",
