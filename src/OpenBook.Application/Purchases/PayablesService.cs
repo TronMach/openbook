@@ -30,11 +30,12 @@ public sealed record Vendor1099(
     Vendor Vendor, decimal Total, decimal CardPayments, bool MeetsThreshold, decimal Refunds = 0m, decimal Prior = 0m, decimal NotReportable = 0m, decimal Withheld = 0m);
 
 /// <param name="Year">The tax year.</param>
-/// <param name="Threshold">The reporting threshold used.</param>
+/// <param name="Threshold">The reporting threshold used, for every box but attorneys' gross proceeds.</param>
 /// <param name="Vendors">Vendors tracked for 1099s.</param>
 /// <param name="RefundsNetted">Whether refunds are taken off the totals (<see cref="PurchasingSettings.Net1099Refunds"/>).</param>
 /// <param name="HistoryImported">History was moved in as journal entries dated in the year: payments in it aren't counted unless entered as paid before OpenBook.</param>
-public sealed record Report1099(int Year, decimal Threshold, IReadOnlyList<Vendor1099> Vendors, bool RefundsNetted = false, bool HistoryImported = false);
+/// <param name="AttorneyThreshold">The threshold used for gross proceeds paid to attorneys (1099-MISC box 10), when it's lower than <paramref name="Threshold"/>.</param>
+public sealed record Report1099(int Year, decimal Threshold, IReadOnlyList<Vendor1099> Vendors, bool RefundsNetted = false, bool HistoryImported = false, decimal? AttorneyThreshold = null);
 
 /// <summary>
 /// One thing paid to a vendor in a year, as 1099s see it (<see cref="PayablesService.Payments1099Async"/>). Money back is
@@ -61,9 +62,17 @@ public sealed class PayablesService(
     /// <summary>
     /// The 1099-NEC/MISC reporting threshold for payments made in <paramref name="year"/>: $600 through 2025,
     /// $2,000 from 2026 (the One Big Beautiful Bill Act). It's indexed for inflation from 2027, so later years
-    /// default to $2,000 and the report lets you enter the published figure.
+    /// default to $2,000 and the report lets you enter the published figure. Gross proceeds paid to an attorney
+    /// (1099-MISC box 10) are <see cref="AttorneyThreshold"/> in every year.
     /// </summary>
     public static decimal DefaultThreshold(int year) => year <= 2025 ? 600m : 2000m;
+
+    /// <summary>
+    /// Gross proceeds paid to an attorney (1099-MISC box 10) are reported from $600: the raise to $2,000 for 2026 left
+    /// that box out (Instructions for Forms 1099-MISC and 1099-NEC, Rev. December 2026). The other boxes OpenBook
+    /// fills in (rents, other income, medical, nonemployee compensation) all went to $2,000.
+    /// </summary>
+    public const decimal AttorneyThreshold = 600m;
 
     /// <summary>A/P aging on the date, from only the documents that can be open on it (<see cref="IPurchasesStore.ListPayablesAsync"/>).</summary>
     public async Task<PayablesAgingReport> AgingAsync(DateOnly asOf, CancellationToken ct = default) =>
@@ -223,6 +232,9 @@ public sealed class PayablesService(
     /// payments are shown separately and left out, since card companies report them on 1099-K. Anyone with backup
     /// withholding is there too, tracked or not, and needs a 1099 whatever the amount.
     /// </summary>
+    /// <param name="year">The tax year.</param>
+    /// <param name="threshold">The year's published figure; null for <see cref="DefaultThreshold"/>. A figure over $600 doesn't raise <see cref="AttorneyThreshold"/>.</param>
+    /// <param name="ct">Cancels the report.</param>
     public async Task<Report1099> Report1099Async(int year, decimal? threshold = null, CancellationToken ct = default)
     {
         if (year is < 2000 or > 2100)
@@ -231,6 +243,8 @@ public sealed class PayablesService(
         if (limit < 0m)
             throw new DomainException("report.threshold_invalid", "The threshold can't be negative.");
 
+        var attorneyLimit = Math.Min(limit, AttorneyThreshold);
+        decimal LimitFor(Vendor v) => v.Form1099Box == Form1099Box.MiscAttorney ? attorneyLimit : limit;
         bool InYear(DateOnly d) => d.Year == year;
         var paid = (await Payments1099Async(year, ct)).ToLookup(p => p.VendorId);
         var refunds = (await store.ListVendorRefundsAsync(null, ct)).Where(r => r.Status == DocumentStatus.Posted && InYear(r.Date)).Select(r => (r.VendorId, r.Amount))
@@ -249,10 +263,10 @@ public sealed class PayablesService(
                 var reportable = Math.Max(0m, paid[v.Id].Sum(p => p.Counted));
                 var card = Math.Max(0m, paid[v.Id].Where(p => p.ByCard).Sum(p => p.Amount));
                 var withheld = paid[v.Id].Sum(p => p.Withheld);
-                return new Vendor1099(v, reportable, card, (reportable >= limit && reportable > 0m) || withheld > 0m, refunds.GetValueOrDefault(v.Id), prior.GetValueOrDefault(v.Id),
+                return new Vendor1099(v, reportable, card, (reportable >= LimitFor(v) && reportable > 0m) || withheld > 0m, refunds.GetValueOrDefault(v.Id), prior.GetValueOrDefault(v.Id),
                     paid[v.Id].Sum(p => p.NotReportable), withheld);
             })
             .ToList();
-        return new Report1099(year, limit, vendors, net, imported);
+        return new Report1099(year, limit, vendors, net, imported, attorneyLimit < limit ? attorneyLimit : null);
     }
 }

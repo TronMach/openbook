@@ -184,6 +184,29 @@ public sealed class PayablesFlowTests : IAsyncLifetime
         Assert.Equal(600m, PayablesService.DefaultThreshold(2025));
     }
 
+    [Theory] // Instructions for Forms 1099-MISC and 1099-NEC (Rev. December 2026): box 10 stayed at $600 when the others went to $2,000.
+    [InlineData(Form1099Box.MiscAttorney, 600, true)]
+    [InlineData(Form1099Box.MiscAttorney, 599.99, false)]
+    [InlineData(Form1099Box.NecNonemployeeCompensation, 1999.99, false)]
+    [InlineData(Form1099Box.MiscRents, 1999.99, false)]
+    [InlineData(Form1099Box.MiscOtherIncome, 1999.99, false)]
+    [InlineData(Form1099Box.MiscMedical, 1999.99, false)]
+    [InlineData(Form1099Box.MiscMedical, 2000, true)]
+    public async Task Report_1099_for_2026_has_attorneys_proceeds_from_600_and_every_other_box_from_2000(Form1099Box box, decimal paid, bool due)
+    {
+        var vendor = await In<VendorService, Vendor>(s => s.CreateAsync(new VendorDetails("Harper Law", DefaultExpenseAccountId: _contractors.Id, Track1099: true, Form1099Box: box)));
+        await Pay(new DateOnly(2026, 2, 10), _checking.Id, (await Bill(vendor, paid, new DateOnly(2026, 2, 1), _contractors.Id), paid));
+
+        var report = await In<PayablesService, Report1099>(s => s.Report1099Async(2026));
+        Assert.Equal(due, report.Vendors.Single(v => v.Vendor.Id == vendor.Id).MeetsThreshold);
+        Assert.Equal((2000m, 600m), (report.Threshold, report.AttorneyThreshold));
+
+        // A later year's figure, typed in, is for the other boxes; a lower one is for all of them.
+        var typed = await In<PayablesService, Report1099>(s => s.Report1099Async(2026, 2100m));
+        Assert.Equal(due && box == Form1099Box.MiscAttorney, typed.Vendors.Single(v => v.Vendor.Id == vendor.Id).MeetsThreshold);
+        Assert.True((await In<PayablesService, Report1099>(s => s.Report1099Async(2026, 100m))).Vendors.Single(v => v.Vendor.Id == vendor.Id).MeetsThreshold);
+    }
+
     // ---- Attachments ----
 
     [Fact]

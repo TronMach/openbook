@@ -171,6 +171,7 @@ internal static class PayablesApi
             {
                 report.Year,
                 report.Threshold,
+                AttorneyThreshold = report.AttorneyThreshold ?? report.Threshold,
                 Vendors = report.Vendors.Select(v => new
                 {
                     v.Vendor.Id,
