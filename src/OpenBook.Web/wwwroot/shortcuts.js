@@ -72,6 +72,27 @@
     };
     let pending = null;
     let pendingTimer = 0;
+    // Dictated words reach a page with no box focused as a burst of key presses, and "next" held n then e. Fingers don't
+    // type that way, so a single key counts only after a pause, a pair only with a moment between its keys, and the page
+    // is left only when no other key follows. Times are the keys' own (e.timeStamp), so a busy page doesn't change them.
+    const pauseBefore = 400;
+    const pairGap = 30;
+    const pauseAfter = 200;
+    let lastCharacter = -Infinity;
+    let leaving = 0;
+    // The keyboard shortcuts page's switch: single keys off in this browser (keys held with Ctrl or Alt stay).
+    const singleKeys = 'ob-single-keys';
+    const singleKeysOn = () => { try { return localStorage.getItem(singleKeys) !== 'off'; } catch { return true; } };
+    const showSingleKeys = () => {
+        const box = document.querySelector('[data-single-keys] input');
+        if (!box) return;
+        box.checked = singleKeysOn();
+        box.closest('[data-single-keys]').hidden = false;
+    };
+    document.addEventListener('change', e => {
+        if (!(e.target instanceof HTMLInputElement) || !e.target.closest('[data-single-keys]')) return;
+        try { if (e.target.checked) localStorage.removeItem(singleKeys); else localStorage.setItem(singleKeys, 'off'); } catch { e.target.checked = true; }
+    });
     const isTyping = el => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
     // On a Mac, ⌘ and ⌥ take the place of Ctrl and Alt in the lists of keys (<kbd data-key>); the handlers here and in
@@ -213,7 +234,15 @@
             if (first) { e.preventDefault(); first.focus(); }
             return;
         }
-        if (e.ctrlKey || e.metaKey || e.altKey || isTyping(document.activeElement)) return;
+        clearTimeout(leaving);
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const since = e.timeStamp - lastCharacter;
+        if (e.key.length === 1) lastCharacter = e.timeStamp;
+        else if (e.key === 'Escape') lastCharacter = -Infinity;
+        if (isTyping(document.activeElement)) return;
+        if (e.repeat || !singleKeysOn()) return;
+        // Part of a run: neither a pair nor a key of its own.
+        if (since < (pending ? pairGap : pauseBefore)) { pending = null; return; }
 
         if (pending) {
             // g + ?: the guide's chapter for this page (the top bar's Help link knows which).
@@ -224,7 +253,7 @@
                 : onBar ? onBar.getAttribute('href')
                 : (pending === 'g' ? go : create)[e.key.toLowerCase()];
             pending = null;
-            if (url) { e.preventDefault(); location.href = url; }
+            if (url) { e.preventDefault(); leaving = setTimeout(() => { location.href = url; }, pauseAfter); }
             return;
         }
         if (e.key === '/') {
@@ -476,6 +505,7 @@
     };
 
     applyTheme();
+    showSingleKeys();
     fitBar();
     formSteps();
     showChosen();
@@ -488,6 +518,7 @@
         window.Blazor.addEventListener('enhancedload', openRefused);
         window.Blazor.addEventListener('enhancedload', () => macKeys(document));
         window.Blazor.addEventListener('enhancedload', applyTheme);
+        window.Blazor.addEventListener('enhancedload', showSingleKeys);
         window.Blazor.addEventListener('enhancedload', fitBar);
         window.Blazor.addEventListener('enhancedload', formSteps);
         window.Blazor.addEventListener('enhancedload', showChosen);

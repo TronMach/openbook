@@ -2003,8 +2003,8 @@
   <data name="Close the box" xml:space="preserve">
     <value>Close the box</value>
   </data>
-  <data name="Close the list" xml:space="preserve">
-    <value>Close the list</value>
+  <data name="Close the list and stay in the box" xml:space="preserve">
+    <value>Close the list and stay in the box</value>
   </data>
   <data name="Close the rest of the return" xml:space="preserve">
     <value>Close the rest of the return</value>
@@ -4375,6 +4375,9 @@
   </data>
   <data name="Keys" xml:space="preserve">
     <value>Keys</value>
+  </data>
+  <data name="Keys pressed on their own: g or n and then another key, / and ?. Turn them off if words you dictate, or stray key presses, open other pages. Shortcuts with Ctrl or Alt stay on. Kept for this browser." xml:space="preserve">
+    <value>Keys pressed on their own: g or n and then another key, / and ?. Turn them off if words you dictate, or stray key presses, open other pages. Shortcuts with Ctrl or Alt stay on. Kept for this browser.</value>
   </data>
   <data name="Keys that let other programs use OpenBook as you." xml:space="preserve">
     <value>Keys that let other programs use OpenBook as you.</value>
@@ -8278,6 +8281,9 @@
   </data>
   <data name="Single sign-on:" xml:space="preserve">
     <value>Single sign-on:</value>
+  </data>
+  <data name="Single-key shortcuts" xml:space="preserve">
+    <value>Single-key shortcuts</value>
   </data>
   <data name="Skip to content" xml:space="preserve">
     <value>Skip to content</value>

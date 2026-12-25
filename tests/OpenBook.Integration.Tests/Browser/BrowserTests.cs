@@ -70,9 +70,51 @@ public sealed partial class BrowserTests(BrowserApp app)
         await p.Keyboard.PressAsync("Escape");
         await Assertions.Expect(p.Locator("dialog#shortcut-help")).ToBeHiddenAsync();
 
-        await p.Keyboard.PressAsync("g");
-        await p.Keyboard.PressAsync("s");
+        await PressPairAsync(p, "g", "s");
         await p.WaitForURLAsync(new Regex("/sales$"));
+        await page.AssertCleanAsync();
+    }
+
+    // Fingers leave a moment between two keys; without one it reads as dictated words, which go nowhere.
+    private static async Task PressPairAsync(IPage page, string first, string second)
+    {
+        await page.Keyboard.PressAsync(first);
+        await page.WaitForTimeoutAsync(100);
+        await page.Keyboard.PressAsync(second);
+    }
+
+    [BrowserFact]
+    public async Task Dictated_words_go_nowhere_and_single_keys_can_be_turned_off()
+    {
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync("/customers", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await p.Locator("main h1").First.ClickAsync();
+        foreach (var word in new[] { "invoice", "next", "cancel", "agree" })
+        {
+            await p.Keyboard.TypeAsync(word);
+            await p.WaitForTimeoutAsync(700);
+        }
+
+        Assert.EndsWith("/customers", p.Url, StringComparison.Ordinal);
+
+        await p.GotoAsync("/shortcuts", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        var keys = p.GetByLabel("Single-key shortcuts");
+        await Assertions.Expect(keys).ToBeCheckedAsync();
+        await keys.UncheckAsync();
+        await p.Locator("main h1").First.ClickAsync();
+        await PressPairAsync(p, "g", "s");
+        await p.WaitForTimeoutAsync(700);
+        Assert.EndsWith("/shortcuts", p.Url, StringComparison.Ordinal);
+        await p.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(keys).Not.ToBeCheckedAsync();
+        await keys.CheckAsync();
+        await p.Locator("main h1").First.ClickAsync();
+        await PressPairAsync(p, "g", "s");
+        await p.WaitForURLAsync(new Regex("/sales$"), new() { Timeout = Slow });
+        await page.AssertCleanAsync();
+    }
+
     [BrowserFact]
     public async Task Links_to_a_part_of_the_page_open_it_and_take_the_focus_there()
     {
@@ -205,16 +247,14 @@ public sealed partial class BrowserTests(BrowserApp app)
             Assert.Equal(1, await p.EvaluateAsync<int>(Rows));
             Assert.True(await p.EvaluateAsync<bool>("document.documentElement.scrollWidth <= window.innerWidth"), "The phone page scrolls sideways.");
             await p.Locator("main h1").First.ClickAsync();
-            await p.Keyboard.PressAsync("g");
-            await p.Keyboard.PressAsync("9");
+            await PressPairAsync(p, "g", "9");
             await p.WaitForURLAsync(new Regex(Regex.Escape(hrefs[8]) + "$"), new() { Timeout = Slow });
 
             // Back on a wide screen, g then 1 opens the first page after Home.
             await p.SetViewportSizeAsync(1280, 900);
             await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
             await p.Locator("main h1").First.ClickAsync();
-            await p.Keyboard.PressAsync("g");
-            await p.Keyboard.PressAsync("1");
+            await PressPairAsync(p, "g", "1");
             await p.WaitForURLAsync(new Regex(Regex.Escape(hrefs[0]) + "$"), new() { Timeout = Slow });
 
             // Two rows (the usual): the bar wraps onto a second row before anything goes into More, and never a third.
