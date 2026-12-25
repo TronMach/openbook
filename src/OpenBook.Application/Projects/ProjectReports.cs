@@ -139,7 +139,7 @@ public sealed class ProjectReports(
             income,
             expenses.Where(e => InRange(e.Date)).Sum(e => e.Cost),
             time.Where(t => InRange(t.Date)).Sum(t => t.Cost),
-            trips.Where(t => InRange(t.Date)).Sum(t => decimal.Round(t.Miles * MileageRate.For(rates, t.Date.Year), 2, MidpointRounding.AwayFromZero)),
+            trips.Where(t => InRange(t.Date)).Sum(t => decimal.Round(t.Miles * MileageRate.For(rates, t.Date), 2, MidpointRounding.AwayFromZero)),
             time.Where(t => InRange(t.Date)).Sum(t => t.Hours),
             // A fixed fee is billed as the fee: its time isn't waiting to be billed.
             project.Project.Arrangement == BillingArrangement.FixedFee ? 0m : time.Where(t => t.Billable && t.InvoiceId is null).Sum(t => t.Amount),

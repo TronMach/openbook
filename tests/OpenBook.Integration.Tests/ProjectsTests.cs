@@ -275,6 +275,19 @@ public sealed class ProjectsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Miles_from_July_2026_are_worth_the_raised_rate_unless_the_company_set_its_own()
+    {
+        await In<MileageService, MileageTrip>(s => s.CreateAsync(new MileageDetails(new DateOnly(2026, 6, 30), 1000m, "Site visit")));
+        await In<MileageService, MileageTrip>(s => s.CreateAsync(new MileageDetails(new DateOnly(2026, 7, 1), 1000m, "Site visit")));
+        var log = await In<MileageService, MileageYear>(s => s.YearAsync(2026));
+        Assert.Equal((0.725m, 0.76m, 1485m), (log.Rate, log.EndRate, log.Deduction));
+
+        await In<MileageService, int>(async s => { await s.SetRateAsync(2026, 0.60m); return 0; });
+        log = await In<MileageService, MileageYear>(s => s.YearAsync(2026));
+        Assert.Equal((0.60m, 0.60m, 1200m), (log.Rate, log.EndRate, log.Deduction));
+    }
+
+    [Fact]
     public async Task People_are_paid_back_for_their_trips_by_a_bill_to_their_vendor_record()
     {
         var vendor = await In<VendorService, Vendor>(s => s.CreateAsync(new VendorDetails("Dee Driver")));
@@ -284,7 +297,7 @@ public sealed class ProjectsTests : IAsyncLifetime
         var rates = await In<MileageService, IReadOnlyDictionary<int, decimal>>(s => s.RatesAsync());
 
         var bill = await In<MileageReimbursementService, Bill>(s => s.PayBackAsync(dee.Id, Mar2, Mar2.AddDays(1)));
-        Assert.Equal((vendor.Id, decimal.Round(100m * MileageRate.For(rates, 2026), 2)), (bill.VendorId, bill.Total));
+        Assert.Equal((vendor.Id, decimal.Round(100m * MileageRate.For(rates, Mar2), 2)), (bill.VendorId, bill.Total));
         Assert.Equal("mileage.nothing_to_pay_back", await Refused(() => In<MileageReimbursementService, Bill>(s => s.PayBackAsync(dee.Id, Mar2, Mar2.AddDays(1)))));
 
         await In<BillService, Bill>(s => s.VoidAsync(bill.Id, "Wrong person"));

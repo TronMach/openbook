@@ -267,7 +267,7 @@ public sealed class CaptureService(ICaptureStore store, AuthService auth, IServi
             May(CaptureKind.Expense) ? active.Where(a => a.Type.ClassOf() == AccountClass.Expense).Select(a => new CaptureChoice(a.Id, chart.FullName(a.Id))).ToList() : [],
             May(CaptureKind.Expense, CaptureKind.Receipt) ? vendors.Select(v => new CaptureChoice(v.Id, v.DisplayName)).ToList() : [],
             May(CaptureKind.Invoice, CaptureKind.Estimate) ? items.Select(i => new CaptureChoice(i.Id, i.Name)).ToList() : [],
-            rates.GetValueOrDefault(today.Year),
+            MileageRate.For(rates, today),
             clock.UtcNow);
     }
 
