@@ -142,4 +142,22 @@ public sealed class CashBasisCreditTests : IAsyncLifetime
         await PayBill(D(4, 1), 40m);
         Assert.Equal((40m, 100m), await SpentBy(null, Dec31));
     }
+
+    [Fact]
+    public async Task Stock_sent_back_for_less_than_it_cost_leaves_the_rest_at_its_cost_on_either_basis()
+    {
+        var widget = await In<ItemService, Item>(s => s.CreateAsync(new ItemDetails("Widget", ItemType.Inventory, _income.Id, 25m, PurchaseCost: 10m)));
+        var bill = await In<BillService, Bill>(s => s.CreateAsync(new CreateBillCommand(_supplier.Id, D(3, 1), [new BillLineDraft(_paper.Id, 100m, ItemId: widget.Id, Quantity: 10m)])));
+        await In<BillPaymentService, IReadOnlyList<BillPayment>>(s => s.PayAsync(new PayBillsCommand(D(3, 2), _checking.Id, [new ApplyToBill(bill.Id, 100m)])));
+        var credit = await In<VendorCreditService, VendorCredit>(s => s.CreateAsync(new CreateVendorCreditCommand(_supplier.Id, D(3, 5), [new BillLineDraft(_paper.Id, 15m, ItemId: widget.Id, Quantity: 2m)])));
+        await In<VendorCreditService, VendorRefund>(s => s.RecordRefundAsync(new RecordVendorRefundCommand(credit.Id, D(3, 6), _checking.Id, 15m)));
+
+        // Eight are left at 10.00, and the 5.00 the vendor kept is a cost.
+        foreach (var basis in new[] { ReportBasis.Accrual, ReportBasis.Cash })
+        {
+            var sheet = await In<FinancialReports, BalanceSheet>(s => s.BalanceSheetAsync(D(3, 31), basis));
+            Assert.Equal((-5m, true), (sheet.TotalAssets, sheet.IsBalanced));
+            Assert.Equal(-5m, (await In<FinancialReports, ProfitAndLoss>(s => s.ProfitAndLossAsync(D(3, 1), D(3, 31), basis))).NetIncome);
+        }
+    }
 }
