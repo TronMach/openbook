@@ -199,7 +199,7 @@ On **OpenBook Desktop** this is already on: every day from noon to the `Backups`
 
 ### Restoring on a new computer
 
-A backup holds your books. It doesn't hold the key that unlocks passwords saved in them: the email password, bank and sales channel connections, vendors' ACH numbers and two-factor sign-in. That key is in OpenBook's `keys` folder, on Desktop `%LOCALAPPDATA%\OpenBook\keys`, on Server for Windows `C:\ProgramData\OpenBook\keys`. **Copy that folder somewhere safe too**, and put it in the same place on the new computer before starting OpenBook. Without it the books are all there, but those saved details have to be entered again.
+A backup holds your books. It doesn't hold the key that unlocks passwords saved in them: the email password, bank and sales channel connections, vendors' and employees' bank account numbers, employees' Social Security numbers and two-factor sign-in. That key is in OpenBook's `keys` folder, on Desktop `%LOCALAPPDATA%\OpenBook\keys`, on Server for Windows `C:\ProgramData\OpenBook\keys`. **Copy that folder somewhere safe too**, and put it in the same place on the new computer before starting OpenBook. Without it the books are all there, but those saved details have to be entered again (until they are, a W-2 file isn't made: it names the employees whose numbers are missing).
 
 Restoring happens on the Backup page, and a new copy of OpenBook only shows that page once a company exists: set up a throwaway company first, then restore over it.
 

@@ -75,7 +75,7 @@ In the assistant, start a new conversation, attach the file, and ask in your own
 
 **Help → Send feedback** is for anything that would make OpenBook easier, however small: an idea or something missing, a screen or wording that could be better, or something that doesn't work. Choose which, write a few words and what would help, and select **Open it on GitHub**. The page you came from (without record numbers) and the version are filled in for you.
 
-GitHub opens in a new tab with an issue ready to send on the OpenBook project. OpenBook sends nothing itself: read it over and select **Create** there, with a free GitHub account. Without one, select **No GitHub account: save it as a file** instead: `openbook-feedback.txt` holds the same words, the page and the version, to send by email or any other way. Issues on GitHub are public, so leave out names, amounts and anything else from your books. A security problem goes privately instead (the project's SECURITY.md says how).
+GitHub opens in a new tab with an issue ready to send on the OpenBook project. OpenBook sends nothing itself: read it over and select **Create** there, with a free GitHub account. A very long text is cut to fit, and says so: paste the rest from OpenBook's page, which stays open. Without one, select **No GitHub account: save it as a file** instead: `openbook-feedback.txt` holds the same words, the page and the version, to send by email or any other way. Issues on GitHub are public, so leave out names, amounts and anything else from your books. A security problem goes privately instead (the project's SECURITY.md says how).
 
 ## Editions
 

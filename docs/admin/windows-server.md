@@ -57,11 +57,11 @@ So an office of 20 is no strain. For many more, or for people working over the i
 
 On from the start: every day from noon into `C:\ProgramData\OpenBook\Backups`, the last 14 kept. That folder is on the same computer as the books, so also do one of these:
 
-- **Settings → Backup & restore → Save to → S3-compatible storage**, or
+- **Settings → Backups → Save to → Online storage (Amazon S3 and similar)**, or
 - another folder there, such as a second drive. The service needs permission to write to it: `icacls "D:\OpenBook backups" /grant "NT SERVICE\OpenBook:(OI)(CI)M"`. On a network share it goes as the computer's own account, so a share on another computer works only in a Windows domain, or
 - have your usual backup program copy `C:\ProgramData\OpenBook\Backups`.
 
-Keep a copy of `C:\ProgramData\OpenBook\keys` as well, as private as the backups: stored passwords, bank connections and two-factor sign-in can't be read without it.
+Keep a copy of `C:\ProgramData\OpenBook\keys` as well, as private as the backups: stored passwords, bank connections, vendors' and employees' bank account numbers, employees' Social Security numbers and two-factor sign-in can't be read without it.
 
 Before an update changes the company file, a `pre-upgrade-…` copy goes into `Backups` too (the last three are kept).
 
@@ -158,7 +158,7 @@ From a command prompt opened with **Run as administrator**, in `C:\Program Files
 - `OpenBook.Web.exe restore-backup <file>`\*: a backup too large for the Backup page.
 - `OpenBook.Web.exe bring-desktop-company [--from <file>] [--keys <folder>]`\*: brings a company from OpenBook Desktop into a server that has none yet. The defaults are the person's own `Documents\OpenBook\openbook.db` and `%LOCALAPPDATA%\OpenBook\keys`; give both for another person's, or for copies from another computer. An encrypted file's key goes in `settings.json` first (`"OpenBook": { "EncryptionKey": "…" }`).
 - `OpenBook.Web.exe move-to-postgres …`\*: moves the company to a PostgreSQL server ([Moving a desktop company in](server.md#moving-a-desktop-company-in); the keys are in `C:\ProgramData\OpenBook\keys`).
-- `OpenBook.Web.exe encrypt-database`\*, `decrypt-database`\*, `rekey-database`\*, `rekey-secrets`\*: as in [the server guide](server.md), with the key in `settings.json`.
+- `OpenBook.Web.exe encrypt-database`\*, `decrypt-database`\*, `rekey-database`\*, `rekey-secrets`\*: as in [the server guide](server.md), with the key in `settings.json`. `rekey-secrets` does every company at once, since they share the keys folder.
 - `OpenBook.Web.exe outside-status`, `outside-connect [--customers]`, `outside-disconnect`: what **OpenBook Server - Reach from outside** runs (above). Each answers in one line of JSON. Its Cloudflare commands need its window; `outside-connector-install --key-file <file>` doesn't (above).
 - `OpenBook.Web.exe install-service`: puts the service, the folder's permissions and the firewall rule right, and starts it. `stop-service` and `remove-service` are what the installer uses; `remove-service` leaves the books.
 
@@ -176,6 +176,8 @@ The newest file in `C:\ProgramData\OpenBook\logs` says why: look for the line th
 
 - **The company file is damaged** (after a power cut or a failing disk, say). OpenBook doesn't open it and doesn't change it. Put back your newest backup: `net stop OpenBook`, then from a command prompt opened with **Run as administrator**, in `C:\Program Files\OpenBook Server`, `OpenBook.Web.exe restore-backup "C:\ProgramData\OpenBook\Backups\<newest file>"`, then `net start OpenBook`. The damaged file is kept in `Backups` as `pre-restore-…-unreadable.openbook.db`. If the company file is encrypted, give the command the same `OpenBook:EncryptionKey` OpenBook has (`--OpenBook:EncryptionKey=…` before the file): without it, the command can't tell an encrypted file from a damaged one and changes nothing. Anything entered after that backup was made has to be entered again.
 - **The books were updated by a newer version**: someone went back to an older installer after an update. Run the newer installer again. To stay on the older version, put back the books from before the update, the newest `pre-upgrade-…` file in `Backups`, with `restore-backup` as above; anything entered since the update is then lost.
+- **An update of the company file was cut short** (a power cut, say). The service goes on with it at the next start. When it can't, the line says `OpenBook couldn't finish updating the company file` and gives the command that puts the copy from before the update back; run it as for a damaged file above, then `net start OpenBook`. Nothing is lost: nobody could enter anything after that copy was made, and it's kept until the update has finished, however often the service starts. Stopping the service in the middle of an update waits for it to finish.
+- **OpenBook may not write to the company file.** It's read-only, or the service's account has lost its rights to the folder (a file copied in from elsewhere). Clear **Read-only** in the file's Properties, run `OpenBook.Web.exe install-service`, which puts the permissions right.
 - **There isn't room for the copy before an update.** Nothing was changed. Free up space on the drive with `C:\ProgramData\OpenBook` (the message says how much the copy needs), then `net start OpenBook`.
 
 A full disk while OpenBook runs stops every save: people see "The disk OpenBook keeps the company file on is full", and the scheduled backup fails. OpenBook emails the admins each day while the drive has less than 1 GB free, or less than twice the company file when that's bigger.

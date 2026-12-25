@@ -7,6 +7,8 @@ namespace OpenBook.Infrastructure.Persistence;
 public static class StorageErrors
 {
     private const int SqliteFull = 13;
+    private const int SqliteReadOnly = 8;
+    private const int SqliteCantOpen = 14;
     private const int WindowsDiskFull = unchecked((int)0x80070070);
     private const int WindowsHandleDiskFull = unchecked((int)0x80070027);
 
@@ -30,6 +32,18 @@ public static class StorageErrors
                     || (!OperatingSystem.IsWindows() && io.HResult == UnixNoSpace):
                     return true;
             }
+        }
+
+        return false;
+    }
+
+    /// <summary>True when the exception, or one it wraps, says a file or its folder may not be written to.</summary>
+    public static bool IsReadOnly(Exception? error)
+    {
+        for (var ex = error; ex is not null; ex = ex.InnerException)
+        {
+            if (ex is SqliteException { SqliteErrorCode: SqliteReadOnly or SqliteCantOpen } or UnauthorizedAccessException)
+                return true;
         }
 
         return false;

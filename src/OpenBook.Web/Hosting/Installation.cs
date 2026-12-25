@@ -93,6 +93,23 @@ public sealed class Installation
     }
 
     /// <summary>
+    /// How a backup is put back when OpenBook can't start, up to the backup's name: said by the messages that name one.
+    /// </summary>
+    /// <param name="companyId">The company it's for, when the install keeps several.</param>
+    public string RestoreHint(string? companyId)
+    {
+        var command = $"{CommandProgram} {Cli.RestoreBackupCommand.Name}{(companyId is null ? "" : $" {CompanyRun.Argument} {companyId}")}";
+        return Kind switch
+        {
+            InstallKind.Desktop => $"open a Command Prompt and run: {command}",
+            InstallKind.WindowsServer => $"open a Command Prompt with \"Run as administrator\", run net stop OpenBook, then: {command}",
+            _ when Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true" =>
+                $"with the container stopped, run: docker run --rm -v <its data volume>:/data <the same image> {Cli.RestoreBackupCommand.Name}",
+            _ => $"with OpenBook stopped, and the same settings, run: {command}",
+        };
+    }
+
+    /// <summary>
     /// The open company's folder: <see cref="DataFolder"/> for the first company, <c>Companies\{name}</c> inside it for the
     /// others (<see cref="CompanyList"/>).
     /// </summary>

@@ -75,7 +75,7 @@ internal static class Program
                 if (process.ExitCode != 0)
                 {
                     return Fail(
-                        $"OpenBook stopped while starting (code {process.ExitCode}). The log in {Path.Combine(AppFolder, "logs")} may say why.");
+                        $"OpenBook stopped while starting (code {process.ExitCode}). The newest log in {Path.Combine(AppFolder, "logs")} may say why, in a line with \"OpenBook stopped:\".");
                 }
 
                 break;

@@ -12,7 +12,7 @@ Installing a newer version over it keeps everything; it stops a running OpenBook
 
 ## Moving to a new computer
 
-Copy `Documents\OpenBook` (with its `Companies` folder and `companies.json`, when there are several companies) and `%LOCALAPPDATA%\OpenBook\keys`. Without the keys folder the books are safe, but saved passwords, bank connections, ACH numbers and two-factor sign-in have to be set up again.
+Copy `Documents\OpenBook` (with its `Companies` folder and `companies.json`, when there are several companies) and `%LOCALAPPDATA%\OpenBook\keys`. Without the keys folder the books are safe, but saved passwords, bank connections, vendors' and employees' bank account numbers, employees' Social Security numbers and two-factor sign-in have to be entered or set up again.
 
 ## Updates
 
@@ -21,6 +21,8 @@ An installed OpenBook Desktop checks GitHub for a newer release a minute after s
 Installing backs up the books first, as Quit does; if that backup fails, you're asked whether to go on anyway. Then the installer runs silently (its `install.log` is beside the download), and OpenBook starts again with the same folders and port.
 
 If an update stops partway and OpenBook won't start, your books are safe in Documents: run the installer in `%LOCALAPPDATA%\OpenBook\updates` again, or download the latest one from the releases page. When an update changes the company file, a `pre-upgrade-…` copy goes into the `Backups` folder first (the last three are kept).
+
+If the computer was switched off while the company file was being updated, OpenBook goes on with the update at the next start. When it can't, it says it stopped while starting, and the newest log in `%LOCALAPPDATA%\OpenBook\logs` has the line `OpenBook stopped: OpenBook couldn't finish updating the company file…` with the command that puts the copy from before the update back. It looks like this, in a Command Prompt: `"%LOCALAPPDATA%\Programs\OpenBook\OpenBook.Web.exe" restore-backup "%USERPROFILE%\Documents\OpenBook\Backups\pre-upgrade-….openbook.db"`. Then start OpenBook again. Nothing is lost: nobody could enter anything after that copy was made, and OpenBook keeps it until the update has finished, however often you start it.
 
 **Settings → System → Updates** also has **Check now**, and turns the daily check off or on; the choice is kept in `%LOCALAPPDATA%\OpenBook\updates.json`. `OpenBook:Updates:Check` and `OpenBook:Updates:Feed` do the same in configuration. Publishing releases is described in [releasing.md](releasing.md).
 
