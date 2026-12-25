@@ -88,6 +88,34 @@ public sealed class ConcurrencyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Two_people_changing_one_invoice_at_once_the_second_is_told_it_changed()
+    {
+        var invoice = await _db.InScope(sp => sp.GetRequiredService<InvoiceService>().CreateAsync(
+            new CreateInvoiceCommand(_acme.Id, Mar1, [new SalesLineDraft(_consulting.Id, null, 1m, 100m)])));
+        Task<Invoice> Change(IServiceProvider sp, decimal rate) => sp.GetRequiredService<InvoiceService>().ChangeAsync(invoice.Id,
+            new ChangeInvoiceCommand(Mar1, [new SalesLineDraft(_consulting.Id, null, 1m, rate)], "Rate was wrong"));
+
+        // The second has read the invoice and its entry when the first one's change is saved, which voids that entry.
+        await using var stale = _db.Services.CreateAsyncScope();
+        var staleDb = stale.ServiceProvider.GetRequiredService<OpenBookDbContext>();
+        await staleDb.JournalEntries.Include(e => e.Lines).SingleAsync(e => e.Id == invoice.JournalEntryId);
+        await _db.InScope(sp => Change(sp, 120m));
+
+        Assert.Equal("save.conflict", (await Assert.ThrowsAsync<ConcurrencyConflictException>(() => VoidAsync(stale.ServiceProvider, invoice.JournalEntryId))).Code);
+        Assert.Equal(120m, (await _db.InDb(db => db.Invoices.AsNoTracking().SingleAsync(i => i.Id == invoice.Id))).Total);
+        Assert.Equal(3, await _db.InDb(db => db.JournalEntries.CountAsync()));
+    }
+
+    /// <summary>What the save of a change does to the entry it read as posted.</summary>
+    private static async Task VoidAsync(IServiceProvider scope, Guid entryId)
+    {
+        var db = scope.GetRequiredService<OpenBookDbContext>();
+        var entry = await db.JournalEntries.SingleAsync(e => e.Id == entryId);
+        entry.Void(1_000, "Changed", DateTimeOffset.UtcNow); // The reversal it gives isn't added: the entry's own row is what's tested.
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
     public async Task Two_sales_planned_from_the_same_stock_cant_both_take_the_last_units()
     {
         var widget = await _db.InScope(sp => sp.GetRequiredService<ItemService>().CreateAsync(

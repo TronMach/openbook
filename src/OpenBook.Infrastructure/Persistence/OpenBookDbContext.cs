@@ -403,10 +403,17 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     /// number (an entry or document number) taken in between, which services check beforehand; on PostgreSQL also a
     /// serialization failure or deadlock.
     /// </summary>
+    /// <summary>
+    /// What the triggers say of a posted entry being voided. In a save it means someone else voided it since it was read
+    /// (two people changing one invoice), so it's a conflict like a stale version.
+    /// </summary>
+    private const string EntryAlreadyVoided = "ledger: posted journal entries are immutable";
+
     private static bool IsConflict(DbUpdateException ex) =>
         ex is DbUpdateConcurrencyException
         || ex.InnerException is Microsoft.Data.Sqlite.SqliteException { SqliteExtendedErrorCode: 2067 or 1555 } // UNIQUE, PRIMARY KEY
-        || ex.InnerException is Npgsql.PostgresException { SqlState: "23505" or "40001" or "40P01" };
+        || ex.InnerException is Npgsql.PostgresException { SqlState: "23505" or "40001" or "40P01" }
+        || ex.InnerException is Microsoft.Data.Sqlite.SqliteException or Npgsql.PostgresException && ex.InnerException.Message.Contains(EntryAlreadyVoided, StringComparison.Ordinal);
 
     /// <summary>
     /// Items gaining stock movements in this save. Stock is an append-only ledger, so taking the last units changes no
