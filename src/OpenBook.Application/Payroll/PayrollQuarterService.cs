@@ -284,7 +284,7 @@ public sealed partial class PayrollQuarterService(
         if (!command.Outside)
         {
             // The accounts are made first: making one saves at once.
-            var settings = await payroll.EnsureAccountsAsync(ct);
+            var settings = await payroll.EnsureAccountsAsync(ct, georgia: command.Agency is PayrollAgency.GeorgiaRevenue or PayrollAgency.GeorgiaLabor);
             var chart = await accounts.GetChartAsync(ct);
             var bank = command.BankAccountId is { } b ? chart.Find(b) : null;
             if (bank is null || bank.Type != AccountType.Bank)

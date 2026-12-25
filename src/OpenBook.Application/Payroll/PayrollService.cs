@@ -158,6 +158,9 @@ public sealed class PayrollService(
         ("Georgia Unemployment Payable", AccountType.OtherCurrentLiability, [], "Georgia unemployment and the administrative assessment, owed to the Department of Labor with the DOL-4."),
     ];
 
+    /// <summary>Where Georgia's two payables start in <see cref="AccountNames"/>.</summary>
+    private const int FirstGeorgiaAccount = 5;
+
     public async Task<bool> IsOnAsync(CancellationToken ct = default) => (await companies.GetCompanyAsync(ct))?.UsesPayroll == true;
 
     /// <summary>Turns payroll on or off. Off hides it and stops new paychecks; nothing made is changed.</summary>
@@ -749,9 +752,10 @@ public sealed class PayrollService(
     /// </summary>
     internal async Task<PayrollSettings> EnsureBenefitAccountsAsync(IEnumerable<Paycheck> paychecks, CancellationToken ct)
     {
-        var settings = await EnsureAccountsAsync(ct);
+        var all = paychecks.ToList();
+        var settings = await EnsureAccountsAsync(ct, georgia: all.Any(p => p.Amount(PayLineKind.GeorgiaIncomeTax) + p.Amount(PayLineKind.GeorgiaSuta) + p.Amount(PayLineKind.GeorgiaSutaAssessment) != 0m));
         var needed = new HashSet<BenefitAccount>();
-        foreach (var p in paychecks)
+        foreach (var p in all)
         {
             foreach (var line in p.Lines.Where(l => l.Amount != 0m && (PayLineKinds.IsBenefit(l.Kind) || l.Kind == PayLineKind.ChargedTips)))
             {
@@ -905,34 +909,42 @@ public sealed class PayrollService(
         s.WithholdingNumber,
     });
 
-    /// <summary>Finds or makes payroll's accounts and remembers them; each one made saves at once, so this runs before any transaction.</summary>
-    internal async Task<PayrollSettings> EnsureAccountsAsync(CancellationToken ct)
+    /// <summary>
+    /// Finds or makes payroll's accounts and remembers them; each one made saves at once, so this runs before any
+    /// transaction. Only one that's gone or was made inactive is looked for again: the others hold what's owed, whatever they're called now.
+    /// </summary>
+    /// <param name="georgia">Whether this work posts to Georgia's two payables. When it doesn't, they may have been put away.</param>
+    internal async Task<PayrollSettings> EnsureAccountsAsync(CancellationToken ct, bool georgia = false)
     {
         var settings = await store.GetSettingsAsync(ct);
         var chart = await accounts.GetChartAsync(ct);
-        if (settings is { HasAccounts: true } && new[] { settings.WagesAccountId, settings.EmployerTaxesAccountId, settings.FederalWithholdingAccountId, settings.FicaAccountId,
-                settings.FutaAccountId, settings.GeorgiaWithholdingAccountId, settings.GeorgiaSutaAccountId }.All(id => chart.Find(id!.Value) is { IsActive: true }))
-            return settings;
-
-        var ids = new List<Guid>();
-        foreach (var (name, type, also, description) in AccountNames)
+        var ids = new[] { settings?.WagesAccountId, settings?.EmployerTaxesAccountId, settings?.FederalWithholdingAccountId, settings?.FicaAccountId,
+            settings?.FutaAccountId, settings?.GeorgiaWithholdingAccountId, settings?.GeorgiaSutaAccountId };
+        var made = new List<string>();
+        for (var i = 0; i < ids.Length; i++)
         {
+            if (ids[i] is { } held && chart.Find(held) is { } account && (account.IsActive || !georgia && i >= FirstGeorgiaAccount))
+                continue;
+            var (name, type, also, description) = AccountNames[i];
             var found = chart.Ordered(includeInactive: false).Select(x => x.Account)
                 .FirstOrDefault(a => a.Type == type && (string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase) || also.Contains(a.Name, StringComparer.OrdinalIgnoreCase)))
                 ?? await accounts.CreateUsualAsync(new CreateAccountCommand(name, type, Description: description), ct);
-            ids.Add(found.Id);
+            ids[i] = found.Id;
+            made.Add(found.Name);
             chart = await accounts.GetChartAsync(ct);
         }
 
+        if (settings is not null && made.Count == 0)
+            return settings;
         if (settings is null)
         {
             settings = PayrollSettings.Create();
             store.Add(settings);
         }
 
-        settings.SetAccounts(ids[0], ids[1], ids[2], ids[3], ids[4], ids[5], ids[6]);
+        settings.SetAccounts(ids[0]!.Value, ids[1]!.Value, ids[2]!.Value, ids[3]!.Value, ids[4]!.Value, ids[5]!.Value, ids[6]!.Value);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, SettingsEntity, settings.Id, null,
-            JsonSerializer.Serialize(new { Accounts = AccountNames.Select(a => a.Name).ToList() })));
+            JsonSerializer.Serialize(new { Accounts = made })));
         await store.SaveChangesAsync(ct);
         return settings;
     }
