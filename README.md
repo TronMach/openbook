@@ -1,6 +1,6 @@
 # OpenBook
 
-Open-source bookkeeping for small businesses and nonprofits, in your browser, with your books in a file or database you control. Invoices and estimates, bills and payments, banking and reconciliation, inventory, sales tax, projects and time, fixed assets, budgets and reports, with a full audit trail and a ledger that always balances.
+Open-source bookkeeping for small businesses and nonprofits, in your browser, with your books in a file or database you control. Invoices and estimates, bills and payments, banking and reconciliation, inventory, sales tax, projects and time, fixed assets, payroll (a preview: federal taxes and Georgia, North Carolina, South Carolina, Alabama and the states with no income tax), budgets and reports, with a full audit trail and a ledger that always balances.
 
 OpenBook comes in two installs of the same program:
 
