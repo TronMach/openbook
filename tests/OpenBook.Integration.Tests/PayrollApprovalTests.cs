@@ -306,4 +306,24 @@ public sealed class PayrollApprovalTests : IAsyncLifetime
         foreach (var employee in staff)
             Assert.Equal(3, (await Posted(employee.Id)).Count);
     }
+
+    [Fact]
+    public async Task Two_people_starting_the_same_run_at_once_make_one()
+    {
+        await Hire(Details("Ana"));
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(async () =>
+        {
+            try
+            {
+                await Start(D(1, 1), D(1, 31));
+                return "ok";
+            }
+            catch (DomainException ex)
+            {
+                return ex.Code;
+            }
+        })));
+        Assert.Equal(["ok", "payrun.waiting", "payrun.waiting", "payrun.waiting"], results.Order());
+        Assert.Single(await In<PayRunService, IReadOnlyList<PayRunView>>(s => s.ListAsync()));
+    }
 }

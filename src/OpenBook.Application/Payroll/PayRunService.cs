@@ -99,6 +99,8 @@ public sealed class PayRunService(
         ArgumentNullException.ThrowIfNull(command);
         await payroll.EnsureOnAsync(ct);
         var run = PayRun.Create(command.Frequency, command.PeriodStart, command.PeriodEnd, command.PayDate, command.Memo, clock.UtcNow, user.Actor);
+        // In a turn, so two people starting the same run at the same moment make one: the second finds the first's waiting.
+        await using var turn = await unitOfWork.BeginTurnAsync(ct);
         if ((await store.ListRunsAsync(ct)).FirstOrDefault(r => r.Status == PayRunStatus.Draft && r.Frequency == run.Frequency
                 && r.PeriodStart <= run.PeriodEnd && r.PeriodEnd >= run.PeriodStart) is { } waiting)
             throw new DomainException("payrun.waiting", $"A pay run for {waiting.PeriodStart:MMM d} to {waiting.PeriodEnd:MMM d, yyyy} is waiting to be approved. Finish or discard it first.");
@@ -106,6 +108,7 @@ public sealed class PayRunService(
         store.Add(Audit(AuditAction.Created, run, null));
         await FillAsync(run, [], ct);
         await store.SaveChangesAsync(ct);
+        await turn.CommitAsync(ct);
         return run;
     }
 
