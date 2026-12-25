@@ -83,5 +83,5 @@
     private void Pick(ChangeEventArgs e) => Model.CodeId = Guid.TryParse(e.Value as string, out var id) ? id : null;
 
     private void TypeAmount(ChangeEventArgs e) =>
-        Model.Amount = decimal.TryParse(e.Value as string, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amount) ? amount : null;
+        Model.Amount = OpenBook.Web.Endpoints.FormNumbers.TryNumber(e.Value as string, out var amount) ? amount : null;
 }

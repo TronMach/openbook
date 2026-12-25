@@ -112,7 +112,7 @@ public static class ProjectEndpoints
                         hours.Add(null);
                     else if (form[key].ToString().Trim() is { Length: 0 })
                         hours.Add(isNew ? null : 0m);
-                    else if (decimal.TryParse(form[key], NumberStyles.Number, CultureInfo.InvariantCulture, out var h))
+                    else if (FormNumbers.TryNumber(form[key], out var h))
                         hours.Add(h);
                     else
                         return Results.Redirect($"{back}&error={Uri.EscapeDataString($"'{form[key]}' isn't a number of hours.")}");

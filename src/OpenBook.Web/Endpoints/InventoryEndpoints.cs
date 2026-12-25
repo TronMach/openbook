@@ -24,7 +24,7 @@ public static class InventoryEndpoints
                 if (item.Length == 0 && quantity.Length == 0)
                     continue;
                 if (!Guid.TryParse(item, out var itemId)
-                    || !decimal.TryParse(quantity.Length == 0 ? "1" : quantity, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount))
+                    || !FormNumbers.TryNumber(quantity.Length == 0 ? "1" : quantity, out var amount))
                     return Back(id, "Choose an item and a quantity for each component.");
                 components.Add((itemId, amount));
             }
@@ -140,7 +140,7 @@ public static class InventoryEndpoints
                     var text = values.ToString().Trim();
                     if (!field.StartsWith("count:", StringComparison.Ordinal) || text.Length == 0 || !Guid.TryParse(field[6..], out var itemId))
                         continue;
-                    counts.Add(decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var counted)
+                    counts.Add(FormNumbers.TryNumber(text, out var counted)
                         ? new CountedItem(itemId, counted)
                         : throw new DomainException("count.quantity_invalid", $"'{text}' isn't a number."));
                 }

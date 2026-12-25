@@ -1,4 +1,3 @@
-using System.Globalization;
 using OpenBook.Application.Pricing;
 using OpenBook.Domain.Common;
 using OpenBook.Domain.Pricing;
@@ -144,8 +143,7 @@ public static class PricingEndpoints
     }
 
     private static bool TryParse(string text, out decimal value) =>
-        decimal.TryParse(text.Replace("$", "", StringComparison.Ordinal).Replace(",", "", StringComparison.Ordinal),
-            NumberStyles.Number, CultureInfo.InvariantCulture, out value);
+        FormNumbers.TryNumber(text, out value);
 
     private static async Task<IResult> Run(string back, Func<Task> action)
     {
