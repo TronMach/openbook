@@ -519,7 +519,7 @@ public sealed class PayrollService(
         var setups = await store.ListBenefitsAsync(employee.Id, ct);
         var benefits = Benefits(setups, draft.PayDate, earnings, typed);
         var usual = setups.Where(b => b.Method == BenefitMethod.Amount && !b.IsEmployerContribution && b.RunsOn(draft.PayDate) && !typed.ContainsKey(b.Kind)).Sum(b => b.Value);
-        if (usual > 0m && earnings.All(e => PayLineKinds.IsSupplemental(e.Kind)))
+        if (usual > 0m && !draft.IsHistory && earnings.All(e => PayLineKinds.IsSupplemental(e.Kind)))
             warnings.Add($"This paycheck has only a bonus or commission, and takes the usual deductions of {usual:N2} as well. If the period's regular paycheck takes them, type 0 for them on this one.");
         var settings = await GetSettingsAsync(ct);
         paycheck.ForState(employee.WorkState);
@@ -600,9 +600,11 @@ public sealed class PayrollService(
     {
         var lines = new List<(PayLineKind, decimal, decimal?, decimal?)>();
         var warnings = new List<string>();
-        static decimal Hours(decimal? hours, string what) =>
-            hours is null ? 0m : hours is >= 0m and <= 400m && decimal.Round(hours.Value, 2) == hours ? hours.Value
-                : throw new DomainException("paycheck.hours", $"{what} are between 0 and 400, to two decimals.");
+        // One from before OpenBook may sum up a quarter or the year so far.
+        var most = draft.IsHistory ? 5_000m : 400m;
+        decimal Hours(decimal? hours, string what) =>
+            hours is null ? 0m : hours >= 0m && hours <= most && decimal.Round(hours.Value, 2) == hours ? hours.Value
+                : throw new DomainException("paycheck.hours", $"{what} are between 0 and {most:N0}, to two decimals.");
         static decimal Money2(decimal value, string what) =>
             value >= 0m && value <= Money.MaxAmount && decimal.Round(value, 2) == value ? value : throw new DomainException("paycheck.amount", $"{what}: enter zero or more, in cents.");
         var regularHours = Hours(draft.RegularHours, "Regular hours");
