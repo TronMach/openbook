@@ -231,6 +231,8 @@ A draft keeps the amounts it was worked out with. If they would be different now
 
 Void a paycheck only if it wasn't cashed and its quarter hasn't been filed: its entry is reversed on the same date. If its taxes were already deposited, they count toward the quarter's next deposit (for FUTA, the year's): **Pay liabilities** shows it as partly paid. A cashed paycheck that was wrong is put right on the employee's next paycheck instead.
 
+A voided paycheck has **Make the replacement**: a new paycheck with the same pay period, pay date, hours and extra pay filled in, to correct and work out. Amounts that were typed over a tax aren't copied. Once there's another paycheck for the same period, the voided one links to it instead.
+
 Once a quarter's 941 is marked filed, OpenBook won't void or approve a paycheck dated in that quarter, because the return would no longer match. Correct it on a later paycheck and file a Form 941-X for the quarter (see the IRS's instructions for Form 941-X). If the 941 was marked filed by mistake, **Remove the filing note** on the quarter's page opens it again.
 
 ## Deductions, benefits and tips
@@ -279,7 +281,7 @@ A pay run pays everyone on one pay schedule for one pay period at once. **Payrol
    - **Hourly, not linked to Time**: their usual hours.
    - Someone with a paycheck for that period already (made on its own or on another run) isn't added, and the run says so.
    - Someone whose paycheck can't be worked out, because their taxes and deductions come to more than their pay, or whose class is inactive, is left off too, and the run says why. The others aren't held up.
-3. Check the review screen: each employee's hours, gross pay, taxes and net pay, and the run's totals. **Change** opens a paycheck to change its hours or add a bonus or commission; it comes back to the run when you **Work it out again**. **Take off** removes someone from this run.
+3. Check the review screen: each employee's hours, gross pay, taxes and net pay, and the run's totals. **Change** opens a paycheck to change its hours or add a bonus or commission; it comes back to the run when you **Work it out again**. **Take off** removes someone from this run. A paycheck marked **See notes** or **Amounts typed** has its notes, and what was typed over, under **Notes on these paychecks** below the list.
 4. **Approve all** with the bank account the pay comes out of. Every paycheck on the run gets its number and posts its entry, in one go.
 
 **Approve all** looks at everyone again first. If someone on the run has left, was paid for the period another way (a bonus on its own doesn't count), or would get other amounts now because of a paycheck approved or a change made since, it stops, names each of them, and posts nothing. **Work it out again** puts it right: it takes in the changes, keeps the hours and amounts you typed, and takes off anyone who shouldn't be on the run, with a note. A salary stays as it was on the paycheck; if the employee's page would now give another one (a raise or a last day you entered since), the run says both so you can change it. If you do owe someone more for a period they've been paid for, make them a paycheck of their own with **New paycheck**.
@@ -386,7 +388,7 @@ When you've paid, choose **Record payment** beside the deposit, or fill in **Rec
 
 When more was paid than its paydays owe (a paycheck was voided after its taxes were deposited, or the payment was too large), the rest counts toward the same quarter's other deposits, or the same year's for FUTA. What's still left is shown under the agency. It isn't carried into the next quarter: on the 941's line 15 you choose whether an overpayment is applied to the next return or refunded.
 
-What's due in the next 10 days, or is late, also shows on the home page's to-do list and on **Payroll**.
+What's due in the next 10 days also shows on the home page's to-do list and on **Payroll**, under **Coming due**. What's late is listed first on **Payroll**, under **Late**, with the day it was due.
 
 ## Quarterly returns
 
@@ -438,9 +440,10 @@ Employees get their W-2 on paper unless they agreed to get it electronically. Th
 
 **W-2 file (EFW2)** downloads one file in the Social Security Administration's EFW2 layout for the year, with Georgia's state records in it. To file it:
 
-1. Sign in to the SSA's Business Services Online and check the file in AccuWage Online first.
-2. Upload it in Business Services Online (Report Wages to Social Security).
-3. In the Georgia Tax Center, upload the G-1003 file (below) and then the same W-2 file with **W2 (EFW-2 Format)**.
+1. Register early. Since November 7, 2026 the SSA has a new way into Business Services Online, and an employer that used it before has to register again (unless it was in the SSA's January 2026 trial and got a code by mail). The code comes by post and can take up to 20 days, so start at least two weeks before the forms are due, better in December: see the SSA's [Employer W-2 filing page](https://www.ssa.gov/employer/returnfilers.html).
+2. Sign in to the SSA's Business Services Online and check the file in AccuWage Online first.
+3. Upload it in Business Services Online (Report Wages to Social Security).
+4. In the Georgia Tax Center, upload the G-1003 file (below) and then the same W-2 file with **W2 (EFW-2 Format)**.
 
 The file needs the company's EIN and address, each employee's Social Security number and address (city, state and ZIP on the last line), and under **The file's details** your Business Services Online user ID, the kind of employer (most businesses are "None of these"), and a contact the SSA and Georgia can write to about the file. Georgia's records need your Georgia withholding number in **Payroll settings**, as seven digits and two letters. An employee with tips needs a tipped occupation code. The page lists whatever is missing. The file holds full Social Security numbers: keep it safe and delete it once it's uploaded. OpenBook records each download in the audit log.
 
@@ -452,9 +455,11 @@ The 940 section shows the year's FUTA return line by line: the state (line 1a), 
 
 ### IRS e-file data
 
-The IRS takes an e-filed 941 or 940 only from software it has approved, sent by an authorized transmitter. OpenBook isn't approved yet, so file the PDF forms as above. What OpenBook does already is make each return's data in the IRS's e-file format, so it can be checked and is ready when OpenBook is approved:
+OpenBook can't send a 941 or 940 to the IRS yet, so file the PDF forms as above. Most businesses can skip the rest of this section: on the return's page it's folded away under **E-filing Form 941** (or 940).
 
-- **Form 941 as IRS e-file data** on a quarter's page and **Form 940 as IRS e-file data** on a year's page list what would stop the IRS taking the return or is still missing, and **Download the e-file data (XML)** saves the file. When there's an overpayment, choose whether to apply it to the next return or get a refund first. Each download is noted in the audit log.
+The IRS takes an e-filed 941 or 940 only from software it has approved, sent by an authorized transmitter. What OpenBook does already is make each return's data in the IRS's e-file format, so it can be checked and is ready when OpenBook is approved:
+
+- Under **E-filing Form 941** on a quarter's page, **Form 941 as IRS e-file data** (and on a year's page the same for the 940) opens to list what would stop the IRS taking the return or is still missing, and **Download the e-file data (XML)** saves the file. When there's an overpayment, choose whether to apply it to the next return or get a refund first. Each download is noted in the audit log.
 - **Payroll settings → IRS e-file** holds what the return's heading needs: your business's **Name control** (the first four characters the IRS keeps with your EIN; it's on the IRS's letter giving you the EIN, CP 575, and OpenBook suggests one from your legal name), the **IRS software ID** (the IRS gives one each year to a registered e-file software developer; leave it blank until there is one), and **Who signs**, their **Title** and **Daytime phone**.
 - An e-filed return here is signed on paper with Form 8453-EMP, which is scanned and sent with it; the IRS's 10-digit online signature PIN isn't offered yet.
 - The IRS gives its e-file schemas only to registered software developers. Someone who has them can unzip the package into the folder the page names (`IRS schemas` in OpenBook's data folder), and the page then checks the file against them and lists any differences.

@@ -64,26 +64,26 @@
             <div class="alert success" role="status">@L["Payroll is on. Add your employees, then make their first paychecks."]</div>
         }
 
-        @if (_deposits.Count > 0 || _returns.Count > 0 || _newHires.Count > 0 || _bankFiles.Count > 0)
+        @if (_due.Any(d => d.Late))
+        {
+            <section class="card" aria-labelledby="late-title">
+                <h2 id="late-title">@L["Late"]</h2>
+                <ul>
+                    @foreach (var d in _due.Where(d => d.Late))
+                    {
+                        <li><span class="badge warn">@L["Late"]</span> <a href="@d.Href">@d.Text</a></li>
+                    }
+                </ul>
+            </section>
+        }
+        @if (_due.Any(d => !d.Late))
         {
             <section class="card" aria-labelledby="due-title">
                 <h2 id="due-title">@L["Coming due"]</h2>
                 <ul>
-                    @foreach (var f in _bankFiles)
+                    @foreach (var d in _due.Where(d => !d.Late))
                     {
-                        <li class="@(f.UploadBy < _today ? "urgent" : null)"><a href="/payroll/direct-deposit#send">@L["Upload the direct deposit file for payday {0} by {1}", f.Paycheck.PayDate.ToString("d"), f.UploadBy.ToString("d")]</a></li>
-                    }
-                    @foreach (var d in _deposits)
-                    {
-                        <li class="@(d.IsLate(_today) ? "urgent" : null)"><a href="/payroll/liabilities">@L["Pay {0} to {1} by {2}", d.Owed.ToString("N2"), PayrollQuarterService.AgencyShort(d.Deposit.Agency), d.Deposit.Due.ToString("d")]</a></li>
-                    }
-                    @foreach (var r in _returns)
-                    {
-                        <li class="@(r.Due < _today ? "urgent" : null)"><a href="@r.Page">@(r.Quarter == 0 ? L["File {0} for {1} by {2}", PayrollFiling.FormLabel(r.Form), r.Year, r.Due.ToString("d")] : L["File {0} for quarter {1} of {2} by {3}", PayrollFiling.FormLabel(r.Form), r.Quarter, r.Year, r.Due.ToString("d")])</a></li>
-                    }
-                    @foreach (var e in _newHires)
-                    {
-                        <li class="@(e.NewHireDue < _today ? "urgent" : null)"><a href="@($"/payroll/employees/{e.Id}#new-hire")">@L["Report {0} to {1}'s new hire registry by {2}", e.Name, PayrollStates.Name(e.WorkState), e.NewHireDue.ToString("d")]</a></li>
+                        <li><a href="@d.Href">@d.Text</a></li>
                     }
                 </ul>
             </section>
@@ -112,7 +112,7 @@
                         @foreach (var d in _drafts)
                         {
                             <tr>
-                                <td><a href="/payroll/paychecks/@d.Paycheck.Id">@d.EmployeeName</a></td>
+                                <td><a href="/payroll/paychecks/@d.Paycheck.Id">@d.EmployeeName<span class="visually-hidden">, @L["paid {0}", d.Paycheck.PayDate.ToString("d")]</span></a></td>
                                 <td>@d.Paycheck.PayDate.ToString("d")</td>
                                 <td class="num">@d.Paycheck.Gross.ToString("N2")</td>
                                 <td class="num">@d.Paycheck.Net.ToString("N2")</td>
@@ -131,6 +131,7 @@
             }
             else
             {
+                <div class="table-wrap">
                 <table class="data">
                     <thead>
                         <tr>
@@ -151,7 +152,7 @@
                                 <td class="num">@y.Medicare.ToString("N2")</td>
                                 <td class="num">@y.GeorgiaIncomeTax.ToString("N2")</td>
                                 <td class="num">@y.Net.ToString("N2")</td>
-                                <td>@if (y.Employee.IsActive) { <ActionLink Href="@($"/payroll/paychecks/new?employee={y.Employee.Id}")">@L["Pay"]</ActionLink> }</td>
+                                <td>@if (y.Employee.IsActive) { <ActionLink Href="@($"/payroll/paychecks/new?employee={y.Employee.Id}")">@L["Pay"]<span class="visually-hidden">@(" " + y.Employee.Name)</span></ActionLink> }</td>
                             </tr>
                         }
                     </tbody>
@@ -169,6 +170,7 @@
                         </tr>
                     </tfoot>
                 </table>
+                </div>
             }
             <p class="hint">@L["What you owe the IRS and Georgia builds up in the payable accounts payroll made on your chart of accounts (Federal Withholding Payable, FICA Payable and the others). When you deposit a tax, record it on Pay liabilities, which shows what's due and when."]</p>
             <p class="hint">@L["Tax tables in this version: federal through {0}, from IRS Publication 15-T; Georgia {1}, from the Department of Revenue's Employer's Tax Guide.", PayrollTables.LastFederalYear, PayrollTables.Georgia.Max(t => t.Year)]</p>
@@ -182,11 +184,9 @@
     private IReadOnlyList<EmployeeYear> _people = [];
     private IReadOnlyList<PaycheckView> _drafts = [];
     private IReadOnlyList<PayRunView> _runs = [];
-    private IReadOnlyList<TaxDeposit> _deposits = [];
-    private IReadOnlyList<PayrollReturnDue> _returns = [];
-    private IReadOnlyList<Employee> _newHires = [];
-    private DateOnly _today;
-    private IReadOnlyList<DepositToSend> _bankFiles = [];
+    private readonly List<Due> _due = [];
+
+    private sealed record Due(bool Late, string Href, string Text);
 
     [SupplyParameterFromQuery]
     public string? On { get; set; }
@@ -201,10 +201,43 @@
         // A pay run's drafts are listed with their run.
         _drafts = [.. (await Payroll.ListDraftsAsync()).Where(p => p.Paycheck.PayRunId is null)];
         _runs = await Runs.ListDraftsAsync();
-        _today = CompanyTime.Today;
-        _deposits = await Quarters.DepositsDueAsync(_today);
-        _returns = await Quarters.ReturnsDueAsync(_today);
-        _newHires = await Quarters.NewHiresAsync(_today);
-        _bankFiles = [.. (await DirectDeposit.ToSendAsync()).DistinctBy(d => d.Paycheck.PayDate)];
+        await AddDueAsync(CompanyTime.Today);
+    }
+
+    /// <summary>What's to send, pay, file and report: late ones apart, and in the words "was due", so late never shows by color alone.</summary>
+    private async Task AddDueAsync(DateOnly today)
+    {
+        foreach (var f in (await DirectDeposit.ToSendAsync()).DistinctBy(d => d.Paycheck.PayDate))
+        {
+            _due.Add(new Due(f.UploadBy < today, "/payroll/direct-deposit#send", f.UploadBy < today
+                ? L["Upload the direct deposit file for payday {0}: it was due {1}", f.Paycheck.PayDate.ToString("d"), f.UploadBy.ToString("d")]
+                : L["Upload the direct deposit file for payday {0} by {1}", f.Paycheck.PayDate.ToString("d"), f.UploadBy.ToString("d")]));
+        }
+
+        foreach (var d in await Quarters.DepositsDueAsync(today))
+        {
+            _due.Add(new Due(d.IsLate(today), "/payroll/liabilities", d.IsLate(today)
+                ? L["Pay {0} to {1}: it was due {2}", d.Owed.ToString("N2"), PayrollQuarterService.AgencyShort(d.Deposit.Agency), d.Deposit.Due.ToString("d")]
+                : L["Pay {0} to {1} by {2}", d.Owed.ToString("N2"), PayrollQuarterService.AgencyShort(d.Deposit.Agency), d.Deposit.Due.ToString("d")]));
+        }
+
+        foreach (var r in await Quarters.ReturnsDueAsync(today))
+        {
+            var form = PayrollFiling.FormLabel(r.Form);
+            _due.Add(new Due(r.Due < today, r.Page, (r.Due < today, r.Quarter) switch
+            {
+                (true, 0) => L["File {0} for {1}: it was due {2}", form, r.Year, r.Due.ToString("d")],
+                (true, _) => L["File {0} for quarter {1} of {2}: it was due {3}", form, r.Quarter, r.Year, r.Due.ToString("d")],
+                (false, 0) => L["File {0} for {1} by {2}", form, r.Year, r.Due.ToString("d")],
+                _ => L["File {0} for quarter {1} of {2} by {3}", form, r.Quarter, r.Year, r.Due.ToString("d")],
+            }));
+        }
+
+        foreach (var e in await Quarters.NewHiresAsync(today))
+        {
+            _due.Add(new Due(e.NewHireDue < today, $"/payroll/employees/{e.Id}#new-hire", e.NewHireDue < today
+                ? L["Report {0} to {1}'s new hire registry: it was due {2}", e.Name, PayrollStates.Name(e.WorkState), e.NewHireDue.ToString("d")]
+                : L["Report {0} to {1}'s new hire registry by {2}", e.Name, PayrollStates.Name(e.WorkState), e.NewHireDue.ToString("d")]));
+        }
     }
 }

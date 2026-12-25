@@ -35,6 +35,9 @@ public sealed record EfileReport(string Form, int Year, int Quarter, IReadOnlyLi
     decimal Overpayment, bool HasPaychecks)
 {
     public bool CanDownload => HasPaychecks && !Problems.Any(p => p.Stops);
+
+    /// <summary>The company has an IRS software ID, so it's a registered e-file developer: only then does the page open with the technical details.</summary>
+    public bool HasSoftwareId { get; init; }
 }
 
 /// <summary>
@@ -80,7 +83,8 @@ public sealed class PayrollEfileService(
         var problems = Mef94x.Problems941(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Today);
         var check = report.Paychecks > 0 && !problems.Any(p => p.Stops)
             ? schemas.Check(Mef94x.Return941(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Now), "941") : IrsSchemaCheck.Missing;
-        return new EfileReport("941", report.Year, report.Quarter, problems, check, schemas.Folder, report.Federal.Overpayment, report.Paychecks > 0);
+        return new EfileReport("941", report.Year, report.Quarter, problems, check, schemas.Folder, report.Federal.Overpayment, report.Paychecks > 0)
+            { HasSoftwareId = report.Settings.EfileSoftwareId is not null };
     }
 
     public async Task<EfileReport> Check940Async(int year, CancellationToken ct = default) => Check940(await years.YearAsync(year, ct));
@@ -93,7 +97,8 @@ public sealed class PayrollEfileService(
         var problems = Mef94x.Problems940(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Today);
         var check = report.Paychecks > 0 && !problems.Any(p => p.Stops)
             ? schemas.Check(Mef94x.Return940(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Now), "940") : IrsSchemaCheck.Missing;
-        return new EfileReport("940", report.Year, 0, problems, check, schemas.Folder, report.Federal.Overpayment, report.Paychecks > 0);
+        return new EfileReport("940", report.Year, 0, problems, check, schemas.Folder, report.Federal.Overpayment, report.Paychecks > 0)
+            { HasSoftwareId = report.Settings.EfileSoftwareId is not null };
     }
 
     /// <summary>The quarter's 941 (with Schedule B for a semiweekly depositor) as e-file data; the download is recorded.</summary>
