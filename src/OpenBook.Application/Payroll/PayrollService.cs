@@ -630,7 +630,9 @@ public sealed class PayrollService(
             {
                 if (employee.Frequency == PayFrequency.Weekly && regularHours + overtimeHours > 0m)
                 {
-                    var extra = overtimeHours * 0.5m * (bonus + commission) / (regularHours + overtimeHours);
+                    // A salary pays for 40 hours, so with no regular hours given the bonus is spread over those and the overtime (29 CFR 778.209).
+                    var straightHours = employee.PayType == PayType.Salary && regularHours == 0m ? 40m : regularHours;
+                    var extra = overtimeHours * 0.5m * (bonus + commission) / (straightHours + overtimeHours);
                     amount += extra;
                     premium += extra;
                 }
