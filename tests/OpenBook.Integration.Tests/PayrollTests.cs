@@ -83,6 +83,64 @@ public sealed class PayrollTests : IAsyncLifetime
         await Assert.ThrowsAsync<DomainException>(() => In(s => s.UpdateEmployeeAsync(employee.Id, Hourly(), "000-12-3456", SingleW4, SingleG4)));
     }
 
+    /// <summary>Whichever field of the employee's page changed, the change is kept, and the audit log says so.</summary>
+    [Fact]
+    public async Task Each_change_to_an_employee_is_kept_and_recorded()
+    {
+        await On();
+        var employee = await NewEmployee(Hourly() with { BirthDate = new DateOnly(1990, 3, 4), Memo = "Mornings only" });
+        var (d, w, g) = (Hourly() with { BirthDate = new DateOnly(1990, 3, 4), Memo = "Mornings only" }, SingleW4, SingleG4);
+        var state = new StateW4Details(null, StateFilingStatus.Single, 0, 0m, false);
+        var changes = new (string Field, EmployeeDetails D, string? Ssn, W4Details W, G4Details G, StateW4Details? S, Func<Employee, bool> Kept)[]
+        {
+            ("address", d with { Address = "99 New St, Macon GA" }, null, w, g, null, e => e.Address == "99 New St, Macon GA"),
+            ("birth date", d with { BirthDate = new DateOnly(1991, 2, 2) }, null, w, g, null, e => e.BirthDate == new DateOnly(1991, 2, 2)),
+            ("usual hours", d with { DefaultHours = 32m }, null, w, g, null, e => e.DefaultHours == 32m),
+            ("note", d with { Memo = "Evenings only" }, null, w, g, null, e => e.Memo == "Evenings only"),
+            ("Social Security number", d, "123-45-6780", w, g, null, e => e.ProtectedSsn == "protected:123456780"),
+            ("Social Security number with the same last four", d, "124-45-6780", w, g, null, e => e.ProtectedSsn == "protected:124456780"),
+            ("W-4 received", d, null, w with { ReceivedOn = new DateOnly(2026, 1, 5) }, g, null, e => e.W4ReceivedOn == new DateOnly(2026, 1, 5)),
+            ("W-4 step 3", d, null, w with { Step3Credits = 2_000m }, g, null, e => e.W4Step3Credits == 2_000m),
+            ("W-4 step 4(a)", d, null, w with { Step4aOtherIncome = 500m }, g, null, e => e.W4Step4aOtherIncome == 500m),
+            ("W-4 step 4(b)", d, null, w with { Step4bDeductions = 700m }, g, null, e => e.W4Step4bDeductions == 700m),
+            ("W-4 extra", d, null, w with { ExtraPerPeriod = 25m }, g, null, e => e.W4ExtraPerPeriod == 25m),
+            ("W-4 allowances", d, null, w with { Allowances = 2 }, g, null, e => e.W4Allowances == 2),
+            ("G-4 received", d, null, w, g with { ReceivedOn = new DateOnly(2026, 1, 5) }, null, e => e.G4ReceivedOn == new DateOnly(2026, 1, 5)),
+            ("G-4 extra", d, null, w, g with { ExtraPerPeriod = 10m }, null, e => e.GeorgiaExtraPerPeriod == 10m),
+            ("state certificate", d, null, w, g, state, e => e.HasStateW4),
+            ("state certificate received", d, null, w, g, state with { ReceivedOn = new DateOnly(2026, 1, 5) }, e => e.StateW4ReceivedOn == new DateOnly(2026, 1, 5)),
+            ("state certificate extra", d, null, w, g, state with { ExtraPerPeriod = 5m }, e => e.StateW4ExtraPerPeriod == 5m),
+        };
+        var lost = new List<string>();
+        foreach (var c in changes)
+        {
+            var records = await EmployeeAudit();
+            await In(s => s.UpdateEmployeeAsync(employee.Id, c.D, c.Ssn, c.W, c.G, c.S));
+            if (!c.Kept(await _db.InDb(db => db.Employees.AsNoTracking().SingleAsync(e => e.Id == employee.Id))))
+                lost.Add(c.Field);
+            var after = await EmployeeAudit();
+            if (after.Count == records.Count || after[^1].Before == after[^1].After)
+                lost.Add($"audit record of {c.Field}");
+        }
+
+        Assert.True(lost.Count == 0, "Lost: " + string.Join(", ", lost));
+
+        // Private details are named in the audit log, never written there.
+        var log = string.Join('\n', (await EmployeeAudit()).Select(a => a.Before + a.After));
+        Assert.Contains("\"PrivateDetailsChanged\":[\"Address\"]", log, StringComparison.Ordinal);
+        Assert.Contains("Social Security number", log, StringComparison.Ordinal);
+        Assert.All(["Peach St", "New St", "1990", "1991", "Mornings", "Evenings", "6789", "6780"], secret => Assert.DoesNotContain(secret, log, StringComparison.Ordinal));
+
+        // Saving the page without a change records nothing, and typing the number on file again isn't a change.
+        var last = changes[^1];
+        var before = (await EmployeeAudit()).Count;
+        await In(s => s.UpdateEmployeeAsync(employee.Id, last.D, "124-45-6780", last.W, last.G, last.S));
+        Assert.Equal(before, (await EmployeeAudit()).Count);
+    }
+
+    private Task<List<OpenBook.Domain.Auditing.AuditRecord>> EmployeeAudit() =>
+        _db.InDb(db => db.AuditRecords.AsNoTracking().Where(a => a.EntityType == PayrollService.EmployeeEntity).OrderBy(a => a.Id).ToListAsync());
+
     [Fact]
     public async Task A_draft_is_worked_out_from_the_W4_G4_and_hours()
     {

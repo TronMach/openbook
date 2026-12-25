@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using OpenBook.Application.Accounts;
 using OpenBook.Application.Companies;
@@ -251,19 +252,27 @@ public sealed class PayrollService(
         await EnsureOnAsync(ct);
         var employee = await store.GetEmployeeAsync(id, ct) ?? throw new EntityNotFoundException(EmployeeEntity, id);
         var before = Snapshot(employee);
+        var (address, birthDate, memo) = (employee.Address, employee.BirthDate, employee.Memo);
         employee.Update(details);
-        if (!string.IsNullOrWhiteSpace(ssn))
+        // Typing the number on file again changes nothing, so it isn't recorded as a change.
+        var newSsn = !string.IsNullOrWhiteSpace(ssn) && (employee.ProtectedSsn is not { } stored || protector.Unprotect(stored) != string.Concat(ssn.Where(char.IsAsciiDigit)));
+        if (newSsn)
             employee.SetSsn(ssn, protector.Protect);
         employee.SetW4(w4);
         employee.SetG4(g4);
         employee.SetStateW4(stateW4);
-        var after = Snapshot(employee);
+        List<string> changed =
+        [
+            .. address != employee.Address ? ["Address"] : Array.Empty<string>(),
+            .. birthDate != employee.BirthDate ? ["Date of birth"] : Array.Empty<string>(),
+            .. newSsn ? ["Social Security number"] : Array.Empty<string>(),
+            .. memo != employee.Memo ? ["Note"] : Array.Empty<string>(),
+        ];
+        var after = Snapshot(employee, changed);
         if (after != before)
-        {
             store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, EmployeeEntity, employee.Id, before, after));
-            await store.SaveChangesAsync(ct);
-        }
-
+        // Always saved: what the audit log leaves out must never decide whether a change is kept.
+        await store.SaveChangesAsync(ct);
         return employee;
     }
 
@@ -1054,8 +1063,11 @@ public sealed class PayrollService(
 
     private static decimal Round(decimal amount) => decimal.Round(amount, 2, MidpointRounding.AwayFromZero);
 
-    /// <summary>Pay, schedule and tax setup: never the Social Security number, which stays out of the audit log and webhooks.</summary>
-    internal static string Snapshot(Employee e) => JsonSerializer.Serialize(new
+    /// <summary>
+    /// Pay, schedule and tax setup: never the Social Security number, the address, the date of birth or the note, which
+    /// stay out of the audit log and webhooks. A change to one of those is recorded by its name alone (<paramref name="privateChanges"/>).
+    /// </summary>
+    internal static string Snapshot(Employee e, IReadOnlyCollection<string>? privateChanges = null) => JsonSerializer.Serialize(new
     {
         e.Name,
         e.HireDate,
@@ -1068,13 +1080,22 @@ public sealed class PayrollService(
         RateChanges = e.RateChanges.Count == 0 ? null : e.RateChanges.Select(c => $"{c.EffectiveFrom:yyyy-MM-dd}: {c.PreviousRate:0.####} to {c.NewRate:0.####}").ToList(),
         Frequency = e.Frequency.ToString(),
         e.OvertimeExempt,
+        // As text, so 40 typed and 40.00 read back from the database are the same.
+        DefaultHours = e.DefaultHours?.ToString("0.##", CultureInfo.InvariantCulture),
+        e.ClassId,
         e.WorkerId,
         e.Email,
         SsnOnFile = e.ProtectedSsn is not null,
-        W4 = e.HasW4 ? $"{e.W4Version} {e.FederalStatus}{(e.W4Step2 ? " step 2" : "")}{(e.FederalExempt ? " exempt" : "")}" : null,
-        G4 = e.HasG4 ? $"{e.GeorgiaStatus} {e.GeorgiaDependentAllowances}+{e.GeorgiaAdditionalAllowances}{(e.GeorgiaExempt ? " exempt" : "")}" : null,
-        StateW4 = e.HasStateW4 ? $"{e.StateW4Status} {e.StateW4Allowances}{(e.StateW4Exempt ? " exempt" : "")}" : null,
+        W4 = e.HasW4 ? $"{e.W4Version} {e.FederalStatus}{(e.W4Step2 ? " step 2" : "")}{Of("step 3", e.W4Step3Credits)}{Of("step 4(a)", e.W4Step4aOtherIncome)}"
+            + $"{Of("step 4(b)", e.W4Step4bDeductions)}{Of("extra", e.W4ExtraPerPeriod)}{Of("allowances", e.W4Allowances)}{(e.FederalExempt ? " exempt" : "")}{Received(e.W4ReceivedOn)}" : null,
+        G4 = e.HasG4 ? $"{e.GeorgiaStatus} {e.GeorgiaDependentAllowances}+{e.GeorgiaAdditionalAllowances}{Of("extra", e.GeorgiaExtraPerPeriod)}{(e.GeorgiaExempt ? " exempt" : "")}{Received(e.G4ReceivedOn)}" : null,
+        StateW4 = e.HasStateW4 ? $"{e.StateW4Status} {e.StateW4Allowances}{Of("extra", e.StateW4ExtraPerPeriod)}{(e.StateW4Exempt ? " exempt" : "")}{Received(e.StateW4ReceivedOn)}" : null,
+        PrivateDetailsChanged = privateChanges is { Count: > 0 } ? privateChanges : null,
     });
+
+    private static string Of(string what, decimal amount) => amount == 0m ? "" : FormattableString.Invariant($", {what} {amount:0.##}");
+
+    private static string Received(DateOnly? on) => on is { } day ? FormattableString.Invariant($", received {day:yyyy-MM-dd}") : "";
 
     internal static string Snapshot(Paycheck p, string employee) => JsonSerializer.Serialize(new
     {
