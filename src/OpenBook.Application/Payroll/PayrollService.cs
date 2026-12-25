@@ -519,7 +519,8 @@ public sealed class PayrollService(
         var settings = await GetSettingsAsync(ct);
         paycheck.ForState(employee.WorkState);
         var ytd = await YearToDateAsync(employee.Id, draft.PayDate, paycheck.Id, ct, employee.WorkState);
-        var state = employee.StateFor((await store.ListStateSetupsAsync(ct)).FirstOrDefault(s => s.State == employee.WorkState));
+        var setup = (await store.ListStateSetupsAsync(ct)).FirstOrDefault(s => s.State == employee.WorkState);
+        var state = employee.StateFor(setup);
         try
         {
             var result = PayCalculator.Calculate(new PayInput(employee.Frequency, draft.PayDate, [.. earnings.Select(e => (e.Kind, e.Amount))],
@@ -528,6 +529,10 @@ public sealed class PayrollService(
             // An unemployment rate for another year than the pay date's, while it still matters (wages under the wage base).
             if (result.Taxable.GeorgiaSuta > 0m && settings.SutaWarning(draft.PayDate.Year) is { } rateWarning)
                 warnings.Add(rateWarning);
+            if (result.Taxable.GeorgiaSuta > 0m && settings.SutaYear > draft.PayDate.Year)
+                warnings.Add($"The Georgia unemployment rate in Payroll settings is for {settings.SutaYear}, and this paycheck is paid in {draft.PayDate.Year}. If your {draft.PayDate.Year} rate was different, type over this paycheck's Georgia unemployment.");
+            if (result.Taxable.StateUnemployment > 0m && setup?.RateWarning(draft.PayDate.Year) is { } stateRateWarning)
+                warnings.Add(stateRateWarning);
             if (warnings.Count > 0)
                 result = result with { Warnings = [.. result.Warnings, .. warnings] };
             paycheck.Calculated(earnings, result, typed, JsonSerializer.Serialize(result.Steps), qualifiedOvertime);

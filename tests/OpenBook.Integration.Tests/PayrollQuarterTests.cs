@@ -161,6 +161,40 @@ public sealed class PayrollQuarterTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Typing_the_new_years_unemployment_rate_leaves_last_years_reports_at_their_own()
+    {
+        await Payroll(s => s.SetSutaAsync(2.7m, 2026));
+        await Payroll(s => s.SetStateAsync("NC", 1.2m, 2026, null, "12345678", false, (StatePayer.Monthly, "600123456")));
+        var dana = await Hire("Dana", 60m, "123-45-6789");
+        var nora = await Payroll(s => s.CreateEmployeeAsync(new EmployeeDetails("Nora", "Baker", "1 Oak St\nAsheville, NC 28801", new DateOnly(2025, 6, 2), null, PayType.Hourly, 60m,
+            PayFrequency.Weekly, WorkState: "NC"), "123-45-6788", null, null));
+        await Pay(dana, D(12, 4));
+        await Pay(nora, D(12, 4));
+        async Task<(decimal, decimal, IReadOnlyList<string>)> Q4()
+        {
+            var r = await Quarters(q => q.QuarterAsync(2026, 4));
+            return (r.Unemployment.Total, r.States!.Single().Total, r.Warnings);
+        }
+
+        Assert.Equal((66.24m, 28.80m), ((await Q4()).Item1, (await Q4()).Item2)); // $2,400 at 2.7% + 0.06%, and at 1.2%.
+        await Payroll(s => s.SetSutaAsync(4m, 2027));
+        await Payroll(s => s.SetStateAsync("NC", 2.4m, 2027, null, "12345678", false, (StatePayer.Monthly, "600123456")));
+        var (georgia, carolina, warnings) = await Q4();
+        Assert.Equal((66.24m, 28.80m), (georgia, carolina));
+        Assert.Contains(warnings, w => w.Contains("is for 2027, so the DOL-4 keeps the 2.7%", StringComparison.Ordinal));
+        Assert.Contains(warnings, w => w.Contains("North Carolina", StringComparison.Ordinal) && w.Contains("keeps the 1.2%", StringComparison.Ordinal));
+
+        // A paycheck whose Georgia unemployment was typed over: no one rate, so the report is what the paychecks took.
+        var typed = await Payroll(s => s.CreateDraftAsync(new PaycheckDraft(dana.Id, D(12, 5), D(12, 11), D(12, 11), 40m,
+            Typed: new Dictionary<PayLineKind, decimal> { [PayLineKind.GeorgiaSuta] = 70m })));
+        Assert.Contains("is for 2027, and this paycheck is paid in 2026", typed.Warnings, StringComparison.Ordinal);
+        await Payroll(s => s.ApproveAsync(typed.Id, _checking.Id, null));
+        (georgia, _, warnings) = await Q4();
+        Assert.Equal(66.24m + 70m + 1.44m, georgia);
+        Assert.Contains(warnings, w => w.Contains("weren't all worked out at one rate", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task The_IRS_Form_941_comes_back_filled_in()
     {
         var dana = await Hire("Dana", 25m, "123-45-6789");

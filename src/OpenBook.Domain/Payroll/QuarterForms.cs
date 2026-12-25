@@ -251,18 +251,19 @@ public sealed record Dol4Row(Guid EmployeeId, decimal Gross, decimal Taxable)
 /// Georgia's DOL-4 for one quarter: each employee's wages, the covered workers in the pay period that includes the 12th
 /// of each month, and the contributions and administrative assessment at the company's rate.
 /// </summary>
+/// <param name="PaycheckTotals">What the paychecks took, shown instead when no one rate gives it (the settings' rate is already a later year's).</param>
 public sealed record FormDol4(
     int Year, int Quarter, IReadOnlyList<Dol4Row> Rows, IReadOnlyList<int> Workers, decimal RatePercent, decimal AssessmentPercent,
-    decimal OnPaychecks)
+    decimal OnPaychecks, (decimal Contributions, decimal Assessment)? PaycheckTotals = null)
 {
     public decimal Gross => Rows.Sum(r => r.Gross);
     public decimal Excess => Rows.Sum(r => r.Excess);
     public decimal Taxable => Rows.Sum(r => r.Taxable);
-    public decimal Contributions => decimal.Round(Taxable * RatePercent / 100m, 2, MidpointRounding.AwayFromZero);
-    public decimal Assessment => decimal.Round(Taxable * AssessmentPercent / 100m, 2, MidpointRounding.AwayFromZero);
+    public decimal Contributions => PaycheckTotals?.Contributions ?? decimal.Round(Taxable * RatePercent / 100m, 2, MidpointRounding.AwayFromZero);
+    public decimal Assessment => PaycheckTotals?.Assessment ?? decimal.Round(Taxable * AssessmentPercent / 100m, 2, MidpointRounding.AwayFromZero);
     public decimal Total => Contributions + Assessment;
 
-    public static FormDol4 Build(int year, int quarter, IReadOnlyList<QuarterCheck> checks, decimal ratePercent, decimal assessmentPercent)
+    public static FormDol4 Build(int year, int quarter, IReadOnlyList<QuarterCheck> checks, decimal ratePercent, decimal assessmentPercent, bool paycheckTotals = false)
     {
         ArgumentNullException.ThrowIfNull(checks);
         var start = PayrollCalendar.QuarterStart(year, quarter);
@@ -271,12 +272,27 @@ public sealed record FormDol4(
         return new FormDol4(year, quarter,
             [.. mine.GroupBy(c => c.EmployeeId).Select(g => new Dol4Row(g.Key, g.Sum(c => c.Gross - c.CafeteriaPlan), g.Sum(c => c.GeorgiaSutaWages)))],
             [.. Enumerable.Range(0, 3).Select(m => mine.Where(c => c.Covers(new DateOnly(year, start.Month + m, 12))).Select(c => c.EmployeeId).Distinct().Count())],
-            ratePercent, assessmentPercent, mine.Sum(c => c.GeorgiaSuta + c.GeorgiaSutaAssessment));
+            ratePercent, assessmentPercent, mine.Sum(c => c.GeorgiaSuta + c.GeorgiaSutaAssessment),
+            paycheckTotals ? (mine.Sum(c => c.GeorgiaSuta), mine.Sum(c => c.GeorgiaSutaAssessment)) : null);
     }
 }
 
 public static class QuarterForms
 {
+    /// <summary>
+    /// The one rate, in percent with up to four decimals, that gives every paycheck's tax on its taxable wages to the cent;
+    /// null when none does (a tax was typed over, or the rate changed). The fewest decimals win, as notices print them.
+    /// </summary>
+    public static decimal? RateUsed(IReadOnlyCollection<(decimal Wages, decimal Tax)> paychecks)
+    {
+        ArgumentNullException.ThrowIfNull(paychecks);
+        var wages = paychecks.Sum(p => p.Wages);
+        if (wages <= 0m)
+            return null;
+        return Enumerable.Range(2, 3).Select(decimals => (decimal?)decimal.Round(paychecks.Sum(p => p.Tax) / wages * 100m, decimals, MidpointRounding.AwayFromZero))
+            .FirstOrDefault(rate => paychecks.All(p => decimal.Round(p.Wages * rate!.Value / 100m, 2, MidpointRounding.AwayFromZero) == p.Tax));
+    }
+
     /// <summary>
     /// Each paycheck's Medicare wages above the employee's $200,000 for the calendar year (941 line 5d), in the order the
     /// paychecks were paid. <paramref name="checks"/> is the year's approved paychecks in pay order.

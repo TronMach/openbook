@@ -69,11 +69,12 @@
                 <div class="row">
                     <div class="field">
                         <label for="federal-schedule">@L["Federal deposit schedule"]</label>
-                        <select id="federal-schedule" name="federalSchedule">
+                        <select id="federal-schedule" name="federalSchedule" aria-describedby="federal-schedule-hint">
                             <option value="Monthly" selected="@(_settings.FederalSchedule == DepositSchedule.Monthly)">@L["Monthly (by the 15th of the next month)"]</option>
                             <option value="Semiweekly" selected="@(_settings.FederalSchedule == DepositSchedule.Semiweekly)">@L["Semiweekly (Wednesday or Friday after payday)"]</option>
                             <option value="WithReturn" selected="@(_settings.FederalSchedule == DepositSchedule.WithReturn)">@L["With the 941 (under $2,500 a quarter)"]</option>
                         </select>
+                        <span class="hint" id="federal-schedule-hint">@L["If it changes with the new year, wait to change it here until you've filed the fourth quarter's 941: a change applies to last year's return and deposits too. Make January's deposits on the new schedule meanwhile."]</span>
                     </div>
                     <div class="field">
                         <label for="georgia-payer">@L["Georgia withholding paid"]</label>
