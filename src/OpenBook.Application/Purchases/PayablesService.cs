@@ -61,11 +61,11 @@ public sealed class PayablesService(
 {
     /// <summary>
     /// The 1099-NEC/MISC reporting threshold for payments made in <paramref name="year"/>: $600 through 2025,
-    /// $2,000 from 2026 (the One Big Beautiful Bill Act). It's indexed for inflation from 2027, so later years
-    /// default to $2,000 and the report lets you enter the published figure. Gross proceeds paid to an attorney
+    /// $2,000 for 2026 (the One Big Beautiful Bill Act), then indexed for inflation: $2,100 for 2027 (Rev. Proc. 2026-35),
+    /// which later years start from until theirs is known, and the report lets you enter the published figure. Gross proceeds paid to an attorney
     /// (1099-MISC box 10) are <see cref="AttorneyThreshold"/> in every year.
     /// </summary>
-    public static decimal DefaultThreshold(int year) => year <= 2025 ? 600m : 2000m;
+    public static decimal DefaultThreshold(int year) => year switch { <= 2025 => 600m, 2026 => 2000m, _ => 2100m };
 
     /// <summary>
     /// Gross proceeds paid to an attorney (1099-MISC box 10) are reported from $600: the raise to $2,000 for 2026 left

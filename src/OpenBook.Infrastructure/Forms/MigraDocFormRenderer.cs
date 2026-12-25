@@ -172,11 +172,11 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
                 section = AddSection(document, look, letter.Style.Footer, perSection: true);
 
             Header(section, look, letter.Company, letter.Title.ToUpperInvariant(), [("Date", D(letter.Date))]);
-            BillTo(section, look, letter.Donor);
+            BillTo(section, look, letter.Donor, letter.RecipientHeading);
             section.AddParagraph(letter.Intro).Format.SpaceAfter = 10;
 
             var gifts = Table(section, look, [1.2, 4.6, 1.4]);
-            Heading(gifts, look, [("Date", aligns[0]), ("Gift", aligns[1]), ("Amount", aligns[2])]);
+            Heading(gifts, look, [("Date", aligns[0]), (letter.GiftHeading, aligns[1]), ("Amount", aligns[2])]);
             var stripe = 0;
             foreach (var gift in letter.Gifts)
                 Body(gifts, look, aligns, stripe++, D(gift.Date), gift.Description, gift.Amount == 0m ? "" : Amount(gift.Amount));
@@ -186,7 +186,9 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
             foreach (var paragraph in letter.Paragraphs)
                 section.AddParagraph(paragraph).Format.SpaceBefore = 10;
 
-            var closing = section.AddParagraph("With gratitude,");
+            if (letter.Closing is not { } words)
+                continue;
+            var closing = section.AddParagraph(words);
             closing.Format.SpaceBefore = 18;
             if (letter.SignerName is { } signer)
             {
