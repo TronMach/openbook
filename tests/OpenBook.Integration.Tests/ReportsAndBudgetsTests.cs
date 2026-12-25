@@ -283,6 +283,8 @@ public sealed class ReportsAndBudgetsTests : IAsyncLifetime
         var bank = await Assert.ThrowsAsync<DomainException>(() => Run(sp => sp.GetRequiredService<BudgetService>()
             .UpdateAsync(copy.Id, "2028 plan", [new BudgetAmount(_checking.Id, 1, 10m)])));
         Assert.Equal("budget.account_invalid", bank.Code);
+        var nowhere = await Assert.ThrowsAsync<DomainException>(() => Run(sp => sp.GetRequiredService<BudgetService>().CreateAsync(new CreateBudgetCommand("East", 2027, ClassId: _checking.Id))));
+        Assert.Equal("budget.segment_unknown", nowhere.Code);
     }
 
     [Fact]

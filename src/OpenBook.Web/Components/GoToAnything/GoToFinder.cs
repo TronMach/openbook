@@ -50,7 +50,7 @@ public sealed class GoToFinder(
         ArgumentNullException.ThrowIfNull(user);
         var q = OpenBook.Domain.Common.TextCleaning.Clean(query ?? string.Empty).Trim();
         if (q.Length > MaxQueryLength)
-            q = q[..MaxQueryLength];
+            q = q[..(char.IsHighSurrogate(q[MaxQueryLength - 1]) ? MaxQueryLength - 1 : MaxQueryLength)]; // Never half an emoji: it can't be folded.
         if (Fold(q).Length == 0)
             return new GoToResults(q, [], [], false);
 
