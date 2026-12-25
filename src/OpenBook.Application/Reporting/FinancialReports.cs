@@ -111,8 +111,11 @@ public sealed class FinancialReports(ReportLedger ledger, AccountService account
         // History before the fiscal year only gives opening balances, so it comes folded. Income and expense accounts
         // start each fiscal year at zero, as the P&L and balance sheet do, so their opening is this year's so far.
         var yearStart = from is { } start ? company.FiscalYearStart(start) : DateOnly.MinValue;
-        var lines = await ledger.LinesSinceAsync(reportBasis, yearStart, to, filter, ct);
         var include = accountId is { } id ? Subtree(chart, id).ToHashSet() : null;
+        // A register reads its own account's lines, not every account's (S1-4).
+        var lines = include is not null && reportBasis == ReportBasis.Accrual && (filter is null || filter.IsEmpty)
+            ? await ledger.AccountLinesSinceAsync(include, yearStart, to, ct)
+            : await ledger.LinesSinceAsync(reportBasis, yearStart, to, filter, ct);
 
         var result = new List<GeneralLedgerAccount>();
         var byAccount = lines.ToLookup(l => l.AccountId);
