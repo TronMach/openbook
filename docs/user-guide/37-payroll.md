@@ -52,7 +52,7 @@ Type the employee's federal Form W-4 as they filled it in:
 - **Which form**: 2020 or later, or 2019 or earlier (the old form with allowances).
 - **Filing status**: on an old W-4, "married" is married filing jointly, and "married, but withhold at the higher single rate" is single. An old W-4 has no head of household.
 - **Step 2(c)** ticked, **Step 3** (dependents and other credits, a year), **Step 4(a)** other income, **Step 4(b)** deductions, and **Step 4(c)** extra withholding each paycheck. On an old W-4, the additional amount on line 6 goes in the Step 4(c) box, and its allowances in **Allowances**.
-- **Claims exemption**: no federal income tax is withheld, but Social Security and Medicare still are. Exemption ends each February 15 unless the employee gives you a new W-4.
+- **Claims exemption**: no federal income tax is withheld, but Social Security and Medicare still are. Exemption ends each February 15 unless the employee gives you a new W-4. OpenBook goes by the day you received the W-4: on paychecks from the February 16 after that year, tax is withheld as single with no adjustments, and the paycheck says so. When someone gives you next year's W-4 early, type January 1 of that year as its date.
 
 With no W-4 on file (untick **A W-4 is on file**), federal tax is withheld as single with no adjustments, as the IRS requires.
 

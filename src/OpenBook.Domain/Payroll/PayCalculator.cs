@@ -692,7 +692,7 @@ public static class PayCalculator
         var w4 = input.Federal;
         if (w4.Exempt)
         {
-            steps.Add(new(Tax, "Exempt", "The employee's W-4 claims exemption from withholding (it ends February 15 unless a new W-4 comes in).", 0m));
+            steps.Add(new(Tax, "Exempt", "The employee's W-4 claims exemption from withholding (it ends the next February 15 unless a new W-4 comes in).", 0m));
             var overMillion = Math.Max(0m, input.YearToDate.SupplementalWages + supplemental - Math.Max(SupplementalMillion, input.YearToDate.SupplementalWages));
             if (overMillion <= 0m)
                 return 0m;
