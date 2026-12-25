@@ -247,7 +247,7 @@ How each kind is taxed:
 "Before" means it comes off the pay before that tax is worked out. Health premiums and HSA count as pre-tax only when they're paid through your section 125 cafeteria plan; for any other premium, use **Other deduction**. Alabama, Nevada and Washington count them as wages for the state's unemployment.
 
 - **Limits**: OpenBook warns on the paycheck when the year's 401(k) and 403(b) deferrals pass the IRS limit ($24,500 for 2026, $25,500 for 2027, more for employees 50 and over by the birth date on their page) or HSA contributions, the employee's and yours together, pass the limit for self-only or family coverage. It doesn't stop or change the amount: the plan decides.
-- **Garnishments**: type the order's amount and, in **What it's for**, the order's number and who the money goes to. OpenBook doesn't work out the legal limits; it warns when a garnishment is more than a quarter of the pay left after taxes.
+- **Garnishments**: type the order's amount and, in **What it's for**, the order's number and who the money goes to. OpenBook doesn't work out the legal limits; it warns when a garnishment is more than a quarter of the pay left after taxes, or leaves less than 30 times the federal minimum wage for each week ($217.50).
 - **One paycheck only**: under **Change and work it out again** on a paycheck, type over a deduction or contribution for that paycheck. The usual amount stays on the employee's page.
 
 ### Tips

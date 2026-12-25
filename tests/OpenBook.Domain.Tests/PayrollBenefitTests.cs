@@ -186,6 +186,8 @@ public class PayrollBenefitTests
     {
         Assert.Contains(Pay(1_000m, [B(PayLineKind.Garnishment, 300m)]).Warnings, w => w.Contains("garnishment", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(Pay(1_000m, [B(PayLineKind.Garnishment, 100m)]).Warnings, w => w.Contains("garnishment", StringComparison.OrdinalIgnoreCase));
+        // Under a quarter, but it leaves less than 30 × $7.25 for the week (15 U.S.C. 1673(a)(2)).
+        Assert.Contains(Pay(250m, [B(PayLineKind.Garnishment, 50m)]).Warnings, w => w.Contains("protects 217.50", StringComparison.Ordinal));
     }
 
     [Fact]
