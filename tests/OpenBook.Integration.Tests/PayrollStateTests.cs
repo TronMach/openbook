@@ -152,6 +152,24 @@ public sealed class PayrollStateTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Washington_counts_cafeteria_plan_pay_and_the_quarter_says_what_earlier_paychecks_left_out()
+    {
+        await Payroll(s => s.SetStateAsync("WA", 2m, 2026, null, "1", false));
+        var ana = await Hire("Ana", "WA", 25m);
+        await _db.InScope(sp => sp.GetRequiredService<PayrollBenefitService>().SaveAsync(ana.Id, null,
+            new EmployeeBenefitCommand(PayLineKind.HealthPremium, BenefitMethod.Amount, 100m, null, "Plan", null, null)));
+        await Paid(ana.Id, D(1, 9));
+        var report = await Quarters(q => q.QuarterAsync(2026, 1));
+        var washington = Assert.Single(report.States!);
+        Assert.Equal((1_000m, 1_000m, 20m), (washington.Gross, washington.Taxable, washington.Total));
+        Assert.DoesNotContain(report.Warnings, w => w.Contains("cafeteria", StringComparison.Ordinal));
+
+        // One approved when the premium was still left out.
+        await _db.InDb(db => db.Database.ExecuteSqlAsync($"UPDATE Paychecks SET StateUnemploymentWagesMinor = 90000"));
+        Assert.Contains((await Quarters(q => q.QuarterAsync(2026, 1))).Warnings, w => w.Contains("left 100.00 of cafeteria plan deductions", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task State_settings_are_audited_and_new_hires_are_due_in_20_days()
     {
         var setup = await Payroll(s => s.SetStateAsync("nv", 2.1m, 2026, 0m, "123", false));

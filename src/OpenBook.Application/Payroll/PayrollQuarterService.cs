@@ -521,6 +521,12 @@ public sealed partial class PayrollQuarterService(
 
             var report = StateUnemploymentReport.Build(state, year, quarter, checks, rate, assessmentPercent, table?.EmployeePercent ?? 0m, paycheckTotals);
             states.Add(report);
+            // Paychecks approved before OpenBook counted cafeteria plan pay in this state's wages keep their figures.
+            var leftOut = !state.CafeteriaPlanIsWages || table is null ? 0m : checks.Where(c => c.WorkState == state.Code).GroupBy(c => c.EmployeeId).Sum(g =>
+                Math.Min(Math.Min(g.Sum(c => c.Gross - c.StateUnemploymentWages), g.Sum(c => c.CafeteriaPlan)), Math.Max(0m, table.WageBase
+                    - all.Where(c => c.EmployeeId == g.Key && c.WorkState == state.Code && c.PayDate.Year == year && c.PayDate <= end).Sum(c => c.StateUnemploymentWages))));
+            if (leftOut > 0m)
+                warnings.Add($"Paychecks in this quarter left {leftOut:N2} of cafeteria plan deductions out of {state.Name}'s taxable wages, which {state.Name} counts as wages. Add it to the taxable wages on the report, with the tax on it; paychecks worked out now include it.");
             if (table is null)
                 warnings.Add($"This version of OpenBook doesn't have {state.Name}'s unemployment wage base, so the {state.Name} report shows the wages without its tax.");
             if (rate is null)

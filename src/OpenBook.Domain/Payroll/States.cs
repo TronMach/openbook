@@ -16,9 +16,14 @@ namespace OpenBook.Domain.Payroll;
 /// <param name="ReportAlsoAsks">What the wage report asks for that OpenBook doesn't keep, for the guide and the quarter page.</param>
 /// <param name="Unemployment">The agency value payments to it are recorded under.</param>
 /// <param name="Form">The filing value its quarterly report is noted under.</param>
+/// <param name="CafeteriaPlanIsWages">What an employee puts into a cafeteria plan (health premiums, HSA) is unemployment wages there, though not Social Security or FUTA wages.</param>
 public sealed record PayrollState(
     string Code, string Name, string Agency, string Report, string Portal, bool MovesToBusinessDay, int NewHireDays, string NewHireRegistry,
-    string? ReportAlsoAsks, PayrollAgency Unemployment, PayrollForm Form);
+    string? ReportAlsoAsks, PayrollAgency Unemployment, PayrollForm Form, bool CafeteriaPlanIsWages = false)
+{
+    /// <summary>A paycheck's unemployment wages before the wage base: the gross, less the cafeteria plan's deductions where the state leaves them out.</summary>
+    public decimal UnemploymentWages(decimal gross, decimal cafeteriaPlan) => CafeteriaPlanIsWages ? gross : gross - cafeteriaPlan;
+}
 
 /// <summary>
 /// One year's unemployment figures for a state with no income tax, typed from the state agency's own pages (each entry
@@ -196,7 +201,8 @@ public static class PayrollStates
         new("FL", "Florida", "Florida Department of Revenue, Reemployment Tax", "Employer's Quarterly Report (RT-6)", "the Department of Revenue's File and Pay",
             true, 20, "the Florida New Hire Reporting Center", null, PayrollAgency.UnemploymentFL, PayrollForm.UnemploymentFL),
         new("NV", "Nevada", "Nevada DETR, Employment Security Division", "quarterly contribution and wage report", "the ESS employer portal", true, 20,
-            "DETR's New Hire Unit", "the tips each employee reported, on their own", PayrollAgency.UnemploymentNV, PayrollForm.UnemploymentNV),
+            "DETR's New Hire Unit", "the tips each employee reported, on their own", PayrollAgency.UnemploymentNV, PayrollForm.UnemploymentNV,
+            CafeteriaPlanIsWages: true), // Employer Handbook (9/2023), Payments That ARE Wages.
         new("NH", "New Hampshire", "New Hampshire Employment Security", "quarterly tax and wage report", "WebTax", false, 20,
             "New Hampshire Employment Security's directory of new hires", null, PayrollAgency.UnemploymentNH, PayrollForm.UnemploymentNH),
         new("SD", "South Dakota", "South Dakota Department of Labor and Regulation, Reemployment Assistance", "quarterly report (Form 21)",
@@ -207,7 +213,7 @@ public static class PayrollStates
             "the Office of the Attorney General's employer portal", null, PayrollAgency.UnemploymentTX, PayrollForm.UnemploymentTX),
         new("WA", "Washington", "Washington Employment Security Department", "quarterly tax and wage report", "the Employer Account Management System (EAMS)",
             true, 20, "the Division of Child Support's New Hire Program", "each employee's hours worked and job title or occupation (SOC) code",
-            PayrollAgency.UnemploymentWA, PayrollForm.UnemploymentWA),
+            PayrollAgency.UnemploymentWA, PayrollForm.UnemploymentWA, CafeteriaPlanIsWages: true), // Unemployment Insurance Tax Handbook for Employers (2026), wages to report.
         new("WY", "Wyoming", "Wyoming Department of Workforce Services, Unemployment Insurance", "quarterly summary and wage report", "the WYUI employer portal",
             true, 20, "the Wyoming New Hire Reporting Center", null, PayrollAgency.UnemploymentWY, PayrollForm.UnemploymentWY),
     ];
@@ -240,7 +246,7 @@ public static class PayrollStates
             "Monthly with Form A-6 when more than $1,000 is withheld in the first or second month of a quarter (the third month is paid with the A-1); otherwise quarterly with the A-1. A payment of $750 or more is made electronically.",
             PayrollAgency.WithholdingAL, PayrollForm.WithholdingAL, PayrollForm.AnnualAL,
             new("AL", "Alabama", "Alabama Department of Workforce", "Contribution and Wage Report", "eGov", false, 7, "the Alabama New-Hire Program", null,
-                PayrollAgency.UnemploymentAL, PayrollForm.UnemploymentAL),
+                PayrollAgency.UnemploymentAL, PayrollForm.UnemploymentAL, CafeteriaPlanIsWages: true), // Department of Workforce, Employers FAQ.
             "W2Report.txt",
             Statuses: [StateFilingStatus.NoPersonalExemption, StateFilingStatus.SingleFiler, StateFilingStatus.MarriedSeparately, StateFilingStatus.MarriedJointly, StateFilingStatus.HeadOfHousehold],
             DefaultStatus: StateFilingStatus.NoPersonalExemption, Payers: [StatePayer.Monthly, StatePayer.Quarterly], ThirdMonthWithReturn: true),
