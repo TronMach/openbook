@@ -291,8 +291,11 @@ public static class Fifo
         }
 
         // Cost added to a layer after the date (a landed cost, a revaluation) wasn't part of it yet: a part of the layer is
-        // costed without it, so it stays with the rest. Taking the last of a layer still takes all that's left.
-        var addedLater = movements.Where(m => m.Quantity == 0m && m.Date > date).GroupBy(m => m.LayerId).ToDictionary(g => g.Key, g => g.Sum(m => m.Cost));
+        // costed at what the layer's units cost on the date, so it stays with the rest (sales since may have carried some of
+        // it out, so it can't be taken off what's left). Taking the last of a layer still takes all that's left.
+        var addedLater = movements.Where(m => m.Quantity == 0m && m.Date > date).Select(m => m.LayerId).ToHashSet();
+        var onTheDate = movements.Where(m => m.Date <= date && addedLater.Contains(m.LayerId)).GroupBy(m => m.LayerId)
+            .ToDictionary(g => g.Key, g => (Quantity: g.Sum(m => m.Quantity), Cost: g.Sum(m => m.Cost)));
         var takes = new List<FifoTake>();
         var left = quantity;
         foreach (var slice in open)
@@ -301,10 +304,10 @@ public static class Fifo
                 break;
             var take = Math.Min(left, slice.Quantity);
             var (layerQuantity, layerCost) = remaining[slice.LayerId];
-            var onTheDate = layerCost - addedLater.GetValueOrDefault(slice.LayerId);
+            var (thenQuantity, thenCost) = onTheDate.TryGetValue(slice.LayerId, out var then) && then.Quantity > 0m ? then : (layerQuantity, layerCost);
             var cost = take == layerQuantity
                 ? layerCost
-                : Math.Clamp(decimal.Round(onTheDate * take / layerQuantity, 2, MidpointRounding.AwayFromZero), Math.Min(0m, layerCost), Math.Max(0m, layerCost));
+                : Math.Clamp(decimal.Round(thenCost * take / thenQuantity, 2, MidpointRounding.AwayFromZero), Math.Min(0m, layerCost), Math.Max(0m, layerCost));
             remaining[slice.LayerId] = (layerQuantity - take, layerCost - cost);
             takes.Add(new FifoTake(slice.LayerId, take, cost, slice.Place, slice.Lot));
             left -= take;

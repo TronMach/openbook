@@ -113,6 +113,20 @@ public sealed class DatedMoneyFixesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_sale_dated_before_freight_that_later_sales_carried_out_costs_what_the_stock_cost_then()
+    {
+        var (bill, widget) = await ReceiveTenAtTen(D(3, 1));
+        await In<LandedCostService, LandedCost>(s => s.CreateAsync(new CreateLandedCostCommand(D(3, 10), 40m, [bill.Id], FromAccountId: _freight.Id)));
+        await In<InvoiceService, Invoice>(s => s.CreateAsync(new CreateInvoiceCommand(_acme.Id, D(3, 20), [new SalesLineDraft(_widget.Id, null, 8m, 25m)])));
+
+        // Eight took 32.00 of the freight with them. One more, sold before the freight came, cost 10.00 like the rest of the delivery then.
+        await In<InvoiceService, Invoice>(s => s.CreateAsync(new CreateInvoiceCommand(_acme.Id, D(3, 5), [new SalesLineDraft(_widget.Id, null, 1m, 25m)])));
+
+        Assert.Equal(10m, await Balance(D(3, 9), l => l.AccountId == widget.CostAccountId));
+        Assert.Equal(18m, await Balance(D(3, 31), l => l.AccountId == widget.InventoryAssetAccountId));
+    }
+
+    [Fact]
     public async Task A_back_dated_landed_cost_goes_on_the_stock_held_on_its_date()
     {
         var (bill, widget) = await ReceiveTenAtTen(D(3, 1));
