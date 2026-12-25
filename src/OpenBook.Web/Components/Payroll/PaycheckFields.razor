@@ -16,10 +16,17 @@
     </div>
     @if (Employee.PayType == PayType.Salary)
     {
+        var usual = Employee.SalaryPerPeriodOn(PeriodEnd);
+        var filled = Salary ?? usual;
         <div class="field">
             <label for="pc-salary">@L["Salary this paycheck"]</label>
-            <input id="pc-salary" name="salary" inputmode="decimal" value="@Text(Salary ?? Employee.SalaryPerPeriod)" />
-            <span class="hint">@L["The usual share is {0}; change it for a first or last paycheck.", Employee.SalaryPerPeriod.ToString("N2")]</span>
+            <input id="pc-salary" name="salary" inputmode="decimal" value="@Cents(filled)" />
+            <span class="hint">@L["The usual share is {0}; change it for a first or last paycheck.", usual.ToString("N2")]</span>
+            @if (filled == usual)
+            {
+                @* Sent back as it was filled in, it wasn't typed: the salary in force for the dates chosen is used (a raise may start between them). *@
+                <input type="hidden" name="salaryFilledIn" value="@Cents(filled)" />
+            }
         </div>
     }
     else
@@ -27,7 +34,7 @@
         <div class="field">
             <label for="pc-hours">@L["Regular hours"]</label>
             <input id="pc-hours" name="regularHours" inputmode="decimal" value="@Hours(RegularHours)" />
-            <span class="hint">@L["At {0} an hour.", Employee.Rate.ToString("N2")]</span>
+            <span class="hint">@L["At {0} an hour.", Employee.HourlyRateOn(PeriodEnd).ToString("N2")]</span>
         </div>
     }
     @if (!Employee.OvertimeExempt)
@@ -101,7 +108,9 @@
     [Parameter]
     public string? Memo { get; set; }
 
-    private static string? Text(decimal? amount) => amount is { } a && a != 0m ? a.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : null;
+    private static string Cents(decimal amount) => amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string? Text(decimal? amount) => amount is { } a && a != 0m ? Cents(a) : null;
 
     private static string? Hours(decimal? hours) => hours is { } h && h != 0m ? h.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : null;
 }

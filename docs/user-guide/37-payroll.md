@@ -176,7 +176,7 @@ The quarter's page shows each state's report: each employee's gross wages, the p
 
 **Payroll → New paycheck**, then choose the employee. Fill in the **pay period**, the **pay date** (the day they're paid: it decides the tax year), and:
 
-- **Regular hours** (hourly) or **Salary this paycheck** (salaried: the usual share is filled in; change it for a first or last paycheck);
+- **Regular hours** (hourly) or **Salary this paycheck** (salaried: the usual share is filled in; change it for a first or last paycheck). Left as it was filled in, the salary is the one in force on the pay period's last day, whatever dates you choose;
 - **Overtime hours**, for anyone not exempt from overtime;
 - any **Bonus** or **Commission**;
 - **Cash tips reported** (tips the employee kept and reported to you) and **Card tips** (tips customers added to card payments, which you pay out on the paycheck).
