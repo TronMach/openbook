@@ -77,7 +77,8 @@ internal static class InventoryApi
         // addField (repeatable) makes an item custom field for a column nothing takes (accountants, as in Settings); addVendors
         // makes the preferred vendors that aren't in OpenBook yet.
         inventory.MapPost("/items/file", async (HttpRequest request, bool? dryRun, DateOnly? date, Guid? warehouseId, Guid? adjustmentAccountId,
-            string[]? addField, bool? addVendors, ItemFileService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            // Said outright: on a POST, a bare list would be read from a JSON body, and the CSV refused.
+            [Microsoft.AspNetCore.Mvc.FromQuery] string[]? addField, bool? addVendors, ItemFileService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
         {
             if (request.ContentLength > ItemFiles.MaxBytes)
                 throw new DomainException("import.too_large", "Files can be at most 5 MB. Split it into smaller files.");
@@ -91,7 +92,7 @@ internal static class InventoryApi
                 NewFields = addField ?? [],
                 AddMissingVendors = addVendors == true,
             };
-            return dryRun == true ? await s.PreviewAsync(csv, options, ct) : await s.ImportAsync(csv, options, ct);
+            return dryRun == true ? await s.PreviewAsync(csv, options, ct: ct) : await s.ImportAsync(csv, options, ct);
         }).Accepts<string>("text/csv");
 
         inventory.MapPost("/adjustments/{id:guid}/void", async (Guid id, VoidInventoryAdjustmentRequest r, InventoryAdjustmentService s, CancellationToken ct) =>

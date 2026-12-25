@@ -72,6 +72,10 @@
         </div>
     </div>
 
+    @if (_busy)
+    {
+        <p class="muted" role="status">Working through the file. A long list takes a minute or two.</p>
+    }
     @if (_error is not null)
     {
         <div class="alert error" role="alert">@_error</div>
@@ -305,24 +309,15 @@
             _newFields.Clear();
             _accounts.Clear();
             _addVendors = _canAddVendors;
-            await PreviewAsync();
             // A first look starts from the likeliest answers: every new column made a field and each missing account's
-            // likeliest stand-in; then the file is checked again with them, and every choice can still be changed.
-            var again = false;
-            if (_canAddFields && _preview!.NewFields.Count > 0)
-            {
-                _newFields.UnionWith(_preview.NewFields.Select(f => f.Column));
-                again = true;
-            }
-
-            foreach (var missing in _preview!.MissingAccounts.Where(m => m.Suggested is not null))
-            {
+            // likeliest stand-in; the file is checked with them, and every choice can still be changed.
+            var (csv, options) = (_csv, Options);
+            var asks = await Ops.RunAsync<ItemFileService, ItemFilePlan>(s => s.PreviewAsync(csv, options, tryIt: false));
+            if (_canAddFields)
+                _newFields.UnionWith(asks.NewFields.Select(f => f.Column).Take(ItemFileService.MaxNewFields));
+            foreach (var missing in asks.MissingAccounts.Where(m => m.Suggested is not null))
                 _accounts[missing.Key] = missing.Suggested!.Value;
-                again = true;
-            }
-
-            if (again)
-                await PreviewAsync();
+            await PreviewAsync();
         }
         catch (Exception ex) when (ex is DomainException or IOException)
         {

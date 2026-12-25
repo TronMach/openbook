@@ -419,7 +419,8 @@ public static class ExcelFiles
         if (xml.IsEmptyElement)
             return "";
 
-        string? value = null;
+        // Pieces, since one value may come in very many.
+        StringBuilder? pieces = null;
         string? inline = null;
         var depth = xml.Depth;
         var inValue = false;
@@ -429,7 +430,7 @@ public static class ExcelFiles
             {
                 case XmlNodeType.Element when xml.Depth == depth + 1 && xml.LocalName == "v":
                     inValue = !xml.IsEmptyElement;
-                    value ??= "";
+                    pieces ??= new StringBuilder();
                     break;
                 case XmlNodeType.Element when xml.Depth == depth + 1 && xml.LocalName == "is":
                     inline = Text(xml);
@@ -438,11 +439,12 @@ public static class ExcelFiles
                     inValue = false;
                     break;
                 case XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace when inValue:
-                    value += xml.Value;
+                    pieces!.Append(xml.Value);
                     break;
             }
         }
 
+        var value = pieces?.ToString();
         switch (type)
         {
             case "inlineStr":
