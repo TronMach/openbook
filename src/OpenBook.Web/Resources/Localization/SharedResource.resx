@@ -44,6 +44,9 @@
   <data name=" (voided)" xml:space="preserve">
     <value> (voided)</value>
   </data>
+  <data name=" (voided: tell the bank not to pay it)" xml:space="preserve">
+    <value> (voided: tell the bank not to pay it)</value>
+  </data>
   <data name=" (WA Cares exempt)" xml:space="preserve">
     <value> (WA Cares exempt)</value>
   </data>
@@ -709,6 +712,9 @@
   </data>
   <data name="Add the vendor first, with their tax ID, on Vendors. Pay for hauling freight usually needs no 1099: tick Track for 1099 there only if you send one." xml:space="preserve">
     <value>Add the vendor first, with their tax ID, on Vendors. Pay for hauling freight usually needs no 1099: tick Track for 1099 there only if you send one.</value>
+  </data>
+  <data name="Add these checks on your bank's positive pay page yourself, or the bank may refuse them:" xml:space="preserve">
+    <value>Add these checks on your bank's positive pay page yourself, or the bank may refuse them:</value>
   </data>
   <data name="Add these lines" xml:space="preserve">
     <value>Add these lines</value>
@@ -1421,8 +1427,8 @@
   <data name="Box 12 DD shows what health coverage cost: the employee's cafeteria plan premiums and your share. It's optional for an employer that filed fewer than 250 W-2s the year before, and isn't taxed either way." xml:space="preserve">
     <value>Box 12 DD shows what health coverage cost: the employee's cafeteria plan premiums and your share. It's optional for an employer that filed fewer than 250 W-2s the year before, and isn't taxed either way.</value>
   </data>
-  <data name="Box 6 includes Additional Medicare Tax. Boxes 7 to 14 are left empty: OpenBook doesn't keep tips, dependent care, retirement plans or other box 12 amounts yet. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail." xml:space="preserve">
-    <value>Box 6 includes Additional Medicare Tax. Boxes 7 to 14 are left empty: OpenBook doesn't keep tips, dependent care, retirement plans or other box 12 amounts yet. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail.</value>
+  <data name="Box 6 includes Additional Medicare Tax. OpenBook also fills in tips (box 7), retirement plans, HSA, health coverage and overtime (boxes 12 and 13) and the tipped occupation (14b) from the paychecks: they're on the W-2 itself. Boxes 8, 10, 11 and 14a are left empty: if any applies, such as dependent care, add it. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail." xml:space="preserve">
+    <value>Box 6 includes Additional Medicare Tax. OpenBook also fills in tips (box 7), retirement plans, HSA, health coverage and overtime (boxes 12 and 13) and the tipped occupation (14b) from the paychecks: they're on the W-2 itself. Boxes 8, 10, 11 and 14a are left empty: if any applies, such as dependent care, add it. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail.</value>
   </data>
   <data name="Bring back" xml:space="preserve">
     <value>Bring back</value>
@@ -2597,6 +2603,9 @@
   <data name="Draft" xml:space="preserve">
     <value>Draft</value>
   </data>
+  <data name="Draft paycheck" xml:space="preserve">
+    <value>Draft paycheck</value>
+  </data>
   <data name="Drafts" xml:space="preserve">
     <value>Drafts</value>
   </data>
@@ -2656,6 +2665,9 @@
   </data>
   <data name="Due {0}, once the year ends" xml:space="preserve">
     <value>Due {0}, once the year ends</value>
+  </data>
+  <data name="E-filing Form {0}" xml:space="preserve">
+    <value>E-filing Form {0}</value>
   </data>
   <data name="e.g. North" xml:space="preserve">
     <value>e.g. North</value>
@@ -3146,8 +3158,14 @@
   <data name="File {0} for quarter {1} of {2} by {3}" xml:space="preserve">
     <value>File {0} for quarter {1} of {2} by {3}</value>
   </data>
+  <data name="File {0} for quarter {1} of {2}: it was due {3}" xml:space="preserve">
+    <value>File {0} for quarter {1} of {2}: it was due {3}</value>
+  </data>
   <data name="File {0} for {1} by {2}" xml:space="preserve">
     <value>File {0} for {1} by {2}</value>
+  </data>
+  <data name="File {0} for {1}: it was due {2}" xml:space="preserve">
+    <value>File {0} for {1}: it was due {2}</value>
   </data>
   <data name="File, sender or kind" xml:space="preserve">
     <value>File, sender or kind</value>
@@ -3941,6 +3959,9 @@
   <data name="How the owner is paid for each load its trucks deliver. The weekly run works it out from the load board; a load split between trucks pays each its share. Leave it as typed to enter pay by hand in each run." xml:space="preserve">
     <value>How the owner is paid for each load its trucks deliver. The weekly run works it out from the load board; a load split between trucks pays each its share. Leave it as typed to enter pay by hand in each run.</value>
   </data>
+  <data name="How to register, on ssa.gov" xml:space="preserve">
+    <value>How to register, on ssa.gov</value>
+  </data>
   <data name="How to use it" xml:space="preserve">
     <value>How to use it</value>
   </data>
@@ -4253,6 +4274,12 @@
   <data name="Its bill is voided, so these are free for the next run." xml:space="preserve">
     <value>Its bill is voided, so these are free for the next run.</value>
   </data>
+  <data name="Its entry is reversed." xml:space="preserve">
+    <value>Its entry is reversed.</value>
+  </data>
+  <data name="Its entry is reversed. If the employee is still owed this pay, make the replacement next." xml:space="preserve">
+    <value>Its entry is reversed. If the employee is still owed this pay, make the replacement next.</value>
+  </data>
   <data name="Its loads, charges and miles are counted under it in reports by class." xml:space="preserve">
     <value>Its loads, charges and miles are counted under it in reports by class.</value>
   </data>
@@ -4424,6 +4451,21 @@
   <data name="late fees are on" xml:space="preserve">
     <value>late fees are on</value>
   </data>
+  <data name="Late: payday {0}, was to be uploaded by {1}" xml:space="preserve">
+    <value>Late: payday {0}, was to be uploaded by {1}</value>
+  </data>
+  <data name="Late: {0} for quarter {1} of {2}, was due {3}" xml:space="preserve">
+    <value>Late: {0} for quarter {1} of {2}, was due {3}</value>
+  </data>
+  <data name="Late: {0} for {1}, was due {2}" xml:space="preserve">
+    <value>Late: {0} for {1}, was due {2}</value>
+  </data>
+  <data name="Late: {0} to {1}, was due {2}" xml:space="preserve">
+    <value>Late: {0} to {1}, was due {2}</value>
+  </data>
+  <data name="Late: {0}, was due {1}" xml:space="preserve">
+    <value>Late: {0}, was due {1}</value>
+  </data>
   <data name="Later dates keep its day of the month (the 31st falls back to the month's last day)." xml:space="preserve">
     <value>Later dates keep its day of the month (the 31st falls back to the month's last day).</value>
   </data>
@@ -4510,9 +4552,6 @@
   </data>
   <data name="Lines" xml:space="preserve">
     <value>Lines</value>
-  </data>
-  <data name="Lines 5b and 5f (tips), 8 (third-party sick pay), 9 (tips and group-term life insurance) and 11 (the research credit) are left blank: OpenBook doesn't keep those yet." xml:space="preserve">
-    <value>Lines 5b and 5f (tips), 8 (third-party sick pay), 9 (tips and group-term life insurance) and 11 (the research credit) are left blank: OpenBook doesn't keep those yet.</value>
   </data>
   <data name="Lines 9 and 10 (wages excluded from state unemployment tax, or state tax paid late) and 11 (a credit reduction state) are left blank: they don't apply to a Georgia employer that paid its DOL-4s on time. If they apply to you, fill them in on the form." xml:space="preserve">
     <value>Lines 9 and 10 (wages excluded from state unemployment tax, or state tax paid late) and 11 (a credit reduction state) are left blank: they don't apply to a Georgia employer that paid its DOL-4s on time. If they apply to you, fill them in on the form.</value>
@@ -4651,6 +4690,9 @@
   </data>
   <data name="Make the prenote file" xml:space="preserve">
     <value>Make the prenote file</value>
+  </data>
+  <data name="Make the replacement" xml:space="preserve">
+    <value>Make the replacement</value>
   </data>
   <data name="Make the settlements" xml:space="preserve">
     <value>Make the settlements</value>
@@ -5510,6 +5552,9 @@
   <data name="Notes" xml:space="preserve">
     <value>Notes</value>
   </data>
+  <data name="Notes on these paychecks" xml:space="preserve">
+    <value>Notes on these paychecks</value>
+  </data>
   <data name="Nothing answered at {0} ({1}). Check that the tunnel or proxy is running and points at OpenBook." xml:space="preserve">
     <value>Nothing answered at {0} ({1}). Check that the tunnel or proxy is running and points at OpenBook.</value>
   </data>
@@ -5906,6 +5951,9 @@
   <data name="Open: {0}{1}. Type the amount and it's applied to the oldest first." xml:space="preserve">
     <value>Open: {0}{1}. Type the amount and it's applied to the oldest first.</value>
   </data>
+  <data name="OpenBook can't send this return to the IRS yet. Print the PDF form above, sign it and mail it, or have a payroll or tax service e-file it. There's nothing you need to do here." xml:space="preserve">
+    <value>OpenBook can't send this return to the IRS yet. Print the PDF form above, sign it and mail it, or have a payroll or tax service e-file it. There's nothing you need to do here.</value>
+  </data>
   <data name="OpenBook can't tell where this browser is, so it counts as outside the trusted networks." xml:space="preserve">
     <value>OpenBook can't tell where this browser is, so it counts as outside the trusted networks.</value>
   </data>
@@ -5929,6 +5977,9 @@
   </data>
   <data name="OpenBook emails a problem to the people who look after it: a background job that fails twice in a row, a scheduled backup that fails, a books check that finds something wrong. The same problem isn't sent again within a day." xml:space="preserve">
     <value>OpenBook emails a problem to the people who look after it: a background job that fails twice in a row, a scheduled backup that fails, a books check that finds something wrong. The same problem isn't sent again within a day.</value>
+  </data>
+  <data name="OpenBook fills in the tips on lines 5b and 9. It leaves lines 5f (tips the IRS sent you a notice about), 8 (third-party sick pay) and 11 (the research credit) blank, and any group-term life insurance out of line 9: fill those in yourself if they apply to you." xml:space="preserve">
+    <value>OpenBook fills in the tips on lines 5b and 9. It leaves lines 5f (tips the IRS sent you a notice about), 8 (third-party sick pay) and 11 (the research credit) blank, and any group-term life insurance out of line 9: fill those in yourself if they apply to you.</value>
   </data>
   <data name="OpenBook sees this browser at {0}: {1}." xml:space="preserve">
     <value>OpenBook sees this browser at {0}: {1}.</value>
@@ -6233,6 +6284,9 @@
   <data name="Paid to" xml:space="preserve">
     <value>Paid to</value>
   </data>
+  <data name="paid {0}" xml:space="preserve">
+    <value>paid {0}</value>
+  </data>
   <data name="Part" xml:space="preserve">
     <value>Part</value>
   </data>
@@ -6368,6 +6422,9 @@
   <data name="Pay {0} to {1} by {2}" xml:space="preserve">
     <value>Pay {0} to {1} by {2}</value>
   </data>
+  <data name="Pay {0} to {1}: it was due {2}" xml:space="preserve">
+    <value>Pay {0} to {1}: it was due {2}</value>
+  </data>
   <data name="Pay, tax forms and direct deposit" xml:space="preserve">
     <value>Pay, tax forms and direct deposit</value>
   </data>
@@ -6380,11 +6437,17 @@
   <data name="Paycheck for {0}" xml:space="preserve">
     <value>Paycheck for {0}</value>
   </data>
+  <data name="Paycheck {0}" xml:space="preserve">
+    <value>Paycheck {0}</value>
+  </data>
   <data name="Paycheck {0} for {1}" xml:space="preserve">
     <value>Paycheck {0} for {1}</value>
   </data>
   <data name="Paychecks" xml:space="preserve">
     <value>Paychecks</value>
+  </data>
+  <data name="Paychecks aren't in this file." xml:space="preserve">
+    <value>Paychecks aren't in this file.</value>
   </data>
   <data name="Paychecks dated in a year without federal tables can't be calculated: update OpenBook, or type the amounts. When Georgia's tables for a new year aren't in this version yet, the last year's are used with a warning on each paycheck." xml:space="preserve">
     <value>Paychecks dated in a year without federal tables can't be calculated: update OpenBook, or type the amounts. When Georgia's tables for a new year aren't in this version yet, the last year's are used with a warning on each paycheck.</value>
@@ -7349,6 +7412,9 @@
   <data name="Report {0} to {1}'s new hire registry by {2}" xml:space="preserve">
     <value>Report {0} to {1}'s new hire registry by {2}</value>
   </data>
+  <data name="Report {0} to {1}'s new hire registry: it was due {2}" xml:space="preserve">
+    <value>Report {0} to {1}'s new hire registry: it was due {2}</value>
+  </data>
   <data name="Reported by the channel" xml:space="preserve">
     <value>Reported by the channel</value>
   </data>
@@ -8177,6 +8243,9 @@
   <data name="Since" xml:space="preserve">
     <value>Since</value>
   </data>
+  <data name="Since November 2026 the SSA asks employers who used Business Services Online before to register again. Its code comes by mail and can take up to 20 days, so do it well before the W-2s are due." xml:space="preserve">
+    <value>Since November 2026 the SSA asks employers who used Business Services Online before to register again. Its code comes by mail and can take up to 20 days, so do it well before the W-2s are due.</value>
+  </data>
   <data name="since {0}." xml:space="preserve">
     <value>since {0}.</value>
   </data>
@@ -8230,6 +8299,9 @@
   </data>
   <data name="Sold" xml:space="preserve">
     <value>Sold</value>
+  </data>
+  <data name="Some of its amounts were typed over. They aren't copied: type them again once this one is worked out, if you still want them." xml:space="preserve">
+    <value>Some of its amounts were typed over. They aren't copied: type them again once this one is worked out, if you still want them.</value>
   </data>
   <data name="Someone" xml:space="preserve">
     <value>Someone</value>
@@ -8798,6 +8870,9 @@
   <data name="The bank file is made. Download it below and upload it to your bank." xml:space="preserve">
     <value>The bank file is made. Download it below and upload it to your bank.</value>
   </data>
+  <data name="The bank may refuse these checks until someone who runs payroll adds them on the bank's positive pay page: {0}." xml:space="preserve">
+    <value>The bank may refuse these checks until someone who runs payroll adds them on the bank's positive pay page: {0}.</value>
+  </data>
   <data name="The box before or after, once the cursor is at the edge of the text" xml:space="preserve">
     <value>The box before or after, once the cursor is at the edge of the text</value>
   </data>
@@ -8939,8 +9014,8 @@
   <data name="The HTTPS certificate at {0} wasn't accepted ({1}). Customers' browsers would warn them too." xml:space="preserve">
     <value>The HTTPS certificate at {0} wasn't accepted ({1}). Customers' browsers would warn them too.</value>
   </data>
-  <data name="The IRS takes e-filed returns only through software it has approved, sent by an authorized transmitter. OpenBook makes the return's data in the IRS's e-file format so it can be checked; it doesn't send it. File the PDF form until then." xml:space="preserve">
-    <value>The IRS takes e-filed returns only through software it has approved, sent by an authorized transmitter. OpenBook makes the return's data in the IRS's e-file format so it can be checked; it doesn't send it. File the PDF form until then.</value>
+  <data name="The IRS takes e-filed returns only through software it has approved, sent by an authorized transmitter. OpenBook makes the return's data in the IRS's e-file format so it can be checked; it doesn't send it." xml:space="preserve">
+    <value>The IRS takes e-filed returns only through software it has approved, sent by an authorized transmitter. OpenBook makes the return's data in the IRS's e-file format so it can be checked; it doesn't send it.</value>
   </data>
   <data name="The IRS's own fillable form, filled in. Check it, answer Parts 3 and 4, sign it and file it (by mail, or through a filing service). OpenBook doesn't file it." xml:space="preserve">
     <value>The IRS's own fillable form, filled in. Check it, answer Parts 3 and 4, sign it and file it (by mail, or through a filing service). OpenBook doesn't file it.</value>
@@ -9293,6 +9368,9 @@
   <data name="There {0} h {1} min" xml:space="preserve">
     <value>There {0} h {1} min</value>
   </data>
+  <data name="There's another paycheck for this pay period:" xml:space="preserve">
+    <value>There's another paycheck for this pay period:</value>
+  </data>
   <data name="There's no address for customers' links yet: set one under Settings → Email (Address customers open OpenBook at) or Settings → Online payments (Public address of OpenBook)." xml:space="preserve">
     <value>There's no address for customers' links yet: set one under Settings → Email (Address customers open OpenBook at) or Settings → Online payments (Public address of OpenBook).</value>
   </data>
@@ -9478,6 +9556,9 @@
   </data>
   <data name="This recurring invoice is inactive, so no invoices are created from it." xml:space="preserve">
     <value>This recurring invoice is inactive, so no invoices are created from it.</value>
+  </data>
+  <data name="This replaces voided paycheck {0}: its pay period, pay date, hours and extra pay are filled in. Correct what was wrong, then work it out." xml:space="preserve">
+    <value>This replaces voided paycheck {0}: its pay period, pay date, hours and extra pay are filled in. Correct what was wrong, then work it out.</value>
   </data>
   <data name="This rule also reaches: {0}." xml:space="preserve">
     <value>This rule also reaches: {0}.</value>
@@ -9922,6 +10003,9 @@
   </data>
   <data name="Upload the direct deposit file for payday {0} by {1}" xml:space="preserve">
     <value>Upload the direct deposit file for payday {0} by {1}</value>
+  </data>
+  <data name="Upload the direct deposit file for payday {0}: it was due {1}" xml:space="preserve">
+    <value>Upload the direct deposit file for payday {0}: it was due {1}</value>
   </data>
   <data name="Upload the mapping" xml:space="preserve">
     <value>Upload the mapping</value>
@@ -11116,6 +11200,9 @@
   </data>
   <data name="{0} to {1}" xml:space="preserve">
     <value>{0} to {1}</value>
+  </data>
+  <data name="{0} typed {1}, calculated {2}" xml:space="preserve">
+    <value>{0} typed {1}, calculated {2}</value>
   </data>
   <data name="{0} unemployment {1}, Washington paid leave {2}." xml:space="preserve">
     <value>{0} unemployment {1}, Washington paid leave {2}.</value>

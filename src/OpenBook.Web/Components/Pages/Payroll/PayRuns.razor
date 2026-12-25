@@ -21,6 +21,7 @@
     }
     else
     {
+        <div class="table-wrap">
         <table class="data">
             <thead>
                 <tr>
@@ -32,7 +33,7 @@
                 @foreach (var v in _runs)
                 {
                     <tr>
-                        <td><a href="/payroll/runs/@v.Run.Id">@v.Run.PayDate.ToString("d")</a></td>
+                        <td><a href="/payroll/runs/@v.Run.Id">@v.Run.PayDate.ToString("d")<span class="visually-hidden">, @PayrollLabels.Frequency(L, v.Run.Frequency)</span></a></td>
                         <td>@L["{0} to {1}", v.Run.PeriodStart.ToString("d"), v.Run.PeriodEnd.ToString("d")]</td>
                         <td>@PayrollLabels.Frequency(L, v.Run.Frequency)</td>
                         <td>@PayrollLabels.RunStatus(L, v.Run.Status)</td>
@@ -43,6 +44,7 @@
                 }
             </tbody>
         </table>
+        </div>
     }
 </div>
 
