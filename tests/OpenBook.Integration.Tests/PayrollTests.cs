@@ -307,6 +307,24 @@ public sealed class PayrollTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_bonus_on_its_own_check_says_it_takes_the_fixed_deductions_again()
+    {
+        await On();
+        var employee = await NewEmployee();
+        await _db.InScope(sp => sp.GetRequiredService<PayrollBenefitService>().SaveAsync(employee.Id, null,
+            new EmployeeBenefitCommand(PayLineKind.HealthPremium, BenefitMethod.Amount, 60m, null, "Plan", null, null)));
+        var regular = await In(s => s.CreateDraftAsync(Week(employee.Id)));
+        Assert.DoesNotContain("only a bonus", regular.Warnings ?? "", StringComparison.Ordinal);
+        await In(s => s.ApproveAsync(regular.Id, _checking.Id, null));
+        var bonus = await In(s => s.CreateDraftAsync(Week(employee.Id, 0m) with { Bonus = 1_000m }));
+        Assert.Contains("usual deductions of 60.00", bonus.Warnings, StringComparison.Ordinal);
+        Assert.Equal(206.80m, bonus.Amount(PayLineKind.FederalIncomeTax)); // 22% of $940.
+        var without = await In(s => s.CreateDraftAsync(Week(employee.Id, 0m, typed: new Dictionary<PayLineKind, decimal> { [PayLineKind.HealthPremium] = 0m }) with { Bonus = 1_000m }));
+        Assert.DoesNotContain("only a bonus", without.Warnings ?? "", StringComparison.Ordinal);
+        Assert.Equal(220m, without.Amount(PayLineKind.FederalIncomeTax));
+    }
+
+    [Fact]
     public async Task A_pay_date_past_the_tables_is_refused_with_a_plain_message()
     {
         await On();

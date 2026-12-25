@@ -192,7 +192,7 @@ public static class PayrollTables
                         e.StatusBrackets?.ToDictionary(k => Enum.Parse<StateFilingStatus>(k.Key), k => (IReadOnlyList<WithholdingRow>)[.. k.Value.Select(r => new WithholdingRow(r[0], r[1], r[2]))]),
                         e.PhasedDeductions?.ToDictionary(k => Enum.Parse<StateFilingStatus>(k.Key), k => k.Value),
                         e.PersonalExemption?.ToDictionary(k => Enum.Parse<StateFilingStatus>(k.Key), k => k.Value),
-                        e.DependentTiers, e.DeductsFederalTax)).OrderBy(e => e.EffectiveFrom)])));
+                        e.DependentTiers, e.DeductsFederalTax, e.SupplementalPercent)).OrderBy(e => e.EffectiveFrom)])));
             }
             else if (name.Contains(".states-", StringComparison.Ordinal))
             {
@@ -264,7 +264,7 @@ public static class PayrollTables
     private sealed record IncomeEntry(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, bool RoundToDollar, IncomeDeductions? StandardDeduction,
         decimal[][]? Brackets, decimal? DeductionPercent, decimal? DeductionCap, bool DeductionNeedsAllowance,
         Dictionary<string, decimal[][]>? StatusBrackets, Dictionary<string, PhasedDeduction>? PhasedDeductions, Dictionary<string, decimal>? PersonalExemption,
-        DependentTier[]? DependentTiers, bool DeductsFederalTax);
+        DependentTier[]? DependentTiers, bool DeductsFederalTax, decimal? SupplementalPercent);
 
     private sealed record IncomeState(string State, string Source, string Url, IncomeEntry[] Entries);
 

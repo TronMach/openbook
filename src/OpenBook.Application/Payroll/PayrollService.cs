@@ -495,7 +495,7 @@ public sealed class PayrollService(
             others.Sum(p => p.Lines.Where(l => PayLineKinds.IsSupplemental(l.Kind)).Sum(l => l.Amount)), others.Sum(p => p.Amount(PayLineKind.FederalIncomeTax)),
             others.Sum(p => p.Lines.Where(l => PayLineKinds.IsElectiveDeferral(l.Kind)).Sum(l => l.Amount)),
             others.Sum(p => p.Lines.Where(l => PayLineKinds.IsHsa(l.Kind)).Sum(l => l.Amount)),
-            sameState.Sum(p => p.StateUnemploymentWages), sameState.Sum(p => p.PaidLeaveWages));
+            sameState.Sum(p => p.StateUnemploymentWages), sameState.Sum(p => p.PaidLeaveWages), sameState.Sum(p => p.Amount(PayLineKind.StateIncomeTax)));
     }
 
     internal async Task FillAsync(Paycheck paycheck, Employee employee, PaycheckDraft draft, CancellationToken ct)
@@ -515,7 +515,11 @@ public sealed class PayrollService(
         if (employee.StateIncome is null && typed.GetValueOrDefault(PayLineKind.StateIncomeTax) != 0m)
             throw new DomainException("paycheck.state_tax",
                 $"State income tax is kept for employees in {string.Join(" and ", PayrollStates.IncomeTax.Select(s => s.Name))}. For {PayrollStates.Name(employee.WorkState)}, record it outside payroll for now.");
-        var benefits = Benefits(await store.ListBenefitsAsync(employee.Id, ct), draft.PayDate, earnings, typed);
+        var setups = await store.ListBenefitsAsync(employee.Id, ct);
+        var benefits = Benefits(setups, draft.PayDate, earnings, typed);
+        var usual = setups.Where(b => b.Method == BenefitMethod.Amount && !b.IsEmployerContribution && b.RunsOn(draft.PayDate) && !typed.ContainsKey(b.Kind)).Sum(b => b.Value);
+        if (usual > 0m && earnings.All(e => PayLineKinds.IsSupplemental(e.Kind)))
+            warnings.Add($"This paycheck has only a bonus or commission, and takes the usual deductions of {usual:N2} as well. If the period's regular paycheck takes them, type 0 for them on this one.");
         var settings = await GetSettingsAsync(ct);
         paycheck.ForState(employee.WorkState);
         var ytd = await YearToDateAsync(employee.Id, draft.PayDate, paycheck.Id, ct, employee.WorkState);
@@ -525,7 +529,7 @@ public sealed class PayrollService(
         {
             var result = PayCalculator.Calculate(new PayInput(employee.Frequency, draft.PayDate, [.. earnings.Select(e => (e.Kind, e.Amount))],
                 employee.FederalOn(draft.PayDate), employee.Georgia, ytd, settings.SutaPercentFor(draft.PayDate.Year), benefits, employee.AgeAtEndOf(draft.PayDate.Year),
-                benefits.Count > 0 && (await store.ListBenefitsAsync(employee.Id, ct)).Any(b => b.HsaFamily && b.RunsOn(draft.PayDate)), state, employee.StateIncome));
+                benefits.Count > 0 && setups.Any(b => b.HsaFamily && b.RunsOn(draft.PayDate)), state, employee.StateIncome));
             if (!draft.IsHistory && draft.PayDate > employee.ExemptThrough)
                 warnings.Add($"{employee.Name}'s exemption from federal income tax ended {employee.ExemptThrough:MMMM d, yyyy}, so tax is withheld as single with no adjustments. When you have a new W-4, type it on {employee.Name}'s page with the day you got it, and work this paycheck out again.");
             else if (!draft.IsHistory && employee is { HasW4: true, FederalExempt: true, W4ReceivedOn: null })

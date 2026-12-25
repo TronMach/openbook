@@ -247,9 +247,11 @@ public sealed record StateIncomeSetup(string Code, bool HasCertificate, StateFil
 /// <param name="HsaContributions">HSA contributions, the employee's and the employer's, for the yearly limit.</param>
 /// <param name="StateUnemploymentWages">Unemployment wages already taxed in the same state with no income tax this year (L10 P7).</param>
 /// <param name="PaidLeaveWages">Wages already taken for Washington's paid leave premium this year, for its cap.</param>
+/// <param name="StateIncomeTaxWithheld">Income tax already withheld for the same state (other than Georgia): a bonus on its own check may go at the state's flat rate only once some has been.</param>
 public sealed record YearToDate(
     decimal SocialSecurityWages = 0m, decimal MedicareWages = 0m, decimal FutaWages = 0m, decimal GeorgiaSutaWages = 0m, decimal SupplementalWages = 0m,
-    decimal FederalIncomeTaxWithheld = 0m, decimal ElectiveDeferrals = 0m, decimal HsaContributions = 0m, decimal StateUnemploymentWages = 0m, decimal PaidLeaveWages = 0m)
+    decimal FederalIncomeTaxWithheld = 0m, decimal ElectiveDeferrals = 0m, decimal HsaContributions = 0m, decimal StateUnemploymentWages = 0m, decimal PaidLeaveWages = 0m,
+    decimal StateIncomeTaxWithheld = 0m)
 {
     public static YearToDate Zero { get; } = new();
 }
@@ -395,7 +397,8 @@ public static class PayCalculator
                 warnings.Add(warning);
             if (rates is not null)
             {
-                Add(lines, PayLineKind.GeorgiaIncomeTax, GeorgiaIncomeTax(rates, georgia, regular, supplementalTaxable, periods, steps));
+                Add(lines, PayLineKind.GeorgiaIncomeTax, GeorgiaIncomeTax(rates, SupplementalOnly(input) ? georgia with { ExtraPerPeriod = 0m } : georgia,
+                    regular, supplementalTaxable, periods, steps));
                 georgiaNote = $"; Georgia {table!.Year} ({rates.Percent}% from {rates.EffectiveFrom:MMM d, yyyy})";
             }
         }
@@ -412,8 +415,21 @@ public static class PayCalculator
             if (rates is not null)
             {
                 stateIncomeWages = incomeWages;
-                Add(lines, PayLineKind.StateIncomeTax, StateIncomeTax(incomeState, rates, certificate, regular, supplementalTaxable, periods, steps,
-                    Amount(lines, PayLineKind.FederalIncomeTax)));
+                // A bonus on its own check, once the regular pay had tax withheld: the state's flat rate where it has one, never
+                // the period's deductions and extra a second time.
+                var alone = SupplementalOnly(input) && input.YearToDate.StateIncomeTaxWithheld > 0m && !(certificate.HasCertificate && certificate.Exempt);
+                if (alone && rates.SupplementalPercent is { } flatPercent)
+                {
+                    var flat = Percent(supplementalTaxable, flatPercent);
+                    steps.Add(new($"{incomeState.Name} income tax", "Supplemental", $"{supplementalTaxable:N2} of supplemental wages on their own check × {flatPercent}% (flat rate)", flat));
+                    Add(lines, PayLineKind.StateIncomeTax, flat);
+                }
+                else
+                {
+                    Add(lines, PayLineKind.StateIncomeTax, StateIncomeTax(incomeState, rates, alone ? certificate with { ExtraPerPeriod = 0m } : certificate,
+                        regular, supplementalTaxable, periods, steps, Amount(lines, PayLineKind.FederalIncomeTax)));
+                }
+
                 georgiaNote += $"; {incomeState.Name} {table!.Year} ({rates.Rates})";
                 if (incomeState.AllowanceLimit is { } limit && certificate.HasCertificate && (certificate.Exempt || certificate.Allowances > limit))
                     warnings.Add($"The employee's {incomeState.Certificate} claims {(certificate.Exempt ? "exemption" : $"{certificate.Allowances} allowances")}: {incomeState.Name} asks employers to send it a copy of such a certificate. Check {incomeState.Revenue}'s instructions.");
@@ -683,6 +699,9 @@ public static class PayCalculator
             warnings.Add($"HSA contributions, the employee's and yours, reach {input.YearToDate.HsaContributions + hsa:N2} this year with this check, over the {table.Year} {(input.HsaFamily ? "family" : "self-only")} limit of {hsaLimit:N2}. Lower them or end them for the year.");
     }
 
+    /// <summary>The check pays only a bonus or commission: the period's regular pay is on another one.</summary>
+    private static bool SupplementalOnly(PayInput input) => input.Earnings.All(e => e.Amount == 0m || PayLineKinds.IsSupplemental(e.Kind));
+
     private static decimal Amount(List<(PayLineKind, decimal)> lines, PayLineKind kind) => lines.Where(l => l.Item1 == kind).Sum(l => l.Item2);
 
     /// <summary>Pub 15-T Worksheet 1A, with supplemental wages at the flat rate when Pub 15 section 7 allows it.</summary>
@@ -703,9 +722,11 @@ public static class PayCalculator
 
         // Supplemental wages at the flat rate need income tax withheld from regular wages this year (or last: unknown
         // here, so this year's only); otherwise they're added to regular wages (the aggregate method).
-        var flat = supplemental > 0m && (input.YearToDate.FederalIncomeTaxWithheld > 0m || Worksheet1A(table, w4, regular, periods) > 0m);
+        var only = SupplementalOnly(input);
+        var flat = supplemental > 0m && (input.YearToDate.FederalIncomeTaxWithheld > 0m || !only && Worksheet1A(table, w4, regular, periods) > 0m);
         var withRegular = flat ? regular : regular + supplemental;
-        var tentative = Worksheet1A(table, w4, withRegular, periods, steps);
+        // With no regular pay on the check, the flat rate is all there is: the W-4's yearly and per-period amounts belong to the regular paychecks.
+        var tentative = flat && only ? 0m : Worksheet1A(table, w4, withRegular, periods, steps);
 
         if (!flat || supplemental == 0m)
         {
