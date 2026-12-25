@@ -120,7 +120,7 @@ public sealed class PayrollYearTests : IAsyncLifetime
         var dana = await Hire("Dana", 60m, "123-45-6789");
         var early = await Pay(dana, D(3, 6));
         Assert.Equal((2_400m, 2_400m), (early.FederalIncomeWages, early.GeorgiaIncomeWages));
-        await _db.InDb(db => db.Database.ExecuteSqlAsync($"UPDATE Paychecks SET GeorgiaIncomeWagesMinor = 0"));
+        await _db.InDb(db => db.Database.ExecuteSqlAsync($"UPDATE \"Paychecks\" SET \"GeorgiaIncomeWagesMinor\" = 0"));
         await Pay(dana, D(6, 5));
 
         // Someone in North Carolina, and someone whose whole pay went to the cafeteria plan.
