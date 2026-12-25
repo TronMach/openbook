@@ -3566,6 +3566,9 @@
   <data name="Georgia generally expects pay at least twice a month." xml:space="preserve">
     <value>Georgia generally expects pay at least twice a month.</value>
   </data>
+  <data name="Georgia income shows 0.00 because OpenBook had no Georgia rate for this pay date; the W-2 and the G-1003 count {0}, the same as federal income." xml:space="preserve">
+    <value>Georgia income shows 0.00 because OpenBook had no Georgia rate for this pay date; the W-2 and the G-1003 count {0}, the same as federal income.</value>
+  </data>
   <data name="Georgia income tax" xml:space="preserve">
     <value>Georgia income tax</value>
   </data>

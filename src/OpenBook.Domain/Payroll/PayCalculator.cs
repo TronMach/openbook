@@ -382,8 +382,9 @@ public static class PayCalculator
             steps.Add(new("Additional Medicare", "Tax", $"{over:N2} of wages over {federal.AdditionalMedicareThreshold:N2} this year × {federal.AdditionalMedicarePercent}% (no employer match)", additional));
         Add(lines, PayLineKind.AdditionalMedicare, additional);
 
-        // Georgia income tax, on the same wages as federal income tax (Georgia starts from federal wages).
-        var gaWages = 0m;
+        // Georgia income tax, on the same wages as federal income tax (Georgia starts from federal wages). The wages are
+        // recorded even when no rate covers the date: the W-2's box 16 and the G-1003 need them either way.
+        var gaWages = input.Georgia is null ? 0m : incomeWages;
         var georgiaNote = "";
         GeorgiaRates? georgiaRates = null;
         if (input.Georgia is { } georgia)
@@ -394,7 +395,6 @@ public static class PayCalculator
                 warnings.Add(warning);
             if (rates is not null)
             {
-                gaWages = incomeWages;
                 Add(lines, PayLineKind.GeorgiaIncomeTax, GeorgiaIncomeTax(rates, georgia, regular, supplementalTaxable, periods, steps));
                 georgiaNote = $"; Georgia {table!.Year} ({rates.Percent}% from {rates.EffectiveFrom:MMM d, yyyy})";
             }

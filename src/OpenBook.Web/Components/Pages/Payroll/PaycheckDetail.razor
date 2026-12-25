@@ -170,6 +170,10 @@
                     {
                         @(" ")@L["{0} unemployment {1}, Washington paid leave {2}.", PayrollStates.Name(p.WorkState ?? ""), p.StateUnemploymentWages.ToString("N2"), p.PaidLeaveWages.ToString("N2")]
                     }
+                    @if (p.GeorgiaIncomeWages == 0m && p.FederalIncomeWages != 0m && (p.WorkState ?? _employee?.WorkState) == PayrollStates.Georgia)
+                    {
+                        @(" ")@L["Georgia income shows 0.00 because OpenBook had no Georgia rate for this pay date; the W-2 and the G-1003 count {0}, the same as federal income.", p.FederalIncomeWages.ToString("N2")]
+                    }
                 </p>
                 @foreach (var group in _steps.GroupBy(s => s.Tax))
                 {
