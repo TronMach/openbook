@@ -458,8 +458,10 @@ public sealed partial class PayrollQuarterService(
         var federal = Form941.Build(year, quarter, checks, deposits, settings.FederalSchedule, priorTotal);
         var georgia = FormG7.Build(year, quarter, checks, [.. payments.Where(p => p.Agency == PayrollAgency.GeorgiaRevenue).Select(p => (p.PeriodEnd, p.Amount))],
             settings.GeorgiaPayer);
-        var sutaPercent = settings.SutaPercentFor(year);
-        var unemployment = FormDol4.Build(year, quarter, checks, sutaPercent, PayrollTables.GeorgiaTableFor(year).AssessmentPercentOn(end, sutaPercent));
+        var sutaLater = settings.SutaYear > year;
+        var (usedSuta, sutaTotals) = sutaLater ? RateUsed(all, year, quarter, c => c.InGeorgia, c => (c.GeorgiaSutaWages, c.GeorgiaSuta)) : (null, false);
+        var sutaPercent = usedSuta ?? settings.SutaPercentFor(year);
+        var unemployment = FormDol4.Build(year, quarter, checks, sutaPercent, PayrollTables.GeorgiaTableFor(year).AssessmentPercentOn(end, sutaPercent), sutaTotals);
         var employer = Employer(company);
         var employees = (await store.ListEmployeesAsync(ct)).ToDictionary(e => e.Id);
 
@@ -472,6 +474,13 @@ public sealed partial class PayrollQuarterService(
             warnings.Add("Add your Georgia withholding number in Payroll settings: it goes on the G-7.");
         if (checks.Any(c => c.InGeorgia) && settings.SutaWarning(year) is { } sutaWarning)
             warnings.Add(sutaWarning);
+        if (sutaLater && unemployment.Taxable > 0m)
+        {
+            warnings.Add(sutaTotals
+                ? $"The Georgia unemployment rate in Payroll settings is for {settings.SutaYear}, and this quarter's paychecks weren't all worked out at one rate, so the DOL-4 shows the contributions and assessment the paychecks took. Check them against your {year} rate notice before you file."
+                : $"The Georgia unemployment rate in Payroll settings is for {settings.SutaYear}, so the DOL-4 keeps the {sutaPercent:0.####}% this quarter's paychecks were worked out at.");
+        }
+
         if (unemployment.Rows.Count > 0 && Math.Abs(unemployment.Total - unemployment.OnPaychecks) >= 0.01m)
             warnings.Add($"The DOL-4 works out {unemployment.Total:N2} on the quarter's taxable wages; the paychecks took {unemployment.OnPaychecks:N2}. Rounding check by check makes a few cents; more means the rate changed during the quarter.");
         foreach (var row in unemployment.Rows.Where(r => employees.GetValueOrDefault(r.EmployeeId)?.ProtectedSsn is null))
@@ -496,7 +505,21 @@ public sealed partial class PayrollQuarterService(
             var setup = setups.FirstOrDefault(x => x.State == state.Code);
             var (table, _) = PayrollTables.StateFor(state.Code, start);
             var rate = setup?.RatePercent ?? PayrollTables.NewEmployerPercent(state.Code, year);
-            var report = StateUnemploymentReport.Build(state, year, quarter, checks, rate, setup?.AssessmentPercent ?? table?.AssessmentPercent ?? 0m, table?.EmployeePercent ?? 0m);
+            var assessmentPercent = setup?.AssessmentPercent ?? table?.AssessmentPercent ?? 0m;
+            var paycheckTotals = false;
+            // A rate already typed for a later year isn't this quarter's: the paychecks' own is (not where a rate year starts in July).
+            var later = setup?.RateYear > year && !PayrollStates.RateYearStartsInJuly(state.Code);
+            if (later)
+            {
+                var (usedRate, noRate) = RateUsed(all, year, quarter, c => c.WorkState == state.Code, c => (c.StateUnemploymentWages, c.StateUnemployment));
+                var (usedAssessment, noAssessment) = RateUsed(all, year, quarter, c => c.WorkState == state.Code, c => (c.StateUnemploymentWages, c.StateUnemploymentAssessment));
+                // No tax on the paychecks of a state whose new employers go by industry means the rate wasn't known then.
+                rate = usedRate is 0m && PayrollTables.NewEmployerPercent(state.Code, year) is null ? null : usedRate ?? rate;
+                assessmentPercent = usedAssessment ?? assessmentPercent;
+                paycheckTotals = noRate || noAssessment;
+            }
+
+            var report = StateUnemploymentReport.Build(state, year, quarter, checks, rate, assessmentPercent, table?.EmployeePercent ?? 0m, paycheckTotals);
             states.Add(report);
             if (table is null)
                 warnings.Add($"This version of OpenBook doesn't have {state.Name}'s unemployment wage base, so the {state.Name} report shows the wages without its tax.");
@@ -504,7 +527,11 @@ public sealed partial class PayrollQuarterService(
                 warnings.Add($"Type your {state.Name} unemployment rate in Payroll settings: the report's contributions need it.");
             else if (setup?.RatePercent is null)
                 warnings.Add($"The {state.Name} report uses the new employer rate of {rate}%. Type your rate from {state.Name}'s notice in Payroll settings.");
-            else if (setup.RateYear is { } rateYear && rateYear != year)
+            else if (later && paycheckTotals)
+                warnings.Add($"Your {state.Name} unemployment rate in Payroll settings is for {setup.RateYear}, and this quarter's paychecks weren't all worked out at one rate, so the report shows what the paychecks took. Check it against your {year} rate notice before you file.");
+            else if (later && report.Taxable > 0m)
+                warnings.Add($"Your {state.Name} unemployment rate in Payroll settings is for {setup.RateYear}, so the report keeps the {rate:0.####}% this quarter's paychecks were worked out at.");
+            else if (!later && setup.RateYear is { } rateYear && rateYear != year)
                 warnings.Add($"Your {state.Name} unemployment rate in Payroll settings is for {rateYear}. If {state.Name} sent a new rate for {year}, the report uses it once typed.");
             if (report.Rows.Count > 0 && Math.Abs(report.Total - report.OnPaychecks) >= 0.01m)
                 warnings.Add($"The {state.Name} report works out {report.Total:N2} on the quarter's taxable wages; the paychecks took {report.OnPaychecks:N2}. Rounding check by check makes a few cents; more means the rate changed during the quarter.");
@@ -671,6 +698,22 @@ public sealed partial class PayrollQuarterService(
     {
         var letters = new string([.. value.Normalize(NormalizationForm.FormD).Where(c => char.IsAsciiLetter(c) || c == ' ')]).Trim();
         return letters.Length > max ? letters[..max] : letters;
+    }
+
+    /// <summary>
+    /// The unemployment rate a quarter's paychecks were worked out at, for when the settings already hold a later year's:
+    /// the one that gives each paycheck's tax, or, for a quarter with no taxable wages, the year's. When the quarter's
+    /// paychecks have no one rate, the report shows what they took (<c>Totals</c>).
+    /// </summary>
+    private static (decimal? Rate, bool Totals) RateUsed(IReadOnlyList<QuarterCheck> all, int year, int quarter, Func<QuarterCheck, bool> mine,
+        Func<QuarterCheck, (decimal Wages, decimal Tax)> of)
+    {
+        List<(decimal Wages, decimal Tax)> Taxed(Func<QuarterCheck, bool> when) => [.. all.Where(c => c.PayDate.Year == year && mine(c) && when(c)).Select(of).Where(x => x != (0m, 0m))];
+        var checks = Taxed(c => PayrollCalendar.QuarterOf(c.PayDate) == quarter);
+        if (checks.Count == 0)
+            return (QuarterForms.RateUsed(Taxed(_ => true)), false);
+        var rate = QuarterForms.RateUsed(checks);
+        return (rate, rate is null);
     }
 
     private async Task<List<Paycheck>> ApprovedAsync(CancellationToken ct) => [.. await store.ReadPaychecksAsync(new PaycheckFilter(Status: PaycheckStatus.Approved), ct)];

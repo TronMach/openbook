@@ -256,6 +256,9 @@ public static class PayrollStates
 
     public static PayrollState? ForForm(PayrollForm form) => Unemployment.FirstOrDefault(s => s.Form == form);
 
+    /// <summary>Tennessee's and New Hampshire's unemployment rates run from July 1 to June 30, so a rate's year isn't its paychecks' calendar year.</summary>
+    public static bool RateYearStartsInJuly(string code) => code is "TN" or "NH";
+
     /// <summary>A state with income tax other than Georgia that payroll calculates, or null.</summary>
     public static IncomeTaxState? FindIncomeTax(string? code) => IncomeTax.FirstOrDefault(s => s.Code == code);
 
@@ -360,6 +363,17 @@ public sealed class StatePayrollSetup
 
     /// <summary>The year <see cref="RatePercent"/> is for, so January can remind someone to update it.</summary>
     public int? RateYear { get; private set; }
+
+    /// <summary>What to say on a paycheck paid in <paramref name="year"/> when the rate typed is for another year; null when it isn't, or the state's rate year isn't a calendar year.</summary>
+    public string? RateWarning(int year)
+    {
+        if (RatePercent is null || RateYear is not { } typed || typed == year || PayrollStates.RateYearStartsInJuly(State))
+            return null;
+        var name = PayrollStates.Name(State);
+        return typed < year
+            ? $"Your {name} unemployment rate in Payroll settings is for {typed}, not {year}. Type the rate from {name}'s {year} notice there once it comes."
+            : $"Your {name} unemployment rate in Payroll settings is for {typed}, and this paycheck is paid in {year}. If your {year} rate was different, put it back there, work this paycheck out again, then type the {typed} rate.";
+    }
 
     /// <summary>The assessment beside the rate, in percent; null uses the state's usual one (see <see cref="StateTable.AssessmentPercent"/>).</summary>
     public decimal? AssessmentPercent { get; private set; }

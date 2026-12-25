@@ -251,6 +251,19 @@ public class PayrollQuarterTests
     }
 
     [Fact]
+    public void The_rate_paychecks_used_is_the_one_that_gives_each_ones_tax()
+    {
+        static (decimal, decimal) At(decimal wages, decimal rate) => (wages, decimal.Round(wages * rate / 100m, 2, MidpointRounding.AwayFromZero));
+        foreach (var rate in new[] { 2.64m, 0.04m, 1.235m, 3.1234m, 0m })
+            Assert.Equal(rate, QuarterForms.RateUsed([At(1_237.41m, rate), At(983.07m, rate), At(7_279.52m, rate), At(9_500m, rate)]));
+        // Typed over on one paycheck, two rates, or no taxable wages: no one rate.
+        Assert.Null(QuarterForms.RateUsed([At(1_000m, 2.64m), (1_000m, 25m)]));
+        Assert.Null(QuarterForms.RateUsed([At(1_000m, 2.64m), At(1_000m, 4m)]));
+        Assert.Null(QuarterForms.RateUsed([(0m, 5m)]));
+        Assert.Null(QuarterForms.RateUsed([]));
+    }
+
+    [Fact]
     public void A_payment_is_for_one_quarter_in_cents()
     {
         Assert.Throws<DomainException>(() => PayrollPayment.Validate(D(2027, 3, 31), D(2027, 4, 1), 10m));
