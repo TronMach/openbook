@@ -304,6 +304,45 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
         Assert.Equal($"/sales/invoices/{invoice}#void", await Leads($"/sales/invoices/{invoice}", "Void this invoice"));
     }
 
+    // A form sent after the session ended: signing in again led to the list it goes to after a save, as if it had saved.
+    [Fact]
+    public async Task A_form_sent_after_the_session_ended_says_it_wasnt_saved()
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SetUp(browser);
+        var form = await browser.GetStringAsync("/assets/new?done=saved");
+        var mark = Regex.Match(form, "<main[^>]* data-who=\"([0-9A-F]{16})\"").Groups[1].Value;
+        Assert.NotEmpty(mark);
+
+        // Another browser, with no session: what the first one is once its session has ended.
+        var ended = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        async Task<string?> Sent(string path, string? from)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new FormUrlEncodedContent([new("name", "Delivery van")]) };
+            if (from is not null)
+                request.Headers.Referrer = new Uri(from);
+            var answer = await ended.SendAsync(request);
+            Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
+            return WebUtility.UrlDecode(answer.Headers.Location?.OriginalString);
+        }
+
+        // Back to the page the form was on, without what it said about an earlier save.
+        Assert.Equal("/login?ReturnUrl=/assets/new?copy=7&lost=1", await Sent("/assets", "http://localhost/assets/new?copy=7&done=saved&error=x"));
+        // No page to go back to, or another site's: home, never the address the form was sent to.
+        Assert.Equal("/login?ReturnUrl=/?lost=1", await Sent("/assets", null));
+        Assert.Equal("/login?ReturnUrl=/?lost=1", await Sent("/assets", "http://elsewhere.test/assets/new"));
+        Assert.EndsWith("/login?ReturnUrl=/logout", await Sent("/logout", "http://localhost/sales"), StringComparison.Ordinal);
+        Assert.EndsWith("/login?ReturnUrl=/assets", WebUtility.UrlDecode((await ended.GetAsync("/assets")).Headers.Location?.OriginalString), StringComparison.Ordinal);
+
+        var back = await browser.GetStringAsync("/assets/new?lost=1");
+        Assert.Contains("what you just sent wasn&#x27;t saved", back, StringComparison.Ordinal);
+        Assert.Contains($"data-who=\"{mark}\"", back, StringComparison.Ordinal);
+        Assert.DoesNotContain("wasn&#x27;t saved", await browser.GetStringAsync("/assets/new"), StringComparison.Ordinal);
+        // Signed out, there's no mark, so typed.js keeps nothing.
+        Assert.DoesNotContain("data-who", await ended.GetStringAsync("/login?ReturnUrl=%2Fassets%2Fnew%3Flost%3D1"), StringComparison.Ordinal);
+        Assert.DoesNotContain("wasn&#x27;t saved", await ended.GetStringAsync("/login?lost=1"), StringComparison.Ordinal);
+    }
+
 
     [Fact]
     public async Task Setup_starts_in_the_simple_view_and_the_link_switches_each_person()

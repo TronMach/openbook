@@ -15,8 +15,9 @@ namespace OpenBook.Application.Companies;
 /// <param name="Bar">The person's own top bar between Home and Settings; null while they follow the edition's.</param>
 /// <param name="BarRows">How many rows of links the top bar may take on a wide screen (1 to 3).</param>
 /// <param name="Stock">Whether the company keeps stock (<see cref="Company.KeepsStock"/>): the menus show Inventory only then.</param>
+/// <param name="CompanyId">The company whose books these are; empty before setup.</param>
 public sealed record ViewState(ViewMode Mode, Edition Edition, bool OwnChoice, MenuStyle Menu = MenuStyle.Bar, bool Icons = true, bool Settlements = false, bool Dispatch = false,
-    bool ShortcutsCard = true, IReadOnlyList<BarEntry>? Bar = null, bool Payroll = false, int BarRows = TopBar.DefaultRows, bool Stock = true);
+    bool ShortcutsCard = true, IReadOnlyList<BarEntry>? Bar = null, bool Payroll = false, int BarRows = TopBar.DefaultRows, bool Stock = true, Guid CompanyId = default);
 
 /// <summary>A page on a person's own top bar: where it goes, and their own name for it (null: its usual name).</summary>
 public sealed record BarEntry(string Path, string? Name);
@@ -33,7 +34,7 @@ public sealed class ViewModeService(ICompanyStore store, ICurrentUser user)
         return new ViewState(own?.Mode ?? company.DefaultViewMode, company.Edition, own?.Mode is not null, own?.Menu ?? MenuStyle.Bar,
             own?.HideIcons != true, company.UsesSettlements, company.PaysOwnerOperators, own?.HideShortcutsCard != true,
             own?.OwnBar == true ? [.. own.Pins.Select(p => new BarEntry(p.Path, p.Name))] : null, company.UsesPayroll,
-            own?.BarRows ?? TopBar.DefaultRows, company.KeepsStock);
+            own?.BarRows ?? TopBar.DefaultRows, company.KeepsStock, company.Id);
     }
 
     /// <summary>Puts a page at the end of the person's top bar (the first change starts from <paramref name="usual"/>).</summary>
