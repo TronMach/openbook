@@ -47,7 +47,8 @@ public sealed class DirectDepositService(
     /// <summary>
     /// Adds an account (<paramref name="accountId"/> null) or changes one. The account taking the rest stays last; others
     /// keep their order, a new one going just before it. A changed routing or account number waits while a paycheck's
-    /// deposit to it isn't in a bank file yet.
+    /// deposit to it isn't in a bank file yet, except on an account the bank sent a deposit back from: no file can pay
+    /// that one until it's corrected, and the waiting deposits then go to it as it is now.
     /// </summary>
     public async Task<EmployeeBankAccount> SaveAccountAsync(Guid employeeId, Guid? accountId, EmployeeBankAccountCommand command, CancellationToken ct = default)
     {
@@ -61,9 +62,16 @@ public sealed class DirectDepositService(
         if (accountId is { } id)
         {
             account = theirs.SingleOrDefault(a => a.Id == id) ?? throw new EntityNotFoundException("employee_bank_account", id);
-            if ((typed is not null || command.RoutingNumber.Trim() != account.RoutingNumber || command.Kind != account.Kind) && await HasUnsentAsync(account.Id, ct))
+            var waiting = typed is not null || command.RoutingNumber.Trim() != account.RoutingNumber || command.Kind != account.Kind ? await UnsentAsync(account.Id, ct) : [];
+            if (waiting.Count > 0 && account.StoppedOn is null)
                 throw new DomainException("deposit.unsent", "A paycheck's deposit to this account isn't in a bank file yet. Make the file first, or void that paycheck, then change the account.");
             account.Update(command, typed, typed is null ? null : protector.Protect(typed), clock.UtcNow);
+            foreach (var p in waiting)
+            {
+                var was = PayrollService.Snapshot(p, employee.Name);
+                p.DepositAccountCorrected(account);
+                store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, PayrollService.PaycheckEntity, p.Id, was, PayrollService.Snapshot(p, employee.Name)));
+            }
         }
         else
         {
@@ -92,7 +100,7 @@ public sealed class DirectDepositService(
     {
         await payroll.EnsureOnAsync(ct);
         var account = await store.GetBankAccountAsync(accountId, ct) ?? throw new EntityNotFoundException("employee_bank_account", accountId);
-        if (await HasUnsentAsync(account.Id, ct))
+        if ((await UnsentAsync(account.Id, ct)).Count > 0)
             throw new DomainException("deposit.unsent", "A paycheck's deposit to this account isn't in a bank file yet. Make the file first, or void that paycheck.");
         var theirs = (await store.ListBankAccountsAsync(account.EmployeeId, ct)).OrderBy(a => a.Position).ToList();
         var before = Snapshot(theirs);
@@ -129,9 +137,10 @@ public sealed class DirectDepositService(
         theirs.AddRange(ordered);
     }
 
-    private async Task<bool> HasUnsentAsync(Guid accountId, CancellationToken ct) =>
-        (await store.ListPaychecksAsync(null, ct)).Any(p => p.Status == PaycheckStatus.Approved && p.ByDirectDeposit && p.AchBatchId is null
-            && p.Deposits.Any(d => d.AccountId == accountId));
+    /// <summary>Tracked: the approved paychecks with a deposit to the account that isn't in a bank file yet.</summary>
+    private async Task<List<Paycheck>> UnsentAsync(Guid accountId, CancellationToken ct) =>
+        [.. (await store.ListPaychecksAsync(null, ct)).Where(p => p.Status == PaycheckStatus.Approved && p.ByDirectDeposit && p.AchBatchId is null
+            && p.Deposits.Any(d => d.AccountId == accountId))];
 
     // Paying.
 
@@ -209,6 +218,8 @@ public sealed class DirectDepositService(
     /// <summary>
     /// Makes the bank file for the chosen paychecks (each with the employee's deposits as split when approved) from the
     /// bank account they were approved on, and moves its total from Net Pay Clearing to the bank on the effective date.
+    /// Every account is looked at again: one the bank has sent a deposit back from since, or whose prenote isn't through
+    /// by the effective date, is refused by name.
     /// </summary>
     public async Task<AchBatch> CreatePayFileAsync(Guid bankAccountId, DateOnly effectiveDate, IReadOnlyCollection<Guid> paycheckIds, CancellationToken ct = default)
     {
@@ -243,6 +254,14 @@ public sealed class DirectDepositService(
             {
                 var to = accountsById.GetValueOrDefault(d.AccountId)
                     ?? throw new DomainException("deposit.account_gone", $"An account {employee.Name}'s paycheck {p.Number} pays into was removed. Void the paycheck and pay it again.");
+                if (!to.IsReadyFor(effectiveDate))
+                {
+                    throw new DomainException("deposit.account_not_ready", to.StoppedOn is { } stopped
+                        ? $"The bank sent a deposit to {employee.Name}'s account {to.Masked} back on {stopped.ToString("d", CultureInfo.CurrentCulture)}, so paycheck {p.Number} can't be paid into it. Correct the account on the employee's page, or void the paycheck and pay it by check. To send the others now, leave this one out."
+                        : to.AwaitsPrenote ? $"{employee.Name}'s account {to.Masked} waits for its prenote to be sent, so paycheck {p.Number} can't be paid into it yet. To send the others now, leave this one out."
+                        : $"{employee.Name}'s account {to.Masked} can take pay from {to.ReadyOn!.Value.ToString("d", CultureInfo.CurrentCulture)}, after its prenote, so paycheck {p.Number} can't be paid into it sooner. Choose a later effective date, or leave this one out.");
+                }
+
                 var number = protector.Unprotect(to.ProtectedAccountNumber)
                     ?? throw new DomainException("ach.account_unreadable", $"{employee.Name}'s account {to.Masked} can't be read on this computer. Enter it again.");
                 entries.Add(new AchEntry(to.RoutingNumber, number, to.Kind, d.Amount, p.Number.ToString(CultureInfo.InvariantCulture), employee.Name, Personal: true));
