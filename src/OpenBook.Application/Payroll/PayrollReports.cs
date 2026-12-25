@@ -32,8 +32,7 @@ public sealed class PayrollReports(IPayrollStore store, ICompanyStore companies)
         if (to < from)
             throw new DomainException("report.dates", "The end date is before the start date.");
         var names = (await store.ListEmployeesAsync(ct)).ToDictionary(e => e.Id, e => e.SortName);
-        var paychecks = (await store.ListPaychecksAsync(null, ct))
-            .Where(p => p.Counts && p.PayDate >= from && p.PayDate <= to)
+        var paychecks = (await store.ReadPaychecksAsync(new PaycheckFilter(Status: PaycheckStatus.Approved, PaidFrom: from, PaidTo: to), ct))
             .OrderBy(p => p.PayDate).ThenBy(p => names.GetValueOrDefault(p.EmployeeId), StringComparer.CurrentCultureIgnoreCase).ThenBy(p => p.Number)
             .ToList();
         string Name(Guid id) => names.GetValueOrDefault(id) ?? "?";

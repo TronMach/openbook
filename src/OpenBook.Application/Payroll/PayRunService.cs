@@ -61,6 +61,16 @@ public sealed class PayRunService(
         return [.. runs.Where(r => r.Status != PayRunStatus.Discarded).Select(r => new PayRunView(r, Ordered(checks[r.Id])))];
     }
 
+    /// <summary>The runs waiting to be approved, with their paychecks still to approve.</summary>
+    public async Task<IReadOnlyList<PayRunView>> ListDraftsAsync(CancellationToken ct = default)
+    {
+        var runs = (await store.ListRunsAsync(ct)).Where(r => r.Status == PayRunStatus.Draft).ToList();
+        if (runs.Count == 0)
+            return [];
+        var checks = (await payroll.ListDraftsAsync(ct)).Where(p => p.Paycheck.PayRunId is not null).ToLookup(p => p.Paycheck.PayRunId!.Value);
+        return [.. runs.Select(r => new PayRunView(r, Ordered(checks[r.Id])))];
+    }
+
     public async Task<PayRunView?> GetAsync(Guid id, CancellationToken ct = default)
     {
         if (await store.GetRunAsync(id, ct) is not { } run)
@@ -274,8 +284,8 @@ public sealed class PayRunService(
     {
         notes ??= [];
         var settings = await payroll.GetSettingsAsync(ct);
-        var others = (await store.ListPaychecksAsync(null, ct))
-            .Where(p => p.Status != PaycheckStatus.Voided && !p.IsHistory && p.PayRunId != run.Id && p.PeriodStart <= run.PeriodEnd && p.PeriodEnd >= run.PeriodStart)
+        var others = (await store.ReadPaychecksAsync(new PaycheckFilter(PeriodFrom: run.PeriodStart, PeriodTo: run.PeriodEnd), ct))
+            .Where(p => p.Status != PaycheckStatus.Voided && !p.IsHistory && p.PayRunId != run.Id)
             .ToLookup(p => p.EmployeeId);
         foreach (var employee in (await store.ListEmployeesAsync(ct))
                      .Where(e => e.Frequency == run.Frequency && e.EmployedDuring(run.PeriodStart, run.PeriodEnd) && !already.Contains(e.Id))

@@ -382,7 +382,7 @@
         if (_on && Year is >= 2000 and <= 2100)
         {
             _report = await Years.YearAsync(Year);
-            _efile = await Efile.Check940Async(Year);
+            _efile = Efile.Check940(_report);
         }
     }
 }

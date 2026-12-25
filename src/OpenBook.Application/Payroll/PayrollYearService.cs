@@ -119,7 +119,8 @@ public sealed class PayrollYearService(
     {
         var settings = await store.GetSettingsAsync(ct) ?? PayrollSettings.Create();
         var company = await companies.GetRequiredCompanyAsync(ct);
-        var checks = (await quarters.ChecksAsync(ct)).Select(c => c.Check).Where(c => c.PayDate.Year == year).ToList();
+        List<QuarterCheck> all = [.. (await quarters.ChecksAsync(ct)).Select(c => c.Check)];
+        var checks = all.Where(c => c.PayDate.Year == year).ToList();
         var w2s = YearForms.W2s(year, checks, settings.ReportHealthCoverage);
         var w3 = YearForms.W3(year, w2s);
         var futaPaid = (await store.ListPaymentsAsync(ct)).Where(p => p.Counts && p.Agency == PayrollAgency.Irs940 && p.PeriodEnd.Year == year).Sum(p => p.Amount);
@@ -144,7 +145,7 @@ public sealed class PayrollYearService(
         var quarter941s = new List<Form941>();
         for (var q = 1; q <= 4; q++)
         {
-            var report = await quarters.QuarterAsync(year, q, ct);
+            var report = await quarters.QuarterAsync(year, q, all, ct);
             quarter941s.Add(report.Federal);
             if (report.Filed(PayrollForm.Form941) is { Outside: false } filed && filed.AmountReported != report.Federal.TotalTaxes)
                 warnings.Add($"The 941 for quarter {q} reported {filed.AmountReported:N2}, but its paychecks now come to {report.Federal.TotalTaxes:N2}. A paycheck changed after it was filed; a Form 941-X corrects the return.");

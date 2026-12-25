@@ -199,8 +199,8 @@
         _year = CompanyTime.Today.Year;
         _people = await Payroll.YearAsync(_year);
         // A pay run's drafts are listed with their run.
-        _drafts = [.. (await Payroll.ListPaychecksAsync()).Where(p => p.Paycheck.Status == PaycheckStatus.Draft && p.Paycheck.PayRunId is null)];
-        _runs = [.. (await Runs.ListAsync()).Where(r => r.Run.Status == PayRunStatus.Draft)];
+        _drafts = [.. (await Payroll.ListDraftsAsync()).Where(p => p.Paycheck.PayRunId is null)];
+        _runs = await Runs.ListDraftsAsync();
         _today = CompanyTime.Today;
         _deposits = await Quarters.DepositsDueAsync(_today);
         _returns = await Quarters.ReturnsDueAsync(_today);
