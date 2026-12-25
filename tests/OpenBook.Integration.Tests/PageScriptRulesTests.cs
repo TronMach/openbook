@@ -45,7 +45,7 @@ public sealed partial class PageScriptRulesTests
         Assert.Contains("ssn", names);
         Assert.Contains("Input.TaxId", names);
         Assert.Contains("accountNumber", names);
-        Assert.Empty(names.Where(n => !secret.IsMatch(Words(n))));
+        Assert.DoesNotContain(names, n => !secret.IsMatch(Words(n)));
         Assert.DoesNotMatch(secret, Words("shipping"));
         Assert.DoesNotMatch(secret, Words("accountId"));
     }
