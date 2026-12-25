@@ -343,6 +343,18 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
         Assert.DoesNotContain("wasn&#x27;t saved", await ended.GetStringAsync("/login?lost=1"), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(null, BusinessType.Nonprofit)]
+    [InlineData("CCorporation", BusinessType.CCorporation)]
+    public async Task The_nonprofit_menu_makes_a_nonprofit_unless_another_legal_structure_was_chosen(string? chosen, BusinessType expected)
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        // The setup page sends the legal structure it starts at.
+        await SetUp(browser, ("Input.Edition", "Nonprofit"), ("Input.BusinessType", chosen ?? "SoleProprietorship"));
+        await using var scope = _app.Services.CreateAsyncScope();
+        var company = await scope.ServiceProvider.GetRequiredService<OpenBookDbContext>().Companies.SingleAsync();
+        Assert.Equal((Edition.Nonprofit, expected), (company.Edition, company.BusinessType));
+    }
 
     [Fact]
     public async Task Setup_starts_in_the_simple_view_and_the_link_switches_each_person()

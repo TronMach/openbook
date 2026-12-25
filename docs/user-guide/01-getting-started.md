@@ -90,7 +90,7 @@ Choose a username and a password of at least 12 characters that isn't one of the
 These start at sensible choices and are folded shut; open them to change any. If one of them needs fixing when you select **Create company**, the part opens by itself.
 
 - **Legal name** (optional) is for forms.
-- **Legal structure** (sole proprietor, partnership, corporation, nonprofit and so on) picks the starter chart of accounts and the tax form your accounts are mapped to.
+- **Legal structure** (sole proprietor, partnership, corporation, nonprofit and so on) picks the starter chart of accounts and the tax form your accounts are mapped to. If you leave it at sole proprietorship and choose the **Nonprofit** menu below, the company is set up as a nonprofit.
 - **Which menu suits your work?** picks an *edition*: General, Professional services, E-commerce, Nonprofit, Trucking or Wholesale. It only changes the order of the menu and the home page shortcuts; every feature stays available. You can change it later in **Settings → Company details**.
 - **How should OpenBook look?** picks the view people start with: the *simple view* (a short menu bar by task and a home page that walks through each step, suggested when one person runs the business) or the *full view* (every area in the menu). Both work on the same books, and anyone can switch at any time. See [The simple view](28-simple-view.md).
 - **When do you count income and expenses?**: when you send the invoice or get the bill (accrual), or when the money comes in or goes out (cash). Reports start on this basis, and each can show the other; it can be changed under **Settings → Company details**. Many small businesses file on cash; ask your tax adviser if you aren't sure.
