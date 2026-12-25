@@ -418,6 +418,11 @@
             return;
         }
 
+        // The Nonprofit menu brings a nonprofit's chart, mapped to Form 990. Beside a legal structure left as it starts (a sole
+        // proprietor's Schedule C), nothing on the tax summary would find its line, and a charity is never one.
+        if (Input is { Edition: Edition.Nonprofit, BusinessType: BusinessType.SoleProprietorship })
+            Input.BusinessType = BusinessType.Nonprofit;
+
         var command = new SetUpCompanyCommand(
             Input.CompanyName,
             Input.BusinessType,
