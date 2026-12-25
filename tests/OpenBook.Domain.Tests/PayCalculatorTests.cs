@@ -317,7 +317,7 @@ public class PayCalculatorTests
     public void FUTA_and_Georgia_unemployment_stop_at_their_wage_bases()
     {
         // FUTA: $500 left of $7,000 × 0.6% = $3.00. Georgia: $500 left of $9,500 × 2.64% = $13.20, assessment 0.06% = $0.30.
-        var result = Pay(1000m, ytd: new YearToDate(FutaWages: 6500m, GeorgiaSutaWages: 9000m));
+        var result = Pay(1000m, date: In2026, ytd: new YearToDate(FutaWages: 6500m, GeorgiaSutaWages: 9000m));
         Assert.Equal(3m, result.Amount(PayLineKind.Futa));
         Assert.Equal(13.20m, result.Amount(PayLineKind.GeorgiaSuta));
         Assert.Equal(0.30m, result.Amount(PayLineKind.GeorgiaSutaAssessment));
