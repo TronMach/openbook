@@ -145,7 +145,8 @@ internal sealed class TrayIcon : ApplicationContext
     private async Task ListCompaniesAsync()
     {
         var answer = _busy ? null : await SendAsync("companies", TimeSpan.FromSeconds(5));
-        foreach (ToolStripItem old in _companies.DropDownItems)
+        // Over a copy: an item takes itself out of the menu's list as it's disposed.
+        foreach (var old in _companies.DropDownItems.Cast<ToolStripItem>().ToList())
             old.Dispose();
         _companies.DropDownItems.Clear();
         var parts = answer?.Split('\t') ?? [];

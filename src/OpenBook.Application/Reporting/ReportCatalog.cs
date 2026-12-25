@@ -669,7 +669,7 @@ public sealed class ReportCatalog(IServiceProvider services, ICompanyStore compa
 
     private static ReportTable Summary1099(Company company, Report1099 report) => new(
         $"1099 summary for {report.Year}",
-        [company.Name, $"Vendors tracked for 1099s · threshold {report.Threshold:N2}"],
+        [company.Name, $"Vendors tracked for 1099s · threshold {report.Threshold:N2}{(report.AttorneyThreshold is { } attorneys ? $", {attorneys:N2} for attorneys' gross proceeds" : "")}"],
         [new("Vendor"), new("Tax ID"), new("Form and box"), new("Paid by cash, check or bank", ColumnFormat.Money), new("Paid by card (1099-K)", ColumnFormat.Money), new("Refunds received", ColumnFormat.Money), new("File a 1099?"), new("Not reportable (accounts marked)", ColumnFormat.Money), new("Federal tax withheld (box 4)", ColumnFormat.Money)],
         [
             .. report.Vendors.Select(v => new ReportTableRow(

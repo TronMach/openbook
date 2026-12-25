@@ -355,7 +355,7 @@ begin
     WizardForm.FinishedLabel.Caption := 'OpenBook Server is running on this computer, and starts by itself whenever the computer does.' + #13#10#13#10
       + 'Other computers on your network open it in a browser at' + #13#10
       + Copy(Address, 1, Pos('/', Copy(Address, 9, Length(Address))) + 8) + #13#10#13#10
-      + 'Keep this computer on and awake while people work. Daily backups are on from the start; Settings > Backup & restore says where they go.';
+      + 'Keep this computer on and awake while people work. Daily backups are on from the start; Settings > Backups says where they go.';
   if (CurPageID = wpFinished) and WantsOutside then
     WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10
       + 'To let people reach OpenBook from outside the office, leave "Set up reaching OpenBook from outside the office now" ticked: a helper explains each step.';

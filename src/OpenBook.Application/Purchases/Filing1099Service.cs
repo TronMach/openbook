@@ -205,6 +205,6 @@ public sealed class Filing1099Service(
             null,
             null,
             company.HomeCurrency.Code,
-            style);
+            style) { GiftHeading = "Box", RecipientHeading = "RECIPIENT", Closing = null };
     }
 }

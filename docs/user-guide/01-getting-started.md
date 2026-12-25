@@ -53,10 +53,10 @@ The first start creates `openbook.db` in `src/OpenBook.Web`, the folder the proj
 Each release has a ready-made image. Use the newest version from the [releases page](https://github.com/TronMach/openbook/releases) in place of `1.2.0`:
 
 ```bash
-docker run -p 8080:8080 -v openbook-data:/data ghcr.io/tronmach/openbook:1.2.0
+docker run -d --name openbook --restart unless-stopped -p 127.0.0.1:8080:8080 -v openbook-data:/data ghcr.io/tronmach/openbook:1.2.0
 ```
 
-Then open `http://localhost:8080`. The company file is kept in the `openbook-data` volume, so it survives restarts and upgrades.
+Then open `http://localhost:8080`. It runs in the background and starts again with the computer. The setup page asks for a setup code, which `docker logs openbook` shows. Only this computer can open it; for other people, set it up as below, with HTTPS. The company file is kept in the `openbook-data` volume, so it survives restarts and upgrades.
 
 ### On a server, with PostgreSQL
 
@@ -90,7 +90,7 @@ Choose a username and a password of at least 12 characters that isn't one of the
 These start at sensible choices and are folded shut; open them to change any. If one of them needs fixing when you select **Create company**, the part opens by itself.
 
 - **Legal name** (optional) is for forms.
-- **Legal structure** (sole proprietor, partnership, corporation, nonprofit and so on) picks the starter chart of accounts and the tax form your accounts are mapped to.
+- **Legal structure** (sole proprietor, partnership, corporation, nonprofit and so on) picks the starter chart of accounts and the tax form your accounts are mapped to. If you leave it at sole proprietorship and choose the **Nonprofit** menu below, the company is set up as a nonprofit.
 - **Which menu suits your work?** picks an *edition*: General, Professional services, E-commerce, Nonprofit, Trucking or Wholesale. It only changes the order of the menu and the home page shortcuts; every feature stays available. You can change it later in **Settings → Company details**.
 - **How should OpenBook look?** picks the view people start with: the *simple view* (a short menu bar by task and a home page that walks through each step, suggested when one person runs the business) or the *full view* (every area in the menu). Both work on the same books, and anyone can switch at any time. See [The simple view](28-simple-view.md).
 - **When do you count income and expenses?**: when you send the invoice or get the bill (accrual), or when the money comes in or goes out (cash). Reports start on this basis, and each can show the other; it can be changed under **Settings → Company details**. Many small businesses file on cash; ask your tax adviser if you aren't sure.

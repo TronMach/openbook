@@ -423,8 +423,8 @@ public sealed class SmallFixTests : IAsyncLifetime
     [Fact]
     public void A_year_without_a_mileage_rate_uses_the_latest_before_it()
     {
-        Assert.Equal(0.725m, OpenBook.Domain.Projects.MileageRate.For(OpenBook.Domain.Projects.MileageRate.Standard, 2027));
-        Assert.Equal(0.70m, OpenBook.Domain.Projects.MileageRate.For(OpenBook.Domain.Projects.MileageRate.Standard, 2025));
+        Assert.Equal(0.76m, OpenBook.Domain.Projects.MileageRate.For(OpenBook.Domain.Projects.MileageRate.Standard, new DateOnly(2027, 1, 4)));
+        Assert.Equal(0.70m, OpenBook.Domain.Projects.MileageRate.For(OpenBook.Domain.Projects.MileageRate.Standard, new DateOnly(2025, 8, 1)));
     }
 
     [Fact]

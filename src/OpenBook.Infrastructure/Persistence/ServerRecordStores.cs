@@ -20,9 +20,13 @@ internal sealed class EfJobLeases(IServiceScopeFactory scopes, IClock clock) : I
         var now = clock.UtcNow.ToUnixTimeMilliseconds();
         var until = clock.UtcNow.Add(ttl).ToUnixTimeMilliseconds();
 
+        // One that runs much longer than it was taken for was taken while that computer's clock was ahead, and would hold the job
+        // until then. The hour is for servers whose clocks differ a little.
+        var wrongClock = clock.UtcNow.Add(ttl + TimeSpan.FromHours(1)).ToUnixTimeMilliseconds();
+
         // Renew ours, or take one that has lapsed: one statement, so two processes can't both win.
         var taken = await db.JobLeases
-            .Where(l => l.Name == job && (l.Holder == Holder || l.UntilUnixMs < now))
+            .Where(l => l.Name == job && (l.Holder == Holder || l.UntilUnixMs < now || l.UntilUnixMs > wrongClock))
             .ExecuteUpdateAsync(s => s.SetProperty(l => l.Holder, Holder).SetProperty(l => l.UntilUnixMs, until), ct);
         if (taken == 1)
             return true;

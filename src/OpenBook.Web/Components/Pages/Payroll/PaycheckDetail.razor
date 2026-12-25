@@ -31,11 +31,11 @@
     }
     else if (Approved is not null)
     {
-        <div class="alert success" role="status">@(_view?.Paycheck.IsHistory == true ? L["Saved for the year's totals. Nothing was posted."] : L["Approved and posted. Pay the employee, then deposit the taxes when they're due."])</div>
+        <div class="alert success" role="status">@(_view?.Paycheck.IsHistory == true ? L["Saved for the year's totals. Nothing was posted."] : L["Approved and posted. Pay the employee, then deposit the taxes when they're due."])@if (_view?.Paycheck.IsHistory == false) { @(" ") <ActionLink Href="/payroll/liabilities">@L["Pay liabilities"]</ActionLink> }</div>
     }
     else if (Voided is not null)
     {
-        <div class="alert success" role="status">@L["Voided."]</div>
+        <div class="alert success" role="status">@L["Voided."]@(_view?.Paycheck is { Number: > 0, IsHistory: false } ? " " + (_replacement is null ? L["Its entry is reversed. If the employee is still owed this pay, make the replacement next."] : L["Its entry is reversed."]) : "")</div>
     }
     else if (Saved is not null)
     {
@@ -75,9 +75,25 @@
             }
         </dl>
 
+        @if (p.Status == PaycheckStatus.Voided && p.Number > 0 && !p.IsHistory && _employee is not null)
+        {
+            @if (_replacement is not null)
+            {
+                <p>@L["There's another paycheck for this pay period:"] <a href="/payroll/paychecks/@_replacement.Id">@(_replacement.Number > 0 ? L["Paycheck {0}", _replacement.Number] : L["Draft paycheck"])</a></p>
+            }
+            else
+            {
+                <div class="actions"><ActionLink Class="button" Href="@($"/payroll/paychecks/new?employee={p.EmployeeId}&replace={p.Id}")">@L["Make the replacement"]</ActionLink></div>
+            }
+        }
+
         @if (!p.IsHistory && p.Status == PaycheckStatus.Draft)
         {
             <div class="alert notice" role="note">@L["Preview: check these amounts against your current payroll service before you pay from them."]</div>
+        }
+        @if (_already is { } already)
+        {
+            <div class="alert notice" role="note" id="already-paid">@L["{0} already has paycheck {1} for {2} to {3}. Approve this one only if it's pay on top of that, such as a correction.", _view.EmployeeName, already.Number, already.PeriodStart.ToString("d"), already.PeriodEnd.ToString("d")]</div>
         }
         @if (p.Warnings is { } warnings)
         {
@@ -169,6 +185,10 @@
                     @if (p.StateUnemploymentWages != 0m || p.PaidLeaveWages != 0m)
                     {
                         @(" ")@L["{0} unemployment {1}, Washington paid leave {2}.", PayrollStates.Name(p.WorkState ?? ""), p.StateUnemploymentWages.ToString("N2"), p.PaidLeaveWages.ToString("N2")]
+                    }
+                    @if (p.GeorgiaIncomeWages == 0m && p.FederalIncomeWages != 0m && (p.WorkState ?? _employee?.WorkState) == PayrollStates.Georgia)
+                    {
+                        @(" ")@L["Georgia income shows 0.00 because OpenBook had no Georgia rate for this pay date; the W-2 and the G-1003 count {0}, the same as federal income.", p.FederalIncomeWages.ToString("N2")]
                     }
                 </p>
                 @foreach (var group in _steps.GroupBy(s => s.Tax))
@@ -262,7 +282,7 @@
                         <PaycheckFields Employee="_employee" PeriodStart="p.PeriodStart" PeriodEnd="p.PeriodEnd" PayDate="p.PayDate"
                                         RegularHours="@p.Lines.FirstOrDefault(l => l.Kind is PayLineKind.Regular or PayLineKind.Salary && l.Hours is not null)?.Hours"
                                         OvertimeHours="@p.Lines.FirstOrDefault(l => l.Kind == PayLineKind.Overtime)?.Hours"
-                                        Salary="@(p.Lines.Any(l => l.Kind == PayLineKind.Salary) ? p.Amount(PayLineKind.Salary) : null)"
+                                        Salary="@(p.Lines.Any(l => l.Kind == PayLineKind.Regular) ? null : p.Amount(PayLineKind.Salary))"
                                         Bonus="p.Amount(PayLineKind.Bonus)" Commission="p.Amount(PayLineKind.Commission)"
                                         CashTips="p.Amount(PayLineKind.CashTips)" ChargedTips="p.Amount(PayLineKind.ChargedTips)" Memo="@p.Memo" />
                         @if (_benefitKinds.Count > 0)
@@ -317,7 +337,7 @@
             }
             <section class="card" aria-labelledby="void-title">
                 <h2 id="void-title">@L["Void"]</h2>
-                <p class="hint">@L["Only void a paycheck that wasn't cashed, in a quarter you haven't filed: its entry is reversed on the same date. If the taxes were already deposited, they count toward the next deposit. A cashed paycheck is put right on the next one instead."]</p>
+                <p class="hint">@L["Only void a paycheck that wasn't cashed, in a quarter you haven't filed: its entry is reversed on the same date. If the taxes were already deposited, they count toward the quarter's next deposit. A cashed paycheck is put right on the next one instead."]</p>
                 <PostForm Action="@($"/payroll/paychecks/{p.Id}/void")" class="row">
                     <AntiforgeryToken />
                     <div class="field">
@@ -346,6 +366,10 @@
     private string? _nextCheck;
     private PayPlan? _plan;
     private bool _hasAccounts;
+    private Paycheck? _already;
+
+    /// <summary>For a voided paycheck: one that stands (or waits) for the same period, so it isn't replaced twice.</summary>
+    private Paycheck? _replacement;
     private IReadOnlyList<PayLineKind> _benefitKinds = [];
 
     [Parameter]
@@ -375,6 +399,12 @@
         var p = _view.Paycheck;
         _employee = await Payroll.GetEmployeeAsync(p.EmployeeId);
         _steps = PayrollService.StepsOf(p);
+        if (p.Status == PaycheckStatus.Voided && p.Number > 0 && !p.IsHistory)
+        {
+            _replacement = (await Payroll.ListPaychecksAsync(p.EmployeeId)).Select(v => v.Paycheck)
+                .FirstOrDefault(o => o.Status != PaycheckStatus.Voided && !o.IsHistory && o.PeriodStart <= p.PeriodEnd && o.PeriodEnd >= p.PeriodStart);
+        }
+
         _typed = p.Lines.Where(l => l.Overridden || (p.IsHistory && !PayLineKinds.IsEarning(l.Kind))).ToDictionary(l => l.Kind, l => l.Amount);
         _calculated = p.Lines.Where(l => l.Calculated is not null).ToDictionary(l => l.Kind, l => l.Calculated!.Value);
         _benefitKinds = [.. p.Lines.Where(l => PayLineKinds.IsBenefit(l.Kind)).Select(l => l.Kind).Distinct().Order()];
@@ -384,6 +414,8 @@
         {
             _hasAccounts = (await Deposits.AccountsAsync(p.EmployeeId)).Count > 0;
             _plan = await Deposits.PlanAsync(p);
+            if (p.PayRunId is null)
+                _already = await Payroll.AlreadyPaidAsync(p);
         }
         if (p.Status == PaycheckStatus.Approved && p.CheckNumber is null && p.BankAccountId is { } bank)
             _nextCheck = await Stubs.SuggestCheckNumberAsync(bank);

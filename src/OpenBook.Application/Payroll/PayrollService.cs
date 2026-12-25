@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using OpenBook.Application.Accounts;
 using OpenBook.Application.Companies;
@@ -20,6 +21,12 @@ public interface IPayrollStore
 
     /// <summary>Tracked, with their lines, newest pay date first; every employee's when <paramref name="employeeId"/> is null.</summary>
     Task<IReadOnlyList<Paycheck>> ListPaychecksAsync(Guid? employeeId, CancellationToken ct);
+
+    /// <summary>
+    /// Untracked, with their lines, newest pay date first: only the paychecks asked for, read in the database. For figures;
+    /// a paycheck that will be changed comes from <see cref="GetPaycheckAsync"/> or <see cref="ListPaychecksAsync"/>.
+    /// </summary>
+    Task<IReadOnlyList<Paycheck>> ReadPaychecksAsync(PaycheckFilter filter, CancellationToken ct);
 
     Task<Paycheck?> GetPaycheckAsync(Guid id, CancellationToken ct);
 
@@ -94,6 +101,19 @@ public interface IPayrollStore
     Task SaveChangesAsync(CancellationToken ct);
 }
 
+/// <summary>Which paychecks to read; what's null isn't asked for.</summary>
+/// <param name="PaidFrom">Pay dates from this day.</param>
+/// <param name="PaidTo">Pay dates to this day.</param>
+/// <param name="PeriodFrom">With <paramref name="PeriodTo"/>, pay periods that have a day in this range.</param>
+/// <param name="NoBankFile">Only those paid by direct deposit and not in a bank file yet.</param>
+public sealed record PaycheckFilter(Guid? EmployeeId = null, PaycheckStatus? Status = null, DateOnly? PaidFrom = null, DateOnly? PaidTo = null,
+    DateOnly? PeriodFrom = null, DateOnly? PeriodTo = null, bool NoBankFile = false)
+{
+    /// <summary>Approved ones paid in a calendar year (<c>Paycheck.Counts</c>, from before OpenBook too).</summary>
+    public static PaycheckFilter Year(int year, Guid? employeeId = null) =>
+        new(employeeId, PaycheckStatus.Approved, new DateOnly(year, 1, 1), new DateOnly(year, 12, 31));
+}
+
 /// <summary>What a paycheck form sends: the period, the hours and extra pay, and any amounts typed over the calculated ones.</summary>
 /// <param name="SalaryAmount">This check's salary when it isn't the usual share (a first or last check); null for the usual.</param>
 /// <param name="Typed">Taxes typed over the calculation. A paycheck from before OpenBook types every tax it withheld.</param>
@@ -139,6 +159,9 @@ public sealed class PayrollService(
         ("Georgia Unemployment Payable", AccountType.OtherCurrentLiability, [], "Georgia unemployment and the administrative assessment, owed to the Department of Labor with the DOL-4."),
     ];
 
+    /// <summary>Where Georgia's two payables start in <see cref="AccountNames"/>.</summary>
+    private const int FirstGeorgiaAccount = 5;
+
     public async Task<bool> IsOnAsync(CancellationToken ct = default) => (await companies.GetCompanyAsync(ct))?.UsesPayroll == true;
 
     /// <summary>Turns payroll on or off. Off hides it and stops new paychecks; nothing made is changed.</summary>
@@ -167,7 +190,8 @@ public sealed class PayrollService(
         }
 
         var before = settings.SutaPercent;
-        settings.SetSuta(percent, year);
+        // A typed rate always has its year: without one it couldn't be told from the new employer rate, which changes by law.
+        settings.SetSuta(percent, year ?? CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone).Year);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, SettingsEntity, settings.Id,
             JsonSerializer.Serialize(new { SutaPercent = before }), JsonSerializer.Serialize(new { settings.SutaPercent, settings.SutaYear })));
         await store.SaveChangesAsync(ct);
@@ -228,19 +252,27 @@ public sealed class PayrollService(
         await EnsureOnAsync(ct);
         var employee = await store.GetEmployeeAsync(id, ct) ?? throw new EntityNotFoundException(EmployeeEntity, id);
         var before = Snapshot(employee);
+        var (address, birthDate, memo) = (employee.Address, employee.BirthDate, employee.Memo);
         employee.Update(details);
-        if (!string.IsNullOrWhiteSpace(ssn))
+        // Typing the number on file again changes nothing, so it isn't recorded as a change.
+        var newSsn = !string.IsNullOrWhiteSpace(ssn) && (employee.ProtectedSsn is not { } stored || protector.Unprotect(stored) != string.Concat(ssn.Where(char.IsAsciiDigit)));
+        if (newSsn)
             employee.SetSsn(ssn, protector.Protect);
         employee.SetW4(w4);
         employee.SetG4(g4);
         employee.SetStateW4(stateW4);
-        var after = Snapshot(employee);
+        List<string> changed =
+        [
+            .. address != employee.Address ? ["Address"] : Array.Empty<string>(),
+            .. birthDate != employee.BirthDate ? ["Date of birth"] : Array.Empty<string>(),
+            .. newSsn ? ["Social Security number"] : Array.Empty<string>(),
+            .. memo != employee.Memo ? ["Note"] : Array.Empty<string>(),
+        ];
+        var after = Snapshot(employee, changed);
         if (after != before)
-        {
             store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, EmployeeEntity, employee.Id, before, after));
-            await store.SaveChangesAsync(ct);
-        }
-
+        // Always saved: what the audit log leaves out must never decide whether a change is kept.
+        await store.SaveChangesAsync(ct);
         return employee;
     }
 
@@ -283,6 +315,16 @@ public sealed class PayrollService(
         return [.. (await store.ListPaychecksAsync(employeeId, ct)).Select(p => new PaycheckView(p, names.GetValueOrDefault(p.EmployeeId) ?? "?"))];
     }
 
+    /// <summary>The paychecks waiting to be approved, on a pay run or on their own.</summary>
+    public async Task<IReadOnlyList<PaycheckView>> ListDraftsAsync(CancellationToken ct = default)
+    {
+        var drafts = await store.ReadPaychecksAsync(new PaycheckFilter(Status: PaycheckStatus.Draft), ct);
+        if (drafts.Count == 0)
+            return [];
+        var names = (await store.ListEmployeesAsync(ct)).ToDictionary(e => e.Id, e => e.Name);
+        return [.. drafts.Select(p => new PaycheckView(p, names.GetValueOrDefault(p.EmployeeId) ?? "?"))];
+    }
+
     public async Task<PaycheckView?> GetPaycheckAsync(Guid id, CancellationToken ct = default) =>
         await store.GetPaycheckAsync(id, ct) is not { } paycheck ? null
             : new PaycheckView(paycheck, (await store.GetEmployeeAsync(paycheck.EmployeeId, ct))?.Name ?? "?");
@@ -290,7 +332,7 @@ public sealed class PayrollService(
     /// <summary>Each employee's totals for the year, from approved paychecks (from before OpenBook too).</summary>
     public async Task<IReadOnlyList<EmployeeYear>> YearAsync(int year, CancellationToken ct = default)
     {
-        var checks = (await store.ListPaychecksAsync(null, ct)).Where(p => p.Counts && p.PayDate.Year == year).ToList();
+        var checks = await store.ReadPaychecksAsync(PaycheckFilter.Year(year), ct);
         return [.. (await ListEmployeesAsync(ct)).Select(e =>
         {
             var mine = checks.Where(p => p.EmployeeId == e.Id).ToList();
@@ -306,8 +348,7 @@ public sealed class PayrollService(
         ArgumentNullException.ThrowIfNull(draft);
         await EnsureOnAsync(ct);
         var employee = await store.GetEmployeeAsync(draft.EmployeeId, ct) ?? throw new EntityNotFoundException(EmployeeEntity, draft.EmployeeId);
-        if (draft.PayDate < employee.HireDate.AddDays(-31) || employee.EndDate is { } end && draft.PeriodStart > end)
-            throw new DomainException("paycheck.not_employed", $"{employee.Name} wasn't employed in that pay period.");
+        EnsureEmployed(employee, draft.PeriodStart, draft.PayDate);
         var paycheck = Paycheck.Create(employee.Id, draft.PeriodStart, draft.PeriodEnd, draft.PayDate, draft.IsHistory, draft.Memo, clock.UtcNow, user.Actor);
         await FillAsync(paycheck, employee, draft, ct);
         store.Add(paycheck);
@@ -331,6 +372,7 @@ public sealed class PayrollService(
             draft = draft with { PeriodStart = run.PeriodStart, PeriodEnd = run.PeriodEnd, PayDate = run.PayDate };
         }
 
+        EnsureEmployed(employee, draft.PeriodStart, draft.PayDate);
         var sameHours = SameHours(paycheck, draft);
         paycheck.SetPeriod(draft.PeriodStart, draft.PeriodEnd, draft.PayDate, draft.Memo);
         await FillAsync(paycheck, employee, draft, ct);
@@ -344,6 +386,8 @@ public sealed class PayrollService(
     /// <summary>
     /// Approves a draft: gives it the next number and posts its entry (nothing for one from before OpenBook). The net pay
     /// comes out of <paramref name="bankAccountId"/>; <paramref name="checkNumber"/> is the printed check's, if any.
+    /// Refused, with nothing changed, when it would come to something else if it were worked out now
+    /// (<see cref="HasChangedAsync"/>); one from before OpenBook is what its old service says, so it isn't looked at again.
     /// </summary>
     public async Task<Paycheck> ApproveAsync(Guid id, Guid? bankAccountId, string? checkNumber, CancellationToken ct = default)
     {
@@ -379,6 +423,16 @@ public sealed class PayrollService(
             throw new DomainException("paycheck.not_draft", "This paycheck isn't a draft any more.");
         if (paycheck.PayRunId is not null)
             throw new DomainException("paycheck.on_run", "This paycheck is on a pay run. Approve it with the run's Approve all.");
+        if (!paycheck.IsHistory)
+        {
+            EnsureEmployed(employee, paycheck.PeriodStart, paycheck.PayDate);
+            if (await HasChangedAsync(paycheck, employee, ct))
+            {
+                throw new DomainException("paycheck.changed",
+                    $"This paycheck's amounts would be different now: another of {employee.Name}'s paychecks was approved, or something on their page, their deductions or Payroll settings changed since it was worked out. Press Work it out again, check it, then approve.");
+            }
+        }
+
         var before = Snapshot(paycheck, employee.Name);
         var number = await store.LastPaycheckNumberAsync(ct) + 1;
         var plan = DirectDepositService.Plan(paycheck, employee, await store.ListBankAccountsAsync(employee.Id, ct));
@@ -444,6 +498,70 @@ public sealed class PayrollService(
             paycheck.Lines.Where(l => l.Kind == PayLineKind.Overtime).Sum(l => l.Hours ?? 0m));
     }
 
+    /// <summary>Employed by the period's first day, or hired soon enough after the pay date; the rule a paycheck is made, changed and approved by.</summary>
+    private static void EnsureEmployed(Employee employee, DateOnly periodStart, DateOnly payDate)
+    {
+        if (payDate < employee.HireDate.AddDays(-31) || employee.EndDate is { } end && periodStart > end)
+            throw new DomainException("paycheck.not_employed", $"{employee.Name} wasn't employed in that pay period, by the hire date and last day on their page.");
+    }
+
+    /// <summary>
+    /// What a draft is worked out again from: its own hours, salary, one-off pay and typed amounts. Its taxes and
+    /// deductions that weren't typed over are left out, so they come from the employee's setup and year so far as they are now.
+    /// </summary>
+    /// <param name="hours">Its hours read again from the time sheets; null keeps its own.</param>
+    internal static PaycheckDraft DraftOf(Paycheck paycheck, (decimal Regular, decimal Overtime)? hours = null)
+    {
+        ArgumentNullException.ThrowIfNull(paycheck);
+        var (regular, overtime) = hours ?? HoursOn(paycheck);
+        // No salary line is a salary of nothing (a bonus on its own), not the usual share, unless it was worked out as hourly pay.
+        decimal? salary = paycheck.Lines.Any(l => l.Kind == PayLineKind.Regular) ? null : paycheck.Amount(PayLineKind.Salary);
+        return new PaycheckDraft(paycheck.EmployeeId, paycheck.PeriodStart, paycheck.PeriodEnd, paycheck.PayDate, regular, overtime, salary,
+            paycheck.Amount(PayLineKind.Bonus), paycheck.Amount(PayLineKind.Commission), paycheck.Lines.Where(l => l.Overridden).ToDictionary(l => l.Kind, l => l.Amount),
+            paycheck.IsHistory, paycheck.Memo, paycheck.Amount(PayLineKind.CashTips), paycheck.Amount(PayLineKind.ChargedTips));
+    }
+
+    /// <summary>
+    /// Whether a draft would come to other amounts, or couldn't be worked out at all, if it were worked out now: its
+    /// figures are as old as the draft, and paychecks approved since may have used up a yearly limit. It's worked out the
+    /// way Work it out again does (<see cref="DraftOf"/>), so doing that is always enough, on a paycheck of its own that
+    /// is never saved. Inside the turn that approves it, before anything is staged.
+    /// </summary>
+    internal async Task<bool> HasChangedAsync(Paycheck draft, Employee employee, CancellationToken ct)
+    {
+        var now = Paycheck.Create(draft.EmployeeId, draft.PeriodStart, draft.PeriodEnd, draft.PayDate, draft.IsHistory, null, clock.UtcNow, user.Actor);
+        try
+        {
+            await FillAsync(now, employee, DraftOf(draft), ct);
+        }
+        catch (DomainException)
+        {
+            return true;
+        }
+
+        return !draft.SameFiguresAs(now);
+    }
+
+    /// <summary>
+    /// The posted paychecks with regular pay (hours or a salary, not only a bonus, commission or tips) for a period that has
+    /// a day in this one, newest first. What was paid before OpenBook isn't among them.
+    /// </summary>
+    internal async Task<IReadOnlyList<Paycheck>> PaidForPeriodAsync(DateOnly start, DateOnly end, Guid? employeeId, CancellationToken ct) =>
+        [.. (await store.ReadPaychecksAsync(new PaycheckFilter(employeeId, PaycheckStatus.Approved, PeriodFrom: start, PeriodTo: end), ct)).Where(p => !p.IsHistory && HasRegularPay(p))];
+
+    private static bool HasRegularPay(Paycheck paycheck) =>
+        paycheck.Lines.Any(l => l.Kind is PayLineKind.Regular or PayLineKind.Salary or PayLineKind.Overtime);
+
+    /// <summary>For a draft made by hand with regular pay: the paycheck its employee already has for that period, to say so. More pay for a period can be meant.</summary>
+    public async Task<Paycheck?> AlreadyPaidAsync(Paycheck draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        if (draft.Status != PaycheckStatus.Draft || draft.IsHistory || !HasRegularPay(draft))
+            return null;
+        var paid = await PaidForPeriodAsync(draft.PeriodStart, draft.PeriodEnd, draft.EmployeeId, ct);
+        return paid.Count > 0 ? paid[0] : null;
+    }
+
     private static bool SameHours(Paycheck paycheck, PaycheckDraft draft) =>
         HoursOn(paycheck) == (draft.RegularHours ?? 0m, draft.OvertimeHours ?? 0m);
 
@@ -458,14 +576,15 @@ public sealed class PayrollService(
     /// <remarks>A state with no income tax's unemployment wages count only paychecks worked out for the same state (<paramref name="state"/>).</remarks>
     internal async Task<YearToDate> YearToDateAsync(Guid employeeId, DateOnly payDate, Guid excluding, CancellationToken ct, string? state = null)
     {
-        var others = (await store.ListPaychecksAsync(employeeId, ct)).Where(p => p.Counts && p.Id != excluding && p.PayDate.Year == payDate.Year).ToList();
+        var others = (await store.ReadPaychecksAsync(PaycheckFilter.Year(payDate.Year, employeeId), ct)).Where(p => p.Id != excluding).ToList();
         var sameState = others.Where(p => p.WorkState == state).ToList();
         return new YearToDate(
             others.Sum(p => p.SocialSecurityWages), others.Sum(p => p.MedicareWages), others.Sum(p => p.FutaWages), others.Sum(p => p.GeorgiaSutaWages),
             others.Sum(p => p.Lines.Where(l => PayLineKinds.IsSupplemental(l.Kind)).Sum(l => l.Amount)), others.Sum(p => p.Amount(PayLineKind.FederalIncomeTax)),
             others.Sum(p => p.Lines.Where(l => PayLineKinds.IsElectiveDeferral(l.Kind)).Sum(l => l.Amount)),
             others.Sum(p => p.Lines.Where(l => PayLineKinds.IsHsa(l.Kind)).Sum(l => l.Amount)),
-            sameState.Sum(p => p.StateUnemploymentWages), sameState.Sum(p => p.PaidLeaveWages));
+            sameState.Sum(p => p.StateUnemploymentWages), sameState.Sum(p => p.PaidLeaveWages), sameState.Sum(p => p.Amount(PayLineKind.StateIncomeTax)),
+            others.Sum(p => p.Amount(PayLineKind.SocialSecurity) + p.UncollectedSocialSecurity));
     }
 
     internal async Task FillAsync(Paycheck paycheck, Employee employee, PaycheckDraft draft, CancellationToken ct)
@@ -485,16 +604,32 @@ public sealed class PayrollService(
         if (employee.StateIncome is null && typed.GetValueOrDefault(PayLineKind.StateIncomeTax) != 0m)
             throw new DomainException("paycheck.state_tax",
                 $"State income tax is kept for employees in {string.Join(" and ", PayrollStates.IncomeTax.Select(s => s.Name))}. For {PayrollStates.Name(employee.WorkState)}, record it outside payroll for now.");
-        var benefits = Benefits(await store.ListBenefitsAsync(employee.Id, ct), draft.PayDate, earnings, typed);
+        var setups = await store.ListBenefitsAsync(employee.Id, ct);
+        var benefits = Benefits(setups, draft.PayDate, earnings, typed);
+        var usual = setups.Where(b => b.Method == BenefitMethod.Amount && !b.IsEmployerContribution && b.RunsOn(draft.PayDate) && !typed.ContainsKey(b.Kind)).Sum(b => b.Value);
+        if (usual > 0m && !draft.IsHistory && earnings.All(e => PayLineKinds.IsSupplemental(e.Kind)))
+            warnings.Add($"This paycheck has only a bonus or commission, and takes the usual deductions of {usual:N2} as well. If the period's regular paycheck takes them, type 0 for them on this one.");
         var settings = await GetSettingsAsync(ct);
         paycheck.ForState(employee.WorkState);
         var ytd = await YearToDateAsync(employee.Id, draft.PayDate, paycheck.Id, ct, employee.WorkState);
-        var state = employee.StateFor((await store.ListStateSetupsAsync(ct)).FirstOrDefault(s => s.State == employee.WorkState));
+        var setup = (await store.ListStateSetupsAsync(ct)).FirstOrDefault(s => s.State == employee.WorkState);
+        var state = employee.StateFor(setup);
         try
         {
             var result = PayCalculator.Calculate(new PayInput(employee.Frequency, draft.PayDate, [.. earnings.Select(e => (e.Kind, e.Amount))],
-                employee.Federal, employee.Georgia, ytd, settings.SutaPercent, benefits, employee.AgeAtEndOf(draft.PayDate.Year),
-                benefits.Count > 0 && (await store.ListBenefitsAsync(employee.Id, ct)).Any(b => b.HsaFamily && b.RunsOn(draft.PayDate)), state, employee.StateIncome));
+                employee.FederalOn(draft.PayDate), employee.Georgia, ytd, settings.SutaPercentFor(draft.PayDate.Year), benefits, employee.AgeAtEndOf(draft.PayDate.Year),
+                benefits.Count > 0 && setups.Any(b => b.HsaFamily && b.RunsOn(draft.PayDate)), state, employee.StateIncome));
+            if (!draft.IsHistory && draft.PayDate > employee.ExemptThrough)
+                warnings.Add($"{employee.Name}'s exemption from federal income tax ended {employee.ExemptThrough:MMMM d, yyyy}, so tax is withheld as single with no adjustments. When you have a new W-4, type it on {employee.Name}'s page with the day you got it, and work this paycheck out again.");
+            else if (!draft.IsHistory && employee is { HasW4: true, FederalExempt: true, W4ReceivedOn: null })
+                warnings.Add($"{employee.Name}'s W-4 claims exemption but has no date. An exemption ends each February 15 unless a new W-4 comes: type the day you got it on {employee.Name}'s page.");
+            // An unemployment rate for another year than the pay date's, while it still matters (wages under the wage base).
+            if (result.Taxable.GeorgiaSuta > 0m && settings.SutaWarning(draft.PayDate.Year) is { } rateWarning)
+                warnings.Add(rateWarning);
+            if (result.Taxable.GeorgiaSuta > 0m && settings.SutaYear > draft.PayDate.Year)
+                warnings.Add($"The Georgia unemployment rate in Payroll settings is for {settings.SutaYear}, and this paycheck is paid in {draft.PayDate.Year}. If your {draft.PayDate.Year} rate was different, type over this paycheck's Georgia unemployment.");
+            if (result.Taxable.StateUnemployment > 0m && setup?.RateWarning(draft.PayDate.Year) is { } stateRateWarning)
+                warnings.Add(stateRateWarning);
             if (warnings.Count > 0)
                 result = result with { Warnings = [.. result.Warnings, .. warnings] };
             paycheck.Calculated(earnings, result, typed, JsonSerializer.Serialize(result.Steps), qualifiedOvertime);
@@ -509,7 +644,7 @@ public sealed class PayrollService(
             paycheck.Typed([.. earnings, .. typed.Where(t => !PayLineKinds.IsBenefit(t.Key)).Select(t => (t.Key, t.Value, (decimal?)null, (decimal?)null)),
                     .. benefits.Select(b => (b.Kind, b.Amount, (decimal?)null, (decimal?)null))],
                 new TaxableWages(income, fica, fica, fica, employee.WorksInGeorgia ? income : 0m, employee.WorksInGeorgia ? fica : 0m, Math.Min(tips, fica),
-                    state is null ? 0m : fica, state?.Code == PayrollStates.Washington ? fica - Math.Min(tips, fica) : 0m, employee.StateIncome is null ? 0m : income),
+                    PayrollStates.Find(state?.Code)?.UnemploymentWages(gross, gross - fica) ?? 0m, state?.Code == PayrollStates.Washington ? fica - Math.Min(tips, fica) : 0m, employee.StateIncome is null ? 0m : income),
                 qualifiedOvertime);
         }
     }
@@ -553,9 +688,11 @@ public sealed class PayrollService(
     {
         var lines = new List<(PayLineKind, decimal, decimal?, decimal?)>();
         var warnings = new List<string>();
-        static decimal Hours(decimal? hours, string what) =>
-            hours is null ? 0m : hours is >= 0m and <= 400m && decimal.Round(hours.Value, 2) == hours ? hours.Value
-                : throw new DomainException("paycheck.hours", $"{what} are between 0 and 400, to two decimals.");
+        // One from before OpenBook may sum up a quarter or the year so far.
+        var most = draft.IsHistory ? 5_000m : 400m;
+        decimal Hours(decimal? hours, string what) =>
+            hours is null ? 0m : hours >= 0m && hours <= most && decimal.Round(hours.Value, 2) == hours ? hours.Value
+                : throw new DomainException("paycheck.hours", $"{what} are between 0 and {most:N0}, to two decimals.");
         static decimal Money2(decimal value, string what) =>
             value >= 0m && value <= Money.MaxAmount && decimal.Round(value, 2) == value ? value : throw new DomainException("paycheck.amount", $"{what}: enter zero or more, in cents.");
         var regularHours = Hours(draft.RegularHours, "Regular hours");
@@ -592,7 +729,9 @@ public sealed class PayrollService(
             {
                 if (employee.Frequency == PayFrequency.Weekly && regularHours + overtimeHours > 0m)
                 {
-                    var extra = overtimeHours * 0.5m * (bonus + commission) / (regularHours + overtimeHours);
+                    // A salary pays for 40 hours, so with no regular hours given the bonus is spread over those and the overtime (29 CFR 778.209).
+                    var straightHours = employee.PayType == PayType.Salary && regularHours == 0m ? 40m : regularHours;
+                    var extra = overtimeHours * 0.5m * (bonus + commission) / (straightHours + overtimeHours);
                     amount += extra;
                     premium += extra;
                 }
@@ -698,9 +837,10 @@ public sealed class PayrollService(
     /// </summary>
     internal async Task<PayrollSettings> EnsureBenefitAccountsAsync(IEnumerable<Paycheck> paychecks, CancellationToken ct)
     {
-        var settings = await EnsureAccountsAsync(ct);
+        var all = paychecks.ToList();
+        var settings = await EnsureAccountsAsync(ct, georgia: all.Any(p => p.Amount(PayLineKind.GeorgiaIncomeTax) + p.Amount(PayLineKind.GeorgiaSuta) + p.Amount(PayLineKind.GeorgiaSutaAssessment) != 0m));
         var needed = new HashSet<BenefitAccount>();
-        foreach (var p in paychecks)
+        foreach (var p in all)
         {
             foreach (var line in p.Lines.Where(l => l.Amount != 0m && (PayLineKinds.IsBenefit(l.Kind) || l.Kind == PayLineKind.ChargedTips)))
             {
@@ -854,34 +994,42 @@ public sealed class PayrollService(
         s.WithholdingNumber,
     });
 
-    /// <summary>Finds or makes payroll's accounts and remembers them; each one made saves at once, so this runs before any transaction.</summary>
-    internal async Task<PayrollSettings> EnsureAccountsAsync(CancellationToken ct)
+    /// <summary>
+    /// Finds or makes payroll's accounts and remembers them; each one made saves at once, so this runs before any
+    /// transaction. Only one that's gone or was made inactive is looked for again: the others hold what's owed, whatever they're called now.
+    /// </summary>
+    /// <param name="georgia">Whether this work posts to Georgia's two payables. When it doesn't, they may have been put away.</param>
+    internal async Task<PayrollSettings> EnsureAccountsAsync(CancellationToken ct, bool georgia = false)
     {
         var settings = await store.GetSettingsAsync(ct);
         var chart = await accounts.GetChartAsync(ct);
-        if (settings is { HasAccounts: true } && new[] { settings.WagesAccountId, settings.EmployerTaxesAccountId, settings.FederalWithholdingAccountId, settings.FicaAccountId,
-                settings.FutaAccountId, settings.GeorgiaWithholdingAccountId, settings.GeorgiaSutaAccountId }.All(id => chart.Find(id!.Value) is { IsActive: true }))
-            return settings;
-
-        var ids = new List<Guid>();
-        foreach (var (name, type, also, description) in AccountNames)
+        var ids = new[] { settings?.WagesAccountId, settings?.EmployerTaxesAccountId, settings?.FederalWithholdingAccountId, settings?.FicaAccountId,
+            settings?.FutaAccountId, settings?.GeorgiaWithholdingAccountId, settings?.GeorgiaSutaAccountId };
+        var made = new List<string>();
+        for (var i = 0; i < ids.Length; i++)
         {
+            if (ids[i] is { } held && chart.Find(held) is { } account && (account.IsActive || !georgia && i >= FirstGeorgiaAccount))
+                continue;
+            var (name, type, also, description) = AccountNames[i];
             var found = chart.Ordered(includeInactive: false).Select(x => x.Account)
                 .FirstOrDefault(a => a.Type == type && (string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase) || also.Contains(a.Name, StringComparer.OrdinalIgnoreCase)))
                 ?? await accounts.CreateUsualAsync(new CreateAccountCommand(name, type, Description: description), ct);
-            ids.Add(found.Id);
+            ids[i] = found.Id;
+            made.Add(found.Name);
             chart = await accounts.GetChartAsync(ct);
         }
 
+        if (settings is not null && made.Count == 0)
+            return settings;
         if (settings is null)
         {
             settings = PayrollSettings.Create();
             store.Add(settings);
         }
 
-        settings.SetAccounts(ids[0], ids[1], ids[2], ids[3], ids[4], ids[5], ids[6]);
+        settings.SetAccounts(ids[0]!.Value, ids[1]!.Value, ids[2]!.Value, ids[3]!.Value, ids[4]!.Value, ids[5]!.Value, ids[6]!.Value);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, SettingsEntity, settings.Id, null,
-            JsonSerializer.Serialize(new { Accounts = AccountNames.Select(a => a.Name).ToList() })));
+            JsonSerializer.Serialize(new { Accounts = made })));
         await store.SaveChangesAsync(ct);
         return settings;
     }
@@ -915,8 +1063,11 @@ public sealed class PayrollService(
 
     private static decimal Round(decimal amount) => decimal.Round(amount, 2, MidpointRounding.AwayFromZero);
 
-    /// <summary>Pay, schedule and tax setup: never the Social Security number, which stays out of the audit log and webhooks.</summary>
-    internal static string Snapshot(Employee e) => JsonSerializer.Serialize(new
+    /// <summary>
+    /// Pay, schedule and tax setup: never the Social Security number, the address, the date of birth or the note, which
+    /// stay out of the audit log and webhooks. A change to one of those is recorded by its name alone (<paramref name="privateChanges"/>).
+    /// </summary>
+    internal static string Snapshot(Employee e, IReadOnlyCollection<string>? privateChanges = null) => JsonSerializer.Serialize(new
     {
         e.Name,
         e.HireDate,
@@ -929,13 +1080,23 @@ public sealed class PayrollService(
         RateChanges = e.RateChanges.Count == 0 ? null : e.RateChanges.Select(c => $"{c.EffectiveFrom:yyyy-MM-dd}: {c.PreviousRate:0.####} to {c.NewRate:0.####}").ToList(),
         Frequency = e.Frequency.ToString(),
         e.OvertimeExempt,
+        // As text, so 40 typed and 40.00 read back from the database are the same.
+        DefaultHours = e.DefaultHours?.ToString("0.##", CultureInfo.InvariantCulture),
+        e.ClassId,
         e.WorkerId,
         e.Email,
         SsnOnFile = e.ProtectedSsn is not null,
-        W4 = e.HasW4 ? $"{e.W4Version} {e.FederalStatus}{(e.W4Step2 ? " step 2" : "")}{(e.FederalExempt ? " exempt" : "")}" : null,
-        G4 = e.HasG4 ? $"{e.GeorgiaStatus} {e.GeorgiaDependentAllowances}+{e.GeorgiaAdditionalAllowances}{(e.GeorgiaExempt ? " exempt" : "")}" : null,
-        StateW4 = e.HasStateW4 ? $"{e.StateW4Status} {e.StateW4Allowances}{(e.StateW4Exempt ? " exempt" : "")}" : null,
+        e.NewHireReportedOn,
+        W4 = e.HasW4 ? $"{e.W4Version} {e.FederalStatus}{(e.W4Step2 ? " step 2" : "")}{Of("step 3", e.W4Step3Credits)}{Of("step 4(a)", e.W4Step4aOtherIncome)}"
+            + $"{Of("step 4(b)", e.W4Step4bDeductions)}{Of("extra", e.W4ExtraPerPeriod)}{Of("allowances", e.W4Allowances)}{(e.FederalExempt ? " exempt" : "")}{Received(e.W4ReceivedOn)}" : null,
+        G4 = e.HasG4 ? $"{e.GeorgiaStatus} {e.GeorgiaDependentAllowances}+{e.GeorgiaAdditionalAllowances}{Of("extra", e.GeorgiaExtraPerPeriod)}{(e.GeorgiaExempt ? " exempt" : "")}{Received(e.G4ReceivedOn)}" : null,
+        StateW4 = e.HasStateW4 ? $"{e.StateW4Status} {e.StateW4Allowances}{Of("extra", e.StateW4ExtraPerPeriod)}{(e.StateW4Exempt ? " exempt" : "")}{Received(e.StateW4ReceivedOn)}" : null,
+        PrivateDetailsChanged = privateChanges is { Count: > 0 } ? privateChanges : null,
     });
+
+    private static string Of(string what, decimal amount) => amount == 0m ? "" : FormattableString.Invariant($", {what} {amount:0.##}");
+
+    private static string Received(DateOnly? on) => on is { } day ? FormattableString.Invariant($", received {day:yyyy-MM-dd}") : "";
 
     internal static string Snapshot(Paycheck p, string employee) => JsonSerializer.Serialize(new
     {

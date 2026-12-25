@@ -97,7 +97,7 @@
                 </div>
                 <div class="field">
                     <label for="rate">Bill per mile</label>
-                    <input id="rate" name="billRate" class="amount" inputmode="decimal" value="@OpenBook.Domain.Projects.MileageRate.For(_rates, CompanyTime.Today.Year).ToString("0.00##")" />
+                    <input id="rate" name="billRate" class="amount" inputmode="decimal" value="@OpenBook.Domain.Projects.MileageRate.For(_rates, CompanyTime.Today).ToString("0.00##")" />
                 </div>
                 <div class="field">
                     <label><input type="checkbox" name="billable" value="true" /> Billable</label>
@@ -148,7 +148,7 @@
                 }
             </tbody>
             <tfoot>
-                <tr><td colspan="4">@_year at @_log.Rate.ToString("0.###") per mile: @Labels.Amount(_log.Deduction)</td><td class="num">@Labels.Quantity(_log.Miles)</td><td colspan="2"></td></tr>
+                <tr><td colspan="4">@_year at @_log.Rate.ToString("0.###")@(_log.EndRate == _log.Rate ? "" : $", then {_log.EndRate:0.###},") per mile: @Labels.Amount(_log.Deduction)</td><td class="num">@Labels.Quantity(_log.Miles)</td><td colspan="2"></td></tr>
             </tfoot>
         </table>
         <Pager Total="_tripPage.Total" Page="_tripPage.Number" />
@@ -165,6 +165,10 @@
             <tbody>
                 @foreach (var (year, rate) in _rates.Reverse())
                 {
+                    @foreach (var raised in OpenBook.Domain.Projects.MileageRate.Raised.Where(r => r.From.Year == year && OpenBook.Domain.Projects.MileageRate.For(_rates, r.From) != rate))
+                    {
+                        <tr><td>From @raised.From.ToString("MMM d, yyyy")</td><td class="num">@raised.Rate.ToString("0.000#")</td></tr>
+                    }
                     <tr><td>@year</td><td class="num">@rate.ToString("0.000#")</td></tr>
                 }
             </tbody>
@@ -173,7 +177,7 @@
         <PostForm Action="/mileage/rates" data-enhance="false" class="inline">
             <AntiforgeryToken />
             <input name="year" type="number" class="short" value="@CompanyTime.Today.Year" aria-label="Year" />
-            <input name="rate" class="short" inputmode="decimal" placeholder="0.725" aria-label="Rate per mile" />
+            <input name="rate" class="short" inputmode="decimal" placeholder="0.76" aria-label="Rate per mile" />
             <button type="submit" class="secondary">Set rate</button>
         </PostForm>
     </div>

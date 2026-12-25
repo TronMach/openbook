@@ -48,7 +48,22 @@ public sealed record BenefitLimits(decimal ElectiveDeferral, decimal CatchUp50, 
 public sealed record GeorgiaRates(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, IReadOnlyDictionary<GeorgiaFilingStatus, decimal> StandardDeduction);
 
 /// <summary>A year's Georgia figures, typed from the Department of Revenue's Employer's Tax Guide.</summary>
-public sealed record GeorgiaTable(int Year, string Source, string Url, DateOnly CheckedOn, decimal SutaWageBase, decimal SutaAssessmentPercent, IReadOnlyList<GeorgiaRates> Entries);
+/// <param name="SutaAssessmentThrough">The last pay date the administrative assessment is owed on; null while the law has no end for it.</param>
+/// <param name="SutaAssessmentNotAtRates">The lowest and highest unemployment rates, whose employers don't owe the assessment.</param>
+/// <param name="SutaNewEmployerPercent">A new employer's rate, through <paramref name="SutaAssessmentThrough"/>.</param>
+/// <param name="SutaNewEmployerPercentAfter">A new employer's rate once the assessment has ended (it takes in what the assessment was); null when it doesn't change.</param>
+public sealed record GeorgiaTable(int Year, string Source, string Url, DateOnly CheckedOn, decimal SutaWageBase, decimal SutaAssessmentPercent, IReadOnlyList<GeorgiaRates> Entries,
+    DateOnly? SutaAssessmentThrough, IReadOnlyList<decimal> SutaAssessmentNotAtRates, decimal SutaNewEmployerPercent, decimal? SutaNewEmployerPercentAfter)
+{
+    /// <summary>The administrative assessment an employer at <paramref name="ratePercent"/> owes on wages paid on <paramref name="payDate"/>, in percent; 0 once it has ended.</summary>
+    public decimal AssessmentPercentOn(DateOnly payDate, decimal ratePercent) =>
+        payDate > SutaAssessmentThrough || SutaAssessmentNotAtRates.Contains(ratePercent) ? 0m : SutaAssessmentPercent;
+
+    /// <summary>Whether the assessment has ended by the start of <paramref name="year"/>.</summary>
+    public bool AssessmentEndedBefore(int year) => new DateOnly(year, 1, 1) > SutaAssessmentThrough;
+
+    public decimal NewEmployerPercentIn(int year) => AssessmentEndedBefore(year) ? SutaNewEmployerPercentAfter ?? SutaNewEmployerPercent : SutaNewEmployerPercent;
+}
 
 /// <summary>
 /// The tax tables that ship with OpenBook: one JSON file per jurisdiction and year in <c>Payroll/Tables</c>, embedded in
@@ -129,6 +144,9 @@ public static class PayrollTables
                 ? $"This version of OpenBook has federal tax tables through {LastFederalYear}. Update OpenBook to calculate paychecks dated in {payDate.Year}, or type the amounts."
                 : $"OpenBook has no federal tax tables for {payDate.Year}. Type this paycheck's amounts instead.");
 
+    /// <summary>The Georgia table a year uses: its own, else the latest earlier one, else the first.</summary>
+    public static GeorgiaTable GeorgiaTableFor(int year) => Georgia.Where(t => t.Year <= year).OrderByDescending(t => t.Year).FirstOrDefault() ?? Georgia.OrderBy(t => t.Year).First();
+
     /// <summary>Georgia's rates for a pay date, and a warning when they're last year's; null rates when none apply yet.</summary>
     public static (GeorgiaTable? Table, GeorgiaRates? Rates, string? Warning) GeorgiaFor(DateOnly payDate)
     {
@@ -174,7 +192,7 @@ public static class PayrollTables
                         e.StatusBrackets?.ToDictionary(k => Enum.Parse<StateFilingStatus>(k.Key), k => (IReadOnlyList<WithholdingRow>)[.. k.Value.Select(r => new WithholdingRow(r[0], r[1], r[2]))]),
                         e.PhasedDeductions?.ToDictionary(k => Enum.Parse<StateFilingStatus>(k.Key), k => k.Value),
                         e.PersonalExemption?.ToDictionary(k => Enum.Parse<StateFilingStatus>(k.Key), k => k.Value),
-                        e.DependentTiers, e.DeductsFederalTax)).OrderBy(e => e.EffectiveFrom)])));
+                        e.DependentTiers, e.DeductsFederalTax, e.SupplementalPercent)).OrderBy(e => e.EffectiveFrom)])));
             }
             else if (name.Contains(".states-", StringComparison.Ordinal))
             {
@@ -217,7 +235,8 @@ public static class PayrollTables
                 [GeorgiaFilingStatus.MarriedSeparate] = e.StandardDeduction.MarriedSeparate,
                 [GeorgiaFilingStatus.MarriedJointBothWorking] = e.StandardDeduction.MarriedJointBothWorking,
                 [GeorgiaFilingStatus.MarriedJointOneIncome] = e.StandardDeduction.MarriedJointOneIncome,
-            })).OrderBy(e => e.EffectiveFrom)]);
+            })).OrderBy(e => e.EffectiveFrom)],
+            f.SutaAssessmentThrough, f.SutaAssessmentNotAtRates ?? [], f.SutaNewEmployerPercent, f.SutaNewEmployerPercentAfter);
 
     private sealed record SchedulePair(decimal[][] Standard, decimal[][] Step2);
 
@@ -245,7 +264,7 @@ public static class PayrollTables
     private sealed record IncomeEntry(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, bool RoundToDollar, IncomeDeductions? StandardDeduction,
         decimal[][]? Brackets, decimal? DeductionPercent, decimal? DeductionCap, bool DeductionNeedsAllowance,
         Dictionary<string, decimal[][]>? StatusBrackets, Dictionary<string, PhasedDeduction>? PhasedDeductions, Dictionary<string, decimal>? PersonalExemption,
-        DependentTier[]? DependentTiers, bool DeductsFederalTax);
+        DependentTier[]? DependentTiers, bool DeductsFederalTax, decimal? SupplementalPercent);
 
     private sealed record IncomeState(string State, string Source, string Url, IncomeEntry[] Entries);
 
@@ -253,5 +272,6 @@ public static class PayrollTables
 
     private sealed record StatesFile(int Year, DateOnly CheckedOn, StateEntry[] States, WashingtonEntry? Washington);
 
-    private sealed record GeorgiaFile(int Year, string Source, string Url, DateOnly CheckedOn, decimal SutaWageBase, decimal SutaAssessmentPercent, GeorgiaEntry[] Entries);
+    private sealed record GeorgiaFile(int Year, string Source, string Url, DateOnly CheckedOn, decimal SutaWageBase, decimal SutaAssessmentPercent, GeorgiaEntry[] Entries,
+        DateOnly? SutaAssessmentThrough, decimal[]? SutaAssessmentNotAtRates, decimal SutaNewEmployerPercent, decimal? SutaNewEmployerPercentAfter);
 }

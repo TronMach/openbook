@@ -92,7 +92,7 @@
                 }
                 @if (agency.Unapplied > 0m)
                 {
-                    <p class="hint">@L["{0} paid that isn't matched to taxes owed yet: it counts toward the next deposit.", agency.Unapplied.ToString("N2")]</p>
+                    <p class="hint">@L["{0} paid that isn't matched to taxes owed yet: it counts toward the next deposit in the same quarter (for FUTA, the same year).", agency.Unapplied.ToString("N2")]</p>
                 }
             </section>
         }

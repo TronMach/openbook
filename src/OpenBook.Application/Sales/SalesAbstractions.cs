@@ -56,6 +56,9 @@ public interface ISalesStore
 
     Task<IReadOnlyList<Guid>> ListCreditMemoIdsOnInvoicesAsync(IReadOnlyCollection<Guid> invoiceIds, CancellationToken ct);
 
+    /// <summary>What posted credit memos settled of which invoice (the source is the credit memo), applied in the range.</summary>
+    Task<IReadOnlyList<DocumentSettlement>> ListCreditMemoApplicationsAsync(DateOnly? fromDate, DateOnly toDate, CancellationToken ct);
+
     Task<IReadOnlyList<CustomerRefund>> ListPostedRefundsOfCreditMemosAsync(IReadOnlyCollection<Guid> creditMemoIds, CancellationToken ct);
 
     Task<IReadOnlyList<CustomerPayment>> ListPaymentsByReferenceAsync(IReadOnlyCollection<string> references, CancellationToken ct);

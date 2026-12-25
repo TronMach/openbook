@@ -62,7 +62,7 @@
                 <ActionLink Href="@($"/audit?entityId={_invoice.Id}")">@L["History"]</ActionLink>
                 @if (_invoice.Status == DocumentStatus.Posted && _invoice.AmountPaid == 0m)
                 {
-                    <a href="#void">@L["Void this invoice"]</a>
+                    <a href="@OnThisPage.Part(Navigation, "void")">@L["Void this invoice"]</a>
                 }
                 <ActionLink Href="/sales">@L["Back to sales"]</ActionLink>
             </div>

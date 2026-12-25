@@ -18,9 +18,9 @@
        getting-started list, then the company card, switching company and help. *@
     <div class="wide">
     <div class="company-head">
-        @if (_hasLogo)
+        @if (_logo is not null)
         {
-            <img class="company-logo" src="/home/logo" alt="@L["{0} logo", _company.Name]" />
+            <img class="company-logo" src="/home/logo?v=@_logo" alt="@L["{0} logo", _company.Name]" />
         }
         <div>
             <h1>@_company.Name</h1>
@@ -50,7 +50,7 @@
         <WorkflowHome F="_figures" User="HttpContext.User" Edition="_company.Edition" Stock="_company.KeepsStock" Payroll="_company.UsesPayroll" />
     }
 
-    <TodoList User="HttpContext.User" Company="_company" BesideWorkflow="@(_figures is not null)" />
+    <TodoList User="HttpContext.User" Company="_company" BesideWorkflow="@(_figures is not null)" Figures="_figures" />
 
     <div class="home-cards">
         <section class="card company-card" aria-labelledby="company-card-title">
@@ -179,7 +179,8 @@
     private sealed record Fact(string Href, string Title, string Status, bool Attention);
 
     private readonly List<Fact> _facts = [];
-    private bool _hasLogo;
+    // Made from the picture, so another one (a new logo, or another company opened) is never the browser's kept copy of the last.
+    private string? _logo;
 
     /// <summary>The settings the company card shows, in order: only those the person can open.</summary>
     public static readonly IReadOnlyList<string> CompanyFacts =
@@ -218,6 +219,7 @@
                 _facts.Add(new Fact(href, entry.Title, now.Text, now.Attention));
         }
 
-        _hasLogo = (await Designs.DefaultAsync(HttpContext.RequestAborted)).Logo is { Length: > 0 };
+        if ((await Designs.DefaultAsync(HttpContext.RequestAborted)).Logo is { Length: > 0 } logo)
+            _logo = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(logo))[..16];
     }
 }

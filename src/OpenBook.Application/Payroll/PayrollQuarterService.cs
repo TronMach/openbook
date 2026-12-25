@@ -152,7 +152,7 @@ public sealed partial class PayrollQuarterService(
     /// <summary>The agencies a business records payments to: the IRS and Georgia always, and each other state it has paid wages in (L10 P7, P9).</summary>
     public async Task<IReadOnlyList<PayrollAgency>> AgenciesAsync(CancellationToken ct = default)
     {
-        var states = (await store.ListPaychecksAsync(null, ct)).Where(p => p.Counts).Select(p => p.WorkState)
+        var states = (await ApprovedAsync(ct)).Select(p => p.WorkState)
             .Concat((await store.ListEmployeesAsync(ct)).Where(e => e.IsActive).Select(e => e.WorkState)).ToHashSet();
         var list = new List<PayrollAgency> { PayrollAgency.Irs941, PayrollAgency.Irs940, PayrollAgency.GeorgiaRevenue, PayrollAgency.GeorgiaLabor };
         list.AddRange(PayrollStates.IncomeTax.Where(s => states.Contains(s.Code)).Select(s => s.Withholding));
@@ -204,7 +204,7 @@ public sealed partial class PayrollQuarterService(
         var plans = new[]
         {
             (PayrollAgency.Irs941, federal),
-            (PayrollAgency.Irs940, Deposits.Futa((await ApprovedAsync(ct)).Where(p => !p.IsHistory).Select(p => new Liability(p.PayDate, p.Amount(PayLineKind.Futa))))),
+            (PayrollAgency.Irs940, Deposits.Futa(checks.Select(c => new Liability(c.PayDate, c.Futa)))),
             (PayrollAgency.GeorgiaRevenue, Deposits.Georgia(checks.Select(c => new Liability(c.PayDate, c.GeorgiaIncomeTax)), settings.GeorgiaPayer)),
             (PayrollAgency.GeorgiaLabor, Deposits.Unemployment(checks.Select(c => new Liability(c.PayDate, c.GeorgiaSuta + c.GeorgiaSutaAssessment)))),
         }.ToList();
@@ -231,28 +231,36 @@ public sealed partial class PayrollQuarterService(
             }
         }
 
+        // An agency with a payment that stands and no paychecks left (its last one voided) still shows what was paid.
+        plans.AddRange(payments.Where(p => p.Counts && !p.Outside).Select(p => p.Agency).Distinct().Where(a => plans.All(x => x.Item1 != a))
+            .Order().Select(a => (a, new DepositPlan([], []))).ToList());
+
         var agencies = new List<AgencyLiabilities>();
         foreach (var (agency, plan) in plans)
         {
             var lines = plan.Deposits.Select(d => new TaxDeposit(d, 0m)).ToList();
-            var unapplied = 0m;
-            // Each payment settles the deposits its period overlaps, earliest due first; any left over is a credit.
-            foreach (var payment in payments.Where(p => p.Counts && !p.Outside && p.Agency == agency).OrderBy(p => p.Date).ThenBy(p => p.CreatedAt.UtcTicks))
+            // Settles the unpaid deposits asked for with an amount, earliest due first, and gives what's left of it.
+            decimal Settle(decimal amount, Func<DepositDue, bool> which)
             {
-                var left = payment.Amount;
-                for (var i = 0; i < lines.Count && left > 0m; i++)
+                for (var i = 0; i < lines.Count && amount > 0m; i++)
                 {
-                    var d = lines[i].Deposit;
-                    if (payment.PeriodStart > d.PeriodEnd || payment.PeriodEnd < d.PeriodStart || lines[i].IsPaid)
+                    if (lines[i].IsPaid || !which(lines[i].Deposit))
                         continue;
-                    var take = Math.Min(left, lines[i].Owed);
+                    var take = Math.Min(amount, lines[i].Owed);
                     lines[i] = lines[i] with { Paid = lines[i].Paid + take };
-                    left -= take;
+                    amount -= take;
                 }
 
-                unapplied += left;
+                return amount;
             }
 
+            // Each payment settles the deposits its period overlaps first. What's left of one (a paycheck it paid the taxes of
+            // was voided since, or it was too much) counts toward the same return's other deposits: the quarter's, or the
+            // year's for FUTA. Past that it's a credit: the return says whether an overpayment is applied or refunded.
+            var left = payments.Where(p => p.Counts && !p.Outside && p.Agency == agency).OrderBy(p => p.Date).ThenBy(p => p.CreatedAt.UtcTicks)
+                .Select(p => (Payment: p, Amount: Settle(p.Amount, d => p.PeriodStart <= d.PeriodEnd && p.PeriodEnd >= d.PeriodStart))).ToList();
+            var unapplied = left.Sum(l => Settle(l.Amount, d => d.PeriodEnd.Year == l.Payment.PeriodEnd.Year
+                && (agency == PayrollAgency.Irs940 || PayrollCalendar.QuarterOf(d.PeriodEnd) == PayrollCalendar.QuarterOf(l.Payment.PeriodEnd))));
             agencies.Add(new AgencyLiabilities(agency, lines, unapplied));
         }
 
@@ -273,14 +281,14 @@ public sealed partial class PayrollQuarterService(
     {
         ArgumentNullException.ThrowIfNull(command);
         await EnsureOnAsync(ct);
-        PayrollPayment.Validate(command.PeriodStart, command.PeriodEnd, command.Amount);
+        PayrollPayment.Validate(command.Agency, command.PeriodStart, command.PeriodEnd, command.Amount);
         var id = Guid.CreateVersion7();
         Guid? entryId = null;
         Guid? bankId = null;
         if (!command.Outside)
         {
             // The accounts are made first: making one saves at once.
-            var settings = await payroll.EnsureAccountsAsync(ct);
+            var settings = await payroll.EnsureAccountsAsync(ct, georgia: command.Agency is PayrollAgency.GeorgiaRevenue or PayrollAgency.GeorgiaLabor);
             var chart = await accounts.GetChartAsync(ct);
             var bank = command.BankAccountId is { } b ? chart.Find(b) : null;
             if (bank is null || bank.Type != AccountType.Bank)
@@ -349,11 +357,13 @@ public sealed partial class PayrollQuarterService(
     // Quarters.
 
     /// <summary>Every quarter from the first paycheck's (or filing's) to today's, newest first.</summary>
-    public async Task<IReadOnlyList<QuarterStatus>> QuartersAsync(DateOnly today, CancellationToken ct = default)
+    public async Task<IReadOnlyList<QuarterStatus>> QuartersAsync(DateOnly today, CancellationToken ct = default) =>
+        await QuartersAsync(today, [.. (await ApprovedAsync(ct)).Select(p => p.PayDate)], ct);
+
+    private async Task<IReadOnlyList<QuarterStatus>> QuartersAsync(DateOnly today, IReadOnlyCollection<DateOnly> paydays, CancellationToken ct)
     {
-        var checks = await ApprovedAsync(ct);
         var filings = await store.ListFilingsAsync(ct);
-        var starts = checks.Select(p => PayrollCalendar.QuarterStart(p.PayDate.Year, PayrollCalendar.QuarterOf(p.PayDate)))
+        var starts = paydays.Select(d => PayrollCalendar.QuarterStart(d.Year, PayrollCalendar.QuarterOf(d)))
             .Concat(filings.Where(f => f.Quarter != 0).Select(f => PayrollCalendar.QuarterStart(f.Year, f.Quarter))).ToList();
         if (starts.Count == 0)
             return [];
@@ -364,7 +374,7 @@ public sealed partial class PayrollQuarterService(
         {
             var (year, quarter) = (q.Year, PayrollCalendar.QuarterOf(q));
             var end = PayrollCalendar.QuarterEnd(year, quarter);
-            list.Add(new QuarterStatus(year, quarter, checks.Count(p => p.PayDate >= q && p.PayDate <= end), end < today,
+            list.Add(new QuarterStatus(year, quarter, paydays.Count(d => d >= q && d <= end), end < today,
                 PayrollCalendar.QuarterReturnDue(year, quarter, HolidayCalendar.DistrictOfColumbia), PayrollCalendar.QuarterReturnDue(year, quarter, HolidayCalendar.Georgia),
                 [.. filings.Where(f => f.Year == year && f.Quarter == quarter).OrderBy(f => f.Form)]));
         }
@@ -380,7 +390,7 @@ public sealed partial class PayrollQuarterService(
             return [];
         var checks = (await ChecksAsync(ct)).Select(c => c.Check).ToList();
         var due = new List<PayrollReturnDue>();
-        foreach (var q in await QuartersAsync(today, ct))
+        foreach (var q in await QuartersAsync(today, [.. checks.Select(c => c.PayDate)], ct))
         {
             if (!q.Ended || q.Paychecks == 0)
                 continue;
@@ -433,12 +443,15 @@ public sealed partial class PayrollQuarterService(
         return [.. due.OrderBy(d => d.Due).ThenBy(d => d.Form)];
     }
 
-    public async Task<QuarterReport> QuarterAsync(int year, int quarter, CancellationToken ct = default)
+    public async Task<QuarterReport> QuarterAsync(int year, int quarter, CancellationToken ct = default) =>
+        await QuarterAsync(year, quarter, [.. (await ChecksAsync(ct)).Select(c => c.Check)], ct);
+
+    /// <param name="all">Every approved paycheck's figures (<see cref="ChecksAsync"/>), read once by whoever needs several quarters.</param>
+    internal async Task<QuarterReport> QuarterAsync(int year, int quarter, IReadOnlyList<QuarterCheck> all, CancellationToken ct)
     {
         var (start, end) = (PayrollCalendar.QuarterStart(year, quarter), PayrollCalendar.QuarterEnd(year, quarter));
         var settings = await store.GetSettingsAsync(ct) ?? PayrollSettings.Create();
         var company = await companies.GetRequiredCompanyAsync(ct);
-        var all = (await ChecksAsync(ct)).Select(c => c.Check).ToList();
         var checks = all.Where(c => c.PayDate >= start && c.PayDate <= end).ToList();
         var payments = (await store.ListPaymentsAsync(ct)).Where(p => p.Counts && p.PeriodEnd >= start && p.PeriodEnd <= end).ToList();
         var filings = (await store.ListFilingsAsync(ct)).ToList();
@@ -450,12 +463,16 @@ public sealed partial class PayrollQuarterService(
         if (priorTotal is null && all.Any(c => c.PayDate >= PayrollCalendar.QuarterStart(prior.Item1, prior.Item2) && c.PayDate <= PayrollCalendar.QuarterEnd(prior.Item1, prior.Item2)))
             priorTotal = Form941.Build(prior.Item1, prior.Item2, all, 0m, settings.FederalSchedule, null).TotalTaxes;
 
-        var federal = Form941.Build(year, quarter, checks, deposits, settings.FederalSchedule, priorTotal);
+        // The builders get every paycheck: they pick the quarter's by pay date, but count workers by the pay period, which may be paid in the next quarter.
+        // One from before OpenBook may sum up months, so it's no $100,000 day (Pay liabilities leaves them out too).
+        var federal = Form941.Build(year, quarter, all, deposits, settings.FederalSchedule, priorTotal,
+            Deposits.SemiweeklySince100000Day(all.Where(c => !c.IsHistory).Select(c => new Liability(c.PayDate, c.Liability941)), settings.FederalSchedule, start));
         var georgia = FormG7.Build(year, quarter, checks, [.. payments.Where(p => p.Agency == PayrollAgency.GeorgiaRevenue).Select(p => (p.PeriodEnd, p.Amount))],
             settings.GeorgiaPayer);
-        var assessment = PayrollTables.Georgia.Where(t => t.Year <= year).OrderByDescending(t => t.Year).FirstOrDefault()?.SutaAssessmentPercent
-            ?? PayrollTables.Georgia.OrderBy(t => t.Year).First().SutaAssessmentPercent;
-        var unemployment = FormDol4.Build(year, quarter, checks, settings.SutaPercent, assessment);
+        var sutaLater = settings.SutaYear > year;
+        var (usedSuta, sutaTotals) = sutaLater ? RateUsed(all, year, quarter, c => c.InGeorgia, c => (c.GeorgiaSutaWages, c.GeorgiaSuta)) : (null, false);
+        var sutaPercent = usedSuta ?? settings.SutaPercentFor(year);
+        var unemployment = FormDol4.Build(year, quarter, all, sutaPercent, PayrollTables.GeorgiaTableFor(year).AssessmentPercentOn(end, sutaPercent), sutaTotals);
         var employer = Employer(company);
         var employees = (await store.ListEmployeesAsync(ct)).ToDictionary(e => e.Id);
 
@@ -466,8 +483,15 @@ public sealed partial class PayrollQuarterService(
             warnings.Add("OpenBook couldn't read a street, city, two-letter state and ZIP code from the company's address (Settings, Company details). Put the city, state and ZIP on the address's last line, like Atlanta, GA 30303.");
         if (checks.Any(c => c.InGeorgia) && string.IsNullOrWhiteSpace(settings.GeorgiaWithholdingId))
             warnings.Add("Add your Georgia withholding number in Payroll settings: it goes on the G-7.");
-        if (checks.Any(c => c.InGeorgia) && settings.SutaYear is { } sutaYear && sutaYear != year)
-            warnings.Add($"Georgia's unemployment rate in Payroll settings is for {sutaYear}. If your DOL-626 notice for {year} has a new rate, the DOL-4's contributions use it.");
+        if (checks.Any(c => c.InGeorgia) && settings.SutaWarning(year) is { } sutaWarning)
+            warnings.Add(sutaWarning);
+        if (sutaLater && unemployment.Taxable > 0m)
+        {
+            warnings.Add(sutaTotals
+                ? $"The Georgia unemployment rate in Payroll settings is for {settings.SutaYear}, and this quarter's paychecks weren't all worked out at one rate, so the DOL-4 shows the contributions and assessment the paychecks took. Check them against your {year} rate notice before you file."
+                : $"The Georgia unemployment rate in Payroll settings is for {settings.SutaYear}, so the DOL-4 keeps the {sutaPercent:0.####}% this quarter's paychecks were worked out at.");
+        }
+
         if (unemployment.Rows.Count > 0 && Math.Abs(unemployment.Total - unemployment.OnPaychecks) >= 0.01m)
             warnings.Add($"The DOL-4 works out {unemployment.Total:N2} on the quarter's taxable wages; the paychecks took {unemployment.OnPaychecks:N2}. Rounding check by check makes a few cents; more means the rate changed during the quarter.");
         foreach (var row in unemployment.Rows.Where(r => employees.GetValueOrDefault(r.EmployeeId)?.ProtectedSsn is null))
@@ -492,15 +516,39 @@ public sealed partial class PayrollQuarterService(
             var setup = setups.FirstOrDefault(x => x.State == state.Code);
             var (table, _) = PayrollTables.StateFor(state.Code, start);
             var rate = setup?.RatePercent ?? PayrollTables.NewEmployerPercent(state.Code, year);
-            var report = StateUnemploymentReport.Build(state, year, quarter, checks, rate, setup?.AssessmentPercent ?? table?.AssessmentPercent ?? 0m, table?.EmployeePercent ?? 0m);
+            var assessmentPercent = setup?.AssessmentPercent ?? table?.AssessmentPercent ?? 0m;
+            var paycheckTotals = false;
+            // A rate already typed for a later year isn't this quarter's: the paychecks' own is (not where a rate year starts in July).
+            var later = setup?.RateYear > year && !PayrollStates.RateYearStartsInJuly(state.Code);
+            if (later)
+            {
+                var (usedRate, noRate) = RateUsed(all, year, quarter, c => c.WorkState == state.Code, c => (c.StateUnemploymentWages, c.StateUnemployment));
+                var (usedAssessment, noAssessment) = RateUsed(all, year, quarter, c => c.WorkState == state.Code, c => (c.StateUnemploymentWages, c.StateUnemploymentAssessment));
+                // No tax on the paychecks of a state whose new employers go by industry means the rate wasn't known then.
+                rate = usedRate is 0m && PayrollTables.NewEmployerPercent(state.Code, year) is null ? null : usedRate ?? rate;
+                assessmentPercent = usedAssessment ?? assessmentPercent;
+                paycheckTotals = noRate || noAssessment;
+            }
+
+            var report = StateUnemploymentReport.Build(state, year, quarter, all, rate, assessmentPercent, table?.EmployeePercent ?? 0m, paycheckTotals);
             states.Add(report);
+            // Paychecks approved before OpenBook counted cafeteria plan pay in this state's wages keep their figures.
+            var leftOut = !state.CafeteriaPlanIsWages || table is null ? 0m : checks.Where(c => c.WorkState == state.Code).GroupBy(c => c.EmployeeId).Sum(g =>
+                Math.Min(Math.Min(g.Sum(c => c.Gross - c.StateUnemploymentWages), g.Sum(c => c.CafeteriaPlan)), Math.Max(0m, table.WageBase
+                    - all.Where(c => c.EmployeeId == g.Key && c.WorkState == state.Code && c.PayDate.Year == year && c.PayDate <= end).Sum(c => c.StateUnemploymentWages))));
+            if (leftOut > 0m)
+                warnings.Add($"Paychecks in this quarter left {leftOut:N2} of cafeteria plan deductions out of {state.Name}'s taxable wages, which {state.Name} counts as wages. Add it to the taxable wages on the report, with the tax on it; paychecks worked out now include it.");
             if (table is null)
                 warnings.Add($"This version of OpenBook doesn't have {state.Name}'s unemployment wage base, so the {state.Name} report shows the wages without its tax.");
             if (rate is null)
                 warnings.Add($"Type your {state.Name} unemployment rate in Payroll settings: the report's contributions need it.");
             else if (setup?.RatePercent is null)
                 warnings.Add($"The {state.Name} report uses the new employer rate of {rate}%. Type your rate from {state.Name}'s notice in Payroll settings.");
-            else if (setup.RateYear is { } rateYear && rateYear != year)
+            else if (later && paycheckTotals)
+                warnings.Add($"Your {state.Name} unemployment rate in Payroll settings is for {setup.RateYear}, and this quarter's paychecks weren't all worked out at one rate, so the report shows what the paychecks took. Check it against your {year} rate notice before you file.");
+            else if (later && report.Taxable > 0m)
+                warnings.Add($"Your {state.Name} unemployment rate in Payroll settings is for {setup.RateYear}, so the report keeps the {rate:0.####}% this quarter's paychecks were worked out at.");
+            else if (!later && setup.RateYear is { } rateYear && rateYear != year)
                 warnings.Add($"Your {state.Name} unemployment rate in Payroll settings is for {rateYear}. If {state.Name} sent a new rate for {year}, the report uses it once typed.");
             if (report.Rows.Count > 0 && Math.Abs(report.Total - report.OnPaychecks) >= 0.01m)
                 warnings.Add($"The {state.Name} report works out {report.Total:N2} on the quarter's taxable wages; the paychecks took {report.OnPaychecks:N2}. Rounding check by check makes a few cents; more means the rate changed during the quarter.");
@@ -669,7 +717,23 @@ public sealed partial class PayrollQuarterService(
         return letters.Length > max ? letters[..max] : letters;
     }
 
-    private async Task<List<Paycheck>> ApprovedAsync(CancellationToken ct) => [.. (await store.ListPaychecksAsync(null, ct)).Where(p => p.Counts)];
+    /// <summary>
+    /// The unemployment rate a quarter's paychecks were worked out at, for when the settings already hold a later year's:
+    /// the one that gives each paycheck's tax, or, for a quarter with no taxable wages, the year's. When the quarter's
+    /// paychecks have no one rate, the report shows what they took (<c>Totals</c>).
+    /// </summary>
+    private static (decimal? Rate, bool Totals) RateUsed(IReadOnlyList<QuarterCheck> all, int year, int quarter, Func<QuarterCheck, bool> mine,
+        Func<QuarterCheck, (decimal Wages, decimal Tax)> of)
+    {
+        List<(decimal Wages, decimal Tax)> Taxed(Func<QuarterCheck, bool> when) => [.. all.Where(c => c.PayDate.Year == year && mine(c) && when(c)).Select(of).Where(x => x != (0m, 0m))];
+        var checks = Taxed(c => PayrollCalendar.QuarterOf(c.PayDate) == quarter);
+        if (checks.Count == 0)
+            return (QuarterForms.RateUsed(Taxed(_ => true)), false);
+        var rate = QuarterForms.RateUsed(checks);
+        return (rate, rate is null);
+    }
+
+    private async Task<List<Paycheck>> ApprovedAsync(CancellationToken ct) => [.. await store.ReadPaychecksAsync(new PaycheckFilter(Status: PaycheckStatus.Approved), ct)];
 
     /// <summary>Every approved paycheck as a form's figures, in pay order, with each one's Additional Medicare wages worked out across its year.</summary>
     internal async Task<IReadOnlyList<(Paycheck Paycheck, QuarterCheck Check)>> ChecksAsync(CancellationToken ct)
@@ -680,12 +744,15 @@ public sealed partial class PayrollQuarterService(
             PayrollTables.Federal.OrderBy(t => t.Year).Last().AdditionalMedicareThreshold);
         bool InGeorgia(Paycheck p) => (p.WorkState ?? employees.GetValueOrDefault(p.EmployeeId)?.WorkState) == PayrollStates.Georgia
             || p.GeorgiaSutaWages > 0m || p.Amount(PayLineKind.GeorgiaIncomeTax) > 0m;
+        // Georgia paychecks dated before OpenBook's first Georgia rates recorded no Georgia wages: Georgia taxes the federal wages all year.
+        decimal GeorgiaWages(Paycheck p) => p.GeorgiaIncomeWages == 0m && (p.WorkState ?? (InGeorgia(p) ? PayrollStates.Georgia : null)) == PayrollStates.Georgia
+            ? p.FederalIncomeWages : p.GeorgiaIncomeWages;
         return [.. approved.Select(p => (p, new QuarterCheck(p.EmployeeId, p.PayDate, p.PeriodStart, p.PeriodEnd, p.IsHistory, InGeorgia(p),
             p.Gross, p.FederalIncomeWages, p.Amount(PayLineKind.FederalIncomeTax), p.SocialSecurityWages, p.MedicareWages, over[p.Id],
             p.Amount(PayLineKind.SocialSecurity), p.Amount(PayLineKind.Medicare), p.Amount(PayLineKind.AdditionalMedicare),
             p.Amount(PayLineKind.EmployerSocialSecurity), p.Amount(PayLineKind.EmployerMedicare), p.Amount(PayLineKind.GeorgiaIncomeTax),
             p.GeorgiaSutaWages, p.Amount(PayLineKind.GeorgiaSuta), p.Amount(PayLineKind.GeorgiaSutaAssessment),
-            p.FutaWages, p.Amount(PayLineKind.Futa), p.GeorgiaIncomeWages,
+            p.FutaWages, p.Amount(PayLineKind.Futa), GeorgiaWages(p),
             p.SocialSecurityTips, p.Amount(PayLineKind.HealthPremium) + p.Amount(PayLineKind.HsaContribution), p.EmployerContributions,
             p.Lines.Where(l => PayLineKinds.IsBenefit(l.Kind)).GroupBy(l => l.Kind).ToDictionary(g => g.Key, g => g.Sum(l => l.Amount)),
             p.Tips, p.QualifiedOvertime, p.UncollectedSocialSecurity, p.UncollectedMedicare,

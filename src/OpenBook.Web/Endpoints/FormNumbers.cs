@@ -22,9 +22,32 @@ internal static class FormNumbers
     {
         if (string.IsNullOrWhiteSpace(value))
             return null;
-        return decimal.TryParse(
-            value.Replace(",", "", StringComparison.Ordinal).Replace("$", "", StringComparison.Ordinal).Replace("%", "", StringComparison.Ordinal).Trim(),
-            NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) ? number : throw Unreadable(value);
+        return TryNumber(value, out var number) ? number : throw Unreadable(value);
+    }
+
+    /// <summary>
+    /// <see cref="Number"/> for a caller with its own answer to text that can't be read. A comma marks thousands only with
+    /// three digits after each; "22,50" is 22.50, never 2250.
+    /// </summary>
+    public static bool TryNumber(string? value, out decimal number)
+    {
+        number = 0m;
+        var text = (value ?? "").Replace("$", "", StringComparison.Ordinal).Replace("%", "", StringComparison.Ordinal).Trim();
+        var (point, comma) = (text.LastIndexOf('.'), text.LastIndexOf(','));
+        if (comma >= 0)
+        {
+            var whole = (point > comma ? text[..point] : point >= 0 ? text[..comma] : text).TrimStart('-', '+');
+            var groups = whole.Split(',', '.');
+            var grouped = groups.Length > 1 && groups[0].Length is >= 1 and <= 3 && groups.Skip(1).All(g => g.Length == 3);
+            if (comma > point && (point >= 0 ? grouped : groups.Length == 2 && !grouped))
+                text = text[..comma].Replace(".", "", StringComparison.Ordinal) + "." + text[(comma + 1)..];
+            else if (comma < point || point < 0)
+                text = grouped ? text.Replace(",", "", StringComparison.Ordinal) : "";
+            else
+                text = "";
+        }
+
+        return decimal.TryParse(text, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign | NumberStyles.AllowTrailingSign, CultureInfo.InvariantCulture, out number);
     }
 
     private static DomainException Unreadable(string value) =>

@@ -52,6 +52,28 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
         return item;
     }
 
+    /// <summary>
+    /// What checking an item needs, read once for a whole file of them: every item and the chart. The items are the ones this
+    /// scope keeps up to date, so a change made since shows; accounts made since don't, so make those first
+    /// (<see cref="WithInventoryAccountsAsync"/>).
+    /// </summary>
+    internal sealed record Known(List<Item> Items, ChartOfAccounts Chart);
+
+    internal async Task<Known> ReadKnownAsync(CancellationToken ct) => new([.. await store.ListItemsAsync(ct)], await accounts.GetChartAsync(ct));
+
+    /// <summary><see cref="CreateAsync"/> for one of many: checked against <paramref name="known"/>, which it joins, and saved with <see cref="SaveStagedAsync"/>.</summary>
+    internal async Task<Item> StageAsync(ItemDetails details, Known known, CancellationToken ct)
+    {
+        await ValidateAsync(details, except: null, known, ct);
+        var item = Item.Create(details);
+        store.Add(item);
+        store.Add(Audit(AuditAction.Created, item, before: null));
+        known.Items.Add(item);
+        return item;
+    }
+
+    internal Task SaveStagedAsync(CancellationToken ct) => store.SaveChangesAsync(ct);
+
     public const int MaxVariantOptions = 3;
     public const int MaxVariantValues = 20;
     public const int MaxVariantsAtOnce = 100;
@@ -190,7 +212,10 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
         return await CreateAsync(new ItemDetails(RestockingFeeItemName, ItemType.Service, account.Id, 0m, "Kept back from the credit for goods returned.", Taxable: false), ct);
     }
 
-    public async Task<Item> UpdateAsync(Guid id, ItemDetails details, CancellationToken ct = default)
+    public Task<Item> UpdateAsync(Guid id, ItemDetails details, CancellationToken ct = default) => UpdateAsync(id, details, known: null, ct);
+
+    /// <param name="known">Given for one of many, which isn't saved until <see cref="SaveStagedAsync"/>.</param>
+    internal async Task<Item> UpdateAsync(Guid id, ItemDetails details, Known? known, CancellationToken ct)
     {
         var item = await GetAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
         // Someone whose permission set hides cost never sees the field, so the item keeps its cost (L22 S5).
@@ -200,7 +225,7 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
         if (await access.HideListPriceAsync(ct))
             details = details with { Rate = item.Rate };
         details = await WithInventoryAccountsAsync(details, ct);
-        await ValidateAsync(details, except: id, ct);
+        await ValidateAsync(details, except: id, known ?? await ReadKnownAsync(ct), ct);
         if ((item.IsInventory || Item.IsTracked(details.Type)) && await inventory.HasMovementsAsync(id, ct))
         {
             if (details.Type != item.Type)
@@ -229,7 +254,8 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
         var before = Snapshot(item);
         item.Update(details);
         store.Add(Audit(AuditAction.Updated, item, before));
-        await store.SaveChangesAsync(ct);
+        if (known is null)
+            await store.SaveChangesAsync(ct);
         return item;
     }
 
@@ -295,6 +321,16 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
 
     public async Task<Item> SetActiveAsync(Guid id, bool active, CancellationToken ct = default)
     {
+        if (await GetAsync(id, ct) is { } same && same.IsActive == active)
+            return same;
+        var item = await StageActiveAsync(id, active, ct);
+        await store.SaveChangesAsync(ct);
+        return item;
+    }
+
+    /// <summary><see cref="SetActiveAsync"/> for one of many, saved with <see cref="SaveStagedAsync"/>.</summary>
+    internal async Task<Item> StageActiveAsync(Guid id, bool active, CancellationToken ct)
+    {
         var item = await GetAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
         if (item.IsActive == active)
             return item;
@@ -304,7 +340,6 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
         else
             item.Deactivate();
         store.Add(Audit(AuditAction.Updated, item, before));
-        await store.SaveChangesAsync(ct);
         return item;
     }
 
@@ -359,21 +394,24 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
     internal AuditRecord Audit(AuditAction action, Item i, string? before) =>
         AuditRecord.Create(clock.UtcNow, user.Actor, action, EntityType, i.Id, before, Snapshot(i));
 
-    internal async Task ValidateAsync(ItemDetails details, Guid? except, CancellationToken ct)
+    internal async Task ValidateAsync(ItemDetails details, Guid? except, CancellationToken ct) =>
+        await ValidateAsync(details, except, await ReadKnownAsync(ct), ct);
+
+    private async Task ValidateAsync(ItemDetails details, Guid? except, Known known, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(details);
         var name = Item.NormalizeName(details.Name);
-        var items = await store.ListItemsAsync(ct);
+        var (items, chart) = known;
         if (items.Any(i => i.Id != except && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)))
             throw new DomainException("item.name_taken", $"There's already a product or service named '{name}'.");
         // A barcode is one item's (or one of its units') only: the item's own and its units' are checked against every other item's.
-        var others = items.Where(i => i.Id != except).ToList();
+        var others = items.Where(i => i.Id != except);
         foreach (var barcode in new[] { Item.NormalizeBarcode(details.Barcode) }.Concat((details.Units ?? []).Select(u => Item.NormalizeBarcode(u.Barcode))).OfType<string>())
         {
             if (others.FirstOrDefault(i => string.Equals(i.Barcode, barcode, StringComparison.OrdinalIgnoreCase) || i.UnitByBarcode(barcode) is not null) is { } other)
                 throw new DomainException("item.barcode_taken", $"{other.Name} already has the barcode {barcode}.");
         }
-        var chart = await accounts.GetChartAsync(ct);
+
         Item.EnsureIncomeAccount(chart.Get(details.IncomeAccountId), details.Type);
         if (Item.IsTracked(details.Type))
         {

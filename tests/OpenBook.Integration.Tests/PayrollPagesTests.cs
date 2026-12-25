@@ -83,12 +83,14 @@ public sealed partial class PayrollPagesTests(EmptyCompanyApp app) : IClassFixtu
         Assert.True(bank.Success, "No bank account to pay from.");
         var approved = await Post(draft, $"{paycheckPath}/approve", ("bankAccountId", bank.Groups[1].Value), ("checkNumber", "1001"));
         Assert.Equal($"{paycheckPath}?approved=1", approved.Headers.Location?.OriginalString);
+        Assert.Matches("re due\\. +<a[^>]* href=\"/payroll/liabilities\"",
+            await browser.GetStringAsync($"{paycheckPath}?approved=1"));
         var posted = await browser.GetStringAsync(paycheckPath);
         Assert.Contains("Paycheck 1 for Dana Reyes", posted, StringComparison.Ordinal);
         Assert.Contains("Journal entry", posted, StringComparison.Ordinal);
         Assert.Contains("Void paycheck", posted, StringComparison.Ordinal);
 
-        Assert.Contains("Dana Reyes", await browser.GetStringAsync("/payroll/paychecks"), StringComparison.Ordinal);
+        Assert.Matches("<a href=\"/payroll/paychecks/[0-9a-f-]+\">Dana Reyes<span class=\"visually-hidden\">, paid ", await browser.GetStringAsync("/payroll/paychecks"));
         Assert.Contains("Reyes, Dana", await browser.GetStringAsync("/payroll"), StringComparison.Ordinal);
         var settings = await browser.GetStringAsync("/payroll/settings");
         Assert.Contains("FICA Payable", settings, StringComparison.Ordinal);
@@ -96,7 +98,19 @@ public sealed partial class PayrollPagesTests(EmptyCompanyApp app) : IClassFixtu
 
         var voided = await Post(posted, $"{paycheckPath}/void", ("reason", "Wrong week"));
         Assert.Equal($"{paycheckPath}?voided=1", voided.Headers.Location?.OriginalString);
-        Assert.Contains("Wrong week", await browser.GetStringAsync(paycheckPath), StringComparison.Ordinal);
+        var voidedPage = await browser.GetStringAsync(paycheckPath);
+        Assert.Contains("Wrong week", voidedPage, StringComparison.Ordinal);
+
+        // The next step: a replacement for the same period, pay date and hours.
+        var replace = $"/payroll/paychecks/new?employee={id}&replace={paycheckPath.Split('/')[3]}";
+        Assert.Contains("Make the replacement", voidedPage, StringComparison.Ordinal);
+        Assert.Contains(replace, WebUtility.HtmlDecode(voidedPage), StringComparison.Ordinal);
+        var replacement = await browser.GetStringAsync(replace);
+        Assert.Contains("replaces voided paycheck 1", replacement, StringComparison.Ordinal);
+        Assert.Contains("name=\"periodStart\" type=\"date\" required value=\"2027-01-09\"", replacement, StringComparison.Ordinal);
+        Assert.Contains("name=\"payDate\" type=\"date\" required value=\"2027-01-15\"", replacement, StringComparison.Ordinal);
+        Assert.Contains("name=\"overtimeHours\" inputmode=\"decimal\" value=\"2\"", replacement, StringComparison.Ordinal);
+        Assert.Contains("They aren&#x27;t copied", replacement, StringComparison.Ordinal);
 
         // A pay run (L10 P3): started for the weekly schedule, reviewed, approved all, then its checks and stubs printed.
         var workweek = await Post(settings, "/payroll/settings", ("workweekStart", "Sunday"));
@@ -111,6 +125,10 @@ public sealed partial class PayrollPagesTests(EmptyCompanyApp app) : IClassFixtu
         Assert.Contains("Reyes, Dana", run, StringComparison.Ordinal);
         Assert.Contains("1,000.00", run, StringComparison.Ordinal);
         Assert.Contains("Approve all", run, StringComparison.Ordinal);
+        // What "See notes" stands for is on the page, not in a tooltip, and each row's links say whose they are.
+        Assert.Contains("Notes on these paychecks", run, StringComparison.Ordinal);
+        Assert.DoesNotContain("class=\"badge\" title=", run, StringComparison.Ordinal);
+        Assert.Contains("Change<span class=\"visually-hidden\"> Reyes, Dana</span>", run, StringComparison.Ordinal);
         Assert.Contains(runPath, await browser.GetStringAsync("/payroll"), StringComparison.Ordinal);
         bank = FirstBank().Match(run);
         Assert.True(bank.Success, "No bank account to pay from on the run.");

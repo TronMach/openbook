@@ -12,6 +12,7 @@ public sealed class CompanyStateTests
     // Type.Field: why the next company may see it.
     private static readonly Dictionary<string, string> Allowed = new(StringComparer.Ordinal)
     {
+        ["OpenBook.Api.NullItems.Properties"] = "which properties each request type has, the same for every company",
         ["OpenBook.Application.Companies.AuthService.s_dummyHash"] = "a hash of nothing, to time a wrong user name like a wrong password",
         ["OpenBook.Application.CompanyTime._zone"] = "set again as each company opens (CompanyRun.ResetForNextCompany, then the company's settings)",
         ["OpenBook.Application.Ledger.ClosingPasswordGuesses.Tries"] = "wrong closing passwords by user for 15 minutes; carrying them over only slows guessing",

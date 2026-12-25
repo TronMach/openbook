@@ -124,7 +124,7 @@ Change it in a spreadsheet, add rows for new items (leave their Item ID blank, a
 - A blank cell keeps the type, active, price, purchase cost, taxable, accounts, cost method and tracking, and clears everything else (description, category, barcode, vendor, reorder settings, quantity breaks, level prices, custom fields).
 - A changed **On hand** becomes one inventory adjustment dated **Stock changes dated**, against **Inventory Shrinkage** or, for starting stock, **Opening Balance Equity**, by what the cell was changed by: 10 changed to 12 adds two. A blank On hand leaves stock alone. Items with lot or serial numbers are adjusted lot by lot instead.
 - Price rules aren't in the file: they cover many items and live under **Pricing**.
-- A column OpenBook doesn't have is listed under **Columns OpenBook doesn't have**: tick it to make an item custom field (text) of that name and fill it in from the file. Making custom fields needs the accountant role.
+- A column OpenBook doesn't have is listed under **Columns OpenBook doesn't have**: tick it to make an item custom field (text) of that name and fill it in from the file. Making custom fields needs the accountant role. One file can make at most 100.
 - Preferred vendors that aren't in OpenBook are listed under **Preferred vendors not in OpenBook**; tick **Add these … vendor(s)** to add them by name, or add them under Vendors first.
 - An account your chart doesn't have is listed under **Accounts your chart doesn't have**: choose the account that takes its place. Inventory Asset and Cost of Goods Sold are added on first use, so they need no choice.
 - A new item's **On hand** below zero comes in as 0, since stock can't start below zero; the page lists those items.

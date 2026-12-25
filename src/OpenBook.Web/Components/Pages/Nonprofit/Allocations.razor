@@ -57,7 +57,7 @@
 
     <section class="card">
         <h2>@(_editing is null ? "New rule" : $"Change {_editing.Name}")</h2>
-        <PostForm Action="/nonprofit/allocations/rules" data-enhance="false" data-keep-typed>
+        <PostForm Action="/nonprofit/allocations/rules" data-enhance="false">
             <AntiforgeryToken />
             @if (_editing is not null)
             {

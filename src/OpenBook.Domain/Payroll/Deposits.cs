@@ -102,6 +102,13 @@ public static class Deposits
     public const decimal FutaCarryLimit = 500m;
 
     /// <summary>
+    /// Whether a $100,000 day before <paramref name="quarterStart"/>, that year or the year before, already made the
+    /// business a semiweekly depositor for the quarter, whatever schedule is set.
+    /// </summary>
+    public static bool SemiweeklySince100000Day(IEnumerable<Liability> liabilities, DepositSchedule schedule, DateOnly quarterStart) =>
+        Federal(liabilities.Where(l => l.PayDate < quarterStart), schedule).Deposits.Any(d => d.Kind == DepositKind.NextDay && d.PeriodEnd.Year >= quarterStart.Year - 1);
+
+    /// <summary>
     /// Form 941 taxes. A Wednesday-to-Friday or Saturday-to-Tuesday period that crosses a quarter's end is two deposits
     /// (due the same day). $100,000 accumulated in a deposit period is due the next business day, and the accumulating
     /// starts again; a monthly depositor who reaches it is semiweekly from the next day for the rest of that year and the next.

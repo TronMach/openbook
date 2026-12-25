@@ -247,9 +247,12 @@ public sealed record StateIncomeSetup(string Code, bool HasCertificate, StateFil
 /// <param name="HsaContributions">HSA contributions, the employee's and the employer's, for the yearly limit.</param>
 /// <param name="StateUnemploymentWages">Unemployment wages already taxed in the same state with no income tax this year (L10 P7).</param>
 /// <param name="PaidLeaveWages">Wages already taken for Washington's paid leave premium this year, for its cap.</param>
+/// <param name="SocialSecurityTax">Social Security already withheld (or owed by the employee on tips), so the year's tax comes to exactly the wage base's; null when it isn't known.</param>
+/// <param name="StateIncomeTaxWithheld">Income tax already withheld for the same state (other than Georgia): a bonus on its own check may go at the state's flat rate only once some has been.</param>
 public sealed record YearToDate(
     decimal SocialSecurityWages = 0m, decimal MedicareWages = 0m, decimal FutaWages = 0m, decimal GeorgiaSutaWages = 0m, decimal SupplementalWages = 0m,
-    decimal FederalIncomeTaxWithheld = 0m, decimal ElectiveDeferrals = 0m, decimal HsaContributions = 0m, decimal StateUnemploymentWages = 0m, decimal PaidLeaveWages = 0m)
+    decimal FederalIncomeTaxWithheld = 0m, decimal ElectiveDeferrals = 0m, decimal HsaContributions = 0m, decimal StateUnemploymentWages = 0m, decimal PaidLeaveWages = 0m,
+    decimal StateIncomeTaxWithheld = 0m, decimal? SocialSecurityTax = null)
 {
     public static YearToDate Zero { get; } = new();
 }
@@ -312,6 +315,12 @@ public static class PayCalculator
 {
     private const decimal SupplementalMillion = 1_000_000m;
 
+    /// <summary>30 times the federal minimum wage of $7.25 an hour, which an ordinary garnishment leaves each week (15 U.S.C. 1673(a)(2)).</summary>
+    private const decimal ProtectedPayPerWeek = 217.50m;
+
+    /// <summary>The most a year of paychecks' rounding can add up to (half a cent each, with room for extra checks).</summary>
+    private const decimal SocialSecurityRounding = 0.50m;
+
     public static PayResult Calculate(PayInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -368,6 +377,15 @@ public static class PayCalculator
         var ssWages = ssOther + ssTips;
         var ss = Percent(ssWages, federal.SocialSecurityPercent);
         steps.Add(new("Social Security", "Wages", $"{ficaWages:N2} this check{(beforeFica > 0m ? $" after {beforeFica:N2} of cafeteria plan deductions" : "")}{(ficaTips > 0m ? $", {ficaTips:N2} of it tips" : "")}; {ytd.SocialSecurityWages:N2} earlier this year; the {federal.Year} wage base is {federal.SocialSecurityWageBase:N2}", ssWages));
+        // The check that reaches the wage base takes what's left of the year's tax, so the cents each check was rounded by
+        // don't carry W-2 box 4 past its maximum. A bigger difference isn't rounding (a tax was typed), and is left alone.
+        if (ssWages > 0m && ytd.SocialSecurityWages + ssWages == federal.SocialSecurityWageBase && ytd.SocialSecurityTax is { } soFar
+            && Percent(federal.SocialSecurityWageBase, federal.SocialSecurityPercent) - soFar is var left && left != ss && Math.Abs(left - ss) <= SocialSecurityRounding)
+        {
+            steps.Add(new("Social Security", "Rounding", $"The year's {federal.SocialSecurityPercent}% on {federal.SocialSecurityWageBase:N2} less the {soFar:N2} so far, instead of {ss:N2} on this check alone", left));
+            ss = Math.Max(0m, left);
+        }
+
         steps.Add(new("Social Security", "Tax", $"{ssWages:N2} × {federal.SocialSecurityPercent}%, withheld and matched by the employer", ss));
         if (ssWages < ficaWages)
             warnings.Add($"This check reaches the {federal.Year} Social Security wage base: only {ssWages:N2} of it is taxed for Social Security.");
@@ -382,8 +400,9 @@ public static class PayCalculator
             steps.Add(new("Additional Medicare", "Tax", $"{over:N2} of wages over {federal.AdditionalMedicareThreshold:N2} this year × {federal.AdditionalMedicarePercent}% (no employer match)", additional));
         Add(lines, PayLineKind.AdditionalMedicare, additional);
 
-        // Georgia income tax, on the same wages as federal income tax (Georgia starts from federal wages).
-        var gaWages = 0m;
+        // Georgia income tax, on the same wages as federal income tax (Georgia starts from federal wages). The wages are
+        // recorded even when no rate covers the date: the W-2's box 16 and the G-1003 need them either way.
+        var gaWages = input.Georgia is null ? 0m : incomeWages;
         var georgiaNote = "";
         GeorgiaRates? georgiaRates = null;
         if (input.Georgia is { } georgia)
@@ -394,8 +413,8 @@ public static class PayCalculator
                 warnings.Add(warning);
             if (rates is not null)
             {
-                gaWages = incomeWages;
-                Add(lines, PayLineKind.GeorgiaIncomeTax, GeorgiaIncomeTax(rates, georgia, regular, supplementalTaxable, periods, steps));
+                Add(lines, PayLineKind.GeorgiaIncomeTax, GeorgiaIncomeTax(rates, SupplementalOnly(input) ? georgia with { ExtraPerPeriod = 0m } : georgia,
+                    regular, supplementalTaxable, periods, steps));
                 georgiaNote = $"; Georgia {table!.Year} ({rates.Percent}% from {rates.EffectiveFrom:MMM d, yyyy})";
             }
         }
@@ -412,8 +431,21 @@ public static class PayCalculator
             if (rates is not null)
             {
                 stateIncomeWages = incomeWages;
-                Add(lines, PayLineKind.StateIncomeTax, StateIncomeTax(incomeState, rates, certificate, regular, supplementalTaxable, periods, steps,
-                    Amount(lines, PayLineKind.FederalIncomeTax)));
+                // A bonus on its own check, once the regular pay had tax withheld: the state's flat rate where it has one, never
+                // the period's deductions and extra a second time.
+                var alone = SupplementalOnly(input) && input.YearToDate.StateIncomeTaxWithheld > 0m && !(certificate.HasCertificate && certificate.Exempt);
+                if (alone && rates.SupplementalPercent is { } flatPercent)
+                {
+                    var flat = Percent(supplementalTaxable, flatPercent);
+                    steps.Add(new($"{incomeState.Name} income tax", "Supplemental", $"{supplementalTaxable:N2} of supplemental wages on their own check × {flatPercent}% (flat rate)", flat));
+                    Add(lines, PayLineKind.StateIncomeTax, flat);
+                }
+                else
+                {
+                    Add(lines, PayLineKind.StateIncomeTax, StateIncomeTax(incomeState, rates, alone ? certificate with { ExtraPerPeriod = 0m } : certificate,
+                        regular, supplementalTaxable, periods, steps, Amount(lines, PayLineKind.FederalIncomeTax)));
+                }
+
                 georgiaNote += $"; {incomeState.Name} {table!.Year} ({rates.Rates})";
                 if (incomeState.AllowanceLimit is { } limit && certificate.HasCertificate && (certificate.Exempt || certificate.Allowances > limit))
                     warnings.Add($"The employee's {incomeState.Certificate} claims {(certificate.Exempt ? "exemption" : $"{certificate.Allowances} allowances")}: {incomeState.Name} asks employers to send it a copy of such a certificate. Check {incomeState.Revenue}'s instructions.");
@@ -423,7 +455,7 @@ public static class PayCalculator
         // The deductions come out after the taxes.
         foreach (var b in benefits.Where(b => PayLineKinds.IsDeduction(b.Kind)))
             Add(lines, b.Kind, b.Amount);
-        Garnishment(lines, benefits, gross - tips + Amount(lines, PayLineKind.ChargedTips), warnings);
+        Garnishment(lines, benefits, gross - tips + Amount(lines, PayLineKind.ChargedTips), periods, warnings);
         Limits(federal, input, benefits, warnings);
 
         // Employer taxes and contributions.
@@ -441,15 +473,18 @@ public static class PayCalculator
                 throw new DomainException("payroll.suta_rate", "Georgia's unemployment rate is a percent between 0 and 15.");
             sutaWages = Math.Min(ficaWages, Math.Max(0m, ga.SutaWageBase - ytd.GeorgiaSutaWages));
             var suta = Percent(sutaWages, input.SutaPercent);
-            var assessment = Percent(sutaWages, ga.SutaAssessmentPercent);
+            var assessmentPercent = ga.AssessmentPercentOn(input.PayDate, input.SutaPercent);
+            var assessment = Percent(sutaWages, assessmentPercent);
             steps.Add(new("Georgia SUTA", "Tax", $"{sutaWages:N2} of the first {ga.SutaWageBase:N2} this year × your rate of {input.SutaPercent}%", suta));
-            steps.Add(new("Georgia SUTA", "Assessment", $"{sutaWages:N2} × {ga.SutaAssessmentPercent}% administrative assessment", assessment));
+            steps.Add(new("Georgia SUTA", "Assessment", assessmentPercent > 0m ? $"{sutaWages:N2} × {assessmentPercent}% administrative assessment"
+                : input.PayDate > ga.SutaAssessmentThrough ? $"None: the {ga.SutaAssessmentPercent}% administrative assessment ended {ga.SutaAssessmentThrough:MMM d, yyyy}"
+                : $"None: an employer at {input.SutaPercent}%, the lowest or highest rate, doesn't owe the {ga.SutaAssessmentPercent}% administrative assessment", assessment));
             Add(lines, PayLineKind.GeorgiaSuta, suta);
             Add(lines, PayLineKind.GeorgiaSutaAssessment, assessment);
         }
 
         var (stateWages, paidLeaveWages, stateNote) = input.State is { } state && PayrollStates.Find(state.Code) is { } known
-            ? StateTaxes(lines, steps, warnings, known, state, input, ficaWages, ficaTips)
+            ? StateTaxes(lines, steps, warnings, known, state, input, gross, beforeFica, ficaTips)
             : (0m, 0m, "");
 
         foreach (var b in benefits.Where(b => PayLineKinds.IsEmployerContribution(b.Kind)))
@@ -526,14 +561,15 @@ public static class PayCalculator
 
     /// <summary>
     /// A state with no income tax (L10 P7): its unemployment tax on wages up to its wage base (the same wages as Social
-    /// Security, before the cafeteria plan, tips in), at the company's rate or the state's new employer rate, any
+    /// Security, before the cafeteria plan, tips in; the whole gross where the state counts the plan's deductions), at the company's rate or the state's new employer rate, any
     /// assessment beside it, and the employee's own share where the state has one (Alaska). In Washington, also the paid
     /// leave premium on wages without tips up to its cap (the employee's share, and the employer's with 50 or more
     /// employees) and WA Cares on every wage without tips, unless the employee has an approved exemption.
     /// </summary>
     private static (decimal StateWages, decimal PaidLeaveWages, string Note) StateTaxes(List<(PayLineKind, decimal)> lines, List<PayStep> steps, List<string> warnings,
-        PayrollState state, StateSetup setup, PayInput input, decimal ficaWages, decimal ficaTips)
+        PayrollState state, StateSetup setup, PayInput input, decimal gross, decimal cafeteriaPlan, decimal ficaTips)
     {
+        var ficaWages = gross - cafeteriaPlan;
         var tax = $"{state.Name} unemployment";
         var (table, warning) = PayrollTables.StateFor(state.Code, input.PayDate);
         if (warning is not null)
@@ -543,7 +579,9 @@ public static class PayCalculator
         if (table is not null)
         {
             note = $"; {state.Name} unemployment {table.Year}";
-            stateWages = Math.Min(ficaWages, Math.Max(0m, table.WageBase - input.YearToDate.StateUnemploymentWages));
+            stateWages = Math.Min(state.UnemploymentWages(gross, cafeteriaPlan), Math.Max(0m, table.WageBase - input.YearToDate.StateUnemploymentWages));
+            if (state.CafeteriaPlanIsWages && cafeteriaPlan > 0m)
+                steps.Add(new(tax, "Wages", $"{gross:N2} of gross pay: {state.Name} counts the {cafeteriaPlan:N2} of cafeteria plan deductions as wages", stateWages));
             var rate = setup.RatePercent ?? PayrollTables.NewEmployerPercent(state.Code, input.PayDate.Year);
             if (rate is null)
                 warnings.Add($"Type your {state.Name} unemployment rate from your rate notice in Payroll settings: {state.Name} gives a new employer the rate of its industry, so OpenBook can't work it out.");
@@ -648,11 +686,12 @@ public static class PayCalculator
     };
 
     /// <summary>
-    /// A garnishment over a quarter of the pay left after taxes is worth a look: federal law (the Consumer Credit
-    /// Protection Act) usually stops ordinary garnishments there, though support orders and tax levies allow more. OpenBook
+    /// A garnishment over a quarter of the pay left after taxes, or that leaves less than 30 times the federal minimum wage
+    /// a week, is worth a look: federal law (the Consumer Credit Protection Act, 15 U.S.C. 1673) usually stops ordinary
+    /// garnishments at whichever takes less, though support orders and tax levies allow more. OpenBook
     /// takes what the order says and only warns.
     /// </summary>
-    private static void Garnishment(List<(PayLineKind, decimal)> lines, List<BenefitLine> benefits, decimal paid, List<string> warnings)
+    private static void Garnishment(List<(PayLineKind, decimal)> lines, List<BenefitLine> benefits, decimal paid, int periods, List<string> warnings)
     {
         var garnished = benefits.Where(b => b.Kind == PayLineKind.Garnishment).Sum(b => b.Amount);
         if (garnished == 0m)
@@ -660,6 +699,8 @@ public static class PayCalculator
         var disposable = paid - lines.Where(l => PayLineKinds.IsEmployeeTax(l.Item1)).Sum(l => l.Item2);
         if (garnished > Math.Max(0m, disposable) * 0.25m)
             warnings.Add($"The garnishment of {garnished:N2} is more than a quarter of the {Math.Max(0m, disposable):N2} left after taxes. Federal law usually limits an ordinary garnishment to that; child support and tax levies can take more. Check the order.");
+        else if (disposable - garnished < ProtectedPayPerWeek * 52m / periods)
+            warnings.Add($"The garnishment of {garnished:N2} leaves {disposable - garnished:N2} of the {disposable:N2} left after taxes. Federal law usually protects {ProtectedPayPerWeek * 52m / periods:N2} of it (30 times the minimum wage for each week); child support and tax levies can take more. Check the order.");
     }
 
     /// <summary>Warns when the year's deferrals or HSA contributions pass the IRS limits (the employee is the one taxed on an excess).</summary>
@@ -677,6 +718,9 @@ public static class PayCalculator
             warnings.Add($"HSA contributions, the employee's and yours, reach {input.YearToDate.HsaContributions + hsa:N2} this year with this check, over the {table.Year} {(input.HsaFamily ? "family" : "self-only")} limit of {hsaLimit:N2}. Lower them or end them for the year.");
     }
 
+    /// <summary>The check pays only a bonus or commission: the period's regular pay is on another one.</summary>
+    private static bool SupplementalOnly(PayInput input) => input.Earnings.All(e => e.Amount == 0m || PayLineKinds.IsSupplemental(e.Kind));
+
     private static decimal Amount(List<(PayLineKind, decimal)> lines, PayLineKind kind) => lines.Where(l => l.Item1 == kind).Sum(l => l.Item2);
 
     /// <summary>Pub 15-T Worksheet 1A, with supplemental wages at the flat rate when Pub 15 section 7 allows it.</summary>
@@ -686,7 +730,7 @@ public static class PayCalculator
         var w4 = input.Federal;
         if (w4.Exempt)
         {
-            steps.Add(new(Tax, "Exempt", "The employee's W-4 claims exemption from withholding (it ends February 15 unless a new W-4 comes in).", 0m));
+            steps.Add(new(Tax, "Exempt", "The employee's W-4 claims exemption from withholding (it ends the next February 15 unless a new W-4 comes in).", 0m));
             var overMillion = Math.Max(0m, input.YearToDate.SupplementalWages + supplemental - Math.Max(SupplementalMillion, input.YearToDate.SupplementalWages));
             if (overMillion <= 0m)
                 return 0m;
@@ -697,9 +741,11 @@ public static class PayCalculator
 
         // Supplemental wages at the flat rate need income tax withheld from regular wages this year (or last: unknown
         // here, so this year's only); otherwise they're added to regular wages (the aggregate method).
-        var flat = supplemental > 0m && (input.YearToDate.FederalIncomeTaxWithheld > 0m || Worksheet1A(table, w4, regular, periods) > 0m);
+        var only = SupplementalOnly(input);
+        var flat = supplemental > 0m && (input.YearToDate.FederalIncomeTaxWithheld > 0m || !only && Worksheet1A(table, w4, regular, periods) > 0m);
         var withRegular = flat ? regular : regular + supplemental;
-        var tentative = Worksheet1A(table, w4, withRegular, periods, steps);
+        // With no regular pay on the check, the flat rate is all there is: the W-4's yearly and per-period amounts belong to the regular paychecks.
+        var tentative = flat && only ? 0m : Worksheet1A(table, w4, withRegular, periods, steps);
 
         if (!flat || supplemental == 0m)
         {

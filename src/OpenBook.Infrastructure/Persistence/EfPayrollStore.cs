@@ -17,6 +17,26 @@ internal sealed class EfPayrollStore(OpenBookDbContext db) : IPayrollStore
         (await db.Paychecks.Where(p => employeeId == null || p.EmployeeId == employeeId).ToListAsync(ct))
             .OrderByDescending(p => p.PayDate).ThenByDescending(p => p.Number).ThenByDescending(p => p.CreatedAt.UtcTicks).ToList();
 
+    public async Task<IReadOnlyList<Paycheck>> ReadPaychecksAsync(PaycheckFilter filter, CancellationToken ct)
+    {
+        var query = db.Paychecks.AsNoTracking();
+        if (filter.EmployeeId is { } employee)
+            query = query.Where(p => p.EmployeeId == employee);
+        if (filter.Status is { } status)
+            query = query.Where(p => p.Status == status);
+        if (filter.PaidFrom is { } from)
+            query = query.Where(p => p.PayDate >= from);
+        if (filter.PaidTo is { } to)
+            query = query.Where(p => p.PayDate <= to);
+        if (filter.PeriodFrom is { } start)
+            query = query.Where(p => p.PeriodEnd >= start);
+        if (filter.PeriodTo is { } end)
+            query = query.Where(p => p.PeriodStart <= end);
+        if (filter.NoBankFile)
+            query = query.Where(p => p.PaidBy == PaidBy.DirectDeposit && p.AchBatchId == null);
+        return (await query.ToListAsync(ct)).OrderByDescending(p => p.PayDate).ThenByDescending(p => p.Number).ThenByDescending(p => p.CreatedAt.UtcTicks).ToList();
+    }
+
     public Task<Paycheck?> GetPaycheckAsync(Guid id, CancellationToken ct) => db.Paychecks.SingleOrDefaultAsync(p => p.Id == id, ct);
 
     public async Task<int> LastPaycheckNumberAsync(CancellationToken ct) => await db.Paychecks.MaxAsync(p => (int?)p.Number, ct) ?? 0;

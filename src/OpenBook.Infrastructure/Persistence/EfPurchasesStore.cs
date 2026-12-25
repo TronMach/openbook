@@ -208,6 +208,12 @@ internal sealed class EfPurchasesStore(OpenBookDbContext db) : IPurchasesStore
             .SelectMany(c => c.Applications, (c, a) => new { c.Id, a.BillId })
             .Where(r => billIds.Contains(r.BillId)).Select(r => r.Id).Distinct().ToListAsync(ct);
 
+    public async Task<IReadOnlyList<DocumentSettlement>> ListVendorCreditApplicationsAsync(DateOnly? fromDate, DateOnly toDate, CancellationToken ct) =>
+        (await db.VendorCredits.AsNoTracking().Where(c => c.Status == DocumentStatus.Posted)
+            .SelectMany(c => c.Applications, (c, a) => new { c.Id, a.BillId, a.AppliedOn, a.Amount })
+            .Where(r => r.AppliedOn <= toDate && (fromDate == null || r.AppliedOn >= fromDate)).ToListAsync(ct))
+            .Select(r => new DocumentSettlement(r.BillId, r.Id, r.AppliedOn, r.Amount)).ToList();
+
     public async Task<IReadOnlyList<VendorRefund>> ListPostedRefundsOfVendorCreditsAsync(IReadOnlyCollection<Guid> vendorCreditIds, CancellationToken ct) =>
         vendorCreditIds.Count == 0 ? [] : await db.VendorRefunds.AsNoTracking()
             .Where(r => r.Status == DocumentStatus.Posted && vendorCreditIds.Contains(r.VendorCreditId)).ToListAsync(ct);

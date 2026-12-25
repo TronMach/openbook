@@ -103,7 +103,7 @@ A real owner-operator's settlement statement was compared with OpenBook: its mon
 
 ### Entry, lists and pricing (L20, planned 2026-11-30)
 
-Asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices (L17–L19 are the wholesale edition). Plan and sizes in `docs/dev/entry-and-pricing-plan.md`: E1 keyboard shortcuts page; E2 line tax shown and flipped per line; E3 line grids with a blank line always ready and arrow keys; E4 item custom fields on entry; E5 editing an item from the document; E6 saved drafts (own, admins all); E7 lists 100 at a time with search; E8 price lists showing only what differs; E9 custom fields changed on a price list; E10 price lists based on another list. Not built yet.
+Asked for by a user who enters many invoices by keyboard, keeps a large catalogue and gives a few customers their own prices (L17–L19 are the wholesale edition). Plan and sizes in `docs/dev/entry-and-pricing-plan.md`: E1 keyboard shortcuts page; E2 line tax shown and flipped per line; E3 line grids with a blank line always ready and arrow keys; E4 item custom fields on entry; E5 editing an item from the document; E6 saved drafts (own, admins all); E7 lists 100 at a time with search; E8 price lists showing only what differs; E9 custom fields changed on a price list; E10 price lists based on another list. Built, E1 to E10, 2026-11-30 to 12-01; the rules are in the area files the plan names.
 
 ### Scanning checks (L21, planned 2026-12-03)
 
@@ -111,7 +111,7 @@ Read checks from customers and donors: upload scans or photos, OpenBook reads th
 
 ### Salespeople's access (L22, planned 2026-12-03)
 
-A salesperson sees only their own customers (or territories), only those customers' prices, never cost or margin, and needs a manager's approval past a discount limit. Plan and sizes in `docs/dev/sales-access-plan.md`: S1 users linked to sales reps, customer scope on permission sets; S2 the customer filter in every store, page, picker, search and API answer; S3 reports and exports; S4 prices only from the customer; S5 cost and margin hidden; S6 discount limit and quote approval; S7 territories and the guide. First access by record rather than area. Not built yet.
+A salesperson sees only their own customers (or territories), only those customers' prices, never cost or margin, and needs a manager's approval past a discount limit. Plan and sizes in `docs/dev/sales-access-plan.md`: S1 users linked to sales reps, customer scope on permission sets; S2 the customer filter in every store, page, picker, search and API answer; S3 reports and exports; S4 prices only from the customer; S5 cost and margin hidden; S6 discount limit and quote approval; S7 territories and the guide. First access by record rather than area. Built, S1 to S7, by 2026-12-06; the rules are in `docs/dev/security-sales-access.md`.
 
 ### Reaching Server for Windows from outside (L23, planned 2026-12-13)
 

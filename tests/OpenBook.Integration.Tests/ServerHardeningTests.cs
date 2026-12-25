@@ -50,6 +50,16 @@ public sealed class ServerHardeningTests
         db.Clock.UtcNow = db.Clock.UtcNow.AddMinutes(31);
         Assert.True(await Acquire());
         Assert.NotEqual("other-server", await db.InDb(c => c.JobLeases.Select(l => l.Holder).SingleAsync()));
+
+        // Another server's clock is a minute ahead: its lease still counts. One taken with a clock a year ahead doesn't.
+        async Task<bool> AcquireFromOther(DateTimeOffset until)
+        {
+            await db.InDb(c => c.JobLeases.ExecuteUpdateAsync(s => s.SetProperty(l => l.Holder, "other-server").SetProperty(l => l.UntilUnixMs, until.ToUnixTimeMilliseconds())));
+            return await Acquire();
+        }
+
+        Assert.False(await AcquireFromOther(db.Clock.UtcNow.AddMinutes(91)));
+        Assert.True(await AcquireFromOther(db.Clock.UtcNow.AddYears(1)));
     }
 
     [Fact]

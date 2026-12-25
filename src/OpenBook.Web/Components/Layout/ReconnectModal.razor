@@ -7,25 +7,26 @@
             <div></div>
         </div>
         <p class="components-reconnect-first-attempt-visible">
-            Rejoining the server...
+            @L["The connection to OpenBook was lost. Trying again…"]
         </p>
         <p class="components-reconnect-repeated-attempt-visible">
-            Rejoin failed... trying again in <span id="components-seconds-to-next-attempt"></span> seconds.
+            @L["Still not connected. Seconds until the next try:"] <span id="components-seconds-to-next-attempt"></span>
         </p>
         <p class="components-reconnect-failed-visible">
-            Failed to rejoin.<br />Please retry or reload the page.
+            @L["OpenBook can't be reached. Check that it's running, then try again or load the page again."]
         </p>
         <button id="components-reconnect-button" class="components-reconnect-failed-visible">
-            Retry
+            @L["Try again"]
         </button>
         <p class="components-pause-visible">
-            The session has been paused by the server.
+            @L["OpenBook paused this page."]
         </p>
         <p class="components-resume-failed-visible">
-            Failed to resume the session.<br />Please retry or reload the page.
+            @L["This page couldn't be resumed. Try again, or load the page again."]
         </p>
         <button id="components-resume-button" class="components-pause-visible components-resume-failed-visible">
-            Resume
+            @L["Resume"]
         </button>
+        <p class="components-reconnect-drafts">@L["A new document you've started is kept as a draft."]</p>
     </div>
 </dialog>

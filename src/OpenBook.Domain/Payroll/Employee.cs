@@ -148,10 +148,13 @@ public sealed class Employee
     /// <summary>Notes the day the hire was reported to the new hire registry, or clears it.</summary>
     public void SetNewHireReported(DateOnly? on)
     {
-        if (on is { } day && day < HireDate.AddDays(-60))
+        if (on is { } day && IsForEarlierHire(day))
             throw new DomainException("employee.new_hire_date", "The day reported is long before the hire date.");
         NewHireReportedOn = on;
     }
+
+    /// <summary>A report made more than 60 days before the hire date was for an earlier job here: someone away that long is a new hire again.</summary>
+    private bool IsForEarlierHire(DateOnly reported) => reported < HireDate.AddDays(-60);
 
     /// <summary>Notes the day the employee agreed to an electronic W-2, or clears it when they take the consent back.</summary>
     public void SetElectronicW2Consent(DateOnly? on) => ElectronicW2ConsentOn = on;
@@ -211,6 +214,9 @@ public sealed class Employee
         JobTitle = Text.Optional(details.JobTitle, 60, "employee.job_title_too_long", "Job title");
         CaresExempt = WorkState == PayrollStates.Washington && details.CaresExempt;
         (HireDate, EndDate, BirthDate, OvertimeExempt, ClassId) = (details.HireDate, details.EndDate, details.BirthDate, details.OvertimeExempt, details.ClassId);
+        // Hired again: the rehire has to be reported too.
+        if (NewHireReportedOn is { } reported && IsForEarlierHire(reported))
+            NewHireReportedOn = null;
     }
 
     /// <summary>Stores the number protected; null or blank clears it. <paramref name="protect"/> is the server's secret protector.</summary>
@@ -295,6 +301,15 @@ public sealed class Employee
     public FederalSetup Federal => HasW4
         ? new FederalSetup(W4Version, FederalStatus, W4Step2, W4Step3Credits, W4Step4aOtherIncome, W4Step4bDeductions, W4ExtraPerPeriod, W4Allowances, FederalExempt)
         : FederalSetup.None;
+
+    /// <summary>
+    /// The last day a W-4 claiming exemption counts: February 15 of the year after it was given (Pub 15, section 9). Null
+    /// without an exemption, or without the day the W-4 came.
+    /// </summary>
+    public DateOnly? ExemptThrough => HasW4 && FederalExempt && W4ReceivedOn is { } given ? new DateOnly(given.Year + 1, 2, 15) : null;
+
+    /// <summary>The W-4 for a pay date: once an exemption has run out with no new W-4, tax is withheld as single with no adjustments.</summary>
+    public FederalSetup FederalOn(DateOnly payDate) => payDate > ExemptThrough ? FederalSetup.None : Federal;
 
     /// <summary>The G-4 as the calculator reads it; null for someone who doesn't work in Georgia.</summary>
     public GeorgiaSetup? Georgia => !WorksInGeorgia ? null

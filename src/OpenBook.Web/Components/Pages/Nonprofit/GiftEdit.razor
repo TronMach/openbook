@@ -34,7 +34,7 @@
         }
 
         <div class="card">
-            <PostForm Action="@($"/nonprofit/gifts/{g.Id}/edit")" data-enhance="false" data-keep-typed>
+            <PostForm Action="@($"/nonprofit/gifts/{g.Id}/edit")" data-enhance="false">
                 <AntiforgeryToken />
                 <input type="hidden" name="version" value="@_version" />
                 <div class="row">

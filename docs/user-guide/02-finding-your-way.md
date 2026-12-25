@@ -75,7 +75,7 @@ In the assistant, start a new conversation, attach the file, and ask in your own
 
 **Help → Send feedback** is for anything that would make OpenBook easier, however small: an idea or something missing, a screen or wording that could be better, or something that doesn't work. Choose which, write a few words and what would help, and select **Open it on GitHub**. The page you came from (without record numbers) and the version are filled in for you.
 
-GitHub opens in a new tab with an issue ready to send on the OpenBook project. OpenBook sends nothing itself: read it over and select **Create** there, with a free GitHub account. Without one, select **No GitHub account: save it as a file** instead: `openbook-feedback.txt` holds the same words, the page and the version, to send by email or any other way. Issues on GitHub are public, so leave out names, amounts and anything else from your books. A security problem goes privately instead (the project's SECURITY.md says how).
+GitHub opens in a new tab with an issue ready to send on the OpenBook project. OpenBook sends nothing itself: read it over and select **Create** there, with a free GitHub account. A very long text is cut to fit, and says so: paste the rest from OpenBook's page, which stays open. Without one, select **No GitHub account: save it as a file** instead: `openbook-feedback.txt` holds the same words, the page and the version, to send by email or any other way. Issues on GitHub are public, so leave out names, amounts and anything else from your books. A security problem goes privately instead (the project's SECURITY.md says how).
 
 ## Editions
 
@@ -131,9 +131,15 @@ Lists of records and documents (products and services, customers, vendors, the S
 
 ## Choosing from long lists
 
-Wherever you pick a customer, vendor, product or account, the field is a search box: type any part of the name, use the arrow keys to move through the matches and Enter to pick one. Every word you type has to match, in any order, ignoring capitals and accents, so `office sup` finds "Supplies:Office". Accounts can also be found by number. Esc or Tab leaves the list.
+Wherever you pick a customer, vendor, product or account, the field is a search box: type any part of the name, use the arrow keys to move through the matches and Enter to pick one. Every word you type has to match, in any order, ignoring capitals and accents, so `office sup` finds "Supplies:Office". Accounts can also be found by number. Esc closes the list and leaves you in the box; Tab goes on to the next one.
 
 Products can be found by barcode too: scan into the product field and press Enter.
+
+## When a save is refused
+
+When OpenBook can't save a form, the message at the top says why, and what you typed is still in the boxes: put right what it names and save again. For safety a few things aren't kept and have to be entered again, and the page names them: passwords, dates of birth, Social Security, tax ID, bank account, routing and card numbers, keys and codes, and files you'd chosen.
+
+If you'd been signed out while the form was open (see [Getting started](01-getting-started.md#signing-in-and-out)), sign in again and you're back on the form, with a message that it wasn't saved and what you typed still in it. Only you get it back, in the same tab and within half an hour. Longer documents such as invoices and bills keep a draft as you type instead.
 
 ## Keyboard shortcuts
 
@@ -169,7 +175,7 @@ On the lines of invoices, sales receipts, estimates, orders, credit memos, bills
 
 A blank line always waits at the end of those lines and isn't saved. `Tab` from a line's last box goes on to the next line (the × that removes a line is for the mouse; `Ctrl` + `Delete` does it from the keyboard). Clicking into a quantity, rate or amount selects what's there, so what you type replaces it.
 
-Single-key shortcuts are ignored while you're typing in a field, so they never get in the way of data entry.
+Single-key shortcuts are ignored while you're typing in a field, so they never get in the way of data entry. They're also ignored when the keys come as fast as a dictated word, so saying "next" with no box selected doesn't open a page. To turn them off altogether, open **Help → Keyboard shortcuts** and untick **Single-key shortcuts**: the ones with Ctrl or Alt stay on. The choice is remembered on that browser.
 
 The home page has a **Work faster with the keyboard** card with five of them. **Hide this card** puts it away for you (not for anyone else); **Show the keyboard card on the home page again**, at the bottom of the shortcuts page, brings it back.
 

@@ -39,11 +39,23 @@
     else
     {
         <p class="muted">@L["OpenBook works out the taxes from the employee's W-4 and G-4 and their paychecks so far this year. You'll see every amount, and the math behind it, before anything is posted."]</p>
+        @if (_replaced is not null)
+        {
+            <div class="alert notice" role="note">
+                @L["This replaces voided paycheck {0}: its pay period, pay date, hours and extra pay are filled in. Correct what was wrong, then work it out.", _replaced.Number]
+                @if (_replaced.AnyOverridden)
+                {
+                    @(" ")@L["Some of its amounts were typed over. They aren't copied: type them again once this one is worked out, if you still want them."]
+                }
+            </div>
+        }
         <PostForm Action="/payroll/paychecks">
             <AntiforgeryToken />
             <input type="hidden" name="employeeId" value="@_employee.Id" />
             <PaycheckFields Employee="_employee" PeriodStart="_start" PeriodEnd="_end" PayDate="_payDate"
-                            RegularHours="_employee.DefaultHours" />
+                            RegularHours="@(_replaced is null ? _employee.DefaultHours : Hours(PayLineKind.Regular))" OvertimeHours="@Hours(PayLineKind.Overtime)"
+                            Salary="@(_replaced is null ? null : _employee.SalaryFor(_start, _end))" Bonus="@Amount(PayLineKind.Bonus)" Commission="@Amount(PayLineKind.Commission)"
+                            CashTips="@Amount(PayLineKind.CashTips)" ChargedTips="@Amount(PayLineKind.ChargedTips)" Memo="@_replaced?.Memo" />
             <details class="more-options">
                 <summary>@L["A paycheck from before OpenBook"]</summary>
                 <div class="field checkbox">
@@ -62,14 +74,23 @@
     private Employee? _employee;
     private IReadOnlyList<Employee> _employees = [];
     private DateOnly _start, _end, _payDate;
+    private Paycheck? _replaced;
 
     private static readonly IReadOnlyList<PayLineKind> PayrollEndpointsKinds = OpenBook.Web.Endpoints.PayrollEndpoints.TypedKinds;
 
     [SupplyParameterFromQuery(Name = "employee")]
     public Guid? EmployeeId { get; set; }
 
+    /// <summary>The employee's voided paycheck this one is made in place of.</summary>
+    [SupplyParameterFromQuery(Name = "replace")]
+    public Guid? ReplaceId { get; set; }
+
     [SupplyParameterFromQuery]
     public string? Error { get; set; }
+
+    private decimal? Hours(PayLineKind kind) => _replaced?.Lines.FirstOrDefault(l => l.Kind == kind || kind == PayLineKind.Regular && l.Kind == PayLineKind.Salary)?.Hours;
+
+    private decimal? Amount(PayLineKind kind) => _replaced?.Amount(kind);
 
     protected override async Task OnInitializedAsync()
     {
@@ -79,6 +100,13 @@
             _employee = await Payroll.GetEmployeeAsync(id);
         if (_employee is null)
             return;
+        if (ReplaceId is { } old && (await Payroll.GetPaycheckAsync(old))?.Paycheck is { Status: PaycheckStatus.Voided } voided && voided.EmployeeId == _employee.Id)
+        {
+            _replaced = voided;
+            (_start, _end, _payDate) = (voided.PeriodStart, voided.PeriodEnd, voided.PayDate);
+            return;
+        }
+
         _payDate = CompanyTime.Today;
         _end = _payDate;
         _start = _employee.Frequency switch

@@ -12,8 +12,12 @@ namespace OpenBook.Infrastructure.Persistence;
 /// <summary>Where the company file lives and where safety copies go.</summary>
 /// <param name="ConnectionString">Includes the encryption key (as Password) when the file is encrypted.</param>
 /// <param name="Encrypted">The company file is encrypted with SQLCipher; backups and safety copies are encrypted with the same key.</param>
-public sealed record OpenBookStorage(string ConnectionString, string BackupDirectory, bool Encrypted = false, DatabaseProvider Provider = DatabaseProvider.Sqlite)
+/// <param name="RestoreHint">How to put a backup back when OpenBook can't start, up to the file's name: the host knows its own command.</param>
+public sealed record OpenBookStorage(string ConnectionString, string BackupDirectory, bool Encrypted = false, DatabaseProvider Provider = DatabaseProvider.Sqlite,
+    string RestoreHint = OpenBookStorage.PlainRestoreHint)
 {
+    public const string PlainRestoreHint = "with OpenBook stopped, run: restore-backup";
+
     /// <summary>Where "save to folder" email delivery writes messages: a "mail" folder beside the backups folder.</summary>
     public string MailDirectory => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(BackupDirectory)) ?? ".", "mail");
 }
@@ -143,6 +147,9 @@ internal sealed class SqliteBackupService(
             else
                 await ReplaceAsync(unreadable, safetyCopy, workConnection);
             SqliteConnection.ClearAllPools();
+            // The books are whole and up to date now, whatever an update that didn't finish had left.
+            if (LiveFile(storage.ConnectionString) is { } restored)
+                UpdateMarker.Delete(restored);
 
             await using var db = new OpenBookDbContext(dbOptions);
             var company = await db.Companies.AsNoTracking().SingleAsync(CancellationToken.None);
@@ -268,18 +275,29 @@ internal sealed class SqliteBackupService(
 
     private const int PreUpgradeCopiesKept = 3;
 
+    /// <summary>What a start is about to update: the company file, and the copy made of it before the update began.</summary>
+    /// <param name="Copy">Null when the copy isn't there any more, or was never needed (<paramref name="HasCompany"/> false).</param>
+    /// <param name="HasCompany">False for a new file, or one whose company isn't set up yet: nothing in it to lose.</param>
+    internal sealed record Update(string File, string? Copy, bool HasCompany);
+
     /// <summary>
     /// Before migrating a company file at start: a lock row left by an upgrade that was killed would hang every later start,
-    /// and only one OpenBook runs on a SQLite file, so it can only be stale; and when migrations are waiting, a
-    /// <c>pre-upgrade-</c> copy beside the other backups, so an upgrade that goes wrong can be undone.
+    /// and only one OpenBook runs on a SQLite file, so it can only be stale; and a <c>pre-upgrade-</c> copy beside the other
+    /// backups, with an <see cref="UpdateMarker"/> naming it, so an update that's cut short or fails can be undone. An update
+    /// already marked as unfinished keeps its copy: another would be of a half-updated file, and push the good one out.
     /// </summary>
-    internal static async Task PrepareToMigrateAsync(OpenBookDbContext db, OpenBookStorage storage, CancellationToken ct)
+    /// <returns>Null for a database in memory.</returns>
+    internal static async Task<Update?> PrepareToMigrateAsync(OpenBookDbContext db, OpenBookStorage storage, CancellationToken ct)
     {
         var connection = new SqliteConnectionStringBuilder(storage.ConnectionString);
-        if (string.IsNullOrEmpty(connection.DataSource) || connection.Mode == SqliteOpenMode.Memory || connection.DataSource == ":memory:" || !File.Exists(connection.DataSource))
-            return;
+        if (string.IsNullOrEmpty(connection.DataSource) || connection.Mode == SqliteOpenMode.Memory || connection.DataSource == ":memory:")
+            return null;
+        var file = Path.GetFullPath(connection.DataSource);
+        if (!File.Exists(file))
+            return new Update(file, null, HasCompany: false);
 
-        bool upgrading;
+        bool hasCompany;
+        List<string> applied;
         await db.Database.OpenConnectionAsync(ct);
         try
         {
@@ -292,17 +310,27 @@ internal sealed class SqliteBackupService(
                 await clear.ExecuteNonQueryAsync(ct);
             }
 
-            upgrading = tables.Contains("__EFMigrationsHistory")
-                && await ScalarAsync<long>(open, """SELECT COUNT(*) FROM "__EFMigrationsHistory";""", ct) > 0
-                && (await db.Database.GetPendingMigrationsAsync(ct)).Any();
+            applied = tables.Contains("__EFMigrationsHistory") ? await ListAsync(open, """SELECT "MigrationId" FROM "__EFMigrationsHistory";""", ct) : [];
+            hasCompany = tables.Contains("Companies") && await ScalarAsync<long>(open, """SELECT COUNT(*) FROM "Companies";""", ct) > 0;
         }
         finally
         {
             await db.Database.CloseConnectionAsync();
         }
 
-        if (!upgrading)
-            return;
+        var newest = db.Database.GetMigrations().Max(StringComparer.Ordinal)!;
+        if (UpdateMarker.Read(file) is { } marker && marker.Unfinished(applied))
+        {
+            // This version may be a newer one than the one that was cut short.
+            if (marker.To != newest)
+                (marker with { To = newest }).Write(file);
+            var kept = Path.Combine(storage.BackupDirectory, marker.Copy);
+            return new Update(file, marker.Copy.Length > 0 && File.Exists(kept) ? kept : null, HasCompany: true);
+        }
+
+        if (!hasCompany)
+            return new Update(file, null, HasCompany: false);
+
         Directory.CreateDirectory(storage.BackupDirectory);
 
         // Half a copy left by a start that was stopped or ran out of room: never a backup, and it takes the room.
@@ -320,8 +348,8 @@ internal sealed class SqliteBackupService(
         catch (Exception ex) when (ex is DbException or IOException or UnauthorizedAccessException)
         {
             SqliteConnection.ClearAllPools();
-            foreach (var file in new[] { part, part + "-journal", part + "-wal", part + "-shm" })
-                File.Delete(file);
+            foreach (var made in new[] { part, part + "-journal", part + "-wal", part + "-shm" })
+                File.Delete(made);
 
             // A damaged company file is said as such by the caller.
             if (ex is SqliteException { SqliteErrorCode: SqliteCorrupt or SqliteNotADatabase })
@@ -332,8 +360,54 @@ internal sealed class SqliteBackupService(
                 : $"This version of OpenBook needs to update the company file, and it first makes a copy of it in {storage.BackupDirectory}, but the copy couldn't be made: {ex.Message} So it hasn't updated it, and the company file hasn't been changed.");
         }
 
-        foreach (var old in Directory.GetFiles(storage.BackupDirectory, "pre-upgrade-*.openbook.db").OrderDescending(StringComparer.Ordinal).Skip(PreUpgradeCopiesKept))
-            File.Delete(old);
+        ct.ThrowIfCancellationRequested();
+        new UpdateMarker(Path.GetFileName(copy), applied.Max(StringComparer.Ordinal) ?? "", newest).Write(file);
+        return new Update(file, copy, HasCompany: true);
+    }
+
+    /// <summary>
+    /// After an update that finished: the marker goes, and older pre-upgrade copies, the newest few and the one just made
+    /// kept. (One with a later name was made while the computer's clock was ahead, so it counts as older.)
+    /// </summary>
+    /// <returns>False when the marker couldn't be deleted.</returns>
+    internal static bool FinishUpdate(Update update, OpenBookStorage storage)
+    {
+        var deleted = UpdateMarker.Delete(update.File);
+        if (update.Copy is not null)
+        {
+            var own = Path.GetFileName(update.Copy);
+            foreach (var old in Directory.GetFiles(storage.BackupDirectory, "pre-upgrade-*.openbook.db")
+                .OrderByDescending(f => string.CompareOrdinal(Path.GetFileName(f), own) <= 0).ThenByDescending(f => f, StringComparer.Ordinal).Skip(PreUpgradeCopiesKept))
+            {
+                try
+                {
+                    File.Delete(old);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // In use or protected: only an old copy too many. The next update tries again.
+                }
+            }
+        }
+
+        return deleted;
+    }
+
+    /// <summary>What to do when the update of <paramref name="update"/> failed, now or because an earlier one was cut short.</summary>
+    internal static DomainException UpdateFailed(Update update, OpenBookStorage storage, string why)
+    {
+        if (!update.HasCompany)
+        {
+            return new DomainException("company.not_finished",
+                $"OpenBook couldn't finish making the company file {update.File}: {why} No company is set up in it, so nothing is lost: delete or rename that file and start OpenBook again.");
+        }
+
+        var goBack = update.Copy is { } copy
+            ? $"put back the copy OpenBook made before the update ({Path.GetFileName(copy)}): {storage.RestoreHint} \"{copy}\" (if that's refused, use your newest backup from before the update)"
+            : $"put back your newest backup, since the copy OpenBook made before the update isn't in {storage.BackupDirectory} any more: {storage.RestoreHint} <the backup file>";
+        return new DomainException("company.update_unfinished",
+            $"OpenBook couldn't finish updating the company file {update.File}: {why} It keeps the copy from before the update, and doesn't open the file half updated. "
+            + $"Start OpenBook again. If it says this again, {goBack}");
     }
 
     private const string PartSuffix = ".part";

@@ -16,7 +16,7 @@
                 <label for="threshold">Reporting threshold</label>
                 <input id="threshold" name="threshold" type="number" step="0.01" min="0" value="@(Threshold?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"
                        placeholder="@PayablesService.DefaultThreshold(YearValue).ToString("0", System.Globalization.CultureInfo.InvariantCulture)" />
-                <span class="hint">$600 through 2025 and $2,000 for 2026. From 2027 it's adjusted for inflation: enter the IRS figure for the year.</span>
+                <span class="hint">$600 through 2025 and $2,000 for 2026. From 2027 it's adjusted for inflation: enter the IRS figure for the year. Gross proceeds paid to an attorney (1099-MISC box 10) are reported from $600 in every year.</span>
             </div>
         </div>
         <div class="actions">
@@ -45,7 +45,7 @@
             <header class="report-heading">
                 <h1>1099 summary for @_report.Year</h1>
                 <p>@_companyName</p>
-                <p>Vendors tracked for 1099s · threshold @Labels.Amount(_report.Threshold) · refunds @(_report.RefundsNetted ? "taken off the totals" : "shown, not taken off")</p>
+                <p>Vendors tracked for 1099s · threshold @Labels.Amount(_report.Threshold)@(_report.AttorneyThreshold is { } attorneys ? $" ({Labels.Amount(attorneys)} for attorneys' gross proceeds)" : "") · refunds @(_report.RefundsNetted ? "taken off the totals" : "shown, not taken off")</p>
             </header>
 
             @if (_report.HistoryImported)

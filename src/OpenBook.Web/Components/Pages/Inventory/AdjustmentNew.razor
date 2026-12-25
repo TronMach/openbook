@@ -158,6 +158,7 @@
             .Where(a => a.Type is AccountType.CostOfGoodsSold or AccountType.Expense or AccountType.OtherExpense or AccountType.Equity or AccountType.OtherIncome)
             .ToList();
         Input ??= new AdjustmentModel { Date = CompanyTime.Today };
+        Input.Lines ??= []; // A post with no line fields leaves it null.
         while (Input.Lines.Count < Rows)
             Input.Lines.Add(new LineModel());
         if (PresetItem is { } preset && Input.Lines.All(l => l.ItemId is null))

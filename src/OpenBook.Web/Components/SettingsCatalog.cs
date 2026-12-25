@@ -228,7 +228,7 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
                     {
                         var payroll = Get<OpenBook.Application.Payroll.PayrollService>();
                         return await payroll.IsOnAsync()
-                            ? L["On · Georgia unemployment {0}%", (await payroll.GetSettingsAsync()).SutaPercent].Value
+                            ? L["On · Georgia unemployment {0}%", (await payroll.GetSettingsAsync()).SutaPercentFor(CompanyTime.Today.Year)].Value
                             : L["Off"].Value;
                     }),
                     Keywords: "payroll employees paychecks wages w-4 g-4 suta withholding tax tables deposit schedule 941 g-7 dol-4 semiweekly"),

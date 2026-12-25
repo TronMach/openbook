@@ -443,11 +443,12 @@ public static class NonprofitEndpoints
 
         // Shared cost allocations.
         app.MapPost("/nonprofit/allocations/rules", async (IFormCollection form, AllocationService allocations, CancellationToken ct) =>
-        {
-            var shares = Enumerable.Range(0, 8).Select(i => new AllocationShareDraft(Id(form[$"class:{i}"]) ?? Guid.Empty, Number(form[$"percent:{i}"]) ?? 0m)).ToList();
-            return await Back("/nonprofit/allocations", () => allocations.SaveAsync(Id(form["id"]),
-                new AllocationRuleDetails(form["name"].ToString(), Id(form["accountId"]) ?? Guid.Empty, Id(form["poolClassId"]), shares, form["monthly"] == "true"), ct));
-        }).RequireAuthorization();
+            await Back("/nonprofit/allocations", () =>
+            {
+                var shares = Enumerable.Range(0, 8).Select(i => new AllocationShareDraft(Id(form[$"class:{i}"]) ?? Guid.Empty, Number(form[$"percent:{i}"]) ?? 0m)).ToList();
+                return allocations.SaveAsync(Id(form["id"]),
+                    new AllocationRuleDetails(form["name"].ToString(), Id(form["accountId"]) ?? Guid.Empty, Id(form["poolClassId"]), shares, form["monthly"] == "true"), ct);
+            })).RequireAuthorization();
 
         app.MapPost("/nonprofit/allocations/rules/{id:guid}/active", async (Guid id, IFormCollection form, AllocationService allocations, CancellationToken ct) =>
             await Back("/nonprofit/allocations", () => allocations.SetActiveAsync(id, form["active"] == "true", ct))).RequireAuthorization();
@@ -472,14 +473,15 @@ public static class NonprofitEndpoints
 
         // Fields: account:{i}, amount:{i}.
         app.MapPost("/nonprofit/grants/{id:guid}/budget", async (Guid id, IFormCollection form, GrantService grants, CancellationToken ct) =>
-        {
-            var lines = form.Keys.Where(k => k.StartsWith("account:", StringComparison.Ordinal))
-                .Select(k => (Account: Id(form[k]), Amount: Number(form["amount:" + k["account:".Length..]]) ?? 0m,
-                    Category: form["category:" + k["account:".Length..]].ToString() is { Length: > 0 } c ? c : null))
-                .Where(l => l.Account is not null && (l.Amount != 0m || l.Category is not null))
-                .Select(l => new GrantBudgetDraft(l.Account!.Value, l.Amount, l.Category)).ToList();
-            return await Back($"/nonprofit/grants/{id}", () => grants.SetBudgetAsync(id, lines, ct));
-        }).RequireAuthorization();
+            await Back($"/nonprofit/grants/{id}", () =>
+            {
+                var lines = form.Keys.Where(k => k.StartsWith("account:", StringComparison.Ordinal))
+                    .Select(k => (Account: Id(form[k]), Amount: Number(form["amount:" + k["account:".Length..]]) ?? 0m,
+                        Category: form["category:" + k["account:".Length..]].ToString() is { Length: > 0 } c ? c : null))
+                    .Where(l => l.Account is not null && (l.Amount != 0m || l.Category is not null))
+                    .Select(l => new GrantBudgetDraft(l.Account!.Value, l.Amount, l.Category)).ToList();
+                return grants.SetBudgetAsync(id, lines, ct);
+            })).RequireAuthorization();
 
         app.MapPost("/nonprofit/grants/{id:guid}/receipts/{line:int}/void", async (Guid id, int line, IFormCollection form, GrantService grants, ClosedPeriodOverride closing, CancellationToken ct) =>
         {

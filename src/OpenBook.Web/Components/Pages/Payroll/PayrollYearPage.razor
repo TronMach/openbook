@@ -65,6 +65,7 @@
             }
             else
             {
+                <div class="table-wrap">
                 <table class="data">
                     <thead>
                         <tr>
@@ -97,7 +98,7 @@
                                 <td>
                                     @if (r.CanFillW2)
                                     {
-                                        <ActionLink Href="@($"/payroll/years/{Year}/w2/{w.EmployeeId}.pdf")" target="_blank">@L["W-2 (PDF)"]</ActionLink>
+                                        <ActionLink Href="@($"/payroll/years/{Year}/w2/{w.EmployeeId}.pdf")" target="_blank">@L["W-2 (PDF)"]<span class="visually-hidden">@(" " + e?.Name)</span></ActionLink>
                                     }
                                 </td>
                             </tr>
@@ -116,7 +117,8 @@
                         </tr>
                     </tbody>
                 </table>
-                <p class="hint">@L["Box 6 includes Additional Medicare Tax. Boxes 7 to 14 are left empty: OpenBook doesn't keep tips, dependent care, retirement plans or other box 12 amounts yet. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail."]</p>
+                </div>
+                <p class="hint">@L["Box 6 includes Additional Medicare Tax. OpenBook also fills in tips (box 7), retirement plans, HSA, health coverage and overtime (boxes 12 and 13) and the tipped occupation (14b) from the paychecks: they're on the W-2 itself. Boxes 8, 10, 11 and 14a are left empty: if any applies, such as dependent care, add it. The W-3's totals go to the Social Security Administration inside the W-2 file, so there's no W-3 to mail."]</p>
             }
         </section>
 
@@ -150,6 +152,7 @@
         <section class="card" id="w2-file" aria-labelledby="w2file-title">
             <h2 id="w2file-title">@L["W-2 file for the Social Security Administration and Georgia"] <span class="muted">@L["due {0}", r.DueW2.ToString("d")]</span></h2>
             <p>@L["One file in the SSA's EFW2 layout, with Georgia's state records in it. Check it in AccuWage Online, upload it in the SSA's Business Services Online, then upload the same file in the Georgia Tax Center (W2, EFW-2 format) with the G-1003 below. It holds full Social Security numbers: keep it safe and delete it once it's uploaded."]</p>
+            <p class="hint">@L["Since November 2026 the SSA asks employers who used Business Services Online before to register again. Its code comes by mail and can take up to 20 days, so do it well before the W-2s are due."] <a href="https://www.ssa.gov/employer/returnfilers.html" target="_blank" rel="noopener">@L["How to register, on ssa.gov"]</a></p>
             @if (r.FileProblems.Count > 0)
             {
                 <p>@L["The file needs:"]</p>
@@ -382,7 +385,7 @@
         if (_on && Year is >= 2000 and <= 2100)
         {
             _report = await Years.YearAsync(Year);
-            _efile = await Efile.Check940Async(Year);
+            _efile = Efile.Check940(_report);
         }
     }
 }

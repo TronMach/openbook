@@ -16,6 +16,7 @@
     }
     else
     {
+        <div class="table-wrap">
         <table class="data">
             <thead>
                 <tr>
@@ -28,9 +29,9 @@
                 {
                     var p = v.Paycheck;
                     <tr class="@(p.Status == PaycheckStatus.Voided ? "muted" : "")">
-                        <td><a href="/payroll/paychecks/@p.Id">@p.PayDate.ToString("d")</a></td>
+                        <td>@p.PayDate.ToString("d")</td>
                         <td>@(p.Number > 0 ? p.Number.ToString(System.Globalization.CultureInfo.CurrentCulture) : "")</td>
-                        <td>@v.EmployeeName</td>
+                        <td><a href="/payroll/paychecks/@p.Id">@v.EmployeeName<span class="visually-hidden">, @L["paid {0}", p.PayDate.ToString("d")]</span></a></td>
                         <td>@PayrollLabels.Status(L, p)@(p.AnyOverridden ? " " + L["(amounts typed)"] : "")</td>
                         <td class="num">@p.Gross.ToString("N2")</td>
                         <td class="num">@p.EmployeeTaxes.ToString("N2")</td>
@@ -40,6 +41,7 @@
                 }
             </tbody>
         </table>
+        </div>
     }
 </div>
 

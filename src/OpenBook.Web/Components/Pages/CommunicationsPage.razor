@@ -34,8 +34,8 @@
         <section class="card">
             <h2 id="wording">@L["What each email says"]</h2>
             <p class="muted">@L["The subject and message each kind of email starts with. Each email can still be changed before it goes."]</p>
-            <div class="table-scroll">
-                <table class="table">
+            <div class="table-wrap">
+                <table class="data">
                     <thead><tr><th>@L["Email"]</th><th>@L["Subject"]</th><th>@L["Wording"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
                     <tbody>
                         @foreach (var t in _wording)
@@ -67,8 +67,8 @@
         else
         {
             <p class="muted">@L["The latest {0} emails and texts. Each document also lists its own under Email history.", _sent.Count]</p>
-            <div class="table-scroll">
-                <table class="table">
+            <div class="table-wrap">
+                <table class="data">
                     <thead><tr><th>@L["Sent"]</th><th>@L["How"]</th><th>@L["What"]</th><th>@L["To"]</th><th>@L["Subject or message"]</th><th>@L["By"]</th></tr></thead>
                     <tbody>
                         @foreach (var m in _sent)

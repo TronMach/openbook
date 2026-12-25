@@ -276,7 +276,7 @@ public static class PurchasingEndpoints
             var text = value.ToString().Trim();
             if (text.Length == 0)
                 continue;
-            yield return (line, StatementValues.TryParseAmount(text, out var amount) || decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out amount)
+            yield return (line, StatementValues.TryParseAmount(text, out var amount) || FormNumbers.TryNumber(text, out amount)
                 ? amount
                 : throw new DomainException("purchaseorder.number_invalid", $"'{text}' isn't a number."));
         }
@@ -386,7 +386,7 @@ public static class PurchasingEndpoints
     {
         var text = value?.Trim();
         return string.IsNullOrEmpty(text) ? null
-            : decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var number) || StatementValues.TryParseAmount(text, out number) ? number
+            : FormNumbers.TryNumber(text, out var number) || StatementValues.TryParseAmount(text, out number) ? number
             : throw new DomainException("reorder.number_invalid", $"'{text}' isn't a number.");
     }
 

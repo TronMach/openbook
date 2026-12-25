@@ -251,11 +251,46 @@ public class PayrollQuarterTests
     }
 
     [Fact]
+    public void The_rate_paychecks_used_is_the_one_that_gives_each_ones_tax()
+    {
+        static (decimal, decimal) At(decimal wages, decimal rate) => (wages, decimal.Round(wages * rate / 100m, 2, MidpointRounding.AwayFromZero));
+        foreach (var rate in new[] { 2.64m, 0.04m, 1.235m, 3.1234m, 0m })
+            Assert.Equal(rate, QuarterForms.RateUsed([At(1_237.41m, rate), At(983.07m, rate), At(7_279.52m, rate), At(9_500m, rate)]));
+        // Typed over on one paycheck, two rates, or no taxable wages: no one rate.
+        Assert.Null(QuarterForms.RateUsed([At(1_000m, 2.64m), (1_000m, 25m)]));
+        Assert.Null(QuarterForms.RateUsed([At(1_000m, 2.64m), At(1_000m, 4m)]));
+        Assert.Null(QuarterForms.RateUsed([(0m, 5m)]));
+        Assert.Null(QuarterForms.RateUsed([]));
+    }
+
+    [Fact]
+    public void A_100000_day_makes_later_quarters_semiweekly_through_the_next_year()
+    {
+        bool Since(DateOnly quarter) => Deposits.SemiweeklySince100000Day([new Liability(D(2026, 2, 6), 150_000m)], DepositSchedule.Monthly, quarter);
+        Assert.Equal([false, true, true, false], new[] { D(2026, 1, 1), D(2026, 4, 1), D(2027, 10, 1), D(2028, 1, 1) }.Select(Since));
+    }
+
+    [Fact]
+    public void Line_16_needs_the_liability_at_100000_even_after_a_quarter_under_2500()
+    {
+        // Form 941 (Rev. March 2026), line 16's first box.
+        var a = Guid.NewGuid();
+        Form941 With(decimal each) => Form941.Build(2027, 2, [Check(a, D(2027, 4, 9), 60_000m, each), Check(a, D(2027, 5, 7), 60_000m, each), Check(a, D(2027, 6, 4), 60_000m, each)],
+            0m, DepositSchedule.Monthly, 2_000m);
+        Assert.Equal(Form941Schedule.UnderLimit, With(1_000m).Schedule);
+        Assert.True(With(30_000m).TotalTaxes >= 100_000m);
+        Assert.Equal(Form941Schedule.Monthly, With(30_000m).Schedule);
+    }
+
+    [Fact]
     public void A_payment_is_for_one_quarter_in_cents()
     {
-        Assert.Throws<DomainException>(() => PayrollPayment.Validate(D(2027, 3, 31), D(2027, 4, 1), 10m));
-        Assert.Throws<DomainException>(() => PayrollPayment.Validate(D(2027, 3, 1), D(2027, 3, 31), 10.001m));
-        Assert.Throws<DomainException>(() => PayrollPayment.Validate(D(2027, 3, 1), D(2027, 3, 31), 0m));
-        PayrollPayment.Validate(D(2027, 3, 1), D(2027, 3, 31), 10.01m);
+        Assert.Throws<DomainException>(() => PayrollPayment.Validate(PayrollAgency.Irs941, D(2027, 3, 31), D(2027, 4, 1), 10m));
+        Assert.Throws<DomainException>(() => PayrollPayment.Validate(PayrollAgency.Irs941, D(2027, 3, 1), D(2027, 3, 31), 10.001m));
+        Assert.Throws<DomainException>(() => PayrollPayment.Validate(PayrollAgency.Irs941, D(2027, 3, 1), D(2027, 3, 31), 0m));
+        PayrollPayment.Validate(PayrollAgency.Irs941, D(2027, 3, 1), D(2027, 3, 31), 10.01m);
+        // Carried FUTA is for several quarters of one year.
+        PayrollPayment.Validate(PayrollAgency.Irs940, D(2027, 1, 8), D(2027, 12, 31), 84m);
+        Assert.Throws<DomainException>(() => PayrollPayment.Validate(PayrollAgency.Irs940, D(2026, 12, 31), D(2027, 1, 8), 84m));
     }
 }

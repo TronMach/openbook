@@ -204,7 +204,7 @@
         _itemId = Input.ItemId ?? (Item is { } chosen && _assemblies.Any(a => a.Id == chosen) ? chosen : _assemblies[0].Id);
         if (Input.Quantity is { } q)
             _quantity = q;
-        else if (decimal.TryParse(Quantity, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var parsed) && parsed > 0m)
+        else if (OpenBook.Web.Endpoints.FormNumbers.TryNumber(Quantity, out var parsed) && parsed > 0m)
             _quantity = parsed;
         if (Input.Date is { } d)
             _date = d;

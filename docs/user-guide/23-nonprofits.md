@@ -17,7 +17,7 @@ So a restricted gift is income on a restricted account, with the purpose as its 
 
 When you spend money on a purpose, the restriction is met and that much moves to unrestricted. Spending on a subclass counts for the nearest class above it that holds restricted money. **Nonprofit** (`/nonprofit`) lists each purpose, **as of** a date: **received**, **released**, **still restricted**, **spent on it**, and a suggested release (what's been spent but not yet released). Enter an amount and **Release**.
 
-A release posts between "Released From Restricted" and "Released To Unrestricted" on the purpose's class. Total net assets don't change. You can't release more than the purpose holds. Void a release from its page.
+A release posts between "Released From Restricted" and "Released To Unrestricted" on the purpose's class. Total net assets don't change. You can't release more than the purpose holds, on the release's date or on any day from then to today: a release dated back mustn't use money that was already released, even when a later gift would cover it now. Void a release from its page.
 
 ## Functional expenses
 

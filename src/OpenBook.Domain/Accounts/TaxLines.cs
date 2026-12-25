@@ -40,7 +40,8 @@ public sealed record TaxLine(string Key, TaxForm Form, string Line, string Name,
 
 /// <summary>
 /// The income and deduction lines of each return that profit and loss accounts can be mapped to, so the tax
-/// summary can total them. Line numbers follow the 2025 forms; a changed form keeps its keys and changes labels.
+/// summary can total them. Line numbers follow the 2025 forms, and Schedule C's the 2026 one; a changed form keeps its
+/// keys and changes labels (<see cref="Moved"/>).
 /// </summary>
 public static class TaxLines
 {
@@ -49,6 +50,9 @@ public static class TaxLines
 
     /// <summary>Belongs to no form: <see cref="For"/> offers it on every one.</summary>
     public static readonly TaxLine NonDeductible = new(NonDeductibleKey, TaxForm.ScheduleC, "", "Not deductible", false);
+
+    /// <summary>Lines whose number on the form changed after accounts were mapped to their key: 2026's Schedule C put vehicle loans on 16b and energy efficient buildings on 27a.</summary>
+    private static readonly Dictionary<string, string> Moved = new(StringComparer.Ordinal) { ["c.16b"] = "16c", ["c.27a"] = "27b" };
 
     public static readonly IReadOnlyList<TaxLine> All =
     [
@@ -251,5 +255,7 @@ public static class TaxLines
          .Select(l => new TaxLine($"{prefix}.k{l.Line}", form, l.Line, l.Name, l.IsIncome, SeparatelyStated: true));
 
     private static IEnumerable<TaxLine> Form(TaxForm form, string prefix, params (string Line, string Name, bool IsIncome)[] lines) =>
-        lines.Select(l => new TaxLine($"{prefix}.{l.Line.Replace("VIII ", "8.", StringComparison.Ordinal).Replace("IX ", "9.", StringComparison.Ordinal)}", form, l.Line, l.Name, l.IsIncome));
+        from l in lines
+        let key = $"{prefix}.{l.Line.Replace("VIII ", "8.", StringComparison.Ordinal).Replace("IX ", "9.", StringComparison.Ordinal)}"
+        select new TaxLine(key, form, Moved.GetValueOrDefault(key, l.Line), l.Name, l.IsIncome);
 }

@@ -52,7 +52,7 @@ Type the employee's federal Form W-4 as they filled it in:
 - **Which form**: 2020 or later, or 2019 or earlier (the old form with allowances).
 - **Filing status**: on an old W-4, "married" is married filing jointly, and "married, but withhold at the higher single rate" is single. An old W-4 has no head of household.
 - **Step 2(c)** ticked, **Step 3** (dependents and other credits, a year), **Step 4(a)** other income, **Step 4(b)** deductions, and **Step 4(c)** extra withholding each paycheck. On an old W-4, the additional amount on line 6 goes in the Step 4(c) box, and its allowances in **Allowances**.
-- **Claims exemption**: no federal income tax is withheld, but Social Security and Medicare still are. Exemption ends each February 15 unless the employee gives you a new W-4.
+- **Claims exemption**: no federal income tax is withheld, but Social Security and Medicare still are. Exemption ends each February 15 unless the employee gives you a new W-4. OpenBook goes by the day you received the W-4: on paychecks from the February 16 after that year, tax is withheld as single with no adjustments, and the paycheck says so. When someone gives you next year's W-4 early, type January 1 of that year as its date.
 
 With no W-4 on file (untick **A W-4 is on file**), federal tax is withheld as single with no adjustments, as the IRS requires.
 
@@ -72,7 +72,7 @@ Type the employee's North Carolina Form NC-4 in **State withholding certificate 
 
 ### How the withholding is worked out
 
-OpenBook uses the annualized method in the Department of Revenue's Form NC-30: the paycheck's wages times the paychecks in a year, less the standard deduction ($12,750, or $19,125 for head of household) and $2,500 for each allowance, times the withholding rate, divided back by the paychecks in a year and rounded to the whole dollar, plus any extra the NC-4 asks for. The rate is North Carolina's income tax rate plus 0.1%: 4.09% for 2026 and 3.59% for 2027. A bonus or commission is added to the paycheck's regular pay. The wages are the same as for federal income tax, so 401(k), 403(b) and cafeteria plan deductions lower them. **Show the math** on each paycheck lists the lines.
+OpenBook uses the annualized method in the Department of Revenue's Form NC-30: the paycheck's wages times the paychecks in a year, less the standard deduction ($12,750, or $19,125 for head of household) and $2,500 for each allowance, times the withholding rate, divided back by the paychecks in a year and rounded to the whole dollar, plus any extra the NC-4 asks for. The rate is North Carolina's income tax rate plus 0.1%: 4.09% for 2026 and 3.59% for 2027. A bonus or commission is added to the paycheck's regular pay; on its own paycheck, once tax has been withheld from the employee's regular pay this year, it's taxed at that rate alone. The wages are the same as for federal income tax, so 401(k), 403(b) and cafeteria plan deductions lower them. **Show the math** on each paycheck lists the lines.
 
 ### Unemployment
 
@@ -131,11 +131,11 @@ OpenBook uses the formula in the Department of Revenue's Withholding Tax Tables 
 - the personal exemption ($1,500 for S and MS, $3,000 for M and H, none for 0);
 - $1,000 for each dependent ($500 with yearly wages over $50,000, $300 over $100,000).
 
-What's left is taxed at 2% on the first $500, 4% on the next $2,500 and 5% above (for M: the first $1,000, the next $5,000 and above $6,000), divided back by the paychecks in a year, plus any extra the A-4 asks for. A bonus or commission is added to the paycheck's regular pay. **Show the math** on each paycheck lists the lines.
+What's left is taxed at 2% on the first $500, 4% on the next $2,500 and 5% above (for M: the first $1,000, the next $5,000 and above $6,000), divided back by the paychecks in a year, plus any extra the A-4 asks for. A bonus or commission is added to the paycheck's regular pay; on its own paycheck, once tax has been withheld from the employee's regular pay this year, it's taxed at a flat 5%. **Show the math** on each paycheck lists the lines.
 
 ### Unemployment
 
-Alabama's unemployment is worked out on each employee's first $8,000 of wages a year, at the rate on the Department of Workforce's notice, which you type in **Payroll settings → Other states**. Until you do, the new account rate of 2.7% is used; it includes the 0.06% Employment Security Enhancement Assessment.
+Alabama's unemployment is worked out on each employee's first $8,000 of wages a year (cafeteria plan premiums and HSA included), at the rate on the Department of Workforce's notice, which you type in **Payroll settings → Other states**. Until you do, the new account rate of 2.7% is used; it includes the 0.06% Employment Security Enhancement Assessment.
 
 ### Settings, payments and returns
 
@@ -151,8 +151,8 @@ In **Payroll settings → Other states → Alabama**, choose how your Alabama wi
 
 In Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming there's no state income tax to withhold, and the employee needs no state form like Georgia's G-4. Each state still has its own unemployment tax, which OpenBook works out on each paycheck:
 
-- **The wage base**: each state taxes each employee's wages only up to a yearly amount (2026: Alaska $54,200, Florida $7,000, Nevada $43,700, South Dakota $15,000, Tennessee $7,000, Texas $9,000, Washington $78,200, Wyoming $33,800). Wages count as for Social Security: tips in, cafeteria plan premiums and HSA out. Only paychecks worked out for the same state count toward its base.
-- **Your rate**: each state sends you a rate notice. Type the rate in **Payroll settings → Other states**, with the year it's for. Until you do, the state's new employer rate is used where it has one for everyone (Alaska 1.0%, Florida 2.7%, Nevada 2.95%, South Dakota 1.2%, Tennessee 2.7%, Texas 2.7%), and each paycheck says so. Washington and Wyoming give a new employer its industry's rate, so their unemployment isn't worked out until you type yours.
+- **The wage base**: each state taxes each employee's wages only up to a yearly amount (2026: Alaska $54,200, Florida $7,000, Nevada $43,700, South Dakota $15,000, Tennessee $7,000, Texas $9,000, Washington $78,200, Wyoming $33,800). Wages count as for Social Security: tips in, cafeteria plan premiums and HSA out, except that Nevada and Washington (and Alabama) count what an employee puts into a cafeteria plan as wages. Only paychecks worked out for the same state count toward its base.
+- **Your rate**: each state sends you a rate notice. Type the rate in **Payroll settings → Other states**, with the year it's for. Typing a new year's rate leaves last year's reports at the rate their paychecks used (Tennessee's and New Hampshire's rate years start July 1, so there check each report's rate against your notice). Until you type one, the state's new employer rate is used where it has one for everyone (Alaska 1.0%, Florida 2.7%, Nevada 2.95%, South Dakota 1.2%, Tennessee 2.7%, Texas 2.7%), and each paycheck says so. Washington and Wyoming give a new employer its industry's rate, so their unemployment isn't worked out until you type yours.
 - **Assessments**: Nevada adds its Career Enhancement Program (0.05%, none at the 5.4% rate) and South Dakota its investment fee (0.55% for a new employer), each worked out on the same wages and shown on its own line. Type your own in the assessment box, or 0 when you don't owe one. For Texas and Washington, put the whole rate from your notice (with its training assessment or funds) in the rate.
 - **Alaska's employee share**: Alaska employees pay 0.5% of the same wages, withheld from their pay.
 - **New Hampshire**: this version doesn't have New Hampshire's wage base yet, so its unemployment isn't worked out. Type it on each paycheck.
@@ -176,7 +176,7 @@ The quarter's page shows each state's report: each employee's gross wages, the p
 
 **Payroll → New paycheck**, then choose the employee. Fill in the **pay period**, the **pay date** (the day they're paid: it decides the tax year), and:
 
-- **Regular hours** (hourly) or **Salary this paycheck** (salaried: the usual share is filled in; change it for a first or last paycheck);
+- **Regular hours** (hourly) or **Salary this paycheck** (salaried: the usual share is filled in; change it for a first or last paycheck). Left as it was filled in, the salary is the one in force on the pay period's last day, whatever dates you choose;
 - **Overtime hours**, for anyone not exempt from overtime;
 - any **Bonus** or **Commission**;
 - **Cash tips reported** (tips the employee kept and reported to you) and **Card tips** (tips customers added to card payments, which you pay out on the paycheck).
@@ -186,12 +186,12 @@ The quarter's page shows each state's report: each employee's gross wages, the p
 ### How the amounts are worked out
 
 - **Federal income tax** follows the worksheet in IRS Publication 15-T for payroll software. The tables for each year come with OpenBook.
-- **Bonuses and commissions** are supplemental wages. Once income tax has been withheld from the employee's regular pay this year, they're taxed at the IRS's flat 22% (37% on supplemental wages over $1 million in a year). Before that, they're added to the paycheck's regular pay.
+- **Bonuses and commissions** are supplemental wages. Once income tax has been withheld from the employee's regular pay this year, they're taxed at the IRS's flat 22% (37% on supplemental wages over $1 million in a year). Before that, they're added to the paycheck's regular pay. A bonus on its own paycheck is taxed at the flat rate alone: the extra withholding on the W-4 and the G-4 stays on the regular paychecks. The usual deductions of a fixed amount are still taken, and the paycheck says so: type 0 for any the period's regular paycheck already takes.
 - **Overtime** is half again the regular rate. On a weekly paycheck, a bonus or commission earned that week raises the regular rate, as the Fair Labor Standards Act requires. On a paycheck covering more than one week, OpenBook warns you to work out each week's overtime and type it in if it differs.
 - **Social Security** (6.2%) stops at the year's wage base ($184,500 in 2026, $192,300 in 2027), and **Medicare** (1.45%) has no limit. The employer pays the same again. **Additional Medicare** (0.9%) is withheld on wages over $200,000 in the year, with no employer share.
 - **FUTA** is 0.6% of each employee's first $7,000 in the year.
 - **Georgia income tax** uses the Department of Revenue's percentage method: the year's pay less the standard deduction for the G-4's filing status and $5,000 for each allowance, at the year's rate (4.99% for 2026). Bonuses are taxed at the rate.
-- **Georgia unemployment** is your rate on each employee's first $9,500 in the year, plus the 0.06% administrative assessment on its own line. Type your rate from the Department of Labor's yearly DOL-626 notice in **Payroll settings** (new employers start at 2.64%).
+- **Georgia unemployment** is your rate on each employee's first $9,500 in the year, plus, on pay through December 31, 2026, the 0.06% administrative assessment on its own line (employers at the lowest or highest rate, 0.04% or 8.1%, don't owe it). Under current law the assessment ends with 2026, and the rate new employers start at goes from 2.64% to 2.7%. Type your rate from the Department of Labor's yearly DOL-626 notice in **Payroll settings**, with the year it's for. A rate you typed is never changed: until you type the new year's, each paycheck and the quarter's page say which year's rate was used. Once you type the new year's, last year's DOL-4 keeps the rate its paychecks were worked out at.
 
 The limits count every other approved paycheck dated in the same year, including those from before OpenBook (below).
 
@@ -219,15 +219,19 @@ Under **Change and work it out again**, type any tax over OpenBook's amount. The
 | Retirement Plan Payable, Health Insurance Payable, HSA Contributions Payable, Garnishments Payable, Other Payroll Deductions Payable | credit | Deductions taken from pay and your contributions, owed to the plan, insurer, trustee or whoever the order names |
 | Your bank account | credit | Net pay (to **Net Pay Clearing** when it's paid by direct deposit, until its bank file is made) |
 
-OpenBook makes these accounts the first time you approve a paycheck, or uses yours if you already have accounts with these names (or "Wages", "Payroll Expenses", "Employer Payroll Taxes" for the expenses). The benefit and tips accounts are made only when a paycheck first needs them. Salaries and Wages gets the gross pay less tips: cash tips were never paid by you, and card tips are paid from Tips Owed to Employees, where your sales put them. You can rename them on the chart of accounts afterwards.
+OpenBook makes these accounts the first time you approve a paycheck, or uses yours if you already have accounts with these names (or "Wages", "Payroll Expenses", "Employer Payroll Taxes" for the expenses). The benefit and tips accounts are made only when a paycheck first needs them. Salaries and Wages gets the gross pay less tips: cash tips were never paid by you, and card tips are paid from Tips Owed to Employees, where your sales put them. You can rename them on the chart of accounts afterwards, and put away Georgia's two if nobody works there. If you make one of the others inactive, only that one is looked for or made again.
 
 When you deposit a tax, record it on **Payroll → Pay liabilities** (see [Paying payroll taxes](#paying-payroll-taxes)), so the payable accounts show what's still owed and the 941 counts the deposit.
+
+A draft keeps the amounts it was worked out with. If they would be different now (another of the employee's paychecks was approved since and used up a yearly limit, or their W-4, deductions, rate or your settings changed), **Approve and post** stops and asks you to **Work it out again**, which keeps what you typed. Check it, then approve. A paycheck for a period that starts after the employee's last day is refused too. When the employee already has a paycheck for the same period, the draft's page says so: approve it only if it's pay on top of that, such as a correction.
 
 **Discard draft** throws away a draft you don't want.
 
 ### Voiding
 
-Void a paycheck only if it wasn't cashed and its quarter hasn't been filed: its entry is reversed on the same date. If its taxes were already deposited, they count toward your next deposit. A cashed paycheck that was wrong is put right on the employee's next paycheck instead.
+Void a paycheck only if it wasn't cashed and its quarter hasn't been filed: its entry is reversed on the same date. If its taxes were already deposited, they count toward the quarter's next deposit (for FUTA, the year's): **Pay liabilities** shows it as partly paid. A cashed paycheck that was wrong is put right on the employee's next paycheck instead.
+
+A voided paycheck has **Make the replacement**: a new paycheck with the same pay period, pay date, hours and extra pay filled in, to correct and work out. Amounts that were typed over a tax aren't copied. Once there's another paycheck for the same period, the voided one links to it instead.
 
 Once a quarter's 941 is marked filed, OpenBook won't void or approve a paycheck dated in that quarter, because the return would no longer match. Correct it on a later paycheck and file a Form 941-X for the quarter (see the IRS's instructions for Form 941-X). If the 941 was marked filed by mistake, **Remove the filing note** on the quarter's page opens it again.
 
@@ -244,10 +248,10 @@ How each kind is taxed:
 | Roth 401(k), Roth 403(b), Other deduction, Garnishment | after | after | after | after | after |
 | Your contributions (retirement, HSA, health premiums) | not wages | not wages | not wages | not wages | not wages |
 
-"Before" means it comes off the pay before that tax is worked out. Health premiums and HSA count as pre-tax only when they're paid through your section 125 cafeteria plan; for any other premium, use **Other deduction**.
+"Before" means it comes off the pay before that tax is worked out. Health premiums and HSA count as pre-tax only when they're paid through your section 125 cafeteria plan; for any other premium, use **Other deduction**. Alabama, Nevada and Washington count them as wages for the state's unemployment.
 
 - **Limits**: OpenBook warns on the paycheck when the year's 401(k) and 403(b) deferrals pass the IRS limit ($24,500 for 2026, $25,500 for 2027, more for employees 50 and over by the birth date on their page) or HSA contributions, the employee's and yours together, pass the limit for self-only or family coverage. It doesn't stop or change the amount: the plan decides.
-- **Garnishments**: type the order's amount and, in **What it's for**, the order's number and who the money goes to. OpenBook doesn't work out the legal limits; it warns when a garnishment is more than a quarter of the pay left after taxes.
+- **Garnishments**: type the order's amount and, in **What it's for**, the order's number and who the money goes to. OpenBook doesn't work out the legal limits; it warns when a garnishment is more than a quarter of the pay left after taxes, or leaves less than 30 times the federal minimum wage for each week ($217.50).
 - **One paycheck only**: under **Change and work it out again** on a paycheck, type over a deduction or contribution for that paycheck. The usual amount stays on the employee's page.
 
 ### Tips
@@ -276,8 +280,13 @@ A pay run pays everyone on one pay schedule for one pay period at once. **Payrol
    - **Hourly, linked to Time**: the hours on their **approved** time sheets in the period. A week that's waiting for approval, was returned or wasn't handed in isn't counted, and the run lists it so you can approve it and **Work it out again**.
    - **Hourly, not linked to Time**: their usual hours.
    - Someone with a paycheck for that period already (made on its own or on another run) isn't added, and the run says so.
-3. Check the review screen: each employee's hours, gross pay, taxes and net pay, and the run's totals. **Change** opens a paycheck to change its hours or add a bonus or commission; it comes back to the run when you **Work it out again**. **Take off** removes someone from this run.
+   - Someone whose paycheck can't be worked out, because their taxes and deductions come to more than their pay, or whose class is inactive, is left off too, and the run says why. The others aren't held up.
+3. Check the review screen: each employee's hours, gross pay, taxes and net pay, and the run's totals. **Change** opens a paycheck to change its hours or add a bonus or commission; it comes back to the run when you **Work it out again**. **Take off** removes someone from this run. A paycheck marked **See notes** or **Amounts typed** has its notes, and what was typed over, under **Notes on these paychecks** below the list.
 4. **Approve all** with the bank account the pay comes out of. Every paycheck on the run gets its number and posts its entry, in one go.
+
+**Approve all** looks at everyone again first. If someone on the run has left, was paid for the period another way (a bonus on its own doesn't count), or would get other amounts now because of a paycheck approved or a change made since, it stops, names each of them, and posts nothing. **Work it out again** puts it right: it takes in the changes, keeps the hours and amounts you typed, and takes off anyone who shouldn't be on the run, with a note. A salary stays as it was on the paycheck; if the employee's page would now give another one (a raise or a last day you entered since), the run says both so you can change it. If you do owe someone more for a period they've been paid for, make them a paycheck of their own with **New paycheck**.
+
+**A payday the banks are closed on.** Direct deposits then arrive on the banking day before, and the run says which day that is. For a payday of January 1 the money arrives in the old year, while OpenBook counts the pay in the new one, by its pay date. Pay an employee can already use in December may belong to that year's W-2 and taxes, so ask your accountant, or discard the run and start it again with another pay date.
 
 **Discard this pay run**, a link set apart below the run's buttons, throws the run away with its draft paychecks, after asking you to confirm.
 
@@ -337,7 +346,7 @@ If the bank never got a file, or refused it, **Withdraw** it: its entry is rever
 
 ### When the bank sends something back
 
-- **A return** (a code from R01 to R85, such as R03, no account): the money comes back to your bank. On the employee's direct deposit page, **A deposit came back** records it on the account, so no more pay goes there until the account is changed. Record the money that came back as a deposit to **Net Pay Clearing**, then pay the employee by check written from Net Pay Clearing.
+- **A return** (a code from R01 to R85, such as R03, no account): the money comes back to your bank. On the employee's direct deposit page, **A deposit came back** records it on the account, so no more pay goes there until the account is changed. A paycheck already approved and waiting for its bank file isn't sent there either: correct the account, and the deposit goes to the corrected one (after its prenote, if you send one), or void the paycheck and pay it by check. Record the money that came back as a deposit to **Net Pay Clearing**, then pay the employee by check written from Net Pay Clearing.
 - **A notice of change** (a C code, such as C01, incorrect account number): the deposit went through, but the bank gives a corrected number. Change the account to match before the next payday.
 
 ## Starting partway through the year
@@ -352,6 +361,7 @@ These paychecks count toward the year's totals and limits but post nothing, beca
 
 - Quarters your old service filed: on **Payroll → Quarterly returns**, open each one and mark its returns filed with **Filed by a previous payroll service, not from OpenBook** ticked. OpenBook then doesn't list them as returns to file, and the 941's $2,500 rule uses what they reported if you type it.
 - Switching in the middle of a quarter: that quarter's 941 counts the paychecks from before OpenBook too. Record the deposits your old service made for them on **Pay liabilities**, with **Paid by a previous payroll service** ticked: they post nothing and count on the 941's line 13.
+- Georgia paychecks dated before May 11, 2026: OpenBook has no Georgia rate for those dates, so type the Georgia tax withheld. Their wages still count in box 16 of the W-2 and on the G-1003.
 
 ## Paying payroll taxes
 
@@ -372,11 +382,13 @@ These paychecks count toward the year's totals and limits but post nothing, beca
 
 Due dates that fall on a weekend or a legal holiday move to the next business day. For the IRS that's the District of Columbia's holidays, as Publication 15 says; for Georgia, OpenBook moves dates only past holidays Georgia surely keeps, so a Georgia date may be a day earlier than Georgia allows, never later.
 
-The IRS sets your deposit schedule each year from the 941 taxes of the July to June before (the "lookback period"); check it each fall in **Payroll settings**.
+The IRS sets your deposit schedule each year from the 941 taxes of the July to June before (the "lookback period"); check it each fall in **Payroll settings**. When it changes on January 1, wait to change the setting until you've filed the fourth quarter's 941, because a change applies to last year's return and deposits too; make January's deposits on the new schedule meanwhile.
 
-When you've paid, choose **Record payment** beside the deposit, or fill in **Record a payment**: who it went to, the paydays it covers, the day you paid, the amount, the bank account and the EFTPS or Georgia confirmation number. OpenBook posts it from the bank to the payable accounts (a 941 deposit is split between Federal Withholding Payable and FICA Payable as the paydays' taxes were). A payment that went wrong is voided from the **Payments** list, which reverses its entry.
+When you've paid, choose **Record payment** beside the deposit, or fill in **Record a payment**: who it went to, the paydays it covers (in one quarter; FUTA carried over several quarters can be paid for all of them at once, within a year), the day you paid, the amount, the bank account and the EFTPS or Georgia confirmation number. OpenBook posts it from the bank to the payable accounts (a 941 deposit is split between Federal Withholding Payable and FICA Payable as the paydays' taxes were). A payment that went wrong is voided from the **Payments** list, which reverses its entry.
 
-What's due in the next 10 days, or is late, also shows on the home page's to-do list and on **Payroll**.
+When more was paid than its paydays owe (a paycheck was voided after its taxes were deposited, or the payment was too large), the rest counts toward the same quarter's other deposits, or the same year's for FUTA. What's still left is shown under the agency. It isn't carried into the next quarter: on the 941's line 15 you choose whether an overpayment is applied to the next return or refunded.
+
+What's due in the next 10 days also shows on the home page's to-do list and on **Payroll**, under **Coming due**. What's late is listed first on **Payroll**, under **Late**, with the day it was due.
 
 ## Quarterly returns
 
@@ -384,9 +396,9 @@ What's due in the next 10 days, or is late, also shows on the home page's to-do 
 
 ### Form 941
 
-The page shows the 941 line by line: employees paid for the pay period that includes the 12th of the quarter's last month (line 1), wages, federal income tax, Social Security and Medicare wages and tax (lines 5a to 5e), Social Security tips (line 5b), the adjustment for fractions of cents (line 7), uncollected Social Security and Medicare on tips (line 9), the total (line 12), your recorded deposits (line 13) and any balance due or overpayment. Line 7 is usually a few cents: the return works the taxes out on the quarter's wages, the paychecks check by check. Lines OpenBook doesn't keep data for (tips under section 3121(q) notices, third-party sick pay, group-term life insurance, the research credit) are left blank.
+The page shows the 941 line by line: employees paid for the pay period that includes the 12th of the quarter's last month (line 1, counted by the pay period even when it's paid in the next quarter), wages, federal income tax, Social Security and Medicare wages and tax (lines 5a to 5e), Social Security tips (line 5b), the adjustment for fractions of cents (line 7), uncollected Social Security and Medicare on tips (line 9), the total (line 12), your recorded deposits (line 13) and any balance due or overpayment. Line 7 is usually a few cents: the return works the taxes out on the quarter's wages, the paychecks check by check. Lines OpenBook doesn't keep data for (tips under section 3121(q) notices, third-party sick pay, group-term life insurance, the research credit) are left blank.
 
-Line 16 shows the tax liability the way your deposit schedule needs it: nothing under $2,500, each month's for a monthly depositor, each payday's on Schedule B for a semiweekly one. Each adds up to line 12; a few cents of rounding go on the last payday.
+Line 16 shows the tax liability the way your deposit schedule needs it: nothing under $2,500 (this quarter, or the quarter before when this one is under $100,000), each month's for a monthly depositor, each payday's on Schedule B for a semiweekly one or after a $100,000 day this year or last. Each adds up to line 12; a few cents of rounding go on the last payday.
 
 **Form 941 (PDF)** opens the IRS's own fillable Form 941 for the year, filled in, with Schedule B behind it when you're semiweekly and the payment voucher (Form 941-V) filled when there's a balance due. Before you file it:
 
@@ -402,7 +414,7 @@ The G-7 section shows Georgia income tax withheld and paid for each month of the
 
 ### Georgia DOL-4
 
-The DOL-4 section shows each employee's gross wages for the quarter (tips included, cafeteria plan premiums and HSA left out), the part over the year's $9,500 wage base and the taxable rest, the number of covered workers in the pay period that includes the 12th of each month, and the contributions at your rate plus the 0.06% administrative assessment.
+The DOL-4 section shows each employee's gross wages for the quarter (tips included, cafeteria plan premiums and HSA left out), the part over the year's $9,500 wage base and the taxable rest, the number of covered workers in the pay period that includes the 12th of each month, and the contributions at your rate plus, through 2026, the 0.06% administrative assessment.
 
 **DOL-4 wage file (CSV)** downloads the employee lines in the layout the Department of Labor's Employer Portal takes for uploads: Social Security number, last name, first name, middle initial, wages, and whether the employee was under 18 at the quarter's end. Every employee needs a Social Security number on file. The file holds full Social Security numbers: keep it safe and delete it once it's uploaded. OpenBook records each download in the audit log. You file the DOL-4 itself in the Employer Portal.
 
@@ -428,9 +440,10 @@ Employees get their W-2 on paper unless they agreed to get it electronically. Th
 
 **W-2 file (EFW2)** downloads one file in the Social Security Administration's EFW2 layout for the year, with Georgia's state records in it. To file it:
 
-1. Sign in to the SSA's Business Services Online and check the file in AccuWage Online first.
-2. Upload it in Business Services Online (Report Wages to Social Security).
-3. In the Georgia Tax Center, upload the G-1003 file (below) and then the same W-2 file with **W2 (EFW-2 Format)**.
+1. Register early. Since November 7, 2026 the SSA has a new way into Business Services Online, and an employer that used it before has to register again (unless it was in the SSA's January 2026 trial and got a code by mail). The code comes by post and can take up to 20 days, so start at least two weeks before the forms are due, better in December: see the SSA's [Employer W-2 filing page](https://www.ssa.gov/employer/returnfilers.html).
+2. Sign in to the SSA's Business Services Online and check the file in AccuWage Online first.
+3. Upload it in Business Services Online (Report Wages to Social Security).
+4. In the Georgia Tax Center, upload the G-1003 file (below) and then the same W-2 file with **W2 (EFW-2 Format)**.
 
 The file needs the company's EIN and address, each employee's Social Security number and address (city, state and ZIP on the last line), and under **The file's details** your Business Services Online user ID, the kind of employer (most businesses are "None of these"), and a contact the SSA and Georgia can write to about the file. Georgia's records need your Georgia withholding number in **Payroll settings**, as seven digits and two letters. An employee with tips needs a tipped occupation code. The page lists whatever is missing. The file holds full Social Security numbers: keep it safe and delete it once it's uploaded. OpenBook records each download in the audit log.
 
@@ -442,9 +455,11 @@ The 940 section shows the year's FUTA return line by line: the state (line 1a), 
 
 ### IRS e-file data
 
-The IRS takes an e-filed 941 or 940 only from software it has approved, sent by an authorized transmitter. OpenBook isn't approved yet, so file the PDF forms as above. What OpenBook does already is make each return's data in the IRS's e-file format, so it can be checked and is ready when OpenBook is approved:
+OpenBook can't send a 941 or 940 to the IRS yet, so file the PDF forms as above. Most businesses can skip the rest of this section: on the return's page it's folded away under **E-filing Form 941** (or 940).
 
-- **Form 941 as IRS e-file data** on a quarter's page and **Form 940 as IRS e-file data** on a year's page list what would stop the IRS taking the return or is still missing, and **Download the e-file data (XML)** saves the file. When there's an overpayment, choose whether to apply it to the next return or get a refund first. Each download is noted in the audit log.
+The IRS takes an e-filed 941 or 940 only from software it has approved, sent by an authorized transmitter. What OpenBook does already is make each return's data in the IRS's e-file format, so it can be checked and is ready when OpenBook is approved:
+
+- Under **E-filing Form 941** on a quarter's page, **Form 941 as IRS e-file data** (and on a year's page the same for the 940) opens to list what would stop the IRS taking the return or is still missing, and **Download the e-file data (XML)** saves the file. When there's an overpayment, choose whether to apply it to the next return or get a refund first. Each download is noted in the audit log.
 - **Payroll settings → IRS e-file** holds what the return's heading needs: your business's **Name control** (the first four characters the IRS keeps with your EIN; it's on the IRS's letter giving you the EIN, CP 575, and OpenBook suggests one from your legal name), the **IRS software ID** (the IRS gives one each year to a registered e-file software developer; leave it blank until there is one), and **Who signs**, their **Title** and **Daytime phone**.
 - An e-filed return here is signed on paper with Form 8453-EMP, which is scanned and sent with it; the IRS's 10-digit online signature PIN isn't offered yet.
 - The IRS gives its e-file schemas only to registered software developers. Someone who has them can unzip the package into the folder the page names (`IRS schemas` in OpenBook's data folder), and the page then checks the file against them and lists any differences.
@@ -459,7 +474,7 @@ Once the year is over and you've filed, mark the W-2s, Form 940 and G-1003 filed
 
 ## New hires
 
-Georgia asks employers to report each new or rehired employee to the Georgia New Hire Reporting Program within 10 days of the hire date; the states with no income tax within 20 days, each to its own registry. An employee hired in the last weeks shows on the home page's to-do list and on **Payroll** until you mark them reported: on the employee's page, **New hire report** (named for their state) says where to report and what to send, and **Mark as reported** records the day.
+Georgia asks employers to report each new or rehired employee to the Georgia New Hire Reporting Program within 10 days of the hire date; the states with no income tax within 20 days, each to its own registry. An employee hired in the last weeks shows on the home page's to-do list and on **Payroll** until you mark them reported: on the employee's page, **New hire report** (named for their state) says where to report and what to send, and **Mark as reported** records the day. When someone comes back, change their hire date on their page (and clear the last day): if they were reported more than 60 days before the new hire date, they're listed again to report.
 
 ## The year so far
 
@@ -469,7 +484,7 @@ Georgia asks employers to report each new or rehired employee to the Georgia New
 
 **Payroll → Payroll reports** shows three reports for the dates you choose (this year so far to begin with), each with **Download CSV**:
 
-- **Payroll register**: each approved paycheck, by pay date, with the employee, gross pay, federal income tax, Social Security, Medicare, state income tax, other employee taxes, deductions, net pay and your own payroll taxes, with totals.
+- **Payroll register**: each approved paycheck, by pay date, with the employee, gross pay, federal income tax, Social Security, Medicare, state income tax, other employee taxes, deductions, net pay and your own payroll taxes, with totals. Cash tips the employees already received, and your contributions to their plans, have columns of their own when there are any.
 - **Summary by employee**: the same figures added up for each employee, with how many paychecks they had.
 - **Summary by item**: each kind of pay line (earnings, taxes withheld, deductions, your payroll taxes and contributions) added up, down to the net pay.
 

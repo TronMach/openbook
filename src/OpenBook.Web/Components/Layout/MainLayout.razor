@@ -1,11 +1,14 @@
 @using OpenBook.Domain.Companies
+@using System.Security.Claims
+@using System.Security.Cryptography
+@using System.Text
 @using Microsoft.AspNetCore.Diagnostics
 @inherits OrderedLayout
 @inject OpenBook.Application.Companies.ViewModeService Views
 @inject NavigationManager Navigation
 @inject OpenBook.Application.Drafts.DraftService DraftService
 
-<a class="skip-link" href="#main">@L["Skip to content"]</a>
+<a class="skip-link" href="@_toMain">@L["Skip to content"]</a>
 <AuthorizeView>
     <Authorized>
         <header class="topbar">
@@ -108,7 +111,7 @@
                         <a href="/account/top-bar">@L["Customize the top bar"]</a>
                     }
                     <hr />
-                    <button type="button" id="theme-toggle" class="link theme-toggle" aria-label="@L["Theme"]">Theme: auto</button>
+                    <button type="button" id="theme-toggle" class="link theme-toggle">Theme: auto</button>
                     <form method="post" action="/account/view">
                         <AntiforgeryToken />
                         <input type="hidden" name="view" value="@(_simple ? "Full" : "Simple")" />
@@ -168,7 +171,14 @@
 
 @* One menu in both views (first-look review, 2026-12-21): the simple view's menu bar above, no second column of
    shortcuts beside the page. *@
-<main class="page" id="main" tabindex="-1">
+@* data-who and the two texts are typed.js's: whose typing it may put back after a refused save, and what it says then. *@
+<main class="page" id="main" tabindex="-1" data-who="@_who"
+      data-typed-back="@(_who is null ? null : L["What you typed is back in the form. Check it, then save again."].Value)"
+      data-type-again="@(_who is null ? null : L["For safety these aren't kept, so enter them again:"].Value)">
+    @if (_lost)
+    {
+        <div class="alert error" role="alert" data-lost>@L["You had been signed out, so what you just sent wasn't saved."]</div>
+    }
     <ClosingPasswordBox />
     <ConnectionsPausedBanner />
     @if (SetUpFrom is { } area)
@@ -178,10 +188,10 @@
     @Body
 </main>
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+<div id="blazor-error-ui" role="alert" data-nosnippet>
+    @L["Something went wrong on this page. Load it again to go on: a new document's draft is kept."]
+    <a href="." class="reload">@L["Load the page again"]</a>
+    <button type="button" class="link dismiss" aria-label="@L["Close this message"]">🗙</button>
 </div>
 
 @code {
@@ -215,15 +225,29 @@
     // Where the view switch comes back to: this page, query included.
     private string ReturnUrl => "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
 
+    // The page's own address, then #main: a page drawn for a missing address keeps that address.
+    private string _toMain = "#main";
+
+    // An opaque mark for this person in this company (typed.js); null while signed out.
+    private string? _who;
+
+    // A form came in after the session had ended (LostPost).
+    private bool _lost;
+
     protected override async Task OnInitializedAsync()
     {
+        var missing = HttpContext?.Features.Get<IStatusCodeReExecuteFeature>();
+        _toMain = missing is null ? OnThisPage.Part(Navigation, "main") : OnThisPage.Part(missing.OriginalPath + missing.OriginalQueryString, "main");
         if (HttpContext?.User.Identity?.IsAuthenticated != true)
             return;
         // A re-executed status page must draw without waiting: the framework doesn't wait for it, and would dispose
         // its services under a query on a database that really waits. So "not found" shows the usual menu.
-        if (HttpContext.Features.Get<IStatusCodeReExecuteFeature>() is not null)
+        if (missing is not null)
             return;
         var view = await Views.CurrentAsync(HttpContext.RequestAborted);
+        if (HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) is { } person)
+            _who = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{view.CompanyId}:{person}")))[..16];
+        _lost = HttpContext.Request.Query.ContainsKey(LostPost.Query);
         _edition = view.Edition;
         _settlements = view.Settlements;
         _dispatch = view.Dispatch;

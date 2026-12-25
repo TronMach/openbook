@@ -497,7 +497,7 @@ public sealed class AccountantPackageService(
     /// </summary>
     /// <param name="year">The tax year.</param>
     /// <param name="audit">True when the file leaves OpenBook on its own (downloaded), so the export is audited.</param>
-    /// <param name="threshold">The year's published figure; null for the default, which is only an estimate from 2027.</param>
+    /// <param name="threshold">The year's published figure; null for the default, which is only an estimate from 2027. Attorneys' gross proceeds stay at $600 (<see cref="PayablesService.AttorneyThreshold"/>).</param>
     /// <param name="ct">Cancels the export.</param>
     public async Task<byte[]> Filing1099CsvAsync(int year, bool audit = false, decimal? threshold = null, CancellationToken ct = default)
     {

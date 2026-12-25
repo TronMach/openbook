@@ -129,11 +129,14 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
             c with { W2 = new W2Form(c.W2.EmployeeId, c.W2.Year, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, Box12: [.. c.W2.Codes.Skip(4)]), TipOccupationCode = null },
         })];
         using var output = new PdfDocument();
+        var template = EmployeeCopiesOnly(file);
+        // The backs are the same for everyone: from one open copy, each is in the file once however many sheets there are.
+        using var backs = Reopen(template);
         // Two employees to a sheet: the top form and the bottom one, as the IRS's own page has them.
         for (var i = 0; i < copies.Count; i += 2)
         {
             var (top, bottom) = (copies[i], i + 1 < copies.Count ? copies[i + 1] : null);
-            using var filled = Reopen(Fill(file, f =>
+            using var filled = Reopen(Fill(file, template, f =>
             {
                 foreach (var (copy, _) in W2EmployeeCopies)
                 {
@@ -142,16 +145,71 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
                         FillW2Fields(f, $"topmostSubform[0].{copy}[0].{copy}_Bottom[0].", 1, bottom, employer, stateIds);
                 }
             }), PdfDocumentOpenMode.Import);
-            foreach (var (_, page) in W2EmployeeCopies)
+            for (var copy = 0; copy < W2EmployeeCopies.Length; copy++)
             {
-                output.AddPage(filled.Pages[page]);
-                output.AddPage(filled.Pages[page + 1]);
+                output.AddPage(filled.Pages[2 * copy]);
+                output.AddPage(backs.Pages[2 * copy + 1]);
             }
         }
 
+        ShareFonts(output);
         using var stream = new MemoryStream();
         output.Save(stream, closeStream: false);
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// The IRS's W-2 file with only the employee's copies and their backs, and only those copies' fields: a third of the
+    /// whole file, which would otherwise be read and written again for every sheet.
+    /// </summary>
+    private static byte[] EmployeeCopiesOnly(string file)
+    {
+        using var document = PdfReader.Open(new MemoryStream(Embedded(file)), PdfDocumentOpenMode.Modify);
+        var kept = W2EmployeeCopies.SelectMany(c => new[] { c.Page, c.Page + 1 }).ToHashSet();
+        for (var page = document.PageCount - 1; page >= 0; page--)
+        {
+            if (!kept.Contains(page))
+                document.Pages.RemoveAt(page);
+        }
+
+        document.Internals.Catalog.Elements.Remove("/StructTreeRoot");
+        document.Internals.Catalog.Elements.Remove("/Outlines");
+        document.Internals.Catalog.Elements.Remove("/Names");
+        if (document.Internals.Catalog.Elements.GetDictionary("/AcroForm") is { } acroForm)
+        {
+            acroForm.Elements.Remove("/XFA");
+            if (acroForm.Elements.GetArray("/Fields") is { Elements.Count: > 0 } top && (top.Elements[0] as PdfReference)?.Value is PdfDictionary form
+                && form.Elements.GetArray("/Kids") is { } kids)
+            {
+                for (var i = kids.Elements.Count - 1; i >= 0; i--)
+                {
+                    if ((kids.Elements[i] as PdfReference)?.Value is PdfDictionary kid
+                        && !W2EmployeeCopies.Any(c => kid.Elements.GetString("/T").StartsWith(c.Copy + "[", StringComparison.Ordinal)))
+                        kids.Elements.RemoveAt(i);
+                }
+            }
+        }
+
+        using var saved = new MemoryStream();
+        document.Save(saved, closeStream: false);
+        return saved.ToArray();
+    }
+
+    /// <summary>Each sheet brings its own copy of the form's fonts: points them all at the first, so the file has each font once.</summary>
+    private static void ShareFonts(PdfDocument document)
+    {
+        var seen = new Dictionary<string, PdfReference>(StringComparer.Ordinal);
+        foreach (var font in document.Internals.GetAllObjects().OfType<PdfDictionary>().ToList())
+        {
+            foreach (var key in new[] { "/FontFile", "/FontFile2", "/FontFile3" })
+            {
+                if (font.Elements.GetReference(key) is not { Value: PdfDictionary { Stream: { } stream } } reference)
+                    continue;
+                var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream.Value));
+                if (!seen.TryAdd(hash, reference))
+                    font.Elements[key] = seen[hash];
+            }
+        }
     }
 
     /// <summary>One W-2 on a copy's top (<paramref name="half"/> 0) or bottom form (1): the bottom's fields are numbered 44 on, its boxes 4 on.</summary>
@@ -320,13 +378,20 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
         f.Amount(Page1, 207, x.DayLiability.Sum(d => d.Amount), always: true);
     }
 
-    private static PdfDocument Fill(string file, Action<Fields> fill)
+    private static byte[] Embedded(string file)
     {
         using var source = typeof(PayrollFormFiller).Assembly.GetManifestResourceStream($"OpenBook.Infrastructure.Forms.Irs.{file}")
             ?? throw new InvalidOperationException($"The IRS form {file} isn't in this build.");
         using var buffer = new MemoryStream();
         source.CopyTo(buffer);
-        buffer.Position = 0;
+        return buffer.ToArray();
+    }
+
+    private static PdfDocument Fill(string file, Action<Fields> fill) => Fill(file, Embedded(file), fill);
+
+    private static PdfDocument Fill(string file, byte[] form, Action<Fields> fill)
+    {
+        using var buffer = new MemoryStream(form);
         var document = PdfReader.Open(buffer, PdfDocumentOpenMode.Modify);
         // A filled copy would break the IRS's Reader rights, and an XFA form makes some viewers ignore the fields.
         document.Internals.Catalog.Elements.Remove("/Perms");
@@ -339,6 +404,8 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
         fields.EnsureAllFound(file);
         return document;
     }
+
+    private static PdfDocument Reopen(byte[] form) => PdfReader.Open(new MemoryStream(form), PdfDocumentOpenMode.Import);
 
     private static PdfDocument Reopen(PdfDocument document, PdfDocumentOpenMode mode)
     {

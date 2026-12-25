@@ -69,6 +69,19 @@ public class ExcelFilesTests
     }
 
     [Fact]
+    public void A_cell_in_very_many_pieces_is_read_without_delay()
+    {
+        // Joined one by one, each a copy of all before it, these took half a minute of the processor.
+        var pieces = string.Concat(Enumerable.Repeat("<![CDATA[a]]>", 300_000));
+        var before = Environment.CpuUsage.TotalTime;
+
+        var text = ExcelFiles.TextOf(Seeds.Workbook(sheet: $"<worksheet xmlns=\"{Main}\"><sheetData><row><c t=\"str\"><v>{pieces}</v></c></row></sheetData></worksheet>"));
+
+        Assert.Equal(300_000, text.Length);
+        Assert.True((Environment.CpuUsage.TotalTime - before).TotalSeconds < 10);
+    }
+
+    [Fact]
     public void A_small_file_cant_unpack_into_a_huge_one()
     {
         // Every cell pointing at one long shared text: a few kilobytes packed, gigabytes if it were written out.
