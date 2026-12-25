@@ -394,7 +394,7 @@
         if (_on && Year is >= 2000 and <= 2100 && Quarter is >= 1 and <= 4)
         {
             _report = await Quarters.QuarterAsync(Year, Quarter);
-            _efile = await Efile.Check941Async(Year, Quarter);
+            _efile = Efile.Check941(_report);
             _setups = await Payroll.ListStateSetupsAsync();
         }
     }

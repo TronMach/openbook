@@ -21,6 +21,12 @@ public interface IPayrollStore
     /// <summary>Tracked, with their lines, newest pay date first; every employee's when <paramref name="employeeId"/> is null.</summary>
     Task<IReadOnlyList<Paycheck>> ListPaychecksAsync(Guid? employeeId, CancellationToken ct);
 
+    /// <summary>
+    /// Untracked, with their lines, newest pay date first: only the paychecks asked for, read in the database. For figures;
+    /// a paycheck that will be changed comes from <see cref="GetPaycheckAsync"/> or <see cref="ListPaychecksAsync"/>.
+    /// </summary>
+    Task<IReadOnlyList<Paycheck>> ReadPaychecksAsync(PaycheckFilter filter, CancellationToken ct);
+
     Task<Paycheck?> GetPaycheckAsync(Guid id, CancellationToken ct);
 
     /// <summary>The highest paycheck number, 0 before the first.</summary>
@@ -92,6 +98,19 @@ public interface IPayrollStore
     void Add(AuditRecord record);
 
     Task SaveChangesAsync(CancellationToken ct);
+}
+
+/// <summary>Which paychecks to read; what's null isn't asked for.</summary>
+/// <param name="PaidFrom">Pay dates from this day.</param>
+/// <param name="PaidTo">Pay dates to this day.</param>
+/// <param name="PeriodFrom">With <paramref name="PeriodTo"/>, pay periods that have a day in this range.</param>
+/// <param name="NoBankFile">Only those paid by direct deposit and not in a bank file yet.</param>
+public sealed record PaycheckFilter(Guid? EmployeeId = null, PaycheckStatus? Status = null, DateOnly? PaidFrom = null, DateOnly? PaidTo = null,
+    DateOnly? PeriodFrom = null, DateOnly? PeriodTo = null, bool NoBankFile = false)
+{
+    /// <summary>Approved ones paid in a calendar year (<c>Paycheck.Counts</c>, from before OpenBook too).</summary>
+    public static PaycheckFilter Year(int year, Guid? employeeId = null) =>
+        new(employeeId, PaycheckStatus.Approved, new DateOnly(year, 1, 1), new DateOnly(year, 12, 31));
 }
 
 /// <summary>What a paycheck form sends: the period, the hours and extra pay, and any amounts typed over the calculated ones.</summary>
@@ -283,6 +302,16 @@ public sealed class PayrollService(
         return [.. (await store.ListPaychecksAsync(employeeId, ct)).Select(p => new PaycheckView(p, names.GetValueOrDefault(p.EmployeeId) ?? "?"))];
     }
 
+    /// <summary>The paychecks waiting to be approved, on a pay run or on their own.</summary>
+    public async Task<IReadOnlyList<PaycheckView>> ListDraftsAsync(CancellationToken ct = default)
+    {
+        var drafts = await store.ReadPaychecksAsync(new PaycheckFilter(Status: PaycheckStatus.Draft), ct);
+        if (drafts.Count == 0)
+            return [];
+        var names = (await store.ListEmployeesAsync(ct)).ToDictionary(e => e.Id, e => e.Name);
+        return [.. drafts.Select(p => new PaycheckView(p, names.GetValueOrDefault(p.EmployeeId) ?? "?"))];
+    }
+
     public async Task<PaycheckView?> GetPaycheckAsync(Guid id, CancellationToken ct = default) =>
         await store.GetPaycheckAsync(id, ct) is not { } paycheck ? null
             : new PaycheckView(paycheck, (await store.GetEmployeeAsync(paycheck.EmployeeId, ct))?.Name ?? "?");
@@ -290,7 +319,7 @@ public sealed class PayrollService(
     /// <summary>Each employee's totals for the year, from approved paychecks (from before OpenBook too).</summary>
     public async Task<IReadOnlyList<EmployeeYear>> YearAsync(int year, CancellationToken ct = default)
     {
-        var checks = (await store.ListPaychecksAsync(null, ct)).Where(p => p.Counts && p.PayDate.Year == year).ToList();
+        var checks = await store.ReadPaychecksAsync(PaycheckFilter.Year(year), ct);
         return [.. (await ListEmployeesAsync(ct)).Select(e =>
         {
             var mine = checks.Where(p => p.EmployeeId == e.Id).ToList();
@@ -458,7 +487,7 @@ public sealed class PayrollService(
     /// <remarks>A state with no income tax's unemployment wages count only paychecks worked out for the same state (<paramref name="state"/>).</remarks>
     internal async Task<YearToDate> YearToDateAsync(Guid employeeId, DateOnly payDate, Guid excluding, CancellationToken ct, string? state = null)
     {
-        var others = (await store.ListPaychecksAsync(employeeId, ct)).Where(p => p.Counts && p.Id != excluding && p.PayDate.Year == payDate.Year).ToList();
+        var others = (await store.ReadPaychecksAsync(PaycheckFilter.Year(payDate.Year, employeeId), ct)).Where(p => p.Id != excluding).ToList();
         var sameState = others.Where(p => p.WorkState == state).ToList();
         return new YearToDate(
             others.Sum(p => p.SocialSecurityWages), others.Sum(p => p.MedicareWages), others.Sum(p => p.FutaWages), others.Sum(p => p.GeorgiaSutaWages),

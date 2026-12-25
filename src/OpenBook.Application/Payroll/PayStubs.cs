@@ -122,7 +122,7 @@ public sealed class PayStubs(
         if (paycheck.Status != PaycheckStatus.Approved)
             throw new DomainException("paycheck.not_approved", paycheck.Status == PaycheckStatus.Voided ? "This paycheck is voided." : "A pay stub is made once the paycheck is approved.");
         var employee = await store.GetEmployeeAsync(paycheck.EmployeeId, ct) ?? throw new EntityNotFoundException(PayrollService.EmployeeEntity, paycheck.EmployeeId);
-        var year = YearToDate(paycheck, await store.ListPaychecksAsync(employee.Id, ct));
+        var year = YearToDate(paycheck, await store.ReadPaychecksAsync(PaycheckFilter.Year(paycheck.PayDate.Year, employee.Id), ct));
         List<PayStubLine> Lines(Func<PayLineKind, bool> which) =>
         [
             .. Enum.GetValues<PayLineKind>().Where(which)

@@ -189,8 +189,7 @@ public sealed class DirectDepositService(
     public async Task<IReadOnlyList<DepositToSend>> ToSendAsync(CancellationToken ct = default)
     {
         var names = (await store.ListEmployeesAsync(ct)).ToDictionary(e => e.Id, e => e.Name);
-        return [.. (await store.ListPaychecksAsync(null, ct))
-            .Where(p => p.Status == PaycheckStatus.Approved && p.ByDirectDeposit && p.AchBatchId is null)
+        return [.. (await store.ReadPaychecksAsync(new PaycheckFilter(Status: PaycheckStatus.Approved, NoBankFile: true), ct))
             .OrderBy(p => p.PayDate).ThenBy(p => p.Number)
             .Select(p =>
             {

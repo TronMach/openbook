@@ -152,7 +152,7 @@ public sealed partial class PayrollQuarterService(
     /// <summary>The agencies a business records payments to: the IRS and Georgia always, and each other state it has paid wages in (L10 P7, P9).</summary>
     public async Task<IReadOnlyList<PayrollAgency>> AgenciesAsync(CancellationToken ct = default)
     {
-        var states = (await store.ListPaychecksAsync(null, ct)).Where(p => p.Counts).Select(p => p.WorkState)
+        var states = (await ApprovedAsync(ct)).Select(p => p.WorkState)
             .Concat((await store.ListEmployeesAsync(ct)).Where(e => e.IsActive).Select(e => e.WorkState)).ToHashSet();
         var list = new List<PayrollAgency> { PayrollAgency.Irs941, PayrollAgency.Irs940, PayrollAgency.GeorgiaRevenue, PayrollAgency.GeorgiaLabor };
         list.AddRange(PayrollStates.IncomeTax.Where(s => states.Contains(s.Code)).Select(s => s.Withholding));
@@ -204,7 +204,7 @@ public sealed partial class PayrollQuarterService(
         var plans = new[]
         {
             (PayrollAgency.Irs941, federal),
-            (PayrollAgency.Irs940, Deposits.Futa((await ApprovedAsync(ct)).Where(p => !p.IsHistory).Select(p => new Liability(p.PayDate, p.Amount(PayLineKind.Futa))))),
+            (PayrollAgency.Irs940, Deposits.Futa(checks.Select(c => new Liability(c.PayDate, c.Futa)))),
             (PayrollAgency.GeorgiaRevenue, Deposits.Georgia(checks.Select(c => new Liability(c.PayDate, c.GeorgiaIncomeTax)), settings.GeorgiaPayer)),
             (PayrollAgency.GeorgiaLabor, Deposits.Unemployment(checks.Select(c => new Liability(c.PayDate, c.GeorgiaSuta + c.GeorgiaSutaAssessment)))),
         }.ToList();
@@ -349,11 +349,13 @@ public sealed partial class PayrollQuarterService(
     // Quarters.
 
     /// <summary>Every quarter from the first paycheck's (or filing's) to today's, newest first.</summary>
-    public async Task<IReadOnlyList<QuarterStatus>> QuartersAsync(DateOnly today, CancellationToken ct = default)
+    public async Task<IReadOnlyList<QuarterStatus>> QuartersAsync(DateOnly today, CancellationToken ct = default) =>
+        await QuartersAsync(today, [.. (await ApprovedAsync(ct)).Select(p => p.PayDate)], ct);
+
+    private async Task<IReadOnlyList<QuarterStatus>> QuartersAsync(DateOnly today, IReadOnlyCollection<DateOnly> paydays, CancellationToken ct)
     {
-        var checks = await ApprovedAsync(ct);
         var filings = await store.ListFilingsAsync(ct);
-        var starts = checks.Select(p => PayrollCalendar.QuarterStart(p.PayDate.Year, PayrollCalendar.QuarterOf(p.PayDate)))
+        var starts = paydays.Select(d => PayrollCalendar.QuarterStart(d.Year, PayrollCalendar.QuarterOf(d)))
             .Concat(filings.Where(f => f.Quarter != 0).Select(f => PayrollCalendar.QuarterStart(f.Year, f.Quarter))).ToList();
         if (starts.Count == 0)
             return [];
@@ -364,7 +366,7 @@ public sealed partial class PayrollQuarterService(
         {
             var (year, quarter) = (q.Year, PayrollCalendar.QuarterOf(q));
             var end = PayrollCalendar.QuarterEnd(year, quarter);
-            list.Add(new QuarterStatus(year, quarter, checks.Count(p => p.PayDate >= q && p.PayDate <= end), end < today,
+            list.Add(new QuarterStatus(year, quarter, paydays.Count(d => d >= q && d <= end), end < today,
                 PayrollCalendar.QuarterReturnDue(year, quarter, HolidayCalendar.DistrictOfColumbia), PayrollCalendar.QuarterReturnDue(year, quarter, HolidayCalendar.Georgia),
                 [.. filings.Where(f => f.Year == year && f.Quarter == quarter).OrderBy(f => f.Form)]));
         }
@@ -380,7 +382,7 @@ public sealed partial class PayrollQuarterService(
             return [];
         var checks = (await ChecksAsync(ct)).Select(c => c.Check).ToList();
         var due = new List<PayrollReturnDue>();
-        foreach (var q in await QuartersAsync(today, ct))
+        foreach (var q in await QuartersAsync(today, [.. checks.Select(c => c.PayDate)], ct))
         {
             if (!q.Ended || q.Paychecks == 0)
                 continue;
@@ -433,12 +435,15 @@ public sealed partial class PayrollQuarterService(
         return [.. due.OrderBy(d => d.Due).ThenBy(d => d.Form)];
     }
 
-    public async Task<QuarterReport> QuarterAsync(int year, int quarter, CancellationToken ct = default)
+    public async Task<QuarterReport> QuarterAsync(int year, int quarter, CancellationToken ct = default) =>
+        await QuarterAsync(year, quarter, [.. (await ChecksAsync(ct)).Select(c => c.Check)], ct);
+
+    /// <param name="all">Every approved paycheck's figures (<see cref="ChecksAsync"/>), read once by whoever needs several quarters.</param>
+    internal async Task<QuarterReport> QuarterAsync(int year, int quarter, IReadOnlyList<QuarterCheck> all, CancellationToken ct)
     {
         var (start, end) = (PayrollCalendar.QuarterStart(year, quarter), PayrollCalendar.QuarterEnd(year, quarter));
         var settings = await store.GetSettingsAsync(ct) ?? PayrollSettings.Create();
         var company = await companies.GetRequiredCompanyAsync(ct);
-        var all = (await ChecksAsync(ct)).Select(c => c.Check).ToList();
         var checks = all.Where(c => c.PayDate >= start && c.PayDate <= end).ToList();
         var payments = (await store.ListPaymentsAsync(ct)).Where(p => p.Counts && p.PeriodEnd >= start && p.PeriodEnd <= end).ToList();
         var filings = (await store.ListFilingsAsync(ct)).ToList();
@@ -669,7 +674,7 @@ public sealed partial class PayrollQuarterService(
         return letters.Length > max ? letters[..max] : letters;
     }
 
-    private async Task<List<Paycheck>> ApprovedAsync(CancellationToken ct) => [.. (await store.ListPaychecksAsync(null, ct)).Where(p => p.Counts)];
+    private async Task<List<Paycheck>> ApprovedAsync(CancellationToken ct) => [.. await store.ReadPaychecksAsync(new PaycheckFilter(Status: PaycheckStatus.Approved), ct)];
 
     /// <summary>Every approved paycheck as a form's figures, in pay order, with each one's Additional Medicare wages worked out across its year.</summary>
     internal async Task<IReadOnlyList<(Paycheck Paycheck, QuarterCheck Check)>> ChecksAsync(CancellationToken ct)
