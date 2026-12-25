@@ -315,6 +315,9 @@ public static class PayCalculator
 {
     private const decimal SupplementalMillion = 1_000_000m;
 
+    /// <summary>30 times the federal minimum wage of $7.25 an hour, which an ordinary garnishment leaves each week (15 U.S.C. 1673(a)(2)).</summary>
+    private const decimal ProtectedPayPerWeek = 217.50m;
+
     /// <summary>The most a year of paychecks' rounding can add up to (half a cent each, with room for extra checks).</summary>
     private const decimal SocialSecurityRounding = 0.50m;
 
@@ -452,7 +455,7 @@ public static class PayCalculator
         // The deductions come out after the taxes.
         foreach (var b in benefits.Where(b => PayLineKinds.IsDeduction(b.Kind)))
             Add(lines, b.Kind, b.Amount);
-        Garnishment(lines, benefits, gross - tips + Amount(lines, PayLineKind.ChargedTips), warnings);
+        Garnishment(lines, benefits, gross - tips + Amount(lines, PayLineKind.ChargedTips), periods, warnings);
         Limits(federal, input, benefits, warnings);
 
         // Employer taxes and contributions.
@@ -683,11 +686,12 @@ public static class PayCalculator
     };
 
     /// <summary>
-    /// A garnishment over a quarter of the pay left after taxes is worth a look: federal law (the Consumer Credit
-    /// Protection Act) usually stops ordinary garnishments there, though support orders and tax levies allow more. OpenBook
+    /// A garnishment over a quarter of the pay left after taxes, or that leaves less than 30 times the federal minimum wage
+    /// a week, is worth a look: federal law (the Consumer Credit Protection Act, 15 U.S.C. 1673) usually stops ordinary
+    /// garnishments at whichever takes less, though support orders and tax levies allow more. OpenBook
     /// takes what the order says and only warns.
     /// </summary>
-    private static void Garnishment(List<(PayLineKind, decimal)> lines, List<BenefitLine> benefits, decimal paid, List<string> warnings)
+    private static void Garnishment(List<(PayLineKind, decimal)> lines, List<BenefitLine> benefits, decimal paid, int periods, List<string> warnings)
     {
         var garnished = benefits.Where(b => b.Kind == PayLineKind.Garnishment).Sum(b => b.Amount);
         if (garnished == 0m)
@@ -695,6 +699,8 @@ public static class PayCalculator
         var disposable = paid - lines.Where(l => PayLineKinds.IsEmployeeTax(l.Item1)).Sum(l => l.Item2);
         if (garnished > Math.Max(0m, disposable) * 0.25m)
             warnings.Add($"The garnishment of {garnished:N2} is more than a quarter of the {Math.Max(0m, disposable):N2} left after taxes. Federal law usually limits an ordinary garnishment to that; child support and tax levies can take more. Check the order.");
+        else if (disposable - garnished < ProtectedPayPerWeek * 52m / periods)
+            warnings.Add($"The garnishment of {garnished:N2} leaves {disposable - garnished:N2} of the {disposable:N2} left after taxes. Federal law usually protects {ProtectedPayPerWeek * 52m / periods:N2} of it (30 times the minimum wage for each week); child support and tax levies can take more. Check the order.");
     }
 
     /// <summary>Warns when the year's deferrals or HSA contributions pass the IRS limits (the employee is the one taxed on an excess).</summary>
