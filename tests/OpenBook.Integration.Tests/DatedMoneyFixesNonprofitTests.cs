@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using OpenBook.Application;
 using OpenBook.Application.Accounts;
 using OpenBook.Application.Ledger;
 using OpenBook.Application.Nonprofit;
+using OpenBook.Application.Reporting;
 using OpenBook.Application.Sales;
 using OpenBook.Application.Segments;
 using OpenBook.Domain.Accounts;
@@ -12,7 +14,10 @@ using OpenBook.Domain.Segments;
 
 namespace OpenBook.Integration.Tests;
 
-/// <summary>A restricted gift can't move past a release that counted on it (2026-12-18 audit, B1-5).</summary>
+/// <summary>
+/// A restricted purpose never stands below zero on any day: a gift can't move past or be taken back from under a release
+/// that counted on it, a release dated back can't use money released since, and one release counts once.
+/// </summary>
 public sealed class DatedMoneyFixesNonprofitTests : IAsyncLifetime
 {
     private readonly LedgerDatabase _db = new();
@@ -36,6 +41,65 @@ public sealed class DatedMoneyFixesNonprofitTests : IAsyncLifetime
         _db.InScope(sp => work(sp.GetRequiredService<TService>()));
 
     private Guid Account(string fullName) => _chart.FindByFullName(fullName)!.Id;
+
+    /// <summary>1,000 given on Jan 10 and released on Mar 1, and another 1,000 given on Jun 1; it's now July.</summary>
+    private async Task<Donation> GivenReleasedAndGivenAgain()
+    {
+        var donor = await In<CustomerService, Customer>(s => s.CreateAsync(new CustomerDetails("Ada")));
+        Task<Donation> Give(DateOnly on) => In<GiftService, Donation>(s => s.RecordAsync(new RecordGiftCommand(donor.Id, on, 1000m, Account("Checking"),
+            IncomeAccountId: Account("Contributions:Restricted"), ClassId: _scholarships)));
+        var first = await Give(new DateOnly(2026, 1, 10));
+        await In<NonprofitService, RestrictionRelease>(s => s.ReleaseAsync(new ReleaseCommand(new DateOnly(2026, 3, 1), _scholarships, 1000m)));
+        await Give(new DateOnly(2026, 6, 1));
+        _db.Clock.UtcNow = new DateTimeOffset(2026, 7, 1, 12, 0, 0, TimeSpan.Zero);
+        return first;
+    }
+
+    private async Task<decimal> HeldOn(DateOnly date) =>
+        (await In<NonprofitService, IReadOnlyList<RestrictedPurpose>>(s => s.PurposesAsync(date))).Single(p => p.ClassId == _scholarships).Balance;
+
+    [Fact]
+    public async Task A_release_dated_back_cant_use_money_released_since_though_a_later_gift_covers_it_today()
+    {
+        await GivenReleasedAndGivenAgain();
+
+        var refused = await Assert.ThrowsAsync<DomainException>(() => In<NonprofitService, RestrictionRelease>(s => s.ReleaseAsync(new ReleaseCommand(new DateOnly(2026, 2, 1), _scholarships, 1000m))));
+        Assert.Equal("release.more_than_restricted", refused.Code);
+        Assert.Contains("2026-03-01", refused.Message, StringComparison.Ordinal);
+
+        // From the day the second gift came, it can be released.
+        await In<NonprofitService, RestrictionRelease>(s => s.ReleaseAsync(new ReleaseCommand(new DateOnly(2026, 6, 1), _scholarships, 1000m)));
+        Assert.Equal((0m, 0m, 0m), (await HeldOn(new DateOnly(2026, 4, 1)), await HeldOn(new DateOnly(2026, 6, 1)), await HeldOn(new DateOnly(2026, 7, 1))));
+    }
+
+    [Fact]
+    public async Task A_released_gift_cant_be_voided_though_a_later_gift_covers_it_today()
+    {
+        var first = await GivenReleasedAndGivenAgain();
+
+        var refused = await Assert.ThrowsAsync<DomainException>(() => In<GiftService, Donation>(s => s.VoidAsync(first.Id, "Entered twice")));
+        Assert.Equal("gift.released", refused.Code);
+        Assert.Equal(0m, await HeldOn(new DateOnly(2026, 4, 1)));
+    }
+
+    [Fact]
+    public async Task Two_people_releasing_the_same_money_at_once_release_it_once()
+    {
+        var donor = await In<CustomerService, Customer>(s => s.CreateAsync(new CustomerDetails("Ada")));
+        await In<GiftService, Donation>(s => s.RecordAsync(new RecordGiftCommand(donor.Id, new DateOnly(2026, 1, 10), 1000m, Account("Checking"),
+            IncomeAccountId: Account("Contributions:Restricted"), ClassId: _scholarships)));
+        var release = new ReleaseCommand(new DateOnly(2026, 3, 1), _scholarships, 1000m);
+        Task<RestrictionRelease>? other = null;
+        await _db.InScope(sp =>
+        {
+            var ledger = ActivatorUtilities.CreateInstance<ReportLedger>(sp, AtTheSameTime.After(sp.GetRequiredService<ILedgerStore>(),
+                nameof(ILedgerStore.GetLinesAsync), () => other = In<NonprofitService, RestrictionRelease>(s => s.ReleaseAsync(release))));
+            return ActivatorUtilities.CreateInstance<NonprofitService>(sp, ledger).ReleaseAsync(release);
+        });
+
+        Assert.Equal("release.more_than_restricted", (await Assert.ThrowsAsync<DomainException>(() => other!)).Code);
+        Assert.Equal(0m, await HeldOn(new DateOnly(2026, 3, 31)));
+    }
 
     [Fact]
     public async Task A_released_gift_cant_move_past_its_release()
