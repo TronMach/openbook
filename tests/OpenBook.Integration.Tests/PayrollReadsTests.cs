@@ -6,7 +6,7 @@ using OpenBook.Domain.Payroll;
 namespace OpenBook.Integration.Tests;
 
 /// <summary>
-/// Payroll reads the paychecks a figure needs, not every paycheck ever (speed audit SP-1): the same figures as adding up
+/// Payroll reads the paychecks a figure needs, not every paycheck ever: the same figures as adding up
 /// the whole list, and the store watched for the call that reads and tracks the whole history.
 /// </summary>
 public sealed class PayrollReadsTests : IAsyncLifetime

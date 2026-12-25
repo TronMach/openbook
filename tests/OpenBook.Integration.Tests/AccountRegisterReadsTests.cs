@@ -8,7 +8,7 @@ using static OpenBook.Domain.Ledger.JournalLineDraft;
 
 namespace OpenBook.Integration.Tests;
 
-/// <summary>An account's register reads its own lines only (speed audit S1-4), and shows what the whole general ledger shows for it.</summary>
+/// <summary>An account's register reads its own lines only, and shows what the whole general ledger shows for it.</summary>
 public sealed class AccountRegisterReadsTests : IAsyncLifetime
 {
     private readonly LedgerDatabase _db = new();
@@ -33,7 +33,7 @@ public sealed class AccountRegisterReadsTests : IAsyncLifetime
 
     public Task DisposeAsync() => _db.DisposeAsync();
 
-    private Task Post(DateOnly date, params JournalLineDraft[] lines) =>
+    private Task<JournalEntry> Post(DateOnly date, params JournalLineDraft[] lines) =>
         _db.InScope(sp => sp.GetRequiredService<PostingEngine>().PostAsync(new PostJournalEntryCommand(date, lines, "Entry")));
 
     [Theory]
