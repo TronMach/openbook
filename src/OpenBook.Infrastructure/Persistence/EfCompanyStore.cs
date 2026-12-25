@@ -23,7 +23,12 @@ internal sealed class EfCompanyStore(OpenBookDbContext db) : ICompanyStore
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.LastTwoFactorStep, newStep).SetProperty(u => u.RecoveryCodeHashes, newCodes), ct) == 1;
     }
 
-    public Task<Company?> GetCompanyAsync(CancellationToken ct) => db.Companies.SingleOrDefaultAsync(ct);
+    private Company? _company;
+
+    // A page asks for the company 3 to 12 times. Once loaded it's tracked, and reading it again would give the same object
+    // with the same values anyway, so it's read once per scope (a request, or one operation of an interactive page).
+    public async Task<Company?> GetCompanyAsync(CancellationToken ct) =>
+        _company is not null && db.Entry(_company).State != EntityState.Detached ? _company : _company = await db.Companies.SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<User>> ListUsersAsync(CancellationToken ct) =>
         await db.Users.OrderBy(u => u.Username).ToListAsync(ct);

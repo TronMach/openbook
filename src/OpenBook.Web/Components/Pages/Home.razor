@@ -50,7 +50,7 @@
         <WorkflowHome F="_figures" User="HttpContext.User" Edition="_company.Edition" Stock="_company.KeepsStock" Payroll="_company.UsesPayroll" />
     }
 
-    <TodoList User="HttpContext.User" Company="_company" BesideWorkflow="@(_figures is not null)" />
+    <TodoList User="HttpContext.User" Company="_company" BesideWorkflow="@(_figures is not null)" Figures="_figures" />
 
     <div class="home-cards">
         <section class="card company-card" aria-labelledby="company-card-title">

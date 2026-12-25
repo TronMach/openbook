@@ -80,6 +80,10 @@
     [Parameter]
     public bool BesideWorkflow { get; set; }
 
+    /// <summary>The workflow's figures when the page has read them already, so they aren't read twice.</summary>
+    [Parameter]
+    public WorkflowFigures? Figures { get; set; }
+
     private sealed record Todo(int Count, string Text, string Href, string? Detail, bool Urgent, bool ShowCount);
 
     private sealed record Step(bool Done, string Text, string Href, string Hint);
@@ -87,7 +91,7 @@
     protected override async Task OnInitializedAsync()
     {
         var today = CompanyTime.Today;
-        var figures = await Get<HomeWorkflowService>().FiguresAsync(today);
+        var figures = Figures ?? await Get<HomeWorkflowService>().FiguresAsync(today);
         var banking = await Get<BankingService>().ListAccountsAsync();
         var feed = Get<BankFeedService>();
         var bills = await Get<IPurchasesStore>().ListOpenBillsAsync(null, default);
