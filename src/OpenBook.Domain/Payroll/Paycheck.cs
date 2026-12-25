@@ -312,6 +312,15 @@ public sealed class Paycheck
         AchBatchId = batchId;
     }
 
+    /// <summary>An account the bank sent a deposit back from was corrected before this paycheck's went in a file: its deposit names the account as it is now.</summary>
+    public void DepositAccountCorrected(EmployeeBankAccount account)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        if (AchBatchId is not null)
+            throw new DomainException("paycheck.in_bank_file", "This paycheck is already in a bank file.");
+        DepositList = DirectDeposits.Serialize([.. Deposits.Select(d => d.AccountId == account.Id ? d with { Last4 = account.AccountLast4, Kind = account.Kind } : d)]);
+    }
+
     /// <summary>Its bank file was withdrawn: it can go in another.</summary>
     public void BankFileWithdrawn() => AchBatchId = null;
 

@@ -337,7 +337,7 @@ If the bank never got a file, or refused it, **Withdraw** it: its entry is rever
 
 ### When the bank sends something back
 
-- **A return** (a code from R01 to R85, such as R03, no account): the money comes back to your bank. On the employee's direct deposit page, **A deposit came back** records it on the account, so no more pay goes there until the account is changed. Record the money that came back as a deposit to **Net Pay Clearing**, then pay the employee by check written from Net Pay Clearing.
+- **A return** (a code from R01 to R85, such as R03, no account): the money comes back to your bank. On the employee's direct deposit page, **A deposit came back** records it on the account, so no more pay goes there until the account is changed. A paycheck already approved and waiting for its bank file isn't sent there either: correct the account, and the deposit goes to the corrected one (after its prenote, if you send one), or void the paycheck and pay it by check. Record the money that came back as a deposit to **Net Pay Clearing**, then pay the employee by check written from Net Pay Clearing.
 - **A notice of change** (a C code, such as C01, incorrect account number): the deposit went through, but the bank gives a corrected number. Change the account to match before the next payday.
 
 ## Starting partway through the year
