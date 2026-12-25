@@ -152,7 +152,7 @@ If the client has filed for a year and you'd rather leave it as filed, close it 
 
 plus the 1099 filing data as a CSV (for the last calendar year that ended by the package's **To** date) and a README with the basis and the audit trail's position and fingerprint. Making a package is recorded in the audit log.
 
-**1099 filing data** on the same page downloads that CSV on its own for any **Tax year**, for the IRS IRIS template or a filing service. It holds full taxpayer IDs, so keep it private.
+**1099 filing data** on the same page downloads that CSV on its own for any **Tax year**, for a filing service. It holds full taxpayer IDs, so keep it private. The file for the IRS's IRIS portal is made from the 1099 summary ([Filing 1099s](05-purchases.md#filing-1099s)).
 
 ### The auditor's request list
 
@@ -166,7 +166,7 @@ plus the 1099 filing data as a CSV (for the last calendar year that ended by the
 | --- | --- |
 | Accountant | Account list, Trial balance, General ledger, Journal, Trial balance worksheet, Adjusting journal entries, and the Transaction list (every transaction, newest first) |
 | Financial statements | Profit and loss, Balance sheet, Statement of cash flows, Profit and loss by class, Profit and loss by location, Key performance indicators |
-| Taxes | Tax summary, 1099 summary, 1099 detail, Sales tax liability, Estimated tax worksheet, and **Tax lines** |
+| Taxes | January filing, Tax summary, 1099 summary, 1099 detail, Sales tax liability, Estimated tax worksheet, and **Tax lines** |
 | Inventory | Inventory valuation, Inventory roll-forward (the cost of goods sold figures for a return) |
 | Custom | Custom transaction report |
 
@@ -198,7 +198,7 @@ The A/R aging and A/P aging are under the sales and expenses groups; fixed asset
 - **Payroll is a preview, and files nothing by itself.** OpenBook works out paychecks for federal taxes and the states listed in [Payroll](37-payroll.md), and fills the 941, 940, W-2s and Georgia's returns; the client deposits and files. You need the accountant role to see it. For a client who keeps a payroll service, record its payroll as journal entries (a recurring entry, or **Settings → Import transactions** for a CSV of them).
 - **One currency.** The home currency is set once and can't change. There are no foreign currency transactions or revaluations.
 - **One company open at a time.** Desktop and Server for Windows can keep several companies ([Several companies](35-companies.md)), but there's no consolidation, no intercompany entries and no firm-wide client list.
-- **US tax forms.** Tax lines, the tax summary, 1099s and the estimated tax worksheet follow US federal forms. OpenBook prepares figures; it doesn't file returns or e-file 1099s.
+- **US tax forms.** Tax lines, the tax summary, 1099s and the estimated tax worksheet follow US federal forms. OpenBook prepares figures and the files you upload (1099s for the IRS's portal, W-2s for the SSA's); it doesn't send them itself.
 - **No K-1 forms.** **Partners and their capital** splits the year's net income by fixed shares and rolls each partner's capital forward, and **Schedule K-1 worksheet** splits ordinary income and the mapped Schedule K items by share. Guaranteed payments to one partner, special allocations and the capital account analysis are yours to work out.
 - **History brought in from other programs** comes in as journal entries. The agings don't list those amounts, and on the cash basis an imported invoice or bill counts when it was entered, not when it was paid, so take the move-in year's cash-basis and 1099 figures from the old program ([Moving in](24-moving-in.md)).
 - **No closing entries.** Retained earnings is worked out, not posted (see [Closing the books](#closing-the-books)).

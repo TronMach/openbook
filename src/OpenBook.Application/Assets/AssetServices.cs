@@ -1,5 +1,6 @@
 using System.Text.Json;
 using OpenBook.Application.Accounts;
+using OpenBook.Application.Companies;
 using OpenBook.Application.Ledger;
 using OpenBook.Domain.Accounts;
 using OpenBook.Domain.Assets;
@@ -296,8 +297,14 @@ public sealed class FixedAssetService(IAssetStore store, AssetAccounts accounts,
 /// <summary>One asset's depreciation due in a run.</summary>
 public sealed record DepreciationDue(FixedAsset Asset, decimal Amount);
 
+/// <summary>The depreciation a run posts on one date: a run that reaches back into an earlier fiscal year has a part for each year.</summary>
+public sealed record DepreciationPart(DateOnly Date, IReadOnlyList<DepreciationDue> Due)
+{
+    public decimal Total => Due.Sum(d => d.Amount);
+}
+
 /// <summary>Posts depreciation: for every active asset, what its schedule calls for through a date less what's in the books.</summary>
-public sealed class DepreciationService(IAssetStore store, PostingEngine engine, IClock clock, ICurrentUser user)
+public sealed class DepreciationService(IAssetStore store, ILedgerStore ledger, ICompanyStore companies, PostingEngine engine, IClock clock, ICurrentUser user)
 {
     public const string EntityType = "depreciation_run";
 
@@ -317,24 +324,76 @@ public sealed class DepreciationService(IAssetStore store, PostingEngine engine,
             .ToList();
     }
 
-    /// <summary>Posts one entry with every asset's depreciation due through the date (each asset's own lines).</summary>
+    /// <summary>
+    /// What a run through the date posts, by date: the part that belongs to a fiscal year already over is dated that
+    /// year's last day, so catching up in February doesn't put last year's depreciation in the new year. A year that
+    /// ended before the books' first entry has no profit here to be right, so its part goes with the next one.
+    /// </summary>
+    public async Task<IReadOnlyList<DepreciationPart>> PartsAsync(DateOnly through, CancellationToken ct = default)
+    {
+        var due = await PreviewAsync(through, ct);
+        if (due.Count == 0)
+            return [];
+        var company = await companies.GetRequiredCompanyAsync(ct);
+        var first = due.Min(d => d.Asset.PriorThrough ?? d.Asset.InServiceDate);
+        if (await ledger.FirstEntryDateAsync(ct) is not { } booksStart || booksStart > through)
+            booksStart = through;
+        var dates = new List<DateOnly>();
+        for (var end = company.FiscalYearEnd(first > booksStart ? first : booksStart); end < through; end = company.FiscalYearEnd(end.AddDays(1)))
+            dates.Add(end);
+        dates.Add(through);
+
+        var parts = new List<DepreciationPart>();
+        var posted = due.ToDictionary(d => d.Asset.Id, _ => 0m);
+        foreach (var date in dates)
+        {
+            var upTo = date == through ? due : await PreviewAsync(date, ct);
+            var part = new List<DepreciationDue>();
+            foreach (var d in upTo)
+            {
+                // Never more by a year's end than is due in all, should a schedule run ahead of what's been posted.
+                if (!posted.TryGetValue(d.Asset.Id, out var before))
+                    continue;
+                var amount = Math.Min(d.Amount, due.First(x => x.Asset.Id == d.Asset.Id).Amount) - before;
+                if (amount <= 0m)
+                    continue;
+                posted[d.Asset.Id] = before + amount;
+                part.Add(new DepreciationDue(d.Asset, amount));
+            }
+
+            if (part.Count > 0)
+                parts.Add(new DepreciationPart(date, part));
+        }
+
+        return parts;
+    }
+
+    /// <summary>
+    /// Posts every asset's depreciation due through the date (each asset's own lines), an entry for each fiscal year it
+    /// covers (<see cref="PartsAsync"/>), all saved together. Returns the latest.
+    /// </summary>
     public async Task<DepreciationRun> RunAsync(DateOnly through, CancellationToken ct = default)
     {
         // In a turn: two runs at once would each find the same months due.
         await using var turn = await engine.TurnAsync(ct);
-        var due = await PreviewAsync(through, ct);
-        if (due.Count == 0)
+        var parts = await PartsAsync(through, ct);
+        if (parts.Count == 0)
             throw new DomainException("depreciation.nothing_due", $"No depreciation is due through {through:MMM d, yyyy}.");
-        var id = Guid.CreateVersion7();
-        var lines = due.SelectMany(d => new[]
+        DepreciationRun run = null!;
+        foreach (var part in parts)
         {
-            JournalLineDraft.Dr(d.Asset.ExpenseAccountId, d.Amount, d.Asset.Name, d.Asset.ClassId),
-            JournalLineDraft.Cr(d.Asset.AccumulatedAccountId, d.Amount, d.Asset.Name),
-        }).ToList();
-        var entry = await engine.StageAsync(new PostJournalEntryCommand(through, lines, $"Depreciation through {through:MMM d, yyyy}", DepreciationRun.Source, id), ct);
-        var run = DepreciationRun.Create(id, through, due.Select(d => (d.Asset.Id, d.Amount)).ToList(), entry.Id, clock.UtcNow);
-        store.Add(run);
-        store.Add(Audit(AuditAction.Posted, run, null));
+            var id = Guid.CreateVersion7();
+            var lines = part.Due.SelectMany(d => new[]
+            {
+                JournalLineDraft.Dr(d.Asset.ExpenseAccountId, d.Amount, d.Asset.Name, d.Asset.ClassId),
+                JournalLineDraft.Cr(d.Asset.AccumulatedAccountId, d.Amount, d.Asset.Name),
+            }).ToList();
+            var entry = await engine.StageAsync(new PostJournalEntryCommand(part.Date, lines, $"Depreciation through {part.Date:MMM d, yyyy}", DepreciationRun.Source, id), ct);
+            run = DepreciationRun.Create(id, part.Date, part.Due.Select(d => (d.Asset.Id, d.Amount)).ToList(), entry.Id, clock.UtcNow);
+            store.Add(run);
+            store.Add(Audit(AuditAction.Posted, run, null));
+        }
+
         await store.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
         return run;

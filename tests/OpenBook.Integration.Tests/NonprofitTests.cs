@@ -824,10 +824,28 @@ public sealed class NonprofitTests : IAsyncLifetime
         await GiveAndSpendAsync();
         var table = await Report("form-990-expenses", "preset=Custom&from=2026-01-01&to=2026-12-31&basis=Accrual");
         Assert.Equal(["Line", "(A) Total", "(B) Program services", "(C) Management and general", "(D) Fundraising", "No functional area"], table.Columns.Select(c => c.Header));
-        Assert.Equal((300m, 300m), ((decimal)table.Find("24 Other expenses", 1)!, (decimal)table.Find("24 Other expenses", 2)!));
-        Assert.Equal(200m, table.Find("16 Occupancy", 3));
-        Assert.Equal(50m, table.Find("13 Office expenses", 5));
-        Assert.Equal(550m, table.Find("25 Total functional expenses", 1));
+        Assert.Equal((300m, 300m), ((decimal)table.Find("25 Other expenses", 1)!, (decimal)table.Find("25 Other expenses", 2)!));
+        Assert.Equal(200m, table.Find("17 Occupancy", 3));
+        Assert.Equal(50m, table.Find("14 Office expenses", 5));
+        Assert.Equal(550m, table.Find("26 Total functional expenses", 1));
+        Assert.Contains("Lines as on the 2026 form", table.Subtitles);
+    }
+
+    [Theory] // Form 990 (2025) and (2026), Part IX: a year that starts in 2025 is on the 2025 form, whenever it ends.
+    [InlineData("n.9.2", "IX 2", "IX 2")]
+    [InlineData("n.9.7", "IX 7", "IX 8")]
+    [InlineData("n.9.10", "IX 10", "IX 11")]
+    [InlineData("n.9.16", "IX 16", "IX 17")]
+    [InlineData("n.9.22", "IX 22", "IX 23")]
+    [InlineData("n.9.24", "IX 24", "IX 25")]
+    [InlineData("n.9.3g", "IX 3", "IX 3")]
+    [InlineData("c.16b", "16b", "16c")]
+    [InlineData("c.27a", "27b", "27b")]
+    public void A_tax_line_has_the_number_of_its_years_form(string key, string on2025, string on2026)
+    {
+        var line = Domain.Accounts.TaxLines.Find(key)!;
+        Assert.Equal((on2025, on2026), (line.For(new DateOnly(2025, 7, 1)).Line, line.For(new DateOnly(2026, 1, 1)).Line));
+        Assert.Equal(on2026, line.Line);
     }
 
     [Fact]

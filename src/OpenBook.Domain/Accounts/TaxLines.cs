@@ -36,12 +36,15 @@ public sealed record TaxLine(string Key, TaxForm Form, string Line, string Name,
     public string Label => SeparatelyStated ? $"Schedule K line {Line}: {Name}"
         : BalanceSheet ? $"{(Form == TaxForm.Form990 ? "Part X" : "Schedule L")} line {Line}: {Name}"
         : Line.Length == 0 ? Name : $"Line {Line}: {Name}";
+
+    /// <summary>This line with the number it has on the form for the tax year starting on the date: <see cref="Line"/> is the newest form's.</summary>
+    public TaxLine For(DateOnly yearStart) => yearStart.Year < 2026 && TaxLines.Before2026.TryGetValue(Key, out var line) ? this with { Line = line } : this;
 }
 
 /// <summary>
 /// The income and deduction lines of each return that profit and loss accounts can be mapped to, so the tax
-/// summary can total them. Line numbers follow the 2025 forms, and Schedule C's the 2026 one; a changed form keeps its
-/// keys and changes labels (<see cref="Moved"/>).
+/// summary can total them. Line numbers follow the 2026 forms (the 2025 one for Form 1120); a changed form
+/// keeps its keys and changes labels (<see cref="Moved"/>), and <see cref="TaxLine.For"/> gives an earlier year's number.
 /// </summary>
 public static class TaxLines
 {
@@ -51,8 +54,24 @@ public static class TaxLines
     /// <summary>Belongs to no form: <see cref="For"/> offers it on every one.</summary>
     public static readonly TaxLine NonDeductible = new(NonDeductibleKey, TaxForm.ScheduleC, "", "Not deductible", false);
 
-    /// <summary>Lines whose number on the form changed after accounts were mapped to their key: 2026's Schedule C put vehicle loans on 16b and energy efficient buildings on 27a.</summary>
-    private static readonly Dictionary<string, string> Moved = new(StringComparer.Ordinal) { ["c.16b"] = "16c", ["c.27a"] = "27b" };
+    /// <summary>
+    /// Lines whose number on the form changed after accounts were mapped to their key: 2026's Schedule C put vehicle loans
+    /// on 16b (2025's had put energy efficient buildings on 27a already), and 2026's Form 990 put general funding
+    /// contributions on line 3 of Part IX, so every line from there on is one higher than its key.
+    /// </summary>
+    private static readonly Dictionary<string, string> Moved = new(StringComparer.Ordinal)
+    {
+        ["c.16b"] = "16c", ["c.27a"] = "27b",
+        ["n.9.3g"] = "IX 3", ["n.9.3"] = "IX 4", ["n.9.4"] = "IX 5", ["n.9.5"] = "IX 6", ["n.9.6"] = "IX 7", ["n.9.7"] = "IX 8", ["n.9.8"] = "IX 9", ["n.9.9"] = "IX 10",
+        ["n.9.10"] = "IX 11", ["n.9.11"] = "IX 12", ["n.9.12"] = "IX 13", ["n.9.13"] = "IX 14", ["n.9.14"] = "IX 15", ["n.9.15"] = "IX 16",
+        ["n.9.16"] = "IX 17", ["n.9.17"] = "IX 18", ["n.9.18"] = "IX 19", ["n.9.19"] = "IX 20", ["n.9.20"] = "IX 21", ["n.9.21"] = "IX 22",
+        ["n.9.22"] = "IX 23", ["n.9.23"] = "IX 24", ["n.9.24"] = "IX 25",
+    };
+
+    /// <summary>The numbers those lines had on the forms for tax years that started in 2025. A July year that ends in June 2026 still uses them.</summary>
+    internal static readonly IReadOnlyDictionary<string, string> Before2026 = Moved.Keys
+        .Where(k => k != "n.9.3g") // New on the 2026 form.
+        .ToDictionary(k => k, k => k switch { "c.16b" => "16b", "c.27a" => "27b", _ => "IX " + k["n.9.".Length..] }, StringComparer.Ordinal);
 
     public static readonly IReadOnlyList<TaxLine> All =
     [
@@ -98,9 +117,10 @@ public static class TaxLines
             ("VIII 7", "Net gain from sales of assets other than inventory", true), ("VIII 8", "Net income from fundraising events", true),
             ("VIII 9", "Net income from gaming activities", true), ("VIII 10", "Net income from sales of inventory", true), ("VIII 11", "Other revenue", true),
             ("IX 1", "Grants to domestic organizations and governments", false), ("IX 2", "Grants and other assistance to domestic individuals", false),
+            ("IX 3g", "General funding contributions (Trump accounts)", false),
             ("IX 3", "Grants and other assistance to foreign organizations and individuals", false), ("IX 4", "Benefits paid to or for members", false),
-            ("IX 6", "Compensation of disqualified persons", false), ("IX 8", "Pension plan accruals and contributions", false),
-            ("IX 5", "Compensation of officers and directors", false), ("IX 7", "Other salaries and wages", false),
+            ("IX 5", "Compensation of officers and directors", false), ("IX 6", "Compensation of disqualified persons", false),
+            ("IX 7", "Other salaries and wages", false), ("IX 8", "Pension plan accruals and contributions", false),
             ("IX 9", "Other employee benefits", false), ("IX 10", "Payroll taxes", false),
             ("IX 11", "Fees for services", false), ("IX 12", "Advertising and promotion", false), ("IX 13", "Office expenses", false), ("IX 14", "Information technology", false), ("IX 15", "Royalties", false),
             ("IX 16", "Occupancy", false), ("IX 17", "Travel", false), ("IX 18", "Payments of travel or entertainment expenses for public officials", false), ("IX 19", "Conferences and meetings", false),

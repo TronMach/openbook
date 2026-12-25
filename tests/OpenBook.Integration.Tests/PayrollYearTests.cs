@@ -296,6 +296,25 @@ public sealed class PayrollYearTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_January_page_counts_the_W2s_and_lists_the_years_returns()
+    {
+        await AYearOfPay();
+        Task<Application.Reporting.JanuaryFiling> January(bool withPayroll) =>
+            _db.InScope(sp => sp.GetRequiredService<Application.Reporting.JanuaryService>().ForAsync(2026, new DateOnly(2027, 1, 5), withPayroll, withSalesTax: false));
+        var w2s = (await Years(y => y.YearAsync(2026))).W2s.Count;
+
+        var filing = await January(withPayroll: true);
+        Assert.Equal((w2s, w2s, true), (filing.W2, filing.Forms, filing.PaperAllowed));
+        Assert.Contains(filing.Dates, d => d.What == "Employees' copies of their W-2s" && d.Due == new DateOnly(2027, 2, 1));
+        Assert.Contains(filing.Dates, d => d is { What: "Form 940", Page: "/payroll/years/2026" });
+
+        var without = await January(withPayroll: false);
+        Assert.Null(without.W2);
+        Assert.Empty(without.Dates);
+        Assert.Empty(without.Missing);
+    }
+
+    [Fact]
     public async Task W2s_are_emailed_only_to_employees_who_agreed()
     {
         var (dana, _, _) = await AYearOfPay();
