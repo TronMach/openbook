@@ -256,7 +256,7 @@ public static class ChannelEndpoints
             closing.Password = form["ClosingPassword"].ToString() is { Length: > 0 } p ? p : null;
             var lines = form.Keys.Where(k => k.StartsWith("qty:", StringComparison.Ordinal))
                 .Select(k => (Line: int.TryParse(k[4..], out var n) ? n : 0,
-                    Quantity: decimal.TryParse(form[k], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var q) ? q : 0m))
+                    Quantity: FormNumbers.TryNumber(form[k], out var q) ? q : 0m))
                 .Where(l => l.Line > 0 && l.Quantity != 0m).ToList();
             var date = DateOnly.TryParseExact(form["date"], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)
                 ? d : CompanyTime.Today;

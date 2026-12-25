@@ -75,7 +75,7 @@ public static class DashboardEndpoints
         app.MapPost("/reports/cash-forecast/scenarios/{id:guid}/items", async (Guid id, IFormCollection form, ForecastService forecasts, CancellationToken ct) =>
             await Forecast(async () => (await forecasts.AddItemAsync(id, new ScenarioItemDetails(
                 form["description"].ToString(),
-                decimal.TryParse(form["amount"].ToString().Replace(",", "", StringComparison.Ordinal), NumberStyles.Number, CultureInfo.InvariantCulture, out var amount)
+                FormNumbers.TryNumber(form["amount"], out var amount)
                     ? amount : throw new DomainException("scenario.amount_zero", "Enter an amount: positive for money in, negative for money out."),
                 Date(form["startDate"]) ?? CompanyTime.Today,
                 Enum.TryParse<ScenarioRecurrence>(form["recurrence"], out var recurrence) ? recurrence : ScenarioRecurrence.Once,
@@ -136,7 +136,7 @@ public static class DashboardEndpoints
 
         static IResult PartnersBack(string? error = null, bool password = false) =>
             Results.Redirect(error is null ? "/accountant/partners" : $"/accountant/partners?error={Uri.EscapeDataString(error)}{(password ? "&password=true" : "")}");
-        static decimal Share(string? text) => decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var v) ? v : 0m;
+        static decimal Share(string? text) => FormNumbers.TryNumber(text, out var v) ? v : 0m;
 
         app.MapPost("/accountant/partners", async (IFormCollection form, OpenBook.Application.Accounts.PartnerService partners, CancellationToken ct) =>
         {
