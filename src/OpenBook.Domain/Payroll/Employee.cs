@@ -148,10 +148,13 @@ public sealed class Employee
     /// <summary>Notes the day the hire was reported to the new hire registry, or clears it.</summary>
     public void SetNewHireReported(DateOnly? on)
     {
-        if (on is { } day && day < HireDate.AddDays(-60))
+        if (on is { } day && IsForEarlierHire(day))
             throw new DomainException("employee.new_hire_date", "The day reported is long before the hire date.");
         NewHireReportedOn = on;
     }
+
+    /// <summary>A report made more than 60 days before the hire date was for an earlier job here: someone away that long is a new hire again.</summary>
+    private bool IsForEarlierHire(DateOnly reported) => reported < HireDate.AddDays(-60);
 
     /// <summary>Notes the day the employee agreed to an electronic W-2, or clears it when they take the consent back.</summary>
     public void SetElectronicW2Consent(DateOnly? on) => ElectronicW2ConsentOn = on;
@@ -211,6 +214,9 @@ public sealed class Employee
         JobTitle = Text.Optional(details.JobTitle, 60, "employee.job_title_too_long", "Job title");
         CaresExempt = WorkState == PayrollStates.Washington && details.CaresExempt;
         (HireDate, EndDate, BirthDate, OvertimeExempt, ClassId) = (details.HireDate, details.EndDate, details.BirthDate, details.OvertimeExempt, details.ClassId);
+        // Hired again: the rehire has to be reported too.
+        if (NewHireReportedOn is { } reported && IsForEarlierHire(reported))
+            NewHireReportedOn = null;
     }
 
     /// <summary>Stores the number protected; null or blank clears it. <paramref name="protect"/> is the server's secret protector.</summary>

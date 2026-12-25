@@ -469,7 +469,7 @@ Once the year is over and you've filed, mark the W-2s, Form 940 and G-1003 filed
 
 ## New hires
 
-Georgia asks employers to report each new or rehired employee to the Georgia New Hire Reporting Program within 10 days of the hire date; the states with no income tax within 20 days, each to its own registry. An employee hired in the last weeks shows on the home page's to-do list and on **Payroll** until you mark them reported: on the employee's page, **New hire report** (named for their state) says where to report and what to send, and **Mark as reported** records the day.
+Georgia asks employers to report each new or rehired employee to the Georgia New Hire Reporting Program within 10 days of the hire date; the states with no income tax within 20 days, each to its own registry. An employee hired in the last weeks shows on the home page's to-do list and on **Payroll** until you mark them reported: on the employee's page, **New hire report** (named for their state) says where to report and what to send, and **Mark as reported** records the day. When someone comes back, change their hire date on their page (and clear the last day): if they were reported more than 60 days before the new hire date, they're listed again to report.
 
 ## The year so far
 
@@ -479,7 +479,7 @@ Georgia asks employers to report each new or rehired employee to the Georgia New
 
 **Payroll → Payroll reports** shows three reports for the dates you choose (this year so far to begin with), each with **Download CSV**:
 
-- **Payroll register**: each approved paycheck, by pay date, with the employee, gross pay, federal income tax, Social Security, Medicare, state income tax, other employee taxes, deductions, net pay and your own payroll taxes, with totals.
+- **Payroll register**: each approved paycheck, by pay date, with the employee, gross pay, federal income tax, Social Security, Medicare, state income tax, other employee taxes, deductions, net pay and your own payroll taxes, with totals. Cash tips the employees already received, and your contributions to their plans, have columns of their own when there are any.
 - **Summary by employee**: the same figures added up for each employee, with how many paychecks they had.
 - **Summary by item**: each kind of pay line (earnings, taxes withheld, deductions, your payroll taxes and contributions) added up, down to the net pay.
 

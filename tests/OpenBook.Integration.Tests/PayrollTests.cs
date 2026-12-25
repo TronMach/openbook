@@ -90,7 +90,7 @@ public sealed class PayrollTests : IAsyncLifetime
         await On();
         var employee = await NewEmployee(Hourly() with { BirthDate = new DateOnly(1990, 3, 4), Memo = "Mornings only" });
         var (d, w, g) = (Hourly() with { BirthDate = new DateOnly(1990, 3, 4), Memo = "Mornings only" }, SingleW4, SingleG4);
-        var state = new StateW4Details(null, StateFilingStatus.Single, 0, 0m, false);
+        var state = new StateW4Details(null, StateFilingStatus.SingleFiler, 0, 0m, false);
         var changes = new (string Field, EmployeeDetails D, string? Ssn, W4Details W, G4Details G, StateW4Details? S, Func<Employee, bool> Kept)[]
         {
             ("address", d with { Address = "99 New St, Macon GA" }, null, w, g, null, e => e.Address == "99 New St, Macon GA"),

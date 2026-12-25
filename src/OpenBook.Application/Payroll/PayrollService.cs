@@ -1086,6 +1086,7 @@ public sealed class PayrollService(
         e.WorkerId,
         e.Email,
         SsnOnFile = e.ProtectedSsn is not null,
+        e.NewHireReportedOn,
         W4 = e.HasW4 ? $"{e.W4Version} {e.FederalStatus}{(e.W4Step2 ? " step 2" : "")}{Of("step 3", e.W4Step3Credits)}{Of("step 4(a)", e.W4Step4aOtherIncome)}"
             + $"{Of("step 4(b)", e.W4Step4bDeductions)}{Of("extra", e.W4ExtraPerPeriod)}{Of("allowances", e.W4Allowances)}{(e.FederalExempt ? " exempt" : "")}{Received(e.W4ReceivedOn)}" : null,
         G4 = e.HasG4 ? $"{e.GeorgiaStatus} {e.GeorgiaDependentAllowances}+{e.GeorgiaAdditionalAllowances}{Of("extra", e.GeorgiaExtraPerPeriod)}{(e.GeorgiaExempt ? " exempt" : "")}{Received(e.G4ReceivedOn)}" : null,
