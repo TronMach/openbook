@@ -275,6 +275,36 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
             ["returnUrl"] = returnUrl,
         }));
 
+    // With <base href="/">, a bare "#main" leads to the home page.
+    [Fact]
+    public async Task Skip_to_content_and_void_this_invoice_stay_on_their_page()
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SetUp(browser);
+        async Task<string> Leads(string page, string link)
+        {
+            var html = await (await browser.GetAsync(page)).Content.ReadAsStringAsync();
+            Assert.Contains("<base href=\"/\"", html, StringComparison.Ordinal);
+            return WebUtility.HtmlDecode(Regex.Match(html, $"<a[^>]* href=\"([^\"]*)\"[^>]*>{link}</a>|<a href=\"([^\"]*)\">{link}</a>").Groups.Values.Skip(1).First(g => g.Success).Value);
+        }
+
+        Assert.Equal("/sales?show=estimates#main", await Leads("/sales?show=estimates", "Skip to content"));
+        Assert.Equal("/login#main", await Leads("/login", "Skip to content"));
+        Assert.Equal("/no/such/page?a=1#main", await Leads("/no/such/page?a=1", "Skip to content"));
+
+        Guid invoice;
+        await using (var scope = _app.Services.CreateAsyncScope())
+        {
+            var item = await scope.ServiceProvider.GetRequiredService<ItemService>().CreateQuickAsync("Sourdough loaf", ItemType.NonInventory, 8m, false, null);
+            var customer = await scope.ServiceProvider.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails("Rosa Delgado"));
+            invoice = (await scope.ServiceProvider.GetRequiredService<InvoiceService>().CreateAsync(
+                new CreateInvoiceCommand(customer.Id, CompanyTime.Today, [new SalesLineDraft(item.Id, null, 1m, 8m)]))).Id;
+        }
+
+        Assert.Equal($"/sales/invoices/{invoice}#void", await Leads($"/sales/invoices/{invoice}", "Void this invoice"));
+    }
+
+
     [Fact]
     public async Task Setup_starts_in_the_simple_view_and_the_link_switches_each_person()
     {

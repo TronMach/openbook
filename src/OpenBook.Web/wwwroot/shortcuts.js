@@ -429,6 +429,21 @@
         if (opened) target.scrollIntoView();
     };
     window.addEventListener('hashchange', openTarget);
+    // Blazor scrolls to a part of the page it's on without a hashchange, and leaves the focus on the link: open the part,
+    // and put the focus there, so Tab and a screen reader go on from it (Skip to content, Void this invoice).
+    document.addEventListener('click', e => {
+        const link = e.target instanceof Element ? e.target.closest('a[href*="#"]') : null;
+        if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || link.target
+            || link.pathname !== location.pathname || link.search !== location.search) return;
+        setTimeout(() => {
+            openTarget();
+            const target = link.hash === location.hash ? document.getElementById(decodeURIComponent(link.hash.slice(1))) : null;
+            if (!target) return;
+            const into = target instanceof HTMLDetailsElement ? target.querySelector('summary') : target;
+            if (into === target && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+            into?.focus({ preventScroll: true });
+        });
+    });
 
     // A refused save inside a folded section (a void form's reason, an option under More options) opens that section,
     // so the message isn't hidden.

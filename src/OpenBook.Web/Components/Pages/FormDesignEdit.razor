@@ -2,6 +2,7 @@
 @using OpenBook.Domain.Companies
 @using OpenBook.Domain.CustomFields
 @inject FormDesignService Designs
+@inject NavigationManager Navigation
 @inject FormFontService Fonts
 @inject OpenBook.Application.CustomFields.CustomFieldService CustomFields
 
@@ -93,7 +94,7 @@
                                     <option value="@FormLogoPosition.Right" selected="@(_design.LogoPosition == FormLogoPosition.Right)">Above the title, on the right</option>
                                     <option value="@FormLogoPosition.Center" selected="@(_design.LogoPosition == FormLogoPosition.Center)">Centered at the top</option>
                                 </select>
-                                <span class="hint"><a href="#logo">Upload or remove the logo</a></span>
+                                <span class="hint"><a href="@OnThisPage.Part(Navigation, "logo")">Upload or remove the logo</a></span>
                             </div>
                             <div class="field">
                                 <label for="logoSize">Logo size</label>

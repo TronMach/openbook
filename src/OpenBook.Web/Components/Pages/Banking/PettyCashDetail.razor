@@ -1,5 +1,6 @@
 @page "/banking/petty-cash/{Id:guid}"
 @inject PettyCashService PettyCashService
+@inject NavigationManager Navigation
 @inject AccountService AccountService
 
 <PageTitle>@(_summary?.AccountName ?? "Petty cash") · OpenBook</PageTitle>
@@ -70,7 +71,7 @@
                     {
                         <div>
                             <strong>@L["Next: replenish {0} from the bank to bring the box back to its float.", Labels.Amount(_summary.ToReplenish)]</strong>
-                            <a href="#replenish">@L["Go to Replenish"]</a>
+                            <a href="@OnThisPage.Part(Navigation, "replenish")">@L["Go to Replenish"]</a>
                         </div>
                     }
                     else if (fund.IsActive)
