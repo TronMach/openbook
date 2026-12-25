@@ -173,6 +173,7 @@ public static class DependencyInjection
         services.AddScoped<PayablesService>();
         services.AddScoped<BackupWithholdingService>();
         services.AddScoped<Filing1099Service>();
+        services.AddScoped<JanuaryService>();
         services.AddScoped<AttachmentService>();
         services.AddScoped<NoteService>();
         services.AddScoped<OpenBook.Application.CustomFields.CustomFieldService>();

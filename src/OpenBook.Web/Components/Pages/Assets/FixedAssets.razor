@@ -71,6 +71,13 @@
                 </tbody>
                 <tfoot><tr><td>Total</td><td class="num">@Labels.Amount(_due.Sum(d => d.Amount))</td></tr></tfoot>
             </table>
+            @if (_parts.Count > 1)
+            {
+                <p>
+                    This covers more than one fiscal year, so it's posted as @_parts.Count entries and each year's profit has its own share:
+                    @string.Join(", ", _parts.Select(p => $"{Labels.Amount(p.Total)} on {Labels.Date(p.Date)}")).
+                </p>
+            }
             <PostForm Action="/assets/depreciation" data-enhance="false">
                 <AntiforgeryToken />
                 <input type="hidden" name="through" value="@_through.ToString("yyyy-MM-dd")" />
@@ -110,6 +117,7 @@
     private IReadOnlyList<AssetPosition> _assets = [];
     private IReadOnlyList<DepreciationDue> _due = [];
     private IReadOnlyList<DepreciationRun> _runs = [];
+    private IReadOnlyList<DepreciationPart> _parts = [];
     private DateOnly _through;
 
     [SupplyParameterFromQuery] private string? Through { get; set; }
@@ -124,6 +132,7 @@
         _q = ListPaging.Query(Query);
         _assetsPage = ListPaging.Page(_assets.Where(p => ListPaging.Matches(_q, p.Asset.Number, p.Asset.Name, Labels.Amount(p.Asset.Cost))).ToList(), PageNumber);
         _due = await DepreciationService.PreviewAsync(_through);
+        _parts = await DepreciationService.PartsAsync(_through);
         _runs = await DepreciationService.ListRunsAsync();
     }
 }

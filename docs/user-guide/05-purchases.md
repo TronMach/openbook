@@ -134,7 +134,36 @@ To correct a vendor credit (one without stock on it), use **Change** at the top 
 - **Reports → A/P aging** shows what you owe and how overdue it is; **Unpaid bills** lists each one.
 - **Reports → 1099 summary** totals what each tracked vendor was paid in a year (bill payments, deposits on the day they're paid, and expenses, not card payments, which the card company reports). Paying for labor and materials on one check? Tick **Not reportable on 1099s** on the materials account (or merchandise, freight): bill lines and expense categories on it come off the vendor's total, a bill payment in proportion to the bill's lines, and the summary shows what was left out.
   Refunds a vendor made in the year show in their own column. They aren't taken off the total unless you tick **Take refunds from a vendor off what's reported for them on 1099s** in the purchasing settings (**Bill approvals → Settings**): whether to report the net figure is a question for your tax adviser. A 1099 is due from $600 through 2025, from $2,000 for 2026 and from $2,100 for 2027. Gross proceeds paid to an attorney (1099-MISC box 10) are due from $600 in every year, also when you type a higher figure. The filing data on **Accountant tools** takes a threshold for years whose figure has been published, and warns about vendors over it with no tax ID.
-  **Copies and filing**, under the table (accountant role): **Download filing data** for the IRS's IRIS system or your filing service, **Vendors' copies (PDF)** to print, **Email vendors their copies** (only with a vendor's agreement to get it by email), and **Mark as filed** to note the date. OpenBook doesn't file with the IRS. If payments change after filing, the vendor's row shows the amount filed, so you can tell a corrected form is needed.
+  **Copies and filing**, under the table, makes the forms: see [Filing 1099s](#filing-1099s).
   **Paid before OpenBook**, under the table (accountant role): if you started using OpenBook part-way through a year, enter what each vendor was paid by cash, check or bank in your old books. It's added to their total and shown beside it; zero removes it. When history moved in from another program has journal entries dated in the year, the report says so, since payments inside them aren't counted.
   Where a vendor needs a form and has no tax ID, **Ask for a W-9** emails them the request, and in January the home page's to-do list counts them. The payer's number on the forms is your **Employer ID (EIN)** under **Settings → Company details**.
 - The **profit and loss** shows the costs under each category.
+
+## January filing
+
+**Reports → January filing** puts what you send and file after the year ends on one page. From November it shows the year that's ending, before that the last one (add `?year=2025` to the address for another).
+
+- **How many forms**: your 1099-NECs, 1099-MISCs and W-2s added up, and whether you may file on paper. The IRS lets you under 10 forms of every kind together. With 10 or more you have to file electronically. If you file other forms elsewhere, such as 1099-INTs, add them yourself. W-2s are counted only for people who can open payroll.
+- **What's still missing**: each vendor with no tax ID or an address the IRS can't use, your own employer ID, address or phone number, and what the W-2 file lacks. Each line opens the page to put it right on.
+- **When each one is due**: vendors' and employees' copies, the IRS's and the Social Security Administration's, the year's payroll returns, and sales tax returns nobody has filed. A date on a weekend or holiday is already moved to the next business day. 1099s show the date once you mark them filed.
+
+From December until you mark them filed, the home page's to-do list also counts the 1099s to send and file.
+
+## Filing 1099s
+
+Everything here is on **Reports → 1099 summary**, under **Copies and filing** (accountant role).
+
+1. **Get what's missing.** **Ask for a W-9** emails a vendor who has no tax ID. Fill in your own **Employer ID (EIN)**, address and **Phone** under **Settings → Company details**.
+2. **Send vendors their copies** by the end of January (February 1 in 2027). **Vendors' copies (PDF)** prints them; **Email vendors their copies** is only for vendors who agreed to get it by email. From 2026 the copy is the IRS's own Copy B, filled in, with the IRS's instructions for the recipient behind it. For 2025 and before, OpenBook prints a letter with the same figures. Copies show only the last four digits of the vendor's tax ID.
+3. **File with the IRS.** OpenBook makes the file, and you upload it.
+   - **File for the IRS** opens the file page for the IRS's free portal, IRIS. You need a code of your own for it (a Transmitter Control Code), which the IRS says can take 45 days to get, so apply early: the page has the link.
+   - In the portal, choose **Upload CSV with Form Data**, the year and the form, and **Download** the blank template. Choose it on OpenBook's page and press **Make the 1099-NEC file** (or **1099-MISC**). OpenBook fills in the template by its headings and gives it back. For 2025 you can leave the template out, because OpenBook knows that year's columns.
+   - The page lists what goes in first: each name and address as the file has them, with **Fix** beside anything the IRS would refuse. The file can be made once those are fixed. For a vendor who won't give a number, tick **Send the forms with no tax ID as they are**.
+   - The portal takes 250 forms in one file. With more, OpenBook makes several: choose each one under **Which file**.
+   - Upload the file, check the forms it lists, and submit them there. Don't open the file in Excel first, since Excel drops leading zeros. It holds full tax IDs, so delete it afterwards.
+   - A vendor abroad, with an address outside the US, can't go in the file: enter that form in the portal.
+   - Using a filing service instead? **Data for a filing service** downloads the figures as a CSV.
+   - Under 10 forms in all, you may mail paper ones: order the red forms from the IRS and send them with Form 1096.
+4. **Mark as filed** notes the date. If payments change after that, the vendor's row shows the amount filed, so you can tell a corrected form is needed.
+
+States aren't filled in. If your state takes part in combined filing, tick it in the portal; otherwise file with the state yourself.

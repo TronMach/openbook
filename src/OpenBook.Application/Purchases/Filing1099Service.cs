@@ -14,9 +14,57 @@ namespace OpenBook.Application.Purchases;
 /// <summary>What happened with a year's copies: sent, and the vendors with no email address or whose send failed.</summary>
 public sealed record Copies1099Run(int Sent, IReadOnlyList<string> NoEmail, IReadOnlyList<string> Failed);
 
+/// <summary>Who pays or is paid, as a 1099's Copy B shows them: the recipient's tax ID with only its last four digits.</summary>
+public sealed record Party1099(string Name, string Street, string City, string State, string Zip, string? Tin, string? Phone = null);
+
+/// <summary>One recipient's Copy B.</summary>
+public sealed record Copy1099(int Year, Party1099 Payer, Party1099 Recipient, Form1099Box Box, decimal Amount, decimal Withheld);
+
+/// <summary>Fills the IRS's own 1099 forms for the recipients.</summary>
+public interface IForm1099Filler
+{
+    /// <summary>Whether OpenBook has the IRS's 1099 forms for payments made in that year.</summary>
+    bool Has1099For(int year);
+
+    /// <summary>Copy B for each recipient, each with the form's instructions for them behind it.</summary>
+    byte[] Fill1099(IReadOnlyList<Copy1099> copies);
+}
+
+/// <summary>A text file to download.</summary>
+public sealed record ExportText(string FileName, string Text);
+
+/// <summary>A vendor due a 1099, as the IRS's file would have them.</summary>
+/// <param name="Due">The vendor and the year's figures.</param>
+/// <param name="Return">The row in the file.</param>
+/// <param name="Problems">What has to be put right on the vendor first; the file isn't made while there are any.</param>
+public sealed record IrisRow(Vendor1099 Due, IrisReturn Return, IReadOnlyList<string> Problems)
+{
+    /// <summary>No tax ID: it can go in without one, once the business says so.</summary>
+    public bool NoTaxId => Return.Recipient.Tin.Length == 0;
+
+    public string Form => IrisFile.FormOf(Return.Box);
+}
+
+/// <summary>What the IRS's 1099 file would hold for a year, and what's in the way.</summary>
+/// <param name="Year">The tax year.</param>
+/// <param name="Rows">Each vendor due a 1099, by name.</param>
+/// <param name="PayerProblems">What's missing or wrong under Company details.</param>
+public sealed record IrisReview(int Year, IReadOnlyList<IrisRow> Rows, IReadOnlyList<string> PayerProblems)
+{
+    public bool Blocked => PayerProblems.Count > 0 || Rows.Any(r => r.Problems.Count > 0);
+
+    /// <summary>The columns OpenBook has are this year's; any other year needs the template from the portal.</summary>
+    public bool HasLayout => Year == IrisFile.LayoutYear;
+
+    public IReadOnlyList<IrisRow> Of(string form) => [.. Rows.Where(r => r.Form == form)];
+
+    /// <summary>How many files a form needs: the portal takes <see cref="IrisFile.MaxReturns"/> forms in one.</summary>
+    public int Files(string form) => (Of(form).Count + IrisFile.MaxReturns - 1) / IrisFile.MaxReturns;
+}
+
 /// <summary>
-/// The work around filing 1099s that isn't the filing itself: the copies vendors are owed, asking for a W-9, and a note
-/// of what was filed. OpenBook doesn't file with the IRS.
+/// The work around filing 1099s that isn't the filing itself: the IRS portal's file, the copies vendors are owed, asking
+/// for a W-9, and a note of what was filed. OpenBook doesn't file with the IRS.
 /// </summary>
 public sealed class Filing1099Service(
     IPurchasesStore store,
@@ -24,6 +72,7 @@ public sealed class Filing1099Service(
     PayablesService payables,
     FormDesignService designs,
     IFormRenderer renderer,
+    IForm1099Filler forms,
     EmailService email,
     IClock clock,
     ICurrentUser user)
@@ -80,10 +129,81 @@ public sealed class Filing1099Service(
             throw new DomainException("filing1099.none_due", $"No vendor needs a 1099 for {year}.");
         var company = await companies.GetRequiredCompanyAsync(ct);
         using var region = CompanyRegion.Use(company);
-        var style = await designs.DefaultStyleAsync(ct);
-        var letters = due.Select(v => Letter(company, v, year, style)).ToList();
+        byte[] pdf;
+        if (forms.Has1099For(year))
+        {
+            if (company.TaxId is null)
+                throw new DomainException("filing1099.no_payer_tax_id", "The IRS's form needs your employer ID. Add it under Company details.");
+            var payer = PartyOf(company.LegalName ?? company.Name, company.Address, company.TaxId, company.Phone);
+            pdf = forms.Fill1099([.. due.Select(v => new Copy1099(year, payer,
+                PartyOf(v.Vendor.CompanyName ?? v.Vendor.DisplayName, v.Vendor.Address, Shortened(v.Vendor.TaxId), null), v.Vendor.Form1099Box, v.Total, v.Withheld))]);
+        }
+        else
+        {
+            var style = await designs.DefaultStyleAsync(ct);
+            pdf = renderer.Render(due.Select(v => Letter(company, v, year, style)).ToList());
+        }
+
         var name = due.Count == 1 ? due[0].Vendor.DisplayName : string.Empty;
-        return new RenderedForm(FormService.FileName(company, $"1099 {year}", name), renderer.Render(letters), Guid.Empty, $"1099 copies {year}");
+        return new RenderedForm(FormService.FileName(company, $"1099 {year}", name), pdf, Guid.Empty, $"1099 copies {year}");
+    }
+
+    /// <summary>The year's 1099s as the IRS's file would have them, with what has to be put right first.</summary>
+    public async Task<IrisReview> IrisReviewAsync(int year, decimal? threshold = null, CancellationToken ct = default)
+    {
+        var due = await DueAsync(year, threshold, ct);
+        var company = await companies.GetRequiredCompanyAsync(ct);
+        List<string> wrong = [];
+        var payer = IrisParty.Read(company.LegalName ?? company.Name, null, company.TaxId, company.Address, company.Phone, wrong);
+        if (company.TaxId is null)
+            wrong.Insert(0, "There's no employer ID.");
+        var rows = due.Select(v =>
+        {
+            List<string> problems = [];
+            var recipient = IrisParty.Read(v.Vendor.DisplayName, v.Vendor.CompanyName, v.Vendor.TaxId, v.Vendor.Address, null, problems);
+            return new IrisRow(v, new IrisReturn(year, payer, recipient, v.Vendor.Form1099Box, v.Total, v.Withheld), problems);
+        }).ToList();
+        return new IrisReview(year, rows, wrong);
+    }
+
+    /// <summary>
+    /// One form's file for the IRS's IRIS portal: OpenBook's own columns for the year it has them, otherwise the portal's
+    /// template filled in. Holds full tax IDs, so it's audited.
+    /// </summary>
+    /// <param name="year">The tax year.</param>
+    /// <param name="form">"1099-NEC" or "1099-MISC".</param>
+    /// <param name="part">Which file, from 1, when there are more than <see cref="IrisFile.MaxReturns"/> forms.</param>
+    /// <param name="threshold">The reporting threshold, as in the report.</param>
+    /// <param name="withoutTaxIds">Vendors with no tax ID go in without one, instead of refusing the file.</param>
+    /// <param name="template">The template downloaded from the portal; null for OpenBook's own columns.</param>
+    /// <param name="ct">Cancels it.</param>
+    public async Task<ExportText> IrisFileAsync(int year, string form, int part = 1, decimal? threshold = null, bool withoutTaxIds = false, string? template = null, CancellationToken ct = default)
+    {
+        var review = await IrisReviewAsync(year, threshold, ct);
+        if (review.Blocked)
+        {
+            var first = review.PayerProblems.Count > 0 ? $"Company details: {review.PayerProblems[0]}" : review.Rows.Where(r => r.Problems.Count > 0).Select(r => $"{r.Due.Vendor.DisplayName}: {r.Problems[0]}").First();
+            throw new DomainException("iris.not_ready", $"The file can't be made yet. {first}");
+        }
+
+        var rows = review.Of(form);
+        if (rows.Count == 0)
+            throw new DomainException("filing1099.none_due", $"No vendor needs a {form} for {year}.");
+        if (!withoutTaxIds && rows.FirstOrDefault(r => r.NoTaxId) is { } missing)
+            throw new DomainException("iris.no_tax_id", $"{missing.Due.Vendor.DisplayName} has no tax ID. Ask for a W-9, or choose to send the form without one.");
+        if (template is null && !review.HasLayout)
+            throw new DomainException("iris.template_needed", $"The IRS's columns for {year} aren't in this version of OpenBook. Choose the template you downloaded from the portal.");
+        var files = review.Files(form);
+        if (part < 1 || part > files)
+            throw new DomainException("iris.part", $"There {(files == 1 ? "is 1 file" : $"are {files} files")} for this form.");
+
+        List<IrisReturn> returns = [.. rows.Skip((part - 1) * IrisFile.MaxReturns).Take(IrisFile.MaxReturns).Select(r => r.Return)];
+        var text = template is null ? IrisFile.Write(form, returns) : IrisFile.Fill(template, form, returns);
+        var company = await companies.GetRequiredCompanyAsync(ct);
+        store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Exported, EntityType, company.Id, null,
+            JsonSerializer.Serialize(new { Exported = "IRIS file", Year = year, Form = form, Forms = returns.Count })));
+        await store.SaveChangesAsync(ct);
+        return new ExportText($"{form} {year}{(files > 1 ? $" part {part} of {files}" : "")} for IRIS.csv", text);
     }
 
     /// <summary>Emails each vendor due a copy that has an address. Each is saved on its own; a failure doesn't stop the rest.</summary>
@@ -175,6 +295,15 @@ public sealed class Filing1099Service(
     private async Task<IReadOnlyList<Vendor1099>> DueAsync(int year, decimal? threshold, CancellationToken ct) =>
         (await payables.Report1099Async(year, threshold, ct)).Vendors.Where(v => v.MeetsThreshold).OrderBy(v => v.Vendor.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
 
+    private static Party1099 PartyOf(string name, string? address, string? tin, string? phone)
+    {
+        var parts = AddressParts.Parse(address);
+        return new Party1099(name, parts.Street, parts.City, parts.State, parts.Zip, tin, phone);
+    }
+
+    /// <summary>All but the last four digits hidden, as the IRS allows on a recipient's copy: XXX-XX-6789 or XX-XXX6789.</summary>
+    private static string? Shortened(string? taxId) => taxId is null ? null : new string([.. taxId.Select((c, i) => char.IsAsciiDigit(c) && i < taxId.Length - 4 ? 'X' : c)]);
+
     private static Dictionary<string, string> Values(Company company, Vendor vendor, int year) => new()
     {
         ["vendor"] = vendor.DisplayName,
@@ -182,7 +311,7 @@ public sealed class Filing1099Service(
         ["company"] = company.LegalName ?? company.Name,
     };
 
-    // A statement to the recipient, in place of the IRS's Copy B: the same figures, with their number masked.
+    // For a year whose IRS form OpenBook doesn't have: a statement with the same figures, the recipient's number masked.
     private static DonorLetter Letter(Company company, Vendor1099 due, int year, FormStyle style)
     {
         var vendor = due.Vendor;

@@ -21,6 +21,19 @@ public sealed record GeneralLedgerLineResponse(
 /// <param name="Amount">Paid before OpenBook in the year; zero or null removes it.</param>
 public sealed record Prior1099Request(Guid VendorId, decimal? Amount, string? Note);
 
+/// <param name="Template">The text of the blank CSV template downloaded from the IRS's portal; needed for a year whose columns OpenBook doesn't have.</param>
+public sealed record IrisTemplateRequest(string? Template);
+
+/// <summary>One vendor as the IRS's 1099 file would have them; the tax ID only masked.</summary>
+public sealed record IrisRowResponse(Guid VendorId, string Vendor, string Form, string Name, bool IsPerson, string? MaskedTaxId, decimal Amount, decimal Withheld, IReadOnlyList<string> Problems);
+
+public sealed record IrisReviewResponse(int Year, bool Blocked, bool NeedsTemplate, IReadOnlyList<string> CompanyProblems, IReadOnlyList<IrisRowResponse> Vendors)
+{
+    public static IrisReviewResponse From(IrisReview r) => new(r.Year, r.Blocked, !r.HasLayout, r.PayerProblems,
+        [.. r.Rows.Select(v => new IrisRowResponse(v.Due.Vendor.Id, v.Due.Vendor.DisplayName, v.Form, v.Return.Recipient.ShownName, v.Return.Recipient.IsPerson,
+            v.Due.Vendor.MaskedTaxId, v.Return.Amount, v.Return.Withheld, v.Problems))]);
+}
+
 public sealed record UpdateBudgetRequest(string Name, IReadOnlyList<BudgetAmount> Amounts);
 
 public sealed record SaveReportRequest(string Name, string Report, string? Query);
@@ -159,6 +172,14 @@ internal static class ReportsApi
         });
         accountant.MapGet("/1099-filing", async (int year, decimal? threshold, AccountantPackageService s, CancellationToken ct) =>
             Results.File(await s.Filing1099CsvAsync(year, audit: true, threshold: threshold, ct: ct), "text/csv", $"1099 filing data {year}.csv"));
+
+        accountant.MapGet("/1099-iris", async (int year, decimal? threshold, Filing1099Service s, CancellationToken ct) =>
+            IrisReviewResponse.From(await s.IrisReviewAsync(year, threshold, ct)));
+        accountant.MapPost("/1099-iris/{form}", async (string form, int year, int? part, decimal? threshold, bool? withoutTaxIds, IrisTemplateRequest? body, Filing1099Service s, CancellationToken ct) =>
+        {
+            var file = await s.IrisFileAsync(year, form, part ?? 1, threshold, withoutTaxIds == true, string.IsNullOrWhiteSpace(body?.Template) ? null : body.Template, ct);
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(file.Text), "text/csv", file.FileName);
+        });
 
         accountant.MapGet("/1099-copies", async (int year, decimal? threshold, Guid? vendor, Filing1099Service s, CancellationToken ct) =>
         {

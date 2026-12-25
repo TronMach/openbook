@@ -138,6 +138,9 @@
     [SupplyParameterFromQuery(Name = "agency")]
     private Guid? PresetAgency { get; set; }
 
+    [SupplyParameterFromQuery(Name = "period")]
+    private string? PresetPeriod { get; set; }
+
     [SupplyParameterFromForm(FormName = "pay")]
     private PayModel Input { get; set; } = default!;
 
@@ -153,7 +156,7 @@
         if (Input is null)
         {
             var agency = _agencies.FirstOrDefault(a => a.Id == PresetAgency) ?? (_agencies.Count == 1 ? _agencies[0] : null);
-            var periodEnd = agency is null ? today : FilingPeriods.LastCompleted(agency.FilingFrequency, today).To;
+            var periodEnd = DateOnly.TryParseExact(PresetPeriod, "yyyy-MM-dd", out var asked) ? asked : agency is null ? today : FilingPeriods.LastCompleted(agency.FilingFrequency, today).To;
             _owedAtEnd = await Payments.OwedForPeriodAsync(periodEnd);
             Input = new PayModel
             {

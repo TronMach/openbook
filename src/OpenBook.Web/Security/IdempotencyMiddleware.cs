@@ -19,7 +19,7 @@ public sealed class IdempotencyMiddleware(RequestDelegate next)
     public const string Header = "Idempotency-Key";
     public const string ReplayedHeader = "Idempotency-Replayed";
 
-    private static readonly string[] SecretPaths = ["/api/api-keys", "/api/users/invites", "/api/webhooks", "/api/capture", "/api/sales/portal-links", "/api/banking/connections/plaid/link-token"];
+    private static readonly string[] SecretPaths = ["/api/api-keys", "/api/users/invites", "/api/webhooks", "/api/capture", "/api/sales/portal-links", "/api/banking/connections/plaid/link-token", "/api/accountant/1099-iris"];
 
     /// <summary>A connection's Plaid sign-in token (<c>/api/banking/connections/{id}/plaid/link-token</c>), short-lived like the one for connecting.</summary>
     private static bool IsSignInToken(PathString path) =>

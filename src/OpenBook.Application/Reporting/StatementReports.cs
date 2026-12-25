@@ -369,7 +369,7 @@ public sealed class StatementReports(ReportLedger ledger, AccountService account
             .Where(l => mapped.ContainsKey(l.Key))
             .OrderBy(l => l.Key == TaxLines.NonDeductibleKey)
             .ThenBy(l => !l.IsIncome)
-            .Select(l => new TaxSummaryLine(l, mapped[l.Key]))
+            .Select(l => new TaxSummaryLine(l.For(company.FiscalYearStart(from)), mapped[l.Key]))
             .ToList();
         return new TaxSummary(from, to, reportBasis, TaxLines.FormFor(company.BusinessType), lines, new TaxSummaryLine(null, unassigned));
     }

@@ -215,7 +215,8 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
             ("/reports/builder", L["Custom report"]),
             ("/reports/budgets", L["Budgets"]),
             ("/reports/schedules", L["Scheduled reports"]),
-            ("/reports/cash-forecast", L["Cash forecast"])),
+            ("/reports/cash-forecast", L["Cash forecast"]),
+            ("/reports/january", L["January filing"])),
         _ => null,
     };
 

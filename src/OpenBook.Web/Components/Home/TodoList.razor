@@ -147,10 +147,20 @@
                     account.LastReconciledDate is { } done ? L["Last reconciled through {0}", Labels.Date(done)] : L["Never reconciled"], showCount: false);
         }
 
-        // Forms go out by the end of January, so this is when a missing number matters.
-        if (today.Month == 1)
-            Add((await Get<Filing1099Service>().MissingTaxIdsAsync(today.Year - 1)).Count, L["Vendors needing a tax ID for their 1099"], $"/reports/1099?year={today.Year - 1}",
-                L["Ask them for a W-9 before the end of January"], urgent: true);
+        // Forms go out by the end of January, so that's when a missing number matters; the IRS's code to file them online can
+        // take 45 days, so the forms themselves are on the list from December until they're marked filed.
+        if (today.Month is 12 or <= 3 && User.CanReach("/reports/january"))
+        {
+            var year = OpenBook.Application.Reporting.JanuaryService.YearFor(today);
+            var filing = Get<Filing1099Service>();
+            var forms = (await filing.IrisReviewAsync(year)).Rows;
+            if (today.Month == 1)
+                Add(forms.Count(r => r.Due.Vendor.TaxId is null), L["Vendors needing a tax ID for their 1099"], $"/reports/1099?year={year}",
+                    L["Ask them for a W-9 before the end of January"], urgent: true);
+            var filed = forms.Count == 0 ? null : await filing.FiledAsync(year);
+            Add(forms.Count(r => !filed!.ContainsKey(r.Due.Vendor.Id)), L["1099s to send and file"], $"/reports/january?year={year}",
+                L["Vendors' copies are due {0}", Labels.Date(OpenBook.Application.Reporting.JanuaryService.Due1099(year))]);
+        }
         if (Storage.Provider != DatabaseProvider.Postgres && await Get<ScheduledBackupService>().GetAsync() is { } backup && backup.IsFailing(DateTimeOffset.UtcNow))
             Add(1, L["Automatic backups aren't working"], "/backup",
                 backup.LastSuccessAt is { } good ? L["The last good one was {0}", Labels.Date(DateOnly.FromDateTime(good.InCompanyTime().DateTime))] : L["None has worked yet"],

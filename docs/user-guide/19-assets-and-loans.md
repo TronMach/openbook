@@ -32,7 +32,9 @@ The asset's page shows its **schedule**, a row a year, adding up exactly to its 
 
 On **Fixed assets**, under **Run depreciation**, choose **through** a date (usually a month or year end) and **Preview**. It lists what's due for each asset. **Post depreciation** posts one journal entry for all of them: depreciation expense against accumulated depreciation, per asset.
 
-Run it monthly, quarterly or once a year; whatever's due since the last run is posted. If a run was wrong, open it and **Void**: only the latest run can be voided, and its amounts come due again in the next one.
+Run it monthly, quarterly or once a year; whatever's due since the last run is posted. When that reaches back into a fiscal year that's over, each year gets an entry of its own, last year's dated its last day, so catching up in February leaves last year's depreciation in last year's profit. The preview says how much goes on each date. If last year is closed, you're asked for the closing password.
+
+If a run was wrong, open it and **Void**: only the latest run can be voided, and its amounts come due again in the next one.
 
 ### Selling or disposing of an asset
 

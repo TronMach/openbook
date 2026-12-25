@@ -158,7 +158,7 @@ In the **Nonprofit** group:
 - **Schedule B contributors**: donors whose gifts in a calendar year came to $5,000 or more, money and in kind, with their addresses (the general rule of Form 990 Schedule B).
 - **Giving by donor** (with each donor's **Soft credits** in a column of their own, not in the total), **Giving by household** (members' gifts added up together; soft credits between members of one household aren't counted twice), **Soft credits** (each credit with its gift and why), **Giving by campaign**, **Lapsed donors** (gave last fiscal year but not yet this one; with a fiscal year starting in July, "2026" is July 2026 to June 2027) and **Open pledges**.
 - **Grants**: awards, spending, recognized income and what funders still owe.
-- **Form 990 Part IX expenses**: expenses by 990 line and function, from your accounts' tax lines.
+- **Form 990 Part IX expenses**: expenses by 990 line and function, from your accounts' tax lines. The 2026 form has a new line 3, so every line after it is one higher than in 2025. The report numbers its lines as on the form for the year it covers: a fiscal year that started in 2025 is on the 2025 form, even when it ends in 2026.
 
 Each grant needs its own class or subclass: two grants on one class in the same dates are refused, because both would count the same spending; extending a grant into another's dates is refused too. A gift, pledge or grant whose restricted money has been released can't be voided or reduced until that release is (a pledge's payment can: the pledge is only owed again).
 

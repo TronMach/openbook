@@ -116,6 +116,10 @@ public interface ILedgerStore
     /// <summary>The balances (debit-positive) of just these accounts on the accrual basis through the date: the same sums as <see cref="GetAccrualTotalsAsync"/>, reading only their lines.</summary>
     Task<IReadOnlyDictionary<Guid, decimal>> GetAccrualBalancesAsync(IReadOnlyCollection<Guid> accountIds, DateOnly toDate, CancellationToken ct);
 
+    /// <summary>These accounts' sums (debit-positive) on the accrual basis by day and by what posted them (<see cref="LedgerLine.Source"/>); a voided entry and its reversal cancel out.</summary>
+    Task<IReadOnlyList<(Guid AccountId, DateOnly Date, string Source, decimal Amount)>> GetAccrualSourceTotalsAsync(
+        IReadOnlyCollection<Guid> accountIds, DateOnly fromDate, DateOnly toDate, CancellationToken ct);
+
     /// <summary>
     /// Hand-entered entries matching a search (its number, memo, a line's memo, or a line of the amount either way),
     /// newest first, untracked, with lines.

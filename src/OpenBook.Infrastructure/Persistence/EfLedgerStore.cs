@@ -117,6 +117,23 @@ internal sealed class EfLedgerStore(OpenBookDbContext db) : ILedgerStore
             .ToDictionary(t => t.AccountId, t => t.Balance);
     }
 
+    public async Task<IReadOnlyList<(Guid AccountId, DateOnly Date, string Source, decimal Amount)>> GetAccrualSourceTotalsAsync(
+        IReadOnlyCollection<Guid> accountIds, DateOnly fromDate, DateOnly toDate, CancellationToken ct)
+    {
+        if (accountIds.Count == 0)
+            return [];
+        var ids = accountIds.Distinct().ToList();
+        return [.. (await (
+            from l in db.Set<JournalLine>()
+            join e in db.JournalEntries on EF.Property<Guid>(l, "JournalEntryId") equals e.Id
+            where ids.Contains(l.AccountId) && e.Date >= fromDate && e.Date <= toDate && e.Basis != EntryBasis.CashOnly
+            group l.Amount by new { l.AccountId, e.Date, e.Source } into g
+            select new { g.Key.AccountId, g.Key.Date, g.Key.Source, Amount = g.Sum() })
+            .ToListAsync(ct))
+            .Where(t => t.Amount != 0m)
+            .Select(t => (t.AccountId, t.Date, t.Source, t.Amount))];
+    }
+
 #pragma warning disable CA1304, CA1311, CA1862 // Translated to SQL lower(): the culture overloads these rules suggest don't translate.
     public async Task<IReadOnlyList<JournalEntry>> SearchManualEntriesAsync(DocumentSearch search, long? number, CancellationToken ct)
     {
