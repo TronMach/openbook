@@ -441,9 +441,12 @@ public static class PayCalculator
                 throw new DomainException("payroll.suta_rate", "Georgia's unemployment rate is a percent between 0 and 15.");
             sutaWages = Math.Min(ficaWages, Math.Max(0m, ga.SutaWageBase - ytd.GeorgiaSutaWages));
             var suta = Percent(sutaWages, input.SutaPercent);
-            var assessment = Percent(sutaWages, ga.SutaAssessmentPercent);
+            var assessmentPercent = ga.AssessmentPercentOn(input.PayDate, input.SutaPercent);
+            var assessment = Percent(sutaWages, assessmentPercent);
             steps.Add(new("Georgia SUTA", "Tax", $"{sutaWages:N2} of the first {ga.SutaWageBase:N2} this year × your rate of {input.SutaPercent}%", suta));
-            steps.Add(new("Georgia SUTA", "Assessment", $"{sutaWages:N2} × {ga.SutaAssessmentPercent}% administrative assessment", assessment));
+            steps.Add(new("Georgia SUTA", "Assessment", assessmentPercent > 0m ? $"{sutaWages:N2} × {assessmentPercent}% administrative assessment"
+                : input.PayDate > ga.SutaAssessmentThrough ? $"None: the {ga.SutaAssessmentPercent}% administrative assessment ended {ga.SutaAssessmentThrough:MMM d, yyyy}"
+                : $"None: an employer at {input.SutaPercent}%, the lowest or highest rate, doesn't owe the {ga.SutaAssessmentPercent}% administrative assessment", assessment));
             Add(lines, PayLineKind.GeorgiaSuta, suta);
             Add(lines, PayLineKind.GeorgiaSutaAssessment, assessment);
         }

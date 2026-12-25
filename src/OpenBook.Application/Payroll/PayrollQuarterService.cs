@@ -458,9 +458,8 @@ public sealed partial class PayrollQuarterService(
         var federal = Form941.Build(year, quarter, checks, deposits, settings.FederalSchedule, priorTotal);
         var georgia = FormG7.Build(year, quarter, checks, [.. payments.Where(p => p.Agency == PayrollAgency.GeorgiaRevenue).Select(p => (p.PeriodEnd, p.Amount))],
             settings.GeorgiaPayer);
-        var assessment = PayrollTables.Georgia.Where(t => t.Year <= year).OrderByDescending(t => t.Year).FirstOrDefault()?.SutaAssessmentPercent
-            ?? PayrollTables.Georgia.OrderBy(t => t.Year).First().SutaAssessmentPercent;
-        var unemployment = FormDol4.Build(year, quarter, checks, settings.SutaPercent, assessment);
+        var sutaPercent = settings.SutaPercentFor(year);
+        var unemployment = FormDol4.Build(year, quarter, checks, sutaPercent, PayrollTables.GeorgiaTableFor(year).AssessmentPercentOn(end, sutaPercent));
         var employer = Employer(company);
         var employees = (await store.ListEmployeesAsync(ct)).ToDictionary(e => e.Id);
 
@@ -471,8 +470,8 @@ public sealed partial class PayrollQuarterService(
             warnings.Add("OpenBook couldn't read a street, city, two-letter state and ZIP code from the company's address (Settings, Company details). Put the city, state and ZIP on the address's last line, like Atlanta, GA 30303.");
         if (checks.Any(c => c.InGeorgia) && string.IsNullOrWhiteSpace(settings.GeorgiaWithholdingId))
             warnings.Add("Add your Georgia withholding number in Payroll settings: it goes on the G-7.");
-        if (checks.Any(c => c.InGeorgia) && settings.SutaYear is { } sutaYear && sutaYear != year)
-            warnings.Add($"Georgia's unemployment rate in Payroll settings is for {sutaYear}. If your DOL-626 notice for {year} has a new rate, the DOL-4's contributions use it.");
+        if (checks.Any(c => c.InGeorgia) && settings.SutaWarning(year) is { } sutaWarning)
+            warnings.Add(sutaWarning);
         if (unemployment.Rows.Count > 0 && Math.Abs(unemployment.Total - unemployment.OnPaychecks) >= 0.01m)
             warnings.Add($"The DOL-4 works out {unemployment.Total:N2} on the quarter's taxable wages; the paychecks took {unemployment.OnPaychecks:N2}. Rounding check by check makes a few cents; more means the rate changed during the quarter.");
         foreach (var row in unemployment.Rows.Where(r => employees.GetValueOrDefault(r.EmployeeId)?.ProtectedSsn is null))

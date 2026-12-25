@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenBook.Domain.Common;
 
 namespace OpenBook.Domain.Payroll;
@@ -386,7 +387,7 @@ public sealed class Paycheck
 /// </summary>
 public sealed class PayrollSettings
 {
-    /// <summary>A new Georgia employer's rate (2.64%), until the company types its own from the DOL-626 notice.</summary>
+    /// <summary>A new Georgia employer's rate through 2026 (2.64%), until the company types its own from the DOL-626 notice; see <see cref="SutaPercentFor"/> for later years.</summary>
     public const decimal NewEmployerSutaPercent = 2.64m;
 
     private PayrollSettings() { }
@@ -398,6 +399,37 @@ public sealed class PayrollSettings
 
     /// <summary>The year <see cref="SutaPercent"/> was set for, so January can remind someone to update it.</summary>
     public int? SutaYear { get; private set; }
+
+    /// <summary>Nobody has typed a Georgia rate: a new employer's is used, which the law changes from 2027. A typed one is never changed.</summary>
+    private bool UsesNewEmployerSuta => SutaYear is null && SutaPercent == NewEmployerSutaPercent;
+
+    /// <summary>The Georgia unemployment rate for wages paid in <paramref name="year"/>: the company's own, or that year's new employer rate until it types one.</summary>
+    public decimal SutaPercentFor(int year) => UsesNewEmployerSuta ? PayrollTables.GeorgiaTableFor(year).NewEmployerPercentIn(year) : SutaPercent;
+
+    /// <summary>
+    /// What to say when no rate for <paramref name="year"/> has been typed yet: the rate is an earlier year's, or (once the
+    /// administrative assessment has ended) has no year. Null when there's nothing to say.
+    /// </summary>
+    public string? SutaWarning(int year)
+    {
+        var table = PayrollTables.GeorgiaTableFor(year);
+        var ended = table.AssessmentEndedBefore(year);
+        if (SutaYear >= year || SutaYear is null && !ended)
+            return null;
+        var rate = SutaPercentFor(year).ToString("0.####", CultureInfo.CurrentCulture);
+        var text = UsesNewEmployerSuta ? $"No Georgia unemployment rate for {year} is typed in Payroll settings, so a new employer's {rate}% is used."
+            : SutaYear is { } typed ? $"The Georgia unemployment rate in Payroll settings, {rate}%, is for {typed}, not {year}."
+            : $"Payroll settings doesn't say which year your Georgia unemployment rate of {rate}% is for.";
+        text += $" Type the rate from your {year} DOL-626 notice there.";
+        if (ended)
+        {
+            text += $" Under current law the {table.SutaAssessmentPercent}% administrative assessment ended {table.SutaAssessmentThrough:MMMM d, yyyy}, so it's no longer added; check the {year} rate notice from the Georgia Department of Labor.";
+            if (!UsesNewEmployerSuta && SutaPercent == table.SutaNewEmployerPercent)
+                text += $" If yours is the new employer rate, it's {table.NewEmployerPercentIn(year)}% now.";
+        }
+
+        return text;
+    }
 
     public Guid? WagesAccountId { get; private set; }
     public Guid? EmployerTaxesAccountId { get; private set; }

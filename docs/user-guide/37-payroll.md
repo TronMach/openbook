@@ -191,7 +191,7 @@ The quarter's page shows each state's report: each employee's gross wages, the p
 - **Social Security** (6.2%) stops at the year's wage base ($184,500 in 2026, $192,300 in 2027), and **Medicare** (1.45%) has no limit. The employer pays the same again. **Additional Medicare** (0.9%) is withheld on wages over $200,000 in the year, with no employer share.
 - **FUTA** is 0.6% of each employee's first $7,000 in the year.
 - **Georgia income tax** uses the Department of Revenue's percentage method: the year's pay less the standard deduction for the G-4's filing status and $5,000 for each allowance, at the year's rate (4.99% for 2026). Bonuses are taxed at the rate.
-- **Georgia unemployment** is your rate on each employee's first $9,500 in the year, plus the 0.06% administrative assessment on its own line. Type your rate from the Department of Labor's yearly DOL-626 notice in **Payroll settings** (new employers start at 2.64%).
+- **Georgia unemployment** is your rate on each employee's first $9,500 in the year, plus, on pay through December 31, 2026, the 0.06% administrative assessment on its own line (employers at the lowest or highest rate, 0.04% or 8.1%, don't owe it). Under current law the assessment ends with 2026, and the rate new employers start at goes from 2.64% to 2.7%. Type your rate from the Department of Labor's yearly DOL-626 notice in **Payroll settings**, with the year it's for. A rate you typed is never changed: until you type the new year's, each paycheck and the quarter's page say which year's rate was used.
 
 The limits count every other approved paycheck dated in the same year, including those from before OpenBook (below).
 
@@ -403,7 +403,7 @@ The G-7 section shows Georgia income tax withheld and paid for each month of the
 
 ### Georgia DOL-4
 
-The DOL-4 section shows each employee's gross wages for the quarter (tips included, cafeteria plan premiums and HSA left out), the part over the year's $9,500 wage base and the taxable rest, the number of covered workers in the pay period that includes the 12th of each month, and the contributions at your rate plus the 0.06% administrative assessment.
+The DOL-4 section shows each employee's gross wages for the quarter (tips included, cafeteria plan premiums and HSA left out), the part over the year's $9,500 wage base and the taxable rest, the number of covered workers in the pay period that includes the 12th of each month, and the contributions at your rate plus, through 2026, the 0.06% administrative assessment.
 
 **DOL-4 wage file (CSV)** downloads the employee lines in the layout the Department of Labor's Employer Portal takes for uploads: Social Security number, last name, first name, middle initial, wages, and whether the employee was under 18 at the quarter's end. Every employee needs a Social Security number on file. The file holds full Social Security numbers: keep it safe and delete it once it's uploaded. OpenBook records each download in the audit log. You file the DOL-4 itself in the Employer Portal.
 

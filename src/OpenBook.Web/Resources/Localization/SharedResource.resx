@@ -3548,8 +3548,8 @@
   <data name="Georgia DOL account number" xml:space="preserve">
     <value>Georgia DOL account number</value>
   </data>
-  <data name="Georgia DOL account number: {0}. Your rate: {1}%, plus the {2}% administrative assessment." xml:space="preserve">
-    <value>Georgia DOL account number: {0}. Your rate: {1}%, plus the {2}% administrative assessment.</value>
+  <data name="Georgia DOL account number: {0}." xml:space="preserve">
+    <value>Georgia DOL account number: {0}.</value>
   </data>
   <data name="Georgia DOL-4" xml:space="preserve">
     <value>Georgia DOL-4</value>
@@ -8900,8 +8900,8 @@
   <data name="The fuel card's or toll account's own account, usually a credit card or other current liability." xml:space="preserve">
     <value>The fuel card's or toll account's own account, usually a credit card or other current liability.</value>
   </data>
-  <data name="The Georgia Department of Labor sends your rate each year on the DOL-626 notice. New employers start at {0}%. The 0.06% administrative assessment is added on its own line." xml:space="preserve">
-    <value>The Georgia Department of Labor sends your rate each year on the DOL-626 notice. New employers start at {0}%. The 0.06% administrative assessment is added on its own line.</value>
+  <data name="The Georgia Department of Labor sends your rate each year on the DOL-626 notice. New employers start at {0}% through 2026 and 2.7% from 2027. The 0.06% administrative assessment is added on its own line for pay through December 31, 2026, when it ends under current law." xml:space="preserve">
+    <value>The Georgia Department of Labor sends your rate each year on the DOL-626 notice. New employers start at {0}% through 2026 and 2.7% from 2027. The 0.06% administrative assessment is added on its own line for pay through December 31, 2026, when it ends under current law.</value>
   </data>
   <data name="The gift" xml:space="preserve">
     <value>The gift</value>
@@ -10789,6 +10789,12 @@
   </data>
   <data name="Your rate (%)" xml:space="preserve">
     <value>Your rate (%)</value>
+  </data>
+  <data name="Your rate: {0}%, plus the {1}% administrative assessment." xml:space="preserve">
+    <value>Your rate: {0}%, plus the {1}% administrative assessment.</value>
+  </data>
+  <data name="Your rate: {0}%." xml:space="preserve">
+    <value>Your rate: {0}%.</value>
   </data>
   <data name="Your recovery codes" xml:space="preserve">
     <value>Your recovery codes</value>

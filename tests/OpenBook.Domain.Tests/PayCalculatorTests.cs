@@ -228,6 +228,47 @@ public class PayCalculatorTests
     }
 
     [Fact]
+    public void Georgias_assessment_ends_with_2026_and_the_new_employer_rate_goes_back_to_2_70()
+    {
+        // O.C.G.A. 34-8-180 and 34-8-185 (the assessment), 34-8-151 (the rate): 2.64 + 0.06 = 2.70 before and after.
+        var georgia = PayrollTables.GeorgiaTableFor(2027);
+        Assert.Equal((2.64m, 2.7m), (georgia.NewEmployerPercentIn(2026), georgia.NewEmployerPercentIn(2027)));
+        PayResult On(DateOnly date) => Pay(1000m, date: date, suta: georgia.NewEmployerPercentIn(date.Year));
+        var last = On(new DateOnly(2026, 12, 31));
+        var first = On(new DateOnly(2027, 1, 1));
+        Assert.Equal((26.40m, 0.60m), (last.Amount(PayLineKind.GeorgiaSuta), last.Amount(PayLineKind.GeorgiaSutaAssessment)));
+        Assert.Equal((27.00m, 0m), (first.Amount(PayLineKind.GeorgiaSuta), first.Amount(PayLineKind.GeorgiaSutaAssessment)));
+        Assert.Contains(first.Steps, s => s.Tax == "Georgia SUTA" && s.Text.Contains("ended", StringComparison.Ordinal));
+    }
+
+    [Theory] // O.C.G.A. 34-8-180(a)(2): employers at the minimum positive or maximum deficit rate don't owe it.
+    [InlineData(0.04)]
+    [InlineData(8.1)]
+    public void Georgias_assessment_isnt_owed_at_the_lowest_or_highest_rate(double rate) =>
+        Assert.Equal(0m, Pay(1000m, date: In2026, suta: (decimal)rate).Amount(PayLineKind.GeorgiaSutaAssessment));
+
+    [Fact]
+    public void An_unemployment_rate_with_no_figure_for_the_year_is_warned_about_and_a_typed_one_never_changes()
+    {
+        var settings = PayrollSettings.Create();
+        Assert.Equal((2.64m, 2.7m), (settings.SutaPercentFor(2026), settings.SutaPercentFor(2027)));
+        Assert.Null(settings.SutaWarning(2026));
+        Assert.Contains("new employer's 2.7%", settings.SutaWarning(2027), StringComparison.Ordinal);
+
+        settings.SetSuta(2.64m, 2026);
+        Assert.Equal(2.64m, settings.SutaPercentFor(2027));
+        Assert.Null(settings.SutaWarning(2026));
+        var warning = settings.SutaWarning(2027)!;
+        Assert.Contains("is for 2026, not 2027", warning, StringComparison.Ordinal);
+        Assert.Contains("ended December 31, 2026", warning, StringComparison.Ordinal);
+        Assert.Contains("it's 2.7% now", warning, StringComparison.Ordinal);
+
+        settings.SetSuta(1.5m, 2027);
+        Assert.Null(settings.SutaWarning(2027));
+        Assert.Contains("is for 2027, not 2028", settings.SutaWarning(2028), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_bonus_goes_at_the_flat_22_percent_once_income_tax_is_withheld_from_regular_pay()
     {
         var regularOnly = Pay(1005m).Amount(PayLineKind.FederalIncomeTax);

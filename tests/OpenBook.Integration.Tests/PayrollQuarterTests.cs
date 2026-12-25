@@ -138,6 +138,29 @@ public sealed class PayrollQuarterTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Georgias_assessment_is_on_the_last_DOL4_of_2026_and_not_on_2027s()
+    {
+        var dana = await Hire("Dana", 25m, "123-45-6789");
+        await Pay(dana, D(12, 31));
+        var january = await Pay(dana, new DateOnly(2027, 1, 1));
+        Assert.Equal((27m, 0m), (january.Amount(PayLineKind.GeorgiaSuta), january.Amount(PayLineKind.GeorgiaSutaAssessment)));
+        Assert.Contains("No Georgia unemployment rate for 2027", january.Warnings, StringComparison.Ordinal);
+
+        var last = await Quarters(q => q.QuarterAsync(2026, 4));
+        Assert.Equal((26.40m, 0.60m, 27m), (last.Unemployment.Contributions, last.Unemployment.Assessment, last.Unemployment.OnPaychecks));
+        Assert.DoesNotContain(last.Warnings, w => w.Contains("unemployment rate", StringComparison.Ordinal));
+        var first = await Quarters(q => q.QuarterAsync(2027, 1));
+        Assert.Equal((27m, 0m, 27m), (first.Unemployment.Contributions, first.Unemployment.Assessment, first.Unemployment.OnPaychecks));
+        Assert.Contains(first.Warnings, w => w.Contains("Georgia Department of Labor", StringComparison.Ordinal));
+
+        // A rate typed for 2026 stays what it is in 2027, with the warning.
+        await Payroll(s => s.SetSutaAsync(2.64m, 2026));
+        var next = await Payroll(s => s.CreateDraftAsync(new PaycheckDraft(dana.Id, new DateOnly(2027, 1, 2), new DateOnly(2027, 1, 8), new DateOnly(2027, 1, 8), 40m)));
+        Assert.Equal(26.40m, next.Amount(PayLineKind.GeorgiaSuta));
+        Assert.Contains("is for 2026, not 2027", next.Warnings, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_IRS_Form_941_comes_back_filled_in()
     {
         var dana = await Hire("Dana", 25m, "123-45-6789");

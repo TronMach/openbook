@@ -175,7 +175,12 @@
 
         <section class="card" id="dol4" aria-labelledby="dol4-title">
             <h2 id="dol4-title">@L["Georgia DOL-4"] <span class="muted">@L["due {0}", r.DueGeorgia.ToString("d")]</span></h2>
-            <p class="muted">@L["Georgia DOL account number: {0}. Your rate: {1}%, plus the {2}% administrative assessment.", r.Settings.GeorgiaDolAccount ?? L["not set"].Value, r.Unemployment.RatePercent.ToString("0.####"), r.Unemployment.AssessmentPercent.ToString("0.####")]</p>
+            <p class="muted">
+                @L["Georgia DOL account number: {0}.", r.Settings.GeorgiaDolAccount ?? L["not set"].Value]
+                @(r.Unemployment.AssessmentPercent > 0m
+                    ? L["Your rate: {0}%, plus the {1}% administrative assessment.", r.Unemployment.RatePercent.ToString("0.####"), r.Unemployment.AssessmentPercent.ToString("0.####")]
+                    : L["Your rate: {0}%.", r.Unemployment.RatePercent.ToString("0.####")])
+            </p>
             @if (r.Unemployment.Rows.Count == 0)
             {
                 <p>@L["No Georgia wages were paid this quarter."]</p>
@@ -209,8 +214,11 @@
                     <dd>@string.Join(" · ", Enumerable.Range(0, 3).Select(m => $"{PayrollCalendar.QuarterStart(Year, Quarter).AddMonths(m):MMMM} {r.Unemployment.Workers[m]}"))</dd>
                     <dt>@L["Contributions due"]</dt>
                     <dd>@r.Unemployment.Contributions.ToString("N2")</dd>
-                    <dt>@L["Administrative assessment"]</dt>
-                    <dd>@r.Unemployment.Assessment.ToString("N2")</dd>
+                    @if (r.Unemployment.Assessment != 0m)
+                    {
+                        <dt>@L["Administrative assessment"]</dt>
+                        <dd>@r.Unemployment.Assessment.ToString("N2")</dd>
+                    }
                     <dt>@L["Total due"]</dt>
                     <dd><strong>@r.Unemployment.Total.ToString("N2")</strong></dd>
                 </dl>
