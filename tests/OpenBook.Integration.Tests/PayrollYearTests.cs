@@ -9,7 +9,6 @@ using OpenBook.Domain.Common;
 using OpenBook.Domain.Payroll;
 using UglyToad.PdfPig.AcroForms;
 using UglyToad.PdfPig.AcroForms.Fields;
-using UglyToad.PdfPig.Tokens;
 
 namespace OpenBook.Integration.Tests;
 
@@ -241,7 +240,9 @@ public sealed class PayrollYearTests : IAsyncLifetime
         using (var document = UglyToad.PdfPig.PdfDocument.Open(all))
         {
             Assert.Equal(6, document.NumberOfPages); // B, C and 2, each with its back
-            var values = Values(document.GetPage(1));
+            // Drawn into the page: a copy put together from several sheets has no form, so Chrome and Edge show no fields.
+            Assert.Empty(document.GetPage(1).GetAnnotations());
+            var values = IrsFormText.Read(document.GetPage(1), "fw2-2026.pdf", 4);
             // Sorted by name: Dana on top, Lee below.
             Assert.Equal("XXX-XX-6789", values["f2_01[0]"]);
             Assert.Equal("XXX-XX-6788", values["f2_45[0]"]);
@@ -262,7 +263,7 @@ public sealed class PayrollYearTests : IAsyncLifetime
         Assert.Equal("W-2 2026 Lee Baker.pdf", oneName);
         using var single = UglyToad.PdfPig.PdfDocument.Open(one);
         Assert.Equal(6, single.NumberOfPages);
-        var lees = Values(single.GetPage(3));
+        var lees = IrsFormText.Read(single.GetPage(3), "fw2-2026.pdf", 6);
         Assert.Equal("Lee", lees["f2_05[0]"]);
         Assert.False(lees.ContainsKey("f2_49[0]"));
     }
@@ -322,27 +323,6 @@ public sealed class PayrollYearTests : IAsyncLifetime
         await Years(y => y.SetW2ConsentAsync(dana.Id, null));
         Assert.Empty((await Years(y => y.YearAsync(2026))).ElectronicCopies);
     }
-
-    /// <summary>Each widget's own field name and value, read from the page's annotations (the copies keep their widgets, not the form).</summary>
-    private static Dictionary<string, string> Values(UglyToad.PdfPig.Content.Page page)
-    {
-        var values = new Dictionary<string, string>();
-        foreach (var annotation in page.GetAnnotations())
-        {
-            var data = annotation.AnnotationDictionary.Data;
-            if (data.TryGetValue("T", out var title) && data.TryGetValue("V", out var value) && Text(title) is { } name && Text(value) is { } text)
-                values[name] = text;
-        }
-
-        return values;
-    }
-
-    private static string? Text(IToken token) => token switch
-    {
-        StringToken s => s.Data,
-        HexToken h => h.Data,
-        _ => null,
-    };
 
     private static string Dollars(decimal amount) => decimal.Truncate(amount).ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture);
 

@@ -3,6 +3,17 @@ namespace OpenBook.Integration.Tests.Fuzz;
 /// <summary>Valid samples of each format the fuzzer damages: most from the readers' own tests.</summary>
 internal static class Seeds
 {
+    /// <summary>The IRS portal's blank 1099-NEC template: a heading with a comma and a line break inside, then an example row.</summary>
+    public const string IrisTemplate = "Form Type,Tax Year*,Payer TIN Type*,Payer Taxpayer ID Number*,Payer Name Type*,Payer Business or Entity Name Line 1,Payer Country*,"
+        + "Payer Address Line 1*,Payer City/Town*,Payer State/Province/Territory*,\"Payer ZIP/Postal\nCode*\",Recipient TIN Type,Recipient Taxpayer ID Number,Recipient Name Type*,"
+        + "Recipient Business or Entity Name Line 1,Recipient Country*,Recipient Address Line 1*,Recipient City/Town*,Recipient State/Province/Territory*,Recipient ZIP/Postal Code*,"
+        + "2nd TIN Notice,Box 1a - Nonemployee Compensation,\"Box 2 - Payer made direct sales totaling $5,000 or more\",Box 4 - Federal income tax withheld\r\n1099-NEC,2026\r\n";
+
+    public static OpenBook.Domain.Purchases.IrisReturn IrisReturn { get; } = new(2026,
+        OpenBook.Domain.Purchases.IrisParty.Read("Studio", null, "98-7654321", "5 Elm Rd\nDover, DE 19901", null, []),
+        OpenBook.Domain.Purchases.IrisParty.Read("Dana Designs", null, "12-3456789", "1 Main St\nDover, DE 19901", null, []),
+        OpenBook.Domain.Purchases.Form1099Box.NecNonemployeeCompensation, 5_000m, 0m);
+
     /// <summary>
     /// A small Excel workbook as Excel writes one: a hidden first sheet, then the list, with shared and inline texts,
     /// numbers, a date and a skipped row. <paramref name="stored"/> leaves its parts uncompressed, so damage reaches the

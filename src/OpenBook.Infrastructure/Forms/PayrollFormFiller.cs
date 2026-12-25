@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using OpenBook.Application.Payroll;
+using OpenBook.Application.Purchases;
 using OpenBook.Domain.Payroll;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.Advanced;
@@ -15,9 +16,10 @@ namespace OpenBook.Infrastructure.Forms;
 /// printer shows the same thing. Field names are mapped per revision; zero amounts are left blank except lines 1, 2 and
 /// 12, as the instructions ask. The signature, Part 3 and 4 answers and line 15's refund choice are left to the person
 /// filing. Form 940 and the employees' W-2 copies (B, C and 2) are filled the same way; the W-2's Copy A, which the IRS's
-/// download can't be filed from, is never printed: the W-2 file goes to the SSA instead.
+/// download can't be filed from, is never printed: the W-2 file goes to the SSA instead. The 1099s' Copy B is in
+/// <c>Form1099Filler.cs</c>.
 /// </summary>
-public sealed class PayrollFormFiller : IPayrollFormFiller
+public sealed partial class PayrollFormFiller : IPayrollFormFiller, IForm1099Filler
 {
     private const string Page1 = "topmostSubform[0].Page1[0].";
     private const string Page2 = "topmostSubform[0].Page2[0].";
@@ -129,7 +131,8 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
             c with { W2 = new W2Form(c.W2.EmployeeId, c.W2.Year, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, Box12: [.. c.W2.Codes.Skip(4)]), TipOccupationCode = null },
         })];
         using var output = new PdfDocument();
-        var template = EmployeeCopiesOnly(file);
+        // Only the employee's copies and their backs: a third of the whole file.
+        var template = OnlyCopies(file, [.. W2EmployeeCopies.SelectMany(c => new[] { c.Page, c.Page + 1 })], [.. W2EmployeeCopies.Select(c => c.Copy)]);
         // The backs are the same for everyone: from one open copy, each is in the file once however many sheets there are.
         using var backs = Reopen(template);
         // Two employees to a sheet: the top form and the bottom one, as the IRS's own page has them.
@@ -152,6 +155,7 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
             }
         }
 
+        DrawFields(output);
         ShareFonts(output);
         using var stream = new MemoryStream();
         output.Save(stream, closeStream: false);
@@ -159,13 +163,63 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
     }
 
     /// <summary>
-    /// The IRS's W-2 file with only the employee's copies and their backs, and only those copies' fields: a third of the
-    /// whole file, which would otherwise be read and written again for every sheet.
+    /// Draws each field's appearance into its page and takes the field out. Pages put together from several copies have no
+    /// form of their own, and without one Chrome, Edge and other viewers leave the fields out: every box would look empty.
+    /// The same names repeat on every sheet too, which a single form couldn't tell apart.
     /// </summary>
-    private static byte[] EmployeeCopiesOnly(string file)
+    private static void DrawFields(PdfDocument document)
+    {
+        foreach (var page in document.Pages)
+        {
+            if (page.Elements.GetArray("/Annots") is not { } annots)
+                continue;
+            var content = new StringBuilder("\nQ\n");
+            var drawn = 0;
+            foreach (var item in annots.Elements)
+            {
+                if ((item as PdfReference)?.Value is not PdfDictionary widget || widget.Elements.GetName("/Subtype") != "/Widget"
+                    || widget.Elements.GetDictionary("/AP")?.Elements.GetDictionary("/N") is not { } appearance)
+                    continue;
+                // A check box has an appearance for each state, and shows the one it's in.
+                if (appearance.Stream is null)
+                {
+                    if (widget.Elements.GetName("/AS") is not { Length: > 0 } state || appearance.Elements.GetDictionary(state) is not { Stream: not null } shown)
+                        continue;
+                    appearance = shown;
+                }
+
+                if (appearance.Reference is null || appearance.Elements.GetArray("/BBox") is not { Elements.Count: 4 } box)
+                    continue;
+                var rect = widget.Elements.GetRectangle("/Rect");
+                var (width, height) = (box.Elements.GetReal(2) - box.Elements.GetReal(0), box.Elements.GetReal(3) - box.Elements.GetReal(1));
+                if (width <= 0 || height <= 0)
+                    continue;
+                var (sx, sy) = (Math.Abs(rect.X2 - rect.X1) / width, Math.Abs(rect.Y2 - rect.Y1) / height);
+                var (x, y) = (Math.Min(rect.X1, rect.X2) - box.Elements.GetReal(0) * sx, Math.Min(rect.Y1, rect.Y2) - box.Elements.GetReal(1) * sy);
+                var name = $"/OpenBookField{++drawn}";
+                var resources = page.Elements.GetDictionary("/Resources") ?? throw new InvalidOperationException("The IRS form's page has no resources.");
+                if (resources.Elements.GetDictionary("/XObject") is not { } objects)
+                    resources.Elements["/XObject"] = objects = new PdfDictionary(document);
+                objects.Elements[name] = appearance.Reference;
+                content.Append(CultureInfo.InvariantCulture, $"q {sx:0.####} 0 0 {sy:0.####} {x:0.###} {y:0.###} cm {name} Do Q\n");
+            }
+
+            page.Elements.Remove("/Annots");
+            if (drawn == 0)
+                continue;
+            // The page's own drawing may leave its state changed, so it's put between a save and a restore.
+            page.Contents.PrependContent().CreateStream("q\n"u8.ToArray());
+            page.Contents.AppendContent().CreateStream(Encoding.Latin1.GetBytes(content.ToString()));
+        }
+    }
+
+    /// <summary>
+    /// An IRS file with only the pages of <paramref name="kept"/> (0-based) and only the fields of <paramref name="copies"/>
+    /// ("CopyB"): the whole file would otherwise be read and written again for every sheet.
+    /// </summary>
+    private static byte[] OnlyCopies(string file, HashSet<int> kept, IReadOnlyList<string> copies)
     {
         using var document = PdfReader.Open(new MemoryStream(Embedded(file)), PdfDocumentOpenMode.Modify);
-        var kept = W2EmployeeCopies.SelectMany(c => new[] { c.Page, c.Page + 1 }).ToHashSet();
         for (var page = document.PageCount - 1; page >= 0; page--)
         {
             if (!kept.Contains(page))
@@ -184,7 +238,7 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
                 for (var i = kids.Elements.Count - 1; i >= 0; i--)
                 {
                     if ((kids.Elements[i] as PdfReference)?.Value is PdfDictionary kid
-                        && !W2EmployeeCopies.Any(c => kid.Elements.GetString("/T").StartsWith(c.Copy + "[", StringComparison.Ordinal)))
+                        && !copies.Any(c => kid.Elements.GetString("/T").StartsWith(c + "[", StringComparison.Ordinal)))
                         kids.Elements.RemoveAt(i);
                 }
             }
@@ -555,7 +609,8 @@ public sealed class PayrollFormFiller : IPayrollFormFiller
             var maxLen = field.Elements.GetInteger("/MaxLen");
             var comb = (flags & (1 << 24)) != 0 && maxLen > 0;
             var lines = (flags & (1 << 12)) != 0 ? value.Split('\n') : [value];
-            var size = Math.Min(9.0, lines.Length > 1 ? (height - 4.0) / lines.Length / 1.15 : height - 4.0);
+            // A box under a line of its own (the 1099s' year) is only 9 points high.
+            var size = Math.Min(9.0, lines.Length > 1 ? (height - 4.0) / lines.Length / 1.15 : Math.Max(height - 4.0, Math.Min(height - 1.5, 7.0)));
             while (!comb && size > 5.0 && TextWidth(value, size) > width - 4.0)
                 size -= 0.5;
             var baseline = (height - size * 0.72) / 2.0;

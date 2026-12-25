@@ -130,9 +130,10 @@
                         {
                             <p class="alert notice">The forms need your employer ID. <ActionLink Href="/settings/company">Add it under Company details</ActionLink>.</p>
                         }
-                        <p class="muted">OpenBook doesn't file with the IRS. Download the filing data for the IRS's IRIS system or your filing service, then note here that it's done.</p>
+                        <p class="muted">OpenBook doesn't file with the IRS. Make the file for the IRS's free IRIS portal, or download the data for a filing service, then note here that it's done.</p>
                         <div class="hub-actions">
-                            <ActionLink Class="button secondary" Href="@($"/accountant/1099?year={YearValue}{ThresholdQuery}")">Download filing data</ActionLink>
+                            <ActionLink Class="button" Href="@($"/reports/1099/file?year={YearValue}{ThresholdQuery}")">File for the IRS</ActionLink>
+                            <ActionLink Class="button secondary" Href="@($"/accountant/1099?year={YearValue}{ThresholdQuery}")">Data for a filing service</ActionLink>
                             <ActionLink Class="button secondary" Href="@($"/accountant/1099/copies?year={YearValue}{ThresholdQuery}")">Vendors' copies (PDF)</ActionLink>
                         </div>
                         <PostForm Action="/accountant/1099/email-copies" Class="inline">
