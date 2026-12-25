@@ -150,6 +150,21 @@ internal sealed class EfLedgerStore(OpenBookDbContext db) : ILedgerStore
             .AsNoTracking()
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<LedgerLine>> GetAccountLinesAsync(IReadOnlyCollection<Guid> accountIds, DateOnly fromDate, DateOnly toDate, CancellationToken ct)
+    {
+        var ids = accountIds.Distinct().ToList();
+        return await (
+            from l in db.Set<JournalLine>()
+            join e in db.JournalEntries on EF.Property<Guid>(l, "JournalEntryId") equals e.Id
+            from s in db.LineSegments.Where(s => s.JournalLineId == l.Id).DefaultIfEmpty()
+            where ids.Contains(l.AccountId) && e.Date >= fromDate && e.Date <= toDate
+            orderby e.Date, e.Number, l.LineNumber
+            select new LedgerLine(l.Id, e.Id, e.Number, e.Date, l.AccountId, l.Amount, l.Memo, e.Memo, e.Source, e.SourceId, e.Basis,
+                s == null ? null : s.ClassId, s == null ? null : s.LocationId, l.LineNumber))
+            .AsNoTracking()
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<LedgerLine>> GetLinesByIdAsync(IReadOnlyCollection<Guid> lineIds, CancellationToken ct)
     {
         if (lineIds.Count == 0)

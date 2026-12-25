@@ -128,6 +128,9 @@ public interface ILedgerStore
     /// <summary>Every sealed ledger line dated within the range (inclusive), oldest first. Reports start here.</summary>
     Task<IReadOnlyList<LedgerLine>> GetLinesAsync(DateOnly? fromDate, DateOnly toDate, CancellationToken ct);
 
+    /// <summary>As <see cref="GetLinesAsync(DateOnly?, DateOnly, CancellationToken)"/>, only the lines of these accounts: for an account's register.</summary>
+    Task<IReadOnlyList<LedgerLine>> GetAccountLinesAsync(IReadOnlyCollection<Guid> accountIds, DateOnly fromDate, DateOnly toDate, CancellationToken ct);
+
     /// <summary>These ledger lines (those that exist), as <see cref="GetLinesAsync"/> gives them.</summary>
     Task<IReadOnlyList<LedgerLine>> GetLinesByIdAsync(IReadOnlyCollection<Guid> lineIds, CancellationToken ct);
 

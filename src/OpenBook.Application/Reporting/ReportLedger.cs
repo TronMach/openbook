@@ -93,6 +93,24 @@ public sealed class ReportLedger(
         return [.. folded, .. lines.Where(l => l.Date >= detailFrom)];
     }
 
+    /// <summary>
+    /// <see cref="LinesSinceAsync"/> on the accrual basis for a few accounts (a register, the general ledger of one
+    /// account): the database reads and adds up only their lines.
+    /// </summary>
+    public async Task<IReadOnlyList<LedgerLine>> AccountLinesSinceAsync(IReadOnlyCollection<Guid> accountIds, DateOnly detailFrom, DateOnly to, CancellationToken ct = default)
+    {
+        IReadOnlyList<LedgerLine> history = [];
+        if (detailFrom > DateOnly.MinValue)
+        {
+            var broughtForward = detailFrom.AddDays(-1);
+            history = [.. (await ledger.GetAccrualBalancesAsync(accountIds, broughtForward, ct)).Where(b => b.Value != 0m)
+                .Select(b => BroughtForward(broughtForward, b.Key, b.Value, null, null))];
+        }
+
+        var detail = detailFrom > to ? [] : await ledger.GetAccountLinesAsync(accountIds, detailFrom, to, ct);
+        return [.. history, .. detail.Where(l => l.Basis.AppliesTo(ReportBasis.Accrual))];
+    }
+
     /// <summary>The lines folded into one per account, class and location, dated <paramref name="date"/>; those adding up to nothing left out.</summary>
     private static IReadOnlyList<LedgerLine> Fold(IEnumerable<LedgerLine> lines, DateOnly date) =>
         [.. lines.GroupBy(l => (l.AccountId, l.ClassId, l.LocationId))
