@@ -60,7 +60,7 @@ The paths below are for the full view, with the simple view's menu item where it
 | Receive items | **Receive goods** on the purchase order (simple view: **Inventory → Receive Inventory**) | See [What works differently](#what-works-differently) |
 | Print checks | **Banking → Print checks** | [Bank connections, checks, positive pay and petty cash](21-banking-tools.md) |
 | Bill approvals | **Purchases → Bill approvals** | Set up by an accountant. [Chapter 15](15-purchase-orders.md) |
-| 1099s | **Track payments for a 1099** on the vendor; **Reports → 1099 summary** | Filing data, vendors' copies and W-9 requests are on the report. OpenBook doesn't file with the IRS. [Vendors and purchases](05-purchases.md) |
+| 1099s | **Track payments for a 1099** on the vendor; **Reports → 1099 summary** | Vendors' copies, the file for the IRS's portal and W-9 requests are on the report; you upload the file. **Reports → January filing** has the due dates. [Vendors and purchases](05-purchases.md) |
 
 ### Banking
 

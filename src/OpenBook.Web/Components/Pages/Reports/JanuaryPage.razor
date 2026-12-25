@@ -1,0 +1,154 @@
+@page "/reports/january"
+@using OpenBook.Application.Reporting
+@using OpenBook.Domain.Purchases
+@inject JanuaryService January
+@inject CompanySettingsService Settings
+
+<PageTitle>January filing · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>January filing for @_year</h1>
+        <HelpLink Chapter="05-purchases" Section="january-filing" />
+        <ActionLink Class="button secondary" Href="@($"/reports/1099?year={_year}")">1099 summary</ActionLink>
+        @if (_payroll)
+        {
+            <ActionLink Class="button secondary" Href="@($"/payroll/years/{_year}")">W-2s</ActionLink>
+        }
+    </div>
+    <p class="muted">What you send to the IRS, your vendors and your employees once @_year ends. OpenBook gets each one ready; you send and file them.</p>
+
+    @if (_filing is { } f)
+    {
+        <section class="card" id="forms" aria-labelledby="forms-title">
+            <h2 id="forms-title">How many forms</h2>
+            @if (f.Forms == 0)
+            {
+                <p>No 1099s@(_payroll ? " or W-2s" : "") for @_year so far. A vendor gets one when <strong>Track payments for a 1099</strong> is ticked on their page and you paid them enough.</p>
+            }
+            else
+            {
+                <p>
+                    <strong>@f.Forms @(f.Forms == 1 ? "form" : "forms") in all</strong>:
+                    @string.Join(", ", new[] { (f.Nec, IrisFile.Nec), (f.Misc, IrisFile.Misc), (f.W2 ?? 0, "W-2") }.Where(x => x.Item1 > 0).Select(x => $"{x.Item1} {x.Item2}")).@(_today.Year == f.Year ? " The year isn't over, so this can still grow." : "")
+                </p>
+                @if (f.PaperAllowed)
+                {
+                    <p><strong>You may file on paper.</strong> The IRS allows it under @JanuaryFiling.ElectronicFrom forms, counting 1099s, W-2s and any others you file together.</p>
+                    <ul>
+                        <li>For paper 1099s, <a href="https://www.irs.gov/businesses/order-paper-information-returns-and-employer-returns" target="_blank" rel="noopener">order the IRS's own red forms</a> and mail them with Form 1096. Forms printed from a PDF aren't accepted.</li>
+                        <li>To file them online instead, make the <ActionLink Href="@($"/reports/1099/file?year={f.Year}")">file for the IRS's portal</ActionLink>.</li>
+                    </ul>
+                }
+                else
+                {
+                    <p><strong>You have to file electronically.</strong> The IRS requires it from @JanuaryFiling.ElectronicFrom forms up, counting 1099s, W-2s and any others you file together.</p>
+                    @if (f.Nec + f.Misc > 0)
+                    {
+                        <ul>
+                            <li><a href="https://www.irs.gov/tax-professionals/iris-application-for-tcc" target="_blank" rel="noopener">Apply for the IRS's portal code</a> if you don't have one. The IRS says it can take 45 days.</li>
+                            <li>Then make the <ActionLink Href="@($"/reports/1099/file?year={f.Year}")">file for the portal</ActionLink>.</li>
+                            <li>If the code won't come in time, a filing service that has its own can file for you. <ActionLink Href="/accountant">Download the 1099 data</ActionLink> to give them.</li>
+                        </ul>
+                    }
+                }
+                @if (f.W2 > 0)
+                {
+                    <p>W-2s go to the Social Security Administration, which has its own sign-in: <a href="https://www.ssa.gov/employer/" target="_blank" rel="noopener">register on ssa.gov</a>. It mails you a code, so allow a few weeks.</p>
+                }
+            }
+            @if (_payrollHidden)
+            {
+                <p class="hint">Payroll isn't open to you, so W-2s aren't counted here. Ask whoever runs payroll how many there are: they count towards the @JanuaryFiling.ElectronicFrom.</p>
+            }
+        </section>
+
+        <section class="card" id="missing" aria-labelledby="missing-title">
+            <h2 id="missing-title">What's still missing</h2>
+            @if (f.Missing.Count == 0)
+            {
+                <p>Nothing. Every name, address and tax ID these forms need is there.</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data">
+                        <thead><tr><th>For</th><th>What's missing</th></tr></thead>
+                        <tbody>
+                            @foreach (var gap in f.Missing)
+                            {
+                                <tr><td><a href="@gap.Page">@gap.Who</a></td><td>@gap.What</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        <section class="card" id="dates" aria-labelledby="dates-title">
+            <h2 id="dates-title">When each one is due</h2>
+            @if (f.Dates.Count == 0)
+            {
+                <p>Nothing to file.</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data">
+                        <thead><tr><th>Due</th><th>What</th><th>Status</th></tr></thead>
+                        <tbody>
+                            @foreach (var d in f.Dates)
+                            {
+                                <tr>
+                                    <td>@Labels.Date(d.Due)</td>
+                                    <td>
+                                        <a href="@d.Page">@d.What</a>
+                                        @if (d.Note is not null)
+                                        {
+                                            <br /><span class="muted">@d.Note</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (d.FiledOn is { } filed)
+                                        {
+                                            <text>Filed @Labels.Date(filed)</text>
+                                        }
+                                        else if (d.Due < _today)
+                                        {
+                                            <span class="badge warn">Was due</span>
+                                        }
+                                        else
+                                        {
+                                            <text>To do</text>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="hint">Payroll and sales tax returns leave this list once they're marked filed. Your state may want its own copies of your 1099s and W-2s.</p>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private JanuaryFiling? _filing;
+    private int _year;
+    private bool _payroll;
+    private bool _payrollHidden;
+    private readonly DateOnly _today = CompanyTime.Today;
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromQuery] private int? Year { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _year = Year is >= 2000 and <= 2100 ? Year.Value : JanuaryService.YearFor(_today);
+        var usesPayroll = (await Settings.GetAsync()).UsesPayroll;
+        _payroll = usesPayroll && HttpContext.User.CanReach("/payroll/years");
+        _payrollHidden = usesPayroll && !_payroll;
+        _filing = await January.ForAsync(_year, _today, _payroll, HttpContext.User.CanReach("/sales-tax"));
+    }
+}

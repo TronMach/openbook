@@ -3,6 +3,7 @@ using OpenBook.Application.Purchases;
 using OpenBook.Application.Reporting;
 using OpenBook.Application;
 using OpenBook.Domain.Common;
+using OpenBook.Domain.Purchases;
 using OpenBook.Domain.Reporting;
 using OpenBook.Web.Components.Pages.Reports;
 
@@ -254,6 +255,35 @@ public static class DashboardEndpoints
             await filing.ClearFiledAsync(year, ct);
             return Results.Redirect($"/reports/1099?year={year}");
         }).RequireAuthorization();
+
+        // The IRS's own template comes with the form (its columns change), so this is a form post that answers with a file.
+        app.MapPost("/accountant/1099/iris", async (IFormCollection form, Filing1099Service filing, CancellationToken ct) =>
+        {
+            var year = Year(form);
+            var threshold = FormNumbers.Amount(form["threshold"]);
+            try
+            {
+                string? template = null;
+                if (form.Files.GetFile("template") is { Length: > 0 } upload)
+                {
+                    if (upload.Length > IrisFile.MaxTemplateBytes)
+                        throw new DomainException("iris.template_invalid", "That file is too large to be the IRS's blank template.");
+                    await using var stream = upload.OpenReadStream();
+                    template = await OpenBook.Application.Import.ExcelFiles.ReadAsync(stream, ct);
+                }
+
+                var file = await filing.IrisFileAsync(year, form["form"].ToString(), int.TryParse(form["part"], out var part) ? part : 1, threshold, form["withoutTaxIds"] == "true", template, ct);
+                return Results.File(IrisBytes(file.Text), "text/csv", file.FileName);
+            }
+            catch (DomainException ex)
+            {
+                var kept = threshold is { } t ? $"&threshold={t.ToString("0.00", CultureInfo.InvariantCulture)}" : "";
+                return Results.Redirect($"/reports/1099/file?year={year}{kept}&error={Uri.EscapeDataString(ex.Message)}");
+            }
+        }).RequireAuthorization().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(IrisFile.MaxTemplateBytes * 4));
+
+        // As Excel saves "CSV UTF-8", which is what the portal asks for.
+        static byte[] IrisBytes(string text) => [.. System.Text.Encoding.UTF8.GetPreamble(), .. System.Text.Encoding.UTF8.GetBytes(text)];
 
         app.MapGet("/accountant/1099", async (int? year, decimal? threshold, AccountantPackageService packages, CancellationToken ct) =>
         {

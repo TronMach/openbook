@@ -4,7 +4,7 @@ The accounting words and OpenBook's own names used in this guide and on the page
 
 ## 0–9
 
-**1099**: US forms for what you paid contractors and others. Tick **Track payments for a 1099** on a vendor, and the **1099 summary** totals their bill payments and expenses (not card payments). See [Purchases](05-purchases.md).
+**1099**: US forms for what you paid contractors and others. Tick **Track payments for a 1099** on a vendor, and the **1099 summary** totals their bill payments and expenses (not card payments). See [Purchases](05-purchases.md). **January filing** lists the due dates and what's missing.
 
 **3-way match**: for a bill from a purchase order, OpenBook compares what was ordered, received and billed, and holds the bill for approval when they differ. See [Purchase orders](15-purchase-orders.md).
 

@@ -138,6 +138,10 @@
             }
             @if (group.Key == "Taxes")
             {
+                <a class="card" href="/reports/january" data-filter-item data-keywords="@group.Key 1099 W-2 IRIS">
+                    <h3>January filing</h3>
+                    <p class="muted">How many 1099s and W-2s you have, whether paper is allowed, each due date and what's still missing.</p>
+                </a>
                 <a class="card" href="/reports/tax-lines" data-filter-item data-keywords="@group.Key">
                     <h3>Tax lines</h3>
                     <p class="muted">Assign income and expense accounts to the lines of your tax return.</p>

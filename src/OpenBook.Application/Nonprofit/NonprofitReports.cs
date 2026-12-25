@@ -342,24 +342,26 @@ public sealed class NonprofitReports(
         ReportTableRow RowOf(string label, IReadOnlyList<LedgerLine> part, ReportRowStyle style = ReportRowStyle.Normal) =>
             new([label, part.Sum(l => l.Amount), .. columns.Select(a => new ReportCell(part.Where(l => AreaOf(l) == a).Sum(l => l.Amount)))], 0, style);
 
+        // The 2026 form's lines are one higher from line 3 on; a year that started in 2025 goes on the 2025 form.
+        var yearStart = company.FiscalYearStart(from);
         var rows = new List<ReportTableRow>();
         foreach (var group in lines.GroupBy(l => Part9(l.AccountId)?.Key ?? "").Where(g => g.Key.Length > 0)
                      .OrderBy(g => TaxLines.All.ToList().FindIndex(t => t.Key == g.Key)))
         {
-            var line = TaxLines.Find(group.Key)!;
+            var line = TaxLines.Find(group.Key)!.For(yearStart);
             rows.Add(RowOf($"{line.Line[3..]} {line.Name}", group.ToList()));
         }
 
         var other = lines.Where(l => Part9(l.AccountId) is null).ToList();
         if (other.Count > 0)
             rows.Add(RowOf("Not on a Form 990 line", other));
-        rows.Add(RowOf("25 Total functional expenses", lines, ReportRowStyle.Total));
+        rows.Add(RowOf($"{(yearStart.Year < 2026 ? 25 : 26)} Total functional expenses", lines, ReportRowStyle.Total));
         if (costOfGoods.Sum(l => l.Amount) != 0m)
             rows.Add(RowOf("Not in Part IX: cost of goods sold (Part VIII, line 10b)", costOfGoods));
 
         return new ReportTable(
             "Form 990 Part IX: statement of functional expenses",
-            [company.Name, $"{Comparisons.Describe(from, to)} · {StatementReports.Describe(reportBasis)}"],
+            [company.Name, $"{Comparisons.Describe(from, to)} · {StatementReports.Describe(reportBasis)}", $"Lines as on the {yearStart.Year} form"],
             [new("Line"), new("(A) Total", ColumnFormat.Money), new("(B) Program services", ColumnFormat.Money), new("(C) Management and general", ColumnFormat.Money),
                 new("(D) Fundraising", ColumnFormat.Money), .. unassignedArea ? [new ReportColumn("No functional area", ColumnFormat.Money)] : Array.Empty<ReportColumn>()],
             rows,

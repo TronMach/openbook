@@ -496,4 +496,79 @@ public sealed class SalesTaxFlowTests : IAsyncLifetime
 
         Assert.Equal(0m, (await In<SalesTaxPaymentService, IReadOnlyDictionary<Guid, decimal>>(s => s.OwedForPeriodAsync(periodEnd)))[_stateDor.Id]);
     }
+
+    private async Task<IReadOnlyList<ReturnDue>> DueOn(int year, int month, int day) =>
+        [.. (await In<SalesTaxPaymentService, IReadOnlyList<ReturnDue>>(s => s.ReturnsDueAsync(new DateOnly(year, month, day)))).Where(r => r.Agency.Id == _stateDor.Id)];
+
+    private Task<SalesTaxPayment> PayFor(DateOnly date, decimal amount, DateOnly? periodEnd) =>
+        In<SalesTaxPaymentService, SalesTaxPayment>(s => s.PayAsync(new PaySalesTaxCommand(_stateDor.Id, date, _checking.Id, amount, PeriodEnd: periodEnd)));
+
+    private static readonly DateOnly Mar31 = new(2026, 3, 31);
+    private static readonly DateOnly Apr30 = new(2026, 4, 30);
+
+    /// <summary>March's tax is for one widget and April's for two: each return keeps its own amount (NY7).</summary>
+    private async Task<decimal> TwoUnfiledMonths()
+    {
+        await Tax(s => s.UpdateAgencyAsync(_stateDor.Id, new TaxAgencyDetails("State Department of Revenue", FilingFrequency.Monthly, "ST-1", DueDays: 15)));
+        await Invoice(_acme, Mar1, null, Widgets(1));
+        await Invoice(_acme, new DateOnly(2026, 4, 10), null, Widgets(2));
+        return Assert.Single(await DueOn(2026, 4, 3)).Owed;
+    }
+
+    [Fact]
+    public async Task A_return_nobody_filed_stays_due_when_the_next_period_ends()
+    {
+        var march = await TwoUnfiledMonths();
+
+        Assert.Equal([(Mar31, march), (Apr30, 2m * march)], (await DueOn(2026, 5, 3)).Select(r => (r.To, r.Owed)));
+
+        await In<SalesTaxPaymentService, SalesTaxFiling>(s => s.RecordFilingAsync(new RecordFilingCommand(_stateDor.Id, Mar31, new DateOnly(2026, 5, 3), march)));
+        Assert.Equal([(Apr30, 2m * march)], (await DueOn(2026, 5, 3)).Select(r => (r.To, r.Owed)));
+        // A year on, what's still not dealt with has left the list.
+        Assert.Empty(await DueOn(2027, 6, 1));
+    }
+
+    [Fact]
+    public async Task Paying_a_late_period_takes_only_that_one_off_the_list()
+    {
+        var march = await TwoUnfiledMonths();
+        await PayFor(new DateOnly(2026, 5, 3), march, Mar31);
+
+        Assert.Equal([(Apr30, 2m * march)], (await DueOn(2026, 5, 3)).Select(r => (r.To, r.Owed)));
+        Assert.Equal(2m * march, (await In<SalesTaxPaymentService, IReadOnlyDictionary<Guid, decimal>>(s => s.OwedForPeriodAsync(Apr30)))[_stateDor.Id]);
+    }
+
+    [Fact]
+    public async Task One_payment_for_both_periods_takes_both_off_the_list()
+    {
+        var march = await TwoUnfiledMonths();
+        await PayFor(new DateOnly(2026, 5, 3), 3m * march, Apr30);
+        Assert.Empty(await DueOn(2026, 5, 3));
+    }
+
+    [Fact]
+    public async Task Tax_paid_without_the_pay_page_pays_the_oldest_period_first()
+    {
+        var march = await TwoUnfiledMonths();
+        // As a journal entry, which doesn't say what it's for, dated in April like most payments of March's tax.
+        var entry = await In<PostingEngine, JournalEntry>(s => s.PostAsync(new PostJournalEntryCommand(new DateOnly(2026, 4, 15),
+            [JournalLineDraft.Dr(_stateDor.LiabilityAccountId, march), JournalLineDraft.Cr(_checking.Id, march)], "March sales tax")));
+        Assert.Equal([(Apr30, 2m * march)], (await DueOn(2026, 5, 3)).Select(r => (r.To, r.Owed)));
+
+        await In<PostingEngine, JournalEntry>(s => s.VoidAsync(entry.Id, "Entered twice"));
+        Assert.Equal([Mar31, Apr30], (await DueOn(2026, 5, 3)).Select(r => r.To));
+    }
+
+    [Fact]
+    public async Task A_period_paid_a_little_short_is_dealt_with_and_its_tax_is_still_what_the_return_reported()
+    {
+        var march = await TwoUnfiledMonths();
+        await PayFor(new DateOnly(2026, 4, 15), march - 0.02m, Mar31);
+
+        Assert.Equal([Apr30], (await DueOn(2026, 5, 3)).Select(r => r.To));
+        var periods = (await In<SalesTaxPaymentService, IReadOnlyList<TaxPeriod>>(s => s.PeriodsAsync(new DateOnly(2026, 5, 3)))).Where(p => p.Agency.Id == _stateDor.Id).ToList();
+        Assert.Equal(12, periods.Count);
+        Assert.Equal((march, 0.02m, true), (periods[^2].Tax, periods[^2].Unpaid, periods[^2].Paid));
+        Assert.Equal((2m * march, 2m * march, false), (periods[^1].Tax, periods[^1].Unpaid, periods[^1].Paid));
+    }
 }

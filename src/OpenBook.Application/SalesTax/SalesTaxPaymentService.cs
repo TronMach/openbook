@@ -59,7 +59,7 @@ public sealed class SalesTaxPaymentService(
     }
 
     /// <summary>
-    /// What's left to pay for the period ending on the date: the balance then, less payments made since for that period.
+    /// What's left to pay through the period ending on the date: the balance then, less payments made since for it or an earlier one.
     /// A payment dated after the period doesn't touch the balance on its last day, so it would otherwise look unpaid.
     /// </summary>
     public async Task<IReadOnlyDictionary<Guid, decimal>> OwedForPeriodAsync(DateOnly periodEnd, CancellationToken ct = default)
@@ -71,38 +71,58 @@ public sealed class SalesTaxPaymentService(
     private static Dictionary<Guid, decimal> LessPaidSince(IReadOnlyDictionary<Guid, decimal> owed, DateOnly periodEnd, IReadOnlyList<SalesTaxPayment> payments)
     {
         var paid = payments
-            .Where(p => p.Status == DocumentStatus.Posted && p.PeriodEnd == periodEnd && p.Date > periodEnd)
+            .Where(p => p.Status == DocumentStatus.Posted && p.PeriodEnd <= periodEnd && p.Date > periodEnd)
             .GroupBy(p => p.AgencyId)
             .ToDictionary(g => g.Key, g => g.Sum(p => p.LiabilitySettled));
         return owed.ToDictionary(o => o.Key, o => o.Value - paid.GetValueOrDefault(o.Key));
     }
 
     /// <summary>
-    /// Returns still to file: for each active agency, the last whole filing period if anything is owed for it, with the
-    /// date it's due (the period's end plus the agency's due days), soonest first.
+    /// Each active agency's filing periods that have ended, a year back at most and oldest first: the tax charged in each,
+    /// what's left of it to pay, and whether its return was filed.
     /// </summary>
-    public async Task<IReadOnlyList<ReturnDue>> ReturnsDueAsync(DateOnly today, CancellationToken ct = default)
+    public async Task<IReadOnlyList<TaxPeriod>> PeriodsAsync(DateOnly today, CancellationToken ct = default)
     {
-        var due = new List<ReturnDue>();
         var active = (await store.ListAgenciesAsync(ct)).Where(a => a.IsActive).ToList();
         if (active.Count == 0)
-            return due;
-        var filed = (await store.ListFilingsAsync(null, ct)).Select(f => (f.AgencyId, f.PeriodTo)).ToHashSet();
-        var payments = await store.ListPaymentsAsync(null, ct);
-        // Agencies filing on the same schedule share a period end, so each balance is read once.
-        var byPeriodEnd = new Dictionary<DateOnly, IReadOnlyDictionary<Guid, decimal>>();
-        foreach (var agency in active)
+            return [];
+        var filed = (await store.ListFilingsAsync(null, ct)).ToLookup(f => f.AgencyId, f => f.PeriodTo);
+        var payments = (await store.ListPaymentsAsync(null, ct)).Where(p => p.Status == DocumentStatus.Posted).ToLookup(p => p.AgencyId);
+        var periods = new List<TaxPeriod>();
+        // Agencies on the same schedule have the same periods, so the ledger is read once for each schedule.
+        foreach (var group in active.GroupBy(a => a.FilingFrequency))
         {
-            var (from, to) = FilingPeriods.LastCompleted(agency.FilingFrequency, today);
-            if (!byPeriodEnd.TryGetValue(to, out var forPeriod))
-                byPeriodEnd[to] = forPeriod = LessPaidSince(await OwedAsync(to, ct: ct), to, payments);
-            var owed = forPeriod.GetValueOrDefault(agency.Id);
-            if (owed > 0m && !filed.Contains((agency.Id, to)))
-                due.Add(new ReturnDue(agency, from, to, agency.DueOn(to), owed));
+            var completed = TaxPeriods.Completed(group.Key, today);
+            var from = completed[0].From;
+            var accounts = group.Select(a => a.LiabilityAccountId).ToList();
+            var before = await ledger.BalancesAsync(ReportBasis.Accrual, accounts, from.AddDays(-1), ct);
+            var totals = (await ledger.SourceTotalsAsync(accounts, from, today, ct)).ToLookup(t => t.AccountId);
+            foreach (var agency in group)
+            {
+                // A payment dated before the first period is in the balance brought forward already.
+                periods.AddRange(TaxPeriods.Share(agency, completed, -before.GetValueOrDefault(agency.LiabilityAccountId),
+                    totals[agency.LiabilityAccountId].Select(t => (t.Date, t.Source, t.Amount)),
+                    [.. payments[agency.Id].Where(p => p.Date >= from)], filed[agency.Id].ToHashSet()));
+            }
         }
 
-        return [.. due.OrderBy(d => d.DueOn).ThenBy(d => d.Agency.Name, StringComparer.OrdinalIgnoreCase)];
+        return periods;
     }
+
+    /// <summary>
+    /// Returns still to file: every period that ended in the past year with tax left to pay for it and no return noted as
+    /// filed, soonest due first, so one that was missed stays on the list when the next period ends. An earlier period
+    /// that has a payment counts as dealt with, even when the payment was a little less than its tax.
+    /// </summary>
+    public async Task<IReadOnlyList<ReturnDue>> ReturnsDueAsync(DateOnly today, CancellationToken ct = default) => ReturnsDue(await PeriodsAsync(today, ct));
+
+    public static IReadOnlyList<ReturnDue> ReturnsDue(IReadOnlyList<TaxPeriod> periods) =>
+    [
+        .. periods.GroupBy(p => p.Agency.Id)
+            .SelectMany(g => g.Where(p => p.Unpaid > 0m && !p.Filed && (!p.Paid || p == g.Last())))
+            .Select(p => new ReturnDue(p.Agency, p.From, p.To, p.DueOn, p.Unpaid))
+            .OrderBy(d => d.DueOn).ThenBy(d => d.Agency.Name, StringComparer.OrdinalIgnoreCase),
+    ];
 
     public const string FilingEntity = "sales_tax_filing";
 
