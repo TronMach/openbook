@@ -4,13 +4,17 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using OpenBook.Application;
 using OpenBook.Application.Companies;
 using OpenBook.Application.Forms;
 using OpenBook.Domain.Companies;
 using OpenBook.Domain.Common;
+using OpenBook.Infrastructure;
 using OpenBook.Infrastructure.Persistence;
 using OpenBook.Web.Cli;
+using OpenBook.Web.Hosting;
 
 namespace OpenBook.Integration.Tests;
 
@@ -101,6 +105,66 @@ public sealed class RekeyTests : IAsyncLifetime
         Assert.Contains(keys, k => k.IsRevoked);
         // Said in the audit log.
         Assert.True(await InScope(sp => sp.GetRequiredService<OpenBookDbContext>().AuditRecords.AnyAsync(a => a.After != null && a.After.Contains("SecretsRekeyed"))));
+    }
+
+    [SqliteFact]
+    public async Task Rekeying_the_secrets_does_every_company_that_shares_the_keys()
+    {
+        var installation = Installation.Read(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["OpenBook:Install"] = "Desktop",
+            ["OpenBook:Desktop:DataFolder"] = Path.Combine(_folder, "data"),
+            ["OpenBook:Desktop:AppFolder"] = Path.Combine(_folder, "app"),
+        }).Build());
+        var list = CompanyList.Load(installation.DataFolder!);
+        var archived = list.Add("Second Co");
+        list.SetArchived(archived.Id, true);
+        // Never opened: a folder with no company in it yet.
+        list.Add("Third Co");
+        var files = new[] { installation.ForCompany(list.FolderOf(list.Open)).CompanyFile!, installation.ForCompany(list.FolderOf(archived)).CompanyFile! };
+        await using var services = new ServiceCollection()
+            .AddSingleton(installation)
+            .AddSingleton(new CompanySwitch(list))
+            .AddOpenBookInfrastructure($"Data Source={files[0]}", installation.BackupFolder)
+            .AddDataProtection().SetApplicationName("OpenBook").PersistKeysToFileSystem(new DirectoryInfo(installation.KeysFolder!)).Services
+            .BuildServiceProvider();
+        var before = services.GetRequiredService<IDataProtectionProvider>().CreateProtector("OpenBook.Secrets.v1");
+        foreach (var file in files)
+            await CompanyWithSecretAsync(file, before.Protect($"the secret of {file}"));
+
+        Assert.Equal(0, await RekeyCommands.RekeySecretsAsync(services));
+
+        Assert.Single(services.GetRequiredService<IKeyManager>().GetAllKeys(), k => !k.IsRevoked);
+        foreach (var file in files)
+            Assert.Equal($"the secret of {file}", Copied(installation.KeysFolder!).Unprotect(await SecretInAsync(file)));
+
+        // One whose secrets can't be read stops it for all of them, before any key changes.
+        await SetSecretAsync(files[1], "made with other keys");
+        Assert.Equal(1, await RekeyCommands.RekeySecretsAsync(services));
+        Assert.Equal($"the secret of {files[0]}", Copied(installation.KeysFolder!).Unprotect(await SecretInAsync(files[0])));
+    }
+
+    private static async Task CompanyWithSecretAsync(string file, string secret)
+    {
+        await using var services = new ServiceCollection().AddOpenBookApplication().AddOpenBookInfrastructure($"Data Source={file}")
+            .AddSingleton<ICurrentUser, TestUser>().AddSingleton<ISecretProtector>(new TestSecrets()).BuildServiceProvider();
+        await services.MigrateOpenBookDatabaseAsync();
+        await using (var scope = services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<CompanySetupService>().SetUpAsync(
+                new SetUpCompanyCommand("Rekey Co", BusinessType.SoleProprietorship, "USD", 1, "owner", Password));
+        await SetSecretAsync(file, secret);
+    }
+
+    private static async Task SetSecretAsync(string file, string secret)
+    {
+        await using var db = new OpenBookDbContext(new DbContextOptionsBuilder<OpenBookDbContext>().UseSqlite($"Data Source={file}").Options);
+        await db.Users.ExecuteUpdateAsync(s => s.SetProperty(u => u.ProtectedTwoFactorSecret, secret));
+    }
+
+    private static async Task<string> SecretInAsync(string file)
+    {
+        await using var db = new OpenBookDbContext(new DbContextOptionsBuilder<OpenBookDbContext>().UseSqlite($"Data Source={file}").Options);
+        return (await db.Users.AsNoTracking().SingleAsync()).ProtectedTwoFactorSecret!;
     }
 
     private string PlainCopy()

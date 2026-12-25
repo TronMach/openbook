@@ -334,7 +334,7 @@
         public string? Amount { get; set; }
 
         /// <summary>The typed amount, above zero, or null when it can't be read ("." is the decimal point).</summary>
-        public decimal? Value => decimal.TryParse(Amount, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.CurrentCulture, out var v) && v > 0m ? v : null;
+        public decimal? Value => OpenBook.Application.Import.StatementValues.TryParseAmount(Amount, out var v) && v > 0m ? v : null;
 
         public decimal Signed => Value is { } v ? (TakeOff ? -v : v) : 0m;
     }

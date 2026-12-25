@@ -14,6 +14,7 @@ The root `CLAUDE.md` holds the rules every area follows (sign-in, access rules, 
 
 - Link and post with `<ActionLink>` / `<PostForm>` for anything that may need more access: greyed out, never hidden on pages; menus hide links with `CanReach(href)`, forms and buttons use `CanPost(action)`; never `User.Can(role)` in components (`ui.md`, `security.md`).
 - Every signed-in form post binds a form (`IFormCollection _` when it reads nothing), so the antiforgery check runs (`platform.md`).
+- A link to a part of the same page is `OnThisPage.Part(Navigation, "void")`, never a bare `#void` (it leads home). A plain form's typing survives a refused save by itself (`typed.js`); a box for a secret needs a name its list knows, or `data-sensitive` (`ui.md`).
 - A button that asks first takes `data-confirm="…"`, never an inline `onclick` (`purchases.md`). Return addresses (`back`, `returnUrl`) go through `AccessRules.LocalPath` (`security.md`).
 - Static forms: a multi-select with nothing chosen binds as null (`set => field = value ?? []`); numbers go through `FormNumbers` (`sales.md`). `[SupplyParameterFromQuery]` can't bind enums: take a string (`banking.md`). Never `return;` inside page markup while an element is open (`platform.md`).
 - An interactive input whose text the server keeps as people type is bound (`@bind:get`/`@bind:set` with `@bind:event="oninput"`), never `value=` with `@oninput`: only a binding stops each keystroke's render writing stale text back over what was typed since (`ui.md`, Pickers).

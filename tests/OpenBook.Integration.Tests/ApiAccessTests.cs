@@ -835,6 +835,7 @@ public sealed class AccessRulesTests
     [InlineData("/api/inventory/items/0190a7a2-0000-7000-8000-000000000000/variants", "POST", UserRole.Standard)]
     [InlineData("/api/items/batch", "POST", UserRole.Standard)]
     [InlineData("/inventory/items/import", "GET", UserRole.Standard)]
+    [InlineData("/help/feedback/send", "POST", UserRole.ViewOnly)]
     [InlineData("/api/inventory/items/file", "GET", UserRole.ViewOnly)]
     [InlineData("/api/inventory/items/file", "POST", UserRole.Standard)]
     public void Access_rules_map_paths_to_roles(string path, string method, UserRole needed) =>

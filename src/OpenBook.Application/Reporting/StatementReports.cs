@@ -487,9 +487,8 @@ public sealed class StatementReports(ReportLedger ledger, AccountService account
                 var rates = new SortedDictionary<int, decimal>(Domain.Projects.MileageRate.Standard.ToDictionary(kv => kv.Key, kv => kv.Value));
                 foreach (var r in await projects.ListMileageRatesAsync(ct))
                     rates[r.Year] = r.Rate;
-                decimal RateFor(int year) => rates.TryGetValue(year, out var rate) ? rate : rates.Where(kv => kv.Key <= year).Select(kv => kv.Value).LastOrDefault();
                 var miles = trips.Sum(t => t.Miles);
-                var value = trips.Sum(t => decimal.Round(t.Miles * RateFor(t.Date.Year), 2, MidpointRounding.AwayFromZero));
+                var value = trips.Sum(t => decimal.Round(t.Miles * Domain.Projects.MileageRate.For(rates, t.Date), 2, MidpointRounding.AwayFromZero));
                 rows.Add(Row.Section("Not in the books", 2));
                 rows.Add(new ReportTableRow([$"Standard mileage: {miles:N1} business miles from the mileage log", value], 1));
                 rows.Add(new ReportTableRow(["For line 9 if you take the standard mileage rate instead of actual car costs", null], 1));

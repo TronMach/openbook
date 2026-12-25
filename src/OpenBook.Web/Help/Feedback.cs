@@ -26,8 +26,16 @@ public static class Feedback
 
     public const int MaxTitle = 120;
 
-    /// <summary>What they wrote is kept short enough for the address GitHub opens (browsers cut very long ones).</summary>
     public const int MaxText = 3000;
+
+    /// <summary>
+    /// The longest address handed to GitHub, which refuses one over about 8 KB with an empty page. Letters outside plain
+    /// English take six to twelve characters each in an address, so it's the finished address that's measured.
+    /// </summary>
+    public const int MaxAddress = 7000;
+
+    /// <summary>What a text cut to fit ends with, on GitHub's page; the whole text is still on OpenBook's own.</summary>
+    public const string CutNote = "\n\n(Cut to fit. Paste the rest here from OpenBook's Send feedback page.)";
 
     public const int MaxPage = 200;
 
@@ -53,9 +61,28 @@ public static class Feedback
     /// </summary>
     public static string IssueUrl(FeedbackKind kind, string? title, string? text, string? page, string version, Hosting.InstallKind install)
     {
-        var cleanTitle = Cut(title, MaxTitle);
         var cleanText = Cut(text, MaxText);
-        var cleanPage = PagePath(page);
+        var address = Address(cleanText);
+        if (address.Length <= MaxAddress)
+            return address;
+
+        var room = MaxAddress - (Address("x" + CutNote).Length - 1);
+        var kept = 0;
+        foreach (var rune in cleanText.EnumerateRunes())
+        {
+            room -= Uri.EscapeDataString(rune.ToString()).Length;
+            if (room < 0)
+                break;
+            kept += rune.Utf16SequenceLength;
+        }
+
+        return Address(cleanText[..kept].TrimEnd() + CutNote);
+
+        string Address(string words) => IssueUrlOf(kind, Cut(title, MaxTitle), words, PagePath(page), version, install);
+    }
+
+    private static string IssueUrlOf(FeedbackKind kind, string cleanTitle, string cleanText, string cleanPage, string version, Hosting.InstallKind install)
+    {
         var fields = new List<(string Key, string Value)> { ("template", Template(kind)) };
         if (cleanTitle.Length > 0)
             fields.Add(("title", cleanTitle));

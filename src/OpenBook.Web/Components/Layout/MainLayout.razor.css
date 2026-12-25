@@ -16,5 +16,7 @@
         cursor: pointer;
         position: absolute;
         right: 0.75rem;
-        top: 0.5rem;
+        top: 0.35rem;
+        min-width: 2rem;
+        min-height: 2rem;
     }

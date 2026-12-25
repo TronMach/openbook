@@ -80,6 +80,10 @@
     [Parameter]
     public bool BesideWorkflow { get; set; }
 
+    /// <summary>The workflow's figures when the page has read them already, so they aren't read twice.</summary>
+    [Parameter]
+    public WorkflowFigures? Figures { get; set; }
+
     private sealed record Todo(int Count, string Text, string Href, string? Detail, bool Urgent, bool ShowCount);
 
     private sealed record Step(bool Done, string Text, string Href, string Hint);
@@ -87,7 +91,7 @@
     protected override async Task OnInitializedAsync()
     {
         var today = CompanyTime.Today;
-        var figures = await Get<HomeWorkflowService>().FiguresAsync(today);
+        var figures = Figures ?? await Get<HomeWorkflowService>().FiguresAsync(today);
         var banking = await Get<BankingService>().ListAccountsAsync();
         var feed = Get<BankFeedService>();
         var bills = await Get<IPurchasesStore>().ListOpenBillsAsync(null, default);
@@ -175,21 +179,29 @@
             var quarters = Get<OpenBook.Application.Payroll.PayrollQuarterService>();
             var deposits = await quarters.DepositsDueAsync(today);
             Add(deposits.Count, L["Payroll taxes to pay"], "/payroll/liabilities",
-                deposits.Count > 0 ? L["Next: {0} to {1}, due {2}", deposits[0].Owed.ToString("N2"), OpenBook.Application.Payroll.PayrollQuarterService.AgencyShort(deposits[0].Deposit.Agency), Labels.Date(deposits[0].Deposit.Due)].Value : null,
+                deposits.Count == 0 ? null
+                : deposits[0].IsLate(today) ? L["Late: {0} to {1}, was due {2}", deposits[0].Owed.ToString("N2"), OpenBook.Application.Payroll.PayrollQuarterService.AgencyShort(deposits[0].Deposit.Agency), Labels.Date(deposits[0].Deposit.Due)].Value
+                : L["Next: {0} to {1}, due {2}", deposits[0].Owed.ToString("N2"), OpenBook.Application.Payroll.PayrollQuarterService.AgencyShort(deposits[0].Deposit.Agency), Labels.Date(deposits[0].Deposit.Due)].Value,
                 urgent: deposits.Any(d => d.IsLate(today)));
             var payrollReturns = await quarters.ReturnsDueAsync(today);
             Add(payrollReturns.Count, L["Payroll returns to file"], "/payroll/quarters",
                 payrollReturns.Count == 0 ? null
+                : payrollReturns[0].Due < today && payrollReturns[0].Quarter == 0 ? L["Late: {0} for {1}, was due {2}", OpenBook.Domain.Payroll.PayrollFiling.FormLabel(payrollReturns[0].Form), payrollReturns[0].Year, Labels.Date(payrollReturns[0].Due)].Value
+                : payrollReturns[0].Due < today ? L["Late: {0} for quarter {1} of {2}, was due {3}", OpenBook.Domain.Payroll.PayrollFiling.FormLabel(payrollReturns[0].Form), payrollReturns[0].Quarter, payrollReturns[0].Year, Labels.Date(payrollReturns[0].Due)].Value
                 : payrollReturns[0].Quarter == 0 ? L["Next: {0} for {1}, due {2}", OpenBook.Domain.Payroll.PayrollFiling.FormLabel(payrollReturns[0].Form), payrollReturns[0].Year, Labels.Date(payrollReturns[0].Due)].Value
                 : L["Next: {0} for quarter {1} of {2}, due {3}", OpenBook.Domain.Payroll.PayrollFiling.FormLabel(payrollReturns[0].Form), payrollReturns[0].Quarter, payrollReturns[0].Year, Labels.Date(payrollReturns[0].Due)].Value,
                 urgent: payrollReturns.Any(r => r.Due < today));
             var hires = await quarters.NewHiresAsync(today);
             Add(hires.Count, L["New hires to report to the state"], hires.Count == 1 ? $"/payroll/employees/{hires[0].Id}#new-hire" : "/payroll/employees",
-                hires.Count > 0 ? L["Next: {0}, by {1}", hires[0].Name, Labels.Date(hires[0].NewHireDue)].Value : null, urgent: hires.Any(e => e.NewHireDue < today));
+                hires.Count == 0 ? null
+                : hires[0].NewHireDue < today ? L["Late: {0}, was due {1}", hires[0].Name, Labels.Date(hires[0].NewHireDue)].Value
+                : L["Next: {0}, by {1}", hires[0].Name, Labels.Date(hires[0].NewHireDue)].Value, urgent: hires.Any(e => e.NewHireDue < today));
             // Direct deposit (L10 P5): paydays whose bank file isn't made yet, by the day banks usually want it.
             var files = (await Get<OpenBook.Application.Payroll.DirectDepositService>().ToSendAsync()).DistinctBy(d => d.Paycheck.PayDate).ToList();
             Add(files.Count, L["Direct deposit files to upload"], "/payroll/direct-deposit",
-                files.Count > 0 ? L["Next: payday {0}, upload by {1}", Labels.Date(files[0].Paycheck.PayDate), Labels.Date(files[0].UploadBy)].Value : null,
+                files.Count == 0 ? null
+                : files[0].UploadBy < today ? L["Late: payday {0}, was to be uploaded by {1}", Labels.Date(files[0].Paycheck.PayDate), Labels.Date(files[0].UploadBy)].Value
+                : L["Next: payday {0}, upload by {1}", Labels.Date(files[0].Paycheck.PayDate), Labels.Date(files[0].UploadBy)].Value,
                 urgent: files.Any(f => f.UploadBy < today));
         }
 

@@ -46,7 +46,8 @@
     // menu draw nothing.
     private RenderFragment? Group(string href) => href == "/"
         ? Link("/", L["Home"])
-        : Catalog.MenuGroup(href, Edition) is { } group ? Menu(group.Icon, group.Title, [.. group.Links.Select(l => l is null ? ((string, string)?)null : (l.Href, l.Label))]) : null;
+        // While payroll is off its menu only offers to set it up, as in the simple view.
+        : (href == "/payroll" && !Payroll ? Catalog.SimpleGroup(href, Edition, Payroll, Stock) : Catalog.MenuGroup(href, Edition)) is { } group ? Menu(group.Icon, group.Title, [.. group.Links.Select(l => l is null ? ((string, string)?)null : (l.Href, l.Label))]) : null;
 
     private RenderFragment Link(string href, string label) =>
         @<NavLink href="@href" class="full-menu-link area-link" Match="NavLinkMatch.All">@if (Icons) { @AreaIcons.Svg(AreaIcons.For(href)) }<span>@label</span></NavLink>;

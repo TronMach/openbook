@@ -740,7 +740,9 @@ public sealed class TimeService(IProjectStore store, ISalesStore sales, IClock c
 }
 
 /// <summary>A year of the mileage log: the standard rate and what it makes deductible.</summary>
-public sealed record MileageYear(int Year, decimal Rate, decimal Miles, decimal Deduction, IReadOnlyList<MileageTrip> Trips);
+/// <param name="Rate">The rate the year began with.</param>
+/// <param name="EndRate">The rate it ended with: another only when the IRS raised it during the year.</param>
+public sealed record MileageYear(int Year, decimal Rate, decimal Miles, decimal Deduction, IReadOnlyList<MileageTrip> Trips, decimal EndRate);
 
 /// <summary>The mileage log, standard rates per year and billable mileage.</summary>
 public sealed class MileageService(IProjectStore store, ISalesStore sales, Purchases.IPurchasesStore purchases, IClock clock, ICurrentUser user)
@@ -772,9 +774,11 @@ public sealed class MileageService(IProjectStore store, ISalesStore sales, Purch
     public async Task<MileageYear> YearAsync(int year, CancellationToken ct = default)
     {
         var trips = await store.ListMileageAsync(new DateOnly(year, 1, 1), new DateOnly(year, 12, 31), null, ct);
-        var rate = MileageRate.For(await RatesAsync(ct), year);
-        var miles = trips.Sum(t => t.Miles);
-        return new MileageYear(year, rate, miles, decimal.Round(miles * rate, 2, MidpointRounding.AwayFromZero), trips);
+        var rates = await RatesAsync(ct);
+        // A year whose rate was raised partway (2026) has two, each for the miles driven under it.
+        var parts = trips.GroupBy(t => MileageRate.For(rates, t.Date)).Select(g => (Rate: g.Key, Miles: g.Sum(t => t.Miles))).ToList();
+        return new MileageYear(year, MileageRate.For(rates, new DateOnly(year, 1, 1)), trips.Sum(t => t.Miles),
+            parts.Sum(p => decimal.Round(p.Miles * p.Rate, 2, MidpointRounding.AwayFromZero)), trips, MileageRate.For(rates, new DateOnly(year, 12, 31)));
     }
 
     public async Task SetRateAsync(int year, decimal rate, CancellationToken ct = default)

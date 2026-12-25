@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using OpenBook.Application;
 using OpenBook.Application.Banking;
 using OpenBook.Application.Companies;
@@ -37,19 +38,21 @@ public static class DatabaseProviders
         };
 }
 
-public static class DependencyInjection
+public static partial class DependencyInjection
 {
     /// <summary>
     /// The host registers <see cref="ICurrentUser"/> and <see cref="ISecretProtector"/>. <paramref name="backupDirectory"/> defaults to a
     /// "backups" folder next to the company file and is required for in-memory databases. With <paramref name="encryptionKey"/> the
-    /// company file is opened (and created) encrypted with SQLCipher.
+    /// company file is opened (and created) encrypted with SQLCipher. <paramref name="restoreHint"/> is how this install's
+    /// <c>restore-backup</c> is run (<see cref="OpenBookStorage.RestoreHint"/>).
     /// </summary>
     public static IServiceCollection AddOpenBookInfrastructure(
         this IServiceCollection services,
         string connectionString,
         string? backupDirectory = null,
         string? encryptionKey = null,
-        DatabaseProvider provider = DatabaseProvider.Sqlite)
+        DatabaseProvider provider = DatabaseProvider.Sqlite,
+        string restoreHint = OpenBookStorage.PlainRestoreHint)
     {
         if (provider == DatabaseProvider.Postgres)
         {
@@ -62,7 +65,8 @@ public static class DependencyInjection
         else
         {
             connectionString = WithKey(connectionString, encryptionKey);
-            services.AddSingleton(new OpenBookStorage(connectionString, backupDirectory ?? DefaultBackupDirectory(connectionString), !string.IsNullOrEmpty(encryptionKey)));
+            services.AddSingleton(new OpenBookStorage(connectionString, backupDirectory ?? DefaultBackupDirectory(connectionString), !string.IsNullOrEmpty(encryptionKey),
+                RestoreHint: restoreHint));
             // One JSON parameter for a list of ids: SQLite stops at 32,766 parameters, which a busy account's register passes.
             services.AddDbContext<OpenBookDbContext>(o => QueryWarnings(o.UseSqlite(connectionString, x => x.UseParameterizedCollectionMode(ParameterTranslationMode.Parameter))));
             services.AddScoped<IBackupService, SqliteBackupService>();
@@ -158,12 +162,32 @@ public static class DependencyInjection
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OpenBookDbContext>();
         var storage = scope.ServiceProvider.GetService<OpenBookStorage>();
+        SqliteBackupService.Update? update = null;
         try
         {
-            if (storage is { Provider: DatabaseProvider.Sqlite })
-                await SqliteBackupService.PrepareToMigrateAsync(db, storage, ct);
-            await RefuseNewerAsync(db, storage, ct);
-            await db.Database.MigrateAsync(ct);
+            // Only when there's something to apply: MigrateAsync first compares the whole model with the last migration's, which
+            // took seconds of every start. A new database and every update still do.
+            var pending = await RefuseNewerAsync(db, storage, ct);
+            if (storage is not { Provider: DatabaseProvider.Sqlite })
+            {
+                if (pending)
+                    await db.Database.MigrateAsync(ct);
+                return;
+            }
+
+            // A file that isn't there yet is left to MigrateAsync, which makes it the way it should be.
+            if (File.Exists(CompanyFile(storage)))
+                await CheckWritableAsync(db, ct);
+            if (!pending)
+                return;
+
+            update = await SqliteBackupService.PrepareToMigrateAsync(db, storage, ct);
+            // Not the caller's token: stopping between a table rebuild's steps leaves a file that can't be updated again, so an
+            // ordinary stop (the Windows service's, a restart) waits for the update instead.
+            await db.Database.MigrateAsync(CancellationToken.None);
+            if (update is not null && !SqliteBackupService.FinishUpdate(update, storage)
+                && scope.ServiceProvider.GetService<ILoggerFactory>()?.CreateLogger("OpenBook.Update") is { } logger)
+                LogMarkerLeft(logger, UpdateMarker.PathFor(update.File));
         }
         catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 26 && storage is { Encrypted: true })
         {
@@ -182,7 +206,48 @@ public static class DependencyInjection
         catch (Exception ex) when (ex is not Domain.Common.DomainException && Persistence.StorageErrors.IsDiskFull(ex))
         {
             throw new Domain.Common.DomainException("company.disk_full",
-                "The disk with the company's data is full, so OpenBook couldn't open or update it. Free up space on it and start OpenBook again. Nothing was changed: an update that stops partway is undone.");
+                "The disk with the company's data is full, so OpenBook couldn't open or update it. Free up space on it and start OpenBook again. "
+                + (update?.Copy is { } copy ? $"It goes on with the update then; the books as they were before it are in {copy}." : "Nothing you entered is lost."));
+        }
+        catch (Exception ex) when (storage is { Provider: DatabaseProvider.Sqlite } && Persistence.StorageErrors.IsReadOnly(ex))
+        {
+            throw new Domain.Common.DomainException("company.file_readonly",
+                $"OpenBook may not write to the company file {CompanyFile(storage)} or to its folders, so it didn't open it. "
+                + $"The file mustn't be read-only, and the account OpenBook runs as ({Environment.UserName}) must be allowed to change it, its folder and {storage.BackupDirectory}. Put that right and start OpenBook again. ({ex.Message})");
+        }
+        catch (Exception ex) when (update is not null && ex is not (Domain.Common.DomainException or OperationCanceledException))
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            throw SqliteBackupService.UpdateFailed(update, storage!, ex.Message);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The company file's update finished, but {File}, which marks an update under way, couldn't be deleted. Nothing is wrong with the books: delete that file.")]
+    private static partial void LogMarkerLeft(ILogger logger, string file);
+
+    /// <summary>
+    /// A company file OpenBook may only read would open and then fail every save. A delete that finds nothing shows it without
+    /// changing the file; a file someone else is saving to at the moment can be written to.
+    /// </summary>
+    private static async Task CheckWritableAsync(OpenBookDbContext db, CancellationToken ct)
+    {
+        await db.Database.OpenConnectionAsync(ct);
+        try
+        {
+            await using var command = db.Database.GetDbConnection().CreateCommand();
+            // Any table will do, and this one every company file has. (BEGIN IMMEDIATE isn't refused on a read-only file.)
+            command.CommandText = """SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '__EFMigrationsHistory';""";
+            if (await command.ExecuteScalarAsync(ct) is not 1L)
+                return;
+            command.CommandText = """DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" = '';""";
+            await command.ExecuteNonQueryAsync(ct);
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode is 5 or 6)
+        {
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
         }
     }
 
@@ -190,12 +255,30 @@ public static class DependencyInjection
     /// A database a newer OpenBook has updated would be misread, and could be damaged, by this one, which knows nothing of
     /// what changed. Going back a version means going back to the data from before the update too.
     /// </summary>
-    private static async Task RefuseNewerAsync(OpenBookDbContext db, OpenBookStorage? storage, CancellationToken ct)
+    /// <returns>Whether this version has migrations the database hasn't had yet.</returns>
+    private static async Task<bool> RefuseNewerAsync(OpenBookDbContext db, OpenBookStorage? storage, CancellationToken ct)
     {
         var known = db.Database.GetMigrations().ToHashSet(StringComparer.Ordinal);
-        var newer = (await db.Database.GetAppliedMigrationsAsync(ct)).Where(m => !known.Contains(m)).ToList();
+        var applied = (await db.Database.GetAppliedMigrationsAsync(ct)).ToList();
+        var newer = applied.Where(m => !known.Contains(m)).ToList();
         if (newer.Count == 0)
-            return;
+        {
+            var pending = applied.Count < known.Count;
+            // An update to a newer version was cut short before its first step was noted, and this version would open the file
+            // as if nothing had happened. Left behind by an update that did finish, the marker is only a file to tidy away.
+            if (storage is { Provider: DatabaseProvider.Sqlite } && !pending && CompanyFile(storage) is { Length: > 0 } file && UpdateMarker.Read(file) is { } marker)
+            {
+                if (marker.To.Length == 0 || applied.Contains(marker.To) || !marker.Unfinished(applied))
+                    UpdateMarker.Delete(file);
+                else
+                    throw new Domain.Common.DomainException("company.newer_version",
+                        "A newer version of OpenBook than this one began updating these books and didn't finish, so this one didn't open them. Install the newer version again. "
+                        + $"To go back to this version anyway, put back the copy made before that update: {storage.RestoreHint} \"{Path.Combine(storage.BackupDirectory, marker.Copy)}\"");
+            }
+
+            return pending;
+        }
+
         var goBack = storage is { Provider: DatabaseProvider.Sqlite }
             ? $"the newest pre-upgrade-… copy in {storage.BackupDirectory}, with the restore-backup command"
             : "the backup you took before that update, with pg_restore";

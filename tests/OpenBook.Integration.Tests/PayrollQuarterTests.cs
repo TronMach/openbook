@@ -97,6 +97,65 @@ public sealed class PayrollQuarterTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FUTA_carried_over_several_quarters_is_paid_in_one_payment_for_all_of_them()
+    {
+        // Two employees' FUTA is at most $84 a year, so it's carried to January 31 (a Sunday in 2027).
+        await Pay(await Hire("Dana", 25m, "123-45-6789"), D(1, 9));
+        await Pay(await Hire("Lee", 18.5m, "123-45-6788"), D(5, 8));
+        var due = Assert.Single((await Quarters(q => q.LiabilitiesAsync())).Agencies.Single(a => a.Agency == PayrollAgency.Irs940).Deposits);
+        Assert.Equal((D(1, 9), D(6, 30), new DateOnly(2027, 2, 1)), (due.Deposit.PeriodStart, due.Deposit.PeriodEnd, due.Deposit.Due));
+
+        // What the row's Record payment fills in.
+        await Quarters(q => q.RecordPaymentAsync(new RecordPayrollPayment(PayrollAgency.Irs940, due.Deposit.PeriodStart, due.Deposit.PeriodEnd, D(7, 1), due.Owed, _checking.Id)));
+        var futa = (await Quarters(q => q.LiabilitiesAsync())).Agencies.Single(a => a.Agency == PayrollAgency.Irs940);
+        Assert.Equal((0m, 0m), (futa.Owed, futa.Unapplied));
+        Assert.Equal(due.Deposit.Amount, (await _db.InScope(sp => sp.GetRequiredService<PayrollYearService>().YearAsync(2026))).Federal.Deposits);
+
+        // Still one year at a time, and the other taxes one quarter.
+        var ex = await Assert.ThrowsAsync<DomainException>(() => Quarters(q => q.RecordPaymentAsync(
+            new RecordPayrollPayment(PayrollAgency.Irs940, new DateOnly(2025, 12, 1), D(1, 31), D(7, 1), 1m, _checking.Id))));
+        Assert.Equal("payrollpayment.period_years", ex.Code);
+        ex = await Assert.ThrowsAsync<DomainException>(() => Quarters(q => q.RecordPaymentAsync(
+            new RecordPayrollPayment(PayrollAgency.Irs941, D(3, 1), D(4, 30), D(7, 1), 1m, _checking.Id))));
+        Assert.Equal("payrollpayment.period_quarters", ex.Code);
+        await AssertBooksAgree();
+    }
+
+    [Fact]
+    public async Task Taxes_deposited_for_a_voided_paycheck_count_toward_the_quarters_next_deposit()
+    {
+        var dana = await Hire("Dana", 25m, "123-45-6789");
+        var january = await Pay(dana, D(1, 30));
+        async Task<AgencyLiabilities> Federal() => (await Quarters(q => q.LiabilitiesAsync())).Agencies.Single(a => a.Agency == PayrollAgency.Irs941);
+        var deposited = (await Federal()).Owed;
+        await Quarters(q => q.RecordPaymentAsync(new RecordPayrollPayment(PayrollAgency.Irs941, D(1, 30), D(1, 30), D(2, 10), deposited, _checking.Id)));
+        await Payroll(s => s.VoidAsync(january.Id, "Never cashed"));
+        Assert.Equal((0m, deposited), ((await Federal()).Owed, (await Federal()).Unapplied));
+
+        // February owes more: only the difference is still to pay, and that settles it.
+        await Pay(dana, D(2, 27), 60m);
+        var next = await Federal();
+        var february = Assert.Single(next.Deposits);
+        Assert.Equal((deposited, 0m), (february.Paid, next.Unapplied));
+        Assert.Equal(february.Deposit.Amount - deposited, february.Owed);
+        await Quarters(q => q.RecordPaymentAsync(new RecordPayrollPayment(PayrollAgency.Irs941, D(2, 27), D(2, 27), D(3, 10), february.Owed, _checking.Id)));
+        next = await Federal();
+        Assert.Equal((0m, 0m), (next.Owed, next.Unapplied));
+        var settings = await Payroll(s => s.GetSettingsAsync());
+        Assert.Equal(0m, await Owed(settings.FederalWithholdingAccountId!.Value) + await Owed(settings.FicaAccountId!.Value));
+
+        // Another quarter's taxes aren't paid from it: the 941 says whether an overpayment carries over.
+        var march = await Pay(dana, D(3, 27));
+        await Quarters(q => q.RecordPaymentAsync(new RecordPayrollPayment(PayrollAgency.Irs941, D(3, 27), D(3, 27), D(4, 10), 50m, _checking.Id)));
+        await Payroll(s => s.VoidAsync(march.Id, "Never cashed"));
+        await Pay(dana, D(4, 10));
+        next = await Federal();
+        Assert.Equal(50m, next.Unapplied);
+        Assert.Equal(0m, next.Deposits.Single(d => d.Deposit.PeriodStart == D(4, 10)).Paid);
+        await AssertBooksAgree();
+    }
+
+    [Fact]
     public async Task The_quarter_works_out_the_941_G7_and_DOL4_from_its_paychecks()
     {
         var dana = await Hire("Dana", 25m, "123-45-6789");
@@ -135,6 +194,103 @@ public sealed class PayrollQuarterTests : IAsyncLifetime
         Assert.Equal(checks.Sum(p => p.GeorgiaSutaWages), report.Unemployment.Taxable);
         Assert.Equal([2, 2, 2], report.Unemployment.Workers);
         Assert.Equal(new PayrollEmployer("Peachtree Test Bakery LLC", "Peachtree Test Bakery", "123456789", "12 Peach St", "Atlanta", "GA", "30303", "404-555-0100"), report.Employer);
+    }
+
+    [Fact]
+    public async Task Georgias_assessment_is_on_the_last_DOL4_of_2026_and_not_on_2027s()
+    {
+        var dana = await Hire("Dana", 25m, "123-45-6789");
+        await Pay(dana, D(12, 31));
+        var january = await Pay(dana, new DateOnly(2027, 1, 1));
+        Assert.Equal((27m, 0m), (january.Amount(PayLineKind.GeorgiaSuta), january.Amount(PayLineKind.GeorgiaSutaAssessment)));
+        Assert.Contains("No Georgia unemployment rate for 2027", january.Warnings, StringComparison.Ordinal);
+
+        var last = await Quarters(q => q.QuarterAsync(2026, 4));
+        Assert.Equal((26.40m, 0.60m, 27m), (last.Unemployment.Contributions, last.Unemployment.Assessment, last.Unemployment.OnPaychecks));
+        Assert.DoesNotContain(last.Warnings, w => w.Contains("unemployment rate", StringComparison.Ordinal));
+        var first = await Quarters(q => q.QuarterAsync(2027, 1));
+        Assert.Equal((27m, 0m, 27m), (first.Unemployment.Contributions, first.Unemployment.Assessment, first.Unemployment.OnPaychecks));
+        Assert.Contains(first.Warnings, w => w.Contains("Georgia Department of Labor", StringComparison.Ordinal));
+
+        // A rate typed for 2026 stays what it is in 2027, with the warning.
+        await Payroll(s => s.SetSutaAsync(2.64m, 2026));
+        var next = await Payroll(s => s.CreateDraftAsync(new PaycheckDraft(dana.Id, new DateOnly(2027, 1, 2), new DateOnly(2027, 1, 8), new DateOnly(2027, 1, 8), 40m)));
+        Assert.Equal(26.40m, next.Amount(PayLineKind.GeorgiaSuta));
+        Assert.Contains("is for 2026, not 2027", next.Warnings, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Typing_the_new_years_unemployment_rate_leaves_last_years_reports_at_their_own()
+    {
+        await Payroll(s => s.SetSutaAsync(2.7m, 2026));
+        await Payroll(s => s.SetStateAsync("NC", 1.2m, 2026, null, "12345678", false, (StatePayer.Monthly, "600123456")));
+        var dana = await Hire("Dana", 60m, "123-45-6789");
+        var nora = await Payroll(s => s.CreateEmployeeAsync(new EmployeeDetails("Nora", "Baker", "1 Oak St\nAsheville, NC 28801", new DateOnly(2025, 6, 2), null, PayType.Hourly, 60m,
+            PayFrequency.Weekly, WorkState: "NC"), "123-45-6788", null, null));
+        await Pay(dana, D(12, 4));
+        await Pay(nora, D(12, 4));
+        async Task<(decimal, decimal, IReadOnlyList<string>)> Q4()
+        {
+            var r = await Quarters(q => q.QuarterAsync(2026, 4));
+            return (r.Unemployment.Total, r.States!.Single().Total, r.Warnings);
+        }
+
+        Assert.Equal((66.24m, 28.80m), ((await Q4()).Item1, (await Q4()).Item2)); // $2,400 at 2.7% + 0.06%, and at 1.2%.
+        await Payroll(s => s.SetSutaAsync(4m, 2027));
+        await Payroll(s => s.SetStateAsync("NC", 2.4m, 2027, null, "12345678", false, (StatePayer.Monthly, "600123456")));
+        var (georgia, carolina, warnings) = await Q4();
+        Assert.Equal((66.24m, 28.80m), (georgia, carolina));
+        Assert.Contains(warnings, w => w.Contains("is for 2027, so the DOL-4 keeps the 2.7%", StringComparison.Ordinal));
+        Assert.Contains(warnings, w => w.Contains("North Carolina", StringComparison.Ordinal) && w.Contains("keeps the 1.2%", StringComparison.Ordinal));
+
+        // A paycheck whose Georgia unemployment was typed over: no one rate, so the report is what the paychecks took.
+        var typed = await Payroll(s => s.CreateDraftAsync(new PaycheckDraft(dana.Id, D(12, 5), D(12, 11), D(12, 11), 40m,
+            Typed: new Dictionary<PayLineKind, decimal> { [PayLineKind.GeorgiaSuta] = 70m })));
+        Assert.Contains("is for 2027, and this paycheck is paid in 2026", typed.Warnings, StringComparison.Ordinal);
+        await Payroll(s => s.ApproveAsync(typed.Id, _checking.Id, null));
+        (georgia, _, warnings) = await Q4();
+        Assert.Equal(66.24m + 70m + 1.44m, georgia);
+        Assert.Contains(warnings, w => w.Contains("weren't all worked out at one rate", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task After_a_100000_day_the_later_quarters_941_is_a_semiweekly_depositors()
+    {
+        // Pub 15, section 11: semiweekly from the next day, for the rest of that year and all of the next.
+        var dana = await Hire("Dana", 60m, "123-45-6789");
+        async Task Bonus(DateOnly day, decimal bonus)
+        {
+            var draft = await Payroll(s => s.CreateDraftAsync(new PaycheckDraft(dana.Id, day.AddDays(-6), day, day, 40m, Bonus: bonus)));
+            await Payroll(s => s.ApproveAsync(draft.Id, _checking.Id, null));
+        }
+
+        await Bonus(D(2, 6), 500_000m);
+        await Bonus(D(5, 8), 20_000m);
+        await Pay(dana, D(8, 7));
+        await Bonus(new DateOnly(2027, 2, 5), 20_000m);
+        Assert.Equal(Form941Schedule.Semiweekly, (await Quarters(q => q.QuarterAsync(2026, 2))).Federal.Schedule);
+        Assert.Equal(Form941Schedule.UnderLimit, (await Quarters(q => q.QuarterAsync(2026, 3))).Federal.Schedule);
+        Assert.Equal(Form941Schedule.Semiweekly, (await Quarters(q => q.QuarterAsync(2027, 1))).Federal.Schedule);
+    }
+
+    [Fact]
+    public async Task Workers_are_counted_by_the_pay_period_even_when_its_paid_in_the_next_quarter()
+    {
+        // Form 941 line 1: the pay period including March 12. Paid monthly, on the 1st of the next month.
+        var dana = await Hire("Dana", 25m, "123-45-6789");
+        await Payroll(s => s.UpdateEmployeeAsync(dana.Id, new EmployeeDetails("Dana", "Baker", "1 Oak St\nAtlanta, GA 30303", new DateOnly(2025, 6, 2), null, PayType.Salary, 60_000m, PayFrequency.Monthly),
+            null, null, null));
+        for (var month = 1; month <= 4; month++)
+        {
+            var start = D(month, 1);
+            var draft = await Payroll(s => s.CreateDraftAsync(new PaycheckDraft(dana.Id, start, start.AddMonths(1).AddDays(-1), start.AddMonths(1))));
+            await Payroll(s => s.ApproveAsync(draft.Id, _checking.Id, null));
+        }
+
+        var first = await Quarters(q => q.QuarterAsync(2026, 1));
+        Assert.Equal((2, 1, 10_000m), (first.Paychecks, first.Federal.Employees, first.Federal.Wages));
+        Assert.Equal([1, 1, 1], first.Unemployment.Workers);
+        Assert.Equal([1, 0, 0], (await Quarters(q => q.QuarterAsync(2026, 2))).Unemployment.Workers);
     }
 
     [Fact]
@@ -241,6 +397,50 @@ public sealed class PayrollQuarterTests : IAsyncLifetime
         Assert.Equal((fresh.Id, D(2, 5)), (hires.Single().Id, hires.Single().NewHireDue));
         await Quarters(q => q.SetNewHireReportedAsync(fresh.Id, D(1, 30)));
         Assert.Empty(await Quarters(q => q.NewHiresAsync(D(1, 31))));
+    }
+
+    [Fact]
+    public async Task Someone_hired_again_is_listed_as_a_new_hire_again()
+    {
+        var robin = await Hire("Robin", 20m, "123-45-6786", hired: D(1, 5));
+        await Quarters(q => q.SetNewHireReportedAsync(robin.Id, D(1, 8)));
+        Task<Employee> Save(DateOnly hired, DateOnly? left) => Payroll(s => s.UpdateEmployeeAsync(robin.Id,
+            new EmployeeDetails("Robin", "Baker", null, hired, left, PayType.Hourly, 20m, PayFrequency.Weekly), null, null, null));
+
+        // A hire date put right by a few days is the same hire.
+        Assert.Equal(D(1, 8), (await Save(D(1, 12), null)).NewHireReportedOn);
+        Assert.Equal(D(1, 8), (await Save(D(1, 12), D(3, 31))).NewHireReportedOn);
+        // Back in July after more than 60 days away, they're reported again.
+        Assert.Null((await Save(D(7, 1), null)).NewHireReportedOn);
+        Assert.Equal((robin.Id, D(7, 11)), (await Quarters(q => q.NewHiresAsync(D(7, 2)))).Select(e => (e.Id, e.NewHireDue)).Single());
+    }
+
+    [Fact]
+    public async Task A_states_payment_still_shows_once_its_only_paycheck_is_voided()
+    {
+        var sam = await Payroll(s => s.CreateEmployeeAsync(new EmployeeDetails("Sam", "Baker", "1 Oak St\nMobile, AL 36602", new DateOnly(2025, 6, 2), null, PayType.Hourly, 20m,
+            PayFrequency.Weekly, WorkState: "AL"), null, null, null));
+        var paycheck = await Pay(sam, D(1, 9));
+        var owed = (await Quarters(q => q.LiabilitiesAsync())).Agencies.Single(a => a.Agency == PayrollAgency.UnemploymentAL).Owed;
+        Assert.True(owed > 0m);
+        await Quarters(q => q.RecordPaymentAsync(new RecordPayrollPayment(PayrollAgency.UnemploymentAL, D(1, 1), D(3, 31), D(4, 10), owed, _checking.Id)));
+        await Payroll(s => s.VoidAsync(paycheck.Id, "Not cashed"));
+
+        var left = (await Quarters(q => q.LiabilitiesAsync())).Agencies.Single(a => a.Agency == PayrollAgency.UnemploymentAL);
+        Assert.Equal((0m, owed), (left.Owed, left.Unapplied));
+    }
+
+    [Fact]
+    public async Task A_payable_that_still_holds_payroll_taxes_stays_active()
+    {
+        var paycheck = await Pay(await Hire("Lee", 25m, "123-45-6787"), D(1, 9));
+        var fica = (await Payroll(s => s.GetSettingsAsync())).FicaAccountId!.Value;
+        Task<Account> Deactivate() => _db.InScope(sp => sp.GetRequiredService<OpenBook.Application.Accounts.AccountService>().DeactivateAsync(fica));
+        Assert.Equal("account.in_use", (await Assert.ThrowsAsync<DomainException>(Deactivate)).Code);
+
+        // With nothing left in it, it can go.
+        await Payroll(s => s.VoidAsync(paycheck.Id, "Not cashed"));
+        Assert.False((await Deactivate()).IsActive);
     }
 
     private static string Dollars(decimal amount) => decimal.Truncate(amount).ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture);

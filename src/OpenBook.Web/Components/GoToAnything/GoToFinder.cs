@@ -50,7 +50,7 @@ public sealed class GoToFinder(
         ArgumentNullException.ThrowIfNull(user);
         var q = OpenBook.Domain.Common.TextCleaning.Clean(query ?? string.Empty).Trim();
         if (q.Length > MaxQueryLength)
-            q = q[..MaxQueryLength];
+            q = q[..(char.IsHighSurrogate(q[MaxQueryLength - 1]) ? MaxQueryLength - 1 : MaxQueryLength)]; // Never half an emoji: it can't be folded.
         if (Fold(q).Length == 0)
             return new GoToResults(q, [], [], false);
 
@@ -105,6 +105,12 @@ public sealed class GoToFinder(
         ["/payroll/runs/new"] = "pay employees staff wages salary paychecks run payroll",
         ["/payroll"] = "pay employees staff wages salary set up payroll turn on",
         ["/payroll/employees/new"] = "hire add employee staff worker",
+        ["/payroll/employees"] = "raise change of pay rate w-4 address staff workers",
+        ["/payroll/paychecks"] = "fix correct void a paycheck pay stub check",
+        ["/payroll/liabilities"] = "payroll taxes owed deposit irs eftps 941 940 futa withholding unemployment late",
+        ["/payroll/quarters"] = "file form 941 940 w-2 w-3 year end payroll taxes g-7 dol-4 g-1003",
+        ["/payroll/direct-deposit"] = "pay employees bank file ach nacha prenote",
+        ["/payroll/reports"] = "payroll register summary wages by employee",
         ["/accounts/new?type=Bank"] = "add bank account credit card checking savings new",
         ["/settings/forms"] = "logo colors invoice look",
         ["/sales-tax"] = "tax rate sales tax set up agency",

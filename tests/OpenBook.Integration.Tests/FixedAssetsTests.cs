@@ -50,6 +50,33 @@ public sealed class FixedAssetsTests : IAsyncLifetime
         PriorDepreciation: prior, PriorThrough: priorThrough)));
 
     [Fact]
+    public async Task Two_people_running_depreciation_at_once_post_a_month_once()
+    {
+        await Van();
+        var january = new DateOnly(2026, 1, 31);
+        Task<DepreciationRun>? other = null;
+        await _db.InScope(sp => ActivatorUtilities.CreateInstance<DepreciationService>(sp, AtTheSameTime.After(sp.GetRequiredService<IAssetStore>(),
+            nameof(IAssetStore.ListAssetsAsync), () => other = In<DepreciationService, DepreciationRun>(s => s.RunAsync(january)))).RunAsync(january));
+
+        Assert.Equal("depreciation.nothing_due", await Refused(() => other!));
+        Assert.Equal(-100m, await Balance(AssetAccounts.AccumulatedName));
+    }
+
+    [Fact]
+    public async Task Two_people_disposing_of_an_asset_at_once_take_it_off_the_books_once()
+    {
+        var van = await Van();
+        await In<AssetAccounts, Account>(s => s.GainLossAsync(default));
+        var sale = new DisposeAssetCommand(new DateOnly(2026, 2, 28), 3_000m, _checking.Id);
+        Task<FixedAsset>? other = null;
+        await _db.InScope(sp => ActivatorUtilities.CreateInstance<FixedAssetService>(sp, AtTheSameTime.After(sp.GetRequiredService<IAssetStore>(),
+            nameof(IAssetStore.ListRunsAsync), () => other = In<FixedAssetService, FixedAsset>(s => s.DisposeAsync(van.Id, sale)))).DisposeAsync(van.Id, sale));
+
+        Assert.Equal("asset.disposed", await Refused(() => other!));
+        Assert.Equal((-3_600m, 3_000m), (await Balance("Equipment"), await Balance("Checking")));
+    }
+
+    [Fact]
     public async Task Depreciation_runs_post_what_is_due_and_only_the_latest_can_be_voided()
     {
         var van = await Van();

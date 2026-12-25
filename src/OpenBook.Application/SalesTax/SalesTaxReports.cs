@@ -60,7 +60,7 @@ public sealed class SalesTaxReports(
     /// Accrual: each invoice, receipt and credit memo dated in the period. Cash: receipts as they are, invoices in
     /// proportion to what was paid on them in the period (payments on their date, less those the bank took back on the
     /// day it did, and retainers applied), and credit memos as they're refunded. A credit applied to an invoice brings no
-    /// money: payments settle what it left, as on the cash-basis ledger. An invoice a gift card paid for counts on its date.
+    /// money: from that day on payments settle what it left, as on the cash-basis ledger (<see cref="Reporting.SettlementPlan"/>). An invoice a gift card paid for counts on its date.
     /// Either way, use tax counts on the date of the purchase: it's owed when something is bought, paid for or not.
     /// </param>
     public async Task<TaxLiabilityReport> LiabilityAsync(DateOnly from, DateOnly to, ReportBasis basis = ReportBasis.Accrual, CancellationToken ct = default)
@@ -73,29 +73,33 @@ public sealed class SalesTaxReports(
         if (basis == ReportBasis.Cash)
         {
             // From the money in the period to the documents it paid, rather than every document.
-            var settled = new Dictionary<Guid, decimal>();
-            foreach (var p in await sales.ListPostedPaymentsAsync(from, to, ct))
-                foreach (var a in p.Applications)
-                    settled[a.InvoiceId] = settled.GetValueOrDefault(a.InvoiceId) + a.Settled;
-            foreach (var p in await sales.ListReturnedPaymentsAsync(from, to, ct))
-                foreach (var a in p.Applications)
-                    settled[a.InvoiceId] = settled.GetValueOrDefault(a.InvoiceId) - a.Settled;
-            foreach (var r in await sales.ListRetainersAsync(null, ct))
-                foreach (var a in r.Applications.Where(a => !a.IsVoided && InRange(a.AppliedOn)))
-                    settled[a.InvoiceId] = settled.GetValueOrDefault(a.InvoiceId) + a.Amount;
+            var returned = await sales.ListReturnedPaymentsAsync(null, to, ct);
+            var retained = (await sales.ListRetainersAsync(null, ct)).SelectMany(r => r.Applications.Where(a => !a.IsVoided && a.AppliedOn <= to)).ToList();
+            var touched = (await sales.ListPostedPaymentsAsync(from, to, ct)).Concat(returned.Where(p => p.ReturnedOn >= from)).SelectMany(p => p.Applications.Select(a => a.InvoiceId))
+                .Concat(retained.Where(a => a.AppliedOn >= from).Select(a => a.InvoiceId))
+                .Concat((await sales.ListCreditMemoApplicationsAsync(from, to, ct)).Select(c => c.DocumentId)).ToHashSet();
             // Voided ones too: an invoice can be voided once its payment has come back, and both days stand.
-            var invoices = (await sales.FindInvoicesAsync([.. settled.Where(s => s.Value != 0m).Select(s => s.Key)], ct)).Where(i => i.Total != 0m).ToList();
-            var credits = await sales.FindCreditMemosAsync(await sales.ListCreditMemoIdsOnInvoicesAsync([.. invoices.Select(i => i.Id)], ct), ct);
+            var invoices = (await sales.FindInvoicesAsync(touched, ct)).Where(i => i.Total != 0m).ToList();
+            var credits = (await sales.FindCreditMemosAsync(await sales.ListCreditMemoIdsOnInvoicesAsync([.. invoices.Select(i => i.Id)], ct), ct))
+                .Where(c => c.Status == DocumentStatus.Posted && c.Total != 0m)
+                .SelectMany(c => c.Applications.Where(a => a.AppliedOn <= to).Select(a => (Credit: c, a.InvoiceId, a.AppliedOn, a.Amount))).ToLookup(x => x.InvoiceId);
+            var settled = (await sales.ListPaymentSettlementsAsync([.. invoices.Select(i => i.Id)], ct)).Where(s => s.Date <= to).Select(s => (InvoiceId: s.DocumentId, s.Date, s.Amount))
+                .Concat(returned.SelectMany(p => p.Applications.Select(a => (a.InvoiceId, Date: p.ReturnedOn!.Value, Amount: -a.Settled))))
+                .Concat(retained.Select(a => (a.InvoiceId, Date: a.AppliedOn, a.Amount))).ToLookup(s => s.InvoiceId);
             foreach (var invoice in invoices)
             {
-                var taken = credits.Where(c => c.Status == DocumentStatus.Posted && c.Total != 0m)
-                    .Select(c => (Credit: c, Amount: c.Applications.Where(a => a.InvoiceId == invoice.Id).Sum(a => a.Amount))).Where(x => x.Amount != 0m).ToList();
-                var left = invoice.Total - taken.Sum(x => x.Amount);
-                if (left <= 0m)
-                    continue;
-                var share = Math.Clamp(settled[invoice.Id] / left, -1m, 1m);
-                documents.Add((invoice.Lines, invoice.TaxExemption is not null, share));
-                documents.AddRange(taken.Select(x => (x.Credit.Lines, x.Credit.TaxExemption is not null, -share * x.Amount / x.Credit.Total)));
+                // What was settled by the end of the period less what was before it, each as things stood then: credit
+                // counts from the day it was applied, so a period already filed doesn't move.
+                var before = settled[invoice.Id].Where(s => s.Date < from).Sum(s => s.Amount);
+                var after = before + settled[invoice.Id].Where(s => s.Date >= from).Sum(s => s.Amount);
+                var taken = credits[invoice.Id].ToList();
+                var then = Reporting.SettlementPlan.Shares(before, invoice.Total, taken.Where(x => x.AppliedOn < from).Sum(x => x.Amount));
+                var now = Reporting.SettlementPlan.Shares(after, invoice.Total, taken.Sum(x => x.Amount));
+                var share = taken.Count == 0 ? (after - before) / invoice.Total : now.Document - then.Document;
+                if (share != 0m)
+                    documents.Add((invoice.Lines, invoice.TaxExemption is not null, share));
+                documents.AddRange(taken.Select(x => (x.Credit.Lines, x.Credit.TaxExemption is not null,
+                    -(now.Taken - (x.AppliedOn < from ? then.Taken : 0m)) * x.Amount / x.Credit.Total)).Where(x => x.Item3 != 0m));
             }
 
             documents.AddRange((await sales.FindInvoicesAsync(await sales.ListZeroInvoiceIdsAsync(ct), ct)).Where(i => i.Status == DocumentStatus.Posted && InRange(i.Date))

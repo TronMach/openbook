@@ -159,6 +159,25 @@ public sealed partial class MicrosoftMailTests : IAsyncLifetime
         Assert.Equal((false, (string?)null), (changed.IsConnected, changed.ProtectedSecret));
     }
 
+    /// <summary>Microsoft's client secrets expire: the new one replaces the old, the sign-in stays, and the audit log says only that it changed.</summary>
+    [Fact]
+    public async Task A_new_client_secret_replaces_the_expired_one()
+    {
+        await UseMicrosoft();
+        await App("old-secret");
+        await In<MicrosoftMailService, MicrosoftMailSignIn>(s => s.CompleteAsync(MailPurpose.Sending, FakeMicrosoft.Code, "verifier", "https://books.test/settings/email/microsoft/done"));
+        await App("new-secret");
+        await Test();
+        Assert.Equal("new-secret", _microsoft.Asked[^1]["client_secret"]);
+        var audit = await In<OpenBookDbContext, List<string?>>(db => db.AuditRecords.Where(a => a.EntityType == MicrosoftMailService.EntityType).OrderBy(a => a.Id).Select(a => a.After).ToListAsync());
+        Assert.Contains("\"SecretChanged\":true", audit[^1]!, StringComparison.Ordinal);
+        Assert.All(audit, a => Assert.DoesNotContain("new-secret", a, StringComparison.Ordinal));
+
+        // Saving the page again with the box empty changes nothing.
+        await App(null);
+        Assert.Equal(audit.Count, await In<OpenBookDbContext, int>(db => db.AuditRecords.CountAsync(a => a.EntityType == MicrosoftMailService.EntityType)));
+    }
+
     [Fact]
     public async Task Signing_in_goes_through_the_browser_and_only_the_one_who_started_it_can_finish()
     {

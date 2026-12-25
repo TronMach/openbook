@@ -2,13 +2,15 @@
 @using OpenBook.Web.Help
 
 @* Send feedback (2026-12-21): a short form that opens a filled-in issue on GitHub, where the person reads it and submits
-   it themselves. OpenBook sends nothing: the form's GET goes to /help/feedback/send, which only builds GitHub's address. *@
+   it themselves. OpenBook sends nothing: the form goes to /help/feedback/send, which only builds GitHub's address. A POST,
+   since what someone writes can be longer than an address may be. *@
 <PageTitle>@L["Send feedback"] · OpenBook</PageTitle>
 
 <h1>@L["Send feedback"]</h1>
 <p>@L["Tell us what would make OpenBook easier: an idea, a screen that's hard to use, a word that's unclear, or something that doesn't work. Nothing is too small."]</p>
 
-<form method="get" action="/help/feedback/send" class="card feedback-form" target="_blank" rel="noopener" data-enhance="false">
+<form method="post" action="/help/feedback/send" class="card feedback-form" target="_blank" rel="noopener" data-enhance="false">
+    <AntiforgeryToken />
     <fieldset class="feedback-kinds">
         <legend>@L["What is it about?"]</legend>
         <label class="inline-choice"><input type="radio" name="kind" value="idea" checked="@(Kind is not ("screen" or "bug"))" /> @L["An idea or something missing"]</label>

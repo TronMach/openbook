@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenBook.Domain.Common;
 using OpenBook.Domain.Payroll;
 
@@ -85,6 +86,103 @@ public class PayCalculatorTests
         Assert.Equal(hoh2, Rounded(FederalFilingStatus.HeadOfHousehold, true));
         Assert.Equal(alone, Rounded(FederalFilingStatus.SingleOrSeparate, false));
         Assert.Equal(alone2, Rounded(FederalFilingStatus.SingleOrSeparate, true));
+    }
+
+    /// <summary>
+    /// Rows from every wage bracket table of Pub 15-T for 2026 and 2027 (sections 2 and 3, weekly to monthly): the year, the
+    /// Form W-4, pay periods, the 2019-or-earlier table's status, the band, then the withholding the IRS prints. For a 2020 or
+    /// later W-4 the columns are married jointly, head of household and single, each standard then Step 2; for an earlier
+    /// one, 0 allowances and up.
+    /// </summary>
+    private const string BracketRows = """
+        2026 new 52 - 235 245 0 0 0 1 0 9
+        2026 new 52 - 685 695 7 41 23 52 41 67
+        2026 new 52 - 1215 1225 63 104 84 149 104 184
+        2026 new 52 - 1835 1845 137 235 166 297 235 333
+        2026 new 26 - 390 400 0 0 0 0 0 9
+        2026 new 26 - 985 1000 0 37 6 57 37 77
+        2026 new 26 - 1945 1965 72 151 110 191 151 260
+        2026 new 26 - 3605 3635 267 457 319 580 457 652
+        2026 new 24 - 430 440 0 0 0 0 0 10
+        2026 new 24 - 1025 1040 0 36 3 56 36 78
+        2026 new 24 - 2000 2020 67 150 106 184 150 258
+        2026 new 24 - 3835 3870 281 480 330 612 480 690
+        2026 new 12 - 855 875 0 0 0 0 0 19
+        2026 new 12 - 2065 2095 0 74 7 114 74 159
+        2026 new 12 - 4025 4065 136 304 214 373 304 522
+        2026 new 12 - 7695 7765 564 965 666 1230 965 1386
+        2026 old 52 MFJ 845 855 48 40 31 23 15 7 0 0 0 0 0
+        2026 old 52 MFJ 1740 1755 156 146 136 126 116 106 96 86 76 66 56
+        2026 old 52 S 775 790 72 62 52 42 32 22 14 6 0 0 0
+        2026 old 52 S 1735 1750 250 232 214 195 177 159 141 123 108 98 88
+        2026 old 26 MFJ 1275 1285 54 37 21 4 0 0 0 0 0 0 0
+        2026 old 26 MFJ 2905 2955 243 224 204 184 164 144 124 105 86 70 53
+        2026 old 26 S 800 830 54 36 20 3 0 0 0 0 0 0 0
+        2026 old 26 S 2990 3040 396 360 324 287 251 218 199 179 159 139 119
+        2026 old 24 MFJ 1375 1385 58 40 22 4 0 0 0 0 0 0 0
+        2026 old 24 MFJ 3095 3145 257 236 214 193 171 150 128 107 88 70 52
+        2026 old 24 S 815 825 51 33 15 0 0 0 0 0 0 0 0
+        2026 old 24 S 3635 3675 515 476 436 397 357 318 279 240 219 197 176
+        2026 old 12 MFJ 3650 3690 206 170 135 99 63 27 0 0 0 0 0
+        2026 old 12 MFJ 7530 7590 673 630 587 544 501 458 415 372 329 286 243
+        2026 old 12 S 2640 2700 225 182 139 97 61 25 0 0 0 0 0
+        2026 old 12 S 7100 7180 993 914 835 756 677 598 520 460 417 374 331
+        2027 new 52 - 240 250 0 0 0 1 0 9
+        2027 new 52 - 690 700 6 40 22 51 40 65
+        2027 new 52 - 1220 1230 61 104 82 146 104 182
+        2027 new 52 - 1840 1850 135 231 159 294 231 331
+        2027 new 26 - 400 410 0 0 0 0 0 9
+        2027 new 26 - 960 975 0 33 1 52 33 73
+        2027 new 26 - 1880 1900 61 140 98 169 140 241
+        2027 new 26 - 3410 3440 238 403 282 524 403 598
+        2027 new 24 - 430 440 0 0 0 0 0 9
+        2027 new 24 - 1015 1030 0 33 0 53 33 76
+        2027 new 24 - 1935 1955 56 140 94 163 140 238
+        2027 new 24 - 3580 3615 244 412 292 541 412 621
+        2027 new 12 - 855 875 0 0 0 0 0 17
+        2027 new 12 - 2015 2045 0 65 0 104 65 150
+        2027 new 12 - 3845 3885 110 276 184 324 276 471
+        2027 new 12 - 7135 7205 486 818 581 1075 818 1236
+        2027 old 52 MFJ 865 875 48 40 31 23 15 7 0 0 0 0 0
+        2027 old 52 MFJ 1755 1770 155 145 135 125 115 105 95 85 75 66 56
+        2027 old 52 S 780 795 71 61 51 41 31 22 14 5 0 0 0
+        2027 old 52 S 1740 1755 246 227 209 191 173 155 136 118 107 97 87
+        2027 old 26 MFJ 1315 1325 54 37 21 4 0 0 0 0 0 0 0
+        2027 old 26 MFJ 2825 2875 229 209 189 169 149 129 110 91 75 58 42
+        2027 old 26 S 800 830 51 34 18 1 0 0 0 0 0 0 0
+        2027 old 26 S 2930 2980 372 336 300 263 228 209 189 169 149 129 109
+        2027 old 24 MFJ 1420 1430 58 40 22 4 0 0 0 0 0 0 0
+        2027 old 24 MFJ 3060 3110 247 226 204 183 161 140 118 99 81 63 45
+        2027 old 24 S 835 845 51 33 15 0 0 0 0 0 0 0 0
+        2027 old 24 S 3605 3645 497 457 418 378 339 300 260 234 212 191 169
+        2027 old 12 MFJ 3735 3775 206 171 135 99 63 27 0 0 0 0 0
+        2027 old 12 MFJ 7575 7635 667 624 581 538 495 452 409 366 323 280 237
+        2027 old 12 S 2650 2710 220 177 134 94 58 22 0 0 0 0 0
+        2027 old 12 S 7050 7130 958 879 801 722 643 564 491 448 405 362 319
+        """;
+
+    [Fact]
+    public void Every_pay_frequency_matches_the_IRS_wage_bracket_tables()
+    {
+        var wrong = new List<string>();
+        foreach (var row in BracketRows.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            var f = row.Split(' ');
+            var table = PayrollTables.Federal.Single(t => t.Year == int.Parse(f[0], CultureInfo.InvariantCulture));
+            var periods = int.Parse(f[2], CultureInfo.InvariantCulture);
+            var figures = f[4..].Select(x => decimal.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+            for (var i = 0; i < figures.Length - 2; i++)
+            {
+                var w4 = f[1] == "old"
+                    ? new FederalSetup(W4Version.Before2020, f[3] == "MFJ" ? FederalFilingStatus.MarriedJointly : FederalFilingStatus.SingleOrSeparate, Allowances: i)
+                    : new FederalSetup(W4Version.From2020, (i / 2) switch { 0 => FederalFilingStatus.MarriedJointly, 1 => FederalFilingStatus.HeadOfHousehold, _ => FederalFilingStatus.SingleOrSeparate }, i % 2 == 1);
+                var withheld = decimal.Round(PayCalculator.Worksheet1AExact(table, w4, (figures[0] + figures[1]) / 2m, periods), 0, MidpointRounding.AwayFromZero);
+                if (withheld != figures[i + 2])
+                    wrong.Add($"{row}: column {i + 1} is {withheld}");
+            }
+        }
+
+        Assert.Empty(wrong);
     }
 
     // The 2027 weekly rows the payroll plan checked by hand on 2026-12-17 (docs/dev/payroll-plan.md, Verified test data 1).
@@ -219,12 +317,53 @@ public class PayCalculatorTests
     public void FUTA_and_Georgia_unemployment_stop_at_their_wage_bases()
     {
         // FUTA: $500 left of $7,000 × 0.6% = $3.00. Georgia: $500 left of $9,500 × 2.64% = $13.20, assessment 0.06% = $0.30.
-        var result = Pay(1000m, ytd: new YearToDate(FutaWages: 6500m, GeorgiaSutaWages: 9000m));
+        var result = Pay(1000m, date: In2026, ytd: new YearToDate(FutaWages: 6500m, GeorgiaSutaWages: 9000m));
         Assert.Equal(3m, result.Amount(PayLineKind.Futa));
         Assert.Equal(13.20m, result.Amount(PayLineKind.GeorgiaSuta));
         Assert.Equal(0.30m, result.Amount(PayLineKind.GeorgiaSutaAssessment));
         Assert.Equal(500m, result.Taxable.Futa);
         Assert.Equal(500m, result.Taxable.GeorgiaSuta);
+    }
+
+    [Fact]
+    public void Georgias_assessment_ends_with_2026_and_the_new_employer_rate_goes_back_to_2_70()
+    {
+        // O.C.G.A. 34-8-180 and 34-8-185 (the assessment), 34-8-151 (the rate): 2.64 + 0.06 = 2.70 before and after.
+        var georgia = PayrollTables.GeorgiaTableFor(2027);
+        Assert.Equal((2.64m, 2.7m), (georgia.NewEmployerPercentIn(2026), georgia.NewEmployerPercentIn(2027)));
+        PayResult On(DateOnly date) => Pay(1000m, date: date, suta: georgia.NewEmployerPercentIn(date.Year));
+        var last = On(new DateOnly(2026, 12, 31));
+        var first = On(new DateOnly(2027, 1, 1));
+        Assert.Equal((26.40m, 0.60m), (last.Amount(PayLineKind.GeorgiaSuta), last.Amount(PayLineKind.GeorgiaSutaAssessment)));
+        Assert.Equal((27.00m, 0m), (first.Amount(PayLineKind.GeorgiaSuta), first.Amount(PayLineKind.GeorgiaSutaAssessment)));
+        Assert.Contains(first.Steps, s => s.Tax == "Georgia SUTA" && s.Text.Contains("ended", StringComparison.Ordinal));
+    }
+
+    [Theory] // O.C.G.A. 34-8-180(a)(2): employers at the minimum positive or maximum deficit rate don't owe it.
+    [InlineData(0.04)]
+    [InlineData(8.1)]
+    public void Georgias_assessment_isnt_owed_at_the_lowest_or_highest_rate(double rate) =>
+        Assert.Equal(0m, Pay(1000m, date: In2026, suta: (decimal)rate).Amount(PayLineKind.GeorgiaSutaAssessment));
+
+    [Fact]
+    public void An_unemployment_rate_with_no_figure_for_the_year_is_warned_about_and_a_typed_one_never_changes()
+    {
+        var settings = PayrollSettings.Create();
+        Assert.Equal((2.64m, 2.7m), (settings.SutaPercentFor(2026), settings.SutaPercentFor(2027)));
+        Assert.Null(settings.SutaWarning(2026));
+        Assert.Contains("new employer's 2.7%", settings.SutaWarning(2027), StringComparison.Ordinal);
+
+        settings.SetSuta(2.64m, 2026);
+        Assert.Equal(2.64m, settings.SutaPercentFor(2027));
+        Assert.Null(settings.SutaWarning(2026));
+        var warning = settings.SutaWarning(2027)!;
+        Assert.Contains("is for 2026, not 2027", warning, StringComparison.Ordinal);
+        Assert.Contains("ended December 31, 2026", warning, StringComparison.Ordinal);
+        Assert.Contains("it's 2.7% now", warning, StringComparison.Ordinal);
+
+        settings.SetSuta(1.5m, 2027);
+        Assert.Null(settings.SutaWarning(2027));
+        Assert.Contains("is for 2027, not 2028", settings.SutaWarning(2028), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -252,6 +391,41 @@ public class PayCalculatorTests
     }
 
     [Fact]
+    public void A_bonus_on_its_own_check_takes_the_flat_rate_and_not_the_periods_extra_again()
+    {
+        PayResult Bonus(YearToDate ytd, StateIncomeSetup? state = null, params BenefitLine[] benefits) => PayCalculator.Calculate(new PayInput(PayFrequency.Weekly, In2026,
+            [(PayLineKind.Bonus, 1000m)], new FederalSetup(W4Version.From2020, Step4aOtherIncome: 40_000m, ExtraPerPeriod: 100m),
+            state is null ? new GeorgiaSetup(true, ExtraPerPeriod: 25m) : null, ytd, 0m, benefits, StateIncome: state));
+        var paid = new YearToDate(FederalIncomeTaxWithheld: 900m, StateIncomeTaxWithheld: 300m);
+        // Pub 15 section 7, 1a: a flat 22%, no other percentage. Georgia's 4.99% on the bonus.
+        Assert.Equal((220m, 49.90m), (Bonus(paid).Amount(PayLineKind.FederalIncomeTax), Bonus(paid).Amount(PayLineKind.GeorgiaIncomeTax)));
+        Assert.Equal(198m, Bonus(paid, null, new BenefitLine(PayLineKind.Retirement401k, 100m, 100m)).Amount(PayLineKind.FederalIncomeTax));
+        // NC-30 section 12 and Alabama's booklet: their flat rates, once their tax was withheld from regular pay.
+        decimal State(string code, YearToDate ytd) => Bonus(ytd, new StateIncomeSetup(code, true, ExtraPerPeriod: 10m)).Amount(PayLineKind.StateIncomeTax);
+        Assert.Equal((40.90m, 50m), (State("NC", paid), State("AL", paid)));
+        // Nothing withheld yet: worked out as the period's pay, with the extra (NC: (52,000 − 12,750) × 4.09% ÷ 52 = 31, plus 10).
+        Assert.Equal(41m, State("NC", YearToDate.Zero));
+        Assert.Equal(State("SC", YearToDate.Zero) - 10m, State("SC", paid));
+    }
+
+    [Fact]
+    public void A_years_Social_Security_comes_to_exactly_the_wage_bases_tax()
+    {
+        // W-2 box 4 for 2026 should not exceed $11,439. Each week's 6.2% of $3,999.60 rounds up.
+        var ytd = YearToDate.Zero with { SocialSecurityTax = 0m };
+        for (var week = 0; week < 52; week++)
+        {
+            var result = Pay(3_999.60m, date: new DateOnly(2026, 1, 2).AddDays(7 * week), ytd: ytd);
+            Assert.Equal(result.Amount(PayLineKind.SocialSecurity), result.Amount(PayLineKind.EmployerSocialSecurity));
+            ytd = ytd with { SocialSecurityWages = ytd.SocialSecurityWages + result.Taxable.SocialSecurity, SocialSecurityTax = ytd.SocialSecurityTax + result.Amount(PayLineKind.SocialSecurity) };
+        }
+
+        Assert.Equal((184_500m, 11_439m), (ytd.SocialSecurityWages, ytd.SocialSecurityTax));
+        // Tax typed short earlier isn't collected on the last check: that isn't rounding.
+        Assert.Equal(31m, Pay(1_000m, date: In2026, ytd: new YearToDate(SocialSecurityWages: 184_000m, SocialSecurityTax: 9_000m)).Amount(PayLineKind.SocialSecurity));
+    }
+
+    [Fact]
     public void Supplemental_wages_over_a_million_in_the_year_go_at_37_percent()
     {
         var result = PayCalculator.Calculate(new PayInput(PayFrequency.Monthly, In2027, [(PayLineKind.Bonus, 100000m)],
@@ -269,6 +443,7 @@ public class PayCalculatorTests
 
         var early = Pay(1000m, date: new DateOnly(2026, 2, 6));
         Assert.Equal(0m, early.Amount(PayLineKind.GeorgiaIncomeTax));
+        Assert.Equal(1000m, early.Taxable.GeorgiaIncome);
         Assert.Contains(early.Warnings, w => w.Contains("Georgia", StringComparison.Ordinal));
         Assert.True(early.Amount(PayLineKind.FederalIncomeTax) > 0m);
     }

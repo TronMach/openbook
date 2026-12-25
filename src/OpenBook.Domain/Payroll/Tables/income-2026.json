@@ -11,6 +11,7 @@
         {
           "effectiveFrom": "2026-01-01",
           "percent": 4.09,
+          "supplementalPercent": 4.09,
           "allowance": 2500,
           "roundToDollar": true,
           "standardDeduction": {
@@ -56,7 +57,7 @@
     },
     {
       "state": "AL",
-      "source": "Alabama Department of Revenue, Withholding Tax Tables and Instructions for Employers and Withholding Agents (January 2025, the latest the Department publishes; the rates and amounts are set by law and unchanged since): the formula's yearly wages less the standard deduction (by status, shrinking from $25,999 of wages: $3,000 for 0 and S, $4,250 for MS from $12,999, $8,500 for M, $5,200 for H), the federal income tax withheld, the personal exemption ($1,500 S or MS, $3,000 M or H) and $1,000, $500 or $300 a dependent by wages; then 2% / 4% / 5% (married filing jointly on brackets twice as wide). Example: M with 2 dependents, $850 a week, $35.19 federal, $29.59.",
+      "source": "Alabama Department of Revenue, Withholding Tax Tables and Instructions for Employers and Withholding Agents (January 2025, the latest the Department publishes; the rates and amounts are set by law and unchanged since): the formula's yearly wages less the standard deduction (by status, shrinking from $25,999 of wages: $3,000 for 0 and S, $4,250 for MS from $12,999, $8,500 for M, $5,200 for H), the federal income tax withheld, the personal exemption ($1,500 S or MS, $3,000 M or H) and $1,000, $500 or $300 a dependent by wages; then 2% / 4% / 5% (married filing jointly on brackets twice as wide). Example: M with 2 dependents, $850 a week, $35.19 federal, $29.59. Bonuses and supplemental wages may be withheld at 5%.",
       "url": "https://revenue.alabama.gov/wp-content/uploads/2025/01/whbooklet_0125.pdf",
       "entries": [
         {
@@ -158,7 +159,8 @@
               "amount": 300
             }
           ],
-          "deductsFederalTax": true
+          "deductsFederalTax": true,
+          "supplementalPercent": 5
         }
       ]
     }

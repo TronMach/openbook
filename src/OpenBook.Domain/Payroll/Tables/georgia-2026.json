@@ -1,11 +1,15 @@
 {
   "jurisdiction": "georgia",
   "year": 2026,
-  "source": "Georgia Department of Revenue, 2026 Employer's Tax Guide (updated June 2026), percentage method and Tables A-F; HB 463 (signed May 11, 2026) set the 4.99% rate. Steps as in the National Finance Center's Georgia bulletin for 2026. SUTA wage base from the Georgia Department of Labor.",
+  "source": "Georgia Department of Revenue, 2026 Employer's Tax Guide (updated June 2026), percentage method and Tables A-F; HB 463 (signed May 11, 2026) set the 4.99% rate. Steps as in the National Finance Center's Georgia bulletin for 2026. SUTA wage base from the Georgia Department of Labor. The 0.06% administrative assessment is on wages paid through December 31, 2026 and not owed at the lowest or highest rate (O.C.G.A. 34-8-180; its article is repealed January 1, 2027, 34-8-185); the new employer rate is 2.64% through December 31, 2026 and 2.7% after (34-8-151, as amended by SB 160 of 2023, read 2026-12-25). The lowest and highest rates are 0.025% and 5.40% (34-8-155) raised by half (34-8-156).",
   "url": "https://dor.georgia.gov/document/document/2026-employers-tax-guide-updated-june-2026/download",
   "checkedOn": "2026-12-19",
   "sutaWageBase": 9500,
   "sutaAssessmentPercent": 0.06,
+  "sutaAssessmentThrough": "2026-12-31",
+  "sutaAssessmentNotAtRates": [ 0.04, 8.1 ],
+  "sutaNewEmployerPercent": 2.64,
+  "sutaNewEmployerPercentAfter": 2.7,
   "entries": [
     {
       "effectiveFrom": "2026-05-11",

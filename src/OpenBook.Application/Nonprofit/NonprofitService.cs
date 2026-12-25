@@ -189,16 +189,18 @@ public sealed class NonprofitService(
 
     /// <summary>
     /// Refuses taking back restricted income (a gift, a pledge, a grant) that's been released: the purpose would fall below
-    /// zero, so the release goes first. Counted as of today, or of <paramref name="date"/> when that's later.
+    /// zero, so the release goes first. Counted on every day from <paramref name="date"/> to today: a later gift may cover it
+    /// now and still leave the purpose short in between.
     /// </summary>
     public async Task EnsureNotReleasedAsync(Guid incomeAccountId, Guid? classId, decimal amount, DateOnly date, CancellationToken ct = default)
     {
         if (amount <= 0m || !(await accounts.GetChartAsync(ct)).Get(incomeAccountId).DonorRestricted)
             return;
         var today = CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone);
-        var held = (await PurposesAsync(date > today ? date : today, ct)).FirstOrDefault(p => p.ClassId == classId)?.Balance ?? 0m;
+        var (held, day) = await LowestHeldAsync(classId, date, today, ct);
         if (held < amount)
-            throw new DomainException("gift.released", $"Only {held:N2} of this purpose is still restricted; the rest has been released. Void that release first.");
+            throw new DomainException("gift.released",
+                $"Only {held:N2} of this purpose is still restricted{(day < today ? $" on {day:yyyy-MM-dd}" : "")}; the rest has been released. Void that release first.");
     }
 
     /// <summary>
@@ -211,34 +213,57 @@ public sealed class NonprofitService(
     {
         if (amount <= 0m || until <= from || !(await accounts.GetChartAsync(ct)).Get(incomeAccountId).DonorRestricted)
             return;
-        var days = (await ledger.LinesAsync(ReportBasis.Accrual, from, until.AddDays(-1), ct))
-            .Where(l => l.ClassId == classId).Select(l => l.Date).Append(from).Distinct().Order();
-        foreach (var day in days)
+        var (held, day) = await LowestHeldAsync(classId, from, until.AddDays(-1), ct);
+        if (held < amount)
+            throw new DomainException("gift.released",
+                $"Only {held:N2} of this purpose is still restricted on {day:yyyy-MM-dd}; the rest has been released. Keep the gift's date, or void that release first.");
+    }
+
+    /// <summary>
+    /// The least this purpose holds on any day from <paramref name="from"/> to <paramref name="to"/> (on <paramref name="from"/>
+    /// alone when that's later), and the first day it's that low: the balance <see cref="PurposesAsync"/> gives, day by day.
+    /// </summary>
+    private async Task<(decimal Held, DateOnly Day)> LowestHeldAsync(Guid? classId, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        var chart = await accounts.GetChartAsync(ct);
+        var releasedFrom = FindReleaseAccount(chart, restricted: true)?.Id;
+        var held = 0m;
+        (decimal Held, DateOnly Day)? lowest = null;
+        foreach (var day in (await ledger.LinesAsync(ReportBasis.Accrual, null, to < from ? from : to, ct))
+            .Where(l => l.ClassId == classId && (l.AccountId == releasedFrom || chart.Get(l.AccountId).DonorRestricted))
+            .GroupBy(l => l.Date).OrderBy(g => g.Key))
         {
-            var held = (await PurposesAsync(day, ct)).FirstOrDefault(p => p.ClassId == classId)?.Balance ?? 0m;
-            if (held < amount)
-                throw new DomainException("gift.released",
-                    $"Only {held:N2} of this purpose is still restricted on {day:yyyy-MM-dd}; the rest has been released. Keep the gift's date, or void that release first.");
+            // Nothing on the first day itself: what was held when it began.
+            if (day.Key > from && lowest is null)
+                lowest = (held, from);
+            held -= day.Sum(l => l.Amount);
+            if (day.Key >= from && (lowest is null || held < lowest.Value.Held))
+                lowest = (held, day.Key);
         }
+
+        return lowest ?? (held, from);
     }
 
     /// <summary>
     /// Releases restricted money for a purpose: Dr "Released From Restricted", Cr "Released To Unrestricted", both on
-    /// the class. Refused beyond what the purpose holds on the date.
+    /// the class. Refused beyond the least the purpose holds on any day from the date to today.
     /// </summary>
     public async Task<RestrictionRelease> ReleaseAsync(ReleaseCommand command, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);
         var classId = command.ClassId == Guid.Empty ? null : command.ClassId;
-        // Later releases count too: a backdated one mustn't take what's been released since.
-        var today = CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone);
-        var held = (await PurposesAsync(command.Date, ct)).FirstOrDefault(p => p.ClassId == classId)?.Balance ?? 0m;
-        if (command.Date < today)
-            held = Math.Min(held, (await PurposesAsync(today, ct)).FirstOrDefault(p => p.ClassId == classId)?.Balance ?? 0m);
+        // In a turn: two releases at once would each find the same money held.
+        await using var turn = await engine.TurnAsync(ct);
+        // Later releases count too: a backdated one mustn't take what's been released since, even where a gift after them
+        // makes up for it today.
+        var (held, day) = await LowestHeldAsync(classId, command.Date, CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone), ct);
         if (command.Amount > held)
+        {
+            var on = day == command.Date ? "on that date" : $"on {day:yyyy-MM-dd}, after what was released since";
             throw new DomainException("release.more_than_restricted",
-                held <= 0m ? "Nothing is held with donor restrictions for this purpose on that date."
-                : $"Only {held:N2} is held with donor restrictions for this purpose on that date.");
+                held <= 0m ? $"Nothing is held with donor restrictions for this purpose {on}."
+                : $"Only {held:N2} is held with donor restrictions for this purpose {on}.");
+        }
 
         var (from, to) = await ReleaseAccountsAsync(ct);
         var id = Guid.CreateVersion7();
@@ -252,6 +277,7 @@ public sealed class NonprofitService(
         store.Add(release);
         store.Add(Audit(AuditAction.Posted, release, null));
         await store.SaveChangesAsync(ct);
+        await turn.CommitAsync(ct);
         return release;
     }
 

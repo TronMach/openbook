@@ -135,11 +135,12 @@ public sealed class SettlementService(
         await engine.EnsureSegmentsAsync(codes.Select(c => c.ClassId).Except(carrier.Codes.Select(c => c.ClassId)), null, [], ct);
         var chart = await accounts.GetChartAsync(ct);
         var before = CodesSnapshot(carrier, chart);
+        var names = carrier.Codes.ToDictionary(c => (c.Section, c.Code), c => c.Name);
         foreach (var (section, code) in forget ?? [])
             carrier.ForgetCode(section, code);
         foreach (var draft in codes)
             carrier.SetCode(draft);
-        var after = CodesSnapshot(carrier, chart);
+        var after = CodesSnapshot(carrier, chart, carrier.Codes.Where(c => names.TryGetValue((c.Section, c.Code), out var name) && name != c.Name));
         if (after == before)
             return carrier;
         store.Add(Audit(AuditAction.Updated, CarrierEntity, carrier.Id, before, after));
@@ -507,8 +508,17 @@ public sealed class SettlementService(
         c.IsActive,
     });
 
-    private static string CodesSnapshot(Carrier c, ChartOfAccounts chart) => JsonSerializer.Serialize(
-        c.Codes.ToDictionary(x => $"{SettlementSections.Label(x.Section)} {x.Code}", x => (chart.Find(x.AccountId) is null ? x.AccountId.ToString() : chart.FullName(x.AccountId)) + (x.Charge is { } charge ? $" ({LoadCharges.Label(charge)})" : "")));
+    /// <summary>What each code stands for. Descriptions can name people, so the codes whose description changed are only named (<paramref name="renamed"/>).</summary>
+    private static string CodesSnapshot(Carrier c, ChartOfAccounts chart, IEnumerable<CarrierCode>? renamed = null)
+    {
+        var codes = c.Codes.ToDictionary(Label, x => (chart.Find(x.AccountId) is null ? x.AccountId.ToString() : chart.FullName(x.AccountId))
+            + (x.Charge is { } charge ? $" ({LoadCharges.Label(charge)})" : "") + (x.ClassId is { } classId ? $", class {classId}" : ""));
+        if (renamed?.Select(Label).ToList() is { Count: > 0 } changed)
+            codes["Descriptions changed"] = string.Join(", ", changed);
+        return JsonSerializer.Serialize(codes);
+
+        static string Label(CarrierCode x) => $"{SettlementSections.Label(x.Section)} {x.Code}";
+    }
 
     /// <summary>Codes and amounts only: descriptions can name people.</summary>
     internal static string Snapshot(Settlement s, Carrier c) => JsonSerializer.Serialize(new

@@ -274,6 +274,32 @@ public sealed partial class InstallationTests : IAsyncLifetime
         Assert.Equal("", SetCookie(refused, KeptSignIn.Cookie));
     }
 
+    // Kept signed in, Desktop signs in by itself, so nobody sees a sign-in page: the page they come back to has to say
+    // that what they sent wasn't saved.
+    [Fact]
+    public async Task Desktop_says_a_form_sent_after_the_session_ended_wasnt_saved()
+    {
+        await DesktopAsync();
+        var kept = SetCookie(await SignInAsync(_app!.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }), staySignedIn: true), KeptSignIn.Cookie);
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        var cookies = $"{KeptSignIn.Cookie}={kept}";
+        async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path)
+        {
+            using var request = new HttpRequestMessage(method, path);
+            request.Headers.Add("Cookie", cookies);
+            request.Headers.Referrer = new Uri("http://localhost/assets/new");
+            if (method == HttpMethod.Post)
+                request.Content = new FormUrlEncodedContent([new("name", "Delivery van")]);
+            return await browser.SendAsync(request);
+        }
+
+        var signIn = await SendAsync(HttpMethod.Post, "/assets");
+        var again = await SendAsync(HttpMethod.Get, signIn.Headers.Location!.OriginalString);
+        Assert.Equal("/assets/new?lost=1", again.Headers.Location?.OriginalString.Replace("http://localhost", "", StringComparison.Ordinal));
+        cookies = $"OpenBook.Auth={SetCookie(again, "OpenBook.Auth")}";
+        Assert.Contains("wasn&#x27;t saved", await (await SendAsync(HttpMethod.Get, "/assets/new?lost=1")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Signing_out_forgets_the_kept_sign_in()
     {

@@ -11,6 +11,12 @@
     </div>
     <p class="muted">@L["Press ? on any page to see this list. On a Mac, ⌘ (Command) takes the place of Ctrl and ⌥ (Option) of Alt."] <HelpLink Chapter="02-finding-your-way" Section="keyboard-shortcuts" Text="@L["More in the user guide"]" /></p>
 
+    @* Shown by shortcuts.js, which keeps the choice in this browser: without script there are no single keys. *@
+    <div class="card no-print" data-single-keys hidden>
+        <label class="check"><input type="checkbox" checked aria-describedby="single-keys-hint" /> <span>@L["Single-key shortcuts"]</span></label>
+        <p id="single-keys-hint" class="hint">@L["Keys pressed on their own: g or n and then another key, / and ?. Turn them off if words you dictate, or stray key presses, open other pages. Shortcuts with Ctrl or Alt stay on. Kept for this browser."]</p>
+    </div>
+
     <KeyboardShortcuts />
 
     @if (_state is not null)

@@ -677,11 +677,22 @@ public sealed class MileageRate
         [2026] = 0.725m,
     };
 
-    /// <summary>The year's rate, else the latest before it: a new year's trips shouldn't cost nothing until its rate is announced.</summary>
-    public static decimal For(IReadOnlyDictionary<int, decimal> rates, int year)
+    /// <summary>
+    /// Rates the IRS raised during a year, by the first day of the new one (<see cref="Standard"/> has the rate the year
+    /// began with): 76 cents from July 1, 2026 (Announcement 2026-11). A company's own rate for the year stands for all of it.
+    /// </summary>
+    public static readonly IReadOnlyList<(DateOnly From, decimal Rate)> Raised = [(new DateOnly(2026, 7, 1), 0.76m)];
+
+    /// <summary>The rate on the day: its year's, else the latest before it, since a new year's trips shouldn't cost nothing until its rate is announced.</summary>
+    public static decimal For(IReadOnlyDictionary<int, decimal> rates, DateOnly date)
     {
         ArgumentNullException.ThrowIfNull(rates);
-        return rates.TryGetValue(year, out var rate) ? rate : rates.Where(r => r.Key < year).OrderByDescending(r => r.Key).Select(r => r.Value).FirstOrDefault();
+        var year = rates.Keys.Where(y => y <= date.Year).DefaultIfEmpty(0).Max();
+        if (!rates.TryGetValue(year, out var rate))
+            return 0m;
+        return Standard.TryGetValue(year, out var standard) && rate == standard
+            ? Raised.Where(r => r.From.Year == year && r.From <= date).Select(r => r.Rate).DefaultIfEmpty(rate).Last()
+            : rate;
     }
 
     public static MileageRate Create(int year, decimal rate)

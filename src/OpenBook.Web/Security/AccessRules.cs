@@ -29,6 +29,8 @@ public static class AccessRules
         ("/api/api-keys", UserRole.ViewOnly, UserRole.ViewOnly),
         ("/api/me", UserRole.ViewOnly, UserRole.ViewOnly),
         ("/logout", UserRole.ViewOnly, UserRole.ViewOnly),
+        // Only opens GitHub's page with what the person wrote.
+        ("/help/feedback", UserRole.ViewOnly, UserRole.ViewOnly),
         // Signing in (again, perhaps as someone else) is open to anyone.
         ("/login", UserRole.ViewOnly, UserRole.ViewOnly),
         ("/reports/saved", UserRole.ViewOnly, UserRole.ViewOnly),

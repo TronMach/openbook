@@ -24,6 +24,23 @@ public class PayrollStateTests
         return PayCalculator.Calculate(new PayInput(PayFrequency.Weekly, date ?? In2026, earnings, Single, null, ytd ?? YearToDate.Zero, 2.64m, State: state));
     }
 
+    [Theory] // WA: ESD's employer tax handbook; NV: DETR's employer handbook; AL: the Department of Workforce's FAQ. The others leave them out, as Social Security does.
+    [InlineData("WA", 1_000)]
+    [InlineData("NV", 1_000)]
+    [InlineData("AL", 1_000)]
+    [InlineData("TX", 900)]
+    [InlineData("AK", 900)]
+    public void Cafeteria_plan_deductions_are_unemployment_wages_where_the_state_says_so(string state, int wages)
+    {
+        PayResult On(decimal soFar) => PayCalculator.Calculate(new PayInput(PayFrequency.Weekly, new DateOnly(2026, 9, 4), [(PayLineKind.Regular, 1_000m)],
+            new FederalSetup(W4Version.From2020), null, new YearToDate(StateUnemploymentWages: soFar), 0m, [new BenefitLine(PayLineKind.HealthPremium, 100m, 100m)],
+            State: new StateSetup(state, RatePercent: 2m)));
+        var result = On(0m);
+        Assert.Equal((wages, wages * 0.02m), (result.Taxable.StateUnemployment, result.Amount(PayLineKind.StateUnemployment)));
+        Assert.Equal((900m, 900m, state == "WA" ? 900m : 0m), (result.Taxable.SocialSecurity, result.Taxable.Futa, result.Taxable.PaidLeave));
+        Assert.Equal(50m, On(PayrollTables.StateFor(state, new DateOnly(2026, 9, 4)).Table!.WageBase - 50m).Taxable.StateUnemployment);
+    }
+
     [Fact]
     public void Every_state_but_New_Hampshire_has_its_2026_wage_base_with_a_source()
     {
@@ -44,6 +61,7 @@ public class PayrollStateTests
         Assert.Equal(9_000m, PayrollTables.StateFor("TX", In2026).Table!.WageBase);
         Assert.Equal(78_200m, PayrollTables.StateFor("WA", In2026).Table!.WageBase);
         Assert.Equal(33_800m, PayrollTables.StateFor("WY", In2026).Table!.WageBase);
+        Assert.Equal((34_900m, null), (PayrollTables.StateFor("WY", new DateOnly(2027, 1, 8)).Table!.WageBase, PayrollTables.StateFor("WY", new DateOnly(2027, 1, 8)).Warning));
         Assert.Equal(56_900m, PayrollTables.StateFor("AK", In2027).Table!.WageBase);
         Assert.Equal(45_400m, PayrollTables.StateFor("NV", In2027).Table!.WageBase);
         Assert.Equal(82_000m, PayrollTables.StateFor("WA", In2027).Table!.WageBase);

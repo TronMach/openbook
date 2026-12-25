@@ -142,14 +142,15 @@ public sealed class ScheduledBackupService(
             var name = $"{own}{now.UtcDateTime.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.openbook.db";
             await target.UploadAsync(schedule, secret, file.Path, name, ct);
 
-            // Only this company's own backups of this kind (the timestamp follows the prefix), newest first by their names.
+            // Only this company's own backups of this kind (the timestamp follows the prefix), newest first by their names. A name
+            // later than this one's is from while the computer's clock was ahead: older than this one, which is never deleted.
             // The backup is safely there by now: failing to tidy up the old ones doesn't make it a failed backup.
             var old = new List<string>();
             try
             {
                 var existing = (await target.ListAsync(schedule, secret, own, ct))
                     .Where(n => n.Length > own.Length && char.IsAsciiDigit(n[own.Length]))
-                    .Order(StringComparer.Ordinal).Reverse().ToList();
+                    .OrderByDescending(n => string.CompareOrdinal(n, name) <= 0).ThenByDescending(n => n, StringComparer.Ordinal).ToList();
                 foreach (var stale in existing.Skip(keep ?? schedule.Keep))
                 {
                     await target.DeleteAsync(schedule, secret, stale, ct);

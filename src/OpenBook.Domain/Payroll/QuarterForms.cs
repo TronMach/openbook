@@ -41,7 +41,7 @@ public sealed record QuarterCheck(
 /// <summary>Which box of the 941's line 16 applies.</summary>
 public enum Form941Schedule
 {
-    /// <summary>Line 12 under $2,500 (this quarter or the last) and no $100,000 day: no liability record.</summary>
+    /// <summary>Line 12 under $2,500 (this quarter, or the last with this one under $100,000) and no $100,000 day: no liability record.</summary>
     UnderLimit,
 
     /// <summary>A monthly depositor all quarter: the liability for each month.</summary>
@@ -67,7 +67,7 @@ public sealed class Form941
     public int Year { get; private init; }
     public int Quarter { get; private init; }
 
-    /// <summary>Line 1: employees paid for the pay period that includes the 12th of the quarter's last month.</summary>
+    /// <summary>Line 1: employees paid for the pay period that includes the 12th of the quarter's last month, whenever it was paid.</summary>
     public int Employees { get; private init; }
 
     /// <summary>Line 2.</summary>
@@ -135,8 +135,11 @@ public sealed class Form941
 
     public IReadOnlyList<string> Warnings { get; private init; } = [];
 
+    /// <param name="checks">The quarter's paychecks, with any later ones: line 1 goes by the pay period, which may be paid in the next quarter.</param>
     /// <param name="priorQuarterTotal">Line 12 of the quarter before, when OpenBook has it, for the $2,500 rule.</param>
-    public static Form941 Build(int year, int quarter, IReadOnlyList<QuarterCheck> checks, decimal deposits, DepositSchedule schedule, decimal? priorQuarterTotal)
+    /// <param name="semiweeklyAlready">A $100,000 day in an earlier quarter made the business semiweekly (<see cref="Deposits.SemiweeklySince100000Day"/>).</param>
+    public static Form941 Build(int year, int quarter, IReadOnlyList<QuarterCheck> checks, decimal deposits, DepositSchedule schedule, decimal? priorQuarterTotal,
+        bool semiweeklyAlready = false)
     {
         ArgumentNullException.ThrowIfNull(checks);
         var (start, end) = (PayrollCalendar.QuarterStart(year, quarter), PayrollCalendar.QuarterEnd(year, quarter));
@@ -165,9 +168,11 @@ public sealed class Form941
             warnings.Add($"Line 7 (fractions of cents) is {line7:N2}. Rounding is usually a few cents; a bigger amount means a paycheck's Social Security or Medicare was typed differently from its wages. Check the paychecks before filing.");
 
         var nextDay = Payroll.Deposits.Federal(mine.Select(c => new Liability(c.PayDate, c.Liability941)), schedule).Deposits.Any(d => d.Kind == DepositKind.NextDay);
-        var form941Schedule = !nextDay && (total < Payroll.Deposits.WithReturnLimit || priorQuarterTotal < Payroll.Deposits.WithReturnLimit)
+        // The prior quarter's $2,500 doesn't help a quarter of $100,000 or more: it needs a record of its liability (line 16).
+        var form941Schedule = !nextDay && (total < Payroll.Deposits.WithReturnLimit
+                || priorQuarterTotal < Payroll.Deposits.WithReturnLimit && total < Payroll.Deposits.NextDayThreshold)
             ? Form941Schedule.UnderLimit
-            : schedule == DepositSchedule.Semiweekly || nextDay ? Form941Schedule.Semiweekly : Form941Schedule.Monthly;
+            : schedule == DepositSchedule.Semiweekly || nextDay || semiweeklyAlready ? Form941Schedule.Semiweekly : Form941Schedule.Monthly;
         if (schedule == DepositSchedule.WithReturn && form941Schedule != Form941Schedule.UnderLimit)
             warnings.Add($"Line 12 is {total:N2}: over {Payroll.Deposits.WithReturnLimit:N0}, so these taxes should have been deposited monthly. The months are filled in below; set the deposit schedule in Payroll settings.");
 
@@ -187,7 +192,7 @@ public sealed class Form941
         {
             Year = year,
             Quarter = quarter,
-            Employees = mine.Where(c => c.Covers(line1Date)).Select(c => c.EmployeeId).Distinct().Count(),
+            Employees = checks.Where(c => c.Covers(line1Date)).Select(c => c.EmployeeId).Distinct().Count(),
             Wages = mine.Sum(c => c.FederalIncomeWages),
             FederalIncomeTax = fit,
             NoSocialSecurityOrMedicare = mine.Count > 0 && ssWages + ssTips == 0m && medWages == 0m,
@@ -251,18 +256,19 @@ public sealed record Dol4Row(Guid EmployeeId, decimal Gross, decimal Taxable)
 /// Georgia's DOL-4 for one quarter: each employee's wages, the covered workers in the pay period that includes the 12th
 /// of each month, and the contributions and administrative assessment at the company's rate.
 /// </summary>
+/// <param name="PaycheckTotals">What the paychecks took, shown instead when no one rate gives it (the settings' rate is already a later year's).</param>
 public sealed record FormDol4(
     int Year, int Quarter, IReadOnlyList<Dol4Row> Rows, IReadOnlyList<int> Workers, decimal RatePercent, decimal AssessmentPercent,
-    decimal OnPaychecks)
+    decimal OnPaychecks, (decimal Contributions, decimal Assessment)? PaycheckTotals = null)
 {
     public decimal Gross => Rows.Sum(r => r.Gross);
     public decimal Excess => Rows.Sum(r => r.Excess);
     public decimal Taxable => Rows.Sum(r => r.Taxable);
-    public decimal Contributions => decimal.Round(Taxable * RatePercent / 100m, 2, MidpointRounding.AwayFromZero);
-    public decimal Assessment => decimal.Round(Taxable * AssessmentPercent / 100m, 2, MidpointRounding.AwayFromZero);
+    public decimal Contributions => PaycheckTotals?.Contributions ?? decimal.Round(Taxable * RatePercent / 100m, 2, MidpointRounding.AwayFromZero);
+    public decimal Assessment => PaycheckTotals?.Assessment ?? decimal.Round(Taxable * AssessmentPercent / 100m, 2, MidpointRounding.AwayFromZero);
     public decimal Total => Contributions + Assessment;
 
-    public static FormDol4 Build(int year, int quarter, IReadOnlyList<QuarterCheck> checks, decimal ratePercent, decimal assessmentPercent)
+    public static FormDol4 Build(int year, int quarter, IReadOnlyList<QuarterCheck> checks, decimal ratePercent, decimal assessmentPercent, bool paycheckTotals = false)
     {
         ArgumentNullException.ThrowIfNull(checks);
         var start = PayrollCalendar.QuarterStart(year, quarter);
@@ -270,13 +276,28 @@ public sealed record FormDol4(
         var mine = checks.Where(c => c.PayDate >= start && c.PayDate <= end && c.InGeorgia).ToList();
         return new FormDol4(year, quarter,
             [.. mine.GroupBy(c => c.EmployeeId).Select(g => new Dol4Row(g.Key, g.Sum(c => c.Gross - c.CafeteriaPlan), g.Sum(c => c.GeorgiaSutaWages)))],
-            [.. Enumerable.Range(0, 3).Select(m => mine.Where(c => c.Covers(new DateOnly(year, start.Month + m, 12))).Select(c => c.EmployeeId).Distinct().Count())],
-            ratePercent, assessmentPercent, mine.Sum(c => c.GeorgiaSuta + c.GeorgiaSutaAssessment));
+            [.. Enumerable.Range(0, 3).Select(m => checks.Where(c => c.InGeorgia && c.Covers(new DateOnly(year, start.Month + m, 12))).Select(c => c.EmployeeId).Distinct().Count())],
+            ratePercent, assessmentPercent, mine.Sum(c => c.GeorgiaSuta + c.GeorgiaSutaAssessment),
+            paycheckTotals ? (mine.Sum(c => c.GeorgiaSuta), mine.Sum(c => c.GeorgiaSutaAssessment)) : null);
     }
 }
 
 public static class QuarterForms
 {
+    /// <summary>
+    /// The one rate, in percent with up to four decimals, that gives every paycheck's tax on its taxable wages to the cent;
+    /// null when none does (a tax was typed over, or the rate changed). The fewest decimals win, as notices print them.
+    /// </summary>
+    public static decimal? RateUsed(IReadOnlyCollection<(decimal Wages, decimal Tax)> paychecks)
+    {
+        ArgumentNullException.ThrowIfNull(paychecks);
+        var wages = paychecks.Sum(p => p.Wages);
+        if (wages <= 0m)
+            return null;
+        return Enumerable.Range(2, 3).Select(decimals => (decimal?)decimal.Round(paychecks.Sum(p => p.Tax) / wages * 100m, decimals, MidpointRounding.AwayFromZero))
+            .FirstOrDefault(rate => paychecks.All(p => decimal.Round(p.Wages * rate!.Value / 100m, 2, MidpointRounding.AwayFromZero) == p.Tax));
+    }
+
     /// <summary>
     /// Each paycheck's Medicare wages above the employee's $200,000 for the calendar year (941 line 5d), in the order the
     /// paychecks were paid. <paramref name="checks"/> is the year's approved paychecks in pay order.

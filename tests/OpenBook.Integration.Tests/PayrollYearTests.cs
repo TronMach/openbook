@@ -114,6 +114,34 @@ public sealed class PayrollYearTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Georgia_wages_paid_before_its_first_rate_are_in_box_16_and_the_G1003()
+    {
+        // Paychecks approved before the wages were recorded without a rate hold 0 Georgia wages, and stay as they are.
+        var dana = await Hire("Dana", 60m, "123-45-6789");
+        var early = await Pay(dana, D(3, 6));
+        Assert.Equal((2_400m, 2_400m), (early.FederalIncomeWages, early.GeorgiaIncomeWages));
+        await _db.InDb(db => db.Database.ExecuteSqlAsync($"UPDATE \"Paychecks\" SET \"GeorgiaIncomeWagesMinor\" = 0"));
+        await Pay(dana, D(6, 5));
+
+        // Someone in North Carolina, and someone whose whole pay went to the cafeteria plan.
+        var nora = await Payroll(s => s.CreateEmployeeAsync(new EmployeeDetails("Nora", "Baker", "1 Oak St\nAsheville, NC 28801", new DateOnly(2025, 6, 2), null, PayType.Hourly, 30m,
+            PayFrequency.Weekly, WorkState: "NC"), "123-45-6787", null, null));
+        await Pay(nora, D(3, 6));
+        var lee = await Hire("Lee", 18.5m, "123-45-6788");
+        await _db.InScope(sp => sp.GetRequiredService<PayrollBenefitService>().SaveAsync(lee.Id, null,
+            new EmployeeBenefitCommand(PayLineKind.HealthPremium, BenefitMethod.Amount, 740m, null, "Plan", null, null)));
+        await Pay(lee, D(3, 6));
+
+        var year = await Years(y => y.YearAsync(2026));
+        W2Form Of(Employee e) => year.W2s.Single(w => w.EmployeeId == e.Id);
+        Assert.Equal((4_800m, 4_800m), (Of(dana).Wages, Of(dana).StateWages));
+        Assert.Equal((0m, 0m, false), (Of(lee).Wages, Of(lee).StateWages, Of(lee).HasGeorgia));
+        Assert.Equal((0m, 1_200m), (Of(nora).StateWages, Assert.Single(Of(nora).States).Wages));
+        Assert.Equal((1, year.W2s.Sum(w => w.StateWages)), (year.Georgia.Forms, year.Georgia.Wages));
+        Assert.Equal(0m, await _db.InDb(async db => (await db.Paychecks.SingleAsync(p => p.Id == early.Id)).GeorgiaIncomeWages));
+    }
+
+    [Fact]
     public async Task The_W2_file_holds_every_employee_with_Georgias_records_and_its_download_is_recorded()
     {
         var (_, lee, checks) = await AYearOfPay();
@@ -137,6 +165,22 @@ public sealed class PayrollYearTests : IAsyncLifetime
         // An employee without a Social Security number stops the file.
         await Pay(await Hire("Robin", 20m, null), D(12, 11));
         Assert.Contains("Robin Baker's Social Security number", (await Assert.ThrowsAsync<DomainException>(() => Years(y => y.W2FileAsync(2026)))).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_W2_file_is_refused_while_a_Social_Security_number_cant_be_read()
+    {
+        await AYearOfPay();
+        await Years(y => y.SetW2DetailsAsync("Pat Rivera", "404-555-0100", "pat@bakery.test", "ab12cd34", 'N'));
+
+        // The books restored on a new computer without the keys folder.
+        await _db.InDb(db => db.Database.ExecuteSqlRawAsync("""UPDATE "Employees" SET "ProtectedSsn" = 'under other keys' WHERE "FirstName" = 'Lee'"""));
+
+        Assert.Contains("Lee Baker's Social Security number, which can't be read", Assert.Single((await Years(y => y.YearAsync(2026))).FileProblems), StringComparison.Ordinal);
+        var refused = new List<DomainException> { await Assert.ThrowsAsync<DomainException>(() => Years(y => y.W2FileAsync(2026))) };
+        foreach (var state in new[] { "NC", "SC", "AL" })
+            refused.Add(await Assert.ThrowsAsync<DomainException>(() => Years(y => y.StateW2FileAsync(2026, state))));
+        Assert.All(refused, ex => Assert.Contains("Lee Baker's Social Security number, which can't be read", ex.Message, StringComparison.Ordinal));
     }
 
     [Fact]

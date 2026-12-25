@@ -165,7 +165,17 @@ public sealed record DonorLetter(
     string? SignerName,
     string? SignerTitle,
     string Currency,
-    FormStyle Style);
+    FormStyle Style)
+{
+    /// <summary>What the list of amounts is headed.</summary>
+    public string GiftHeading { get; init; } = "Gift";
+
+    /// <summary>The heading over the recipient's name and address.</summary>
+    public string RecipientHeading { get; init; } = "BILL TO";
+
+    /// <summary>The line above the signature; null for a statement nobody signs (a 1099 copy).</summary>
+    public string? Closing { get; init; } = "With gratitude,";
+}
 
 /// <summary>A line of an owner-operator's settlement statement, under its part ("Earnings", "Deductions").</summary>
 /// <param name="Miles">Loaded and empty miles together; null when none.</param>

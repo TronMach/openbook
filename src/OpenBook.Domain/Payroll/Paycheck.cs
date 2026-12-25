@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenBook.Domain.Common;
 
 namespace OpenBook.Domain.Payroll;
@@ -233,18 +234,19 @@ public sealed class Paycheck
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(typed);
         EnsureDraft();
-        _lines.Clear();
+        var lines = new List<PaycheckLine>();
         foreach (var e in earnings.Where(e => e.Amount != 0m))
-            _lines.Add(new PaycheckLine(e.Kind, Cents(e.Amount, PayLineKinds.Label(e.Kind)), null, e.Hours, e.Rate));
+            lines.Add(new PaycheckLine(e.Kind, Cents(e.Amount, PayLineKinds.Label(e.Kind)), null, e.Hours, e.Rate));
         foreach (var kind in Enum.GetValues<PayLineKind>().Where(k => !PayLineKinds.IsEarning(k)))
         {
             var calculated = result.Planned is { } planned && planned.TryGetValue(kind, out var usual) ? usual : result.Amount(kind);
             var amount = PayLineKinds.IsBenefit(kind) ? result.Amount(kind)
                 : typed.TryGetValue(kind, out var t) ? Cents(t, PayLineKinds.Label(kind)) : calculated;
             if (amount != 0m || calculated != 0m)
-                _lines.Add(new PaycheckLine(kind, Cents(amount, PayLineKinds.Label(kind)), calculated, null, null));
+                lines.Add(new PaycheckLine(kind, Cents(amount, PayLineKinds.Label(kind)), calculated, null, null));
         }
 
+        SetLines(lines);
         SetTaxable(result.Taxable);
         QualifiedOvertime = Cents(qualifiedOvertime, "Qualified overtime");
         // Typed taxes replace what was worked out, the uncollected part with them.
@@ -252,7 +254,24 @@ public sealed class Paycheck
             typed.ContainsKey(PayLineKind.Medicare) ? 0m : result.UncollectedMedicare);
         (Steps, TablesUsed) = (steps, result.TablesUsed);
         Warnings = result.Warnings.Count == 0 ? null : string.Join('\n', result.Warnings);
-        EnsureNet();
+    }
+
+    /// <summary>
+    /// Whether another working out of the same paycheck comes to the same money: every line, every wage a tax was on, and
+    /// the state. Not the worksheet, the tables' names or the warnings.
+    /// </summary>
+    public bool SameFiguresAs(Paycheck other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        static Dictionary<PayLineKind, decimal> Amounts(Paycheck p) => p._lines.GroupBy(l => l.Kind).Select(g => (g.Key, Amount: g.Sum(l => l.Amount)))
+            .Where(l => l.Amount != 0m).ToDictionary(l => l.Key, l => l.Amount);
+        static TaxableWages Wages(Paycheck p) => new(p.FederalIncomeWages, p.SocialSecurityWages, p.MedicareWages, p.FutaWages, p.GeorgiaIncomeWages, p.GeorgiaSutaWages,
+            p.SocialSecurityTips, p.StateUnemploymentWages, p.PaidLeaveWages, p.StateIncomeWages);
+        // Paychecks from before L10 P7 name no state: they were Georgia's.
+        static string State(Paycheck p) => p.WorkState ?? "GA";
+        var (mine, theirs) = (Amounts(this), Amounts(other));
+        return State(this) == State(other) && Wages(this) == Wages(other) && mine.Count == theirs.Count
+            && mine.All(l => theirs.TryGetValue(l.Key, out var amount) && amount == l.Value);
     }
 
     /// <summary>Every line typed (a paycheck from before OpenBook, or one OpenBook can't calculate), with the wages each tax was on.</summary>
@@ -260,14 +279,11 @@ public sealed class Paycheck
     {
         ArgumentNullException.ThrowIfNull(taxable);
         EnsureDraft();
-        _lines.Clear();
-        foreach (var l in lines.Where(l => l.Amount != 0m))
-            _lines.Add(new PaycheckLine(l.Kind, Cents(l.Amount, PayLineKinds.Label(l.Kind)), null, l.Hours, l.Rate));
+        SetLines([.. lines.Where(l => l.Amount != 0m).Select(l => new PaycheckLine(l.Kind, Cents(l.Amount, PayLineKinds.Label(l.Kind)), null, l.Hours, l.Rate))]);
         SetTaxable(taxable);
         QualifiedOvertime = Cents(qualifiedOvertime, "Qualified overtime");
         (UncollectedSocialSecurity, UncollectedMedicare) = (0m, 0m);
         (Steps, TablesUsed, Warnings) = (null, null, null);
-        EnsureNet();
     }
 
     /// <summary>Where the hours came from: approved time sheets (locked once it's approved), or typed.</summary>
@@ -309,6 +325,15 @@ public sealed class Paycheck
         if (AchBatchId is not null)
             throw new DomainException("paycheck.in_bank_file", "This paycheck is already in a bank file.");
         AchBatchId = batchId;
+    }
+
+    /// <summary>An account the bank sent a deposit back from was corrected before this paycheck's went in a file: its deposit names the account as it is now.</summary>
+    public void DepositAccountCorrected(EmployeeBankAccount account)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        if (AchBatchId is not null)
+            throw new DomainException("paycheck.in_bank_file", "This paycheck is already in a bank file.");
+        DepositList = DirectDeposits.Serialize([.. Deposits.Select(d => d.AccountId == account.Id ? d with { Last4 = account.AccountLast4, Kind = account.Kind } : d)]);
     }
 
     /// <summary>Its bank file was withdrawn: it can go in another.</summary>
@@ -360,12 +385,21 @@ public sealed class Paycheck
         (StateUnemploymentWages, PaidLeaveWages, StateIncomeWages) = (t.StateUnemployment, t.PaidLeave, t.StateIncome);
     }
 
-    private void EnsureNet()
+    /// <summary>Puts the new lines in place of the old ones; refused when they take more than the pay, with the old ones left as they were.</summary>
+    private void SetLines(List<PaycheckLine> lines)
     {
-        if (Net < 0m)
-            throw new DomainException("paycheck.net_negative", CashTips > 0m
-                ? $"Taxes and deductions of {EmployeeTaxes + Deductions:N2} are more than the pay of {Gross - CashTips:N2} (the cash tips are already the employee's). Lower a typed tax or a deduction."
-                : $"Taxes and deductions of {EmployeeTaxes + Deductions:N2} are more than the gross pay of {Gross:N2}.");
+        var gross = lines.Where(l => PayLineKinds.IsEarning(l.Kind)).Sum(l => l.Amount);
+        var cashTips = lines.Where(l => l.Kind == PayLineKind.CashTips).Sum(l => l.Amount);
+        var taken = lines.Where(l => PayLineKinds.IsEmployeeTax(l.Kind) || PayLineKinds.IsDeduction(l.Kind)).Sum(l => l.Amount);
+        if (gross - cashTips - taken < 0m)
+        {
+            throw new DomainException("paycheck.net_negative", cashTips > 0m
+                ? $"Taxes and deductions of {taken:N2} are more than the pay of {gross - cashTips:N2} (the cash tips are already the employee's). Lower a typed tax or a deduction."
+                : $"Taxes and deductions of {taken:N2} are more than the gross pay of {gross:N2}.");
+        }
+
+        _lines.Clear();
+        _lines.AddRange(lines);
     }
 
     private void EnsureDraft()
@@ -386,7 +420,7 @@ public sealed class Paycheck
 /// </summary>
 public sealed class PayrollSettings
 {
-    /// <summary>A new Georgia employer's rate (2.64%), until the company types its own from the DOL-626 notice.</summary>
+    /// <summary>A new Georgia employer's rate through 2026 (2.64%), until the company types its own from the DOL-626 notice; see <see cref="SutaPercentFor"/> for later years.</summary>
     public const decimal NewEmployerSutaPercent = 2.64m;
 
     private PayrollSettings() { }
@@ -398,6 +432,37 @@ public sealed class PayrollSettings
 
     /// <summary>The year <see cref="SutaPercent"/> was set for, so January can remind someone to update it.</summary>
     public int? SutaYear { get; private set; }
+
+    /// <summary>Nobody has typed a Georgia rate: a new employer's is used, which the law changes from 2027. A typed one is never changed.</summary>
+    private bool UsesNewEmployerSuta => SutaYear is null && SutaPercent == NewEmployerSutaPercent;
+
+    /// <summary>The Georgia unemployment rate for wages paid in <paramref name="year"/>: the company's own, or that year's new employer rate until it types one.</summary>
+    public decimal SutaPercentFor(int year) => UsesNewEmployerSuta ? PayrollTables.GeorgiaTableFor(year).NewEmployerPercentIn(year) : SutaPercent;
+
+    /// <summary>
+    /// What to say when no rate for <paramref name="year"/> has been typed yet: the rate is an earlier year's, or (once the
+    /// administrative assessment has ended) has no year. Null when there's nothing to say.
+    /// </summary>
+    public string? SutaWarning(int year)
+    {
+        var table = PayrollTables.GeorgiaTableFor(year);
+        var ended = table.AssessmentEndedBefore(year);
+        if (SutaYear >= year || SutaYear is null && !ended)
+            return null;
+        var rate = SutaPercentFor(year).ToString("0.####", CultureInfo.CurrentCulture);
+        var text = UsesNewEmployerSuta ? $"No Georgia unemployment rate for {year} is typed in Payroll settings, so a new employer's {rate}% is used."
+            : SutaYear is { } typed ? $"The Georgia unemployment rate in Payroll settings, {rate}%, is for {typed}, not {year}."
+            : $"Payroll settings doesn't say which year your Georgia unemployment rate of {rate}% is for.";
+        text += $" Type the rate from your {year} DOL-626 notice there.";
+        if (ended)
+        {
+            text += $" Under current law the {table.SutaAssessmentPercent}% administrative assessment ended {table.SutaAssessmentThrough:MMMM d, yyyy}, so it's no longer added; check the {year} rate notice from the Georgia Department of Labor.";
+            if (!UsesNewEmployerSuta && SutaPercent == table.SutaNewEmployerPercent)
+                text += $" If yours is the new employer rate, it's {table.NewEmployerPercentIn(year)}% now.";
+        }
+
+        return text;
+    }
 
     public Guid? WagesAccountId { get; private set; }
     public Guid? EmployerTaxesAccountId { get; private set; }

@@ -6,6 +6,7 @@ using OpenBook.Domain.Auditing;
 using OpenBook.Domain.Common;
 using OpenBook.Domain.Ledger;
 using OpenBook.Domain.Reporting;
+using OpenBook.Domain.Segments;
 
 namespace OpenBook.Application.Reporting;
 
@@ -28,7 +29,7 @@ public sealed record CreateBudgetCommand(
     string Name, int FiscalYear, BudgetSeed Seed = BudgetSeed.Blank, Guid? CopyFromBudgetId = null, Guid? ClassId = null, Guid? LocationId = null);
 
 /// <summary>Budgets for profit and loss accounts, by month of a fiscal year.</summary>
-public sealed class BudgetService(IReportingStore store, AccountService accounts, ICompanyStore companies, ReportLedger ledger, IClock clock, ICurrentUser user)
+public sealed class BudgetService(IReportingStore store, ILedgerStore ledgerStore, AccountService accounts, ICompanyStore companies, ReportLedger ledger, IClock clock, ICurrentUser user)
 {
     internal const string EntityType = "budget";
 
@@ -46,6 +47,8 @@ public sealed class BudgetService(IReportingStore store, AccountService accounts
         var budget = Budget.Create(command.Name, new DateOnly(command.FiscalYear, company.FiscalYearStartMonth, 1), clock.UtcNow);
         await EnsureUniqueAsync(budget.Name, null, ct);
         budget.SetSegments(command.ClassId, command.LocationId);
+        await EnsureSegmentAsync(budget.ClassId, SegmentKind.Class, ct);
+        await EnsureSegmentAsync(budget.LocationId, SegmentKind.Location, ct);
 
         switch (command.Seed)
         {
@@ -64,6 +67,16 @@ public sealed class BudgetService(IReportingStore store, AccountService accounts
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Created, EntityType, budget.Id, null, Snapshot(budget)));
         await store.SaveChangesAsync(ct);
         return budget;
+    }
+
+    private async Task EnsureSegmentAsync(Guid? id, SegmentKind kind, CancellationToken ct)
+    {
+        if (id is not { } wanted)
+            return;
+        var segment = (await ledgerStore.ListSegmentsAsync(ct)).FirstOrDefault(s => s.Id == wanted)
+            ?? throw new DomainException("budget.segment_unknown", $"That {kind.ToString().ToLowerInvariant()} doesn't exist. Choose another, or leave it out for a budget of the whole company.");
+        if (segment.Kind != kind)
+            throw new DomainException("segment.kind_mismatch", $"'{segment.Name}' isn't a {kind.ToString().ToLowerInvariant()}.");
     }
 
     /// <summary>Renames the budget and replaces all its amounts.</summary>

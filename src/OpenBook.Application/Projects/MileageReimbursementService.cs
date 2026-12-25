@@ -41,7 +41,7 @@ public sealed class MileageReimbursementService(
         var account = (await accounts.GetChartAsync(ct)).Ordered(includeInactive: false).Select(x => x.Account)
             .FirstOrDefault(a => a.Type == AccountType.Expense && string.Equals(a.Name, AccountName, StringComparison.OrdinalIgnoreCase))
             ?? await accounts.CreateUsualAsync(new CreateAccountCommand(AccountName, AccountType.Expense, Description: "Paying people back for business trips in their own cars."), ct);
-        var lines = trips.Select(t => new BillLineDraft(account.Id, decimal.Round(t.Miles * MileageRate.For(rates, t.Date.Year), 2, MidpointRounding.AwayFromZero),
+        var lines = trips.Select(t => new BillLineDraft(account.Id, decimal.Round(t.Miles * MileageRate.For(rates, t.Date), 2, MidpointRounding.AwayFromZero),
             TextCleaning.Cut($"{t.Date:MMM d, yyyy} · {t.Purpose} ({t.Miles:0.#} mi)", 1000))).Where(l => l.Amount > 0m).ToList();
         // Another bill may have the same days: a trip entered late, or two people paid through one vendor record.
         var reference = $"Miles {trips[0].Date:yyMMdd}-{trips[^1].Date:yyMMdd}";

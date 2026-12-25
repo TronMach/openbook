@@ -161,6 +161,9 @@ public interface IPurchasesStore
 
     Task<IReadOnlyList<Guid>> ListVendorCreditIdsOnBillsAsync(IReadOnlyCollection<Guid> billIds, CancellationToken ct);
 
+    /// <summary>What posted vendor credits settled of which bill (the source is the credit), applied in the range.</summary>
+    Task<IReadOnlyList<DocumentSettlement>> ListVendorCreditApplicationsAsync(DateOnly? fromDate, DateOnly toDate, CancellationToken ct);
+
     Task<IReadOnlyList<VendorRefund>> ListPostedRefundsOfVendorCreditsAsync(IReadOnlyCollection<Guid> vendorCreditIds, CancellationToken ct);
 
     /// <summary>Purchase orders with a line for the item dated from <paramref name="since"/> (null: all): headings and that item's lines (quantity × unit cost, each to the cent) added up.</summary>

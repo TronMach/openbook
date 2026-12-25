@@ -21,11 +21,14 @@ public sealed record SegmentFilter(Guid? ClassId = null, Guid? LocationId = null
 /// The lines every report is built from, for one basis. Accrual: the ledger as posted. Cash: invoices,
 /// credit memos and bills (and the payments' own A/R and A/P postings) are left out; instead each payment is
 /// recognized on its date as income or expense, split across the paid documents' accounts in proportion to
-/// their lines. Credit applied to an invoice moves no cash, so it's recognized nowhere; credit applied later
+/// their lines. Credit applied to an invoice or bill moves no cash, so it's recognized nowhere, but from that day on the
+/// payments are for what it left: where its accounts aren't the document's, what was already paid moves between them on
+/// the day it's applied (never on the payments' dates, which may be closed). Credit applied later
 /// from an unapplied payment counts on the payment's date. A refund of a credit memo reverses income on the
 /// refund date; a refund of an unapplied payment just reverses that cash. The inventory cost lines on invoices
 /// and credit memos (cost of goods sold against the inventory asset) are kept as posted: stock leaves when it's sold. So
 /// are a bill's corrections of the cost of stock sold before it came in (<see cref="Inventory.InventoryService.ShortfallMemo"/>),
+/// a vendor credit's difference between what the vendor gave and what the stock sent back cost (<see cref="Inventory.InventoryService.SentBackMemo"/>),
 /// and the use tax on bills and vendor credits: it's owed to the state from the day of the purchase, whatever the basis.
 /// </summary>
 public sealed class ReportLedger(
@@ -91,6 +94,24 @@ public sealed class ReportLedger(
         if (stamp is not null && to >= broughtForward)
             history.Put(stamp, basis, broughtForward, filter, folded);
         return [.. folded, .. lines.Where(l => l.Date >= detailFrom)];
+    }
+
+    /// <summary>
+    /// <see cref="LinesSinceAsync"/> on the accrual basis for a few accounts (a register, the general ledger of one
+    /// account): the database reads and adds up only their lines.
+    /// </summary>
+    public async Task<IReadOnlyList<LedgerLine>> AccountLinesSinceAsync(IReadOnlyCollection<Guid> accountIds, DateOnly detailFrom, DateOnly to, CancellationToken ct = default)
+    {
+        IReadOnlyList<LedgerLine> history = [];
+        if (detailFrom > DateOnly.MinValue)
+        {
+            var broughtForward = detailFrom.AddDays(-1);
+            history = [.. (await ledger.GetAccrualBalancesAsync(accountIds, broughtForward, ct)).Where(b => b.Value != 0m)
+                .Select(b => BroughtForward(broughtForward, b.Key, b.Value, null, null))];
+        }
+
+        var detail = detailFrom > to ? [] : await ledger.GetAccountLinesAsync(accountIds, detailFrom, to, ct);
+        return [.. history, .. detail.Where(l => l.Basis.AppliesTo(ReportBasis.Accrual))];
     }
 
     /// <summary>The lines folded into one per account, class and location, dated <paramref name="date"/>; those adding up to nothing left out.</summary>
@@ -229,7 +250,9 @@ public sealed class ReportLedger(
             && (!AccrualDocuments.Contains(l.Source) || l.Source is Invoice.Source or CreditMemo.Source && stockAccounts.Contains(l.AccountId)
                 || l.Source == Invoice.Source && l.SourceId is { } invoiceId && zeroInvoices.Contains(invoiceId)
                 // A bill's correction of the cost of stock sold before it came in: cost of goods sold, recognized as posted.
-                || l.Source == Bill.Source && l.LineMemo?.StartsWith(Inventory.InventoryService.ShortfallMemo, StringComparison.Ordinal) == true)).ToList();
+                || l.Source == Bill.Source && l.LineMemo?.StartsWith(Inventory.InventoryService.ShortfallMemo, StringComparison.Ordinal) == true
+                // What the vendor didn't give for stock sent back: the stock left at its cost, whenever the credit is used.
+                || l.Source == VendorCredit.Source && l.LineMemo?.EndsWith(Inventory.InventoryService.SentBackMemo, StringComparison.Ordinal) == true)).ToList();
         var entryNumbers = lines.GroupBy(l => l.JournalEntryId).ToDictionary(g => g.Key, g => g.First().EntryNumber);
         // Each document's posted lines, looked up once rather than by scanning every line per document.
         var byEntry = lines.ToLookup(l => l.JournalEntryId);
@@ -248,10 +271,11 @@ public sealed class ReportLedger(
         var applications = retainers
             .SelectMany(r => r.Applications.Where(a => !a.IsVoided && InRange(a.AppliedOn)).Select(a => (Retainer: r, Application: a))).ToList();
         var refunds = await sales.ListPostedRefundsAsync(from, to, ct);
+        var credited = await sales.ListCreditMemoApplicationsAsync(from, to, ct);
         var invoices = (from is null
             ? await sales.ListInvoicesAsync(null, ct)
             : await sales.FindInvoicesAsync(customerPayments.Concat(returnedInRange).SelectMany(p => p.Applications.Select(a => a.InvoiceId))
-                .Concat(applications.Select(a => a.Application.InvoiceId)).ToHashSet(), ct))
+                .Concat(applications.Select(a => a.Application.InvoiceId)).Concat(credited.Select(c => c.DocumentId)).ToHashSet(), ct))
             .ToDictionary(i => i.Id);
         var credits = await SalesCreditsAsync(invoices, refunds, from is null, ct);
         var salesPlan = await SalesPlanAsync(invoices, credits, retainers, returnedPayments, from is null, ct);
@@ -318,6 +342,11 @@ public sealed class ReportLedger(
             }
         }
 
+        // A credit memo applied to an invoice partly paid already: the payments are for what it left.
+        foreach (var credit in await AppliedAsync(credited, c => (credits.GetValueOrDefault(c)?.JournalEntryId, CreditMemo.Source), salesPlan,
+            i => invoices.GetValueOrDefault(i)?.LocationId, lines, -1, ct))
+            cash.Add(credit);
+
         if (refunds.Count > 0)
         {
             foreach (var refund in refunds)
@@ -340,9 +369,11 @@ public sealed class ReportLedger(
 
         var billPayments = await purchases.ListPostedPaymentsAsync(from, to, ct);
         var vendorRefunds = await purchases.ListPostedVendorRefundsAsync(from, to, ct);
+        var billCredits = await purchases.ListVendorCreditApplicationsAsync(from, to, ct);
         var bills = (from is null
             ? await purchases.ListBillsAsync(null, ct)
-            : await purchases.FindBillsAsync(billPayments.SelectMany(p => p.Applications.Select(a => a.BillId)).ToHashSet(), ct)).ToDictionary(b => b.Id);
+            : await purchases.FindBillsAsync(billPayments.SelectMany(p => p.Applications.Select(a => a.BillId))
+                .Concat(billCredits.Select(c => c.DocumentId)).ToHashSet(), ct)).ToDictionary(b => b.Id);
         var vendorCredits = await VendorCreditsAsync(bills, vendorRefunds, from is null, ct);
         var billPlan = await BillPlanAsync(bills, vendorCredits, from is null, ct);
         if (billPayments.Count > 0)
@@ -364,6 +395,10 @@ public sealed class ReportLedger(
             }
         }
 
+        foreach (var credit in await AppliedAsync(billCredits, c => (vendorCredits.GetValueOrDefault(c)?.JournalEntryId, VendorCredit.Source), billPlan,
+            b => bills.GetValueOrDefault(b)?.LocationId, lines, 1, ct))
+            cash.Add(credit);
+
         // A vendor refund of a credit reduces expense on the refund date, split like the credit's lines.
         if (vendorRefunds.Count > 0)
         {
@@ -379,6 +414,35 @@ public sealed class ReportLedger(
         }
 
         return cash.OrderBy(l => l.Date).ThenBy(l => l.EntryNumber).ToList();
+    }
+
+    /// <summary>
+    /// What credit applied to partly paid documents moves between their accounts, on the day it's applied, by the credit's
+    /// own entry. Its lines add up to nothing; most credit moves nothing, being for the same accounts as the document.
+    /// </summary>
+    private async Task<IReadOnlyList<LedgerLine>> AppliedAsync(
+        IReadOnlyList<DocumentSettlement> applied, Func<Guid, (Guid? EntryId, string Source)> entryOf, SettlementPlan plan,
+        Func<Guid, Guid?> locationOf, IReadOnlyList<LedgerLine> posted, int sign, CancellationToken ct)
+    {
+        var moved = applied.Select(a => (Application: a, Parts: plan.Of(a.DocumentId, a.SourceId), Entry: entryOf(a.SourceId)))
+            .Where(m => m.Parts.Count > 0 && m.Entry.EntryId is not null).ToList();
+        if (moved.Count == 0)
+            return [];
+
+        // The credit is often dated before the range.
+        var ids = moved.Select(m => m.Entry.EntryId!.Value).ToHashSet();
+        var entries = posted.Where(l => ids.Contains(l.JournalEntryId)).GroupBy(l => l.JournalEntryId).ToDictionary(g => g.Key, g => (Number: g.First().EntryNumber, Memo: g.First().EntryMemo));
+        foreach (var entry in await ledger.GetEntriesAsync([.. ids.Where(id => !entries.ContainsKey(id))], ct))
+            entries[entry.Id] = (entry.Number, entry.Memo);
+        return
+        [
+            .. from m in moved
+               let id = m.Entry.EntryId!.Value
+               let entry = entries.GetValueOrDefault(id)
+               from part in m.Parts
+               select Derived(id, entry.Number, m.Application.Date, part.AccountId, sign * part.Amount, entry.Memo, m.Entry.Source, m.Application.SourceId,
+                   part.ClassId, locationOf(m.Application.DocumentId)),
+        ];
     }
 
     /// <summary>The credit memos applied to these invoices or refunded in the range.</summary>
@@ -405,7 +469,8 @@ public sealed class ReportLedger(
                     .Concat(refunds[credit.Id].Select(r => new SettlementPlan.Turn(r.Id, r.Date, r.Amount))));
         }
 
-        var taken = posted.SelectMany(c => c.Applications.Select(a => (a.InvoiceId, Credit: c.Id))).ToLookup(x => x.InvoiceId, x => x.Credit);
+        var taken = posted.SelectMany(c => c.Applications.Select(a => (a.InvoiceId, Credit: new SettlementPlan.Credit(c.Id, a.AppliedOn, plan.Of(c.Id, a.InvoiceId)))))
+            .ToLookup(x => x.InvoiceId, x => x.Credit);
         var paid = (await sales.ListPaymentSettlementsAsync(everything ? null : [.. invoices.Keys], ct))
             .Select(s => (InvoiceId: s.DocumentId, Turn: new SettlementPlan.Turn(s.SourceId, s.Date, s.Amount)))
             .Concat(retainers.SelectMany(r => r.Applications.Where(a => !a.IsVoided).Select(a => (a.InvoiceId, Turn: new SettlementPlan.Turn(a.Id, a.AppliedOn, a.Amount)))))
@@ -413,7 +478,7 @@ public sealed class ReportLedger(
             .Concat(returned.SelectMany(p => p.Applications.Select(a => (a.InvoiceId, Turn: new SettlementPlan.Turn(p.ReturnEntryId!.Value, p.ReturnedOn!.Value, -a.Settled)))))
             .ToLookup(x => x.InvoiceId, x => x.Turn);
         foreach (var invoice in invoices.Values)
-            plan.Add(invoice.Id, SettlementPlan.Less(IncomeLines(invoice.Lines), [.. taken[invoice.Id].SelectMany(c => plan.Of(c, invoice.Id))]), paid[invoice.Id]);
+            plan.Add(invoice.Id, IncomeLines(invoice.Lines), paid[invoice.Id], taken[invoice.Id]);
         return plan;
     }
 
@@ -439,13 +504,12 @@ public sealed class ReportLedger(
                     .Concat(refunds[credit.Id].Select(r => new SettlementPlan.Turn(r.Id, r.Date, r.Amount))));
         }
 
-        var taken = posted.SelectMany(c => c.Applications.Select(a => (a.BillId, Credit: c.Id))).ToLookup(x => x.BillId, x => x.Credit);
+        var taken = posted.SelectMany(c => c.Applications.Select(a => (a.BillId, Credit: new SettlementPlan.Credit(c.Id, a.AppliedOn, plan.Of(c.Id, a.BillId)))))
+            .ToLookup(x => x.BillId, x => x.Credit);
         var paid = (await purchases.ListPaymentSettlementsAsync(everything ? null : [.. bills.Keys], ct))
             .ToLookup(s => s.DocumentId, s => new SettlementPlan.Turn(s.SourceId, s.Date, s.Amount));
         foreach (var bill in bills.Values)
-        {
-            plan.Add(bill.Id, SettlementPlan.Less([.. bill.Lines.Select(l => (l.AccountId, l.ClassId, l.Amount))], [.. taken[bill.Id].SelectMany(c => plan.Of(c, bill.Id))]), paid[bill.Id]);
-        }
+            plan.Add(bill.Id, [.. bill.Lines.Select(l => (l.AccountId, l.ClassId, l.Amount))], paid[bill.Id], taken[bill.Id]);
 
         return plan;
     }

@@ -162,6 +162,9 @@ public static partial class CompanyRun
             ContentRootPath = AppContext.BaseDirectory,
         });
         builder.Services.AddWindowsService(o => o.ServiceName = WindowsServerHost.ServiceName);
+        // An update of a company file under way is let finish. Everything else has ended well before this: each company's own host
+        // gives its work 30 seconds.
+        builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromMinutes(10));
         var loop = new Loop(serve);
         builder.Services.AddHostedService(sp =>
         {

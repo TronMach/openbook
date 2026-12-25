@@ -70,9 +70,90 @@ public sealed partial class BrowserTests(BrowserApp app)
         await p.Keyboard.PressAsync("Escape");
         await Assertions.Expect(p.Locator("dialog#shortcut-help")).ToBeHiddenAsync();
 
-        await p.Keyboard.PressAsync("g");
-        await p.Keyboard.PressAsync("s");
+        await PressPairAsync(p, "g", "s");
         await p.WaitForURLAsync(new Regex("/sales$"));
+        await page.AssertCleanAsync();
+    }
+
+    // Fingers leave a moment between two keys; without one it reads as dictated words, which go nowhere.
+    private static async Task PressPairAsync(IPage page, string first, string second)
+    {
+        await page.Keyboard.PressAsync(first);
+        await page.WaitForTimeoutAsync(100);
+        await page.Keyboard.PressAsync(second);
+    }
+
+    [BrowserFact]
+    public async Task Dictated_words_go_nowhere_and_single_keys_can_be_turned_off()
+    {
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync("/customers", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await p.Locator("main h1").First.ClickAsync();
+        foreach (var word in new[] { "invoice", "next", "cancel", "agree" })
+        {
+            await p.Keyboard.TypeAsync(word);
+            await p.WaitForTimeoutAsync(700);
+        }
+
+        Assert.EndsWith("/customers", p.Url, StringComparison.Ordinal);
+
+        await p.GotoAsync("/shortcuts", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        var keys = p.GetByLabel("Single-key shortcuts");
+        await Assertions.Expect(keys).ToBeCheckedAsync();
+        await keys.UncheckAsync();
+        await p.Locator("main h1").First.ClickAsync();
+        await PressPairAsync(p, "g", "s");
+        await p.WaitForTimeoutAsync(700);
+        Assert.EndsWith("/shortcuts", p.Url, StringComparison.Ordinal);
+        await p.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(keys).Not.ToBeCheckedAsync();
+        await keys.CheckAsync();
+        await p.Locator("main h1").First.ClickAsync();
+        await PressPairAsync(p, "g", "s");
+        await p.WaitForURLAsync(new Regex("/sales$"), new() { Timeout = Slow });
+        await page.AssertCleanAsync();
+    }
+
+    [BrowserFact]
+    public async Task Links_to_a_part_of_the_page_open_it_and_take_the_focus_there()
+    {
+        var invoice = await app.InScope(async sp =>
+        {
+            var item = await sp.GetRequiredService<ItemService>().CreateQuickAsync($"Loaf {Guid.NewGuid():N}", ItemType.NonInventory, 8m, false, null);
+            var customer = await sp.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails($"Rosa {Guid.NewGuid():N}"));
+            return (await sp.GetRequiredService<InvoiceService>().CreateAsync(new CreateInvoiceCommand(customer.Id, DateOnly.FromDateTime(DateTime.Today), [new SalesLineDraft(item.Id, null, 1m, 8m)]))).Id;
+        });
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync($"/sales/invoices/{invoice}", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await p.Locator("details.page-menu summary").Filter(new() { HasTextRegex = new Regex("More") }).First.ClickAsync();
+        await p.GetByRole(AriaRole.Link, new() { Name = "Void this invoice" }).ClickAsync();
+        await Assertions.Expect(p.Locator("details#void")).ToHaveAttributeAsync("open", "", new() { Timeout = Slow });
+        await Assertions.Expect(p.Locator("details#void > summary")).ToBeFocusedAsync();
+        Assert.EndsWith($"/sales/invoices/{invoice}#void", p.Url, StringComparison.Ordinal);
+
+        await p.Locator(".skip-link").FocusAsync();
+        await p.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(p.Locator("#main")).ToBeFocusedAsync(new() { Timeout = Slow });
+        Assert.EndsWith($"/sales/invoices/{invoice}#main", p.Url, StringComparison.Ordinal);
+        await page.AssertCleanAsync();
+    }
+
+    [BrowserFact]
+    public async Task A_click_beside_a_tick_box_in_its_cell_ticks_it()
+    {
+        await app.InScope(sp => sp.GetRequiredService<ItemService>().CreateQuickAsync($"Loaf {Guid.NewGuid():N}", ItemType.NonInventory, 8m, false, null));
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync("/items", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        var box = p.Locator("td.select-col input[type=checkbox]").First;
+        var size = await box.BoundingBoxAsync();
+        Assert.True(size!.Width >= 24 && size.Height >= 24, $"{size.Width} by {size.Height}");
+        await p.Locator("td.select-col").First.ClickAsync(new LocatorClickOptions { Position = new Position { X = 2, Y = 2 } });
+        await Assertions.Expect(box).ToBeCheckedAsync();
+        await box.ClickAsync();
+        await Assertions.Expect(box).Not.ToBeCheckedAsync();
         await page.AssertCleanAsync();
     }
 
@@ -180,16 +261,14 @@ public sealed partial class BrowserTests(BrowserApp app)
             Assert.Equal(1, await p.EvaluateAsync<int>(Rows));
             Assert.True(await p.EvaluateAsync<bool>("document.documentElement.scrollWidth <= window.innerWidth"), "The phone page scrolls sideways.");
             await p.Locator("main h1").First.ClickAsync();
-            await p.Keyboard.PressAsync("g");
-            await p.Keyboard.PressAsync("9");
+            await PressPairAsync(p, "g", "9");
             await p.WaitForURLAsync(new Regex(Regex.Escape(hrefs[8]) + "$"), new() { Timeout = Slow });
 
             // Back on a wide screen, g then 1 opens the first page after Home.
             await p.SetViewportSizeAsync(1280, 900);
             await p.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
             await p.Locator("main h1").First.ClickAsync();
-            await p.Keyboard.PressAsync("g");
-            await p.Keyboard.PressAsync("1");
+            await PressPairAsync(p, "g", "1");
             await p.WaitForURLAsync(new Regex(Regex.Escape(hrefs[0]) + "$"), new() { Timeout = Slow });
 
             // Two rows (the usual): the bar wraps onto a second row before anything goes into More, and never a third.

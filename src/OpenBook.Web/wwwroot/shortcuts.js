@@ -72,6 +72,27 @@
     };
     let pending = null;
     let pendingTimer = 0;
+    // Dictated words reach a page with no box focused as a burst of key presses, and "next" held n then e. Fingers don't
+    // type that way, so a single key counts only after a pause, a pair only with a moment between its keys, and the page
+    // is left only when no other key follows. Times are the keys' own (e.timeStamp), so a busy page doesn't change them.
+    const pauseBefore = 400;
+    const pairGap = 30;
+    const pauseAfter = 200;
+    let lastCharacter = -Infinity;
+    let leaving = 0;
+    // The keyboard shortcuts page's switch: single keys off in this browser (keys held with Ctrl or Alt stay).
+    const singleKeys = 'ob-single-keys';
+    const singleKeysOn = () => { try { return localStorage.getItem(singleKeys) !== 'off'; } catch { return true; } };
+    const showSingleKeys = () => {
+        const box = document.querySelector('[data-single-keys] input');
+        if (!box) return;
+        box.checked = singleKeysOn();
+        box.closest('[data-single-keys]').hidden = false;
+    };
+    document.addEventListener('change', e => {
+        if (!(e.target instanceof HTMLInputElement) || !e.target.closest('[data-single-keys]')) return;
+        try { if (e.target.checked) localStorage.removeItem(singleKeys); else localStorage.setItem(singleKeys, 'off'); } catch { e.target.checked = true; }
+    });
     const isTyping = el => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
     // On a Mac, ⌘ and ⌥ take the place of Ctrl and Alt in the lists of keys (<kbd data-key>); the handlers here and in
@@ -134,8 +155,6 @@
     };
     document.addEventListener('input', watchChanges);
     document.addEventListener('change', watchChanges);
-    // A form that comes back with an error loses what was typed; a long sheet (a stock count) shouldn't.
-    const typedKey = form => 'ob-typed:' + location.pathname;
     // The closing date password box on a refused page goes with whichever form is sent next.
     document.addEventListener('submit', e => {
         const box = document.getElementById('ob-closing-password');
@@ -153,32 +172,6 @@
         const name = form.querySelector('input[name="name"]');
         if (name && !name.value) name.value = document.title.replace(/\s*·\s*OpenBook\s*$/, '').trim().slice(0, 40);
     });
-    document.addEventListener('submit', e => {
-        const form = e.target;
-        if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-keep-typed')) return;
-        // Everything but what mustn't be kept: a password stays out of storage, whichever form it's on.
-        const typed = {};
-        for (const field of form.querySelectorAll('input:not([type="password"], [type="hidden"], [type="file"], [type="radio"]), select:not([multiple]), textarea'))
-            if (field.name) typed[field.name] = field.type === 'checkbox' ? field.checked : field.value;
-        try { sessionStorage.setItem(typedKey(form), JSON.stringify(typed)); } catch { /* the sheet just comes back empty */ }
-    });
-    function restoreTyped() {
-        const form = document.querySelector('form[data-keep-typed]');
-        if (!form) return;
-        try {
-            const saved = sessionStorage.getItem(typedKey(form));
-            sessionStorage.removeItem(typedKey(form));
-            if (!saved || !new URLSearchParams(location.search).has('error')) return;
-            for (const [name, value] of Object.entries(JSON.parse(saved))) {
-                const field = form.querySelector(`[name="${CSS.escape(name)}"]`);
-                if (field?.type === 'checkbox') field.checked = value === true;
-                else if (field) field.value = value;
-            }
-        } catch { /* nothing to bring back */ }
-    }
-    restoreTyped();
-    window.Blazor?.addEventListener?.('enhancedload', restoreTyped);
-
     document.addEventListener('submit', e => {
         const form = e.target;
         if (form instanceof HTMLFormElement && form.hasAttribute('data-needs-saved') && unsaved
@@ -218,7 +211,9 @@
         // Ctrl/Cmd + Enter: submit the form you're in, from any field (quick entry everywhere).
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
             const form = e.target instanceof Element ? e.target.closest('form') : null;
-            if (form) { e.preventDefault(); if (!e.repeat) form.requestSubmit(); return; }
+            // Before the last step of a form in steps, as Enter does: on to the next one.
+            const next = form?.querySelector('[data-step-forward]:not([hidden])');
+            if (form) { e.preventDefault(); if (!e.repeat) { if (next) next.click(); else form.requestSubmit(); } return; }
             // An interactive form has no form element, just its save button, which may be waiting for the field
             // being typed in: leaving the field sends its value, and the button comes alive once that's back.
             const save = () => document.querySelector('.actions button:not(.secondary):not(.link)');
@@ -241,7 +236,15 @@
             if (first) { e.preventDefault(); first.focus(); }
             return;
         }
-        if (e.ctrlKey || e.metaKey || e.altKey || isTyping(document.activeElement)) return;
+        clearTimeout(leaving);
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const since = e.timeStamp - lastCharacter;
+        if (e.key.length === 1) lastCharacter = e.timeStamp;
+        else if (e.key === 'Escape') lastCharacter = -Infinity;
+        if (isTyping(document.activeElement)) return;
+        if (e.repeat || !singleKeysOn()) return;
+        // Part of a run: neither a pair nor a key of its own.
+        if (since < (pending ? pairGap : pauseBefore)) { pending = null; return; }
 
         if (pending) {
             // g + ?: the guide's chapter for this page (the top bar's Help link knows which).
@@ -252,7 +255,7 @@
                 : onBar ? onBar.getAttribute('href')
                 : (pending === 'g' ? go : create)[e.key.toLowerCase()];
             pending = null;
-            if (url) { e.preventDefault(); location.href = url; }
+            if (url) { e.preventDefault(); leaving = setTimeout(() => { location.href = url; }, pauseAfter); }
             return;
         }
         if (e.key === '/') {
@@ -375,14 +378,15 @@
 
     // A wide table (.table-wrap) or a long sample (pre) scrolls inside its box: while it does, the box takes keyboard focus, so the arrow keys
     // scroll it, and is named after the heading above it. A box that fits the screen stays out of the tab order.
+    const plain = el => el?.textContent.replace(/\s+/g, ' ').trim() || '';
     const headingBefore = el => {
         for (let node = el; node && node !== document.body; node = node.parentElement) {
             for (let prev = node.previousElementSibling; prev; prev = prev.previousElementSibling) {
                 const heading = /^H[1-6]$/.test(prev.tagName) ? prev : prev.querySelector?.('h1, h2, h3, h4, h5, h6');
-                if (heading && heading.textContent.trim()) return heading.textContent.trim();
+                if (plain(heading)) return plain(heading);
             }
         }
-        return document.querySelector('h1')?.textContent.trim() || document.title;
+        return plain(document.querySelector('h1')) || document.title;
     };
     const reachScrolling = () => {
         for (const wrap of document.querySelectorAll('.table-wrap, pre')) {
@@ -391,8 +395,10 @@
                 wrap.setAttribute('tabindex', '0');
                 wrap.setAttribute('role', 'region');
                 // Two boxes under one heading are numbered: each region on a page needs a name of its own.
-                const name = wrap.querySelector('caption')?.textContent.trim() || headingBefore(wrap);
-                const taken = new Set([...document.querySelectorAll('[role="region"][aria-label]')].map(r => r.getAttribute('aria-label')));
+                const name = plain(wrap.querySelector('caption')) || headingBefore(wrap);
+                // A section named by that same heading counts too, so its table is numbered as well.
+                const taken = new Set([...document.querySelectorAll('[role="region"][aria-label]')].map(r => r.getAttribute('aria-label'))
+                    .concat([...document.querySelectorAll('section[aria-labelledby]')].map(s => plain(document.getElementById(s.getAttribute('aria-labelledby'))))));
                 let label = name;
                 for (let n = 2; taken.has(label); n++) label = `${name} (${n})`;
                 wrap.setAttribute('aria-label', label);
@@ -429,6 +435,21 @@
         if (opened) target.scrollIntoView();
     };
     window.addEventListener('hashchange', openTarget);
+    // Blazor scrolls to a part of the page it's on without a hashchange, and leaves the focus on the link: open the part,
+    // and put the focus there, so Tab and a screen reader go on from it (Skip to content, Void this invoice).
+    document.addEventListener('click', e => {
+        const link = e.target instanceof Element ? e.target.closest('a[href*="#"]') : null;
+        if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || link.target
+            || link.pathname !== location.pathname || link.search !== location.search) return;
+        setTimeout(() => {
+            openTarget();
+            const target = link.hash === location.hash ? document.getElementById(decodeURIComponent(link.hash.slice(1))) : null;
+            if (!target) return;
+            const into = target instanceof HTMLDetailsElement ? target.querySelector('summary') : target;
+            if (into === target && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+            into?.focus({ preventScroll: true });
+        });
+    });
 
     // A refused save inside a folded section (a void form's reason, an option under More options) opens that section,
     // so the message isn't hidden.
@@ -437,6 +458,53 @@
             if (d.querySelector(':scope .validation-message, :scope .alert.error')) d.open = true;
         });
     };
+
+    // A click anywhere in a tick box's own cell ticks it: the box is a small target, the cell a big one.
+    document.addEventListener('click', e => {
+        const cell = e.target instanceof Element ? e.target.closest('td.check, th.check, td.select-col, th.select-col') : null;
+        if (!cell || e.target.closest('a, button, input, select, textarea, label, summary')) return;
+        const ticks = cell.querySelectorAll('input[type=checkbox]:enabled');
+        if (ticks.length === 1) ticks[0].click();
+    });
+
+    // A panel over the page (+ Add, Change a product) says it's modal: while one is open, nothing behind it can be
+    // reached with Tab, by voice or by a stray click, Esc closes it wherever the focus went, and closing puts the focus
+    // back where it was. A <dialog> looks after itself, and the messages at the end of the page stay in reach.
+    let heldBy = null;
+    let heldFrom = null;
+    const holdBehind = () => {
+        const panels = document.querySelectorAll('.quick-add-backdrop');
+        const panel = panels[panels.length - 1] || null;
+        if (!panel && !heldBy) return;
+        if (!heldBy) heldFrom = document.activeElement;
+        const behind = new Set();
+        for (let node = panel; node && node !== document.body; node = node.parentElement)
+            for (const other of node.parentElement?.children ?? [])
+                if (other !== node && !other.matches('dialog, script, style, link, #blazor-error-ui')) behind.add(other);
+        for (const el of document.querySelectorAll('[data-behind-panel]')) {
+            if (behind.has(el)) continue;
+            el.inert = false;
+            el.removeAttribute('data-behind-panel');
+        }
+        for (const el of behind) {
+            if (el.inert) continue;
+            el.inert = true;
+            el.setAttribute('data-behind-panel', '');
+        }
+        const closed = heldBy && !panel;
+        heldBy = panel;
+        // The picker takes the focus back itself; this is for a panel opened any other way.
+        if (closed) {
+            const back = heldFrom;
+            heldFrom = null;
+            setTimeout(() => { if (back?.isConnected && (!document.activeElement || document.activeElement === document.body)) back.focus(); }, 50);
+        }
+    };
+    new MutationObserver(holdBehind).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || !heldBy || heldBy.contains(document.activeElement) || document.querySelector('dialog[open]')) return;
+        heldBy.querySelector('.actions button.secondary')?.click();
+    });
 
     // Forms in steps (<div data-steps> holding <section data-step data-step-title>, first-look review 2026-12-21): one
     // step shows at a time, under "Step 1 of 3: title", with Back and Next; the form's Save row ([data-steps-save])
@@ -458,7 +526,7 @@
             const back = document.createElement('button');
             back.type = 'button'; back.className = 'secondary'; back.textContent = box.dataset.stepBack || 'Back';
             const next = document.createElement('button');
-            next.type = 'button'; next.textContent = box.dataset.stepNext || 'Next';
+            next.type = 'button'; next.textContent = box.dataset.stepNext || 'Next'; next.dataset.stepForward = '';
             nav.append(back, next);
             box.append(nav);
             let at = 0;
@@ -479,6 +547,13 @@
                 show(at + 1);
                 steps[at].querySelector('input:not([type=hidden]), select, textarea')?.focus();
             });
+            // Enter presses a form's save button even while it's hidden: before the last step it goes on to the next one.
+            form?.addEventListener('keydown', e => {
+                if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || at === steps.length - 1) return;
+                if (!(e.target instanceof HTMLInputElement) || /^(button|submit|reset|file|image)$/.test(e.target.type) || !box.contains(e.target)) return;
+                e.preventDefault();
+                if (!e.ctrlKey && !e.metaKey && !e.repeat) next.click();
+            });
             form?.addEventListener('invalid', e => {
                 const i = steps.findIndex(s => s.contains(e.target));
                 if (i >= 0 && i !== at) show(i);
@@ -489,6 +564,8 @@
     };
 
     applyTheme();
+    showSingleKeys();
+    holdBehind();
     fitBar();
     formSteps();
     showChosen();
@@ -501,6 +578,7 @@
         window.Blazor.addEventListener('enhancedload', openRefused);
         window.Blazor.addEventListener('enhancedload', () => macKeys(document));
         window.Blazor.addEventListener('enhancedload', applyTheme);
+        window.Blazor.addEventListener('enhancedload', showSingleKeys);
         window.Blazor.addEventListener('enhancedload', fitBar);
         window.Blazor.addEventListener('enhancedload', formSteps);
         window.Blazor.addEventListener('enhancedload', showChosen);

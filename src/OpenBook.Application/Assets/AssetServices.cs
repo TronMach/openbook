@@ -160,6 +160,8 @@ public sealed class FixedAssetService(IAssetStore store, AssetAccounts accounts,
     public async Task<FixedAsset> DisposeAsync(Guid id, DisposeAssetCommand command, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);
+        // In a turn: two people disposing of it at once would each still find it on the books.
+        await using var turn = await engine.TurnAsync(ct);
         var asset = await store.GetAssetAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
         if (asset.IsDisposed)
             throw new DomainException("asset.disposed", $"{asset.Name} is already disposed.");
@@ -208,6 +210,7 @@ public sealed class FixedAssetService(IAssetStore store, AssetAccounts accounts,
         asset.Dispose(command.Date, command.Proceeds, proceedsAccount?.Id, catchUp, entry.Id);
         store.Add(Audit(AuditAction.Updated, asset, before));
         await store.SaveChangesAsync(ct);
+        await turn.CommitAsync(ct);
         return asset;
     }
 
@@ -317,6 +320,8 @@ public sealed class DepreciationService(IAssetStore store, PostingEngine engine,
     /// <summary>Posts one entry with every asset's depreciation due through the date (each asset's own lines).</summary>
     public async Task<DepreciationRun> RunAsync(DateOnly through, CancellationToken ct = default)
     {
+        // In a turn: two runs at once would each find the same months due.
+        await using var turn = await engine.TurnAsync(ct);
         var due = await PreviewAsync(through, ct);
         if (due.Count == 0)
             throw new DomainException("depreciation.nothing_due", $"No depreciation is due through {through:MMM d, yyyy}.");
@@ -331,6 +336,7 @@ public sealed class DepreciationService(IAssetStore store, PostingEngine engine,
         store.Add(run);
         store.Add(Audit(AuditAction.Posted, run, null));
         await store.SaveChangesAsync(ct);
+        await turn.CommitAsync(ct);
         return run;
     }
 

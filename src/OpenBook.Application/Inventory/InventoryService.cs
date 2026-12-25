@@ -64,6 +64,9 @@ public sealed class InventoryService(
     /// </summary>
     public const string ShortfallMemo = "Sold before it was in stock: ";
 
+    /// <summary>Ends the lines of a vendor credit that make up the difference between what the vendor gave and what the stock sent back cost.</summary>
+    public const string SentBackMemo = " sent back: credit less cost";
+
     /// <summary>
     /// The entry that corrects the cost of a sale on its own date, when stock dated before the sale filled it after the
     /// sale was entered. Its source id is the receiving document's stock source id (the one its movements carry).
@@ -438,7 +441,7 @@ public sealed class InventoryService(
             if (difference != 0m)
             {
                 var variance = await varianceAccountId(ct);
-                var memo = $"{item.Name} sent back: credit less cost";
+                var memo = item.Name + SentBackMemo;
                 postings.Add(difference > 0m ? JournalLineDraft.Dr(asset, difference, memo, draft.ClassId) : JournalLineDraft.Dr(variance, -difference, memo, draft.ClassId));
                 postings.Add(difference > 0m ? JournalLineDraft.Cr(variance, difference, memo, draft.ClassId) : JournalLineDraft.Cr(asset, -difference, memo, draft.ClassId));
             }

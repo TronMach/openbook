@@ -225,6 +225,40 @@ public sealed class DirectDepositTests : IAsyncLifetime
     }
 
     [SqliteFact]
+    public async Task A_file_never_pays_an_account_the_bank_sent_a_deposit_back_from()
+    {
+        var ana = await Hire("Ana");
+        var bo = await Hire("Bo");
+        var account = await AddAccount(ana, "123456789");
+        await AddAccount(bo, "987654321");
+        var waiting = await Pay(ana, D(2, 6));
+        var other = await Pay(bo, D(2, 6));
+        await Deposits(s => s.StopAccountAsync(account.Id, D(2, 2), "R02 Account closed"));
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => Deposits(s => s.CreatePayFileAsync(_checking.Id, D(2, 6), [waiting.Id, other.Id])));
+        Assert.Equal("deposit.account_not_ready", ex.Code);
+        Assert.Contains("Ana Baker", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("•••• 6789", ex.Message, StringComparison.Ordinal);
+        // The others can go without it.
+        await Deposits(s => s.CreatePayFileAsync(_checking.Id, D(2, 6), [other.Id]));
+
+        // A stopped account can be corrected though a deposit waits for it, and the deposit follows it: after a prenote, when one is wanted.
+        await Deposits(s => s.SaveAccountAsync(ana.Id, account.Id, new EmployeeBankAccountCommand("021000021", "555544443333", BankAccountKind.Savings, DepositSplit.Rest, null, true)));
+        ex = await Assert.ThrowsAsync<DomainException>(() => Deposits(s => s.CreatePayFileAsync(_checking.Id, D(2, 6), [waiting.Id])));
+        Assert.Equal("deposit.account_not_ready", ex.Code);
+        await Deposits(s => s.CreatePrenoteFileAsync(_checking.Id, D(2, 2), [account.Id])); // ready Thursday the 5th
+        ex = await Assert.ThrowsAsync<DomainException>(() => Deposits(s => s.CreatePayFileAsync(_checking.Id, D(2, 4), [waiting.Id])));
+        Assert.Equal("deposit.account_not_ready", ex.Code);
+        var batch = await Deposits(s => s.CreatePayFileAsync(_checking.Id, D(2, 6), [waiting.Id]));
+        var (_, text) = await Deposits(s => s.DownloadAsync(batch.Id));
+        Assert.Contains(text.Split("\r\n"), r => r.StartsWith("632", StringComparison.Ordinal) && r[12..29].TrimEnd() == "555544443333");
+        var stub = await _db.InScope(sp => sp.GetRequiredService<PayStubs>().FormAsync(waiting.Id));
+        Assert.Contains("savings •••• 3333", stub.Message, StringComparison.Ordinal);
+        Assert.Equal(0m, await Balance(await Clearing()));
+        await AssertBooksAgree();
+    }
+
+    [SqliteFact]
     public async Task A_pay_run_pays_each_employee_the_way_their_accounts_allow()
     {
         var ana = await Hire("Ana");

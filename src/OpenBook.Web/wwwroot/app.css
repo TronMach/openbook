@@ -7,11 +7,11 @@ h1:focus {
 }
 
 .invalid {
-    outline: 1px solid #e50000;
+    outline: 1px solid var(--danger);
 }
 
 .validation-message {
-    color: #e50000;
+    color: var(--danger);
 }
 
 .blazor-error-boundary {
@@ -43,6 +43,8 @@ h1:focus {
     --text: #1d2430;
     --muted: #5d6675;
     --border: #d9dde3;
+    /* The edge of a box you type in, choose from or tick: 3:1 or more against the card and the page (WCAG 1.4.11). */
+    --control-border: #767f8d;
     --accent: #1f6f5c;
     --accent-text: #ffffff;
     --danger: #b3261e;
@@ -60,6 +62,7 @@ h1:focus {
         --text: #e6e9ee;
         --muted: #9aa3b0;
         --border: #333a44;
+        --control-border: #7c8797;
         --accent: #4fb596;
         --accent-text: #0d1512;
         --danger: #f28b82;
@@ -76,6 +79,7 @@ h1:focus {
     --text: #e6e9ee;
     --muted: #9aa3b0;
     --border: #333a44;
+    --control-border: #7c8797;
     --accent: #4fb596;
     --accent-text: #0d1512;
     --danger: #f28b82;
@@ -112,6 +116,7 @@ a { color: var(--accent); }
 .topbar .brand { font-weight: 700; color: var(--text); text-decoration: none; }
 .topbar nav { display: flex; gap: 0.85rem; flex: 1; flex-wrap: wrap; }
 .topbar nav a { text-decoration: none; color: var(--muted); }
+.topbar nav > a, .full-menu > a, .full-menu .menu > summary { display: inline-flex; align-items: center; min-height: 2rem; }
 .topbar nav a.active { color: var(--text); font-weight: 600; }
 .topbar form { margin: 0; }
 
@@ -147,18 +152,21 @@ input, select, textarea {
     font: inherit;
     color: var(--text);
     background: var(--bg);
-    border: 1px solid var(--border);
+    border: 1px solid var(--control-border);
     border-radius: 6px;
     padding: 0.5rem 0.6rem;
     width: 100%;
 }
-input[type=checkbox], input[type=radio] { width: auto; }
+/* Tick boxes and choices are 24 px at least: the browser's own 13 px are hard to hit with a shaky hand or by eye. */
+input[type=checkbox], input[type=radio] { width: 1.5rem; height: 1.5rem; min-width: 24px; min-height: 24px; padding: 0; flex: none; vertical-align: middle; }
+[aria-invalid="true"] { border-color: var(--danger); }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Keyboard focus on everything else that can be operated: the same ring, a little further out so it shows around a
    filled button. Only for the keyboard (:focus-visible), so a mouse click leaves no ring behind. */
 :is(a, button, .button, summary, [tabindex]:not([tabindex="-1"]), input[type=checkbox], input[type=radio]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .check { display: flex; gap: 0.5rem; align-items: flex-start; margin-bottom: 0.9rem; }
+.check input[type=checkbox], .check input[type=radio] { margin: 0; }
 /* A tick under a line (Drop ship, Not back in stock): a full-size target, since lines sit close together. */
 .check.small { align-items: center; margin: 0.25rem 0 0; font-size: 0.85rem; }
 .check.small input[type=checkbox] { width: 24px; height: 24px; margin: 0; flex: none; }
@@ -177,9 +185,9 @@ button, .button {
 }
 button.secondary, .button.secondary { background: transparent; color: var(--accent); }
 button.danger { background: var(--danger); border-color: var(--danger); color: var(--danger-text); }
-button.link { background: none; border: 0; color: var(--muted); padding: 0; font-weight: 400; }
+button.link { background: none; border: 0; color: var(--muted); padding: 0; font-weight: 400; min-width: 24px; min-height: 24px; }
 /* An action the person's access doesn't reach (ActionLink): greyed out; it opens the page saying who can give it. */
-a.unavailable { color: var(--muted); border-color: var(--border); border-style: dashed; background: transparent; cursor: help; opacity: 0.75; }
+a.unavailable { color: var(--muted); border-color: var(--border); border-style: dashed; background: transparent; cursor: help; }
 a.unavailable:not(.button) { text-decoration: line-through dotted; }
 /* A form the person's access doesn't reach (PostForm): its controls disabled in place, with a note on what it needs. */
 fieldset.unavailable-form { display: contents; }
@@ -268,7 +276,7 @@ html.preview-full { overflow: hidden; }
 .email-headers dd { margin: 0; overflow-wrap: anywhere; }
 .email-headers [hidden] { display: none; }
 .email-attachments { padding: 0.5rem 1rem; border-bottom: 1px solid var(--border); }
-.email-chip { display: inline-flex; gap: 0.35rem; align-items: center; padding: 0.2rem 0.6rem; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font-size: 0.85rem; cursor: pointer; }
+.email-chip { display: inline-flex; gap: 0.35rem; align-items: center; padding: 0.2rem 0.6rem; border: 1px solid var(--control-border); border-radius: 999px; background: var(--bg); color: var(--text); font-size: 0.85rem; cursor: pointer; }
 .email-chip:hover { border-color: var(--accent); }
 .email-frames { flex: 1 1 auto; border: 0; border-radius: 0; background: #f4f5f7; }
 .email-frames[hidden] { display: none; }
@@ -355,7 +363,7 @@ table.data td.indent-5 { padding-left: 5.6rem; }
 table.entry td { padding: 0.35rem; }
 table.entry input, table.entry select { padding: 0.35rem 0.45rem; }
 table.entry input.amount { text-align: right; min-width: 7rem; }
-table.entry .remove { background: none; border: 0; color: var(--muted); font-size: 1.1rem; padding: 0 0.3rem; }
+table.entry .remove { background: none; border: 0; color: var(--muted); font-size: 1.1rem; padding: 0 0.3rem; min-width: 28px; min-height: 28px; }
 .out-of-balance { color: var(--danger); }
 .actions { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-top: 1rem; }
 /* The Save row of a long document form stays at the bottom of the screen, so Save never needs a scroll and never moves
@@ -363,11 +371,13 @@ table.entry .remove { background: none; border: 0; color: var(--muted); font-siz
 .actions.sticky-save { position: sticky; bottom: 0; z-index: 3; background: var(--bg); border-top: 1px solid var(--border); padding: 0.6rem 0 calc(0.6rem + env(safe-area-inset-bottom)); }
 .card .actions.sticky-save { background: var(--surface); }
 @media print { .actions.sticky-save { position: static; border: 0; } }
+/* Tab brings a box into view above the row that stays at the bottom, not behind it. */
+html:has(.actions.sticky-save, .design-save) { scroll-padding-bottom: 6rem; }
 /* Tick boxes for changing many rows at once (Products and services). */
 .selection-bar { margin: 0 0 0.5rem; }
 .selection-bar button.link { color: var(--accent); text-decoration: underline; min-height: 24px; }
-th.select-col, td.select-col { width: 2rem; padding-right: 0; }
-th.select-col input, td.select-col input { width: auto; margin: 0; }
+th.select-col, td.select-col { width: 2.5rem; padding-right: 0; }
+th.select-col input, td.select-col input { margin: 0; }
 
 .import-summary { display: flex; gap: 1.25rem; flex-wrap: wrap; margin: 0.75rem 0; }
 pre.sample { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.85rem; }
@@ -381,7 +391,14 @@ pre.sample { background: var(--bg); border: 1px solid var(--border); border-radi
 .summary-bar a.value { display: block; }
 .summary-bar .value.off { color: var(--danger); }
 /* display and margin undo the general .check (a flex row for a box and its label), which otherwise pulls the cell out of the table: the tick column lost its borders and background (UI pass). */
-table.data td.check, table.data th.check { display: table-cell; margin: 0; width: 2rem; text-align: center; }
+table.data td.check, table.data th.check { display: table-cell; margin: 0; width: 2.5rem; text-align: center; }
+/* The whole cell ticks its box (shortcuts.js). */
+:is(td, th):is(.check, .select-col):has(input[type=checkbox]:enabled) { cursor: pointer; }
+/* Reconcile: the difference stays at the top of the screen while the lines are ticked. */
+.summary-bar.stays { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 0.5rem 0; margin-top: -0.5rem; }
+@media (max-width: 760px) { .summary-bar.stays { grid-template-columns: 1fr 1fr; gap: 0.35rem; } .summary-bar.stays > div { padding: 0.3rem 0.6rem; } }
+@media print { .summary-bar.stays { position: static; } }
+html:has(.summary-bar.stays) { scroll-padding-top: 7rem; }
 table.data tr.cleared td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .status-mark { font-weight: 700; color: var(--muted); }
 .split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
@@ -524,7 +541,7 @@ table.entry .search-select { min-width: 14rem; }
 /* The line's item and the pencil that changes it (L20 E5). */
 table.entry .item-pick { display: flex; align-items: center; gap: 0.25rem; }
 table.entry .item-pick .search-select { flex: 1; }
-table.entry .line-edit { background: none; border: 0; color: var(--muted); padding: 0 0.25rem; font-size: 1rem; line-height: 1; }
+table.entry .line-edit { background: none; border: 0; color: var(--muted); padding: 0 0.25rem; font-size: 1rem; line-height: 1; min-width: 28px; min-height: 28px; }
 table.entry .line-edit:hover:not(:disabled), table.entry .line-edit:focus-visible { color: var(--text); }
 table.entry .line-edit:disabled { opacity: 0.4; cursor: not-allowed; }
 .item-panel .row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
@@ -1074,3 +1091,9 @@ details.record-more > summary { font-weight: 600; }
 .page-menu .menu-list { left: auto; right: 0; z-index: 30; }
 .discard-run { margin: 0.5rem 0 1.5rem; }
 button.link.danger-link { color: var(--danger); }
+
+/* Windows high contrast drops background colours: what's highlighted or pressed gets an outline instead. */
+@media (forced-colors: active) {
+    .search-option.active, .search-option:hover, .goto-first, .menu-list a:hover, .menu-list a:focus, a.active,
+    [aria-pressed="true"], .center-names li.selected a, .pager-links .current { outline: 2px solid Highlight; outline-offset: -2px; }
+}

@@ -17,6 +17,9 @@ public sealed record PositivePayCheck(CheckKind Kind, Guid Id, DateOnly Date, st
 
 public sealed record PositivePayFile(string FileName, byte[] Content, int Count, decimal Total);
 
+/// <summary>A numbered paycheck written on the account, which the file leaves out (see <see cref="PositivePayService.PaychecksLeftOutAsync"/>).</summary>
+public sealed record PaycheckLeftOut(Guid Id, DateOnly Date, string Number, decimal Amount, string Employee, bool Void);
+
 /// <param name="BankAccountNumber">The account number at the bank; remembered for the next export.</param>
 public sealed record PositivePayOptions(string? BankAccountNumber, PositivePayDateFormat DateFormat, bool IncludeHeader);
 
@@ -30,6 +33,7 @@ public sealed class PositivePayService(
     IPurchasesStore purchases,
     Sales.ISalesStore sales,
     AccountService accounts,
+    Payroll.IPayrollStore payroll,
     IClock clock,
     ICurrentUser user)
 {
@@ -60,6 +64,25 @@ public sealed class PositivePayService(
 
     /// <summary>How far back the first file for an account looks.</summary>
     public const int FirstFileDays = 90;
+
+    /// <summary>How far back paychecks are named when no dates are given.</summary>
+    public const int PaycheckDays = 30;
+
+    /// <summary>
+    /// Paychecks paid by numbered check from the account, oldest first. They aren't in the file: what each person is paid
+    /// stays with payroll, and a paycheck has no record of what the bank was told. So the page names them, for the person to
+    /// give the bank themselves. With no dates, those of the last <see cref="PaycheckDays"/> days and any dated ahead.
+    /// </summary>
+    public async Task<IReadOnlyList<PaycheckLeftOut>> PaychecksLeftOutAsync(Guid accountId, DateOnly? from, DateOnly? to, CancellationToken ct = default)
+    {
+        var filter = new Payroll.PaycheckFilter(PaidFrom: from ?? (to is null ? CompanyTime.Today.AddDays(-PaycheckDays) : null), PaidTo: to);
+        var paychecks = (await payroll.ReadPaychecksAsync(filter, ct)).Where(p => p.Number > 0 && p.BankAccountId == accountId && !p.IsHistory && IsCheckNumber(p.CheckNumber)).ToList();
+        if (paychecks.Count == 0)
+            return [];
+        var names = (await payroll.ListEmployeesAsync(ct)).ToDictionary(e => e.Id, e => e.Name);
+        return [.. paychecks.OrderBy(p => p.PayDate).ThenBy(p => p.CheckNumber!.Trim().Length).ThenBy(p => p.CheckNumber, StringComparer.Ordinal)
+            .Select(p => new PaycheckLeftOut(p.Id, p.PayDate, p.CheckNumber!.Trim(), p.Net, names.GetValueOrDefault(p.EmployeeId) ?? "", p.Status == Domain.Payroll.PaycheckStatus.Voided))];
+    }
 
     private async Task<IReadOnlyList<PositivePayCheck>> ChecksAsync(Guid accountId, Func<DateOnly, bool, bool> wanted, CancellationToken ct)
     {

@@ -100,6 +100,32 @@ public sealed class PayrollReportsTests : IAsyncLifetime
         _ = draft;
     }
 
+    [Fact]
+    public async Task The_register_adds_across_to_the_net_pay_with_cash_tips()
+    {
+        var lee = await Hire("Lee", 20m);
+        var draft = await Payroll(s => s.CreateDraftAsync(new PaycheckDraft(lee.Id, D(1, 3), D(1, 9), D(1, 9), 40m, CashTips: 100m, ChargedTips: 50m)));
+        await Payroll(s => s.ApproveAsync(draft.Id, _checking.Id, null));
+
+        foreach (var report in new[] { PayrollReport.Register, PayrollReport.ByEmployee })
+        {
+            var table = await Run(report, D(1, 1), D(1, 31));
+            var headers = table.Columns.Select(c => c.Header).ToList();
+            foreach (var row in table.Rows)
+            {
+                decimal V(string header) => (decimal)row.Cells[headers.IndexOf(header)]!.Value!;
+                Assert.Equal(950m, V("Gross"));
+                Assert.Equal(100m, V("Cash tips already received"));
+                Assert.Equal(V("Net pay"), V("Gross") - V("Federal income tax") - V("Social Security") - V("Medicare") - V("State income tax") - V("Other employee taxes")
+                    - V("Deductions") - V("Cash tips already received"));
+            }
+        }
+
+        Assert.Contains((await Run(PayrollReport.ByItem, D(1, 1), D(1, 31))).Rows, r => (string?)r.Cells[0]?.Value == "Cash tips already received" && (decimal?)r.Cells[1]?.Value == 100m);
+        // Without tips or contributions the columns stay as they were.
+        Assert.DoesNotContain((await Run(PayrollReport.Register, D(2, 1), D(2, 28))).Columns, c => c.Header is "Cash tips already received" or "Your contributions");
+    }
+
     private Task<decimal> Balance(Guid accountId) => _db.InDb(async db =>
         (await db.JournalEntries.AsNoTracking().Include(e => e.Lines).ToListAsync()).SelectMany(e => e.Lines).Where(l => l.AccountId == accountId).Sum(l => l.Amount));
 

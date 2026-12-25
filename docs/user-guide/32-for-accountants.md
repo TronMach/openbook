@@ -73,7 +73,7 @@ Turn on two-factor sign-in for yourself: select your username in the top bar, th
 
 ### More than one client
 
-Each OpenBook installation keeps one company. There's no firm account or client list: each client's OpenBook has its own address, and you sign in to each separately.
+There's no firm account or client list: each client's OpenBook has its own address, and you sign in to each separately. A client with several companies on OpenBook Desktop or OpenBook Server for Windows has one of them open at a time ([Several companies](35-companies.md)); each company has its own users, so you need a user in each.
 
 A client on **OpenBook Desktop** can only open OpenBook on that one computer, so you can't sign in from your office. Work from the **Year-end package** they send you, or at their computer; for you to sign in remotely they need **OpenBook Server** (see [Desktop or Server](08-users-and-backups.md#desktop-or-server)).
 
@@ -195,9 +195,9 @@ The A/R aging and A/P aging are under the sales and expenses groups; fixed asset
 
 ## Limits worth knowing
 
-- **No payroll.** Record payroll from the client's payroll service as journal entries (a recurring entry, or **Settings → Import transactions** for a CSV of them).
+- **Payroll is a preview, and files nothing by itself.** OpenBook works out paychecks for federal taxes and the states listed in [Payroll](37-payroll.md), and fills the 941, 940, W-2s and Georgia's returns; the client deposits and files. You need the accountant role to see it. For a client who keeps a payroll service, record its payroll as journal entries (a recurring entry, or **Settings → Import transactions** for a CSV of them).
 - **One currency.** The home currency is set once and can't change. There are no foreign currency transactions or revaluations.
-- **One company per installation.** No consolidation, intercompany entries or firm-wide client list.
+- **One company open at a time.** Desktop and Server for Windows can keep several companies ([Several companies](35-companies.md)), but there's no consolidation, no intercompany entries and no firm-wide client list.
 - **US tax forms.** Tax lines, the tax summary, 1099s and the estimated tax worksheet follow US federal forms. OpenBook prepares figures; it doesn't file returns or e-file 1099s.
 - **No K-1 forms.** **Partners and their capital** splits the year's net income by fixed shares and rolls each partner's capital forward, and **Schedule K-1 worksheet** splits ordinary income and the mapped Schedule K items by share. Guaranteed payments to one partner, special allocations and the capital account analysis are yours to work out.
 - **History brought in from other programs** comes in as journal entries. The agings don't list those amounts, and on the cash basis an imported invoice or bill counts when it was entered, not when it was paid, so take the move-in year's cash-basis and 1099 figures from the old program ([Moving in](24-moving-in.md)).

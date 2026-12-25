@@ -119,7 +119,8 @@ public sealed class PayrollYearService(
     {
         var settings = await store.GetSettingsAsync(ct) ?? PayrollSettings.Create();
         var company = await companies.GetRequiredCompanyAsync(ct);
-        var checks = (await quarters.ChecksAsync(ct)).Select(c => c.Check).Where(c => c.PayDate.Year == year).ToList();
+        List<QuarterCheck> all = [.. (await quarters.ChecksAsync(ct)).Select(c => c.Check)];
+        var checks = all.Where(c => c.PayDate.Year == year).ToList();
         var w2s = YearForms.W2s(year, checks, settings.ReportHealthCoverage);
         var w3 = YearForms.W3(year, w2s);
         var futaPaid = (await store.ListPaymentsAsync(ct)).Where(p => p.Counts && p.Agency == PayrollAgency.Irs940 && p.PeriodEnd.Year == year).Sum(p => p.Amount);
@@ -144,7 +145,7 @@ public sealed class PayrollYearService(
         var quarter941s = new List<Form941>();
         for (var q = 1; q <= 4; q++)
         {
-            var report = await quarters.QuarterAsync(year, q, ct);
+            var report = await quarters.QuarterAsync(year, q, all, ct);
             quarter941s.Add(report.Federal);
             if (report.Filed(PayrollForm.Form941) is { Outside: false } filed && filed.AmountReported != report.Federal.TotalTaxes)
                 warnings.Add($"The 941 for quarter {q} reported {filed.AmountReported:N2}, but its paychecks now come to {report.Federal.TotalTaxes:N2}. A paycheck changed after it was filed; a Form 941-X corrects the return.");
@@ -190,7 +191,7 @@ public sealed class PayrollYearService(
     }
 
     /// <summary>What stops the W-2 file being written: settings and employees' details the file needs.</summary>
-    private static List<string> FileProblems(int year, IReadOnlyList<W2Form> w2s, IReadOnlyDictionary<Guid, Employee> employees, PayrollSettings settings, PayrollEmployer employer)
+    private List<string> FileProblems(int year, IReadOnlyList<W2Form> w2s, IReadOnlyDictionary<Guid, Employee> employees, PayrollSettings settings, PayrollEmployer employer)
     {
         var problems = new List<string>();
         if (w2s.Count == 0)
@@ -208,6 +209,8 @@ public sealed class PayrollYearService(
             var e = employees.GetValueOrDefault(w.EmployeeId);
             if (e?.ProtectedSsn is null)
                 problems.Add($"{e?.Name ?? "An employee"}'s Social Security number (the employee's page).");
+            else if (ReadSsn(e) is null)
+                problems.Add($"{e.Name}'s Social Security number, which can't be read on this computer: enter it again on the employee's page.");
             if (e is not null && !Address(e.Address).IsComplete)
                 problems.Add($"{e.Name}'s street, city, state and ZIP code (the employee's page; the city, state and ZIP on the last line).");
             if (e is not null && w.Code("TP") > 0m && e.TipOccupationCode is null)
@@ -216,6 +219,12 @@ public sealed class PayrollYearService(
 
         return problems;
     }
+
+    /// <summary>
+    /// The nine digits, or null when none are stored or they can't be read: the books were restored or moved without the keys
+    /// folder they were stored with. A W-2 file with blanks in their place would be refused, or credit wages to nobody.
+    /// </summary>
+    private string? ReadSsn(Employee person) => person.ProtectedSsn is { } stored && protector.Unprotect(stored) is { Length: 9 } digits ? digits : null;
 
     /// <summary>
     /// The W-2 file (EFW2) for the year: upload it in SSA's Business Services Online (after checking it in AccuWage) and in
@@ -234,7 +243,7 @@ public sealed class PayrollYearService(
         var people = report.Sorted.Select(w =>
         {
             var person = report.Employees[w.EmployeeId];
-            return new Efw2Employee(protector.Unprotect(person.ProtectedSsn!) ?? "", person.FirstName, person.LastName, Address(person.Address), w, person.TipOccupationCode);
+            return new Efw2Employee(ReadSsn(person)!, person.FirstName, person.LastName, Address(person.Address), w, person.TipOccupationCode);
         }).ToList();
         var content = Efw2.Build(year, employer, people);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Exported, PayrollQuarterService.FilingEntity, Guid.Empty, null,
@@ -264,7 +273,7 @@ public sealed class PayrollYearService(
         var people = report.Sorted.Where(w => w.StateLine(income.Code) is not null).Select(w =>
         {
             var person = report.Employees[w.EmployeeId];
-            return new Efw2Employee(protector.Unprotect(person.ProtectedSsn!) ?? "", person.FirstName, person.LastName, Address(person.Address), w, person.TipOccupationCode);
+            return new Efw2Employee(ReadSsn(person)!, person.FirstName, person.LastName, Address(person.Address), w, person.TipOccupationCode);
         }).ToList();
         var content = Efw2.BuildState(year, employer, people, income, number);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Exported, PayrollQuarterService.FilingEntity, Guid.Empty, null,

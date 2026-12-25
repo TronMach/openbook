@@ -132,7 +132,15 @@ public sealed class Filing1099Tests : IAsyncLifetime
     [Fact]
     public async Task Copies_print_together_or_one_at_a_time()
     {
-        Assert.NotEmpty((await In<Filing1099Service, RenderedForm>(s => s.CopiesAsync(2025))).Pdf);
+        using (var copies = UglyToad.PdfPig.PdfDocument.Open((await In<Filing1099Service, RenderedForm>(s => s.CopiesAsync(2025))).Pdf))
+        {
+            // Drawn as a donor's letter is, in its own words.
+            var words = string.Join(' ', copies.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
+            Assert.Contains("RECIPIENT", words, StringComparison.Ordinal);
+            Assert.DoesNotContain("gratitude", words, StringComparison.Ordinal);
+            Assert.DoesNotContain("Gift", words, StringComparison.Ordinal);
+        }
+
         var one = await In<Filing1099Service, RenderedForm>(s => s.CopiesAsync(2025, vendorId: _dana.Id));
         Assert.Contains("Dana Designs", one.FileName, StringComparison.Ordinal);
 

@@ -275,6 +275,87 @@ public sealed partial class SimpleViewWebTests : IAsyncLifetime
             ["returnUrl"] = returnUrl,
         }));
 
+    // With <base href="/">, a bare "#main" leads to the home page.
+    [Fact]
+    public async Task Skip_to_content_and_void_this_invoice_stay_on_their_page()
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SetUp(browser);
+        async Task<string> Leads(string page, string link)
+        {
+            var html = await (await browser.GetAsync(page)).Content.ReadAsStringAsync();
+            Assert.Contains("<base href=\"/\"", html, StringComparison.Ordinal);
+            return WebUtility.HtmlDecode(Regex.Match(html, $"<a[^>]* href=\"([^\"]*)\"[^>]*>{link}</a>|<a href=\"([^\"]*)\">{link}</a>").Groups.Values.Skip(1).First(g => g.Success).Value);
+        }
+
+        Assert.Equal("/sales?show=estimates#main", await Leads("/sales?show=estimates", "Skip to content"));
+        Assert.Equal("/login#main", await Leads("/login", "Skip to content"));
+        Assert.Equal("/no/such/page?a=1#main", await Leads("/no/such/page?a=1", "Skip to content"));
+
+        Guid invoice;
+        await using (var scope = _app.Services.CreateAsyncScope())
+        {
+            var item = await scope.ServiceProvider.GetRequiredService<ItemService>().CreateQuickAsync("Sourdough loaf", ItemType.NonInventory, 8m, false, null);
+            var customer = await scope.ServiceProvider.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails("Rosa Delgado"));
+            invoice = (await scope.ServiceProvider.GetRequiredService<InvoiceService>().CreateAsync(
+                new CreateInvoiceCommand(customer.Id, CompanyTime.Today, [new SalesLineDraft(item.Id, null, 1m, 8m)]))).Id;
+        }
+
+        Assert.Equal($"/sales/invoices/{invoice}#void", await Leads($"/sales/invoices/{invoice}", "Void this invoice"));
+    }
+
+    // A form sent after the session ended: signing in again led to the list it goes to after a save, as if it had saved.
+    [Fact]
+    public async Task A_form_sent_after_the_session_ended_says_it_wasnt_saved()
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SetUp(browser);
+        var form = await browser.GetStringAsync("/assets/new?done=saved");
+        var mark = Regex.Match(form, "<main[^>]* data-who=\"([0-9A-F]{16})\"").Groups[1].Value;
+        Assert.NotEmpty(mark);
+
+        // Another browser, with no session: what the first one is once its session has ended.
+        var ended = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        async Task<string?> Sent(string path, string? from)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new FormUrlEncodedContent([new("name", "Delivery van")]) };
+            if (from is not null)
+                request.Headers.Referrer = new Uri(from);
+            var answer = await ended.SendAsync(request);
+            Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
+            return WebUtility.UrlDecode(answer.Headers.Location?.OriginalString);
+        }
+
+        // Back to the page the form was on, without what it said about an earlier save.
+        Assert.Equal("/login?ReturnUrl=/assets/new?copy=7&lost=1", await Sent("/assets", "http://localhost/assets/new?copy=7&done=saved&error=x"));
+        // No page to go back to, or another site's: home, never the address the form was sent to.
+        Assert.Equal("/login?ReturnUrl=/?lost=1", await Sent("/assets", null));
+        Assert.Equal("/login?ReturnUrl=/?lost=1", await Sent("/assets", "http://elsewhere.test/assets/new"));
+        Assert.EndsWith("/login?ReturnUrl=/logout", await Sent("/logout", "http://localhost/sales"), StringComparison.Ordinal);
+        Assert.EndsWith("/login?ReturnUrl=/assets", WebUtility.UrlDecode((await ended.GetAsync("/assets")).Headers.Location?.OriginalString), StringComparison.Ordinal);
+
+        var back = await browser.GetStringAsync("/assets/new?lost=1");
+        Assert.Contains("what you just sent wasn&#x27;t saved", back, StringComparison.Ordinal);
+        Assert.Contains($"data-who=\"{mark}\"", back, StringComparison.Ordinal);
+        Assert.DoesNotContain("wasn&#x27;t saved", await browser.GetStringAsync("/assets/new"), StringComparison.Ordinal);
+        // Signed out, there's no mark, so typed.js keeps nothing.
+        Assert.DoesNotContain("data-who", await ended.GetStringAsync("/login?ReturnUrl=%2Fassets%2Fnew%3Flost%3D1"), StringComparison.Ordinal);
+        Assert.DoesNotContain("wasn&#x27;t saved", await ended.GetStringAsync("/login?lost=1"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null, BusinessType.Nonprofit)]
+    [InlineData("CCorporation", BusinessType.CCorporation)]
+    public async Task The_nonprofit_menu_makes_a_nonprofit_unless_another_legal_structure_was_chosen(string? chosen, BusinessType expected)
+    {
+        var browser = _app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        // The setup page sends the legal structure it starts at.
+        await SetUp(browser, ("Input.Edition", "Nonprofit"), ("Input.BusinessType", chosen ?? "SoleProprietorship"));
+        await using var scope = _app.Services.CreateAsyncScope();
+        var company = await scope.ServiceProvider.GetRequiredService<OpenBookDbContext>().Companies.SingleAsync();
+        Assert.Equal((Edition.Nonprofit, expected), (company.Edition, company.BusinessType));
+    }
+
     [Fact]
     public async Task Setup_starts_in_the_simple_view_and_the_link_switches_each_person()
     {

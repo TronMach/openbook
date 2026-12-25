@@ -40,5 +40,5 @@
     private Task ChooseAsync(Guid? id) => ValueChanged.InvokeAsync(id);
 
     private Task ChangeMarkupAsync(ChangeEventArgs e) =>
-        MarkupChanged.InvokeAsync(decimal.TryParse(e.Value as string, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var m) ? m : null);
+        MarkupChanged.InvokeAsync(OpenBook.Web.Endpoints.FormNumbers.TryNumber(e.Value as string, out var m) ? m : null);
 }

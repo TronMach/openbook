@@ -157,7 +157,7 @@ public sealed partial class UpdateService(
     private string? Note(UpdateManifest? available) => available switch
     {
         null => null,
-        _ when installation.IsWindowsServer => "Back up first (Settings > Backup & restore). Then, on the server computer, run the new OpenBook-Setup and choose \"Several people\": it stops OpenBook for a minute or two, updates it and starts it again. Your books and settings stay.",
+        _ when installation.IsWindowsServer => "Back up first (Settings > Backups). Then, on the server computer, run the new OpenBook-Setup and choose \"Several people\": it stops OpenBook for a minute or two, updates it and starts it again. Your books and settings stay.",
         _ when !installation.IsDesktop => "Update the server yourself: get the new source, build it and restart (see the server guide).",
         _ when available.MinimumVersion is { } minimum && UpdateVersion.IsNewer(minimum, CurrentVersion) =>
             $"Version {available.Version} needs version {minimum} or later to update from; download its installer from the release notes instead.",

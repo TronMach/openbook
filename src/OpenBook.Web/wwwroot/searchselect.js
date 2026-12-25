@@ -40,7 +40,11 @@
         } else if (e.key === 'Escape' && open) {
             e.preventDefault();
             e.stopPropagation();
-            input.blur();
+            // Closed as leaving the box closes it, but the focus stays: typing or dictating goes on in the box, not into
+            // the page, where single letters are shortcuts.
+            input.dispatchEvent(new FocusEvent('blur'));
+            input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+            input.select();
         }
     }, true);
 

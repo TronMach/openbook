@@ -16,9 +16,14 @@ namespace OpenBook.Domain.Payroll;
 /// <param name="ReportAlsoAsks">What the wage report asks for that OpenBook doesn't keep, for the guide and the quarter page.</param>
 /// <param name="Unemployment">The agency value payments to it are recorded under.</param>
 /// <param name="Form">The filing value its quarterly report is noted under.</param>
+/// <param name="CafeteriaPlanIsWages">What an employee puts into a cafeteria plan (health premiums, HSA) is unemployment wages there, though not Social Security or FUTA wages.</param>
 public sealed record PayrollState(
     string Code, string Name, string Agency, string Report, string Portal, bool MovesToBusinessDay, int NewHireDays, string NewHireRegistry,
-    string? ReportAlsoAsks, PayrollAgency Unemployment, PayrollForm Form);
+    string? ReportAlsoAsks, PayrollAgency Unemployment, PayrollForm Form, bool CafeteriaPlanIsWages = false)
+{
+    /// <summary>A paycheck's unemployment wages before the wage base: the gross, less the cafeteria plan's deductions where the state leaves them out.</summary>
+    public decimal UnemploymentWages(decimal gross, decimal cafeteriaPlan) => CafeteriaPlanIsWages ? gross : gross - cafeteriaPlan;
+}
 
 /// <summary>
 /// One year's unemployment figures for a state with no income tax, typed from the state agency's own pages (each entry
@@ -139,12 +144,13 @@ public sealed record DependentTier(decimal? UpTo, decimal Amount);
 /// <param name="PersonalExemption">A yearly amount by filing status taken off as well (Alabama's $1,500 or $3,000).</param>
 /// <param name="DependentTiers">The allowances are dependents worth an amount that depends on the wages (Alabama's $1,000, $500 or $300), in place of <paramref name="Allowance"/>.</param>
 /// <param name="DeductsFederalTax">The federal income tax withheld, made yearly, is taken off the wages too (Alabama).</param>
+/// <param name="SupplementalPercent">The flat rate the state allows on supplemental wages paid apart from regular wages; null where it names none (South Carolina).</param>
 public sealed record StateIncomeRates(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, IReadOnlyDictionary<StateFilingStatus, decimal> StandardDeduction, bool RoundToDollar,
     IReadOnlyList<WithholdingRow>? Brackets = null, decimal? DeductionPercent = null, decimal? DeductionCap = null, bool DeductionNeedsAllowance = false,
     IReadOnlyDictionary<StateFilingStatus, IReadOnlyList<WithholdingRow>>? StatusBrackets = null,
     IReadOnlyDictionary<StateFilingStatus, PhasedDeduction>? PhasedDeductions = null,
     IReadOnlyDictionary<StateFilingStatus, decimal>? PersonalExemption = null,
-    IReadOnlyList<DependentTier>? DependentTiers = null, bool DeductsFederalTax = false)
+    IReadOnlyList<DependentTier>? DependentTiers = null, bool DeductsFederalTax = false, decimal? SupplementalPercent = null)
 {
     /// <summary>The standard deduction on a year's wages.</summary>
     public decimal Deduction(StateFilingStatus status, decimal annualWages, int allowances) =>
@@ -196,7 +202,8 @@ public static class PayrollStates
         new("FL", "Florida", "Florida Department of Revenue, Reemployment Tax", "Employer's Quarterly Report (RT-6)", "the Department of Revenue's File and Pay",
             true, 20, "the Florida New Hire Reporting Center", null, PayrollAgency.UnemploymentFL, PayrollForm.UnemploymentFL),
         new("NV", "Nevada", "Nevada DETR, Employment Security Division", "quarterly contribution and wage report", "the ESS employer portal", true, 20,
-            "DETR's New Hire Unit", "the tips each employee reported, on their own", PayrollAgency.UnemploymentNV, PayrollForm.UnemploymentNV),
+            "DETR's New Hire Unit", "the tips each employee reported, on their own", PayrollAgency.UnemploymentNV, PayrollForm.UnemploymentNV,
+            CafeteriaPlanIsWages: true), // Employer Handbook (9/2023), Payments That ARE Wages.
         new("NH", "New Hampshire", "New Hampshire Employment Security", "quarterly tax and wage report", "WebTax", false, 20,
             "New Hampshire Employment Security's directory of new hires", null, PayrollAgency.UnemploymentNH, PayrollForm.UnemploymentNH),
         new("SD", "South Dakota", "South Dakota Department of Labor and Regulation, Reemployment Assistance", "quarterly report (Form 21)",
@@ -207,7 +214,7 @@ public static class PayrollStates
             "the Office of the Attorney General's employer portal", null, PayrollAgency.UnemploymentTX, PayrollForm.UnemploymentTX),
         new("WA", "Washington", "Washington Employment Security Department", "quarterly tax and wage report", "the Employer Account Management System (EAMS)",
             true, 20, "the Division of Child Support's New Hire Program", "each employee's hours worked and job title or occupation (SOC) code",
-            PayrollAgency.UnemploymentWA, PayrollForm.UnemploymentWA),
+            PayrollAgency.UnemploymentWA, PayrollForm.UnemploymentWA, CafeteriaPlanIsWages: true), // Unemployment Insurance Tax Handbook for Employers (2026), wages to report.
         new("WY", "Wyoming", "Wyoming Department of Workforce Services, Unemployment Insurance", "quarterly summary and wage report", "the WYUI employer portal",
             true, 20, "the Wyoming New Hire Reporting Center", null, PayrollAgency.UnemploymentWY, PayrollForm.UnemploymentWY),
     ];
@@ -240,7 +247,7 @@ public static class PayrollStates
             "Monthly with Form A-6 when more than $1,000 is withheld in the first or second month of a quarter (the third month is paid with the A-1); otherwise quarterly with the A-1. A payment of $750 or more is made electronically.",
             PayrollAgency.WithholdingAL, PayrollForm.WithholdingAL, PayrollForm.AnnualAL,
             new("AL", "Alabama", "Alabama Department of Workforce", "Contribution and Wage Report", "eGov", false, 7, "the Alabama New-Hire Program", null,
-                PayrollAgency.UnemploymentAL, PayrollForm.UnemploymentAL),
+                PayrollAgency.UnemploymentAL, PayrollForm.UnemploymentAL, CafeteriaPlanIsWages: true), // Department of Workforce, Employers FAQ.
             "W2Report.txt",
             Statuses: [StateFilingStatus.NoPersonalExemption, StateFilingStatus.SingleFiler, StateFilingStatus.MarriedSeparately, StateFilingStatus.MarriedJointly, StateFilingStatus.HeadOfHousehold],
             DefaultStatus: StateFilingStatus.NoPersonalExemption, Payers: [StatePayer.Monthly, StatePayer.Quarterly], ThirdMonthWithReturn: true),
@@ -255,6 +262,9 @@ public static class PayrollStates
     public static PayrollState? ForAgency(PayrollAgency agency) => Unemployment.FirstOrDefault(s => s.Unemployment == agency);
 
     public static PayrollState? ForForm(PayrollForm form) => Unemployment.FirstOrDefault(s => s.Form == form);
+
+    /// <summary>Tennessee's and New Hampshire's unemployment rates run from July 1 to June 30, so a rate's year isn't its paychecks' calendar year.</summary>
+    public static bool RateYearStartsInJuly(string code) => code is "TN" or "NH";
 
     /// <summary>A state with income tax other than Georgia that payroll calculates, or null.</summary>
     public static IncomeTaxState? FindIncomeTax(string? code) => IncomeTax.FirstOrDefault(s => s.Code == code);
@@ -360,6 +370,17 @@ public sealed class StatePayrollSetup
 
     /// <summary>The year <see cref="RatePercent"/> is for, so January can remind someone to update it.</summary>
     public int? RateYear { get; private set; }
+
+    /// <summary>What to say on a paycheck paid in <paramref name="year"/> when the rate typed is for another year; null when it isn't, or the state's rate year isn't a calendar year.</summary>
+    public string? RateWarning(int year)
+    {
+        if (RatePercent is null || RateYear is not { } typed || typed == year || PayrollStates.RateYearStartsInJuly(State))
+            return null;
+        var name = PayrollStates.Name(State);
+        return typed < year
+            ? $"Your {name} unemployment rate in Payroll settings is for {typed}, not {year}. Type the rate from {name}'s {year} notice there once it comes."
+            : $"Your {name} unemployment rate in Payroll settings is for {typed}, and this paycheck is paid in {year}. If your {year} rate was different, put it back there, work this paycheck out again, then type the {typed} rate.";
+    }
 
     /// <summary>The assessment beside the rate, in percent; null uses the state's usual one (see <see cref="StateTable.AssessmentPercent"/>).</summary>
     public decimal? AssessmentPercent { get; private set; }

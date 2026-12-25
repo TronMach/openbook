@@ -15,18 +15,17 @@ public static class HelpEndpoints
         // Builds GitHub's new-issue address from the feedback form and goes there. OpenBook sends nothing: the person
         // reads the issue on GitHub and submits it with their own account. Always the one repository, never an address
         // from the request.
-        app.MapGet("/help/feedback/send", (HttpContext http, Installation install) =>
+        app.MapPost("/help/feedback/send", (IFormCollection form, HttpContext http, Installation install) =>
         {
-            var query = http.Request.Query;
-            if (query["how"] == "file")
+            if (form["how"] == "file")
             {
                 // No GitHub account: the same words as a text file, to send by email or any other way.
-                var text = Feedback.AsText(Feedback.Parse(query["kind"]), query["title"], query["text"], query["page"], UpdateService.CurrentVersion, install.Kind);
+                var text = Feedback.AsText(Feedback.Parse(form["kind"]), form["title"], form["text"], form["page"], UpdateService.CurrentVersion, install.Kind);
                 http.Response.Headers.CacheControl = "no-store";
                 return Results.File(Encoding.UTF8.GetBytes(text), "text/plain; charset=utf-8", Feedback.FileName);
             }
 
-            var url = Feedback.IssueUrl(Feedback.Parse(query["kind"]), query["title"], query["text"], query["page"], UpdateService.CurrentVersion, install.Kind);
+            var url = Feedback.IssueUrl(Feedback.Parse(form["kind"]), form["title"], form["text"], form["page"], UpdateService.CurrentVersion, install.Kind);
             return Results.Redirect(url);
         }).RequireAuthorization();
 

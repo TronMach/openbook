@@ -548,6 +548,7 @@ public static class Prices
     internal static decimal ValidPrice(decimal price) =>
         price < 0m || decimal.Round(price, SalesLine.Precision) != price
             ? throw new DomainException("pricing.price_invalid", "Prices must be zero or more, with up to 4 decimal places.")
+            : price > Money.MaxAmount ? throw new DomainException("money.too_large", "That price is too large. Check it for a typing mistake.")
             : price;
 
     internal static string Signed(decimal value) => value >= 0m ? $"+{value:0.####}" : $"{value:0.####}";

@@ -78,7 +78,7 @@
                     }
                 </tbody>
             </table>
-            <p class="hint">@L["Lines 5b and 5f (tips), 8 (third-party sick pay), 9 (tips and group-term life insurance) and 11 (the research credit) are left blank: OpenBook doesn't keep those yet."]</p>
+            <p class="hint">@L["OpenBook fills in the tips on lines 5b and 9. It leaves lines 5f (tips the IRS sent you a notice about), 8 (third-party sick pay) and 11 (the research credit) blank, and any group-term life insurance out of line 9: fill those in yourself if they apply to you."]</p>
 
             <h3>@L["Line 16: tax liability"]</h3>
             @switch (f.Schedule)
@@ -175,7 +175,14 @@
 
         <section class="card" id="dol4" aria-labelledby="dol4-title">
             <h2 id="dol4-title">@L["Georgia DOL-4"] <span class="muted">@L["due {0}", r.DueGeorgia.ToString("d")]</span></h2>
-            <p class="muted">@L["Georgia DOL account number: {0}. Your rate: {1}%, plus the {2}% administrative assessment.", r.Settings.GeorgiaDolAccount ?? L["not set"].Value, r.Unemployment.RatePercent.ToString("0.####"), r.Unemployment.AssessmentPercent.ToString("0.####")]</p>
+            <p class="muted">
+                @L["Georgia DOL account number: {0}.", r.Settings.GeorgiaDolAccount ?? L["not set"].Value]
+                @(r.Unemployment.PaycheckTotals is not null
+                    ? L["The contributions and assessment are what the paychecks took."]
+                    : r.Unemployment.AssessmentPercent > 0m
+                    ? L["Your rate: {0}%, plus the {1}% administrative assessment.", r.Unemployment.RatePercent.ToString("0.####"), r.Unemployment.AssessmentPercent.ToString("0.####")]
+                    : L["Your rate: {0}%.", r.Unemployment.RatePercent.ToString("0.####")])
+            </p>
             @if (r.Unemployment.Rows.Count == 0)
             {
                 <p>@L["No Georgia wages were paid this quarter."]</p>
@@ -209,8 +216,11 @@
                     <dd>@string.Join(" · ", Enumerable.Range(0, 3).Select(m => $"{PayrollCalendar.QuarterStart(Year, Quarter).AddMonths(m):MMMM} {r.Unemployment.Workers[m]}"))</dd>
                     <dt>@L["Contributions due"]</dt>
                     <dd>@r.Unemployment.Contributions.ToString("N2")</dd>
-                    <dt>@L["Administrative assessment"]</dt>
-                    <dd>@r.Unemployment.Assessment.ToString("N2")</dd>
+                    @if (r.Unemployment.Assessment != 0m)
+                    {
+                        <dt>@L["Administrative assessment"]</dt>
+                        <dd>@r.Unemployment.Assessment.ToString("N2")</dd>
+                    }
                     <dt>@L["Total due"]</dt>
                     <dd><strong>@r.Unemployment.Total.ToString("N2")</strong></dd>
                 </dl>
@@ -280,7 +290,7 @@
             var state = st.State;
             <section class="card" id="state-@state.Code" aria-labelledby="state-@state.Code-title">
                 <h2 id="state-@state.Code-title">@L["{0} unemployment: {1}", state.Name, state.Report] <span class="muted">@L["due {0}", st.Due.ToString("d")]</span></h2>
-                <p class="muted">@L["Filed with {0} in {1}.", state.Agency, state.Portal] @(st.RatePercent is { } rate ? L["Rate {0}%.", rate.ToString("0.####")] : L["Rate not set: type it in Payroll settings."]) @(st.AssessmentPercent > 0m ? L["Assessment {0}%.", st.AssessmentPercent.ToString("0.####")].Value : "") @(st.EmployeePercent > 0m ? L["Employees pay {0}%.", st.EmployeePercent.ToString("0.####")].Value : "")</p>
+                <p class="muted">@L["Filed with {0} in {1}.", state.Agency, state.Portal] @(st.PaycheckTotals is not null ? L["The contributions and assessment are what the paychecks took."] : st.RatePercent is { } rate ? L["Rate {0}%.", rate.ToString("0.####")] : L["Rate not set: type it in Payroll settings."]) @(st.AssessmentPercent > 0m && st.PaycheckTotals is null ? L["Assessment {0}%.", st.AssessmentPercent.ToString("0.####")].Value : "") @(st.EmployeePercent > 0m ? L["Employees pay {0}%.", st.EmployeePercent.ToString("0.####")].Value : "")</p>
                 <table class="data">
                     <thead><tr><th>@L["Employee"]</th><th>@L["Social Security number"]</th><th class="num">@L["Gross wages"]</th><th class="num">@L["Over the wage base"]</th><th class="num">@L["Taxable wages"]</th><th class="num">@L["Hours"]</th></tr></thead>
                     <tbody>
@@ -394,7 +404,7 @@
         if (_on && Year is >= 2000 and <= 2100 && Quarter is >= 1 and <= 4)
         {
             _report = await Quarters.QuarterAsync(Year, Quarter);
-            _efile = await Efile.Check941Async(Year, Quarter);
+            _efile = Efile.Check941(_report);
             _setups = await Payroll.ListStateSetupsAsync();
         }
     }

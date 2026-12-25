@@ -247,7 +247,7 @@ public static class SalesFlowEndpoints
                 {
                     if (field.StartsWith("qty:", StringComparison.Ordinal) && int.TryParse(field[4..], NumberStyles.None, CultureInfo.InvariantCulture, out var line)
                         && value.ToString().Trim() is { Length: > 0 } text)
-                        lines.Add(new InvoiceSourceLine(line, decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var quantity)
+                        lines.Add(new InvoiceSourceLine(line, FormNumbers.TryNumber(text, out var quantity)
                             ? quantity
                             : throw new DomainException("invoice.quantity_invalid", $"'{text}' isn't a quantity.")));
                 }

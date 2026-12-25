@@ -475,7 +475,7 @@
     /// <summary>Spreads the amount over the oldest invoices, taking early payment discounts that are still available.</summary>
     private void AutoApply(ChangeEventArgs e)
     {
-        if (!decimal.TryParse(e.Value as string, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var received))
+        if (!OpenBook.Web.Endpoints.FormNumbers.TryNumber(e.Value as string, out var received))
         {
             _amount = null;
             return;
