@@ -2,7 +2,7 @@ namespace OpenBook.Domain.Payroll;
 
 /// <summary>
 /// One employee's line on a state's quarterly wage report (L10 P7): the quarter's wages (gross less cafeteria plan
-/// deductions), the part up to the year's wage base, the employee's own contribution (Alaska) and the hours on the
+/// deductions, unless the state counts them), the part up to the year's wage base, the employee's own contribution (Alaska) and the hours on the
 /// paychecks (Washington asks for them; salaried hours aren't kept, so they're 0).
 /// </summary>
 public sealed record StateWageRow(Guid EmployeeId, decimal Gross, decimal Taxable, decimal EmployeeShare, decimal Hours)
@@ -38,7 +38,7 @@ public sealed record StateUnemploymentReport(
         var end = PayrollCalendar.QuarterEnd(year, quarter);
         var mine = checks.Where(c => c.PayDate >= start && c.PayDate <= end && c.WorkState == state.Code).ToList();
         return new StateUnemploymentReport(state, year, quarter, PayrollStates.QuarterDue(state, year, quarter),
-            [.. mine.GroupBy(c => c.EmployeeId).Select(g => new StateWageRow(g.Key, g.Sum(c => c.Gross - c.CafeteriaPlan), g.Sum(c => c.StateUnemploymentWages),
+            [.. mine.GroupBy(c => c.EmployeeId).Select(g => new StateWageRow(g.Key, g.Sum(c => state.UnemploymentWages(c.Gross, c.CafeteriaPlan)), g.Sum(c => c.StateUnemploymentWages),
                 g.Sum(c => c.StateUnemploymentEmployee), g.Sum(c => c.Hours)))],
             [.. Enumerable.Range(0, 3).Select(m => mine.Where(c => c.Covers(new DateOnly(year, start.Month + m, 12))).Select(c => c.EmployeeId).Distinct().Count())],
             ratePercent, assessmentPercent, employeePercent, mine.Sum(c => c.StateUnemploymentOwed),

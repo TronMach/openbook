@@ -135,7 +135,7 @@ What's left is taxed at 2% on the first $500, 4% on the next $2,500 and 5% above
 
 ### Unemployment
 
-Alabama's unemployment is worked out on each employee's first $8,000 of wages a year, at the rate on the Department of Workforce's notice, which you type in **Payroll settings → Other states**. Until you do, the new account rate of 2.7% is used; it includes the 0.06% Employment Security Enhancement Assessment.
+Alabama's unemployment is worked out on each employee's first $8,000 of wages a year (cafeteria plan premiums and HSA included), at the rate on the Department of Workforce's notice, which you type in **Payroll settings → Other states**. Until you do, the new account rate of 2.7% is used; it includes the 0.06% Employment Security Enhancement Assessment.
 
 ### Settings, payments and returns
 
@@ -151,7 +151,7 @@ In **Payroll settings → Other states → Alabama**, choose how your Alabama wi
 
 In Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming there's no state income tax to withhold, and the employee needs no state form like Georgia's G-4. Each state still has its own unemployment tax, which OpenBook works out on each paycheck:
 
-- **The wage base**: each state taxes each employee's wages only up to a yearly amount (2026: Alaska $54,200, Florida $7,000, Nevada $43,700, South Dakota $15,000, Tennessee $7,000, Texas $9,000, Washington $78,200, Wyoming $33,800). Wages count as for Social Security: tips in, cafeteria plan premiums and HSA out. Only paychecks worked out for the same state count toward its base.
+- **The wage base**: each state taxes each employee's wages only up to a yearly amount (2026: Alaska $54,200, Florida $7,000, Nevada $43,700, South Dakota $15,000, Tennessee $7,000, Texas $9,000, Washington $78,200, Wyoming $33,800). Wages count as for Social Security: tips in, cafeteria plan premiums and HSA out, except that Nevada and Washington (and Alabama) count what an employee puts into a cafeteria plan as wages. Only paychecks worked out for the same state count toward its base.
 - **Your rate**: each state sends you a rate notice. Type the rate in **Payroll settings → Other states**, with the year it's for. Typing a new year's rate leaves last year's reports at the rate their paychecks used (Tennessee's and New Hampshire's rate years start July 1, so there check each report's rate against your notice). Until you type one, the state's new employer rate is used where it has one for everyone (Alaska 1.0%, Florida 2.7%, Nevada 2.95%, South Dakota 1.2%, Tennessee 2.7%, Texas 2.7%), and each paycheck says so. Washington and Wyoming give a new employer its industry's rate, so their unemployment isn't worked out until you type yours.
 - **Assessments**: Nevada adds its Career Enhancement Program (0.05%, none at the 5.4% rate) and South Dakota its investment fee (0.55% for a new employer), each worked out on the same wages and shown on its own line. Type your own in the assessment box, or 0 when you don't owe one. For Texas and Washington, put the whole rate from your notice (with its training assessment or funds) in the rate.
 - **Alaska's employee share**: Alaska employees pay 0.5% of the same wages, withheld from their pay.
@@ -244,7 +244,7 @@ How each kind is taxed:
 | Roth 401(k), Roth 403(b), Other deduction, Garnishment | after | after | after | after | after |
 | Your contributions (retirement, HSA, health premiums) | not wages | not wages | not wages | not wages | not wages |
 
-"Before" means it comes off the pay before that tax is worked out. Health premiums and HSA count as pre-tax only when they're paid through your section 125 cafeteria plan; for any other premium, use **Other deduction**.
+"Before" means it comes off the pay before that tax is worked out. Health premiums and HSA count as pre-tax only when they're paid through your section 125 cafeteria plan; for any other premium, use **Other deduction**. Alabama, Nevada and Washington count them as wages for the state's unemployment.
 
 - **Limits**: OpenBook warns on the paycheck when the year's 401(k) and 403(b) deferrals pass the IRS limit ($24,500 for 2026, $25,500 for 2027, more for employees 50 and over by the birth date on their page) or HSA contributions, the employee's and yours together, pass the limit for self-only or family coverage. It doesn't stop or change the amount: the plan decides.
 - **Garnishments**: type the order's amount and, in **What it's for**, the order's number and who the money goes to. OpenBook doesn't work out the legal limits; it warns when a garnishment is more than a quarter of the pay left after taxes.

@@ -547,7 +547,7 @@ public sealed class PayrollService(
             paycheck.Typed([.. earnings, .. typed.Where(t => !PayLineKinds.IsBenefit(t.Key)).Select(t => (t.Key, t.Value, (decimal?)null, (decimal?)null)),
                     .. benefits.Select(b => (b.Kind, b.Amount, (decimal?)null, (decimal?)null))],
                 new TaxableWages(income, fica, fica, fica, employee.WorksInGeorgia ? income : 0m, employee.WorksInGeorgia ? fica : 0m, Math.Min(tips, fica),
-                    state is null ? 0m : fica, state?.Code == PayrollStates.Washington ? fica - Math.Min(tips, fica) : 0m, employee.StateIncome is null ? 0m : income),
+                    PayrollStates.Find(state?.Code)?.UnemploymentWages(gross, gross - fica) ?? 0m, state?.Code == PayrollStates.Washington ? fica - Math.Min(tips, fica) : 0m, employee.StateIncome is null ? 0m : income),
                 qualifiedOvertime);
         }
     }

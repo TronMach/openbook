@@ -452,7 +452,7 @@ public static class PayCalculator
         }
 
         var (stateWages, paidLeaveWages, stateNote) = input.State is { } state && PayrollStates.Find(state.Code) is { } known
-            ? StateTaxes(lines, steps, warnings, known, state, input, ficaWages, ficaTips)
+            ? StateTaxes(lines, steps, warnings, known, state, input, gross, beforeFica, ficaTips)
             : (0m, 0m, "");
 
         foreach (var b in benefits.Where(b => PayLineKinds.IsEmployerContribution(b.Kind)))
@@ -529,14 +529,15 @@ public static class PayCalculator
 
     /// <summary>
     /// A state with no income tax (L10 P7): its unemployment tax on wages up to its wage base (the same wages as Social
-    /// Security, before the cafeteria plan, tips in), at the company's rate or the state's new employer rate, any
+    /// Security, before the cafeteria plan, tips in; the whole gross where the state counts the plan's deductions), at the company's rate or the state's new employer rate, any
     /// assessment beside it, and the employee's own share where the state has one (Alaska). In Washington, also the paid
     /// leave premium on wages without tips up to its cap (the employee's share, and the employer's with 50 or more
     /// employees) and WA Cares on every wage without tips, unless the employee has an approved exemption.
     /// </summary>
     private static (decimal StateWages, decimal PaidLeaveWages, string Note) StateTaxes(List<(PayLineKind, decimal)> lines, List<PayStep> steps, List<string> warnings,
-        PayrollState state, StateSetup setup, PayInput input, decimal ficaWages, decimal ficaTips)
+        PayrollState state, StateSetup setup, PayInput input, decimal gross, decimal cafeteriaPlan, decimal ficaTips)
     {
+        var ficaWages = gross - cafeteriaPlan;
         var tax = $"{state.Name} unemployment";
         var (table, warning) = PayrollTables.StateFor(state.Code, input.PayDate);
         if (warning is not null)
@@ -546,7 +547,9 @@ public static class PayCalculator
         if (table is not null)
         {
             note = $"; {state.Name} unemployment {table.Year}";
-            stateWages = Math.Min(ficaWages, Math.Max(0m, table.WageBase - input.YearToDate.StateUnemploymentWages));
+            stateWages = Math.Min(state.UnemploymentWages(gross, cafeteriaPlan), Math.Max(0m, table.WageBase - input.YearToDate.StateUnemploymentWages));
+            if (state.CafeteriaPlanIsWages && cafeteriaPlan > 0m)
+                steps.Add(new(tax, "Wages", $"{gross:N2} of gross pay: {state.Name} counts the {cafeteriaPlan:N2} of cafeteria plan deductions as wages", stateWages));
             var rate = setup.RatePercent ?? PayrollTables.NewEmployerPercent(state.Code, input.PayDate.Year);
             if (rate is null)
                 warnings.Add($"Type your {state.Name} unemployment rate from your rate notice in Payroll settings: {state.Name} gives a new employer the rate of its industry, so OpenBook can't work it out.");
