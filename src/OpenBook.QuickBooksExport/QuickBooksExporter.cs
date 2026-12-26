@@ -65,7 +65,12 @@ public sealed class QuickBooksExporter(IQuickBooksSession session, TextWriter lo
         var journal = Journal(options, budget, out var lines, out var firstDate);
         log.WriteLine($"Journal lines: {lines:N0}{(firstDate is { } f ? $", from {f:yyyy-MM-dd}" : "")}");
 
-        var files = Write(options, companyName, header, Pack([.. lists, .. journal], budget));
+        // What's still unpaid goes last, so its entries are in this file or one before it.
+        var open = Open("InvoiceQueryRq", "InvoiceRet", iterate, options, out var invoiceCount);
+        open.AddRange(Open("BillQueryRq", "BillRet", iterate, options, out var billCount));
+        log.WriteLine($"Unpaid invoices: {invoiceCount:N0} · Unpaid bills: {billCount:N0}");
+
+        var files = Write(options, companyName, header, Pack([.. lists, .. journal, .. open], budget));
         return new ExportResult(companyName, files, accountCount, customerCount, vendorCount, itemCount, lines, firstDate);
     }
 
@@ -82,7 +87,7 @@ public sealed class QuickBooksExporter(IQuickBooksSession session, TextWriter lo
     private static decimal? Number(string version) =>
         decimal.TryParse(version, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var n) ? n : null;
 
-    private List<XElement> Pages(string request, bool iterate)
+    private List<XElement> Pages(string request, bool iterate, params XElement[] filter)
     {
         var pages = new List<XElement>();
         string? iteratorId = null;
@@ -96,12 +101,47 @@ public sealed class QuickBooksExporter(IQuickBooksSession session, TextWriter lo
                 rq.Add(new XElement("MaxReturned", PageSize));
             }
 
+            rq.Add(filter.Select(f => new XElement(f)));
+
             var rs = Query(rq);
             pages.Add(rs);
             iteratorId = (string?)rs.Attribute("iteratorID");
             if (!iterate || iteratorId is null || !int.TryParse((string?)rs.Attribute("iteratorRemainingCount"), CultureInfo.InvariantCulture, out var left) || left <= 0)
                 return pages;
         }
+    }
+
+    /// <summary>The invoices or bills nothing or not all has been paid of, up to the last day exported.</summary>
+    private List<string> Open(string request, string record, bool iterate, ExportOptions options, out int count)
+    {
+        // A bill's payments are asked for with it: before 2014 QuickBooks doesn't say what's open.
+        XElement[] filter = [new XElement("PaidStatus", "NotPaidOnly"), .. request == "BillQueryRq" ? new[] { new XElement("IncludeLinkedTxns", "true") } : []];
+        var last = options.To.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        count = 0;
+        var pages = new List<string>();
+        List<XElement> found;
+        try
+        {
+            found = Pages(request, iterate, filter);
+        }
+        catch (QuickBooksException ex)
+        {
+            // The books are whole without them: their entries are in the journal.
+            log.WriteLine($"  Skipped: {ex.Message}");
+            return pages;
+        }
+
+        foreach (var page in found)
+        {
+            page.Elements(record).Where(r => string.CompareOrdinal((string?)r.Element("TxnDate"), last) > 0).Remove();
+            var here = Count(page, record);
+            if (here == 0)
+                continue;
+            count += here;
+            pages.Add(Compact(page));
+        }
+
+        return pages;
     }
 
     /// <summary>Months from the last back to the first, kept in date order; a month too big for one file is halved until it fits.</summary>
