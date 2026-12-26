@@ -305,6 +305,11 @@ public sealed class FormFlowTests(BrowserApp app)
 
         await using var page = await app.SignedInAsync();
         var p = page.Page;
+        // A slow key, so this first draft and the lists the page downloads both ask for one before there is any.
+        await p.AddInitScriptAsync("""
+            const make = crypto.subtle.generateKey.bind(crypto.subtle);
+            crypto.subtle.generateKey = async (...how) => { await new Promise(r => setTimeout(r, 1500)); return make(...how); };
+            """);
         await p.GotoAsync("/capture.html");
         await p.GetByRole(AriaRole.Tab, new() { Name = "Check" }).ClickAsync();
         var form = p.Locator("#form-check");
