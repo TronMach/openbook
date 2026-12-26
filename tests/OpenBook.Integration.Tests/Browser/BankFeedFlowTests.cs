@@ -66,6 +66,53 @@ public sealed class BankFeedFlowTests(BrowserApp app)
         await page.AssertCleanAsync();
     }
 
+    /// <summary>The columns nobody could name are chosen on the page, and the account's next file is read the same way.</summary>
+    [BrowserFact]
+    public async Task A_files_columns_are_chosen_by_hand_and_the_sure_line_is_matched_with_one_press()
+    {
+        var tag = Tag();
+        var bank = await NewAccount($"Columns {tag}", AccountType.Bank);
+        var spent = await NewAccount($"Paper {tag}", AccountType.Expense);
+        await app.InScope(sp => sp.GetRequiredService<BankingService>().RecordAsync(new RecordBankTransactionCommand(BankTransactionKind.Spend, bank.Id, Day, [new BankSplit(spent.Id, 42.10m)], $"Paper {tag}")));
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        var file = new FilePayload
+        {
+            Name = "odd.csv",
+            MimeType = "text/csv",
+            Buffer = Encoding.UTF8.GetBytes($"When,What for,Sum\n{Day:yyyy-MM-dd},Paper {tag},-42.10\n{Day:yyyy-MM-dd},Other {tag},-7.00\n"),
+        };
+        await p.GotoAsync($"/banking/{bank.Id}/import");
+        var date = p.GetByLabel("Date", new() { Exact = true });
+        var deadline = DateTime.UtcNow.AddMilliseconds(Slow);
+        // The file is read over the circuit, which may not be up for the first try.
+        while (true)
+        {
+            await p.Locator("#file").SetInputFilesAsync(file);
+            try
+            {
+                await Assertions.Expect(date).ToBeVisibleAsync(new() { Timeout = 2000 });
+                break;
+            }
+            catch (PlaywrightException) when (DateTime.UtcNow < deadline)
+            {
+            }
+        }
+
+        await date.SelectOptionAsync(new SelectOptionValue { Label = "When" });
+        await p.GetByLabel("Amount", new() { Exact = true }).SelectOptionAsync(new SelectOptionValue { Label = "Sum" });
+        await p.GetByLabel("Description", new() { Exact = true }).SelectOptionAsync(new SelectOptionValue { Label = "What for" });
+        await p.GetByRole(AriaRole.Button, new() { Name = "Read the file this way" }).ClickAsync();
+        await p.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Send 2 to review") }).ClickAsync(new() { Timeout = Slow });
+        await Assertions.Expect(p.Locator(".alert.notice")).ToContainTextAsync("2 lines are waiting for review", new() { Timeout = Slow });
+
+        await p.GotoAsync($"/banking/{bank.Id}/feed");
+        await p.GetByRole(AriaRole.Button, new() { Name = "Match the sure one" }).ClickAsync(new() { Timeout = Slow });
+        await Assertions.Expect(p.Locator(".alert.notice")).ToContainTextAsync("Matched 1 line", new() { Timeout = Slow });
+        Assert.Equal([BankFeedStatus.Matched, BankFeedStatus.Pending], (await Feed(bank.Id)).OrderBy(f => f.Amount).Select(f => f.Status));
+        await page.AssertCleanAsync();
+    }
+
     [BrowserFact]
     public async Task Lines_are_added_split_excluded_and_brought_back()
     {

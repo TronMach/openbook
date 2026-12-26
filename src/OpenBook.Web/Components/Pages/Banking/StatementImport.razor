@@ -49,6 +49,21 @@
         <div class="card">
             <h2>Check how the file was read</h2>
             <p class="muted">@string.Join(" · ", _preview.ColumnsUsed)</p>
+            @if (_preview.FromLastTime)
+            {
+                <p>
+                    @L["Read the way you chose for this account's last file like it."]
+                    <button type="button" class="link" @onclick="ForgetChoiceAsync" disabled="@_busy">@L["Let OpenBook work it out instead"]</button>
+                </p>
+            }
+            else if (_preview.Guessed)
+            {
+                <p>@L["This file doesn't name its columns, so OpenBook went by what's in them. Check a few lines below against your statement."]</p>
+            }
+            @if (_preview.Notice is { } notice)
+            {
+                <div class="alert notice" role="status">@notice</div>
+            }
             @if (!_isOfx)
             {
                 <div class="row">
@@ -68,16 +83,93 @@
                     {
                         <div class="field">
                             <label for="sign">In the amount column</label>
-                            <select id="sign" value="@_options.AmountSign" @onchange="ChangeSignAsync">
+                            <select id="sign" value="@_preview.AmountSign" @onchange="ChangeSignAsync">
                                 <option value="@AmountSign.PositiveIsMoneyIn">Positive amounts are money in</option>
                                 <option value="@AmountSign.PositiveIsMoneyOut">Positive amounts are money out</option>
                             </select>
                         </div>
                     }
                 </div>
+                @if (_choice is null)
+                {
+                    <p><button type="button" class="link" @onclick="ChooseColumns">@L["Choose the columns yourself"]</button></p>
+                }
             }
         </div>
+    }
 
+    @if (_choice is { } choice && _look is { } look && _result is null)
+    {
+        <div class="card">
+            <h2>@L["Which column is which"]</h2>
+            <p class="muted">@L["OpenBook remembers what you choose for this account's next file of the same kind."]</p>
+            <div class="table-wrap">
+                <table class="data">
+                    <thead><tr>@foreach (var name in look.ColumnNames) { <th>@name</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var line in look.Sample.Skip(choice.HasHeader ? 1 : 0))
+                        {
+                            <tr>@foreach (var value in line) { <td>@value</td> }</tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <label class="check"><input type="checkbox" @bind="choice.HasHeader" /> <span>@L["The first line names the columns"]</span></label>
+            <div class="row">
+                <div class="field">
+                    <label for="col-date">@L["Date"]</label>
+                    <select id="col-date" @bind="choice.Date"><option value="">@L["Choose…"]</option>@ColumnOptions(look)</select>
+                </div>
+                <div class="field">
+                    <label for="col-money">@L["Money is in"]</label>
+                    <select id="col-money" @bind="choice.TwoColumns">
+                        <option value="@false">@L["One amount column"]</option>
+                        <option value="@true">@L["Money out and money in columns"]</option>
+                    </select>
+                </div>
+                @if (choice.TwoColumns)
+                {
+                    <div class="field">
+                        <label for="col-out">@L["Money out"]</label>
+                        <select id="col-out" @bind="choice.MoneyOut"><option value="">@L["Choose…"]</option>@ColumnOptions(look)</select>
+                    </div>
+                    <div class="field">
+                        <label for="col-in">@L["Money in"]</label>
+                        <select id="col-in" @bind="choice.MoneyIn"><option value="">@L["Choose…"]</option>@ColumnOptions(look)</select>
+                    </div>
+                }
+                else
+                {
+                    <div class="field">
+                        <label for="col-amount">@L["Amount"]</label>
+                        <select id="col-amount" @bind="choice.Amount"><option value="">@L["Choose…"]</option>@ColumnOptions(look)</select>
+                    </div>
+                    <div class="field">
+                        <label for="col-direction">@L["Says debit or credit"]</label>
+                        <select id="col-direction" @bind="choice.Direction"><option value="">@L["None"]</option>@ColumnOptions(look)</select>
+                    </div>
+                }
+                <div class="field">
+                    <label for="col-payee">@L["Description"]</label>
+                    <select id="col-payee" @bind="choice.Payee"><option value="">@L["None"]</option>@ColumnOptions(look)</select>
+                </div>
+                <div class="field">
+                    <label for="col-reference">@L["Check number"]</label>
+                    <select id="col-reference" @bind="choice.Reference"><option value="">@L["None"]</option>@ColumnOptions(look)</select>
+                </div>
+                <div class="field">
+                    <label for="col-memo">@L["Memo"]</label>
+                    <select id="col-memo" @bind="choice.Memo"><option value="">@L["None"]</option>@ColumnOptions(look)</select>
+                </div>
+            </div>
+            <div class="actions">
+                <button type="button" @onclick="UseColumnsAsync" disabled="@_busy">@L["Read the file this way"]</button>
+            </div>
+        </div>
+    }
+
+    @if (_preview is not null && _result is null)
+    {
         <div class="table-wrap">
             <table class="data entry">
                 <thead>
@@ -148,6 +240,8 @@
     private string? _closingPassword;
     private bool _needsClosingPassword;
     private bool _busy;
+    private BankCsvLook? _look;
+    private ColumnChoice? _choice;
 
     [Parameter]
     public Guid AccountId { get; set; }
@@ -186,6 +280,69 @@
         _text = await OpenBook.Application.Import.TextFiles.ReadAsync(stream);
         _isOfx = Ofx.LooksLikeOfx(_text);
         _options = new BankImportOptions();
+        (_look, _choice) = (null, null);
+        await PreviewAsync();
+    }
+
+    private static RenderFragment ColumnOptions(BankCsvLook look) => @<text>
+        @for (var i = 0; i < look.ColumnNames.Count; i++)
+        {
+            <option value="@i">@look.ColumnNames[i]</option>
+        }
+    </text>;
+
+    /// <summary>Opens the choice of columns, starting from how the file was read, if it was.</summary>
+    private void ChooseColumns()
+    {
+        try
+        {
+            _look = BankImportService.Look(_text ?? "");
+        }
+        catch (DomainException ex)
+        {
+            _error = ex.Message;
+            return;
+        }
+
+        var columns = _preview?.Columns;
+        _choice = new ColumnChoice
+        {
+            HasHeader = columns?.HasHeader ?? _look.HasHeader,
+            Date = columns?.Date,
+            Amount = columns?.Amount,
+            MoneyOut = columns?.MoneyOut,
+            MoneyIn = columns?.MoneyIn,
+            TwoColumns = columns?.MoneyOut is not null,
+            Direction = columns?.Direction,
+            Payee = columns?.Payee,
+            Reference = columns?.Reference,
+            Memo = columns?.Memo,
+        };
+    }
+
+    private async Task UseColumnsAsync()
+    {
+        if (_choice is not { } c)
+            return;
+        if (c.Date is not { } date)
+        {
+            _error = "Choose the date's column.";
+            return;
+        }
+
+        _error = null;
+        _options = _options with
+        {
+            Columns = new BankCsvColumns(c.HasHeader, date, c.TwoColumns ? null : c.Amount, c.TwoColumns ? c.MoneyOut : null, c.TwoColumns ? c.MoneyIn : null,
+                c.TwoColumns ? null : c.Direction, c.Payee, c.Reference, c.Memo),
+        };
+        await PreviewAsync();
+    }
+
+    private async Task ForgetChoiceAsync()
+    {
+        _options = new BankImportOptions(Remembered: false);
+        (_look, _choice) = (null, null);
         await PreviewAsync();
     }
 
@@ -217,6 +374,12 @@
         {
             _preview = null;
             _error = ex.Message;
+            // A CSV whose columns can't be told apart: they're the person's to choose.
+            if (!_isOfx && _choice is null && ex.Code is "import.no_date_column" or "import.no_amount_column" or "import.column_unknown")
+            {
+                ChooseColumns();
+                _error = "OpenBook can't tell which column of this file is which. Choose them below.";
+            }
         }
         finally
         {
@@ -241,6 +404,9 @@
         {
             var lines = Selected.Select(r => new FeedLine(r.Row.Date!.Value, r.Row.Amount!.Value, r.Row.Payee, r.Row.Reference, r.Row.Memo, r.Row.FitId, Occurrence: r.Row.Occurrence)).ToList();
             _result = await Ops.RunAsync<BankFeedService, FeedImportResult>(s => s.QueueAsync(AccountId, lines), _closingPassword);
+            if (!_isOfx && _text is not null)
+                await Ops.RunAsync<BankImportService, bool>(async s => { await s.RememberAsync(AccountId, _text, _options); return true; });
+            (_look, _choice) = (null, null);
             _preview = null;
             _rows = [];
         }
@@ -253,6 +419,20 @@
         {
             _busy = false;
         }
+    }
+
+    private sealed class ColumnChoice
+    {
+        public bool HasHeader { get; set; }
+        public int? Date { get; set; }
+        public bool TwoColumns { get; set; }
+        public int? Amount { get; set; }
+        public int? MoneyOut { get; set; }
+        public int? MoneyIn { get; set; }
+        public int? Direction { get; set; }
+        public int? Payee { get; set; }
+        public int? Reference { get; set; }
+        public int? Memo { get; set; }
     }
 
     private sealed class RowModel(BankImportRow row)

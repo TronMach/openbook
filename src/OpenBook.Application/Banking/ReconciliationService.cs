@@ -88,11 +88,14 @@ public sealed class ReconciliationService(IBankingStore bank, AccountService acc
         var feed = (await bank.ListFeedItemsAsync(accountId, ct)).Where(i => i.Date <= statementDate).ToList();
         if (feed.Count == 0)
             return [];
-        var entries = feed.Where(i => i.Status == BankFeedStatus.Matched).SelectMany(i => i.MatchedEntryIds).ToHashSet();
+        // Of an entry the bank lists in parts, only the lines it has listed.
+        var matched = FeedCoverage.ByEntry(feed);
+        var waiting = lines.Where(l => matched.ContainsKey(l.JournalEntryId)).GroupBy(l => l.JournalEntryId)
+            .SelectMany(g => FeedCoverage.Left([.. g], matched[g.Key])).Select(l => l.JournalLineId).ToHashSet();
         var transactions = feed.Where(i => i.Status == BankFeedStatus.Added && i.BankTransactionId is not null).Select(i => i.BankTransactionId!.Value).ToHashSet();
         return lines
             .Where(l => l.Date <= statementDate && !l.IsVoidPair && l.EntryStatus == Domain.Ledger.JournalEntryStatus.Posted && !reconciledIds.Contains(l.JournalLineId))
-            .Where(l => entries.Contains(l.JournalEntryId) || (l.SourceId is { } source && l.Source.StartsWith("bank.", StringComparison.Ordinal) && transactions.Contains(source)))
+            .Where(l => matched.ContainsKey(l.JournalEntryId) && !waiting.Contains(l.JournalLineId) || (l.SourceId is { } source && l.Source.StartsWith("bank.", StringComparison.Ordinal) && transactions.Contains(source)))
             .Select(l => l.JournalLineId)
             .ToList();
     }

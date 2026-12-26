@@ -52,7 +52,7 @@ internal static class BankFeedApi
         banking.MapPost("/accounts/{id:guid}/feed/preview", async (Guid id, HttpRequest request, DateOrder? dateOrder, AmountSign? amountSign,
             BankFeedService s, CancellationToken ct) =>
         {
-            return await s.PreviewAsync(id, await OpenBook.Application.Import.TextFiles.ReadAsync(request.Body, ct), new BankImportOptions(dateOrder, amountSign ?? AmountSign.PositiveIsMoneyIn), ct);
+            return await s.PreviewAsync(id, await OpenBook.Application.Import.TextFiles.ReadAsync(request.Body, ct), new BankImportOptions(dateOrder, amountSign), ct);
         }).Accepts<string>("text/plain");
         banking.MapPost("/accounts/{id:guid}/feed", async (Guid id, QueueFeedRequest r, BankFeedService s, CancellationToken ct) =>
             await s.QueueAsync(id, r.Lines ?? [], ct));
@@ -63,7 +63,12 @@ internal static class BankFeedApi
                 Suggestion = r.Suggestion is { } x ? new { x.CategoryAccountId, x.Payee, x.VendorId, x.ClassId, x.LocationId, x.Splits, RuleId = x.Rule.Id, RuleName = x.Rule.Name } : null,
                 r.Matches,
                 r.PartMatches,
+                r.SureMatch,
+                r.LastTime,
             }));
+        // Matches every line that can only be one entry (sureMatch above).
+        banking.MapPost("/accounts/{id:guid}/feed/match-sure", async (Guid id, BankFeedService s, CancellationToken ct) =>
+            new { Matched = await s.MatchSureAsync(id, ct) });
         banking.MapPost("/feed/{id:guid}/add", async (Guid id, AddFeedItemCommand r, BankFeedService s, CancellationToken ct) =>
             BankTransactionResponse.From(await s.AddAsync(id, r, ct)));
         banking.MapPost("/feed/{id:guid}/match", async (Guid id, MatchFeedItemRequest r, BankFeedService s, CancellationToken ct) =>
@@ -81,6 +86,15 @@ internal static class BankFeedApi
         banking.MapPost("/feed/{id:guid}/pay-document", async (Guid id, FeedDocumentRequest r, ClaimsPrincipal user, FeedDocumentService s, CancellationToken ct) =>
             AuthClaims.MayWrite(user, FeedDocumentService.AreaOf(r.Kind))
                 ? Results.Ok(new { JournalEntryId = await s.ApplyAsync(id, r.Kind, r.DocumentId, ct) })
+                : Results.Forbid());
+        // A line that is a customer's payment coming back: the return is recorded and the line matched to it.
+        banking.MapGet("/accounts/{id:guid}/feed/returned-payments", async (Guid id, ClaimsPrincipal user, IBankingStore store, FeedReturnService s, CancellationToken ct) =>
+            AuthClaims.MayWrite(user, FeedReturnService.Area)
+                ? await s.CandidatesAsync(id, await store.ListFeedItemsAsync(id, ct), ct)
+                : new Dictionary<Guid, IReadOnlyList<FeedReturn>>());
+        banking.MapPost("/feed/{id:guid}/returned-payment", async (Guid id, FeedReturnRequest r, ClaimsPrincipal user, FeedReturnService s, CancellationToken ct) =>
+            AuthClaims.MayWrite(user, FeedReturnService.Area)
+                ? Results.Ok(new { JournalEntryId = await s.ApplyAsync(id, r.PaymentId, ct) })
                 : Results.Forbid());
         banking.MapPost("/feed/{id:guid}/exclude", async (Guid id, BankFeedService s, CancellationToken ct) =>
         {
@@ -136,6 +150,8 @@ public sealed record PlaidSettingsResponse(string? ClientId, bool HasSecret, Pla
 public sealed record LinkConnectionAccountRequest(Guid? AccountId, DateOnly? ImportFrom);
 
 public sealed record RenameConnectionRequest(string Name);
+
+public sealed record FeedReturnRequest(Guid PaymentId);
 
 public sealed record FeedDocumentRequest(FeedDocumentKind Kind, Guid DocumentId);
 

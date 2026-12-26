@@ -39,10 +39,17 @@
     }
     else if (_loaded && _status == BankFeedStatus.Pending)
     {
-        @if (_rows.Count(r => r.IsReady) is var ready and > 0)
+        @if (Sure is var sure && _rows.Count(r => r.IsReady) is var ready && sure + ready > 0)
         {
             <div class="actions">
-                <button type="button" class="secondary" @onclick="AddAllReadyAsync" disabled="@_busy">Add the @ready with a category and nothing to match or pay</button>
+                @if (sure > 0)
+                {
+                    <button type="button" @onclick="MatchSureAsync" disabled="@_busy" title="@L["Lines with one possible match: the same amount, and the same check number or a date within 3 days"]">@(sure == 1 ? L["Match the sure one"] : L["Match the {0} sure ones", sure])</button>
+                }
+                @if (ready > 0)
+                {
+                    <button type="button" class="secondary" @onclick="AddAllReadyAsync" disabled="@_busy">Add the @ready with a category and nothing to match or pay</button>
+                }
             </div>
         }
         <div class="table-wrap">
@@ -70,6 +77,14 @@
                                 {
                                     <span class="badge ok" title="Suggested by a bank rule">Rule: @row.RuleName</span>
                                 }
+                                else if (row.LastTime is { } last)
+                                {
+                                    <span class="badge" title="@L["Filled in from the last line like this one, on {0}", Labels.Date(last.Date)]">@L["Same as last time"]</span>
+                                }
+                                @if (row.IsSure)
+                                {
+                                    <span class="badge ok" title="@L["Nothing else in the books has this amount around this date, or the check number is the same"]">@L["Sure match"]</span>
+                                }
                                 @if (item.PossibleDuplicate)
                                 {
                                     <span class="badge warn" title="Another line in this feed has this date and amount, from a file or another bank connection. If they're the same, exclude this one.">Possible duplicate</span>
@@ -84,12 +99,29 @@
                                         <select aria-label="Match to" @bind="row.MatchEntryId">
                                             @foreach (var m in row.Matches)
                                             {
-                                                <option value="@m.JournalEntryId">@Labels.Date(m.Date) · @m.Description · #@m.EntryNumber</option>
+                                                <option value="@m.JournalEntryId">@Labels.Date(m.Date) · @m.Description@(m.CheckNumber is null ? "" : $" · check {m.CheckNumber}") · #@m.EntryNumber</option>
                                             }
                                         </select>
                                         <button type="button" @onclick="() => MatchAsync(row)" disabled="@_busy">Match</button>
                                     </div>
                                     <div class="muted">or add it as a new transaction:</div>
+                                }
+                                @if (row.Returns.Count > 0 && MayReturn)
+                                {
+                                    <div class="inline">
+                                        <select aria-label="@L["Payment that came back"]" @bind="row.ReturnId">
+                                            @foreach (var p in row.Returns)
+                                            {
+                                                <option value="@p.PaymentId">@L["{0} · paid {1}", p.Customer, Labels.Date(p.Date)]@(p.Reference is null ? "" : $" · {p.Reference}")</option>
+                                            }
+                                        </select>
+                                        <button type="button" @onclick="() => ReturnAsync(row)" disabled="@_busy">@L["This payment came back"]</button>
+                                    </div>
+                                    <div class="muted">or:</div>
+                                }
+                                else if (row.Returns.Count > 0)
+                                {
+                                    <p class="muted">@L["A customer's payment of this amount may have come back. Recording that needs standard access to sales: ask an admin."]</p>
                                 }
                                 @if (row.Documents.Count > 0 && !MayPay(row.Documents[0].Kind))
                                 {
@@ -258,6 +290,10 @@
 
     private System.Security.Claims.ClaimsPrincipal _user = new();
 
+    private bool MayReturn => AuthClaims.MayWrite(_user, FeedReturnService.Area);
+
+    private int Sure => _rows.Count(r => r.IsSure);
+
     private bool MayPay(FeedDocumentKind kind) => AuthClaims.MayWrite(_user, FeedDocumentService.AreaOf(kind));
 
     protected override async Task OnInitializedAsync()
@@ -299,19 +335,25 @@
     {
         var review = await Ops.RunAsync<BankFeedService, IReadOnlyList<FeedReviewItem>>(s => s.ReviewAsync(AccountId, _status));
         var documents = await Ops.RunAsync<FeedDocumentService, IReadOnlyDictionary<Guid, IReadOnlyList<FeedDocument>>>(s => s.CandidatesAsync(AccountId, [.. review.Select(r => r.Item)]));
+        var returns = _status != BankFeedStatus.Pending ? new Dictionary<Guid, IReadOnlyList<FeedReturn>>()
+            : await Ops.RunAsync<FeedReturnService, IReadOnlyDictionary<Guid, IReadOnlyList<FeedReturn>>>(s => s.CandidatesAsync(AccountId, [.. review.Select(r => r.Item)]));
         // What's been chosen on other lines stays: acting on one line mustn't lose the rest.
         var chosen = _rows.ToDictionary(r => r.Item.Id);
         _rows = review.Select(r => new Row(r.Item, r.Matches, r.PartMatches)
         {
-            ClassId = chosen.GetValueOrDefault(r.Item.Id)?.ClassId ?? r.Suggestion?.ClassId,
-            LocationId = chosen.GetValueOrDefault(r.Item.Id)?.LocationId ?? r.Suggestion?.LocationId,
+            ClassId = chosen.GetValueOrDefault(r.Item.Id)?.ClassId ?? r.Suggestion?.ClassId ?? r.LastTime?.ClassId,
+            LocationId = chosen.GetValueOrDefault(r.Item.Id)?.LocationId ?? r.Suggestion?.LocationId ?? r.LastTime?.LocationId,
             // A line already shown keeps its split as it is, "one category" included; only a new one takes its rule's.
             Splits = chosen.TryGetValue(r.Item.Id, out var shown) ? shown.Splits
                 : r.Suggestion?.Splits?.Select(s => new SplitRow { AccountId = s.AccountId, Amount = s.Amount, ClassId = s.ClassId }).ToList(),
-            CategoryId = chosen.GetValueOrDefault(r.Item.Id)?.CategoryId ?? r.Suggestion?.CategoryAccountId,
-            VendorId = chosen.GetValueOrDefault(r.Item.Id)?.VendorId ?? r.Suggestion?.VendorId,
-            Payee = chosen.GetValueOrDefault(r.Item.Id)?.Payee ?? r.Suggestion?.Payee,
+            CategoryId = chosen.GetValueOrDefault(r.Item.Id)?.CategoryId ?? r.Suggestion?.CategoryAccountId ?? r.LastTime?.CategoryAccountId,
+            VendorId = chosen.GetValueOrDefault(r.Item.Id)?.VendorId ?? r.Suggestion?.VendorId ?? r.LastTime?.VendorId,
+            Payee = chosen.GetValueOrDefault(r.Item.Id)?.Payee ?? r.Suggestion?.Payee ?? r.LastTime?.Payee,
             RuleName = r.Suggestion?.Rule.Name,
+            LastTime = r.LastTime,
+            SureEntryId = r.SureMatch,
+            Returns = returns.GetValueOrDefault(r.Item.Id) ?? [],
+            ReturnId = Payment(returns.GetValueOrDefault(r.Item.Id) ?? [], chosen.GetValueOrDefault(r.Item.Id)?.ReturnId),
             MatchEntryId = chosen.GetValueOrDefault(r.Item.Id)?.MatchEntryId ?? r.Matches.FirstOrDefault()?.JournalEntryId,
             Documents = documents.GetValueOrDefault(r.Item.Id) ?? [],
             DocumentKey = Document(documents.GetValueOrDefault(r.Item.Id) ?? [], chosen.GetValueOrDefault(r.Item.Id)?.DocumentKey),
@@ -321,6 +363,10 @@
         }).ToList();
         _loaded = true;
     }
+
+    /// <summary>The payment chosen before, while it can still come back; else the latest.</summary>
+    private static Guid? Payment(IReadOnlyList<FeedReturn> returns, Guid? chosen) =>
+        returns.Any(p => p.PaymentId == chosen) ? chosen : returns.FirstOrDefault()?.PaymentId;
 
     /// <summary>The document chosen before, while it's still owed; else the first.</summary>
     private static string? Document(IReadOnlyList<FeedDocument> documents, string? chosen)
@@ -373,6 +419,20 @@
         var entryId = row.MatchEntryId!.Value;
         await Ops.RunAsync<BankFeedService, bool>(async s => { await s.MatchAsync(row.Item.Id, entryId); return true; }, _closingPassword);
         _message = "Matched.";
+    });
+
+    private Task MatchSureAsync() => RunAsync(async () =>
+    {
+        var matched = await Ops.RunAsync<BankFeedService, int>(s => s.MatchSureAsync(AccountId), _closingPassword);
+        _message = matched == 1 ? "Matched 1 line. It's under Matched if you need it back." : $"Matched {matched} lines. They're under Matched if you need one back.";
+    });
+
+    private Task ReturnAsync(Row row) => RunAsync(async () =>
+    {
+        if (row.ReturnId is not { } payment || !MayReturn)
+            return;
+        await Ops.RunAsync<FeedReturnService, Guid>(s => s.ApplyAsync(row.Item.Id, payment), _closingPassword);
+        _message = "The payment is marked as returned and what it paid is owed again. If the bank charged a fee, its line is added like any other.";
     });
 
     private Task ExcludeAsync(Row row) => RunAsync(async () =>
@@ -470,7 +530,20 @@
         /// Can be added with the rest at once: it has what it needs, and nothing recorded or owed explains it. A line that
         /// pays an open bill or invoice would otherwise be counted twice.
         /// </summary>
-        public bool IsReady => CanAdd && Matches.Count == 0 && Documents.Count == 0 && !Item.PossibleDuplicate;
+        public bool IsReady => CanAdd && Matches.Count == 0 && Documents.Count == 0 && Returns.Count == 0 && !Item.PossibleDuplicate;
+
+        /// <summary>What it was added as last time, when no rule fits.</summary>
+        public FeedLastTime? LastTime { get; init; }
+
+        /// <summary>The entry it can only be.</summary>
+        public Guid? SureEntryId { get; init; }
+
+        public bool IsSure => SureEntryId is not null;
+
+        /// <summary>Payments of this amount that the line could be the return of.</summary>
+        public IReadOnlyList<FeedReturn> Returns { get; init; } = [];
+
+        public Guid? ReturnId { get; set; }
 
         public Guid? CategoryId { get; set; }
         public Guid? VendorId { get; set; }
