@@ -16,7 +16,7 @@ A *purchase order* (PO) is what you send a vendor to order goods or services. It
 
 ### Receiving goods
 
-When a delivery arrives, use **Receive goods** on the PO: enter what arrived on each line, the **date** and a **note** (a packing slip number, say), then **Record receipt**. A delivery recorded by mistake can be taken back with **Take back**.
+When a delivery arrives, use **Receive goods** on the PO: enter what arrived on each line, the **date** and a **note** (a packing slip number, say), then **Record receipt**. A delivery recorded by mistake can be taken back with **Take back**. To scan the barcodes instead of typing, select **Receive by scanning** ([Receiving by scanning](14-inventory.md#receiving-by-scanning)).
 
 By default, receiving only records what arrived, to check the bill against; the stock enters the books when the bill is entered. If you want stock available to sell as soon as it arrives, an accountant can turn on receiving into stock in the approval settings (below). Received goods are then posted at the order's cost against "Received Not Billed", and the bill clears that account later, with any price difference going to "Purchase Price Variance".
 

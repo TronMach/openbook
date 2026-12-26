@@ -29,25 +29,7 @@
             </div>
         </form>
 
-        <div data-scan-camera hidden data-reader="@Assets["zxing/zxing-reader.js"]" data-wasm="@Assets["zxing/zxing_reader.wasm"]"
-             data-refused="@L["The camera isn't allowed for this page. Allow it in the browser's settings for this address, then start it again."]"
-             data-missing="@L["No camera was found. Type the number, or use a barcode scanner."]"
-             data-failed="@L["The camera couldn't be started. Close other apps using it, then try again."]">
-            <div class="actions">
-                <button type="button" data-scan-start>@L["Use the camera"]</button>
-                <button type="button" class="secondary" data-scan-stop hidden>@L["Stop the camera"]</button>
-                <button type="button" class="secondary" data-scan-light hidden aria-pressed="false">@L["Light"]</button>
-            </div>
-            <div class="scan-view" hidden data-scan-view>
-                <video muted playsinline aria-label="@L["Camera"]"></video>
-                <div class="scan-frame" aria-hidden="true"></div>
-            </div>
-            <p class="alert error" role="alert" data-scan-error hidden></p>
-        </div>
-        <p class="muted" data-scan-insecure hidden>
-            @L["The camera only works when OpenBook is opened at an https address. A barcode scanner and typing work here."]
-            <a href="/help/08-users-and-backups#reaching-openbook-from-outside">@L["How to get an https address"]</a>
-        </p>
+        <ScanCamera />
     </div>
 
     <div aria-live="polite" data-scan-answer>

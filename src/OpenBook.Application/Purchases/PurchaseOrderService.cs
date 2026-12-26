@@ -30,7 +30,9 @@ public sealed record SavePurchaseOrderCommand(
 
 public sealed record ReceiveLine(int LineNumber, decimal Quantity);
 
-public sealed record ReceiveGoodsCommand(DateOnly Date, IReadOnlyList<ReceiveLine> Lines, string? Note = null);
+/// <param name="LotsWithBill">Lot and serial items come into stock with the bill, where their numbers are entered, instead of the
+/// delivery being refused for want of them (goods received by scanning, L25 I2).</param>
+public sealed record ReceiveGoodsCommand(DateOnly Date, IReadOnlyList<ReceiveLine> Lines, string? Note = null, bool LotsWithBill = false);
 
 /// <param name="Quantity">Units billed on an item line (ignored on a category line).</param>
 /// <param name="UnitCost">The vendor's unit cost (item line) or amount (category line); null for the order's.</param>
@@ -110,7 +112,10 @@ public sealed class PurchaseOrderService(
     /// <summary>A drop-ship order made from a sales order's drop-ship lines (<see cref="DropShipService"/>), linked to it.</summary>
     internal Task<PurchaseOrder> CreateDropShipAsync(SavePurchaseOrderCommand command, Guid salesOrderId, CancellationToken ct) => CreateAsync(command, salesOrderId, ct);
 
-    private async Task<PurchaseOrder> CreateAsync(SavePurchaseOrderCommand command, Guid? salesOrderId, CancellationToken ct)
+    /// <summary>An order for goods that arrived without one (L25 I2), made from what was scanned.</summary>
+    internal Task<PurchaseOrder> CreateFromScanAsync(SavePurchaseOrderCommand command, CancellationToken ct) => CreateAsync(command, null, ct, fromScan: true);
+
+    private async Task<PurchaseOrder> CreateAsync(SavePurchaseOrderCommand command, Guid? salesOrderId, CancellationToken ct, bool fromScan = false)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -120,6 +125,8 @@ public sealed class PurchaseOrderService(
             n => new DomainException("purchaseorder.number_taken", $"Purchase order number {n} is already used."));
         var order = PurchaseOrder.Create(Guid.CreateVersion7(), number, clock.UtcNow);
         await FillAsync(order, command, ct, salesOrderId);
+        if (fromScan)
+            order.MarkMadeFromScan();
         store.Add(order);
         store.Add(Audit(AuditAction.Created, order, null));
         await customFields.StampAsync(EntityType, order.Id, order.VendorId, order.Lines.Select(l => (l.LineNumber, l.ItemId)), ct, typed: command.Lines.Select(d => d.Fields).ToList());
@@ -172,7 +179,7 @@ public sealed class PurchaseOrderService(
         var number = order.Receive(command.Date, (command.Lines ?? []).Select(l => (l.LineNumber, l.Quantity)).ToList(), command.Note);
         // A drop-ship order's delivery is the vendor's shipment to the customer (L17 W4): it never comes into stock.
         if (!order.IsDropShip && (await store.GetPurchasingSettingsAsync(ct))?.ReceiveIntoStock == true)
-            await PutInStockAsync(order, number, command.Date, ct);
+            await PutInStockAsync(order, number, command.Date, command.LotsWithBill, ct);
         store.Add(Audit(AuditAction.Updated, order, before));
         await store.SaveChangesAsync(ct);
         return number;
@@ -418,9 +425,13 @@ public sealed class PurchaseOrderService(
     /// Units a bill brought in before they arrived are in stock already, so they're recorded as received and left out
     /// (<see cref="StockedRowsAsync"/>).
     /// </summary>
-    private async Task PutInStockAsync(PurchaseOrder order, int number, DateOnly date, CancellationToken ct)
+    private async Task PutInStockAsync(PurchaseOrder order, int number, DateOnly date, bool lotsWithBill, CancellationToken ct)
     {
-        var rows = await StockedRowsAsync(order, number, ct);
+        var tracked = new HashSet<Guid>();
+        if (lotsWithBill)
+            tracked = (await sales.GetItemsAsync(order.Lines.Select(l => l.ItemId).OfType<Guid>().Distinct().ToList(), ct)).Values
+                .Where(i => i.Tracking != ItemTracking.None).Select(i => i.Id).ToHashSet();
+        var rows = await StockedRowsAsync(order, number, tracked, ct);
         if (rows.Count == 0)
             return;
         var lines = order.Lines.ToDictionary(l => l.LineNumber);
@@ -451,13 +462,16 @@ public sealed class PurchaseOrderService(
     /// The rows of a delivery that go into stock. A line needs in stock from deliveries what's been received less what
     /// bills brought in; a row only partly needed is split, so its other units stay on a row of their own.
     /// </summary>
-    private async Task<List<PurchaseOrderReceipt>> StockedRowsAsync(PurchaseOrder order, int number, CancellationToken ct)
+    /// <param name="withBill">Items left for the bill to bring in.</param>
+    private async Task<List<PurchaseOrderReceipt>> StockedRowsAsync(PurchaseOrder order, int number, HashSet<Guid> withBill, CancellationToken ct)
     {
         var progress = await ProgressAsync(order, ct);
         var stocked = new List<PurchaseOrderReceipt>();
         foreach (var line in order.Receipts.Where(r => r.ReceiptNumber == number).ToList().GroupBy(r => r.LineNumber))
         {
             var status = progress.Lines.First(l => l.Line.LineNumber == line.Key);
+            if (status.Line.ItemId is { } itemId && withBill.Contains(itemId))
+                continue;
             var needed = status.Received - status.BilledIntoStock - order.InStock(line.Key).Quantity;
             foreach (var row in line)
             {
@@ -582,6 +596,7 @@ public sealed class PurchaseOrderService(
         o.DropShipCustomerId,
         o.DropShipAddress,
         o.SalesOrderId,
+        o.MadeFromScan,
         Lines = o.Lines.Select(l => new { l.LineNumber, l.ItemId, l.AccountId, l.Description, l.Quantity, l.UnitName, l.UnitFactor, l.UnitCost, l.Amount }),
         Receipts = o.Receipts.Select(r => new { r.ReceiptNumber, r.Date, r.LineNumber, r.Quantity, r.Note, r.IsVoided, r.InStock, r.Value }),
     });

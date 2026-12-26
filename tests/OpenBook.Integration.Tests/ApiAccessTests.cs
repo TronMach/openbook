@@ -840,6 +840,11 @@ public sealed class AccessRulesTests
     [InlineData("/api/items/batch", "POST", UserRole.Standard)]
     [InlineData("/inventory/scan", "GET", UserRole.ViewOnly)]
     [InlineData("/api/inventory/scan", "GET", UserRole.ViewOnly)]
+    [InlineData("/inventory/receive", "GET", UserRole.ViewOnly)]
+    [InlineData("/inventory/receive/start", "POST", UserRole.Standard)]
+    [InlineData("/inventory/receive/0190a7a2-0000-7000-8000-000000000000/scan", "POST", UserRole.Standard)]
+    [InlineData("/purchases/scanned/0190a7a2-0000-7000-8000-000000000000", "GET", UserRole.ViewOnly)]
+    [InlineData("/purchases/scanned/0190a7a2-0000-7000-8000-000000000000/finish", "POST", UserRole.Standard)]
     [InlineData("/items/0190a7a2-0000-7000-8000-000000000000/barcodes", "POST", UserRole.Standard)]
     [InlineData("/items/0190a7a2-0000-7000-8000-000000000000/barcodes/add", "POST", UserRole.Standard)]
     [InlineData("/inventory/items/import", "GET", UserRole.Standard)]
@@ -931,6 +936,19 @@ public sealed class AccessRulesTests
     [InlineData("/documents", true)]
     public void Scanned_checks_are_closed_to_someone_limited_to_their_own_customers(string path, bool open) =>
         Assert.Equal(open, AccessRules.OpenToOwnCustomers(new PathString(path)));
+
+    [Fact]
+    public void Someone_with_inventory_only_scans_a_delivery_and_someone_with_purchases_finishes_it()
+    {
+        var warehouse = Principal(UserRole.Standard, new Dictionary<string, UserRole> { ["inventory"] = UserRole.Standard });
+        var buyer = Principal(UserRole.Standard, new Dictionary<string, UserRole> { ["purchases"] = UserRole.Standard });
+        Assert.True(AccessRules.Allows(warehouse, "/inventory/receive/x/scan", "POST", out _));
+        Assert.True(AccessRules.Allows(warehouse, "/inventory/receive/x/ready", "POST", out _));
+        Assert.False(AccessRules.Allows(warehouse, "/purchases/scanned/x/finish", "POST", out _));
+        Assert.True(AccessRules.Allows(buyer, "/purchases/scanned/x", "GET", out _));
+        Assert.True(AccessRules.Allows(buyer, "/purchases/scanned/x/finish", "POST", out _));
+        Assert.False(AccessRules.Allows(buyer, "/inventory/receive/x/scan", "POST", out _));
+    }
 
     [Fact]
     public void A_permission_set_can_open_the_connection_of_interactive_pages()

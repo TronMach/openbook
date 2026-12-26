@@ -1,6 +1,7 @@
 // The Scan page (/inventory/scan, L25): the camera, and looking a code up without leaving the page. A lookup fetches the
 // page itself for ?code=… and puts its #scan-result in place, so the server draws every answer once, and the page works the
-// same without this script. The barcode reader (zxing, about 1 MB, from this server) is loaded when the camera is first used.
+// same without this script. On a delivery being scanned (/inventory/receive/{id}) a scan is posted instead, one after the
+// other, and the answer put in place the same way. The barcode reader (zxing, about 1 MB, from this server) is loaded when the camera is first used.
 (() => {
     const formats = ['EAN13', 'EAN8', 'UPCA', 'UPCE', 'Code128', 'Code39', 'ITF', 'Codabar', 'QRCode', 'DataMatrix'];
     const readEvery = 100;      // ms between reads
@@ -22,27 +23,93 @@
             if (response.ok) page = new DOMParser().parseFromString(await response.text(), 'text/html');
         } catch { /* no connection: the page is opened below, and says so */ }
         if (mine !== lookup) return;
+        // Signed out, no access or an error: open it as a page, which says what's the matter.
+        if (!answer(page)) { location.href = url; return; }
+        history.replaceState(history.state, '', url);
+    }
+
+    function answer(page) {
         const result = page?.getElementById('scan-result');
         const shown = document.getElementById('scan-result');
-        // Signed out, no access or an error: open it as a page, which says what's the matter.
-        if (!result || !shown) { location.href = url; return; }
+        if (!result || !shown) return false;
         shown.replaceWith(document.adoptNode(result));
-        history.replaceState(history.state, '', url);
+        const said = $('[data-scan-said]');
+        if (said) said.textContent = result.dataset.said ?? '';
         document.dispatchEvent(new CustomEvent('ob:content'));
-        signal(result.dataset.outcome === 'found');
+        if (result.dataset.outcome) signal(result.dataset.outcome === 'found');
         if (camera) result.scrollIntoView({ block: 'nearest' });
+        return true;
     }
 
     const lookUp = code => look(`/inventory/scan?code=${encodeURIComponent(code)}`);
 
+    // ---- Adding to a delivery ----
+
+    // Waiting to be saved, in order. One that didn't get through stays first and is sent again with the same id, which the
+    // server adds only once, whether or not the first try reached it.
+    const waiting = [];
+    let sending = false;
+
+    function send(form) {
+        waiting.push({ url: form.action, body: new FormData(form), page: location.pathname });
+        pump();
+    }
+
+    async function pump() {
+        if (sending) return;
+        sending = true;
+        unsent(false);
+        let tries = 0;
+        while (waiting.length) {
+            let saved = false;
+            try {
+                const response = await fetch(waiting[0].url, { method: 'POST', body: waiting[0].body, headers: { Accept: 'text/html' }, credentials: 'same-origin' });
+                const page = response.ok ? new DOMParser().parseFromString(await response.text(), 'text/html') : null;
+                // Saved once the delivery's page answers. Drawn only while that delivery is still the one open.
+                saved = !!page?.getElementById('scan-result');
+                if (saved && waiting[0].page === location.pathname) answer(page);
+            } catch { /* no connection */ }
+            if (saved) { waiting.shift(); tries = 0; }
+            else if (++tries > 1) { unsent(true); signal(false); break; }
+            else await new Promise(done => setTimeout(done, 700));
+        }
+        sending = false;
+    }
+
+    function unsent(on) {
+        const box = $('[data-scan-unsent]');
+        if (!box) return;
+        box.hidden = !on;
+        if (on) box.querySelector('[data-scan-waiting]').textContent = String(waiting.length);
+    }
+
+    // crypto.randomUUID is only there at https addresses.
+    const newId = () => {
+        const b = crypto.getRandomValues(new Uint8Array(16));
+        b[6] = b[6] & 15 | 64;
+        b[8] = b[8] & 63 | 128;
+        const hex = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    };
+
+    function take(form, code) {
+        if (form.method !== 'post') { lookUp(code); return; }
+        form.elements.namedItem('entry').value = newId();
+        send(form);
+    }
+
+    window.addEventListener('beforeunload', e => { if (waiting.length) e.preventDefault(); });
+
     document.addEventListener('submit', e => {
-        if (!(e.target instanceof HTMLFormElement) || !e.target.matches('[data-scan-form]')) return;
+        if (!(e.target instanceof HTMLFormElement)) return;
+        if (e.target.matches('[data-scan-send]:not([data-scan-form])')) { e.preventDefault(); send(e.target); return; }
+        if (!e.target.matches('[data-scan-form]')) return;
         const box = e.target.elements.namedItem('code');
         const code = box.value.trim();
         if (!code) return;
         e.preventDefault();
         box.select();           // the next scan types over this one
-        lookUp(code);
+        take(e.target, code);
     });
 
     // Found: one high note and a short buzz. Not found (or more than one): two low notes and two buzzes.
@@ -156,8 +223,10 @@
                         taken = code;
                         seen = now;
                         const box = $('#scan-code');
-                        if (box) box.value = code;
-                        lookUp(code);
+                        if (box?.form) {
+                            box.value = code;
+                            take(box.form, code);
+                        }
                     }
                     last = code;
                 }
@@ -171,9 +240,10 @@
     const printed = found => found.symbology === 'EANUPC' && /^0\d{12}$/.test(found.text) ? found.text.slice(1) : found.text.trim();
 
     document.addEventListener('click', async e => {
-        const button = e.target instanceof Element ? e.target.closest('[data-scan-start], [data-scan-stop], [data-scan-light]') : null;
+        const button = e.target instanceof Element ? e.target.closest('[data-scan-start], [data-scan-stop], [data-scan-light], [data-scan-again]') : null;
         if (!button) return;
-        if (button.matches('[data-scan-start]')) start(button.closest('[data-scan-camera]'));
+        if (button.matches('[data-scan-again]')) pump();
+        else if (button.matches('[data-scan-start]')) start(button.closest('[data-scan-camera]'));
         else if (button.matches('[data-scan-stop]')) stop();
         else if (camera) {
             const on = button.getAttribute('aria-pressed') !== 'true';
@@ -190,6 +260,7 @@
     function begin() {
         if (camera && !camera.video.isConnected) stop();
         const panel = $('[data-scan-camera]');
+        if (waiting.length) pump();         // left by a page moved on from while there was no connection
         if (!panel) return;
         const possible = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
         panel.hidden = !possible;

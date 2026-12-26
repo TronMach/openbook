@@ -216,6 +216,37 @@ A product can have up to 20 more codes, such as another maker's or an old one st
 
 The same retail code can be written with 12, 13 or 14 digits (scanners differ in the zeros they put in front). OpenBook treats those as one code. If two of your products already have the same code written differently, the Scan page asks which one you mean.
 
+## Receiving by scanning
+
+Scan a delivery as you unpack it instead of typing what came. Nothing is received while you scan: the list collects what you scanned until someone checks it and finishes it. Scanning needs the *standard* role in inventory, and finishing needs it in purchases.
+
+**Start** in one of three ways:
+
+- On the purchase order, under **Receive goods**, select **Receive by scanning**.
+- On a packing slip in the [document inbox](16-document-inbox.md) that has its purchase order chosen, select **Receive by scanning**. The list then also shows what the slip says.
+- **Inventory → Receive by scanning**: choose the purchase order, or under **Without an order** the vendor (and the warehouse, if you have several), then **Start scanning**.
+
+Starting an order someone is already scanning joins them, so two phones can work on one delivery without counting it twice.
+
+**Scan** with the camera, a barcode scanner or by typing, as on [the Scan page](#scanning-looking-a-product-up). Each scan adds one, or one case when the barcode is on a case. For a full box, scan one, type the count beside the product and select **Set**. The list shows what's **To come** and what's **Scanned**, and says when something is more than ordered or not on the order. If the connection drops, the page keeps the scans that weren't saved: select **Try again** before you leave the page.
+
+**A barcode no product has** goes on the list under **Barcodes no product has**, so you can go on scanning. Before the delivery can be finished, **Put it on a product** or **Take it off**.
+
+**Finish** with **Check and finish**. If you can't open that, select **Ready to check**: the delivery appears under **To do** on the home page of people with access to purchases. **Go on scanning** opens it again. **Drop this delivery** throws the scans away.
+
+The check page shows what's missing, which stays on the order as still to come. For anything the order doesn't cover, choose:
+
+- **Keep it**: it goes on a new purchase order for the same vendor, received with this delivery.
+- **Leave it out**: it's going back, or doesn't count.
+
+This also comes up when single ones don't make an exact part of the unit ordered, such as 7 from a case of 12. OpenBook receives the whole cases on the order and asks what to do with the 7, rather than rounding them.
+
+Enter the date the goods came and select **Receive these goods**. When there was no order, OpenBook makes one from the scan, so the vendor's bill has something to match. An order made this way says **Made from scanning, check the costs**: its costs come from the vendor's last bill, another vendor's, or the product's purchase cost, so compare them with the bill. When nothing says what a product costs, the page asks for it.
+
+**When stock goes up.** Usually with the vendor's bill. To have goods in stock as soon as a delivery is finished, an accountant turns on receiving into stock in the approval settings ([Receiving goods](15-purchase-orders.md#receiving-goods)). Products with lot or serial numbers always come in with the bill, where the numbers are entered.
+
+**For someone who only works in the warehouse**, make a permission set with *standard* in inventory and nothing else, and tick **Hide what items cost** ([Users](08-users-and-backups.md)). They can scan deliveries and never see a cost.
+
 ## Barcode labels
 
 **Inventory → Labels** prints sheets of Code 128 barcode labels (Letter, 3 × 10, 2⅝" × 1") for chosen items, as a PDF. A barcode too long to print with bars a scanner can read (about 25 letters, or more digits, since digits pack two to a symbol) is refused with the item's name: give it a shorter one.

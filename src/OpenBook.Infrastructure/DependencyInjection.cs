@@ -107,6 +107,7 @@ public static partial class DependencyInjection
         services.AddScoped<OpenBook.Application.Nonprofit.INonprofitStore, EfNonprofitStore>();
         services.AddScoped<OpenBook.Application.Capture.ICaptureStore, EfCaptureStore>();
         services.AddScoped<OpenBook.Application.Drafts.IDraftStore, EfDraftStore>();
+        services.AddScoped<OpenBook.Application.Inventory.IScanStore, EfScanStore>();
         services.AddScoped<OpenBook.Application.Documents.IDocumentStore, EfDocumentStore>();
         services.AddScoped<OpenBook.Application.CustomFields.ICustomFieldStore, EfCustomFieldStore>();
         services.AddScoped<OpenBook.Application.Forms.IFormDesignStore, EfFormDesignStore>();

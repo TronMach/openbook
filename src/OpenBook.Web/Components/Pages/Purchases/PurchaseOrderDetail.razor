@@ -4,6 +4,7 @@
 @inject VendorService VendorService
 @inject BillApprovalService Approvals
 @inject SalesOrderService SalesOrders
+@using OpenBook.Application.Inventory
 
 <PageTitle>Purchase order @(_order?.Number) · OpenBook</PageTitle>
 
@@ -83,6 +84,14 @@
             </tbody>
         </table>
     </div>
+
+    @if (_order.MadeFromScan && !_progress.Started)
+    {
+        <div class="alert notice" role="status">
+            <strong>@L["Made from scanning, check the costs."]</strong>
+            @L["These goods came without an order. The unit costs are from your own records, not from the vendor: compare them with the vendor's bill when you enter it."]
+        </div>
+    }
 
     @if (_order.Receipts.Count > 0)
     {
@@ -179,6 +188,15 @@
                 <ClosedPeriodPassword Visible="Password" Interactive="false" Id="closing-password-receive" />
                 <div class="actions"><button type="submit">Record receipt</button></div>
             </PostForm>
+            @if (ScanReceivingService.CanReceive(_order))
+            {
+                <PostForm Action="/inventory/receive/start" data-enhance="false">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="order" value="@_order.Id" />
+                    <p class="muted">@L["Or scan the barcodes as you unpack, with a phone or a barcode scanner."]</p>
+                    <div class="actions"><button type="submit" class="secondary">@L["Receive by scanning"]</button></div>
+                </PostForm>
+            }
         </div>
     }
 

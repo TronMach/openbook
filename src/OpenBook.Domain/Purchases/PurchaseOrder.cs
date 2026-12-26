@@ -163,6 +163,11 @@ public sealed class PurchaseOrder
 
     public bool IsDropShip => DropShipCustomerId is not null;
 
+    /// <summary>Made from goods scanned as they arrived (L25 I2), so its costs come from our own records, not from the vendor.</summary>
+    public bool MadeFromScan { get; private set; }
+
+    public void MarkMadeFromScan() => MadeFromScan = true;
+
     /// <summary>
     /// Ships the order to a customer (or, with null, to you again), with the address to ship to. Only before anything is
     /// received or billed (the service checks billing): what's come in has gone into stock or not by now.

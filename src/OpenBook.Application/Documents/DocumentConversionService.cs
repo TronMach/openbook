@@ -186,6 +186,13 @@ public sealed class DocumentConversionService(
         return (await purchases.GetPurchaseOrderAsync(order.Id, ct))!;
     }
 
+    /// <summary>
+    /// Marks a packing slip done whose goods were counted by scanning (L25 I2): the order they were received on is what it
+    /// became. Called inside the scan's own transaction.
+    /// </summary>
+    internal async Task FinishScannedAsync(Guid id, Guid orderId, CancellationToken ct) =>
+        await FinishAsync(await OpenAsync(id, DocumentKind.PackingSlip, ct), "purchase_order", orderId, ct);
+
     /// <summary>Makes a purchase order from a vendor's quote: inventory items as item lines, everything else as category lines.</summary>
     public async Task<PurchaseOrder> MakePurchaseOrderAsync(Guid id, DocumentAccounts accounts, CancellationToken ct = default)
     {
