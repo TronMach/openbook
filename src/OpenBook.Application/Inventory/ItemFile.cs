@@ -139,7 +139,7 @@ public sealed class ItemFileService(
     [
         IdHeader, "Item", "Type", "Active", "Description", "Category", "Barcode", "Price", "Purchase cost", "Taxable", "Income account",
         "Inventory asset account", "Cost account", "Cost method", "Tracking", "Preferred vendor", "Reorder point", "Reorder quantity",
-        "Lead time days", "Weight", "Volume", "Unit", "Pack", "Pack size", "Whole packs only", "Minimum order", "Quantity breaks", "On hand",
+        "Lead time days", "Weight", "Volume", "Unit", "Pack", "Pack size", "Whole packs only", "Minimum order", "Other barcodes", "Quantity breaks", "On hand",
     ];
 
     /// <summary>Every item (inactive ones too) as CSV, with the On hand of <paramref name="warehouseId"/> (null: the default warehouse).</summary>
@@ -184,6 +184,7 @@ public sealed class ItemFileService(
                 item.PackSize is { } packSize ? Number(packSize) : null,
                 item.SellsInWholePacks ? "Yes" : "No",
                 item.MinimumOrder is { } minimum ? Number(minimum) : null,
+                BarcodesText(item.OtherBarcodes),
                 BreaksText(item.QuantityBreaks),
             };
             cells.AddRange(context.Levels.Select(l => l.LineFor(item.Id) is { } line ? LevelText(line.Kind, line.Value) : null));
@@ -486,6 +487,7 @@ public sealed class ItemFileService(
         var packSizeCol = Ours("Pack size", "Units per pack");
         var wholePacksCol = Ours("Whole packs only");
         var minimumCol = Ours("Minimum order");
+        var otherBarcodesCol = Ours("Other barcodes");
         var breaksCol = Ours("Quantity breaks");
         var onHandCol = Either(["On hand", "Quantity on hand", "Qty on hand", "Quantity"], ["Quantity on hand", "On hand"]);
         var levelCols = quickBooks ? [] : context.Levels.Select(l => (Level: l, Column: Col(LevelPrefix + l.Name))).Where(x => x.Column is not null).ToList();
@@ -664,6 +666,9 @@ public sealed class ItemFileService(
                     // L17 W4: a blank cell clears them; an absent column keeps them.
                     MinimumOrder: Present(minimumCol) ? F(minimumCol) is { } mo ? Rate(mo, "minimum order") : 0m : null,
                     SellsInWholePacks: Present(wholePacksCol) ? F(wholePacksCol) is { } wp && YesNo(wp, "Whole packs only") : null,
+                    OtherBarcodes: Present(otherBarcodesCol) ? ParseBarcodes(F(otherBarcodesCol)) : before?.OtherBarcodes,
+                    // The file has no units: an item keeps its own, which its other barcodes are checked against.
+                    Units: before?.Units,
                     AutoBuild: before?.AutoBuild ?? false,
                     SellShort: before?.SellShort ?? ShortStock.Company);
                 if (tracked)
@@ -688,12 +693,12 @@ public sealed class ItemFileService(
                 if (byName.TryGetValue(normalizedName, out var other) && other.Id != existing?.Id && !targets.Contains(other.Id)
                     && rows.All(r => r.Existing?.Id != other.Id))
                     throw new DomainException("item.name_taken", $"There's already a product or service named '{normalizedName}'.");
-                if (Item.NormalizeBarcode(details.Barcode) is { } code)
+                foreach (var code in new[] { details.Barcode }.Concat((details.OtherBarcodes ?? []).Select(b => b.Code)).Select(Item.NormalizeBarcode).OfType<string>())
                 {
                     if (barcodes.TryGetValue(code, out var codeLine))
                         throw new DomainException("import.barcode_taken", $"Line {codeLine} has the barcode {code} too.");
                     barcodes[code] = record.Line;
-                    if (context.Items.Values.FirstOrDefault(i => i.Id != existing?.Id && string.Equals(i.Barcode, code, StringComparison.OrdinalIgnoreCase)) is { } holder
+                    if (context.Items.Values.FirstOrDefault(i => i.Id != existing?.Id && i.HasAnyCode([code])) is { } holder
                         && rows.All(r => r.Existing?.Id != holder.Id))
                         throw new DomainException("item.barcode_taken", $"{holder.Name} already has the barcode {code}.");
                 }
@@ -946,6 +951,8 @@ public sealed class ItemFileService(
         Add("Description", before.Description, string.IsNullOrWhiteSpace(after.Description) ? null : after.Description.Trim());
         Add("Category", before.Category, after.Category is { Length: > 0 } c ? c.Trim() : null);
         Add("Barcode", before.Barcode, Item.NormalizeBarcode(after.Barcode));
+        if (after.OtherBarcodes is not null)
+            Add("Other barcodes", BarcodesText(before.OtherBarcodes ?? []), BarcodesText(after.OtherBarcodes));
         Add("Price", Number(before.Rate), Number(after.Rate));
         Add("Purchase cost", Number(before.PurchaseCost), Number(after.PurchaseCost));
         Add("Taxable", before.Taxable ? "Yes" : "No", after.Taxable ? "Yes" : "No");
@@ -982,6 +989,15 @@ public sealed class ItemFileService(
         if (after.MinimumOrder is { } newMinimum)
             Add("Minimum order", Shown(before.MinimumOrder), Shown(newMinimum == 0m ? null : newMinimum));
     }
+
+    /// <summary>"5012345678900; 15012345678907 = case": each other barcode, with the unit it's printed on when that isn't a single one.</summary>
+    private static string? BarcodesText(IReadOnlyList<ItemBarcode> barcodes) =>
+        barcodes.Count == 0 ? null : string.Join("; ", barcodes.OrderBy(b => b.Code, StringComparer.Ordinal).Select(b => b.Unit is null ? b.Code : $"{b.Code} = {b.Unit}"));
+
+    private static List<ItemBarcode> ParseBarcodes(string? text) =>
+        [.. (text ?? string.Empty).Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(part => part.Split('=', 2, StringSplitOptions.TrimEntries))
+            .Select(part => new ItemBarcode(part[0], part.Length > 1 && part[1].Length > 0 ? part[1] : null))];
 
     private static RowPlan Failed(int line, string? name, string message) =>
         new() { Line = line, Name = name, Status = ItemFileRowStatus.Error, Message = message };

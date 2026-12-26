@@ -11,6 +11,12 @@ namespace OpenBook.Application.Sales;
 /// <summary>One option of a style's variants: its name and values ("Size": S, M, L).</summary>
 public sealed record VariantOption(string Name, IReadOnlyList<string> Values);
 
+/// <summary>A scanned code found on an item (L25).</summary>
+/// <param name="Unit">The item's unit it's printed on ("case"); null for a single one.</param>
+/// <param name="Factor">How many base units that is.</param>
+/// <param name="Code">The code as the item has it.</param>
+public sealed record CodeMatch(Item Item, string? Unit, decimal Factor, string Code);
+
 /// <summary>Products and services.</summary>
 public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore purchases, AccountService accounts, IInventoryStore inventory, InventoryAccounts inventoryAccounts, IClock clock, ICurrentUser user,
     CustomerAccess access)
@@ -34,11 +40,53 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
         (await store.GetItemsAsync([id], ct)).GetValueOrDefault(id);
 
     /// <summary>The item with this barcode (ignoring case and surrounding spaces), active or not.</summary>
-    public async Task<Item?> FindByBarcodeAsync(string barcode, CancellationToken ct = default)
+    public async Task<Item?> FindByBarcodeAsync(string barcode, CancellationToken ct = default) =>
+        await FindCodeAsync(barcode, ct) is [var match, ..] ? match.Item : null;
+
+    /// <summary>
+    /// What a scanned code is (L25): the item, active or not, and the unit it's printed on. The very same code wins; else
+    /// another way of writing a retail code (<see cref="Barcodes"/>), which items entered before that rule may share, so
+    /// there can be several to choose from (active ones first). Nothing when no item has it.
+    /// </summary>
+    public async Task<IReadOnlyList<CodeMatch>> FindCodeAsync(string? barcode, CancellationToken ct = default)
     {
         var code = barcode?.Trim();
-        return string.IsNullOrEmpty(code) ? null : (await store.ListItemsAsync(ct))
-            .FirstOrDefault(i => string.Equals(i.Barcode, code, StringComparison.OrdinalIgnoreCase) || i.UnitByBarcode(code) is not null);
+        if (string.IsNullOrEmpty(code) || code.Length > 50)
+            return [];
+        var matches = (await store.ListItemsByCodeAsync(Barcodes.Forms(code), ct))
+            .Select(i => i.FindCode(code) is { } found ? new CodeMatch(i, found.Unit, i.UnitFor(found.Unit).Factor, found.Code) : null)
+            .OfType<CodeMatch>()
+            .OrderByDescending(m => m.Item.IsActive).ThenBy(m => m.Item.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        return matches.FirstOrDefault(m => string.Equals(m.Code, code, StringComparison.OrdinalIgnoreCase)) is { } exact ? [exact] : matches;
+    }
+
+    /// <summary>
+    /// Puts a scanned code on an item: as its own barcode (or its unit's) when it has none yet, else among its other
+    /// barcodes. Refused when any item has the code already.
+    /// </summary>
+    public async Task<Item> AddCodeAsync(Guid id, string code, string? unit = null, CancellationToken ct = default)
+    {
+        var item = await GetAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        var clean = Item.NormalizeBarcode(code) ?? throw new DomainException("item.barcode_required", "Scan or type the barcode first.");
+        if (item.FindCode(clean) is not null)
+            throw new DomainException("item.barcode_taken", $"{item.Name} already has the barcode {clean}.");
+        var (name, _) = item.UnitFor(unit);
+        var details = item.Details();
+        details = name is null
+            ? item.Barcode is null ? details with { Barcode = clean } : details with { OtherBarcodes = [.. item.OtherBarcodes, new ItemBarcode(clean)] }
+            : item.Units.First(u => u.Name == name).Barcode is null
+                ? details with { Units = [.. item.Units.Select(u => u.Name == name ? u with { Barcode = clean } : u)] }
+                : details with { OtherBarcodes = [.. item.OtherBarcodes, new ItemBarcode(clean, name)] };
+        return await UpdateAsync(id, details, ct);
+    }
+
+    /// <summary>Replaces the item's other barcodes.</summary>
+    public async Task<Item> SetOtherBarcodesAsync(Guid id, IReadOnlyList<ItemBarcode> barcodes, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(barcodes);
+        var item = await GetAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        return await UpdateAsync(id, item.Details() with { OtherBarcodes = barcodes }, ct);
     }
 
     public async Task<Item> CreateAsync(ItemDetails details, CancellationToken ct = default)
@@ -117,7 +165,7 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
             var name = Item.NormalizeName($"{style.Name} - {string.Join(" / ", values)}");
             if (items.Any(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)) || created.Any(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)))
                 continue;
-            var variant = Item.Create(style.Details() with { Name = name, Barcode = null, Units = [.. style.Units.Select(u => u with { Barcode = null })] });
+            var variant = Item.Create(style.Details() with { Name = name, Barcode = null, OtherBarcodes = [], Units = [.. style.Units.Select(u => u with { Barcode = null })] });
             variant.SetQuantityBreaks(style.QuantityBreaks.Select(b => (b.FromQuantity, b.Kind, b.Value)));
             variant.MakeVariantOf(style, string.Join(", ", cleaned.Select((o, i) => $"{o.Name}: {values[i]}")));
             created.Add(variant);
@@ -404,11 +452,15 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
         var (items, chart) = known;
         if (items.Any(i => i.Id != except && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)))
             throw new DomainException("item.name_taken", $"There's already a product or service named '{name}'.");
-        // A barcode is one item's (or one of its units') only: the item's own and its units' are checked against every other item's.
-        var others = items.Where(i => i.Id != except);
-        foreach (var barcode in new[] { Item.NormalizeBarcode(details.Barcode) }.Concat((details.Units ?? []).Select(u => Item.NormalizeBarcode(u.Barcode))).OfType<string>())
+        // A barcode is one item's (or one of its units') only: the item's codes are checked against every other item's. Another
+        // way of writing a retail code (Barcodes) counts too, but only for a code the item is given now: books from before
+        // L25 may hold both, and mustn't be kept from saving anything else.
+        var had = except is { } self ? items.FirstOrDefault(i => i.Id == self)?.Codes ?? [] : [];
+        foreach (var barcode in new[] { details.Barcode }.Concat((details.Units ?? []).Select(u => u.Barcode)).Concat((details.OtherBarcodes ?? []).Select(b => b.Code))
+            .Select(Item.NormalizeBarcode).OfType<string>())
         {
-            if (others.FirstOrDefault(i => string.Equals(i.Barcode, barcode, StringComparison.OrdinalIgnoreCase) || i.UnitByBarcode(barcode) is not null) is { } other)
+            var forms = had.Any(h => string.Equals(h.Code, barcode, StringComparison.OrdinalIgnoreCase)) ? [barcode] : Barcodes.Forms(barcode);
+            if (items.FirstOrDefault(i => i.Id != except && i.HasAnyCode(forms)) is { } other)
                 throw new DomainException("item.barcode_taken", $"{other.Name} already has the barcode {barcode}.");
         }
 
@@ -473,5 +525,6 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
         Components = i.Components.Select(c => new { c.ComponentItemId, c.Quantity }).ToList(),
         QuantityBreaks = i.QuantityBreaks.Select(b => new { b.FromQuantity, Kind = b.Kind.ToString(), b.Value }).ToList(),
         Units = i.Units.Select(u => new { u.Name, u.Factor, u.Price, u.Barcode }).ToList(),
+        OtherBarcodes = i.OtherBarcodes.Select(b => new { b.Code, b.Unit }).ToList(),
     });
 }

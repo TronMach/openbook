@@ -15797,6 +15797,30 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                                 .HasForeignKey("ItemId");
                         });
 
+                    b.OwnsMany("OpenBook.Domain.Sales.ItemBarcode", "OtherBarcodes", b1 =>
+                        {
+                            b1.Property<Guid>("ItemId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Code")
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)");
+
+                            b1.Property<string>("Unit")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
+                            b1.HasKey("ItemId", "Code");
+
+                            b1.HasIndex("Code")
+                                .IsUnique();
+
+                            b1.ToTable("ItemBarcodes", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ItemId");
+                        });
+
                     b.OwnsMany("OpenBook.Domain.Sales.ItemComponent", "Components", b1 =>
                         {
                             b1.Property<Guid>("ItemId")
@@ -15858,6 +15882,8 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         });
 
                     b.Navigation("Components");
+
+                    b.Navigation("OtherBarcodes");
 
                     b.Navigation("QuantityBreaks");
 

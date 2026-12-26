@@ -1,6 +1,6 @@
 # Live inventory by barcode (L25, planned 2026-12-25)
 
-The plan for keeping stock right by scanning: the vendor's paperwork (or the purchase order) says what should arrive, and a phone or a scanner confirms what did. The same scanning then counts shelves, moves stock and picks orders. Nothing here is built yet. Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes; move each step's rules into its area's file (`inventory.md`, `purchases.md`, `sales.md`, `platform.md`) as it's built. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
+The plan for keeping stock right by scanning: the vendor's paperwork (or the purchase order) says what should arrive, and a phone or a scanner confirms what did. The same scanning then counts shelves, moves stock and picks orders. I1 was built 2026-12-26, all but the trial on real phones, which needs the phones; the rules are in `inventory.md` (Scanning). Each step is its own commit (or pull request) with its tests, the user guide chapter it changes and its area notes; move each step's rules into its area's file (`inventory.md`, `purchases.md`, `sales.md`, `platform.md`) as it's built. Sizes follow `ROADMAP.md` (Token usage estimate): S 0.5–1 M tokens, M 2–4 M, L 5–10 M.
 
 ## What exists to build on
 
@@ -43,6 +43,14 @@ Total: about 20–35 M tokens. I1 and I2 come first: together they make stock li
 - **Costs stay out of the way.** The scanning pages show no cost or price, whoever opens them, except where a person allowed to see cost must give one.
 
 ## I1 Scan and look up (L)
+
+**Built 2026-12-26.** What differs from the plan below:
+
+- The trial is still to do, on the real page rather than a throwaway one. Until it passes, only a made-up camera in a test browser has read a code.
+- The lookup runs in the database over the item tables (at most three spellings of a code), but not by an index: codes are compared ignoring case.
+- A new product starts on the ordinary new item page with the code filled in, not a short form. The unknown line "on the session" comes with I2, which brings sessions.
+- The document inbox, channel SKUs and opening stock match only a single one's code, so a case is never counted as one. Those files still say cases in their own ways (I3).
+
 
 **Trial first (S), before the rest is built.** One throwaway page, tried on a real iPhone (Safari, and OpenBook added to the Home Screen) and a real Android phone (Chrome), through both `https` addresses:
 

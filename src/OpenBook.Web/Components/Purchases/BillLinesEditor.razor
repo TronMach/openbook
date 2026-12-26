@@ -34,7 +34,7 @@
                     @if (Items.Count > 0)
                     {
                         <td>
-                            <SearchSelect Options="ItemOptions" @bind-Value="line.ItemId" @bind-Value:after="() => ItemChangedAsync(line)" EmptyText="(none)" Placeholder="Find an item…" AriaLabel="Inventory item" OpenOnFocus="false" />
+                            <SearchSelect Options="ItemOptions" @bind-Value="line.ItemId" @bind-Value:after="() => ItemChangedAsync(line)" UnitScanned="unit => UnitScannedAsync(line, unit)" EmptyText="(none)" Placeholder="Find an item…" AriaLabel="Inventory item" OpenOnFocus="false" />
                         </td>
                         <td>
                             @if (line.ItemId is not null)
@@ -238,6 +238,10 @@
         line.UnitFactor = null;
         return QuantityChangedAsync(line);
     }
+
+    // A scanned code says which unit it's printed on, so a case's puts the line in cases (L25).
+    private Task UnitScannedAsync(BillLineModel line, string? unit) =>
+        line.Unit == unit || Items.FirstOrDefault(i => i.Id == line.ItemId) is not { } item ? Task.CompletedTask : SetUnitAsync(line, item, new ChangeEventArgs { Value = unit });
 
     private Task RemoveAsync(BillLineModel line)
     {

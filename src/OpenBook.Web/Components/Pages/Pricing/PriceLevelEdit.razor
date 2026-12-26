@@ -373,7 +373,7 @@
         var typed = Q?.Trim();
         _matches = items
             .Where(i => string.IsNullOrEmpty(typed) || i.Name.Contains(typed, StringComparison.CurrentCultureIgnoreCase)
-                || i.Description?.Contains(typed, StringComparison.CurrentCultureIgnoreCase) == true || string.Equals(i.Barcode, typed, StringComparison.OrdinalIgnoreCase))
+                || i.Description?.Contains(typed, StringComparison.CurrentCultureIgnoreCase) == true || i.FindCode(typed) is not null)
             .Where(i => string.IsNullOrEmpty(Type) || i.Type.ToString() == Type)
             .Where(i => string.IsNullOrEmpty(Category) || string.Equals(i.Category, Category, StringComparison.CurrentCultureIgnoreCase))
             .Where(i => field is null || (_fields.ItemValues.GetValueOrDefault(i.Id)?.GetValueOrDefault(field.Id) is { } v

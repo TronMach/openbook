@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Fails when a NuGet package OpenBook uses, directly or through another, has a licence the project can't take.
+    Fails when a NuGet package OpenBook uses, directly or through another, or a browser file it ships from elsewhere,
+    has a licence the project can't take.
 
 .DESCRIPTION
     OpenBook is AGPL-3.0-or-later, so every dependency must be under a permissive licence compatible with it (MIT,
@@ -9,7 +10,11 @@
     its licence only as a file or a link can't be read automatically: it passes only once someone has read the licence
     and listed it in $Reviewed below, with what it is. PDFsharp-MigraDoc must stay at 6.2.4, its last MIT release (later
     ones are AGPL or commercial). A package in $TestsOnly may have the licence written there, but only while nothing outside
-    tests/ uses it, directly or through another package: it never ships. Exits 1 when something fails, so the CI
+    tests/ uses it, directly or through another package: it never ships.
+
+    Browser files from other projects (the barcode reader) are listed in tools/browser-files.json with their version,
+    source, licence and SHA-256: each must be there, be what was listed, and come with its licence texts, and no .wasm
+    under wwwroot may be missing from the list. Exits 1 when something fails, so the CI
     workflow stops.
 
 .EXAMPLE
@@ -113,6 +118,27 @@ try {
             $where = if ($license) { "a file in the package ($($license.InnerText.Trim()))" } elseif ($url) { $url.InnerText.Trim() } else { 'nowhere' }
             $failures += "$id $version`: its licence is given as $where. Read it, and if it's permissive, add the package to `$Reviewed in tools/check-licences.ps1."
         }
+    }
+
+    $web = Join-Path $root 'src/OpenBook.Web/wwwroot'
+    $listed = @()
+    foreach ($entry in (Get-Content (Join-Path $PSScriptRoot 'browser-files.json') -Raw -Encoding UTF8 | ConvertFrom-Json)) {
+        $label = "$($entry.name) $($entry.version) (tools/browser-files.json)"
+        if (Test-Expression $entry.licence) { $counts["$($entry.licence) (browser files)"] = 1 + [int]$counts["$($entry.licence) (browser files)"] }
+        else { $failures += "$label`: $($entry.licence) isn't on the list of licences OpenBook can use." }
+        $folder = Join-Path $root $entry.folder
+        foreach ($file in $entry.files) {
+            $path = Join-Path $folder $file.name
+            $listed += [IO.Path]::GetFullPath($path)
+            if (-not (Test-Path $path)) { $failures += "$label`: $($file.name) isn't there." }
+            elseif ((Get-FileHash $path -Algorithm SHA256).Hash -ne $file.sha256) { $failures += "$label`: $($file.name) isn't the file that was listed (its SHA-256 differs)." }
+        }
+        foreach ($text in $entry.licenceFiles) {
+            if (-not (Test-Path (Join-Path $folder $text))) { $failures += "$label`: its licence text $text isn't there." }
+        }
+    }
+    foreach ($wasm in (Get-ChildItem $web -Filter '*.wasm' -Recurse)) {
+        if ($listed -notcontains $wasm.FullName) { $failures += "$($wasm.Name) in wwwroot isn't listed in tools/browser-files.json." }
     }
 
     $summary = ($counts.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Value) $($_.Name)" }) -join ', '

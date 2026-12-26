@@ -21,7 +21,7 @@ If you sell goods you keep in stock, make them **inventory** items. OpenBook the
 - **Minimum order** and **Sold only in whole packs** (below).
 - **Costing**: **FIFO (first in, first out)**, or **Weighted average**, which costs every sale at the average of what's on hand.
 - **Lot or serial numbers**: none, lots, or serial numbers (below).
-- **Barcode**: scanning it into any item picker chooses the item.
+- **Barcode**: scanning it into any item picker chooses the item, and [the Scan page](#scanning-looking-a-product-up) looks it up.
 - **Selling more than is on hand**: follow the company's setting, or always or never allow it for this item (below).
 
 Once stock has moved, the type, asset account, costing and lot/serial setting are fixed, so the history stays consistent.
@@ -41,7 +41,7 @@ An item's **Unit** (such as "each") is its *base unit*: stock, cost and quantity
 - **Unit**: its name, such as "case" or "box".
 - **How many**: how many base units are in one, such as 12. It can be less than one, such as a "half" of 0.5.
 - **Price** (optional): the price of one. Blank charges the item's price times how many are in it, so a case of 12 at 1.00 each is 12.00. A lower case price gives a case discount.
-- **Barcode** (optional): scanning it into an item picker finds the item. No two items or units can share a barcode.
+- **Barcode** (optional): scanning it into an item picker on a sales or purchase line finds the item and puts the line in that unit. No two items or units can share a barcode.
 
 On invoices, sales receipts, estimates, sales orders and credit memos, and on purchase orders, bills and vendor credits, a line for such an item has a unit choice beside its quantity. The quantity and price (or cost) are then per that unit: "2 case at 11.00" is 22.00 and takes 24 each from stock. Picking a unit puts in its price; automatic prices (price levels, quantity breaks and price rules) move a unit's price by the same share as the item's, and quantity breaks count base units across the document's lines. Documents and printed forms show the unit beside the line, for example "Widget (case of 12 each)", with the unit's barcode in the SKU column.
 
@@ -112,6 +112,7 @@ To change many items at once, or keep a list outside OpenBook, use **Inventory â
 **Download items.csv** gives one row per product or service, inactive ones too. Each row has:
 
 - **Item ID** and **Item** (the name), then **Type**, **Active**, **Description**, **Category** and **Barcode**.
+- **Other barcodes**, separated by semicolons. One printed on a unit has the unit after an equals sign: `5012345678900; 15012345678907 = case`.
 - Pricing: **Price**, **Purchase cost**, **Quantity breaks** (written like `10: 5%; 50: 8.00`, meaning 5% off from 10 units and 8.00 each from 50), and a **Price level:** column for each per-item price level.
 - **Taxable**, the accounts (full name or number), **Cost method**, **Tracking**, **Preferred vendor**, the reorder settings, **Weight** and **Volume** per unit, and **Unit**, **Pack** and **Pack size** (a blank cell clears them; a blank **Pack** clears the size too), **Whole packs only** (Yes or No) and **Minimum order** (blank for none).
 - **On hand** in the warehouse you choose.
@@ -121,7 +122,7 @@ Change it in a spreadsheet, add rows for new items (leave their Item ID blank, a
 
 - Rows match items by Item ID, so a changed name renames the item. Without an ID they match by name.
 - A column you delete changes nothing.
-- A blank cell keeps the type, active, price, purchase cost, taxable, accounts, cost method and tracking, and clears everything else (description, category, barcode, vendor, reorder settings, quantity breaks, level prices, custom fields).
+- A blank cell keeps the type, active, price, purchase cost, taxable, accounts, cost method and tracking, and clears everything else (description, category, barcode, other barcodes, vendor, reorder settings, quantity breaks, level prices, custom fields).
 - A changed **On hand** becomes one inventory adjustment dated **Stock changes dated**, against **Inventory Shrinkage** or, for starting stock, **Opening Balance Equity**, by what the cell was changed by: 10 changed to 12 adds two. A blank On hand leaves stock alone. Items with lot or serial numbers are adjusted lot by lot instead.
 - Price rules aren't in the file: they cover many items and live under **Pricing**.
 - A column OpenBook doesn't have is listed under **Columns OpenBook doesn't have**: tick it to make an item custom field (text) of that name and fill it in from the file. Making custom fields needs the accountant role. One file can make at most 100.
@@ -191,6 +192,29 @@ Freight, duty and customs charges are part of what stock cost you. **Inventory â
 5. **Post landed cost**.
 
 The part for stock on hand on the landed cost's date raises its cost; the part for stock already sold by then goes to cost of goods sold. A sale dated before a landed cost isn't charged any of it. If stock that was on hand then has since been sold, the cost stays with what's left of that delivery and goes to cost of goods sold as it sells.
+
+## Scanning: looking a product up
+
+**Inventory â†’ Scan** tells you what a barcode is and what you have of it. There are three ways to give it a code:
+
+- **Use the camera** (phones, tablets and computers with a camera): allow the camera when the browser asks, then hold the bars inside the frame. The page beeps and, on phones that can, buzzes: once when the product is found, twice when it isn't. **Light** turns the phone's light on where the phone allows it. **Stop the camera** when you're done; it also stops when you leave the page or lock the phone.
+- **A barcode scanner** connected by USB or Bluetooth: scan while the **Barcode** box is selected.
+- **Typing** the number under the bars, then **Look up**.
+
+The answer shows the quantity on hand (by warehouse and bin when you use them), what's held for sales orders, what's on purchase orders and the reorder point. A case's barcode also says how many are in it. Costs and prices aren't shown.
+
+**When no product has the barcode**, choose what it is (both need the *standard* role):
+
+- **It's a product we have**: find the product, select **Continue**, say whether the barcode is printed on a single one or on one of its units, and select **Add the barcode**.
+- **New product** opens a new product with the barcode filled in, and comes back to the Scan page once it's saved.
+
+**The camera needs an https address.** Browsers only allow a camera on a secure page, so at an address like `http://192.168.1.20:5080` the page says so and offers the other two ways. [Reaching OpenBook from outside](08-users-and-backups.md#reaching-openbook-from-outside) gives it an https address, which works in the office too.
+
+### Other barcodes
+
+A product can have up to 20 more codes, such as another maker's or an old one still on the shelf. They're under **Other barcodes** on the product's page, each with what it's **printed on** (a single one, or one of its units). The Scan page adds them for you. Merging two items moves the barcodes to the one you keep.
+
+The same retail code can be written with 12, 13 or 14 digits (scanners differ in the zeros they put in front). OpenBook treats those as one code. If two of your products already have the same code written differently, the Scan page asks which one you mean.
 
 ## Barcode labels
 

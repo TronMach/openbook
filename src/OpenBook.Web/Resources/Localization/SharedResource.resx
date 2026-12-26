@@ -494,6 +494,12 @@
   <data name="A shorter menu and a home page that shows each step of the work" xml:space="preserve">
     <value>A shorter menu and a home page that shows each step of the work</value>
   </data>
+  <data name="A single one" xml:space="preserve">
+    <value>A single one</value>
+  </data>
+  <data name="A single one ({0})" xml:space="preserve">
+    <value>A single one ({0})</value>
+  </data>
   <data name="A state or local government" xml:space="preserve">
     <value>A state or local government</value>
   </data>
@@ -511,6 +517,9 @@
   </data>
   <data name="A W-4 is on file" xml:space="preserve">
     <value>A W-4 is on file</value>
+  </data>
+  <data name="A {0} of {1}" xml:space="preserve">
+    <value>A {0} of {1}</value>
   </data>
   <data name="Accepted" xml:space="preserve">
     <value>Accepted</value>
@@ -722,6 +731,9 @@
   <data name="Add the bank or credit card account you pay with to the chart of accounts first." xml:space="preserve">
     <value>Add the bank or credit card account you pay with to the chart of accounts first.</value>
   </data>
+  <data name="Add the barcode" xml:space="preserve">
+    <value>Add the barcode</value>
+  </data>
   <data name="Add the carrier that pays you first." xml:space="preserve">
     <value>Add the carrier that pays you first.</value>
   </data>
@@ -755,6 +767,9 @@
   <data name="Add these lines" xml:space="preserve">
     <value>Add these lines</value>
   </data>
+  <data name="Add this barcode to {0}?" xml:space="preserve">
+    <value>Add this barcode to {0}?</value>
+  </data>
   <data name="Add ticked items" xml:space="preserve">
     <value>Add ticked items</value>
   </data>
@@ -775,6 +790,9 @@
   </data>
   <data name="Added as a Shipping line on the invoice." xml:space="preserve">
     <value>Added as a Shipping line on the invoice.</value>
+  </data>
+  <data name="Added the barcode to {0}." xml:space="preserve">
+    <value>Added the barcode to {0}.</value>
   </data>
   <data name="Additional allowances (line 5)" xml:space="preserve">
     <value>Additional allowances (line 5)</value>
@@ -1367,6 +1385,9 @@
   <data name="Barcode" xml:space="preserve">
     <value>Barcode</value>
   </data>
+  <data name="Barcodes saved." xml:space="preserve">
+    <value>Barcodes saved.</value>
+  </data>
   <data name="base units" xml:space="preserve">
     <value>base units</value>
   </data>
@@ -1642,6 +1663,9 @@
   </data>
   <data name="Came back" xml:space="preserve">
     <value>Came back</value>
+  </data>
+  <data name="Camera" xml:space="preserve">
+    <value>Camera</value>
   </data>
   <data name="can be used from {0}" xml:space="preserve">
     <value>can be used from {0}</value>
@@ -2014,6 +2038,9 @@
   </data>
   <data name="Choose an item…" xml:space="preserve">
     <value>Choose an item…</value>
+  </data>
+  <data name="Choose another product" xml:space="preserve">
+    <value>Choose another product</value>
   </data>
   <data name="Choose both here, zipped or not. A big state takes a minute." xml:space="preserve">
     <value>Choose both here, zipped or not. A big state takes a minute.</value>
@@ -4130,6 +4157,9 @@
   <data name="Held by the carrier, carried forward" xml:space="preserve">
     <value>Held by the carrier, carried forward</value>
   </data>
+  <data name="Held for sales orders" xml:space="preserve">
+    <value>Held for sales orders</value>
+  </data>
   <data name="Help" xml:space="preserve">
     <value>Help</value>
   </data>
@@ -4345,6 +4375,9 @@
   </data>
   <data name="How the owner is paid for each load its trucks deliver. The weekly run works it out from the load board; a load split between trucks pays each its share. Leave it as typed to enter pay by hand in each run." xml:space="preserve">
     <value>How the owner is paid for each load its trucks deliver. The weekly run works it out from the load board; a load split between trucks pays each its share. Leave it as typed to enter pay by hand in each run.</value>
+  </data>
+  <data name="How to get an https address" xml:space="preserve">
+    <value>How to get an https address</value>
   </data>
   <data name="How to register, on ssa.gov" xml:space="preserve">
     <value>How to register, on ssa.gov</value>
@@ -4636,6 +4669,9 @@
   </data>
   <data name="It waits under Make Deposits until you take it to the bank, so one deposit can match your bank statement." xml:space="preserve">
     <value>It waits under Make Deposits until you take it to the bank, so one deposit can match your bank statement.</value>
+  </data>
+  <data name="It's a product we have" xml:space="preserve">
+    <value>It's a product we have</value>
   </data>
   <data name="It's added as an expense account to your chart of accounts, where you can rename or move it." xml:space="preserve">
     <value>It's added as an expense account to your chart of accounts, where you can rename or move it.</value>
@@ -5096,6 +5132,9 @@
   <data name="Logo image" xml:space="preserve">
     <value>Logo image</value>
   </data>
+  <data name="Look up" xml:space="preserve">
+    <value>Look up</value>
+  </data>
   <data name="Look up an address" xml:space="preserve">
     <value>Look up an address</value>
   </data>
@@ -5327,6 +5366,9 @@
   <data name="More" xml:space="preserve">
     <value>More</value>
   </data>
+  <data name="More codes {0} arrives with, such as another maker's or an old one still on the shelf. Scanning any of them finds it." xml:space="preserve">
+    <value>More codes {0} arrives with, such as another maker's or an old one still on the shelf. Scanning any of them finds it.</value>
+  </data>
   <data name="More in the user guide" xml:space="preserve">
     <value>More in the user guide</value>
   </data>
@@ -5350,6 +5392,9 @@
   </data>
   <data name="more than one (1b)" xml:space="preserve">
     <value>more than one (1b)</value>
+  </data>
+  <data name="More than one product has the barcode {0}, written differently." xml:space="preserve">
+    <value>More than one product has the barcode {0}, written differently.</value>
   </data>
   <data name="Most earned in a year" xml:space="preserve">
     <value>Most earned in a year</value>
@@ -5543,6 +5588,9 @@
   <data name="New price level" xml:space="preserve">
     <value>New price level</value>
   </data>
+  <data name="New product" xml:space="preserve">
+    <value>New product</value>
+  </data>
   <data name="New product or service" xml:space="preserve">
     <value>New product or service</value>
   </data>
@@ -5656,6 +5704,9 @@
   </data>
   <data name="No bank account has its ACH details yet (the bank's routing number, your company ID and the origin it gave you)." xml:space="preserve">
     <value>No bank account has its ACH details yet (the bank's routing number, your company ID and the origin it gave you).</value>
+  </data>
+  <data name="No camera was found. Type the number, or use a barcode scanner." xml:space="preserve">
+    <value>No camera was found. Type the number, or use a barcode scanner.</value>
   </data>
   <data name="No changes of pay yet. A raise from a date keeps the old rate for paychecks before it; changing the rate above corrects it for every paycheck from now on." xml:space="preserve">
     <value>No changes of pay yet. A raise from a date keeps the old rate for paychecks before it; changing the rate above corrects it for every paycheck from now on.</value>
@@ -5812,6 +5863,9 @@
   </data>
   <data name="No price levels yet. A price level gives a group of customers, such as wholesale, their own prices." xml:space="preserve">
     <value>No price levels yet. A price level gives a group of customers, such as wholesale, their own prices.</value>
+  </data>
+  <data name="No product has this barcode" xml:space="preserve">
+    <value>No product has this barcode</value>
   </data>
   <data name="No products or services of this type." xml:space="preserve">
     <value>No products or services of this type.</value>
@@ -6299,6 +6353,9 @@
   <data name="On invoices paid online: record them in the books" xml:space="preserve">
     <value>On invoices paid online: record them in the books</value>
   </data>
+  <data name="On purchase orders" xml:space="preserve">
+    <value>On purchase orders</value>
+  </data>
   <data name="On this computer no OCR program is set up, so the checks are kept and you type their fields." xml:space="preserve">
     <value>On this computer no OCR program is set up, so the checks are kept and you type their fields.</value>
   </data>
@@ -6593,6 +6650,9 @@
   <data name="OpenBook doesn't choose between them. Choose the one who sent it." xml:space="preserve">
     <value>OpenBook doesn't choose between them. Choose the one who sent it.</value>
   </data>
+  <data name="OpenBook doesn't keep stock of this item." xml:space="preserve">
+    <value>OpenBook doesn't keep stock of this item.</value>
+  </data>
   <data name="OpenBook doesn't send money. It makes the file of a payday's net pay (NACHA, one PPD batch named PAYROLL) that you upload to your bank's ACH page; your bank needs an ACH origination agreement with your business first. Paychecks paid this way wait in Net Pay Clearing until their file is made, which moves the file's total to the bank on its effective date: the one line the bank's statement shows." xml:space="preserve">
     <value>OpenBook doesn't send money. It makes the file of a payday's net pay (NACHA, one PPD batch named PAYROLL) that you upload to your bank's ACH page; your bank needs an ACH origination agreement with your business first. Paychecks paid this way wait in Net Pay Clearing until their file is made, which moves the file's total to the bank on its effective date: the one line the bank's statement shows.</value>
   </data>
@@ -6712,6 +6772,9 @@
   </data>
   <data name="Other accounts" xml:space="preserve">
     <value>Other accounts</value>
+  </data>
+  <data name="Other barcodes" xml:space="preserve">
+    <value>Other barcodes</value>
   </data>
   <data name="Other charges" xml:space="preserve">
     <value>Other charges</value>
@@ -7523,6 +7586,9 @@
   <data name="Printed as the payer's number on 1099s." xml:space="preserve">
     <value>Printed as the payer's number on 1099s.</value>
   </data>
+  <data name="Printed on" xml:space="preserve">
+    <value>Printed on</value>
+  </data>
   <data name="Printed on the invoice and its packing slip. Changes nothing in the books." xml:space="preserve">
     <value>Printed on the invoice and its packing slip. Changes nothing in the books.</value>
   </data>
@@ -8135,6 +8201,9 @@
   <data name="Reorder at" xml:space="preserve">
     <value>Reorder at</value>
   </data>
+  <data name="Reorder point" xml:space="preserve">
+    <value>Reorder point</value>
+  </data>
   <data name="Repairs" xml:space="preserve">
     <value>Repairs</value>
   </data>
@@ -8468,6 +8537,9 @@
   <data name="Save any changes to the check's fields above first: the form is filled in from what's saved." xml:space="preserve">
     <value>Save any changes to the check's fields above first: the form is filled in from what's saved.</value>
   </data>
+  <data name="Save barcodes" xml:space="preserve">
+    <value>Save barcodes</value>
+  </data>
   <data name="Save budget lines" xml:space="preserve">
     <value>Save budget lines</value>
   </data>
@@ -8615,8 +8687,14 @@
   <data name="Says debit or credit" xml:space="preserve">
     <value>Says debit or credit</value>
   </data>
+  <data name="Scan" xml:space="preserve">
+    <value>Scan</value>
+  </data>
   <data name="Scan checks" xml:space="preserve">
     <value>Scan checks</value>
+  </data>
+  <data name="Scan with the camera or a barcode scanner, or type the number under the bars." xml:space="preserve">
+    <value>Scan with the camera or a barcode scanner, or type the number under the bars.</value>
   </data>
   <data name="Scanned" xml:space="preserve">
     <value>Scanned</value>
@@ -9362,6 +9440,9 @@
   <data name="Stop charging this card, and have it removed at {0}?" xml:space="preserve">
     <value>Stop charging this card, and have it removed at {0}?</value>
   </data>
+  <data name="Stop the camera" xml:space="preserve">
+    <value>Stop the camera</value>
+  </data>
   <data name="Stopped {0}: {1}" xml:space="preserve">
     <value>Stopped {0}: {1}</value>
   </data>
@@ -9748,6 +9829,15 @@
   </data>
   <data name="The box is {0} under its float today. Replenish records a transfer of the float less the balance on the date from the bank account you choose into the box. Take the same amount of cash from the bank and put it in the box." xml:space="preserve">
     <value>The box is {0} under its float today. Replenish records a transfer of the float less the balance on the date from the bank account you choose into the box. Take the same amount of cash from the bank and put it in the box.</value>
+  </data>
+  <data name="The camera couldn't be started. Close other apps using it, then try again." xml:space="preserve">
+    <value>The camera couldn't be started. Close other apps using it, then try again.</value>
+  </data>
+  <data name="The camera isn't allowed for this page. Allow it in the browser's settings for this address, then start it again." xml:space="preserve">
+    <value>The camera isn't allowed for this page. Allow it in the browser's settings for this address, then start it again.</value>
+  </data>
+  <data name="The camera only works when OpenBook is opened at an https address. A barcode scanner and typing work here." xml:space="preserve">
+    <value>The camera only works when OpenBook is opened at an https address. A barcode scanner and typing work here.</value>
   </data>
   <data name="The capture page records time, mileage, expenses, receipt photos and checks from customers on a phone or laptop, even without a connection, and sends them here when it's back online. Each is entered by the same rules as the forms in OpenBook. Ones that couldn't be entered wait below." xml:space="preserve">
     <value>The capture page records time, mileage, expenses, receipt photos and checks from customers on a phone or laptop, even without a connection, and sends them here when it's back online. Each is entered by the same rules as the forms in OpenBook. Ones that couldn't be entered wait below.</value>
@@ -10439,6 +10529,9 @@
   <data name="This is a Tailscale address. From this server it opens through your own tailnet, so the check shows that OpenBook answers there, not that the internet can reach it: that's Tailscale Funnel's setting, which OpenBook Server - Reach from outside turns on and checks on the server." xml:space="preserve">
     <value>This is a Tailscale address. From this server it opens through your own tailnet, so the check shows that OpenBook answers there, not that the internet can reach it: that's Tailscale Funnel's setting, which OpenBook Server - Reach from outside turns on and checks on the server.</value>
   </data>
+  <data name="This is the code on a {0} of {1}." xml:space="preserve">
+    <value>This is the code on a {0} of {1}.</value>
+  </data>
   <data name="This is your only company." xml:space="preserve">
     <value>This is your only company.</value>
   </data>
@@ -10489,6 +10582,9 @@
   </data>
   <data name="This PDF holds its own text, so the figures are read exactly; which part each belongs to can still be wrong. Nothing leaves this computer." xml:space="preserve">
     <value>This PDF holds its own text, so the figures are read exactly; which part each belongs to can still be wrong. Nothing leaves this computer.</value>
+  </data>
+  <data name="This product is inactive." xml:space="preserve">
+    <value>This product is inactive.</value>
   </data>
   <data name="This product or service isn't there any more." xml:space="preserve">
     <value>This product or service isn't there any more.</value>
@@ -11015,6 +11111,9 @@
   <data name="Use account numbers" xml:space="preserve">
     <value>Use account numbers</value>
   </data>
+  <data name="Use the camera" xml:space="preserve">
+    <value>Use the camera</value>
+  </data>
   <data name="Use this bar somewhere else" xml:space="preserve">
     <value>Use this bar somewhere else</value>
   </data>
@@ -11375,6 +11474,9 @@
   <data name="What is it on?" xml:space="preserve">
     <value>What is it on?</value>
   </data>
+  <data name="What is it printed on?" xml:space="preserve">
+    <value>What is it printed on?</value>
+  </data>
   <data name="What is it?" xml:space="preserve">
     <value>What is it?</value>
   </data>
@@ -11548,6 +11650,9 @@
   </data>
   <data name="Which menu suits your work?" xml:space="preserve">
     <value>Which menu suits your work?</value>
+  </data>
+  <data name="Which one is it?" xml:space="preserve">
+    <value>Which one is it?</value>
   </data>
   <data name="Which rate applies?" xml:space="preserve">
     <value>Which rate applies?</value>
@@ -12214,6 +12319,9 @@
   </data>
   <data name="{0} on file ({1})" xml:space="preserve">
     <value>{0} on file ({1})</value>
+  </data>
+  <data name="{0} on hand" xml:space="preserve">
+    <value>{0} on hand</value>
   </data>
   <data name="{0} once what's recorded is paid" xml:space="preserve">
     <value>{0} once what's recorded is paid</value>

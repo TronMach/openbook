@@ -1,0 +1,228 @@
+@page "/inventory/scan"
+@using OpenBook.Application.Inventory
+@using OpenBook.Web.Security
+@inject ItemService Items
+@inject InventoryService Inventory
+@inject StockReservations Reservations
+@inject ReorderService Reorder
+@inject WarehouseService Warehouses
+
+@* Scan and look up (L25 I1). The whole answer is drawn here for ?code=…; scan.js only fetches this same page and puts its
+   #scan-result in place, so the page works without the camera and without script. No cost or price is shown. *@
+<PageTitle>@L["Scan"] · OpenBook</PageTitle>
+
+<div class="wide scan">
+    <div class="toolbar">
+        <h1>@L["Scan"]</h1>
+        <ActionLink Class="button secondary" Href="/inventory">@L["Inventory"]</ActionLink>
+    </div>
+
+    <div class="card">
+        <form method="get" action="/inventory/scan" data-scan-form>
+            <div class="field">
+                <label for="scan-code">@L["Barcode"]</label>
+                <div class="scan-box">
+                    <input id="scan-code" name="code" value="@Code" maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" required aria-describedby="scan-hint" />
+                    <button type="submit">@L["Look up"]</button>
+                </div>
+                <span class="hint" id="scan-hint">@L["Scan with the camera or a barcode scanner, or type the number under the bars."]</span>
+            </div>
+        </form>
+
+        <div data-scan-camera hidden data-reader="@Assets["zxing/zxing-reader.js"]" data-wasm="@Assets["zxing/zxing_reader.wasm"]"
+             data-refused="@L["The camera isn't allowed for this page. Allow it in the browser's settings for this address, then start it again."]"
+             data-missing="@L["No camera was found. Type the number, or use a barcode scanner."]"
+             data-failed="@L["The camera couldn't be started. Close other apps using it, then try again."]">
+            <div class="actions">
+                <button type="button" data-scan-start>@L["Use the camera"]</button>
+                <button type="button" class="secondary" data-scan-stop hidden>@L["Stop the camera"]</button>
+                <button type="button" class="secondary" data-scan-light hidden aria-pressed="false">@L["Light"]</button>
+            </div>
+            <div class="scan-view" hidden data-scan-view>
+                <video muted playsinline aria-label="@L["Camera"]"></video>
+                <div class="scan-frame" aria-hidden="true"></div>
+            </div>
+            <p class="alert error" role="alert" data-scan-error hidden></p>
+        </div>
+        <p class="muted" data-scan-insecure hidden>
+            @L["The camera only works when OpenBook is opened at an https address. A barcode scanner and typing work here."]
+            <a href="/help/08-users-and-backups#reaching-openbook-from-outside">@L["How to get an https address"]</a>
+        </p>
+    </div>
+
+    <div aria-live="polite" data-scan-answer>
+        <div id="scan-result" data-outcome="@Outcome">
+            @if (Error is not null)
+            {
+                <div class="alert error" role="alert">@Error</div>
+            }
+            @if (Added is not null && _match is not null)
+            {
+                <div class="alert success" role="status">@L["Added the barcode to {0}.", _match.Item.Name]</div>
+            }
+
+            @if (_match is { } match)
+            {
+                <div class="card">
+                    <h2 class="scan-name"><a href="/items/@match.Item.Id">@match.Item.Name</a></h2>
+                    @if (match.Unit is not null)
+                    {
+                        <p><strong>@L["This is the code on a {0} of {1}.", match.Unit, Number(match.Factor)]</strong></p>
+                    }
+                    @if (!match.Item.IsActive)
+                    {
+                        <p class="alert notice">@L["This product is inactive."]</p>
+                    }
+                    @if (match.Item.IsInventory)
+                    {
+                        <p class="scan-count">@L["{0} on hand", Quantity(match.Item, _places.Sum(p => p.Quantity))]</p>
+                        <dl class="facts">
+                            @if (_places.Count > 1 || (_places.Count == 1 && _severalPlaces))
+                            {
+                                @foreach (var place in _places)
+                                {
+                                    <dt>@place.Name</dt>
+                                    <dd>@Number(place.Quantity)</dd>
+                                }
+                            }
+                            <dt>@L["Held for sales orders"]</dt>
+                            <dd>@Number(_held)</dd>
+                            <dt>@L["On purchase orders"]</dt>
+                            <dd>@Number(_onOrder)</dd>
+                            <dt>@L["Reorder point"]</dt>
+                            <dd>@(match.Item.ReorderPoint is { } point ? Number(point) : L["None"])</dd>
+                        </dl>
+                    }
+                    else
+                    {
+                        <p class="muted">@L["OpenBook doesn't keep stock of this item."]</p>
+                    }
+                    <p class="muted">@L["Barcode"] @match.Code</p>
+                </div>
+            }
+            else if (_several.Count > 0)
+            {
+                <div class="card">
+                    <h2>@L["Which one is it?"]</h2>
+                    <p>@L["More than one product has the barcode {0}, written differently.", _code!]</p>
+                    <ul>
+                        @foreach (var one in _several)
+                        {
+                            <li><a href="@At(one.Code)">@one.Item.Name</a> <span class="muted">@one.Code@(one.Unit is null ? "" : $" · {one.Unit}")</span></li>
+                        }
+                    </ul>
+                </div>
+            }
+            else if (_code is not null)
+            {
+                <div class="card">
+                    <h2>@L["No product has this barcode"]</h2>
+                    <p class="scan-count">@_code</p>
+                    @if (_chosen is { } chosen)
+                    {
+                        <PostForm Action="@($"/items/{chosen.Id}/barcodes/add")">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="code" value="@_code" />
+                            <p>@L["Add this barcode to {0}?", chosen.Name]</p>
+                            @if (chosen.Units.Count > 0)
+                            {
+                                <div class="field">
+                                    <label for="scan-unit">@L["What is it printed on?"]</label>
+                                    <select id="scan-unit" name="unit">
+                                        <option value="">@(chosen.Unit is { } single ? L["A single one ({0})", single] : L["A single one"])</option>
+                                        @foreach (var unit in chosen.Units)
+                                        {
+                                            <option value="@unit.Name">@L["A {0} of {1}", unit.Name, Number(unit.Factor)]</option>
+                                        }
+                                    </select>
+                                </div>
+                            }
+                            <div class="actions">
+                                <button type="submit">@L["Add the barcode"]</button>
+                                <a class="button secondary" href="@At(_code)">@L["Choose another product"]</a>
+                            </div>
+                        </PostForm>
+                    }
+                    else
+                    {
+                        <form method="get" action="/inventory/scan">
+                            <input type="hidden" name="code" value="@_code" />
+                            <div class="field">
+                                <label for="scan-item">@L["It's a product we have"]</label>
+                                <select id="scan-item" name="item" data-search required>
+                                    <option value="">@L["Choose…"]</option>
+                                    @foreach (var item in _choices)
+                                    {
+                                        <option value="@item.Id" data-keywords="@PickerOptions.CodeWords(item)">@item.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="actions">
+                                <button type="submit">@L["Continue"]</button>
+                                <ActionLink Class="button secondary" Href="@($"/items/new?barcode={Uri.EscapeDataString(_code)}&back={Uri.EscapeDataString(At(_code))}")">@L["New product"]</ActionLink>
+                            </div>
+                        </form>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private string? _code;
+    private CodeMatch? _match;
+    private IReadOnlyList<CodeMatch> _several = [];
+    private IReadOnlyList<Item> _choices = [];
+    private Item? _chosen;
+    private List<(string Name, decimal Quantity)> _places = [];
+    private bool _severalPlaces;
+    private decimal _held;
+    private decimal _onOrder;
+
+    [SupplyParameterFromQuery] private string? Code { get; set; }
+
+    /// <summary>The product chosen for a code no product has.</summary>
+    [SupplyParameterFromQuery(Name = "item")] private Guid? ItemId { get; set; }
+
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+    [SupplyParameterFromQuery] private string? Added { get; set; }
+
+    // What scan.js sounds: found, unknown, or several to choose from.
+    private string Outcome => _match is not null ? "found" : _several.Count > 0 ? "several" : _code is not null ? "unknown" : "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _code = Code?.Trim() is { Length: > 0 and <= 50 } code ? code : null;
+        if (_code is null)
+            return;
+        var found = await Items.FindCodeAsync(_code);
+        if (found.Count > 1)
+            _several = found;
+        else if (found.Count == 1)
+            await ShowAsync(found[0]);
+        else if (ItemId is { } id && await Items.GetAsync(id) is { } chosen)
+            _chosen = chosen;
+        else
+            _choices = [.. (await Items.ListAsync()).OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    private async Task ShowAsync(CodeMatch match)
+    {
+        _match = match;
+        if (!match.Item.IsInventory)
+            return;
+        var name = await Warehouses.NamerAsync();
+        _places = (await Inventory.StockByPlaceAsync(match.Item.Id)).GroupBy(s => name(s.Place)).Select(g => (g.Key, g.Sum(s => s.Quantity)))
+            .OrderBy(p => p.Key, StringComparer.CurrentCultureIgnoreCase).ToList();
+        _severalPlaces = (await Warehouses.ListAsync()).Count > 1 || _places.Exists(p => p.Name.Contains('·', StringComparison.Ordinal));
+        _held = (await Reservations.PromisedAsync(null, allWarehouses: true)).GetValueOrDefault(match.Item.Id);
+        _onOrder = await Reorder.OnOrderAsync(match.Item.Id);
+    }
+
+    private static string At(string code) => $"/inventory/scan?code={Uri.EscapeDataString(code)}";
+
+    private static string Number(decimal quantity) => quantity.ToString("#,0.####", System.Globalization.CultureInfo.CurrentCulture);
+
+    private static string Quantity(Item item, decimal quantity) => item.Unit is { } unit ? $"{Number(quantity)} {unit}" : Number(quantity);
+}
