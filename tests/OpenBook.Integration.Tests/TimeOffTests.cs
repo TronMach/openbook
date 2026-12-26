@@ -182,6 +182,9 @@ public sealed class TimeOffTests : IAsyncLifetime
         await ApproveAll(run.Id);
         Assert.Equal(0.8m, await Hours(dana.Id)); // 32 worked and a holiday
         Assert.Equal(-8m + 0.6m, await Hours(sam.Id)); // exempt: 40 less the holiday and the sick day
+
+        // Paid now, and still not recorded, or paid, a second time.
+        Assert.Equal("time_off.nobody", (await Assert.ThrowsAsync<DomainException>(() => In<TimeOffService, int>(s => s.RecordHolidayAsync(Jan4.AddDays(4), 8m, null)))).Code);
     }
 
     [Fact]
