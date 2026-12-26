@@ -144,9 +144,12 @@ public static class CompanyStoreExtensions
     public static async Task<AuthenticatedUser> AuthenticatedAsync(this ICompanyStore store, User user, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(user);
+        // No area at all: whatever checks an area, a record's or a link's, refuses them as well as the path check does.
+        if (user.OwnPayOnly)
+            return new AuthenticatedUser(user.Id, user.Username, user.SecurityStamp, UserRole.ViewOnly, new Dictionary<string, UserRole>(), CustomerScope.Own, true, true, user.EmployeeId, true);
         var set = user.PermissionSetId is { } id ? await store.GetPermissionSetAsync(id, ct) : null;
         return new AuthenticatedUser(user.Id, user.Username, user.SecurityStamp, user.Role, set?.LevelMap ?? (user.PermissionSetId is null ? null : new Dictionary<string, UserRole>()),
-            set?.CustomerScope ?? CustomerScope.All, set?.HideCost ?? false, set?.HideListPrice ?? false);
+            set?.CustomerScope ?? CustomerScope.All, set?.HideCost ?? false, set?.HideListPrice ?? false, user.EmployeeId);
     }
 
     public static async Task<Company> GetRequiredCompanyAsync(this ICompanyStore store, CancellationToken ct) =>

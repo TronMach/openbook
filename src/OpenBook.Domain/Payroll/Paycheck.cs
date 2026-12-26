@@ -494,6 +494,16 @@ public sealed class PayrollSettings
 
     public Guid Id { get; private set; }
 
+    /// <summary>Employees with a sign-in can see their own pay stubs and time off (<c>/my-pay</c>). Off until an admin turns it on.</summary>
+    public bool OwnPayOn { get; private set; }
+
+    /// <summary>The latest year whose W-2s employees see there; null for none. Set once they're checked, since a W-2 can change until then.</summary>
+    public int? W2sShownThrough { get; private set; }
+
+    public void SetOwnPay(bool on) => OwnPayOn = on;
+
+    public void ShowW2s(int? through) => W2sShownThrough = through;
+
     /// <summary>The company's Georgia unemployment rate, in percent, from its yearly DOL-626 notice.</summary>
     public decimal SutaPercent { get; private set; }
 

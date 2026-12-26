@@ -1,0 +1,113 @@
+@page "/my-pay"
+@using System.Globalization
+@using System.Security.Claims
+@using OpenBook.Application.Payroll
+@using OpenBook.Domain.Payroll
+@inject OwnPayService Mine
+
+<PageTitle>@L["My pay"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <h1>@L["My pay"]</h1>
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    @if (_pay is null)
+    {
+        <p>@(_on ? L["Nobody has said yet which employee you are. Ask whoever runs your payroll."] : L["Seeing your own pay here isn't turned on. Ask whoever runs your payroll."])</p>
+    }
+    else
+    {
+        <p class="muted">@L["{0}: only you and the people who run payroll see this.", _pay.Employee.Name]</p>
+
+        <section class="card" aria-labelledby="stubs-title">
+            <h2 id="stubs-title">@L["Pay stubs"]</h2>
+            @if (_pay.Paychecks.Count == 0)
+            {
+                <p>@L["None yet. Each one shows here from its payday."]</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data">
+                        <thead><tr><th>@L["Payday"]</th><th>@L["For"]</th><th class="num">@L["Gross pay"]</th><th class="num">@L["Take-home pay"]</th><th>@L["Pay stub"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var p in _pay.Paychecks)
+                            {
+                                <tr>
+                                    <td>@Labels.Date(p.PayDate)</td>
+                                    <td>@Labels.Date(p.PeriodStart) – @Labels.Date(p.PeriodEnd)</td>
+                                    <td class="num">@Labels.Amount(p.Gross)</td>
+                                    <td class="num">@Labels.Amount(p.Net)</td>
+                                    <td><a href="/my-pay/stubs/@p.Id" target="_blank" aria-label="@L["Pay stub for {0}, PDF, opens in a new tab", Labels.Date(p.PayDate)]">@L["Open (PDF)"]</a></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        @if (_pay.TimeOff.Count > 0)
+        {
+            <section class="card" aria-labelledby="off-title">
+                <h2 id="off-title">@L["Time off"]</h2>
+                <div class="table-wrap">
+                    <table class="data">
+                        <thead><tr><th>@L["Kind"]</th><th class="num">@L["Hours left"]</th><th class="num">@L["Earned this year"]</th><th class="num">@L["Used this year"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var a in _pay.TimeOff)
+                            {
+                                var b = a.Balance(CompanyTime.Today);
+                                <tr>
+                                    <td>@a.Policy.Name@(b.UsableFrom > CompanyTime.Today ? $" ({L["from {0}", Labels.Date(b.UsableFrom)].Value})" : "")</td>
+                                    <td class="num">@Hours(b.Hours)</td>
+                                    <td class="num">@Hours(b.EarnedThisYear)</td>
+                                    <td class="num">@Hours(b.UsedThisYear)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+
+        <section class="card" aria-labelledby="w2-title">
+            <h2 id="w2-title">@L["W-2s"]</h2>
+            @if (_pay.W2Years.Count == 0)
+            {
+                <p>@L["None to show yet. A year's W-2 shows here in January, once your employer has checked it."]</p>
+            }
+            else
+            {
+                <ul>
+                    @foreach (var year in _pay.W2Years)
+                    {
+                        <li><a href="/my-pay/w2/@year" target="_blank">@L["W-2 for {0} (PDF, opens in a new tab)", year]</a></li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private OwnPay? _pay;
+    private bool _on;
+
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Not kept by the browser: on a shared computer, Back after signing out mustn't bring it up again.
+        HttpContext.Response.Headers.CacheControl = "no-store";
+        _on = await Mine.IsOnAsync();
+        if (Guid.TryParse(HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
+            _pay = await Mine.MineAsync(id);
+    }
+
+    private static string Hours(decimal hours) => hours.ToString("0.##", CultureInfo.CurrentCulture);
+}

@@ -27,9 +27,12 @@ public enum SignInStatus
 
 /// <summary>What a sign-in cookie needs to carry.</summary>
 /// <param name="Areas">With a permission set: each area's level (areas left out have none); null for a built-in role.</param>
+/// <param name="EmployeeId">The payroll employee they are, when an admin said so.</param>
+/// <param name="OwnPayOnly">They open nothing but their own pay: <paramref name="Areas"/> is then empty, so every other check refuses them too.</param>
 /// <param name="CustomerScope">The set's customer scope (L22); <see cref="CustomerScope.All"/> for a built-in role.</param>
 public sealed record AuthenticatedUser(Guid Id, string Username, string SecurityStamp, UserRole Role, IReadOnlyDictionary<string, UserRole>? Areas = null,
-    CustomerScope CustomerScope = CustomerScope.All, bool HideCost = false, bool HideListPrice = false);
+    CustomerScope CustomerScope = CustomerScope.All, bool HideCost = false, bool HideListPrice = false,
+    Guid? EmployeeId = null, bool OwnPayOnly = false);
 
 /// <param name="User">Signed in; for <see cref="SignInStatus.TwoFactorRequired"/> only who the second step is for.</param>
 /// <param name="MustSetUpTwoFactor">Signed in, but two-factor sign-in is required for the role and not set up yet: the session may only set it up.</param>

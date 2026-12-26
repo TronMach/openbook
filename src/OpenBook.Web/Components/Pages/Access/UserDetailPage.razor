@@ -3,6 +3,8 @@
 @inject UserService UserService
 @inject SingleSignOnService SingleSignOn
 @inject ApiKeyService Keys
+@inject OpenBook.Application.Payroll.OwnPayService OwnPay
+@inject OpenBook.Application.Payroll.PayrollService Payroll
 @inject NavigationManager Navigation
 
 <PageTitle>@(_user?.Username ?? "User") · OpenBook</PageTitle>
@@ -19,7 +21,7 @@
             <ActionLink Href="/settings/users">@L["Users"]</ActionLink>
         </div>
         <p class="muted">
-            @AccessMiddleware.Describe(_user.Role) · @(_user.IsActive ? L["Active"] : L["Inactive"]) ·
+            @(_user.OwnPayOnly ? L["sees only their own pay"].Value : AccessMiddleware.Describe(_user.Role)) · @(_user.IsActive ? L["Active"] : L["Inactive"]) ·
             @(_user.HasTwoFactor ? L["two-factor sign-in on"] : L["two-factor sign-in off"])
         </p>
 
@@ -46,6 +48,37 @@
             </div>
             <button type="submit">@L["Save"]</button>
         </form>
+
+        @if (_ownPayOn || _user.EmployeeId is not null)
+        {
+            <h2 id="own-pay">@L["Their own pay"]</h2>
+            @if (_user.OwnPayOnly)
+            {
+                <p>@L["They see their own pay and nothing else. To let them see more, give them a role on the Users page."]</p>
+            }
+            <form method="post" @formname="own-pay" @onsubmit="LinkEmployeeAsync">
+                <AntiforgeryToken />
+                <div class="field">
+                    <label for="employee">@L["The employee they are"]</label>
+                    <select id="employee" name="EmployeeId">
+                        @if (!_user.OwnPayOnly)
+                        {
+                            <option value="">@L["None: they don't see any pay of their own"]</option>
+                        }
+                        @foreach (var e in _employees)
+                        {
+                            <option value="@e.Id" selected="@(e.Id == _user.EmployeeId)">@e.Name</option>
+                        }
+                    </select>
+                    <span class="hint">@L["Choose carefully: they'll see this person's pay stubs and W-2s under My pay. Saving signs them out."]</span>
+                </div>
+                @if (!_user.OwnPayOnly)
+                {
+                    <label class="check"><input type="checkbox" name="OwnPayOnly" value="true" /> <span>@L["Only that: take away their role, so nothing else opens for them"]</span></label>
+                }
+                <button type="submit">@L["Save"]</button>
+            </form>
+        }
 
         <h2>@L["API keys"]</h2>
         @if (_keys.Count == 0)
@@ -108,6 +141,30 @@
 
     [SupplyParameterFromQuery] private bool Saved { get; set; }
 
+    private bool _ownPayOn;
+    private IReadOnlyList<OpenBook.Domain.Payroll.Employee> _employees = [];
+
+    [SupplyParameterFromForm(Name = "EmployeeId")] private string? PostedEmployee { get; set; }
+    [SupplyParameterFromForm(Name = "OwnPayOnly")] private bool PostedOnly { get; set; }
+
+    private async Task LinkEmployeeAsync()
+    {
+        try
+        {
+            Guid? employee = Guid.TryParse(PostedEmployee, out var id) ? id : null;
+            if (employee is { } chosen && await Payroll.GetEmployeeAsync(chosen) is null)
+                throw new EntityNotFoundException("employee", chosen);
+            await UserService.LinkEmployeeAsync(Id, employee, PostedOnly || _user?.OwnPayOnly == true);
+        }
+        catch (DomainException ex)
+        {
+            _error = ex.Message;
+            return;
+        }
+
+        Navigation.NavigateTo($"/settings/users/{Id}?saved=true");
+    }
+
     [SupplyParameterFromForm(Name = "Email")] private string? PostedEmail { get; set; }
     [SupplyParameterFromForm(Name = "AccessEndsOn")] private string? PostedEnd { get; set; }
 
@@ -117,6 +174,9 @@
     {
         _user = await UserService.GetAsync(Id);
         _keys = _user is null ? [] : await Keys.ListAsync(_user.Id);
+        _ownPayOn = await OwnPay.IsOnAsync();
+        if (_ownPayOn || _user?.EmployeeId is not null)
+            _employees = [.. (await Payroll.ListEmployeesAsync()).Where(e => e.IsActive || e.Id == _user?.EmployeeId)];
     }
 
     /// <summary>An admin revoking someone else's key (a leaver's, or one in the wrong hands).</summary>

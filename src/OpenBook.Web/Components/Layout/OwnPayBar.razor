@@ -1,0 +1,26 @@
+@* The top bar of someone who sees only their own pay: that page, their own sign-in and signing out. *@
+<header class="topbar">
+    <a class="brand" href="/my-pay">OpenBook</a>
+    <nav aria-label="@L["Main menu"]">
+        <a href="/my-pay">@L["My pay"]</a>
+    </nav>
+    <details class="menu user-menu">
+        <summary title="@L["Your sign-in, how OpenBook looks for you, and signing out"]">@Name ▾</summary>
+        <div class="menu-list">
+            <a href="/account/password">@L["Password and sessions"]</a>
+            <a href="/account/two-factor">@L["Two-factor sign-in"]</a>
+            <a href="/account/passkeys">@L["Passkeys"]</a>
+            <a href="/account/region">@L["Language and region"]</a>
+            <a href="/account/accessibility">@L["Accessibility"]</a>
+            <hr />
+            <form method="post" action="/logout">
+                <AntiforgeryToken />
+                <button type="submit" class="link">@L["Sign out"]</button>
+            </form>
+        </div>
+    </details>
+</header>
+
+@code {
+    [Parameter] public string? Name { get; set; }
+}

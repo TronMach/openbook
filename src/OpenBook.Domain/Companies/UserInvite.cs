@@ -39,6 +39,9 @@ public sealed class UserInvite
     /// <summary>A permission set the new user gets in place of a built-in role (<see cref="Role"/> is then its highest level).</summary>
     public Guid? PermissionSetId { get; private set; }
 
+    /// <summary>An employee invited to see their own pay and nothing else (<see cref="User.OwnPayOnly"/>).</summary>
+    public Guid? EmployeeId { get; private set; }
+
     /// <summary>The user made from this invite is made inactive from this day on; null for no end.</summary>
     public DateOnly? AccessEndsOn { get; private set; }
 
@@ -54,8 +57,10 @@ public sealed class UserInvite
     /// <returns>The invite and its token, which goes only into the link.</returns>
     public static (UserInvite Invite, string Token) Create(
         string email, string? name, UserRole role, DateOnly? accessEndsOn, int days, string invitedBy, DateTimeOffset now, DateOnly today,
-        PermissionSet? permissionSet = null)
+        PermissionSet? permissionSet = null, Guid? employeeId = null)
     {
+        if (employeeId is not null)
+            (role, permissionSet) = (UserRole.ViewOnly, null);
         if (permissionSet is { IsActive: false })
             throw new DomainException("permission_set.inactive", $"The permission set '{permissionSet.Name}' is switched off.");
         if (permissionSet is not null)
@@ -69,6 +74,7 @@ public sealed class UserInvite
             Name = Text.Optional(name, 100, "invite.name_too_long", "Name"),
             Role = role,
             PermissionSetId = permissionSet?.Id,
+            EmployeeId = employeeId,
             AccessEndsOn = CheckAccessEnd(accessEndsOn, today),
             InvitedBy = invitedBy,
             CreatedAt = now.ToUniversalTime(),
