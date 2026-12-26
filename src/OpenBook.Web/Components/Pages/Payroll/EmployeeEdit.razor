@@ -3,6 +3,9 @@
 @inject DirectDepositService Deposits
 @inject PayrollBenefitService Benefits
 @inject PayrollService Payroll
+@inject OwnPayService OwnPay
+@inject UserService Users
+@inject InviteService Invites
 @inject OpenBook.Application.Projects.WorkerService Workers
 
 <PageTitle>@(_employee?.Name ?? L["New employee"]) · OpenBook</PageTitle>
@@ -144,6 +147,10 @@
                         <label><input type="checkbox" name="caresExempt" value="true" checked="@(_employee?.CaresExempt == true)" /> @L["WA Cares exemption approved"]</label>
                         <span class="hint">@L["Washington only: tick when the employee gave you ESD's letter approving their exemption, and keep the letter. No WA Cares premium is withheld."]</span>
                     </div>
+                    <div class="field checkbox" data-shown-by="#emp-state" data-shown-for="AK NV">
+                        <label><input type="checkbox" name="noDailyOvertime" value="true" checked="@(_employee?.NoDailyOvertime == true)" /> @L["No overtime for hours over 8 in a day"]</label>
+                        <span class="hint">@L["Alaska and Nevada also pay overtime by the day (in Nevada, for anyone paid less than {0} an hour). Tick this for an agreed four-day week, a union contract, or an Alaska business with three or fewer employees.", DailyOvertime.NevadaBelowRate.ToString("N2")]</span>
+                    </div>
                     <div class="field checkbox">
                         <label><input type="checkbox" name="overtimeExempt" value="true" checked="@(_employee?.OvertimeExempt == true)" /> @L["Exempt from overtime"]</label>
                         <span class="hint">@L["Most salaried managers and professionals are; anyone who isn't gets half again for hours over 40 in a workweek."]</span>
@@ -274,8 +281,11 @@
             </fieldset>
 
             <fieldset data-shown-by="#emp-state" data-shown-for="@string.Join(' ', PayrollStates.IncomeTax.Select(s => s.Code).Where(c => c != PayrollStates.Georgia))">
-                <legend>@L["State withholding certificate (NC-4, SC W-4 or A-4)"]</legend>
-                <p class="hint">@L["Only for an employee who works in North Carolina (Form NC-4), South Carolina (Form SC W-4) or Alabama (Form A-4). Without one, North Carolina tax is withheld as single with no allowances, South Carolina tax with no allowances, and Alabama tax with no exemptions (status 0)."]</p>
+                <legend>@L["State withholding certificate"]</legend>
+                @foreach (var s in PayrollStates.IncomeTax)
+                {
+                    <p class="hint" data-shown-by="#emp-state" data-shown-for="@s.Code">@PayrollLabels.CertificateHint(L, s)</p>
+                }
                 <div class="field checkbox">
                     <label><input type="checkbox" name="hasStateW4" value="true" checked="@(_employee?.HasStateW4 == true)" /> @L["The state certificate is on file"]</label>
                 </div>
@@ -284,7 +294,7 @@
                         <label for="nc4-received">@L["Received on"]</label>
                         <input id="nc4-received" name="stateW4ReceivedOn" type="date" value="@_employee?.StateW4ReceivedOn?.ToString("yyyy-MM-dd")" />
                     </div>
-                    <div class="field">
+                    <div class="field" data-shown-by="#emp-state" data-shown-for="@Codes(s => s.FilingStatuses.Count > 0)">
                         <label for="nc4-status">@L["Filing status (North Carolina and Alabama)"]</label>
                         <select id="nc4-status" name="stateW4Status">
                             @foreach (var s in PayrollStates.FindIncomeTax(_employee?.WorkState)?.FilingStatuses is { Count: > 0 } statuses ? statuses : Enum.GetValues<StateFilingStatus>())
@@ -293,17 +303,31 @@
                             }
                         </select>
                     </div>
-                    <div class="field">
-                        <label for="nc4-allowances">@L["Allowances (NC-4 line 1, SC W-4 line 5) or dependents (A-4 line 4)"]</label>
+                    <div class="field" data-shown-by="#emp-state" data-shown-for="@Codes(s => s.Elections is not null)">
+                        <label for="az-percent">@L["Percent of pay chosen (Arizona A-4)"]</label>
+                        <select id="az-percent" name="stateW4Percent">
+                            <option value="">@L["None chosen: {0}%", 2.0m.ToString("0.0")]</option>
+                            @foreach (var p in PayrollStates.FindIncomeTax(PayrollStates.Arizona)!.Elections!)
+                            {
+                                <option value="@p.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)" selected="@(_employee?.StateW4Percent == p)">@p.ToString("0.0")%</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field" data-shown-by="#emp-state" data-shown-for="@Codes(s => s.Elections is null)">
+                        <label for="nc4-allowances">@L["Allowances (NC-4 line 1, SC W-4 line 5, IL-W-4 line 1, VA-4 line 1a) or dependents (Alabama A-4 line 4)"]</label>
                         <input id="nc4-allowances" name="stateW4Allowances" type="number" min="0" max="99" value="@(_employee?.StateW4Allowances ?? 0)" />
                         <span class="hint">@L["More than 10 allowances, or exempt: North Carolina asks for a copy of the NC-4."]</span>
                     </div>
+                    <div class="field" data-shown-by="#emp-state" data-shown-for="@Codes(s => s.OtherAllowances is not null)">
+                        <label for="state-other">@L["Allowances for age or blindness (IL-W-4 line 2, VA-4 line 1b)"]</label>
+                        <input id="state-other" name="stateW4Other" type="number" min="0" max="99" value="@(_employee?.StateW4OtherAllowances ?? 0)" />
+                    </div>
                     <div class="field">
-                        <label for="nc4-extra">@L["Extra state withholding each paycheck (NC-4 line 2, SC W-4 line 6, A-4 line 5)"]</label>
+                        <label for="nc4-extra">@L["Extra state withholding each paycheck"]</label>
                         <input id="nc4-extra" name="stateW4Extra" inputmode="decimal" value="@Amount(_employee?.StateW4ExtraPerPeriod)" />
                     </div>
                     <div class="field checkbox">
-                        <label><input type="checkbox" name="stateW4Exempt" value="true" checked="@(_employee?.StateW4Exempt == true)" /> @L["Claims exemption from state withholding (SC W-4 line 7: until December 31)"]</label>
+                        <label><input type="checkbox" name="stateW4Exempt" value="true" checked="@(_employee?.StateW4Exempt == true)" /> @L["Claims exemption from state withholding"]</label>
                     </div>
                 </div>
             </fieldset>
@@ -423,6 +447,32 @@
                 <ActionLink Class="button secondary" Href="@($"/payroll/employees/{_employee.Id}/deductions")">@L["Change deductions and tips"]</ActionLink>
             </section>
 
+            <section class="card" id="time-off" aria-labelledby="time-off-title">
+                <h2 id="time-off-title">@L["Time off"]</h2>
+                <ActionLink Class="button secondary" Href="@($"/payroll/employees/{_employee.Id}/time-off")">@L["Sick leave and vacation"]</ActionLink>
+            </section>
+
+            <section class="card" id="own-pay" aria-labelledby="own-pay-title">
+                <h2 id="own-pay-title">@L["Their own sign-in"]</h2>
+                @if (!_ownPayOn)
+                {
+                    <p class="muted">@L["Employees can sign in to see their own pay stubs, time off and W-2s, and nothing else."] <ActionLink Href="/payroll/settings#own-pay">@L["Turn it on in payroll settings"]</ActionLink></p>
+                }
+                else if (_signIn is { } theirs)
+                {
+                    <p>@(theirs.IsActive ? L["{0} signs in as {1} and sees their own pay.", _employee.Name, theirs.Username] : L["{0}'s sign-in, {1}, is inactive.", _employee.Name, theirs.Username]) <ActionLink Href="@($"/settings/users/{theirs.Id}")">@L["Their sign-in"]</ActionLink></p>
+                }
+                else if (_invited is { } invite)
+                {
+                    <p>@L["Invited at {0} on {1}; waiting for them to accept.", invite.Email, Labels.Date(DateOnly.FromDateTime(invite.CreatedAt.InCompanyTime().DateTime))] <ActionLink Href="/settings/users#invites">@L["Send again or withdraw"]</ActionLink></p>
+                }
+                else
+                {
+                    <p class="muted">@L["They choose their own password, and see their own pay stubs, time off and W-2s, and nothing else."]</p>
+                    <ActionLink Class="button secondary" Href="@($"/settings/users?employee={_employee.Id}#invites")">@L["Invite them to see their pay"]</ActionLink>
+                }
+            </section>
+
             <section class="card" id="w2-consent" aria-labelledby="w2-consent-title">
                 <h2 id="w2-consent-title">@L["Electronic W-2"]</h2>
                 @if (_employee.ElectronicW2ConsentOn is { } agreed)
@@ -478,6 +528,9 @@
 </div>
 
 @code {
+    /// <summary>The codes of the states with income tax a box belongs to, for data-shown-for.</summary>
+    private static string Codes(Func<IncomeTaxState, bool> which) => string.Join(' ', PayrollStates.IncomeTax.Where(which).Select(s => s.Code));
+
     // The employee's state, Georgia for a new one.
     private string WorkState => _employee?.WorkState ?? PayrollStates.Georgia;
 
@@ -489,6 +542,11 @@
 
     private bool _on;
     private Employee? _employee;
+
+    // Their own sign-in, to see their own pay: whether that's on, theirs, or an invitation still waiting.
+    private bool _ownPayOn;
+    private OpenBook.Domain.Companies.User? _signIn;
+    private OpenBook.Domain.Companies.UserInvite? _invited;
     private IReadOnlyList<Paycheck> _paychecks = [];
     private IReadOnlyList<EmployeeBankAccount> _accounts = [];
     private IReadOnlyList<EmployeeBenefit> _benefits = [];
@@ -514,6 +572,12 @@
                 _paychecks = [.. (await Payroll.ListPaychecksAsync(id)).Select(v => v.Paycheck)];
                 _accounts = await Deposits.AccountsAsync(id);
                 _benefits = await Benefits.ListAsync(id);
+                _ownPayOn = await OwnPay.IsOnAsync();
+                if (_ownPayOn)
+                {
+                    _signIn = (await Users.ListAsync()).FirstOrDefault(u => u.EmployeeId == id);
+                    _invited = _signIn is null ? (await Invites.ListAsync()).FirstOrDefault(i => i.EmployeeId == id && i.IsOpen(DateTimeOffset.UtcNow)) : null;
+                }
             }
         }
 

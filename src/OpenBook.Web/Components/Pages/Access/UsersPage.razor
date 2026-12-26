@@ -9,6 +9,8 @@
 @inject OpenBook.Web.Hosting.Installation Install
 @inject IConfiguration Configuration
 @inject TrustedDeviceService Devices
+@inject OpenBook.Application.Payroll.OwnPayService OwnPay
+@inject OpenBook.Application.Payroll.PayrollService Payroll
 
 <PageTitle>Users · OpenBook</PageTitle>
 
@@ -69,6 +71,13 @@
                         }
                     </td>
                     <td>
+                        @if (user.OwnPayOnly)
+                        {
+                            @* No role box here: "view-only" looks like the least, and reads everything. *@
+                            <span>@L["Their own pay only"]</span> <ActionLink Href="@($"/settings/users/{user.Id}#own-pay")">@L["Change"]</ActionLink>
+                        }
+                        else
+                        {
                         <form method="post" @formname="@($"role-{user.Id}")" @onsubmit="() => ChangeRoleAsync(user.Id)" class="inline">
                             <AntiforgeryToken />
                             <select name="Role" aria-label="Role for @user.Username" @onchange="e => _role = e.Value as string">
@@ -88,6 +97,7 @@
                             </select>
                             <button type="submit" class="secondary">Change</button>
                         </form>
+                        }
                     </td>
                     <td class="muted">@(user.LastLoginAt is { } at ? Labels.Date(DateOnly.FromDateTime(at.InCompanyTime().DateTime)) : "never")</td>
                     <td>
@@ -126,7 +136,11 @@
     </table>
 
     <div class="card" id="invites">
-        <h2>Invite someone</h2>
+        <h2>@(_forEmployee is { } who ? L["Invite {0} to see their pay", who.Name] : L["Invite someone"])</h2>
+        @if (_forEmployee is not null)
+        {
+            <p>@L["They see their own pay stubs, time off and W-2s, and nothing else in OpenBook."] <a href="/settings/users#invites">@L["Invite someone else instead"]</a></p>
+        }
         <DesktopNote>OpenBook Desktop can only be reached from this computer: an invitation works for someone who signs in here. To work from other computers, move the company to OpenBook Server.</DesktopNote>
         <p class="muted">They get a link to choose their own username and password. With email set up (Settings → Email) it's emailed to them; either way the link is shown here to copy.</p>
         <form method="post" @formname="invite" @onsubmit="InviteAsync">
@@ -134,12 +148,18 @@
             <div class="row">
                 <div class="field">
                     <label for="invite-email">Email</label>
-                    <input id="invite-email" name="InviteEmail" type="email" autocomplete="off" />
+                    <input id="invite-email" name="InviteEmail" type="email" autocomplete="off" value="@_forEmployee?.Email" />
                 </div>
                 <div class="field">
                     <label for="invite-name">Name (optional)</label>
-                    <input id="invite-name" name="InviteName" autocomplete="off" />
+                    <input id="invite-name" name="InviteName" autocomplete="off" value="@_forEmployee?.Name" />
                 </div>
+                @if (_forEmployee is { } invited)
+                {
+                    <input type="hidden" name="InviteEmployee" value="@invited.Id" />
+                }
+                else
+                {
                 <div class="field">
                     <label for="invite-role">Role</label>
                     <select id="invite-role" name="InviteRole">
@@ -158,6 +178,7 @@
                         }
                     </select>
                 </div>
+                }
             </div>
             <div class="row">
                 <div class="field">
@@ -190,7 +211,7 @@
                         var now = Clock.UtcNow;
                         <tr>
                             <td>@invite.Email @(invite.Name is { } n ? $"({n})" : "")</td>
-                            <td>@(invite.PermissionSetId is { } setId ? _sets.FirstOrDefault(s => s.Id == setId)?.Name : AccessMiddleware.Describe(invite.Role))@(invite.AccessEndsOn is { } e ? $", until {Labels.Date(e)}" : "")</td>
+                            <td>@(invite.EmployeeId is not null ? L["Their own pay only"].Value : invite.PermissionSetId is { } setId ? _sets.FirstOrDefault(s => s.Id == setId)?.Name : AccessMiddleware.Describe(invite.Role))@(invite.AccessEndsOn is { } e ? $", until {Labels.Date(e)}" : "")</td>
                             <td class="muted">@Labels.Date(DateOnly.FromDateTime(invite.CreatedAt.InCompanyTime().DateTime)) by @invite.InvitedBy</td>
                             <td>@Status(invite, now)</td>
                             <td>
@@ -264,6 +285,11 @@
 
     [SupplyParameterFromQuery] private string? Done { get; set; }
 
+    /// <summary>From an employee's page: the invitation is for them to see their own pay.</summary>
+    [SupplyParameterFromQuery] private Guid? Employee { get; set; }
+
+    private OpenBook.Domain.Payroll.Employee? _forEmployee;
+
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
     protected override async Task OnInitializedAsync()
@@ -277,6 +303,7 @@
     {
         _users = await UserService.ListAsync();
         _sets = await PermissionSets.ListAsync();
+        _forEmployee = (InviteEmployee ?? Employee) is { } employee && _sent is null && await OwnPay.IsOnAsync() ? await Payroll.GetEmployeeAsync(employee) : null;
         _waitingDevices = await Devices.CountWaitingAsync();
         // Waiting ones first, then the last 30 days of the rest.
         var now = Clock.UtcNow;
@@ -292,6 +319,7 @@
     [SupplyParameterFromForm(Name = "InviteEmail")] private string? InviteEmail { get; set; }
     [SupplyParameterFromForm(Name = "InviteName")] private string? InviteName { get; set; }
     [SupplyParameterFromForm(Name = "InviteRole")] private string? InviteRole { get; set; }
+    [SupplyParameterFromForm(Name = "InviteEmployee")] private Guid? InviteEmployee { get; set; }
     [SupplyParameterFromForm(Name = "InviteEnds")] private string? InviteEnds { get; set; }
     [SupplyParameterFromForm(Name = "InviteDays")] private int? InviteDays { get; set; }
     [SupplyParameterFromForm(Name = "InviteSend")] private bool InviteSend { get; set; }
@@ -314,8 +342,18 @@
         DateOnly? ends = string.IsNullOrWhiteSpace(InviteEnds) ? null
             : DateOnly.TryParseExact(InviteEnds, "yyyy-MM-dd", out var d) ? d
             : throw new DomainException("user.access_end_invalid", "Enter the date access ends, or leave it empty.");
-        return await Invites.InviteAsync(new InviteCommand(InviteEmail ?? string.Empty, role, InviteName, ends, InviteDays ?? UserInvite.DefaultDays, InviteSend, setId), LinkBase);
+        return await Invites.InviteAsync(new InviteCommand(InviteEmail ?? string.Empty, role, InviteName, ends, InviteDays ?? UserInvite.DefaultDays, InviteSend, setId, await InvitedEmployeeAsync()), LinkBase);
     });
+
+    /// <summary>The employee the form is for: one that exists, with employees seeing their own pay turned on. A form for one never falls back to a role.</summary>
+    private async Task<Guid?> InvitedEmployeeAsync()
+    {
+        if (InviteEmployee is not { } id)
+            return null;
+        if (!await OwnPay.IsOnAsync())
+            throw new DomainException("ownpay.off", "Turn on Employees see their own pay in payroll settings first.");
+        return await Payroll.GetEmployeeAsync(id) is { } employee ? employee.Id : throw new EntityNotFoundException("employee", id);
+    }
 
     private Task ResendAsync(Guid id) => ShowSentAsync(() => Invites.ResendAsync(id, LinkBase));
 

@@ -46,6 +46,16 @@ public enum PayLineKind
     Regular,
     Overtime,
     Salary,
+
+    /// <summary>Paid sick leave (2026-12-26): regular wages for every tax, no hours worked for overtime. On a salary it's the part of the salary for those hours.</summary>
+    SickPay,
+
+    /// <summary>Vacation or other paid time off.</summary>
+    VacationPay,
+
+    /// <summary>Pay for a holiday not worked.</summary>
+    HolidayPay,
+
     Bonus,
     Commission,
 
@@ -129,6 +139,17 @@ public static class PayLineKinds
     /// <summary>Bonuses and commissions are supplemental wages (Pub 15 section 7); the rest are regular wages.</summary>
     public static bool IsSupplemental(PayLineKind kind) => kind is PayLineKind.Bonus or PayLineKind.Commission;
 
+    /// <summary>Pay for time off: regular wages, for hours that weren't worked.</summary>
+    public static bool IsTimeOff(PayLineKind kind) => kind is PayLineKind.SickPay or PayLineKind.VacationPay or PayLineKind.HolidayPay;
+
+    /// <summary>The line a kind of time off is paid on.</summary>
+    public static PayLineKind For(TimeOffKind kind) => kind switch
+    {
+        TimeOffKind.Sick => PayLineKind.SickPay,
+        TimeOffKind.Vacation => PayLineKind.VacationPay,
+        _ => PayLineKind.HolidayPay,
+    };
+
     /// <summary>Tips the employee reported: wages for every tax, Social Security tips on the W-2 (box 7) and the 941 (line 5b).</summary>
     public static bool IsTip(PayLineKind kind) => kind is PayLineKind.CashTips or PayLineKind.ChargedTips;
 
@@ -177,6 +198,9 @@ public static class PayLineKinds
         PayLineKind.Regular => "Regular pay",
         PayLineKind.Overtime => "Overtime",
         PayLineKind.Salary => "Salary",
+        PayLineKind.SickPay => "Sick pay",
+        PayLineKind.VacationPay => "Vacation pay",
+        PayLineKind.HolidayPay => "Holiday pay",
         PayLineKind.Bonus => "Bonus",
         PayLineKind.Commission => "Commission",
         PayLineKind.CashTips => "Cash tips (reported)",
@@ -238,8 +262,10 @@ public sealed record GeorgiaSetup(bool HasG4, GeorgiaFilingStatus Status = Georg
 /// The employee's certificate for a state with income tax other than Georgia (L10 P9), such as North Carolina's NC-4:
 /// without one the state withholds as single with no allowances.
 /// </summary>
+/// <param name="OtherAllowances">The second count, for age and blindness (Illinois, Virginia), at <see cref="StateIncomeRates.OtherAllowance"/> each.</param>
+/// <param name="ElectedPercent">The percent the employee chose (Arizona); null for the state's default.</param>
 public sealed record StateIncomeSetup(string Code, bool HasCertificate, StateFilingStatus Status = StateFilingStatus.SingleFiler, int Allowances = 0,
-    decimal ExtraPerPeriod = 0m, bool Exempt = false);
+    decimal ExtraPerPeriod = 0m, bool Exempt = false, int OtherAllowances = 0, decimal? ElectedPercent = null);
 
 /// <summary>What the employee was paid earlier in the calendar year, from their other paychecks.</summary>
 /// <param name="FederalIncomeTaxWithheld">Federal income tax already withheld: supplemental wages may go at the flat rate only once some has been.</param>
@@ -270,10 +296,11 @@ public sealed record StateSetup(string Code, decimal? RatePercent = null, decima
 /// <param name="Benefits">This paycheck's deductions and employer contributions, with their amounts.</param>
 /// <param name="AgeAtYearEnd">The employee's age on December 31 of the pay date's year, for the catch-up limits; null when the birth date isn't known.</param>
 /// <param name="HsaFamily">The employee's HSA is for family coverage (the higher limit).</param>
+/// <param name="FutaExempt">The employer owes no federal unemployment tax (a 501(c)(3) organization): no FUTA line and no FUTA wages.</param>
 public sealed record PayInput(
     PayFrequency Frequency, DateOnly PayDate, IReadOnlyList<(PayLineKind Kind, decimal Amount)> Earnings, FederalSetup Federal, GeorgiaSetup? Georgia,
     YearToDate YearToDate, decimal SutaPercent, IReadOnlyList<BenefitLine>? Benefits = null, int? AgeAtYearEnd = null, bool HsaFamily = false,
-    StateSetup? State = null, StateIncomeSetup? StateIncome = null);
+    StateSetup? State = null, StateIncomeSetup? StateIncome = null, bool FutaExempt = false);
 
 /// <summary>A line of the worksheet behind an amount, for "Show the math".</summary>
 public sealed record PayStep(string Tax, string Line, string Text, decimal? Amount);
@@ -461,9 +488,9 @@ public static class PayCalculator
         // Employer taxes and contributions.
         Add(lines, PayLineKind.EmployerSocialSecurity, ss);
         Add(lines, PayLineKind.EmployerMedicare, medicare);
-        var futaWages = Math.Min(ficaWages, Math.Max(0m, federal.FutaWageBase - ytd.FutaWages));
+        var futaWages = input.FutaExempt ? 0m : Math.Min(ficaWages, Math.Max(0m, federal.FutaWageBase - ytd.FutaWages));
         var futa = Percent(futaWages, federal.FutaPercent);
-        steps.Add(new("FUTA", "Tax", $"{futaWages:N2} of the first {federal.FutaWageBase:N2} this year × {federal.FutaPercent}% (6.0% less the 5.4% credit; Georgia and the states with no income tax aren't credit reduction states)", futa));
+        steps.Add(input.FutaExempt ? new("FUTA", "Tax", "None: Payroll settings says this is a 501(c)(3) organization, which owes no federal unemployment tax", 0m) : new("FUTA", "Tax", $"{futaWages:N2} of the first {federal.FutaWageBase:N2} this year × {federal.FutaPercent}% (6.0% less the 5.4% credit; Georgia and the states with no income tax aren't credit reduction states)", futa));
         Add(lines, PayLineKind.Futa, futa);
 
         var sutaWages = 0m;
@@ -862,8 +889,12 @@ public static class PayCalculator
             return 0m;
         }
 
+        var extra = certificate.HasCertificate ? certificate.ExtraPerPeriod : 0m;
+        if (state.Elections is not null)
+            return ElectedStateTax(state, rates, certificate, regular + supplemental, Step) + extra;
         var status = state.StatusFor(certificate.HasCertificate ? certificate.Status : null);
         var allowances = certificate.HasCertificate ? certificate.Allowances : 0;
+        var others = certificate.HasCertificate && rates.OtherAllowance > 0m ? certificate.OtherAllowances : 0;
         if (!certificate.HasCertificate)
             Step(state.Certificate, state.FilingStatuses.Count == 0 ? $"No {state.Certificate} on file: withheld with no allowances"
                 : $"No {state.Certificate} on file: withheld as {StatusLabel(status)} with no {(rates.DependentTiers is null ? "allowances" : "dependents")}", null);
@@ -871,14 +902,13 @@ public static class PayCalculator
         var annual = wages * periods;
         var deduction = rates.Deduction(status, annual, allowances);
         var each = rates.AllowanceOn(annual);
-        var allowanceAmount = allowances * each;
+        var allowanceAmount = allowances * each + others * rates.OtherAllowance;
         var federal = rates.DeductsFederalTax ? federalTax * periods : 0m;
         var personal = rates.PersonalExemption?.GetValueOrDefault(status) ?? 0m;
         var taxable = Math.Max(0m, annual - deduction - allowanceAmount - federal - personal);
         var yearly = rates.Tax(taxable, status);
         var perPeriod = yearly / periods;
         var rounded = rates.RoundToDollar ? decimal.Round(perPeriod, 0, MidpointRounding.AwayFromZero) : decimal.Round(perPeriod, 2, MidpointRounding.AwayFromZero);
-        var extra = certificate.HasCertificate ? certificate.ExtraPerPeriod : 0m;
         Step("1", supplemental > 0m ? $"Wages this pay period, {supplemental:N2} of them supplemental (added to regular wages)" : "Wages this pay period", wages);
         Step("2", $"Line 1 × {periods} pay periods", annual);
         Step("3", rates.PhasedDeductions?.ContainsKey(status) == true ? $"Standard deduction for {StatusLabel(status)} on line 2's wages"
@@ -886,8 +916,9 @@ public static class PayCalculator
             ? rates.DeductionNeedsAllowance && allowances < 1
                 ? "Standard deduction: none, since no allowance is claimed"
                 : $"Standard deduction, {dp}% of line 2{(rates.DeductionCap is { } cap ? $" up to {cap:N0}" : "")}"
+            : state.FilingStatuses.Count == 0 ? deduction > 0m ? "Standard deduction" : $"Standard deduction: none in {state.Name}'s method"
             : $"Standard deduction, {StatusLabel(status)}", deduction);
-        Step("4", rates.DependentTiers is null ? $"{allowances} allowance{(allowances == 1 ? "" : "s")} × {each:N0}"
+        Step("4", rates.DependentTiers is null ? $"{allowances} allowance{(allowances == 1 ? "" : "s")} × {each:N0}{(others > 0 ? $" and {others} for age or blindness × {rates.OtherAllowance:N0}" : "")}"
             : $"{allowances} dependent{(allowances == 1 ? "" : "s")} × {each:N0}", allowanceAmount);
         if (rates.DeductsFederalTax)
             Step("4a", $"Federal income tax withheld {federalTax:N2} × {periods}", federal);
@@ -901,6 +932,18 @@ public static class PayCalculator
         if (extra > 0m)
             Step("8", $"Extra withholding on the {state.Certificate}", extra);
         return rounded + extra;
+    }
+
+    /// <summary>A state whose certificate asks for a percent of the pay (Arizona's A-4): that percent of the period's wages, the state's default without one.</summary>
+    private static decimal ElectedStateTax(IncomeTaxState state, StateIncomeRates rates, StateIncomeSetup certificate, decimal wages, Action<string, string, decimal?> step)
+    {
+        var chosen = certificate.HasCertificate ? certificate.ElectedPercent : null;
+        var tax = Percent(wages, chosen ?? rates.Percent);
+        step("1", "Wages this pay period", wages);
+        step("2", chosen is { } percent ? $"Line 1 × {percent}%, chosen on the {state.Certificate}" : $"Line 1 × {rates.Percent}%, {state.Name}'s rate without a choice on Form {state.Certificate}", tax);
+        if (certificate is { HasCertificate: true, ExtraPerPeriod: > 0m })
+            step("3", $"Extra withholding on the {state.Certificate}", certificate.ExtraPerPeriod);
+        return tax;
     }
 
     private static string StatusLabel(StateFilingStatus status) => status switch

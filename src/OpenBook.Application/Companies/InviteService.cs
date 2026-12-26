@@ -9,8 +9,10 @@ namespace OpenBook.Application.Companies;
 /// <param name="Days">How long the link works (1–30).</param>
 /// <param name="SendEmail">Email the link when email is set up; the link is returned either way.</param>
 /// <param name="PermissionSetId">Give a permission set instead of <paramref name="Role"/>.</param>
+/// <param name="EmployeeId">An employee who gets to see their own pay and nothing else, whatever <paramref name="Role"/> says.</param>
 public sealed record InviteCommand(
-    string Email, UserRole Role, string? Name = null, DateOnly? AccessEndsOn = null, int Days = UserInvite.DefaultDays, bool SendEmail = true, Guid? PermissionSetId = null);
+    string Email, UserRole Role, string? Name = null, DateOnly? AccessEndsOn = null, int Days = UserInvite.DefaultDays, bool SendEmail = true, Guid? PermissionSetId = null,
+    Guid? EmployeeId = null);
 
 /// <param name="Link">The invitation link, holding the token: shown once, to copy.</param>
 /// <param name="EmailError">Why the email wasn't sent, when it was asked for and failed (or email isn't set up).</param>
@@ -42,11 +44,13 @@ public sealed class InviteService(ICompanyStore store, IPasswordHasher hasher, I
         var set = command.PermissionSetId is { } setId
             ? await store.GetPermissionSetAsync(setId, ct) ?? throw new EntityNotFoundException(PermissionSetService.EntityType, setId)
             : null;
-        var (invite, token) = UserInvite.Create(command.Email, command.Name, command.Role, command.AccessEndsOn, command.Days, currentUser.Actor, now, Today, set);
+        var (invite, token) = UserInvite.Create(command.Email, command.Name, command.Role, command.AccessEndsOn, command.Days, currentUser.Actor, now, Today, set, command.EmployeeId);
         if (await store.FindUserByEmailAsync(invite.Email, ct) is { } user)
             throw new DomainException("user.email_taken", $"{invite.Email} already belongs to {user.Username}.");
         if ((await store.ListInvitesAsync(ct)).Any(i => i.Email == invite.Email && i.IsOpen(now)))
             throw new DomainException("invite.pending", $"There's already an invitation waiting for {invite.Email}. Send that one again instead.");
+        if (command.EmployeeId is { } employee && (await store.ListUsersAsync(ct)).FirstOrDefault(u => u.EmployeeId == employee) is { } theirs)
+            throw new DomainException("user.employee_taken", $"{theirs.Username} is already that employee's sign-in.");
 
         store.Add(invite);
         store.Add(AuditRecord.Create(now, currentUser.Actor, AuditAction.Created, EntityType, invite.Id, null, Snapshot(invite)));
@@ -118,6 +122,14 @@ public sealed class InviteService(ICompanyStore store, IPasswordHasher hasher, I
     /// <summary>Gives the new user the invitation's permission set, if it has one; refused when the set was switched off since.</summary>
     internal static async Task GiveSetAsync(ICompanyStore store, UserInvite invite, User user, CancellationToken ct)
     {
+        if (invite.EmployeeId is { } employee)
+        {
+            if ((await store.ListUsersAsync(ct)).Any(u => u.EmployeeId == employee && u.Id != user.Id))
+                throw new DomainException("invite.closed", "This invitation has already been used another way. Ask for a new one.");
+            user.LinkEmployee(employee, only: true);
+            return;
+        }
+
         if (invite.PermissionSetId is not { } setId)
             return;
         var set = await store.GetPermissionSetAsync(setId, ct);
@@ -130,6 +142,8 @@ public sealed class InviteService(ICompanyStore store, IPasswordHasher hasher, I
     public async Task<string> AccessAsync(UserInvite invite, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(invite);
+        if (invite.EmployeeId is not null)
+            return "an employee, to see your own pay";
         return invite.PermissionSetId is { } id && await store.GetPermissionSetAsync(id, ct) is { } set
             ? $"the permission set '{set.Name}'"
             : Describe(invite.Role);
@@ -214,6 +228,7 @@ public sealed class InviteService(ICompanyStore store, IPasswordHasher hasher, I
         i.Name,
         Role = i.Role.ToString(),
         i.PermissionSetId,
+        i.EmployeeId,
         i.AccessEndsOn,
         i.ExpiresAt,
         Status = i.Status.ToString(),

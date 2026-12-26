@@ -189,7 +189,6 @@ public sealed partial class BrowserTests(BrowserApp app)
     {
         await using var page = await app.SignedInAsync();
         var p = page.Page;
-        p.Dialog += async (_, dialog) => await dialog.AcceptAsync();
 
         async Task SaveRowsAsync(int rows)
         {
@@ -291,6 +290,7 @@ public sealed partial class BrowserTests(BrowserApp app)
             if (await reset.CountAsync() > 0)
             {
                 await reset.ClickAsync();
+                await AnswerAsync(p, yes: true);
                 await Assertions.Expect(reset).ToHaveCountAsync(0, new() { Timeout = Slow });
             }
         }
@@ -411,23 +411,73 @@ public sealed partial class BrowserTests(BrowserApp app)
         var remove = p.Locator("#attachments").GetByRole(AriaRole.Button, new() { Name = "Remove" });
         await Assertions.Expect(remove).ToHaveCountAsync(1);
 
-        string? asked = null;
-        void Dismiss(object? _, IDialog dialog)
-        {
-            asked = dialog.Message;
-            _ = dialog.DismissAsync();
-        }
-
-        p.Dialog += Dismiss;
         await remove.ClickAsync();
-        await p.WaitForTimeoutAsync(500);
-        Assert.Equal($"Remove {file}?", asked);
+        Assert.Equal($"Remove {file}?", await AnswerAsync(p, yes: false));
         await Assertions.Expect(remove).ToHaveCountAsync(1);
+        await Assertions.Expect(remove).ToBeFocusedAsync();
 
-        p.Dialog -= Dismiss;
-        p.Dialog += (_, dialog) => _ = dialog.AcceptAsync();
         await remove.ClickAsync();
+        await AnswerAsync(p, yes: true);
         await Assertions.Expect(remove).ToHaveCountAsync(0);
+        await page.AssertCleanAsync();
+    }
+
+    /// <summary>Answers the bar that asks first (confirm.js) and returns what it asked.</summary>
+    internal static async Task<string> AnswerAsync(IPage page, bool yes)
+    {
+        var bar = page.Locator("#ob-confirm");
+        await Assertions.Expect(bar).ToBeVisibleAsync();
+        await Assertions.Expect(bar.Locator("[data-confirm-no]")).ToBeFocusedAsync();
+        var asked = await bar.Locator("[data-confirm-question]").TextContentAsync() ?? "";
+        await bar.Locator(yes ? "[data-confirm-yes]" : "[data-confirm-no]").ClickAsync();
+        return asked;
+    }
+
+    /// <summary>
+    /// The Accessibility page (2026-12-26): bigger buttons on every page of this browser, and numbers to say or type that
+    /// press a link, tick a box and put the cursor in a field, in a dialog too.
+    /// </summary>
+    [BrowserFact]
+    public async Task Bigger_buttons_and_numbers_to_say_work_on_every_page()
+    {
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync("/account/accessibility");
+        await p.GetByLabel("Bigger buttons and boxes").CheckAsync();
+        await Assertions.Expect(p.Locator("html")).ToHaveAttributeAsync("data-targets", "large");
+        await p.GotoAsync("/customers");
+        await Assertions.Expect(p.Locator("html")).ToHaveAttributeAsync("data-targets", "large");
+        const string Small = """
+            () => [...document.querySelectorAll('button, .button, summary, .topbar nav > a, .tabs a, .pager-links a')]
+                .filter(e => e.checkVisibility() && !e.closest('.visually-hidden')).filter(e => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height < 43.5; })
+                .map(e => e.outerHTML.slice(0, 80))
+            """;
+        Assert.Empty(await p.EvaluateAsync<string[]>(Small));
+
+        // The number on a link, said as digits, opens it.
+        await p.GotoAsync("/account/accessibility");
+        await p.Keyboard.PressAsync("Alt+n");
+        await Assertions.Expect(p.Locator("#ob-numbers-box")).ToBeFocusedAsync();
+        const string NumberAt = """
+            el => { const r = el.getBoundingClientRect();
+                const near = [...document.querySelectorAll('.numbers-layer span')].map(s => [s.textContent, Math.hypot(parseFloat(s.style.left) - Math.max(r.left - 6, 0), parseFloat(s.style.top) - Math.max(r.top - 8, 0))]);
+                return near.sort((a, b) => a[1] - b[1])[0][0]; }
+            """;
+        var box = p.GetByLabel("Bigger buttons and boxes");
+        await p.Locator("#ob-numbers-box").FillAsync(await box.EvaluateAsync<string>(NumberAt));
+        await Assertions.Expect(box).Not.ToBeCheckedAsync();
+        await Assertions.Expect(p.Locator("#ob-numbers")).ToHaveCountAsync(0);
+
+        // In Go to's box, only what's in the box has a number, and a field gets the cursor.
+        await p.Keyboard.PressAsync("Control+k");
+        await p.Keyboard.PressAsync("Alt+n");
+        await Assertions.Expect(p.Locator("#goto-box #ob-numbers")).ToHaveCountAsync(1);
+        await p.Locator("#ob-numbers-box").FillAsync(await p.Locator("#goto-q").EvaluateAsync<string>(NumberAt));
+        await Assertions.Expect(p.Locator("#goto-q")).ToBeFocusedAsync();
+        await p.Keyboard.PressAsync("Alt+n");
+        await p.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(p.Locator("#ob-numbers")).ToHaveCountAsync(0);
+        await Assertions.Expect(p.Locator("#goto-box")).ToBeVisibleAsync();
         await page.AssertCleanAsync();
     }
 

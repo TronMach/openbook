@@ -1,0 +1,380 @@
+@page "/payroll/import"
+@rendermode InteractiveServer
+@using OpenBook.Application.Import
+@inject Operations Ops
+
+<PageTitle>@L["Bring in past pay"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Bring in past pay"]</h1>
+        <ActionLink Class="button secondary" Href="/payroll/compare">@L["Compare past pay"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/payroll">@L["Payroll"]</ActionLink>
+    </div>
+
+    @if (!_on)
+    {
+        <div class="card"><p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn on payroll"]</ActionLink></p></div>
+    }
+    else
+    {
+        <div class="card">
+            <p>@L["Upload the pay register from the service you used before, such as Gusto, ADP, Paychex or QuickBooks, as CSV or Excel. Each paycheck in it counts toward the year's totals and wage limits and posts nothing. Before anything is saved, you see each one beside what OpenBook works out for the same pay."]</p>
+            <p class="hint">@L["The file needs each employee's name, the pay, and each tax and deduction in its own column or on its own line. Add your employees first, with their W-4s, so the names match and the taxes can be compared."] <a href="/help/37-payroll">@L["The guide's Payroll chapter"]</a></p>
+            <div class="field">
+                <label for="register-file">@L["Pay register (CSV or Excel)"]</label>
+                <InputFile id="register-file" accept=".csv,.txt,.xlsx,.xls,text/csv" OnChange="LoadAsync" disabled="@_busy" />
+            </div>
+        </div>
+
+        @if (_error is not null)
+        {
+            <div class="alert error" role="alert">@_error</div>
+        }
+        @if (_done is not null)
+        {
+            <div class="alert success" role="status">@_done <a href="/payroll/compare">@L["See the comparison"]</a></div>
+        }
+
+        @if (_plan is not null)
+        {
+            @foreach (var warning in _plan.Warnings)
+            {
+                <div class="alert notice" role="note">@warning</div>
+            }
+
+            <section class="card" aria-labelledby="columns-title">
+                <h2 id="columns-title">@L["What each column holds"]</h2>
+                <p class="hint">@L["OpenBook read these from the headings. Correct any that are wrong: columns with the same meaning are added together, and your choices are kept for the next file."]</p>
+                <div class="table-wrap">
+                    <table class="data">
+                        <thead><tr><th>@L["Heading in the file"]</th><th>@L["For example"]</th><th>@L["Holds"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var (column, i) in _plan.Columns.Select((c, i) => (c, i)))
+                            {
+                                <tr class="@(column.Field == PayRegisterField.Ignore ? "muted" : null)">
+                                    <td><label for="column-@i">@column.Heading</label></td>
+                                    <td>@column.Sample</td>
+                                    <td>
+                                        <select id="column-@i" value="@column.Field" disabled="@_busy" @onchange="e => ChooseColumnAsync(column.Heading, e)">
+                                            @foreach (var field in Enum.GetValues<PayRegisterField>())
+                                            {
+                                                <option value="@field">@PayrollLabels.Field(L, field)</option>
+                                            }
+                                        </select>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="names-title">
+                <h2 id="names-title">@L["Who each name is"]</h2>
+                <div class="row wrap">
+                    @foreach (var (name, i) in _plan.Names.Select((n, i) => (n, i)))
+                    {
+                        <div class="field">
+                            <label for="name-@i">@name.Name</label>
+                            <select id="name-@i" value="@(name.LeftOut ? Guid.Empty.ToString() : name.EmployeeId?.ToString() ?? "")" disabled="@_busy" @onchange="e => ChooseNameAsync(name.Name, e)">
+                                <option value="">@L["Choose the employee"]</option>
+                                @foreach (var e in _employees)
+                                {
+                                    <option value="@e.Id">@e.SortName</option>
+                                }
+                                <option value="@Guid.Empty">@L["Leave out"]</option>
+                            </select>
+                            <span class="hint">@L["Paychecks in the file: {0}", name.Paychecks]</span>
+                        </div>
+                    }
+                </div>
+                <p class="hint">@L["Someone not on the list, or who has left this year, needs an employee page first: their year's W-2 comes from it."] <ActionLink Href="/payroll/employees/new" target="_blank">@L["Add an employee"]</ActionLink></p>
+            </section>
+
+            <section class="card" aria-labelledby="dates-title">
+                <h2 id="dates-title">@L["Dates the file doesn't have"]</h2>
+                <p class="hint">@L["Only used for rows with no dates of their own. For totals of a quarter, give the quarter's first and last day and its last payday, so they go on the right 941."]</p>
+                <div class="row">
+                    <div class="field">
+                        <label for="register-start">@L["Pay period from"]</label>
+                        <input id="register-start" type="date" @bind="_start" @bind:after="PlanAsync" disabled="@_busy" />
+                    </div>
+                    <div class="field">
+                        <label for="register-end">@L["Pay period to"]</label>
+                        <input id="register-end" type="date" @bind="_end" @bind:after="PlanAsync" disabled="@_busy" />
+                    </div>
+                    <div class="field">
+                        <label for="register-paid">@L["Pay date"]</label>
+                        <input id="register-paid" type="date" @bind="_paid" @bind:after="PlanAsync" disabled="@_busy" />
+                    </div>
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="paychecks-title">
+                <h2 id="paychecks-title">@L["The paychecks"]</h2>
+                <div class="import-summary" role="status">
+                    <span><span class="badge ok">@_plan.Coming</span> @L["ready to bring in"]</span>
+                    <span><span class="badge">@_plan.Lines.Count(l => l.AlreadyHere is not null && l.Problem is null)</span> @L["already here"]</span>
+                    <span><span class="badge @(_plan.Problems > 0 ? "warn" : null)">@_plan.Problems</span> @L["need something first"]</span>
+                </div>
+                @if (_plan.Compared > 0)
+                {
+                    <p><strong>@L["{0} of {1} compared paychecks have the taxes OpenBook works out, within 2 cents.", _plan.Matching, _plan.Compared]</strong></p>
+                    @if (_plan.ByTax.Count > 0)
+                    {
+                        <ul>
+                            @foreach (var (kind, paychecks, difference) in _plan.ByTax)
+                            {
+                                <li>@L["{0}: different on {1}, by {2} altogether", PayrollLabels.Line(L, kind), paychecks, difference.ToString("N2")]</li>
+                            }
+                        </ul>
+                    }
+                }
+                <div class="table-wrap">
+                    <table class="data" id="register-paychecks">
+                        <thead>
+                            <tr>
+                                <th>@L["Employee"]</th><th>@L["Pay period"]</th><th>@L["Pay date"]</th><th class="num">@L["Gross"]</th><th class="num">@L["Employee taxes"]</th>
+                                <th class="num">@L["Deductions"]</th><th class="num">@L["Net"]</th><th>@L["Compared with OpenBook"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var line in _plan.Lines.Take(Shown))
+                            {
+                                <tr class="@(line.WillCome ? null : "muted")">
+                                    <td>@(line.Employee ?? line.Name)</td>
+                                    <td>@(line is { PeriodStart: { } from, PeriodEnd: { } to } ? $"{from:d} – {to:d}" : "")</td>
+                                    <td>@line.PayDate?.ToString("d")</td>
+                                    <td class="num">@line.Gross.ToString("N2")</td>
+                                    <td class="num">@line.Taxes.ToString("N2")</td>
+                                    <td class="num">@line.Deductions.ToString("N2")</td>
+                                    <td class="num">@line.Net.ToString("N2")</td>
+                                    <td>
+                                        @if (line.Problem is { } problem)
+                                        {
+                                            <span class="badge warn">@L["Needs something first"]</span> @problem
+                                        }
+                                        else if (line.AlreadyHere is { } number)
+                                        {
+                                            @L["Already here as paycheck {0}", number]
+                                        }
+                                        else if (line.Comparison is { } comparison)
+                                        {
+                                            <PayComparisonCell Comparison="comparison" />
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (_plan.Lines.Count > Shown)
+                {
+                    <p class="hint">@L["The first {0} of {1} are shown; all of them are brought in.", Shown, _plan.Lines.Count]</p>
+                }
+                <label class="check"><input type="checkbox" @bind="_acceptDifferences" @bind:after="PlanAsync" disabled="@_busy" /> <span>@L["Bring in paychecks whose parts don't add up to the file's own gross or net pay too"]</span></label>
+                @if (_plan.Problems > 0)
+                {
+                    <label class="check"><input type="checkbox" @bind="_leaveOut" disabled="@_busy" /> <span>@L["Leave out the ones that need something first"]</span></label>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="ImportAsync" disabled="@(_busy || _plan.Coming == 0 || _plan.Problems > 0 && !_leaveOut)">@(_plan.Coming == 1 ? L["Bring in 1 paycheck"] : L["Bring in {0} paychecks", _plan.Coming])</button>
+                </div>
+                <p class="hint">@L["Only comparing? You can stop here: nothing has been saved."]</p>
+            </section>
+        }
+
+        @if (_imports.Count > 0)
+        {
+            <section class="card" aria-labelledby="imports-title">
+                <h2 id="imports-title">@L["Brought in before"]</h2>
+                <div class="table-wrap">
+                    <table class="data" id="register-imports">
+                        <thead><tr><th>@L["File"]</th><th>@L["Paydays"]</th><th class="num">@L["Paychecks"]</th><th>@L["When"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var import in _imports)
+                            {
+                                <tr class="@(import.UndoneAt is null ? null : "muted")">
+                                    <td>@import.FileName</td>
+                                    <td>@import.FirstPayDate.ToString("d")@(import.LastPayDate == import.FirstPayDate ? "" : $" – {import.LastPayDate:d}")</td>
+                                    <td class="num">@import.Paychecks</td>
+                                    <td>@import.ImportedAt.InCompanyTime().ToString("g"), @import.ImportedBy</td>
+                                    <td>
+                                        @if (import.UndoneAt is not null)
+                                        {
+                                            @L["Taken back"]
+                                        }
+                                        else if (_undo == import.Id)
+                                        {
+                                            <button type="button" class="danger" disabled="@_busy" @onclick="() => UndoAsync(import.Id)">@(import.Paychecks == 1 ? L["Yes, take back 1 paycheck"] : L["Yes, take back {0} paychecks", import.Paychecks])</button>
+                                            <button type="button" class="secondary" @onclick="() => _undo = null">@L["Keep them"]</button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="secondary" disabled="@_busy" @onclick="() => _undo = import.Id">@L["Take back"]<span class="visually-hidden">@(" " + import.FileName)</span></button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private const int Shown = 300;
+    private const long MostBytes = 10 * 1024 * 1024;
+
+    private bool _on;
+    private bool _busy;
+    private string? _error;
+    private string? _done;
+    private string _fileName = "";
+    private string? _text;
+    private PayRegisterPlan? _plan;
+    private IReadOnlyList<Employee> _employees = [];
+    private IReadOnlyList<PayRegisterImport> _imports = [];
+    private Dictionary<string, PayRegisterField> _columns = [];
+    private Dictionary<string, Guid> _names = [];
+    private DateOnly? _start, _end, _paid;
+    private bool _acceptDifferences;
+    private bool _leaveOut;
+    private Guid? _undo;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _on = await Ops.RunAsync<PayrollService, bool>(s => s.IsOnAsync());
+        if (_on)
+            await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _employees = [.. (await Ops.RunAsync<PayrollService, IReadOnlyList<Employee>>(s => s.ListEmployeesAsync())).OrderBy(e => e.SortName, StringComparer.CurrentCultureIgnoreCase)];
+        _imports = await Ops.RunAsync<PayRegisterImportService, IReadOnlyList<PayRegisterImport>>(s => s.ListAsync());
+    }
+
+    private PayRegisterRequest Request => new(_fileName, _text ?? "", _columns, _names, _start, _end, _paid, _acceptDifferences, _leaveOut);
+
+    private async Task LoadAsync(InputFileChangeEventArgs e)
+    {
+        if (_busy)
+            return;
+        _busy = true;
+        (_error, _done, _plan, _text) = (null, null, null, null);
+        // What was chosen was for the last file; what was brought in is remembered.
+        (_columns, _names, _acceptDifferences, _leaveOut) = ([], [], false, false);
+        try
+        {
+            _fileName = e.File.Name;
+            await using var stream = e.File.OpenReadStream(MostBytes);
+            _text = await ExcelFiles.ReadAsync(stream);
+            await WorkOutAsync();
+        }
+        catch (IOException)
+        {
+            _error = L["That file is larger than 10 MB."];
+        }
+        catch (DomainException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task PlanAsync()
+    {
+        if (_busy || _text is null)
+            return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            await WorkOutAsync();
+        }
+        catch (DomainException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task WorkOutAsync()
+    {
+        var request = Request;
+        _plan = await Ops.RunAsync<PayRegisterImportService, PayRegisterPlan>(s => s.PlanAsync(request));
+    }
+
+    private async Task ChooseColumnAsync(string heading, ChangeEventArgs e)
+    {
+        if (Enum.TryParse<PayRegisterField>(e.Value?.ToString(), out var field))
+            _columns[heading] = field;
+        await PlanAsync();
+    }
+
+    private async Task ChooseNameAsync(string name, ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+            _names[name] = id;
+        else
+            _names.Remove(name);
+        await PlanAsync();
+    }
+
+    private async Task ImportAsync()
+    {
+        if (_busy || _text is null)
+            return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            var request = Request;
+            var import = await Ops.RunAsync<PayRegisterImportService, PayRegisterImport>(s => s.ImportAsync(request));
+            _done = import.Paychecks == 1 ? L["Brought in 1 paycheck. Nothing was posted."] : L["Brought in {0} paychecks. Nothing was posted.", import.Paychecks];
+            (_plan, _text) = (null, null);
+            await ReloadAsync();
+        }
+        catch (DomainException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task UndoAsync(Guid id)
+    {
+        if (_busy)
+            return;
+        _busy = true;
+        (_error, _done) = (null, null);
+        try
+        {
+            var count = await Ops.RunAsync<PayRegisterImportService, int>(s => s.UndoAsync(id));
+            _done = count == 1 ? L["Took back 1 paycheck."] : L["Took back {0} paychecks.", count];
+            _undo = null;
+            await ReloadAsync();
+        }
+        catch (DomainException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

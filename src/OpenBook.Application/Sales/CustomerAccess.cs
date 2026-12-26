@@ -99,10 +99,10 @@ public sealed class CustomerAccess(ICompanyStore companies, IProjectStore projec
     public void Admit(Guid customerId) => filter.Admit(customerId);
 
     /// <summary>Whether the person's permission set hides what items cost (L22 S5); false for the built-in roles and jobs.</summary>
-    public async Task<bool> HideCostAsync(CancellationToken ct = default) => (await SetAsync(ct))?.HideCost == true;
+    public async Task<bool> HideCostAsync(CancellationToken ct = default) => (await SetAsync(ct))?.HideCost == true || _ownPayOnly;
 
     /// <summary>Whether the person's permission set hides items' own (list) prices (L22 S4); false for the built-in roles and jobs.</summary>
-    public async Task<bool> HideListPriceAsync(CancellationToken ct = default) => (await SetAsync(ct))?.HideListPrice == true;
+    public async Task<bool> HideListPriceAsync(CancellationToken ct = default) => (await SetAsync(ct))?.HideListPrice == true || _ownPayOnly;
 
     /// <summary>How far below the customer's price the person may go without approval (L22 S6); null for no limit, the built-in roles and jobs.</summary>
     public async Task<decimal?> MaxDiscountPercentAsync(CancellationToken ct = default) => (await SetAsync(ct))?.MaxDiscountPercent;
@@ -110,13 +110,16 @@ public sealed class CustomerAccess(ICompanyStore companies, IProjectStore projec
     private PermissionSet? _set;
     private bool _setRead;
 
+    /// <summary>Someone who sees only their own pay reaches no customer, cost or price; their row has no permission set to say so.</summary>
+    private bool _ownPayOnly;
+
     private async Task<PermissionSet?> SetAsync(CancellationToken ct)
     {
         if (!_setRead)
         {
-            _set = await companies.FindUserAsync(User.NormalizeUsername(user.Actor), ct) is { PermissionSetId: { } setId }
-                ? await companies.GetPermissionSetAsync(setId, ct)
-                : null;
+            var person = await companies.FindUserAsync(User.NormalizeUsername(user.Actor), ct);
+            _ownPayOnly = person?.OwnPayOnly == true;
+            _set = person is { PermissionSetId: { } setId } ? await companies.GetPermissionSetAsync(setId, ct) : null;
             _setRead = true;
         }
 
@@ -125,7 +128,10 @@ public sealed class CustomerAccess(ICompanyStore companies, IProjectStore projec
 
     private async Task<CustomerReach> WorkOutAsync(CancellationToken ct)
     {
-        if (await SetAsync(ct) is not { CustomerScope: CustomerScope.Own })
+        var set = await SetAsync(ct);
+        if (_ownPayOnly)
+            return new CustomerReach(false, null);
+        if (set is not { CustomerScope: CustomerScope.Own })
             return CustomerReach.Everyone;
         var worker = (await projects.ListWorkersAsync(ct))
             .FirstOrDefault(w => w.IsActive && string.Equals(w.Username, user.Actor, StringComparison.OrdinalIgnoreCase));

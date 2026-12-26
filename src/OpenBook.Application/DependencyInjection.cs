@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<ReconciliationService>();
         services.AddScoped<BankFeedService>();
         services.AddScoped<FeedDocumentService>();
+        services.AddScoped<FeedReturnService>();
         services.AddScoped<BankRuleService>();
         services.AddScoped<CheckService>();
         services.AddScoped<BankConnectionService>();
@@ -124,13 +125,17 @@ public static class DependencyInjection
         services.AddScoped<TerritoryService>();
         services.AddScoped<OpenBook.Application.Payroll.PayrollService>();
         services.AddScoped<OpenBook.Application.Payroll.PayRunService>();
+        services.AddScoped<OpenBook.Application.Payroll.PayCompare>();
+        services.AddScoped<OpenBook.Application.Payroll.PayRegisterImportService>();
         services.AddScoped<OpenBook.Application.Payroll.PayStubs>();
+        services.AddScoped<OpenBook.Application.Payroll.OwnPayService>();
         services.AddScoped<OpenBook.Application.Payroll.PayrollQuarterService>();
         services.AddScoped<OpenBook.Application.Payroll.PayrollYearService>();
         services.AddScoped<OpenBook.Application.Payroll.PayrollReports>();
         services.AddScoped<OpenBook.Application.Payroll.PayrollEfileService>();
         services.AddScoped<OpenBook.Application.Payroll.DirectDepositService>();
         services.AddScoped<OpenBook.Application.Payroll.PayrollBenefitService>();
+        services.AddScoped<OpenBook.Application.Payroll.TimeOffService>();
         services.AddScoped<CustomerItemService>();
         services.AddScoped<OpenBook.Application.Purchases.DropShipService>();
         services.AddScoped<ReturnService>();
@@ -159,6 +164,8 @@ public static class DependencyInjection
         services.AddScoped<SalesTaxPaymentService>();
         services.AddScoped<SalesTaxReports>();
         services.AddScoped<NexusService>();
+        services.AddSingleton<TaxAreaCache>();
+        services.AddScoped<TaxAreaService>();
         services.AddScoped<CustomerImportService>();
         services.AddScoped<ItemImportService>();
         services.AddScoped<OpenBook.Application.Inventory.ItemFileService>();
@@ -237,6 +244,7 @@ public static class DependencyInjection
         services.AddScoped<OpenBook.Application.Inventory.OpeningStockService>();
         services.AddScoped<OpenBook.Application.Inventory.OpeningStockImportService>();
         services.AddScoped<OpenBook.Application.Import.OpenDocumentImportService>();
+        services.AddScoped<OpenBook.Application.Import.HistoryDocuments>();
         services.AddScoped<OpenBook.Application.Projects.ProjectImportService>();
         services.AddScoped<OpenBook.Application.Projects.PreBillService>();
         services.AddScoped<OpenBook.Application.Nonprofit.GiftReports>();

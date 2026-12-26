@@ -66,6 +66,15 @@ internal sealed class EfPayrollStore(OpenBookDbContext db) : IPayrollStore
 
     public Task<EmployeeBankAccount?> GetBankAccountAsync(Guid id, CancellationToken ct) => db.EmployeeBankAccounts.SingleOrDefaultAsync(a => a.Id == id, ct);
 
+    // SQLite can't order by a DateTimeOffset: newest first in memory.
+    public async Task<IReadOnlyList<PayRegisterImport>> ListImportsAsync(CancellationToken ct) =>
+        (await db.PayRegisterImports.ToListAsync(ct)).OrderByDescending(i => i.ImportedAt.UtcTicks).ToList();
+
+    public async Task<IReadOnlyList<Paycheck>> ListImportPaychecksAsync(Guid importId, CancellationToken ct) =>
+        await db.Paychecks.Where(p => p.PayRegisterImportId == importId).ToListAsync(ct);
+
+    public void Add(PayRegisterImport import) => db.PayRegisterImports.Add(import);
+
     public void Add(EmployeeBankAccount account) => db.EmployeeBankAccounts.Add(account);
 
     public void Remove(EmployeeBankAccount account) => db.EmployeeBankAccounts.Remove(account);
@@ -89,6 +98,35 @@ internal sealed class EfPayrollStore(OpenBookDbContext db) : IPayrollStore
     public async Task<IReadOnlyList<StatePayrollSetup>> ListStateSetupsAsync(CancellationToken ct) => await db.StatePayrollSetups.ToListAsync(ct);
 
     public void Add(StatePayrollSetup setup) => db.StatePayrollSetups.Add(setup);
+
+    public async Task<IReadOnlyList<TimeOffPolicy>> ListTimeOffPoliciesAsync(CancellationToken ct) => await db.TimeOffPolicies.OrderBy(p => p.Name).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<EmployeeTimeOff>> ListTimeOffPlacesAsync(Guid? employeeId, CancellationToken ct) =>
+        await db.EmployeeTimeOff.Where(p => employeeId == null || p.EmployeeId == employeeId).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<TimeOffEntry>> ListTimeOffEntriesAsync(Guid? employeeId, CancellationToken ct) =>
+        await db.TimeOffEntries.Where(e => employeeId == null || e.EmployeeId == employeeId).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<TimeOffTaken>> ListTimeOffWaitingAsync(Guid? employeeId, CancellationToken ct) =>
+        await db.TimeOffTaken.Where(t => t.PaycheckId == null && (employeeId == null || t.EmployeeId == employeeId)).OrderBy(t => t.Date).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<TimeOffTaken>> ListTimeOffBetweenAsync(DateOnly first, DateOnly last, CancellationToken ct) =>
+        await db.TimeOffTaken.Where(t => t.Date >= first && t.Date <= last).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<TimeOffTaken>> ListTimeOffPaidOnAsync(Guid paycheckId, CancellationToken ct) =>
+        await db.TimeOffTaken.Where(t => t.PaycheckId == paycheckId).ToListAsync(ct);
+
+    public void Add(TimeOffPolicy policy) => db.TimeOffPolicies.Add(policy);
+
+    public void Add(EmployeeTimeOff place) => db.EmployeeTimeOff.Add(place);
+
+    public void Remove(EmployeeTimeOff place) => db.EmployeeTimeOff.Remove(place);
+
+    public void Add(TimeOffEntry entry) => db.TimeOffEntries.Add(entry);
+
+    public void Add(TimeOffTaken taken) => db.TimeOffTaken.Add(taken);
+
+    public void Remove(TimeOffTaken taken) => db.TimeOffTaken.Remove(taken);
 
     public void Add(PayrollPayment payment) => db.PayrollPayments.Add(payment);
 

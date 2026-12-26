@@ -39,7 +39,7 @@
                             <td><a href="@($"/payroll/years/{y.Year}")">@L["Year end {0}", y.Year]</a></td>
                             <td class="num">@y.Paychecks</td>
                             <td>@YearStatusText(y, PayrollForm.FormW2, y.DueW2)</td>
-                            <td>@YearStatusText(y, PayrollForm.Form940, y.Due940)</td>
+                            <td>@(_futaExempt ? L["Not owed"].Value : YearStatusText(y, PayrollForm.Form940, y.Due940))</td>
                             <td>@(y.HasGeorgia ? YearStatusText(y, PayrollForm.GeorgiaG1003, y.DueW2) : "")</td>
                         </tr>
                     }
@@ -82,6 +82,7 @@
 
 @code {
     private bool _on;
+    private bool _futaExempt;
     private DateOnly _today;
     private IReadOnlyList<QuarterStatus> _quarters = [];
     private IReadOnlyList<YearStatus> _years = [];
@@ -93,6 +94,7 @@
         if (_on)
         {
             _quarters = await Quarters.QuartersAsync(_today);
+            _futaExempt = (await Payroll.GetSettingsAsync()).FutaExempt;
             _years = await Years.YearsAsync(_today);
         }
     }
@@ -105,7 +107,7 @@
 
     private string Status(QuarterStatus q, PayrollForm form, DateOnly due) =>
         q.Filed(form) is { } filed ? (filed.Outside ? L["Filed by a previous service"].Value : L["Filed {0}", filed.FiledOn.ToString("d")].Value)
-        : q.Paychecks == 0 ? ""
+        : q.Paychecks == 0 && !(q.OwesZeroReturns && (form == PayrollForm.Form941 || q.ZeroStates.Contains(PayrollStates.Georgia))) ? ""
         : !q.Ended ? L["Due {0}, once the quarter ends", due.ToString("d")].Value
         : due < _today ? L["Not marked filed: was due {0}", due.ToString("d")].Value
         : L["Ready to file by {0}", due.ToString("d")].Value;

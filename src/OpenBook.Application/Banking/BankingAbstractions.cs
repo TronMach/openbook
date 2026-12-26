@@ -121,6 +121,14 @@ public interface IBankingStore
     void Add(RecurringExpense recurringExpense);
     void Add(CashCount count);
     void Add(PositivePaySettings settings);
+
+    /// <summary>How the account's CSV files were last read by hand, tracked; null when nothing was chosen.</summary>
+    Task<BankCsvLayout?> GetCsvLayoutAsync(Guid accountId, CancellationToken ct);
+    void Add(BankCsvLayout layout);
+    void Remove(BankCsvLayout layout);
+
+    /// <summary>The check number on the document of each entry that pays money out of the account, for those that have one, by entry.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetCheckNumbersAsync(Guid accountId, CancellationToken ct);
     void Add(BankRule rule);
     void Add(Reconciliation reconciliation);
     void Remove(Reconciliation reconciliation);

@@ -178,6 +178,15 @@ public enum PayrollForm
     UnemploymentAL,
     WithholdingAL,
     AnnualAL,
+    UnemploymentIL,
+    WithholdingIL,
+    AnnualIL,
+    UnemploymentVA,
+    WithholdingVA,
+    AnnualVA,
+    UnemploymentAZ,
+    WithholdingAZ,
+    AnnualAZ,
 }
 
 /// <summary>

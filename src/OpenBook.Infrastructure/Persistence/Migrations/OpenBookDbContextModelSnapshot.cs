@@ -521,6 +521,55 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.ToTable("BankConnections", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Banking.BankCsvLayout", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("AmountColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DateColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DateOrder")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("DirectionColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("HasHeader")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MemoColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MoneyInColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MoneyOutColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PayeeColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("PositiveIsMoneyOut")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ReferenceColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Shape")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("AccountId");
+
+                    b.ToTable("BankCsvLayouts", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Banking.BankFeedItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2150,6 +2199,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(320)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("EmployeeId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ExternalLogin")
                         .HasMaxLength(400)
                         .HasColumnType("TEXT");
@@ -2168,6 +2220,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset?>("LockedUntil")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("OwnPayOnly")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -2208,6 +2263,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
+                    b.HasIndex("EmployeeId")
+                        .IsUnique();
+
                     b.HasIndex("ExternalLogin")
                         .IsUnique();
 
@@ -2237,6 +2295,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(320)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("EmployeeId")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset>("ExpiresAt")
@@ -4633,6 +4694,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("NewHireReportedOn")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("NoDailyOvertime")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("OvertimeExempt")
                         .HasColumnType("INTEGER");
 
@@ -4662,6 +4726,13 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<long>("StateW4ExtraPerPeriod")
                         .HasColumnType("INTEGER")
                         .HasColumnName("StateW4ExtraPerPeriodMinor");
+
+                    b.Property<int>("StateW4OtherAllowances")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("StateW4Percent")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("StateW4PercentTenThousandths");
 
                     b.Property<DateOnly?>("StateW4ReceivedOn")
                         .HasColumnType("TEXT");
@@ -4847,6 +4918,79 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.ToTable("EmployeeBenefits", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Payroll.EmployeeTimeOff", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("OpeningHours")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("OpeningHoursTenThousandths");
+
+                    b.Property<Guid>("PolicyId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PolicyId");
+
+                    b.HasIndex("EmployeeId", "Kind")
+                        .IsUnique();
+
+                    b.ToTable("EmployeeTimeOff", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.PayRegisterImport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Choices")
+                        .IsRequired()
+                        .HasMaxLength(60000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("FirstPayDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ImportedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("LastPayDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Paychecks")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset?>("UndoneAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PayRegisterImports", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Payroll.PayRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4976,6 +5120,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("JournalEntryId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("LateDays")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("MedicareWages")
                         .HasColumnType("INTEGER")
                         .HasColumnName("MedicareWagesMinor");
@@ -4999,6 +5147,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("PayDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("PayRegisterImportId")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("PayRunId")
                         .HasColumnType("TEXT");
 
@@ -5008,12 +5159,22 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("PeriodStart")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("PositivePaySentAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("PositivePayVoidSentAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset?>("PrintedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<long>("QualifiedOvertime")
                         .HasColumnType("INTEGER")
                         .HasColumnName("QualifiedOvertimeMinor");
+
+                    b.Property<long>("SickEarnedHours")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("SickEarnedHoursTenThousandths");
 
                     b.Property<long>("SocialSecurityTips")
                         .HasColumnType("INTEGER")
@@ -5043,6 +5204,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("TimeOffIds")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("TimeSheetIds")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
@@ -5054,6 +5218,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<long>("UncollectedSocialSecurity")
                         .HasColumnType("INTEGER")
                         .HasColumnName("UncollectedSocialSecurityMinor");
+
+                    b.Property<long>("VacationEarnedHours")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("VacationEarnedHoursTenThousandths");
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
@@ -5080,6 +5248,8 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasIndex("JournalEntryId");
 
                     b.HasIndex("Number");
+
+                    b.HasIndex("PayRegisterImportId");
 
                     b.HasIndex("PayRunId");
 
@@ -5215,6 +5385,21 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ComparedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("ComparedOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EfileEfin")
+                        .HasMaxLength(6)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EfileEtin")
+                        .HasMaxLength(5)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("EfileNameControl")
                         .HasMaxLength(4)
                         .HasColumnType("TEXT");
@@ -5235,6 +5420,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("EfileSubmissions")
+                        .HasColumnType("INTEGER");
+
                     b.Property<Guid?>("EmployerTaxesAccountId")
                         .HasColumnType("TEXT");
 
@@ -5251,6 +5439,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("FutaAccountId")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("FutaExempt")
+                        .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("GarnishmentsPayableAccountId")
                         .HasColumnType("TEXT");
@@ -5291,11 +5482,17 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("OtherDeductionsPayableAccountId")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("OwnPayOn")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("ReportHealthCoverage")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("RetirementPayableAccountId")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("SeasonalEmployer")
+                        .HasColumnType("INTEGER");
 
                     b.Property<long>("SutaPercent")
                         .HasColumnType("INTEGER")
@@ -5319,7 +5516,13 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(15)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("W2sShownThrough")
+                        .HasColumnType("INTEGER");
+
                     b.Property<Guid?>("WagesAccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("WagesStoppedOn")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("WorkweekStart")
@@ -5425,6 +5628,158 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasIndex("WithholdingAccountId");
 
                     b.ToTable("StatePayrollSetups", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.TimeOffEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Hours")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("HoursTenThousandths");
+
+                    b.Property<bool>("IsYearTurn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Lost")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("LostTenThousandths");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.ToTable("TimeOffEntries", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.TimeOffPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("BalanceMax")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("BalanceMaxTenThousandths");
+
+                    b.Property<long?>("CarryoverMax")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("CarryoverMaxTenThousandths");
+
+                    b.Property<string>("Earning")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("HoursGiven")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("HoursGivenTenThousandths");
+
+                    b.Property<long?>("HoursWorkedFor")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("HoursWorkedForTenThousandths");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("WaitingDays")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("YearlyMax")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("YearlyMaxTenThousandths");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("TimeOffPolicies", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.TimeOffTaken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Hours")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("HoursTenThousandths");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PaycheckId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaycheckId");
+
+                    b.HasIndex("EmployeeId", "Date");
+
+                    b.ToTable("TimeOffTaken", (string)null);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Pricing.PriceLevel", b =>
@@ -9615,6 +9970,49 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.ToTable("TaxAgencies", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.SalesTax.TaxAreaFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BoundaryFileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ImportedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Packed")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<DateOnly>("QuarterFrom")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RateFileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("State")
+                        .IsUnique();
+
+                    b.ToTable("TaxAreaFiles", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.SalesTax.TaxCode", b =>
                 {
                     b.Property<Guid>("Id")
@@ -9648,6 +10046,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("AgencyId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AreaKey")
+                        .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("IsActive")
@@ -10771,6 +11173,15 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Accounts");
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Banking.BankCsvLayout", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Banking.BankFeedItem", b =>
@@ -12716,6 +13127,21 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Payroll.EmployeeTimeOff", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Payroll.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OpenBook.Domain.Payroll.TimeOffPolicy", null)
+                        .WithMany()
+                        .HasForeignKey("PolicyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Payroll.PayRun", b =>
                 {
                     b.HasOne("OpenBook.Domain.Accounts.Account", null)
@@ -12745,6 +13171,11 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasOne("OpenBook.Domain.Ledger.JournalEntry", null)
                         .WithMany()
                         .HasForeignKey("JournalEntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Payroll.PayRegisterImport", null)
+                        .WithMany()
+                        .HasForeignKey("PayRegisterImportId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("OpenBook.Domain.Payroll.PayRun", null)
@@ -12905,6 +13336,29 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasOne("OpenBook.Domain.Accounts.Account", null)
                         .WithMany()
                         .HasForeignKey("WithholdingAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.TimeOffEntry", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Payroll.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.TimeOffTaken", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Payroll.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OpenBook.Domain.Payroll.Paycheck", null)
+                        .WithMany()
+                        .HasForeignKey("PaycheckId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

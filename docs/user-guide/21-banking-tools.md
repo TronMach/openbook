@@ -40,7 +40,7 @@ Many banks protect business accounts from check fraud with *positive pay*: you s
 
 The file has the account number, check number, issue date, amount, payee and void flag on each line; customer and retainer refunds by check are on it too. Spending that came from a statement or bank feed isn't listed, whatever its reference says: that money has already left. The first file for an account goes back 90 days, because older checks have long cleared; use the dates to send older ones.
 
-**Paychecks aren't in the file.** When paychecks were paid by numbered check from the account in the last 30 days (or in the dates you chose), the page lists their check numbers above the file, with the date, amount and employee for people who can see payroll. Add those checks on your bank's positive pay page yourself, or the bank may refuse them. Paying by direct deposit avoids it.
+**Paychecks** paid by numbered check are in the file when whoever makes it can open payroll (accountant, admin, or a permission set with the **Payroll** area). For anyone else the file leaves them out, since it would show what each person is paid, and the page lists only their check numbers. The bank may refuse those checks until someone with payroll makes the file.
 
 ## Petty cash
 

@@ -16,8 +16,8 @@
     <div class="card">
         <p>
             Choose where your books are now and upload its export. OpenBook previews everything first, leaves what it already has as it is (the same names, and transactions matching an earlier import),
-            and imports nothing unless every row is valid. Transactions come in as journal entries, one each, so balances and accrual reports are right; on the cash basis an imported invoice or bill counts when it was entered, not when it was paid. They don't
-            become invoices or bills, so A/R and A/P aging won't list them.
+            and imports nothing unless every row is valid. Transactions come in as journal entries, one each, so balances and accrual reports are right; on the cash basis an imported invoice or bill counts when it was entered, not when it was paid.
+            Invoices and bills still unpaid become documents when the export says which they are (QuickBooks Desktop's export helper does); otherwise bring them in afterwards with <a href="/import/open-documents">Unpaid invoices and bills</a>.
         </p>
         <div class="row" style="margin-top: 1rem">
             <div class="field">
@@ -165,7 +165,7 @@
     {
         MigrationSource.QuickBooksIif => ".iif,text/plain",
         MigrationSource.QuickBooksQbxml => ".xml,.qbxml,text/xml",
-        MigrationSource.QuickBooksOnline => ".json,application/json",
+        MigrationSource.QuickBooksOnline => ".zip,.xlsx,.csv,.json",
         MigrationSource.GnuCash => ".gnucash,.xml,.gz",
         _ => ".csv,text/csv",
     };
@@ -174,7 +174,7 @@
     {
         MigrationSource.QuickBooksIif => "QuickBooks Desktop: File › Utilities › Export › Lists to IIF Files (transactions as exported by QuickBooks or another tool). Reads accounts, customers, vendors, products and services, and transactions; estimates and orders are skipped. Have a .QBM or .QBB file, or want every transaction? Choose QuickBooks Desktop (qbXML) and use the export helper.",
         MigrationSource.QuickBooksQbxml => "QuickBooks Desktop files from OpenBook's QuickBooks export helper: the company, accounts, customers, vendors, items and every transaction (from QuickBooks' journal). Other qbXML query responses work too, but then only journal entries come in. Jobs are listed but not imported.",
-        MigrationSource.QuickBooksOnline => "QuickBooks Online API query responses saved as JSON (for example from the API Explorer): Account, Customer, Vendor, Item and JournalEntry. Journal lines find their accounts by id, so include the accounts.",
+        MigrationSource.QuickBooksOnline => "QuickBooks Online: first the zip from Settings › Export data (All Dates, every report and list ticked), or the Account List report, for the accounts, customers and vendors. Then the history: Reports › Journal, All Dates, Export to Excel. Upload them one at a time. API query responses saved as JSON work too.",
         MigrationSource.GnuCash => "GnuCash: File › Save As, XML format (compressed is fine). Reads the account tree and every transaction in the books' currency; an account whose type differs from its parent's starts a new top-level account.",
         MigrationSource.Xero => "Xero: export the chart of accounts, contacts or manual journals as CSV, one file at a time; OpenBook tells which by its columns. Journal lines find accounts by code (the account number).",
         MigrationSource.Wave => "Wave: Settings › Data export › Export accounting transactions (CSV). Reads accounts, customers, vendors and every transaction, grouped by Transaction ID.",
@@ -193,6 +193,8 @@
         MigrationKind.Customer => "Customers",
         MigrationKind.Vendor => "Vendors",
         MigrationKind.Item => "Products and services",
+        MigrationKind.OpenInvoice => "Unpaid invoices",
+        MigrationKind.OpenBill => "Unpaid bills",
         _ => "Transactions",
     };
 

@@ -1,5 +1,6 @@
 @page "/payroll/paychecks/new"
 @inject PayrollService Payroll
+@inject TimeOffService TimeOff
 
 <PageTitle>@L["New paycheck"] · OpenBook</PageTitle>
 
@@ -53,7 +54,7 @@
             <AntiforgeryToken />
             <input type="hidden" name="employeeId" value="@_employee.Id" />
             <PaycheckFields Employee="_employee" PeriodStart="_start" PeriodEnd="_end" PayDate="_payDate"
-                            RegularHours="@(_replaced is null ? _employee.DefaultHours : Hours(PayLineKind.Regular))" OvertimeHours="@Hours(PayLineKind.Overtime)"
+                            RegularHours="@(_replaced is null ? Math.Max(0m, (_employee.DefaultHours ?? 0m) - _timeOff.Total) : Hours(PayLineKind.Regular))" OvertimeHours="@Hours(PayLineKind.Overtime)" TimeOff="_timeOff"
                             Salary="@(_replaced is null ? null : _employee.SalaryFor(_start, _end))" Bonus="@Amount(PayLineKind.Bonus)" Commission="@Amount(PayLineKind.Commission)"
                             CashTips="@Amount(PayLineKind.CashTips)" ChargedTips="@Amount(PayLineKind.ChargedTips)" Memo="@_replaced?.Memo" />
             <details class="more-options">
@@ -62,6 +63,7 @@
                     <label><input type="checkbox" name="history" value="true" /> @L["This paycheck was already paid before you started payroll in OpenBook"]</label>
                     <span class="hint">@L["It counts toward the year's totals and wage limits but posts nothing: those wages are already in your books. Type each tax it withheld below, as your old payroll service shows it."]</span>
                 </div>
+                <p class="hint">@L["To bring in many at once from a file:"] <ActionLink Href="/payroll/import">@L["Bring in past pay"]</ActionLink></p>
                 <TypedTaxes Kinds="PayrollEndpointsKinds" />
             </details>
             <div class="actions"><button type="submit">@L["Work it out"]</button></div>
@@ -75,6 +77,7 @@
     private IReadOnlyList<Employee> _employees = [];
     private DateOnly _start, _end, _payDate;
     private Paycheck? _replaced;
+    private TimeOffHours _timeOff = TimeOffHours.None;
 
     private static readonly IReadOnlyList<PayLineKind> PayrollEndpointsKinds = OpenBook.Web.Endpoints.PayrollEndpoints.TypedKinds;
 
@@ -104,6 +107,7 @@
         {
             _replaced = voided;
             (_start, _end, _payDate) = (voided.PeriodStart, voided.PeriodEnd, voided.PayDate);
+            _timeOff = voided.TimeOff;
             return;
         }
 
@@ -116,5 +120,6 @@
             PayFrequency.Semimonthly => _end.Day <= 15 ? new DateOnly(_end.Year, _end.Month, 1) : new DateOnly(_end.Year, _end.Month, 16),
             _ => new DateOnly(_end.Year, _end.Month, 1),
         };
+        _timeOff = await TimeOff.RecordedAsync(_employee.Id, _end);
     }
 }

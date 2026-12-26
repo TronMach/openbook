@@ -1,0 +1,13 @@
+@* Show numbers (Alt + N): numbers.js makes this when it's asked for, and puts a number on every link, button and box in
+   view. The texts are here to be in the person's language. *@
+<template id="ob-numbers-template">
+    <div id="ob-numbers" data-none="@L["No such number here."]">
+        <div data-numbers-layer class="numbers-layer" aria-hidden="true"></div>
+        <form class="numbers-form" role="group" aria-label="@L["Show numbers"]" data-enhance="false">
+            <label for="ob-numbers-box">@L["Number to press"]</label>
+            <input id="ob-numbers-box" type="text" autocomplete="off" spellcheck="false" maxlength="40" />
+            <button type="button" class="secondary" data-numbers-close>@L["Hide numbers"]</button>
+            <span role="status" data-numbers-status></span>
+        </form>
+    </div>
+</template>

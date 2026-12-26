@@ -1097,3 +1097,55 @@ button.link.danger-link { color: var(--danger); }
     .search-option.active, .search-option:hover, .goto-first, .menu-list a:hover, .menu-list a:focus, a.active,
     [aria-pressed="true"], .center-names li.selected a, .pager-links .current { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+
+/* ---- The bar that asks first (ConfirmBar.razor, confirm.js) ---- */
+/* Across the bottom of the window, or the top when the button just pressed was in the lower half. The two choices stand
+   at its far ends, so neither a second press nor a resting gaze lands on the one that goes on. */
+.confirm-bar { position: fixed; inset: auto 0 0 0; width: 100%; max-width: none; margin: 0; padding: 1.25rem max(1.25rem, calc(50vw - 32rem)); border: 0; border-top: 3px solid var(--danger);
+    background: var(--surface); color: var(--text); box-shadow: 0 -8px 30px rgb(0 0 0 / 0.25); }
+.confirm-bar.at-top { inset: 0 0 auto 0; border-top: 0; border-bottom: 3px solid var(--danger); box-shadow: 0 8px 30px rgb(0 0 0 / 0.25); }
+.confirm-bar::backdrop { background: rgb(0 0 0 / 0.35); }
+.confirm-bar p { margin: 0 0 1rem; font-size: 1.2rem; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; }
+.confirm-choices { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem min(200px, 20vw); }
+.confirm-choices button { min-height: 64px; min-width: 10rem; max-width: 100%; font-size: 1.1rem; }
+.confirm-choices button:disabled { opacity: 0.55; cursor: default; }
+@media (max-width: 560px) { .confirm-choices { flex-direction: column; } }
+
+/* ---- Show numbers (NumbersBar.razor, numbers.js) ---- */
+.numbers-layer { position: fixed; inset: 0; z-index: 2000; pointer-events: none; }
+.numbers-layer span { position: absolute; padding: 0 0.3rem; font: 700 0.85rem/1.25 system-ui, sans-serif; color: #14171c; background: #ffd84d; border: 1px solid #14171c; border-radius: 4px; }
+.numbers-form { position: fixed; right: 1rem; bottom: 1rem; z-index: 2001; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; max-width: calc(100vw - 2rem); margin: 0; padding: 0.6rem 0.8rem;
+    background: var(--surface); border: 2px solid var(--accent); border-radius: 10px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.25); }
+.numbers-form label { font-weight: 600; }
+.numbers-form input { width: 7rem; min-height: 44px; font-size: 1.15rem; }
+.numbers-form button { min-height: 44px; }
+.numbers-form [role=status]:empty { display: none; }
+@media print { #ob-numbers { display: none; } }
+
+/* ---- Bigger buttons and boxes (Accessibility page; data-targets on <html>) ---- */
+/* 44 px and more for what's pressed, and room between: for an eye tracker, a touch screen or a shaky hand. */
+[data-targets="large"] {
+    & [hidden] { display: none !important; }
+    & :is(button, .button, input:not([type=checkbox], [type=radio]), select, summary) { min-height: 44px; }
+    & :is(button, .button) { min-width: 44px; }
+    & :is(a.button, .button:is(a)) { display: inline-flex; align-items: center; justify-content: center; }
+    & :is(button.link, button.small, .button.small, .pin-button, .price-note button.link, .selection-bar button.link, .draft-bar .draft-status button.link) { min-height: 44px; min-width: 44px; padding-inline: 0.5rem; }
+    & input[type=checkbox], & input[type=radio], & .check.small input[type=checkbox] { width: 2rem; height: 2rem; min-width: 32px; min-height: 32px; }
+    & .check { align-items: center; min-height: 44px; }
+    & .inline-choice { min-height: 44px; }
+    & :is(.topbar nav > a, .topbar .brand, .full-menu > a, .menu > summary, .menubar .menu > summary, .menubar-home, .bar-more > summary, .top-drafts) { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 0.6rem; }
+    & .menu-list { max-height: calc(100vh - 5rem); overflow-y: auto; }
+    & .menu-list :is(a, button.link) { display: flex; align-items: center; min-height: 44px; padding: 0.4rem 1rem; }
+    & .search-option, & .search-empty { display: flex; align-items: center; min-height: 44px; }
+    & .search-option .search-price { margin-left: auto; }
+    & .tabs a { min-height: 44px; display: inline-flex; align-items: center; }
+    & .pager-links { gap: 0.5rem; }
+    & :is(.pager-links a, .pager-links .current, .pager > a) { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+    & :is(.actions, .toolbar, .toolbar form, .top-bar-actions) { gap: 1rem; }
+    & :is(table.data td, table.data th) { height: 48px; padding-block: 0.5rem; }
+    & table.data td > a:only-child { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+    & table.entry :is(.remove, .line-edit) { min-width: 44px; min-height: 44px; }
+    & :is(td, th):is(.check, .select-col) { min-width: 48px; }
+    & :is(ul.links, .report-list ul, .settings-list, .check-list, .pin-pages ul) :is(li) { min-height: 44px; }
+    & :is(ul.links, .report-list, .settings-list) li > a { display: inline-flex; align-items: center; min-height: 44px; }
+}

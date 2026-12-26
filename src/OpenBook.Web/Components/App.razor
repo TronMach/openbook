@@ -10,9 +10,9 @@
     <link rel="icon" type="image/png" href="/icons/favicon-32.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <ResourcePreloader />
-    @* The chosen theme, before first paint (shortcuts.js keeps it after navigation). *@
+    @* The chosen theme and bigger buttons, before first paint (shortcuts.js keeps it after navigation). *@
     <script>
-        (function () { try { var t = localStorage.getItem('ob-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { } })();
+        (function () { try { var t = localStorage.getItem('ob-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); if (localStorage.getItem('ob-targets') === 'large') document.documentElement.setAttribute('data-targets', 'large'); } catch (e) { } })();
     </script>
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["OpenBook.Web.styles.css"]" />
@@ -23,9 +23,13 @@
 <body>
     <Routes />
     <ReconnectModal />
+    <ConfirmBar />
+    <NumbersBar />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="@Assets["typed.js"]"></script>
+    <script src="@Assets["confirm.js"]"></script>
     <script src="@Assets["shortcuts.js"]"></script>
+    <script src="@Assets["numbers.js"]"></script>
     <script src="@Assets["goto.js"]"></script>
     <script src="@Assets["searchselect.js"]"></script>
     <script src="@Assets["linegrid.js"]"></script>
