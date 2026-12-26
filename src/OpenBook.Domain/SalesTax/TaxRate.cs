@@ -67,6 +67,12 @@ public sealed class TaxRate
 
     public bool IsActive { get; private set; }
 
+    /// <summary>The jurisdiction in a state's rate files it was made from ("GA:C:121", <see cref="TaxArea.Key"/>); null for one typed by hand.</summary>
+    public string? AreaKey { get; private set; }
+
+    /// <summary>Notes the jurisdiction it's for, so the state's next files can change it.</summary>
+    public void ForArea(string key) => AreaKey = key;
+
     public static TaxRate Create(TaxRateDetails details)
     {
         var rate = new TaxRate { Id = Guid.CreateVersion7(), IsActive = true };

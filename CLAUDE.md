@@ -77,7 +77,7 @@ Rules go in the area file; how they came about (milestone narrative, measurement
 - `banking.md`: bank documents and their corrections, reconciliation, statement and OFX imports, bank feed review and rules, checks and positive pay, live connections, petty cash, recurring expenses.
 - `sales.md`: customers, items, invoices, payments and returned payments, receipts, credit memos, refunds, deposits, estimates, terms, sub-customers, write-offs, late fees and reminders, sales orders and progress invoicing, retainers, billable expenses, advanced pricing, copying documents and batch invoices.
 - `sales-online-payments.md`: online card payments (Stripe, Square, PayPal), payment links, saved cards and refunds through the provider, the customer portal, and receipt capture (`ReceiptService`).
-- `sales-tax.md`: agencies, rates and codes, tax lines, dated rates, nexus, the liability report and filings.
+- `sales-tax.md`: agencies, rates and codes, tax lines, dated rates, rates by address, nexus, the liability report and filings.
 - `purchases.md`: vendors, bills, bill payments, vendor deposits and credits, 1099s, attachments, purchase orders, approvals, ACH, reordering, receipt capture and the document inbox.
 - `purchases-checks.md`: scanned checks from customers, the capture side: the payer's account number, uploading, matching, stacks, recording, reading on this server, copies, the routing checksum, checks from a phone.
 - `inventory.md`: FIFO and average costing, adjustments and counts, the items spreadsheet, bundles and assemblies, landed costs, warehouses and bins, transfers, lots and serials, labels and barcodes.

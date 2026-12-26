@@ -10,6 +10,7 @@
     <div class="toolbar">
         <h1>Sales tax</h1>
         <ActionLink Class="button secondary" Href="/reports/sales-tax">Liability report</ActionLink>
+        <ActionLink Class="button secondary" Href="/sales-tax/by-address" title="Find the rate at a customer's address from your state's own rate files">Rates by address</ActionLink>
         <ActionLink Class="button secondary" Href="/sales-tax/nexus" title="The sales in each state after which you must register to collect its tax">Nexus thresholds (when to register in a state)</ActionLink>
         @* Nothing to pay before there's an agency: the main button sets one up (first-look review, 2026-12-21). *@
         @if (_agencies.Count == 0)
