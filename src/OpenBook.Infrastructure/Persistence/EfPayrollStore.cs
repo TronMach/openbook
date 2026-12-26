@@ -110,8 +110,8 @@ internal sealed class EfPayrollStore(OpenBookDbContext db) : IPayrollStore
     public async Task<IReadOnlyList<TimeOffTaken>> ListTimeOffWaitingAsync(Guid? employeeId, CancellationToken ct) =>
         await db.TimeOffTaken.Where(t => t.PaycheckId == null && (employeeId == null || t.EmployeeId == employeeId)).OrderBy(t => t.Date).ToListAsync(ct);
 
-    public async Task<IReadOnlyList<TimeOffTaken>> ListTimeOffBetweenAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
-        await db.TimeOffTaken.Where(t => t.Date >= from && t.Date <= to).ToListAsync(ct);
+    public async Task<IReadOnlyList<TimeOffTaken>> ListTimeOffBetweenAsync(DateOnly first, DateOnly last, CancellationToken ct) =>
+        await db.TimeOffTaken.Where(t => t.Date >= first && t.Date <= last).ToListAsync(ct);
 
     public async Task<IReadOnlyList<TimeOffTaken>> ListTimeOffPaidOnAsync(Guid paycheckId, CancellationToken ct) =>
         await db.TimeOffTaken.Where(t => t.PaycheckId == paycheckId).ToListAsync(ct);
