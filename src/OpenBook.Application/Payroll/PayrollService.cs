@@ -82,6 +82,33 @@ public interface IPayrollStore
 
     void Add(StatePayrollSetup setup);
 
+    /// <summary>Time off (2026-12-26), tracked: the policies, by name.</summary>
+    Task<IReadOnlyList<TimeOffPolicy>> ListTimeOffPoliciesAsync(CancellationToken ct);
+
+    /// <summary>Tracked, who is on which policy; everyone's when <paramref name="employeeId"/> is null.</summary>
+    Task<IReadOnlyList<EmployeeTimeOff>> ListTimeOffPlacesAsync(Guid? employeeId, CancellationToken ct);
+
+    /// <summary>Corrections and kept year turns; everyone's when <paramref name="employeeId"/> is null.</summary>
+    Task<IReadOnlyList<TimeOffEntry>> ListTimeOffEntriesAsync(Guid? employeeId, CancellationToken ct);
+
+    /// <summary>Tracked, recorded days off no paycheck has paid yet, oldest first; everyone's when <paramref name="employeeId"/> is null.</summary>
+    Task<IReadOnlyList<TimeOffTaken>> ListTimeOffWaitingAsync(Guid? employeeId, CancellationToken ct);
+
+    /// <summary>Tracked, the recorded days off one paycheck paid.</summary>
+    Task<IReadOnlyList<TimeOffTaken>> ListTimeOffPaidOnAsync(Guid paycheckId, CancellationToken ct);
+
+    void Add(TimeOffPolicy policy);
+
+    void Add(EmployeeTimeOff place);
+
+    void Remove(EmployeeTimeOff place);
+
+    void Add(TimeOffEntry entry);
+
+    void Add(TimeOffTaken taken);
+
+    void Remove(TimeOffTaken taken);
+
     void Add(PayrollPayment payment);
 
     /// <summary>The pay registers brought in, taken back ones too, newest first.</summary>
@@ -130,11 +157,13 @@ public sealed record PaycheckFilter(Guid? EmployeeId = null, PaycheckStatus? Sta
 /// <param name="IsHistory">From before OpenBook: counted in the year's totals, posts nothing.</param>
 /// <param name="CashTips">Cash tips the employee reported for the period: taxed, not paid again.</param>
 /// <param name="ChargedTips">Tips added to customers' card payments, paid on this paycheck.</param>
+/// <param name="TimeOff">Sick, vacation and holiday hours: paid at the hourly rate, or as the part of the salary for those hours.</param>
 /// <remarks>A deduction or employer contribution in <see cref="Typed"/> replaces the employee's usual amount of that kind on this paycheck.</remarks>
 public sealed record PaycheckDraft(
     Guid EmployeeId, DateOnly PeriodStart, DateOnly PeriodEnd, DateOnly PayDate, decimal? RegularHours = null, decimal? OvertimeHours = null,
     decimal? SalaryAmount = null, decimal Bonus = 0m, decimal Commission = 0m, IReadOnlyDictionary<PayLineKind, decimal>? Typed = null, bool IsHistory = false,
-    string? Memo = null, decimal CashTips = 0m, decimal ChargedTips = 0m, decimal? RegularAmount = null, decimal? OvertimeAmount = null);
+    string? Memo = null, decimal CashTips = 0m, decimal ChargedTips = 0m, decimal? RegularAmount = null, decimal? OvertimeAmount = null,
+    TimeOffHours? TimeOff = null);
 
 /// <summary>A paycheck with its employee's name, for lists and the paycheck page.</summary>
 public sealed record PaycheckView(Paycheck Paycheck, string EmployeeName);
@@ -392,6 +421,7 @@ public sealed class PayrollService(
         EnsureEmployed(employee, draft.PeriodStart, draft.PayDate);
         var paycheck = Paycheck.Create(employee.Id, draft.PeriodStart, draft.PeriodEnd, draft.PayDate, draft.IsHistory, draft.Memo, clock.UtcNow, user.Actor);
         await FillAsync(paycheck, employee, draft, ct);
+        await TakeTimeOffAsync(paycheck, ct);
         store.Add(paycheck);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Created, PaycheckEntity, paycheck.Id, null, Snapshot(paycheck, employee.Name)));
         await store.SaveChangesAsync(ct);
@@ -417,6 +447,7 @@ public sealed class PayrollService(
         var sameHours = SameHours(paycheck, draft);
         paycheck.SetPeriod(draft.PeriodStart, draft.PeriodEnd, draft.PayDate, draft.Memo);
         await FillAsync(paycheck, employee, draft, ct);
+        await TakeTimeOffAsync(paycheck, ct);
         if (paycheck.FromTimeSheets && !sameHours)
             paycheck.HoursFrom(null);
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, PaycheckEntity, paycheck.Id, before, Snapshot(paycheck, employee.Name)));
@@ -472,6 +503,9 @@ public sealed class PayrollService(
                 throw new DomainException("paycheck.changed",
                     $"This paycheck's amounts would be different now: another of {employee.Name}'s paychecks was approved, or something on their page, their deductions or Payroll settings changed since it was worked out. Press Work it out again, check it, then approve.");
             }
+
+            if (await TimeOffChangedAsync(paycheck, ct))
+                throw new DomainException("paycheck.time_off_changed", TimeOffChanged(employee.Name));
         }
 
         var before = Snapshot(paycheck, employee.Name);
@@ -484,6 +518,7 @@ public sealed class PayrollService(
             var entry = await engine.StageAsync(new PostJournalEntryCommand(paycheck.PayDate, Postings(paycheck, settings!, NetPayAccount(plan, settings!, bank!.Id), employee.ClassId, states),
                 JournalEntry.Fit(memo), Paycheck.Source, paycheck.Id), ct);
             entryId = entry.Id;
+            await SettleTimeOffAsync(paycheck, employee, ct);
         }
 
         paycheck.Approve(number, entryId, bank?.Id, plan.PaidBy == PaidBy.DirectDeposit ? null : checkNumber, clock.UtcNow, user.Actor, plan.Deposits);
@@ -507,7 +542,12 @@ public sealed class PayrollService(
         if (paycheck.JournalEntryId is { } entryId)
             await engine.StageVoidAsync(entryId, paycheck.VoidReason ?? "Paycheck voided", fromDocument: true, ct);
         if (wasApproved)
+        {
             await ReleaseTimeAsync(paycheck, ct);
+            foreach (var taken in await store.ListTimeOffPaidOnAsync(paycheck.Id, ct))
+                taken.Release();
+        }
+
         store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Voided, PaycheckEntity, paycheck.Id, before, Snapshot(paycheck, name)));
         await store.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -545,6 +585,104 @@ public sealed class PayrollService(
         }
     }
 
+    private static string TimeOffChanged(string name) =>
+        $"Time off on this paycheck was removed, or paid on another one, since it was worked out. Check {name}'s time off hours, press Work it out again, then approve.";
+
+    /// <summary>
+    /// Notes which recorded days off a draft pays: those waiting, dated through its period's end, of the kinds it has hours
+    /// of. Days off it doesn't take keep waiting for the next paycheck.
+    /// </summary>
+    internal async Task TakeTimeOffAsync(Paycheck paycheck, CancellationToken ct) =>
+        paycheck.PaysTimeOff(paycheck.IsHistory || paycheck.TimeOff.Total == 0m ? []
+            : [.. (await store.ListTimeOffWaitingAsync(paycheck.EmployeeId, ct)).Where(t => t.Date <= paycheck.PeriodEnd && paycheck.TimeOff.For(t.Kind) > 0m).Select(t => t.Id)]);
+
+    /// <summary>Whether a day off the draft pays was removed or paid by another paycheck since.</summary>
+    internal async Task<bool> TimeOffChangedAsync(Paycheck draft, CancellationToken ct)
+    {
+        if (draft.TimeOffTaken.Count == 0)
+            return false;
+        var waiting = (await store.ListTimeOffWaitingAsync(draft.EmployeeId, ct)).Select(t => t.Id).ToHashSet();
+        return !draft.TimeOffTaken.All(waiting.Contains);
+    }
+
+    /// <summary>As a paycheck is approved, before its status changes: its recorded days off are paid, and the hours it earned are worked out and kept on it.</summary>
+    internal async Task SettleTimeOffAsync(Paycheck paycheck, Employee employee, CancellationToken ct)
+    {
+        if (paycheck.TimeOffTaken.Count > 0)
+        {
+            var mine = paycheck.TimeOffTaken.ToHashSet();
+            foreach (var taken in (await store.ListTimeOffWaitingAsync(employee.Id, ct)).Where(t => mine.Contains(t.Id)))
+                taken.PaidOn(paycheck.Id);
+        }
+
+        decimal EarnedOf(TimeOffKind kind, IReadOnlyList<TimeOffAccount> theirs)
+        {
+            if (theirs.FirstOrDefault(a => a.Place.Kind == kind) is not { } account || paycheck.PayDate < account.Place.StartsOn)
+                return 0m;
+            var year = account.Pays.Where(p => p.PayDate.Year == paycheck.PayDate.Year && p.PayDate >= account.Place.StartsOn).Sum(p => p.Earned);
+            return TimeOffMath.Earned(account.Policy, TimeOffMath.HoursWorked(employee, paycheck), HasRegularPay(paycheck),
+                account.Balance(paycheck.PayDate).Hours - paycheck.TimeOff.For(kind), year);
+        }
+
+        var accounts = await TimeOffAccountsAsync([employee], paycheck.Id, ct);
+        paycheck.EarnsTimeOff(EarnedOf(TimeOffKind.Sick, accounts), EarnedOf(TimeOffKind.Vacation, accounts));
+    }
+
+    /// <summary>The employees' places on policies, each with everything its balance is worked out from.</summary>
+    /// <param name="excluding">A paycheck to leave out (the one being worked out).</param>
+    internal async Task<IReadOnlyList<TimeOffAccount>> TimeOffAccountsAsync(IReadOnlyCollection<Employee> employees, Guid? excluding, CancellationToken ct)
+    {
+        var one = employees.Count == 1 ? employees.First().Id : (Guid?)null;
+        var places = await store.ListTimeOffPlacesAsync(one, ct);
+        if (places.Count == 0)
+            return [];
+        var policies = (await store.ListTimeOffPoliciesAsync(ct)).ToDictionary(p => p.Id);
+        var entries = (await store.ListTimeOffEntriesAsync(one, ct)).ToLookup(e => e.EmployeeId);
+        var paychecks = (await store.ReadPaychecksAsync(new PaycheckFilter(one, PaycheckStatus.Approved, PaidFrom: places.Min(p => p.StartsOn)), ct))
+            .Where(p => !p.IsHistory && p.Id != excluding).ToLookup(p => p.EmployeeId);
+        return [.. from employee in employees
+                   from place in places.Where(p => p.EmployeeId == employee.Id).OrderBy(p => p.Kind)
+                   select new TimeOffAccount(employee, place, policies[place.PolicyId], [.. entries[employee.Id]],
+                       [.. paychecks[employee.Id].Select(p => new TimeOffPay(p.Id, p.PayDate, p.Number, p.Earned(place.Kind), p.TimeOff.For(place.Kind)))])];
+    }
+
+    /// <summary>What to say about time off on a draft that its balance doesn't cover, or that can't be used yet.</summary>
+    private async Task<IEnumerable<string>> TimeOffWarningsAsync(Paycheck paycheck, Employee employee, TimeOffHours taken, CancellationToken ct)
+    {
+        if (taken.Sick + taken.Vacation == 0m)
+            return [];
+        var notes = new List<string>();
+        foreach (var account in await TimeOffAccountsAsync([employee], paycheck.Id, ct))
+        {
+            var hours = taken.For(account.Place.Kind);
+            if (hours == 0m)
+                continue;
+            var balance = account.Balance(paycheck.PayDate);
+            if (hours > balance.Hours)
+                notes.Add($"This paycheck takes {hours:0.##} hours of {account.Policy.Name}, and {employee.Name} has {balance.Hours:0.##}: the balance goes below zero.");
+            if (paycheck.PeriodEnd < balance.UsableFrom)
+                notes.Add($"{account.Policy.Name} can be used from {balance.UsableFrom:MMM d, yyyy}, {account.Policy.WaitingDays} days after {employee.Name} was hired.");
+        }
+
+        return notes;
+    }
+
+    /// <summary>The salary typed on a draft, its time off included; null when it's the usual one.</summary>
+    /// <remarks>
+    /// No salary line is a salary of nothing (a bonus on its own), not the usual share, unless it was worked out as hourly
+    /// pay or time off took all of it. A salary that wasn't typed over isn't carried, so a raise entered since counts; one
+    /// from before that was noted (no calculated amount) is taken as typed.
+    /// </remarks>
+    public static decimal? TypedSalary(Paycheck paycheck)
+    {
+        ArgumentNullException.ThrowIfNull(paycheck);
+        var off = paycheck.Lines.Where(l => PayLineKinds.IsTimeOff(l.Kind)).ToList();
+        var salary = paycheck.Lines.FirstOrDefault(l => l.Kind == PayLineKind.Salary);
+        if (paycheck.Lines.Any(l => l.Kind == PayLineKind.Regular) || salary is { Calculated: not null, Overridden: false } || salary is null && off.Any(l => l.Calculated is not null))
+            return null;
+        return (salary?.Amount ?? 0m) + off.Sum(l => l.Amount);
+    }
+
     /// <summary>The regular and overtime hours on a paycheck.</summary>
     public static (decimal Regular, decimal Overtime) HoursOn(Paycheck paycheck)
     {
@@ -565,19 +703,17 @@ public sealed class PayrollService(
     /// deductions that weren't typed over are left out, so they come from the employee's setup and year so far as they are now.
     /// </summary>
     /// <param name="hours">Its hours read again from the time sheets; null keeps its own.</param>
-    internal static PaycheckDraft DraftOf(Paycheck paycheck, (decimal Regular, decimal Overtime)? hours = null)
+    /// <param name="timeOff">Its time off read again from what's recorded; null keeps its own.</param>
+    internal static PaycheckDraft DraftOf(Paycheck paycheck, (decimal Regular, decimal Overtime)? hours = null, TimeOffHours? timeOff = null)
     {
         ArgumentNullException.ThrowIfNull(paycheck);
         var (regular, overtime) = hours ?? HoursOn(paycheck);
-        // No salary line is a salary of nothing (a bonus on its own), not the usual share, unless it was worked out as hourly pay.
-        // A salary that wasn't typed over isn't carried, so a raise entered since counts; one from before that was noted (no calculated amount) is taken as typed.
-        var salaryLine = paycheck.Lines.FirstOrDefault(l => l.Kind == PayLineKind.Salary);
-        decimal? salary = paycheck.Lines.Any(l => l.Kind == PayLineKind.Regular) || salaryLine is { Calculated: not null, Overridden: false } ? null : salaryLine?.Amount ?? 0m;
+        var salary = TypedSalary(paycheck);
         decimal? TypedPay(PayLineKind kind) => paycheck.Lines.FirstOrDefault(l => l.Kind == kind) is { Overridden: true } line ? line.Amount : null;
         return new PaycheckDraft(paycheck.EmployeeId, paycheck.PeriodStart, paycheck.PeriodEnd, paycheck.PayDate, regular, overtime, salary,
             paycheck.Amount(PayLineKind.Bonus), paycheck.Amount(PayLineKind.Commission), paycheck.Lines.Where(l => l.Overridden && !PayLineKinds.IsEarning(l.Kind)).ToDictionary(l => l.Kind, l => l.Amount),
             paycheck.IsHistory, paycheck.Memo, paycheck.Amount(PayLineKind.CashTips), paycheck.Amount(PayLineKind.ChargedTips),
-            TypedPay(PayLineKind.Regular), TypedPay(PayLineKind.Overtime));
+            TypedPay(PayLineKind.Regular), TypedPay(PayLineKind.Overtime), timeOff ?? paycheck.TimeOff);
     }
 
     /// <summary>
@@ -602,14 +738,14 @@ public sealed class PayrollService(
     }
 
     /// <summary>
-    /// The posted paychecks with regular pay (hours or a salary, not only a bonus, commission or tips) for a period that has
+    /// The posted paychecks with regular pay (hours, a salary or time off, not only a bonus, commission or tips) for a period that has
     /// a day in this one, newest first. What was paid before OpenBook isn't among them.
     /// </summary>
     internal async Task<IReadOnlyList<Paycheck>> PaidForPeriodAsync(DateOnly start, DateOnly end, Guid? employeeId, CancellationToken ct) =>
         [.. (await store.ReadPaychecksAsync(new PaycheckFilter(employeeId, PaycheckStatus.Approved, PeriodFrom: start, PeriodTo: end), ct)).Where(p => !p.IsHistory && HasRegularPay(p))];
 
     internal static bool HasRegularPay(Paycheck paycheck) =>
-        paycheck.Lines.Any(l => l.Kind is PayLineKind.Regular or PayLineKind.Salary or PayLineKind.Overtime);
+        paycheck.Lines.Any(l => l.Kind is PayLineKind.Regular or PayLineKind.Salary or PayLineKind.Overtime || PayLineKinds.IsTimeOff(l.Kind));
 
     /// <summary>For a draft made by hand with regular pay: the paycheck its employee already has for that period, to say so. More pay for a period can be meant.</summary>
     public async Task<Paycheck?> AlreadyPaidAsync(Paycheck draft, CancellationToken ct = default)
@@ -676,6 +812,8 @@ public sealed class PayrollService(
         var usual = setups.Where(b => b.Method == BenefitMethod.Amount && !b.IsEmployerContribution && b.RunsOn(draft.PayDate) && !typed.ContainsKey(b.Kind)).Sum(b => b.Value);
         if (usual > 0m && !draft.IsHistory && earnings.All(e => PayLineKinds.IsSupplemental(e.Kind)))
             warnings.Add($"This paycheck has only a bonus or commission, and takes the usual deductions of {usual:N2} as well. If the period's regular paycheck takes them, type 0 for them on this one.");
+        if (!draft.IsHistory && draft.TimeOff is { Total: > 0m } off)
+            warnings.AddRange(await TimeOffWarningsAsync(paycheck, employee, off, ct));
         var settings = await GetSettingsAsync(ct);
         paycheck.ForState(employee.WorkState);
         var ytd = yearSoFar ?? await YearToDateAsync(employee.Id, draft.PayDate, paycheck.Id, ct, employee.WorkState);
@@ -770,6 +908,7 @@ public sealed class PayrollService(
         var commission = Money2(draft.Commission, "Commission");
         var cashTips = Money2(draft.CashTips, "Cash tips");
         var chargedTips = Money2(draft.ChargedTips, "Card tips");
+        var off = TimeOffHours.Of(kind => Hours(draft.TimeOff?.For(kind), $"{PayLineKinds.Label(PayLineKinds.For(kind))} hours"));
         var qualifiedOvertime = 0m;
         if (overtimeHours > 0m && employee.OvertimeExempt)
             throw new DomainException("paycheck.overtime_exempt", $"{employee.Name} is exempt from overtime, so this paycheck can't have overtime hours.");
@@ -785,6 +924,8 @@ public sealed class PayrollService(
                 lines.Add((PayLineKind.Regular, regular, regularHours > 0m ? regularHours : null, regular == worked ? rate : null));
             if (!draft.IsHistory)
                 usual[PayLineKind.Regular] = worked;
+            foreach (var kind in Enum.GetValues<TimeOffKind>().Where(k => off.For(k) > 0m))
+                lines.Add((PayLineKinds.For(kind), Round(off.For(kind) * rate), off.For(kind), rate));
         }
         else
         {
@@ -792,10 +933,26 @@ public sealed class PayrollService(
             if (draft.SalaryAmount is null && !draft.IsHistory && share != employee.SalaryPerPeriodOn(draft.PeriodEnd))
                 warnings.Add($"{employee.Name} wasn't employed for the whole pay period, by the dates on their page, so the salary is the part for the weekdays they were: {share:N2}.");
             var salary = draft.SalaryAmount is { } typed ? Money2(typed, "Salary") : share;
+            // Time off is the part of the salary for those hours (40 a week), not pay on top of it.
+            var left = salary;
+            var hourly = employee.SalaryPerPeriodOn(draft.PeriodEnd) / TimeOffMath.StandardHours(employee.Frequency);
+            var timeOff = new List<(PayLineKind, decimal, decimal?, decimal?)>();
+            foreach (var kind in Enum.GetValues<TimeOffKind>().Where(k => off.For(k) > 0m))
+            {
+                var part = Math.Min(left, Round(off.For(kind) * hourly));
+                left -= part;
+                if (part == 0m)
+                    throw new DomainException("time_off.no_salary", $"{off.Total:0.##} hours of time off are more than this paycheck's salary pays for. Check the hours, or the salary.");
+                timeOff.Add((PayLineKinds.For(kind), part, off.For(kind), null));
+                if (!draft.IsHistory && salary == share)
+                    usual[PayLineKinds.For(kind)] = part;
+            }
+
             if (!draft.IsHistory)
-                usual[PayLineKind.Salary] = share;
-            if (salary > 0m)
-                lines.Add((PayLineKind.Salary, salary, regularHours > 0m ? regularHours : null, null));
+                usual[PayLineKind.Salary] = share - (salary - left);
+            if (left > 0m)
+                lines.Add((PayLineKind.Salary, left, regularHours > 0m ? regularHours : null, null));
+            lines.AddRange(timeOff);
         }
 
         if (draft.OvertimeAmount is { } typedOvertime && Money2(typedOvertime, "Overtime pay") > 0m && employee.OvertimeExempt)

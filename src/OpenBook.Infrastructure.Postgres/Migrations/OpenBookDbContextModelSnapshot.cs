@@ -4722,6 +4722,13 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("StateW4ExtraPerPeriodMinor");
 
+                    b.Property<int>("StateW4OtherAllowances")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("StateW4Percent")
+                        .HasColumnType("bigint")
+                        .HasColumnName("StateW4PercentTenThousandths");
+
                     b.Property<DateOnly?>("StateW4ReceivedOn")
                         .HasColumnType("date");
 
@@ -4904,6 +4911,39 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasIndex("EmployeeId");
 
                     b.ToTable("EmployeeBenefits", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.EmployeeTimeOff", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("OpeningHours")
+                        .HasColumnType("bigint")
+                        .HasColumnName("OpeningHoursTenThousandths");
+
+                    b.Property<Guid>("PolicyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PolicyId");
+
+                    b.HasIndex("EmployeeId", "Kind")
+                        .IsUnique();
+
+                    b.ToTable("EmployeeTimeOff", (string)null);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Payroll.PayRegisterImport", b =>
@@ -5127,6 +5167,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("QualifiedOvertimeMinor");
 
+                    b.Property<long>("SickEarnedHours")
+                        .HasColumnType("bigint")
+                        .HasColumnName("SickEarnedHoursTenThousandths");
+
                     b.Property<long>("SocialSecurityTips")
                         .HasColumnType("bigint")
                         .HasColumnName("SocialSecurityTipsMinor");
@@ -5155,6 +5199,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<string>("TimeOffIds")
+                        .HasColumnType("text");
+
                     b.Property<string>("TimeSheetIds")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
@@ -5166,6 +5213,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<long>("UncollectedSocialSecurity")
                         .HasColumnType("bigint")
                         .HasColumnName("UncollectedSocialSecurityMinor");
+
+                    b.Property<long>("VacationEarnedHours")
+                        .HasColumnType("bigint")
+                        .HasColumnName("VacationEarnedHoursTenThousandths");
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
@@ -5555,6 +5606,158 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasIndex("WithholdingAccountId");
 
                     b.ToTable("StatePayrollSetups", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.TimeOffEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Hours")
+                        .HasColumnType("bigint")
+                        .HasColumnName("HoursTenThousandths");
+
+                    b.Property<bool>("IsYearTurn")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("Lost")
+                        .HasColumnType("bigint")
+                        .HasColumnName("LostTenThousandths");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.ToTable("TimeOffEntries", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.TimeOffPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("BalanceMax")
+                        .HasColumnType("bigint")
+                        .HasColumnName("BalanceMaxTenThousandths");
+
+                    b.Property<long?>("CarryoverMax")
+                        .HasColumnType("bigint")
+                        .HasColumnName("CarryoverMaxTenThousandths");
+
+                    b.Property<string>("Earning")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long?>("HoursGiven")
+                        .HasColumnType("bigint")
+                        .HasColumnName("HoursGivenTenThousandths");
+
+                    b.Property<long?>("HoursWorkedFor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("HoursWorkedForTenThousandths");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WaitingDays")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("YearlyMax")
+                        .HasColumnType("bigint")
+                        .HasColumnName("YearlyMaxTenThousandths");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("TimeOffPolicies", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.TimeOffTaken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Hours")
+                        .HasColumnType("bigint")
+                        .HasColumnName("HoursTenThousandths");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("PaycheckId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaycheckId");
+
+                    b.HasIndex("EmployeeId", "Date");
+
+                    b.ToTable("TimeOffTaken", (string)null);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Pricing.PriceLevel", b =>
@@ -12889,6 +13092,21 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Payroll.EmployeeTimeOff", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Payroll.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OpenBook.Domain.Payroll.TimeOffPolicy", null)
+                        .WithMany()
+                        .HasForeignKey("PolicyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Payroll.PayRun", b =>
                 {
                     b.HasOne("OpenBook.Domain.Accounts.Account", null)
@@ -13083,6 +13301,29 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasOne("OpenBook.Domain.Accounts.Account", null)
                         .WithMany()
                         .HasForeignKey("WithholdingAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.TimeOffEntry", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Payroll.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Payroll.TimeOffTaken", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Payroll.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OpenBook.Domain.Payroll.Paycheck", null)
+                        .WithMany()
+                        .HasForeignKey("PaycheckId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

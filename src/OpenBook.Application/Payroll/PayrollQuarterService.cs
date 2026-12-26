@@ -802,7 +802,7 @@ public sealed partial class PayrollQuarterService(
             p.WorkState ?? (InGeorgia(p) ? PayrollStates.Georgia : employees.GetValueOrDefault(p.EmployeeId)?.WorkState),
             p.StateUnemploymentWages, p.Amount(PayLineKind.StateUnemployment), p.Amount(PayLineKind.StateUnemploymentAssessment),
             p.Amount(PayLineKind.StateUnemploymentEmployee), p.PaidLeaveWages, p.Amount(PayLineKind.WaPaidLeave), p.Amount(PayLineKind.WaPaidLeaveEmployer),
-            p.Amount(PayLineKind.WaCares), PayrollService.HoursOn(p).Regular + PayrollService.HoursOn(p).Overtime,
+            p.Amount(PayLineKind.WaCares), PayrollService.HoursOn(p).Regular + PayrollService.HoursOn(p).Overtime + p.TimeOff.Total,
             p.StateIncomeWages, p.Amount(PayLineKind.StateIncomeTax))))];
     }
 

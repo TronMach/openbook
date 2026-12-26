@@ -444,6 +444,11 @@
                 <ActionLink Class="button secondary" Href="@($"/payroll/employees/{_employee.Id}/deductions")">@L["Change deductions and tips"]</ActionLink>
             </section>
 
+            <section class="card" id="time-off" aria-labelledby="time-off-title">
+                <h2 id="time-off-title">@L["Time off"]</h2>
+                <ActionLink Class="button secondary" Href="@($"/payroll/employees/{_employee.Id}/time-off")">@L["Sick leave and vacation"]</ActionLink>
+            </section>
+
             <section class="card" id="w2-consent" aria-labelledby="w2-consent-title">
                 <h2 id="w2-consent-title">@L["Electronic W-2"]</h2>
                 @if (_employee.ElectronicW2ConsentOn is { } agreed)

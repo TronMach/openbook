@@ -89,6 +89,10 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<OpenBook.Domain.Payroll.PayRegisterImport> PayRegisterImports => Set<OpenBook.Domain.Payroll.PayRegisterImport>();
     public DbSet<OpenBook.Domain.Payroll.PayrollSettings> PayrollSettings => Set<OpenBook.Domain.Payroll.PayrollSettings>();
     public DbSet<OpenBook.Domain.Payroll.EmployeeBenefit> EmployeeBenefits => Set<OpenBook.Domain.Payroll.EmployeeBenefit>();
+    public DbSet<OpenBook.Domain.Payroll.TimeOffPolicy> TimeOffPolicies => Set<OpenBook.Domain.Payroll.TimeOffPolicy>();
+    public DbSet<OpenBook.Domain.Payroll.EmployeeTimeOff> EmployeeTimeOff => Set<OpenBook.Domain.Payroll.EmployeeTimeOff>();
+    public DbSet<OpenBook.Domain.Payroll.TimeOffEntry> TimeOffEntries => Set<OpenBook.Domain.Payroll.TimeOffEntry>();
+    public DbSet<OpenBook.Domain.Payroll.TimeOffTaken> TimeOffTaken => Set<OpenBook.Domain.Payroll.TimeOffTaken>();
     public DbSet<OpenBook.Domain.Payroll.EmployeeBankAccount> EmployeeBankAccounts => Set<OpenBook.Domain.Payroll.EmployeeBankAccount>();
     public DbSet<OpenBook.Domain.Payroll.PayRun> PayRuns => Set<OpenBook.Domain.Payroll.PayRun>();
     public DbSet<OpenBook.Domain.Payroll.PayrollPayment> PayrollPayments => Set<OpenBook.Domain.Payroll.PayrollPayment>();
@@ -301,6 +305,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
         typeof(Domain.Settlements.OwnerOperator), typeof(Domain.Settlements.Truck), typeof(Domain.Settlements.OwnerCharge), typeof(Domain.Settlements.OwnerSettlement), typeof(Domain.Settlements.ReserveInterestRun), typeof(Domain.Settlements.Load),
         // Payroll (L10): two accountants may open the same employee, draft paycheck or pay run.
         typeof(Domain.Payroll.Employee), typeof(Domain.Payroll.Paycheck), typeof(Domain.Payroll.PayRun), typeof(Domain.Payroll.EmployeeBankAccount),
+        typeof(Domain.Payroll.TimeOffPolicy), typeof(Domain.Payroll.TimeOffTaken),
         typeof(Item), typeof(Customer), typeof(Vendor), typeof(BankTransaction), typeof(BankDeposit),
         // Settings pages note the version when they open and check it when they save (2026-11-14).
         typeof(Company), typeof(EmailSettings), typeof(SignInSettings), typeof(OnlinePaymentSettings), typeof(OpenBook.Domain.Documents.DocumentReadingSettings), typeof(OpenBook.Domain.Documents.BillsMailbox),
@@ -1917,6 +1922,10 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(p => p.StateUnemploymentWages).HasColumnName("StateUnemploymentWagesMinor").HasConversion(MinorUnits);
             b.Property(p => p.PaidLeaveWages).HasColumnName("PaidLeaveWagesMinor").HasConversion(MinorUnits);
             b.Property(p => p.StateIncomeWages).HasColumnName("StateIncomeWagesMinor").HasConversion(MinorUnits);
+            b.Property(p => p.SickEarnedHours).HasColumnName("SickEarnedHoursTenThousandths").HasConversion(TenThousandths);
+            b.Property(p => p.VacationEarnedHours).HasColumnName("VacationEarnedHoursTenThousandths").HasConversion(TenThousandths);
+            b.Ignore(p => p.TimeOff);
+            b.Ignore(p => p.TimeOffTaken);
             b.Ignore(p => p.Gross);
             b.Ignore(p => p.EmployeeTaxes);
             b.Ignore(p => p.EmployerTaxes);
@@ -2019,6 +2028,61 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(x => x.Description).HasMaxLength(OpenBook.Domain.Payroll.EmployeeBenefit.MaxDescriptionLength);
             b.Ignore(x => x.IsEmployerContribution);
             b.HasOne<OpenBook.Domain.Payroll.Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Payroll: time off (2026-12-26). Policies are retired, never deleted; a recorded day off points at the paycheck that paid it.
+        modelBuilder.Entity<OpenBook.Domain.Payroll.TimeOffPolicy>(b =>
+        {
+            b.ToTable("TimeOffPolicies");
+            b.HasKey(p => p.Id);
+            b.Property(p => p.Id).ValueGeneratedNever();
+            b.Property(p => p.Name).HasMaxLength(OpenBook.Domain.Payroll.TimeOffPolicy.MaxNameLength);
+            b.HasIndex(p => p.Name).IsUnique();
+            b.Property(p => p.Kind).HasConversion<string>().HasMaxLength(20);
+            b.Property(p => p.Earning).HasConversion<string>().HasMaxLength(20);
+            b.Property(p => p.HoursWorkedFor).HasColumnName("HoursWorkedForTenThousandths").HasConversion(NullableTenThousandths);
+            b.Property(p => p.HoursGiven).HasColumnName("HoursGivenTenThousandths").HasConversion(NullableTenThousandths);
+            b.Property(p => p.YearlyMax).HasColumnName("YearlyMaxTenThousandths").HasConversion(NullableTenThousandths);
+            b.Property(p => p.CarryoverMax).HasColumnName("CarryoverMaxTenThousandths").HasConversion(NullableTenThousandths);
+            b.Property(p => p.BalanceMax).HasColumnName("BalanceMaxTenThousandths").HasConversion(NullableTenThousandths);
+        });
+        modelBuilder.Entity<OpenBook.Domain.Payroll.EmployeeTimeOff>(b =>
+        {
+            b.ToTable("EmployeeTimeOff");
+            b.HasKey(p => p.Id);
+            b.Property(p => p.Id).ValueGeneratedNever();
+            b.Property(p => p.Kind).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(p => new { p.EmployeeId, p.Kind }).IsUnique();
+            b.Property(p => p.OpeningHours).HasColumnName("OpeningHoursTenThousandths").HasConversion(TenThousandths);
+            b.HasOne<OpenBook.Domain.Payroll.Employee>().WithMany().HasForeignKey(p => p.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<OpenBook.Domain.Payroll.TimeOffPolicy>().WithMany().HasForeignKey(p => p.PolicyId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<OpenBook.Domain.Payroll.TimeOffEntry>(b =>
+        {
+            b.ToTable("TimeOffEntries");
+            b.HasKey(e => e.Id);
+            b.Property(e => e.Id).ValueGeneratedNever();
+            b.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(e => e.EmployeeId);
+            b.Property(e => e.Hours).HasColumnName("HoursTenThousandths").HasConversion(TenThousandths);
+            b.Property(e => e.Lost).HasColumnName("LostTenThousandths").HasConversion(TenThousandths);
+            b.Property(e => e.Note).HasMaxLength(OpenBook.Domain.Payroll.TimeOffEntry.MaxNoteLength);
+            b.Property(e => e.CreatedBy).HasMaxLength(100);
+            b.HasOne<OpenBook.Domain.Payroll.Employee>().WithMany().HasForeignKey(e => e.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<OpenBook.Domain.Payroll.TimeOffTaken>(b =>
+        {
+            b.ToTable("TimeOffTaken");
+            b.HasKey(t => t.Id);
+            b.Property(t => t.Id).ValueGeneratedNever();
+            b.Property(t => t.Kind).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(t => new { t.EmployeeId, t.Date });
+            b.HasIndex(t => t.PaycheckId);
+            b.Property(t => t.Hours).HasColumnName("HoursTenThousandths").HasConversion(TenThousandths);
+            b.Property(t => t.Note).HasMaxLength(OpenBook.Domain.Payroll.TimeOffEntry.MaxNoteLength);
+            b.Property(t => t.CreatedBy).HasMaxLength(100);
+            b.HasOne<OpenBook.Domain.Payroll.Employee>().WithMany().HasForeignKey(t => t.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<OpenBook.Domain.Payroll.Paycheck>().WithMany().HasForeignKey(t => t.PaycheckId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // Payroll (L10 P5): an employee's direct deposit accounts; the account number is encrypted (Protected…).

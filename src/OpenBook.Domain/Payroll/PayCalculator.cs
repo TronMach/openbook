@@ -46,6 +46,16 @@ public enum PayLineKind
     Regular,
     Overtime,
     Salary,
+
+    /// <summary>Paid sick leave (2026-12-26): regular wages for every tax, no hours worked for overtime. On a salary it's the part of the salary for those hours.</summary>
+    SickPay,
+
+    /// <summary>Vacation or other paid time off.</summary>
+    VacationPay,
+
+    /// <summary>Pay for a holiday not worked.</summary>
+    HolidayPay,
+
     Bonus,
     Commission,
 
@@ -129,6 +139,17 @@ public static class PayLineKinds
     /// <summary>Bonuses and commissions are supplemental wages (Pub 15 section 7); the rest are regular wages.</summary>
     public static bool IsSupplemental(PayLineKind kind) => kind is PayLineKind.Bonus or PayLineKind.Commission;
 
+    /// <summary>Pay for time off: regular wages, for hours that weren't worked.</summary>
+    public static bool IsTimeOff(PayLineKind kind) => kind is PayLineKind.SickPay or PayLineKind.VacationPay or PayLineKind.HolidayPay;
+
+    /// <summary>The line a kind of time off is paid on.</summary>
+    public static PayLineKind For(TimeOffKind kind) => kind switch
+    {
+        TimeOffKind.Sick => PayLineKind.SickPay,
+        TimeOffKind.Vacation => PayLineKind.VacationPay,
+        _ => PayLineKind.HolidayPay,
+    };
+
     /// <summary>Tips the employee reported: wages for every tax, Social Security tips on the W-2 (box 7) and the 941 (line 5b).</summary>
     public static bool IsTip(PayLineKind kind) => kind is PayLineKind.CashTips or PayLineKind.ChargedTips;
 
@@ -177,6 +198,9 @@ public static class PayLineKinds
         PayLineKind.Regular => "Regular pay",
         PayLineKind.Overtime => "Overtime",
         PayLineKind.Salary => "Salary",
+        PayLineKind.SickPay => "Sick pay",
+        PayLineKind.VacationPay => "Vacation pay",
+        PayLineKind.HolidayPay => "Holiday pay",
         PayLineKind.Bonus => "Bonus",
         PayLineKind.Commission => "Commission",
         PayLineKind.CashTips => "Cash tips (reported)",
