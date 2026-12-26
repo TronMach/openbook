@@ -5399,6 +5399,14 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<DateOnly?>("ComparedOn")
                         .HasColumnType("date");
 
+                    b.Property<string>("EfileEfin")
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)");
+
+                    b.Property<string>("EfileEtin")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
                     b.Property<string>("EfileNameControl")
                         .HasMaxLength(4)
                         .HasColumnType("character varying(4)");
@@ -5418,6 +5426,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<string>("EfileSoftwareId")
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
+
+                    b.Property<int>("EfileSubmissions")
+                        .HasColumnType("integer");
 
                     b.Property<Guid?>("EmployerTaxesAccountId")
                         .HasColumnType("uuid");
