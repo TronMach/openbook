@@ -2199,6 +2199,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(320)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("EmployeeId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ExternalLogin")
                         .HasMaxLength(400)
                         .HasColumnType("TEXT");
@@ -2217,6 +2220,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset?>("LockedUntil")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("OwnPayOnly")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -2257,6 +2263,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
+                    b.HasIndex("EmployeeId")
+                        .IsUnique();
+
                     b.HasIndex("ExternalLogin")
                         .IsUnique();
 
@@ -2286,6 +2295,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(320)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("EmployeeId")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset>("ExpiresAt")
@@ -5459,6 +5471,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("OtherDeductionsPayableAccountId")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("OwnPayOn")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("ReportHealthCoverage")
                         .HasColumnType("INTEGER");
 
@@ -5489,6 +5504,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<string>("W2ContactPhone")
                         .HasMaxLength(15)
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("W2sShownThrough")
+                        .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("WagesAccountId")
                         .HasColumnType("TEXT");
