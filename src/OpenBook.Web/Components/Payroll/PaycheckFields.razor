@@ -49,6 +49,21 @@
         </div>
     }
     <div class="field">
+        <label for="pc-sick">@L["Sick leave hours"]</label>
+        <input id="pc-sick" name="sickHours" inputmode="decimal" value="@Hours(TimeOff.Sick)" />
+    </div>
+    <div class="field">
+        <label for="pc-vacation">@L["Vacation hours"]</label>
+        <input id="pc-vacation" name="vacationHours" inputmode="decimal" value="@Hours(TimeOff.Vacation)" />
+    </div>
+    <div class="field">
+        <label for="pc-holiday">@L["Holiday hours"]</label>
+        <input id="pc-holiday" name="holidayHours" inputmode="decimal" value="@Hours(TimeOff.Holiday)" />
+        <span class="hint">@(Employee.PayType == PayType.Salary
+            ? L["Time off is part of the salary, not added to it."]
+            : L["Hours not worked, paid beside the regular hours. What's recorded on the Time off page is filled in."])</span>
+    </div>
+    <div class="field">
         <label for="pc-bonus">@L["Bonus"]</label>
         <input id="pc-bonus" name="bonus" inputmode="decimal" value="@Text(Bonus)" />
     </div>
@@ -125,6 +140,9 @@
 
     [Parameter]
     public decimal? OvertimePay { get; set; }
+
+    [Parameter]
+    public TimeOffHours TimeOff { get; set; } = TimeOffHours.None;
 
     [Parameter]
     public decimal? Bonus { get; set; }

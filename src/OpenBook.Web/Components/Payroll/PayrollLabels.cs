@@ -16,11 +16,47 @@ public static class PayrollLabels
         _ => L["Monthly"],
     };
 
+    public static string TimeOff(IStringLocalizer<SharedResource> L, TimeOffKind kind) => kind switch
+    {
+        TimeOffKind.Sick => L["Sick leave"],
+        TimeOffKind.Vacation => L["Vacation"],
+        _ => L["Holiday"],
+    };
+
+    /// <summary>A time off policy's terms in a line.</summary>
+    public static string Terms(IStringLocalizer<SharedResource> L, TimeOffPolicy p)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        static string H(decimal? hours) => (hours ?? 0m).ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
+        var parts = new List<string>
+        {
+            p.Earning switch
+            {
+                TimeOffEarning.HoursWorked => L["One hour for every {0} worked", H(p.HoursWorkedFor)],
+                TimeOffEarning.PayPeriod => L["{0} hours every paycheck", H(p.HoursGiven)],
+                TimeOffEarning.YearStart => L["{0} hours each January 1", H(p.HoursGiven)],
+                _ => L["Typed by hand"],
+            },
+        };
+        if (p.YearlyMax is not null)
+            parts.Add(L["up to {0} a year", H(p.YearlyMax)]);
+        if (p.BalanceMax is not null)
+            parts.Add(L["to a balance of {0}", H(p.BalanceMax)]);
+        if (p.CarryoverMax is not null)
+            parts.Add(L["{0} kept into a new year", H(p.CarryoverMax)]);
+        if (p.WaitingDays > 0)
+            parts.Add(L["used after {0} days", p.WaitingDays]);
+        return string.Join(", ", parts);
+    }
+
     public static string Line(IStringLocalizer<SharedResource> L, PayLineKind kind) => kind switch
     {
         PayLineKind.Regular => L["Regular pay"],
         PayLineKind.Overtime => L["Overtime"],
         PayLineKind.Salary => L["Salary"],
+        PayLineKind.SickPay => L["Sick pay"],
+        PayLineKind.VacationPay => L["Vacation pay"],
+        PayLineKind.HolidayPay => L["Holiday pay"],
         PayLineKind.Bonus => L["Bonus"],
         PayLineKind.Commission => L["Commission"],
         PayLineKind.FederalIncomeTax => L["Federal income tax"],
@@ -102,6 +138,19 @@ public static class PayrollLabels
         GeorgiaFilingStatus.HeadOfHousehold => L["Head of household"],
         _ => L["Single"],
     };
+
+    /// <summary>What a state's certificate decides, and what's withheld without one.</summary>
+    public static string CertificateHint(IStringLocalizer<SharedResource> L, IncomeTaxState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return state.Code switch
+        {
+            PayrollStates.NorthCarolina => L["Form NC-4. Without one, tax is withheld as single with no allowances."],
+            PayrollStates.Alabama => L["Form A-4. Without one, tax is withheld with no exemptions (status 0)."],
+            PayrollStates.Arizona => L["Form A-4. The employee chooses a percent of their pay within 5 days of being hired; without a choice, {0} is withheld. An employee who expects to owe no Arizona tax can choose zero: tick the exemption, and ask for a new form by February 15 each year.", "2.0%"],
+            _ => L["Form {0}. Without one, tax is withheld with no allowances.", state.Certificate],
+        };
+    }
 
     /// <summary>A state certificate's filing status (North Carolina's NC-4, L10 P9).</summary>
     public static string StateStatus(IStringLocalizer<SharedResource> L, StateFilingStatus status) => status switch

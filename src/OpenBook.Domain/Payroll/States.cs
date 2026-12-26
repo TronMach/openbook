@@ -82,12 +82,16 @@ public enum StatePayer
 /// <param name="DefaultStatus">The status without a certificate (single; Alabama's "0", no personal exemption).</param>
 /// <param name="Payers">The payer types the state has (Alabama has no semiweekly); null for all three.</param>
 /// <param name="ThirdMonthWithReturn">A monthly payer pays a quarter's third month with the quarterly return, not on its monthly day (Alabama's A-6 and A-1).</param>
+/// <param name="OtherAllowances">Where the certificate has the second count of allowances, for age and blindness ("IL-W-4 line 2"); null when it has none.</param>
+/// <param name="Elections">The percentages of pay the certificate offers (Arizona's A-4), in place of allowances and a formula.</param>
+/// <param name="Paying">How the withholding is paid and the quarter's return filed, for the quarter page.</param>
 public sealed record IncomeTaxState(
     string Code, string Name, string Revenue, string Certificate, string QuarterReturn, string AnnualReturn, string Portal, string Efw2Code,
     int MonthlyDueDay, bool DecemberDueJanuary31, int? AllowanceLimit, string Rules, PayrollAgency Withholding, PayrollForm QuarterForm, PayrollForm AnnualForm,
     PayrollState Unemployment, string W2FileName = "W2REPORT.txt", bool UsesFilingStatus = true, bool FollowsFederal = false, bool FourthQuarterIsAnnual = false,
     int? WithholdingDigits = null, IReadOnlyList<StateFilingStatus>? Statuses = null, StateFilingStatus DefaultStatus = StateFilingStatus.SingleFiler,
-    IReadOnlyList<StatePayer>? Payers = null, bool ThirdMonthWithReturn = false)
+    IReadOnlyList<StatePayer>? Payers = null, bool ThirdMonthWithReturn = false,
+    string? OtherAllowances = null, IReadOnlyList<decimal>? Elections = null, string? Paying = null)
 {
     /// <summary>The certificate's filing statuses that change the withholding; none where the state's doesn't (South Carolina).</summary>
     public IReadOnlyList<StateFilingStatus> FilingStatuses => Statuses
@@ -145,12 +149,13 @@ public sealed record DependentTier(decimal? UpTo, decimal Amount);
 /// <param name="DependentTiers">The allowances are dependents worth an amount that depends on the wages (Alabama's $1,000, $500 or $300), in place of <paramref name="Allowance"/>.</param>
 /// <param name="DeductsFederalTax">The federal income tax withheld, made yearly, is taken off the wages too (Alabama).</param>
 /// <param name="SupplementalPercent">The flat rate the state allows on supplemental wages paid apart from regular wages; null where it names none (South Carolina).</param>
+/// <param name="OtherAllowance">What each allowance for age or blindness is worth (Illinois's $1,000, Virginia's $800).</param>
 public sealed record StateIncomeRates(DateOnly EffectiveFrom, decimal Percent, decimal Allowance, IReadOnlyDictionary<StateFilingStatus, decimal> StandardDeduction, bool RoundToDollar,
     IReadOnlyList<WithholdingRow>? Brackets = null, decimal? DeductionPercent = null, decimal? DeductionCap = null, bool DeductionNeedsAllowance = false,
     IReadOnlyDictionary<StateFilingStatus, IReadOnlyList<WithholdingRow>>? StatusBrackets = null,
     IReadOnlyDictionary<StateFilingStatus, PhasedDeduction>? PhasedDeductions = null,
     IReadOnlyDictionary<StateFilingStatus, decimal>? PersonalExemption = null,
-    IReadOnlyList<DependentTier>? DependentTiers = null, bool DeductsFederalTax = false, decimal? SupplementalPercent = null)
+    IReadOnlyList<DependentTier>? DependentTiers = null, bool DeductsFederalTax = false, decimal? SupplementalPercent = null, decimal OtherAllowance = 0m)
 {
     /// <summary>The standard deduction on a year's wages.</summary>
     public decimal Deduction(StateFilingStatus status, decimal annualWages, int allowances) =>
@@ -222,6 +227,9 @@ public static class PayrollStates
     public const string NorthCarolina = "NC";
     public const string SouthCarolina = "SC";
     public const string Alabama = "AL";
+    public const string Illinois = "IL";
+    public const string Virginia = "VA";
+    public const string Arizona = "AZ";
 
     /// <summary>
     /// The states with income tax other than Georgia that payroll calculates (L10 P9), one a step: their withholding, and
@@ -251,6 +259,28 @@ public static class PayrollStates
             "W2Report.txt",
             Statuses: [StateFilingStatus.NoPersonalExemption, StateFilingStatus.SingleFiler, StateFilingStatus.MarriedSeparately, StateFilingStatus.MarriedJointly, StateFilingStatus.HeadOfHousehold],
             DefaultStatus: StateFilingStatus.NoPersonalExemption, Payers: [StatePayer.Monthly, StatePayer.Quarterly], ThirdMonthWithReturn: true),
+        new(Illinois, "Illinois", "Illinois Department of Revenue", "IL-W-4", "IL-941", "W-2 file", "MyTax Illinois", "17", 15, false, null,
+            "Monthly with $12,000 or less withheld in the look-back year (July 1 to June 30), semiweekly over it, and from the quarter after one with more than $12,000 (Form IL-941 instructions).",
+            PayrollAgency.WithholdingIL, PayrollForm.WithholdingIL, PayrollForm.AnnualIL,
+            new("IL", "Illinois", "Illinois Department of Employment Security", "UI-3/40 contribution and wage report", "MyTax Illinois", true, 20,
+                "the Illinois New Hire Directory (IDES)", "wages every month as well, from an employer with 25 or more employees in the year before",
+                PayrollAgency.UnemploymentIL, PayrollForm.UnemploymentIL),
+            UsesFilingStatus: false, Payers: [StatePayer.Monthly, StatePayer.Semiweekly], OtherAllowances: "IL-W-4 line 2",
+            Paying: "Pay each month's or semiweekly period's withholding in MyTax Illinois (Form IL-501), and file the IL-941 there by the last day of the month after the quarter. Illinois has no yearly return: the four IL-941s and the W-2 file settle the year."),
+        new(Virginia, "Virginia", "Virginia Tax", "VA-4", "VA-5 or VA-16", "VA-6", "Virginia Tax's Business Online Services or eForms", "51", 25, false, null,
+            "Quarterly under $100 a month on average, monthly from $100 to under $1,000, semiweekly from $1,000 (Virginia's Income Tax Withholding Guide for Employers).",
+            PayrollAgency.WithholdingVA, PayrollForm.WithholdingVA, PayrollForm.AnnualVA,
+            new("VA", "Virginia", "Virginia Employment Commission", "quarterly tax and payroll report (FC-20 and FC-21)", "the VEC employer portal", true, 20,
+                "the Virginia New Hire Reporting Center", null, PayrollAgency.UnemploymentVA, PayrollForm.UnemploymentVA),
+            UsesFilingStatus: false, OtherAllowances: "VA-4 line 1(b)",
+            Paying: "A quarterly payer files one VA-5 with the quarter's payment; a monthly payer files a VA-5 with each month's payment by the 25th of the next month (mark the quarter filed after the third); a semiweekly payer pays with VA-15 and files the VA-16 for the quarter."),
+        new(Arizona, "Arizona", "Arizona Department of Revenue", "A-4", "A1-QRT", "A1-R", "AZTaxes.gov", "04", 15, false, null,
+            "Quarterly when the last four quarters averaged $1,500 or less withheld; over it, on the days your federal deposits are due: choose monthly or semiweekly to match your federal schedule (Arizona's withholding filing obligations).",
+            PayrollAgency.WithholdingAZ, PayrollForm.WithholdingAZ, PayrollForm.AnnualAZ,
+            new("AZ", "Arizona", "Arizona Department of Economic Security", "Unemployment Tax and Wage Report (UC-018)", "the Tax and Wage System (TWS)", true, 20,
+                "the Arizona New Hire Reporting Center", null, PayrollAgency.UnemploymentAZ, PayrollForm.UnemploymentAZ),
+            UsesFilingStatus: false, Elections: [0.5m, 1m, 1.5m, 2m, 2.5m, 3m, 3.5m],
+            Paying: "Pay in AZTaxes.gov, and file the A1-QRT there by the last day of the month after the quarter."),
     ];
 
     /// <summary>Every state whose unemployment payroll works out besides Georgia: the nine with no income tax and the states with income tax (L10 P7, P9).</summary>

@@ -173,6 +173,7 @@ public static class Links
         "paycheck" => $"/payroll/paychecks/{id}",
         "pay_run" => $"/payroll/runs/{id}",
         "pay_register_import" => "/payroll/import",
+        "time_off_policy" => $"/payroll/time-off?edit={id}#policy-form",
         "payroll_settings" => "/payroll/settings",
         "payroll_payment" => "/payroll/liabilities",
         "payroll_filing" => "/payroll/quarters",

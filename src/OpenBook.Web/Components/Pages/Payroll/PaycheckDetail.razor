@@ -301,7 +301,7 @@
                         <PaycheckFields Employee="_employee" PeriodStart="p.PeriodStart" PeriodEnd="p.PeriodEnd" PayDate="p.PayDate"
                                         RegularHours="@p.Lines.FirstOrDefault(l => l.Kind is PayLineKind.Regular or PayLineKind.Salary && l.Hours is not null)?.Hours"
                                         OvertimeHours="@p.Lines.FirstOrDefault(l => l.Kind == PayLineKind.Overtime)?.Hours"
-                                        Salary="@(p.Lines.Any(l => l.Kind == PayLineKind.Regular || l is { Kind: PayLineKind.Salary, Calculated: not null, Overridden: false }) ? null : p.Amount(PayLineKind.Salary))"
+                                        Salary="@PayrollService.TypedSalary(p)" TimeOff="p.TimeOff"
                                         RegularPay="@TypedPay(p, PayLineKind.Regular)" OvertimePay="@TypedPay(p, PayLineKind.Overtime)"
                                         Bonus="p.Amount(PayLineKind.Bonus)" Commission="p.Amount(PayLineKind.Commission)"
                                         CashTips="p.Amount(PayLineKind.CashTips)" ChargedTips="p.Amount(PayLineKind.ChargedTips)" Memo="@p.Memo" />

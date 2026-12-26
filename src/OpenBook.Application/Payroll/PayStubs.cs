@@ -21,7 +21,7 @@ public sealed record PrintedPaychecks(string FileName, byte[] Pdf, int Count);
 /// </summary>
 public sealed class PayStubs(
     IPayrollStore store, ICompanyStore companies, AccountService accounts, BankingService banking, FormDesignService designs, IFormRenderer renderer,
-    IClock clock, ICurrentUser user)
+    PayrollService payroll, IClock clock, ICurrentUser user)
 {
     /// <summary>The stub of an approved paycheck.</summary>
     public async Task<PayStubForm> FormAsync(Guid paycheckId, CancellationToken ct = default)
@@ -141,7 +141,19 @@ public sealed class PayStubs(
             paycheck.PeriodStart, paycheck.PeriodEnd, paycheck.PayDate, Lines(PayLineKinds.IsEarning), Lines(PayLineKinds.IsEmployeeTax),
             paycheck.Gross, year.Sum(p => p.Gross), paycheck.Net, year.Sum(p => p.Net), company.HomeCurrency.Code, style,
             paycheck.IsHistory ? "From before OpenBook: kept for the year's totals." : DepositNote(paycheck),
-            [.. Lines(PayLineKinds.IsDeduction), .. CashTipsLine(paycheck, year)]);
+            [.. Lines(PayLineKinds.IsDeduction), .. CashTipsLine(paycheck, year)], await TimeOffAsync(paycheck, employee, ct));
+    }
+
+    /// <summary>The employee's sick leave and vacation as they stood with this paycheck; none for one from before OpenBook.</summary>
+    private async Task<IReadOnlyList<PayStubTimeOff>> TimeOffAsync(Paycheck paycheck, Employee employee, CancellationToken ct)
+    {
+        if (paycheck.IsHistory)
+            return [];
+        // Paychecks of the same day with a later number came after it.
+        return [.. (await payroll.TimeOffAccountsAsync([employee], null, ct)).Where(a => a.Place.StartsOn <= paycheck.PayDate)
+            .Select(a => a with { Pays = [.. a.Pays.Where(p => p.PayDate < paycheck.PayDate || p.PayDate == paycheck.PayDate && p.Number <= paycheck.Number)] })
+            .Select(a => (a, balance: a.Balance(paycheck.PayDate)))
+            .Select(x => new PayStubTimeOff(x.a.Policy.Name, paycheck.Earned(x.a.Place.Kind), paycheck.TimeOff.For(x.a.Place.Kind), x.balance.UsedThisYear, x.balance.Hours))];
     }
 
     /// <summary>Reported cash tips are in the gross but already the employee's: a line takes them back out before the net pay.</summary>
