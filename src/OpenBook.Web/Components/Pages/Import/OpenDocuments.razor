@@ -19,6 +19,7 @@
             (or Amount), with a <strong>Number</strong> (invoices need one) and a <strong>Due date</strong> when you have them. Names not on your list are added, a
             number already in the books is skipped, and nothing is imported unless every row is good.
         </p>
+        <p>@L["QuickBooks' own Open Invoices and Unpaid Bills reports work as they are, from Desktop (saved as CSV) or Online (exported to Excel)."]</p>
         <div class="row">
             <div class="field">
                 <label for="kind">What's in the file</label>
@@ -35,12 +36,17 @@
                         <option value="@a.Id">@a.Name</option>
                     }
                 </select>
-                <span class="hint">Date them before your start date, so this year's income and expenses aren't changed.</span>
+                <span class="hint">@(_inHistory ? L["Used for those the history doesn't say it for."].Value : "Date them before your start date, so this year's income and expenses aren't changed.")</span>
             </div>
         </div>
+        <label class="check">
+            <input type="checkbox" @bind="_inHistory" @bind:after="PreviewAsync" />
+            <span>@L["I've imported the history these are in"]</span>
+        </label>
+        <p class="hint">@L["Tick it when your old program's transactions came in first. Each invoice or bill is then taken out of the imported history as it's added, on the same day and accounts, so nothing counts twice and no balance changes."]</p>
         <div class="field">
-            <label for="file">@L["CSV file"]</label>
-            <InputFile id="file" accept=".csv,text/csv" OnChange="LoadAsync" disabled="@_busy" />
+            <label for="file">@L["CSV or Excel file"]</label>
+            <InputFile id="file" accept=".csv,.xlsx,text/csv" OnChange="LoadAsync" disabled="@_busy" />
         </div>
     </div>
 
@@ -86,18 +92,19 @@
             </table>
         </div>
         <ClosedPeriodPassword Visible="_needsClosingPassword" @bind-Value="_closingPassword" />
-        @if (_preview.Unexplained != 0m)
+        @if (_preview.Unexplained != 0m && !_preview.InHistory)
         {
             <label class="check"><input type="checkbox" @bind="_acceptUnexplained" /> <span>@L["I've checked: these documents are still right, import them anyway"]</span></label>
         }
         <div class="actions">
-            <button type="button" @onclick="ImportAsync" disabled="@(!_preview.CanImport || _accountId == Guid.Empty || _busy || (_preview.Unexplained != 0m && !_acceptUnexplained))">Import @_preview.NewCount</button>
+            <button type="button" @onclick="ImportAsync" disabled="@(!_preview.CanImport || _accountId == Guid.Empty || _busy || (_preview.Unexplained != 0m && !_preview.InHistory && !_acceptUnexplained))">Import @_preview.NewCount</button>
         </div>
     }
 </div>
 
 @code {
     private bool _acceptUnexplained;
+    private bool _inHistory;
     private OpenDocumentKind _kind = OpenDocumentKind.Invoices;
     private string? _csv;
     private OpenDocumentPlan? _preview;
@@ -139,7 +146,7 @@
         try
         {
             await using var stream = e.File.OpenReadStream(5 * 1024 * 1024);
-            _csv = await OpenBook.Application.Import.TextFiles.ReadAsync(stream);
+            _csv = await OpenBook.Application.Import.ExcelFiles.ReadAsync(stream);
             await PreviewAsync();
         }
         catch (IOException)
@@ -155,6 +162,7 @@
     private async Task PreviewAsync()
     {
         _preview = null;
+        _error = null;
         // What was checked was the last file's.
         _acceptUnexplained = false;
         if (_csv is null)
@@ -162,7 +170,7 @@
         try
         {
             var kind = _kind;
-            _preview = await Ops.RunAsync<OpenDocumentImportService, OpenDocumentPlan>(s => s.PreviewAsync(kind, _csv));
+            _preview = await Ops.RunAsync<OpenDocumentImportService, OpenDocumentPlan>(s => s.PreviewAsync(kind, _csv, _inHistory));
         }
         catch (DomainException ex)
         {
@@ -180,7 +188,8 @@
         {
             var (kind, account) = (_kind, _accountId);
             var accept = _acceptUnexplained;
-            _imported = await Ops.RunAsync<OpenDocumentImportService, OpenDocumentPlan>(s => s.ImportAsync(kind, _csv, account, accept), _closingPassword);
+            var inHistory = _inHistory;
+            _imported = await Ops.RunAsync<OpenDocumentImportService, OpenDocumentPlan>(s => s.ImportAsync(kind, _csv, account, accept, inHistory), _closingPassword);
         }
         catch (DomainException ex)
         {

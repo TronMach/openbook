@@ -85,6 +85,18 @@ internal static class QbxmlReader
         var journals = document.Named("ReportRet").Where(QbxmlJournal.IsJournal).ToList();
         if (journals.Count > 0)
         {
+            // Which invoices and bills are still unpaid, as the export helper asks beside the journal.
+            foreach (var i in document.Named("InvoiceRet").Where(i => i.Child("BalanceRemaining") is not null))
+                data.OpenDocuments.Add(OpenDocument(i, OpenDocumentKind.Invoices, "CustomerRef", MigrationReaders.Amount(i.Text("BalanceRemaining"))));
+            foreach (var b in document.Named("BillRet").Where(b => !string.Equals(b.Text("IsPaid"), "true", StringComparison.OrdinalIgnoreCase)))
+            {
+                var unpaid = MigrationReaders.Amount(b.Text("OpenAmount"));
+                // Older versions leave out what's open: the bill less what's been paid or credited on it.
+                if (unpaid is null && MigrationReaders.Amount(b.Text("AmountDue")) is { } due)
+                    unpaid = due - b.Children("LinkedTxn").Sum(l => Math.Abs(MigrationReaders.Amount(l.Text("Amount")) ?? 0m));
+                data.OpenDocuments.Add(OpenDocument(b, OpenDocumentKind.Bills, "VendorRef", unpaid));
+            }
+
             var unsure = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             var accounts = QbxmlJournal.AccountNames(document.Named("AccountRet"), unsure);
             foreach (var report in journals)
@@ -143,6 +155,12 @@ internal static class QbxmlReader
         };
         return new SourceCompany(c.Text("CompanyName"), c.Text("LegalCompanyName"), c.Text("Email"), c.Text("Phone"),
             Address(c.Child("Address")) ?? Address(c.Child("LegalAddress")), SourceCompany.Month(c.Text("FirstMonthFiscalYear")), null, type);
+    }
+
+    private static SourceOpenDocument OpenDocument(XElement e, OpenDocumentKind kind, string party, decimal? unpaid)
+    {
+        static DateOnly? Date(string? text) => DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+        return new SourceOpenDocument(MigrationReaders.LineOf(e), kind, e.Child(party).Text("FullName") ?? "", e.Text("RefNumber"), Date(e.Text("TxnDate")), Date(e.Text("DueDate")), unpaid);
     }
 
     // A list record's IsActive is "true" unless it was made inactive.

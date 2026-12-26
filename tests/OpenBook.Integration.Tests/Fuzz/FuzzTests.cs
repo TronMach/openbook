@@ -50,6 +50,8 @@ public sealed class FuzzTests
         new("iif", b => MigrationReaders.Read(MigrationSource.QuickBooksIif, b, "USD"), Seeds.Iif),
         new("qbxml", b => { MigrationReaders.Read(MigrationSource.QuickBooksQbxml, b, "USD"); MigrationReaders.ReadCompany(MigrationSource.QuickBooksQbxml, b); }, Seeds.Qbxml),
         new("quickbooks-online", b => { MigrationReaders.Read(MigrationSource.QuickBooksOnline, b, "USD"); MigrationReaders.ReadCompany(MigrationSource.QuickBooksOnline, b); }, Seeds.QuickBooksOnline),
+        new("quickbooks-online-reports", b => MigrationReaders.Read(MigrationSource.QuickBooksOnline, b, "USD"), Seeds.QuickBooksOnlineJournal, Seeds.QuickBooksOnlineBalances),
+        new("open-invoices-report", b => GroupedReport.Flatten(Text(b), "Customer", out _), Seeds.OpenInvoicesReport),
         new("gnucash", b => { MigrationReaders.Read(MigrationSource.GnuCash, b, "USD"); MigrationReaders.ReadCompany(MigrationSource.GnuCash, b); }, Seeds.GnuCash),
         new("xero", b => MigrationReaders.Read(MigrationSource.Xero, b, "USD"), Seeds.XeroChart, Seeds.XeroContacts, Seeds.XeroJournal),
         new("wave", b => MigrationReaders.Read(MigrationSource.Wave, b, "USD"), Seeds.Wave),

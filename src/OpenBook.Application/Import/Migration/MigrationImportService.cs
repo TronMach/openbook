@@ -19,6 +19,12 @@ public enum MigrationKind
     Vendor,
     Item,
     Transaction,
+
+    /// <summary>An invoice still unpaid in the old program, made one here and taken out of the history.</summary>
+    OpenInvoice,
+
+    /// <summary>A bill still unpaid in the old program, made one here and taken out of the history.</summary>
+    OpenBill,
 }
 
 public enum MigrationRowStatus
@@ -71,7 +77,9 @@ public sealed class MigrationImportService(
     Inventory.OpeningStockService openingStock,
     Plugins.PluginRegistry plugins,
     Segments.SegmentService segments,
-    ILedgerStore ledger)
+    ILedgerStore ledger,
+    OpenDocumentImportService openDocuments,
+    HistoryDocuments history)
 {
     /// <summary>Largest export accepted (decompressed).</summary>
     public const int MaxBytes = 20 * 1024 * 1024;
@@ -218,6 +226,10 @@ public sealed class MigrationImportService(
         if (plan.Transactions.Count > 0)
             await engine.SaveAsync(ct);
 
+        // What was still unpaid, each with its entry in the history above or from an earlier file.
+        if (plan.OpenDocuments.Count > 0)
+            await openDocuments.MakeAsync(plan.OpenDocuments, await UnsortedAsync(ct), inHistory: true, ct);
+
         // Stock on hand: on the last date of the history, whose inventory account already holds its value. Without history
         // in this file, it's held when the history comes in another file (as the QuickBooks export helper and IIF lists
         // then transactions do), said by whoever imports, or found already in the books; otherwise it's new value.
@@ -241,6 +253,14 @@ public sealed class MigrationImportService(
 
         await transaction.CommitAsync(ct);
         return plan.Result;
+    }
+
+    /// <summary>For an unpaid document whose entry in the history went to an account a document can't post to.</summary>
+    private async Task<Guid> UnsortedAsync(CancellationToken ct)
+    {
+        var chart = await accounts.GetChartAsync(ct);
+        return (chart.Ordered(includeInactive: false).Select(x => x.Account).FirstOrDefault(a => a.Type == AccountType.Income)
+            ?? await accounts.CreateUsualAsync(new CreateAccountCommand("Sales", AccountType.Income), ct)).Id;
     }
 
     /// <summary>History imported earlier posts to these inventory accounts, so it already carries the stock's value.</summary>
@@ -305,7 +325,8 @@ public sealed class MigrationImportService(
         List<(ItemDetails Details, string IncomeAccount, decimal Quantity)> Items,
         List<PlannedTransaction> Transactions,
         HashSet<(string Kind, string Name)> Inactive,
-        List<(string FullName, string Code)> KeptCodes);
+        List<(string FullName, string Code)> KeptCodes,
+        List<HistoryDocument> OpenDocuments);
 
     private async Task<Plan> PlanAsync(MigrationData data, CancellationToken ct)
     {
@@ -596,14 +617,58 @@ public sealed class MigrationImportService(
         if (plannedTransactions.Any(t => t.Lines.Any(l => TypeOf(l.Account) is AccountType.AccountsReceivable or AccountType.AccountsPayable)))
             warnings.Add("On the cash basis these count when they were entered, not when they were paid: take the move-in year's cash-basis figures from your old program.");
         if (plannedTransactions.Any(t => t.Lines.Any(l => TypeOf(l.Account) is AccountType.AccountsReceivable or AccountType.AccountsPayable)))
-            warnings.Add("Some transactions post to A/R or A/P. They come in as journal entries, so they change balances but won't appear as open invoices or bills in aging and statements.");
+            warnings.Add(data.OpenDocuments.Count > 0
+                ? "Transactions come in as journal entries, so only the invoices and bills still unpaid are on the customers' and vendors' pages."
+                : "Some transactions post to A/R or A/P. They come in as journal entries, so they change balances but won't appear as open invoices or bills in aging and statements. For what's still unpaid, import the Open Invoices and Unpaid Bills reports afterwards under Unpaid invoices and bills, ticking \"I've imported the history these are in\".");
+
+        // Unpaid invoices and bills, after the history that has their entries.
+        var plannedDocuments = new List<HistoryDocument>();
+        if (data.OpenDocuments.Count > 0)
+        {
+            var numbers = (await sales.ListInvoiceNumbersAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var held = (await purchases.ListVendorsAsync(ct)).ToDictionary(v => v.Id, v => v.DisplayName);
+            var bills = (await purchases.ListBillsAsync(null, ct)).Where(b => b.Status == DocumentStatus.Posted)
+                .Select(b => $"{held.GetValueOrDefault(b.VendorId)}|{b.Reference}|{(b.Reference is null ? $"{b.Date:yyyy-MM-dd}|{b.Total}" : "")}").ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var d in data.OpenDocuments)
+            {
+                var invoice = d.Kind == OpenDocumentKind.Invoices;
+                var party = (invoice ? calledHere.GetValueOrDefault(d.Party) : null) ?? d.Party[(d.Party.LastIndexOf(':') + 1)..].Trim();
+                var number = string.IsNullOrWhiteSpace(d.Number) ? null : d.Number.Trim();
+                var key = $"{party}|{number}|{(number is null ? $"{d.Date:yyyy-MM-dd}|{d.Unpaid}" : "")}";
+                var document = d.Date is { } on && d.Unpaid is { } unpaid ? new HistoryDocument(d.Kind, d.Line, party, number, on, d.DueDate < on ? on : d.DueDate, unpaid) : null;
+                var here = invoice ? number is not null && numbers.Contains(number) : bills.Contains(key);
+                string? why = party.Length == 0 ? $"It has no {(invoice ? "customer" : "vendor")}."
+                    : document is null ? "Its date or what's unpaid can't be read."
+                    : document.Amount <= 0m ? "Nothing is unpaid."
+                    : here ? null
+                    : invoice && number is null ? "An invoice needs a number. Enter it by hand."
+                    : company.IsClosed(document.Date) ? $"{document.Date:yyyy-MM-dd} is on or before the closing date. Enter it by hand."
+                    : plannedTransactions.Any(t => t.Date == document.Date && HistoryDocuments.Names(t.Memo, d.Kind, number, party)
+                        && t.Lines.Where(l => TypeOf(l.Account) == (invoice ? AccountType.AccountsReceivable : AccountType.AccountsPayable)).Sum(l => l.Amount) * (invoice ? 1m : -1m) >= document.Amount)
+                        || await history.FindAsync(document, ct) is not null ? null
+                    : "Its transaction isn't in the history, so it stays out: enter it by hand.";
+                var name = $"{(invoice ? "Invoice" : "Bill")} {number}".Trim() + $" · {party}";
+                if (why is null && !here)
+                {
+                    plannedDocuments.Add(document!);
+                    _ = invoice ? numbers.Add(number!) : bills.Add(key);
+                }
+
+                rows.Add(new MigrationRow(invoice ? MigrationKind.OpenInvoice : MigrationKind.OpenBill, d.Line, name,
+                    $"{d.Date:yyyy-MM-dd} · {(d.Unpaid ?? 0m).ToString("N2", CultureInfo.CurrentCulture)} unpaid",
+                    here ? MigrationRowStatus.Exists : why is null ? MigrationRowStatus.New : MigrationRowStatus.Skipped, why));
+            }
+
+            if (plannedDocuments.Count > 0)
+                warnings.Add($"{plannedDocuments.Count} unpaid invoice{(plannedDocuments.Count == 1 ? " or bill becomes a document" : "s and bills become documents")} here, so the agings list {(plannedDocuments.Count == 1 ? "it" : "them")} and payments apply. What's unpaid comes out of the imported history on the same day, so no balance changes.");
+        }
 
         if (inactive.Count > 0)
             warnings.Add($"{inactive.Count} customer(s), vendor(s) or item(s) were inactive in the old program; they come in inactive.");
         var stockWithoutHistory = plannedTransactions.Count == 0 && plannedItems.Any(p => Worth(p.Item3, p.Item1.PurchaseCost) != 0m);
         if (stockWithoutHistory)
             warnings.Add("This file brings stock on hand but no transactions. If its history comes in another file (before or after this one), say so when you import, so the stock's value isn't counted twice: the history carries it already.");
-        return new Plan(new MigrationResult(rows, warnings) { StockWithoutHistory = stockWithoutHistory }, plannedAccounts, plannedCustomers, plannedVendors, plannedItems, plannedTransactions, inactive, keptCodes);
+        return new Plan(new MigrationResult(rows, warnings) { StockWithoutHistory = stockWithoutHistory }, plannedAccounts, plannedCustomers, plannedVendors, plannedItems, plannedTransactions, inactive, keptCodes, plannedDocuments);
     }
 
     private static string? ValidateAccountName(string fullName)

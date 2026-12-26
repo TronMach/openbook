@@ -59,6 +59,11 @@ public sealed record SourceTransaction(
     int Line, string Label, string? DateText, DateOnly? Date, string? Memo, IReadOnlyList<SourceLine> Lines,
     string? SkipReason = null, IReadOnlyList<string>? Errors = null);
 
+/// <summary>An invoice or bill the old program still shows as unpaid.</summary>
+/// <param name="Party">The customer or vendor by the source's full name ("Acme:Kitchen").</param>
+/// <param name="Unpaid">What's still owed of it; null when it can't be read.</param>
+public sealed record SourceOpenDocument(int Line, OpenDocumentKind Kind, string Party, string? Number, DateOnly? Date, DateOnly? DueDate, decimal? Unpaid);
+
 /// <summary>
 /// The company's own details as the export records them, for setting up a new company from the file. Anything the
 /// export doesn't say is null.
@@ -101,5 +106,8 @@ public sealed class MigrationData
     public List<SourceVendor> Vendors { get; } = [];
     public List<SourceItem> Items { get; } = [];
     public List<SourceTransaction> Transactions { get; } = [];
+
+    /// <summary>What was unpaid, for the agings; each one's entry has to be among the transactions, here or imported before.</summary>
+    public List<SourceOpenDocument> OpenDocuments { get; } = [];
     public List<string> Warnings { get; } = [];
 }

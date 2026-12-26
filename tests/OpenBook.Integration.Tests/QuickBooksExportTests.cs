@@ -76,6 +76,29 @@ public sealed class QuickBooksExportTests : IAsyncLifetime
         Assert.Equal(3, await _db.InDb(db => db.Customers.CountAsync())); // with the job (Acme:Store) as a sub-customer
     }
 
+    /// <summary>What's unpaid in QuickBooks is an invoice here, for what's left of it, and receivables stay as they were.</summary>
+    [Fact]
+    public async Task Unpaid_invoices_come_over_as_invoices_and_receivables_stay_right()
+    {
+        using var quickBooks = new FakeQuickBooks { Unpaid = true };
+        var file = Assert.Single(new QuickBooksExporter(quickBooks, TextWriter.Null).Export(new ExportOptions(_folder, Today)).Files);
+
+        var preview = await Import(file, dryRun: true);
+        Assert.Equal((1, 1), (preview.Count(MigrationKind.OpenInvoice, MigrationRowStatus.New), preview.Count(MigrationKind.OpenInvoice, MigrationRowStatus.Skipped)));
+        Assert.Contains(preview.Rows, r => r.Name == "Invoice 1009 · Acme" && r.Message!.Contains("isn't in the history", StringComparison.Ordinal));
+        await Import(file);
+
+        var invoice = await _db.InDb(db => db.Invoices.AsNoTracking().Include(i => i.Lines).SingleAsync());
+        Assert.Equal(("1003", 300m, new DateOnly(2026, 3, 2), new DateOnly(2026, 4, 1)), (invoice.Number, invoice.Balance, invoice.Date, invoice.DueDate));
+        Assert.Equal("Store", (await _db.InDb(db => db.Customers.AsNoTracking().SingleAsync(c => c.Id == invoice.CustomerId))).DisplayName);
+        var chart = await _db.InScope(sp => sp.GetRequiredService<AccountService>().GetChartAsync());
+        var lines = await _db.InDb(db => db.JournalEntries.AsNoTracking().SelectMany(e => e.Lines).ToListAsync());
+        decimal Total(OpenBook.Domain.Accounts.AccountType type) => lines.Where(l => chart.Get(l.AccountId).Type == type).Sum(l => l.Amount);
+        Assert.Equal((300m, -750m, 369.75m), (Total(OpenBook.Domain.Accounts.AccountType.AccountsReceivable), Total(OpenBook.Domain.Accounts.AccountType.Income), Total(OpenBook.Domain.Accounts.AccountType.Bank)));
+
+        Assert.Equal(1, (await Import(file, dryRun: true)).Count(MigrationKind.OpenInvoice, MigrationRowStatus.Exists));
+    }
+
     [Fact]
     public async Task Bigger_books_are_split_into_files_that_import_in_turn()
     {
@@ -136,6 +159,15 @@ public sealed class QuickBooksExportTests : IAsyncLifetime
             ("T4", "Invoice", "2026-02-12", "1002", "Acme", "No charge", [("1200 · Accounts Receivable", 0m, 0m), ("4000 · Sales", 0m, 0m)]),
         ];
 
+        /// <summary>Two more invoices, one paid in part, as InvoiceQueryRs says of them.</summary>
+        public bool Unpaid { get; init; }
+
+        private static readonly (string Id, string Type, string Date, string? Number, string? Name, string? Memo, (string Account, decimal Debit, decimal Credit)[] Lines)[] More =
+        [
+            ("T5", "Invoice", "2026-03-02", "1003", "Acme:Store", "Doors", [("1200 · Accounts Receivable", 500m, 0m), ("4000 · Sales", 0m, 500m)]),
+            ("T6", "Payment", "2026-03-09", null, "Acme:Store", null, [("1000 · Checking", 200m, 0m), ("1200 · Accounts Receivable", 0m, 200m)]),
+        ];
+
         public string Process(string request)
         {
             Requests.Add(request);
@@ -178,11 +210,17 @@ public sealed class QuickBooksExportTests : IAsyncLifetime
             else if (name == "ItemQueryRq")
                 rs.Add(XElement.Parse("<ItemServiceRet><Name>Install</Name><FullName>Install</FullName><SalesOrPurchase><Price>75.00</Price><AccountRef><FullName>Sales</FullName></AccountRef></SalesOrPurchase></ItemServiceRet>"));
             else if (name == "GeneralDetailReportQueryRq")
-                rs.Add(Journal(rq));
+                rs.Add(Journal(rq, Unpaid ? [.. Transactions, .. More] : Transactions));
+            else if (name == "InvoiceQueryRq" && Unpaid)
+            {
+                Assert.Equal("NotPaidOnly", (string?)rq.Element("PaidStatus"));
+                rs.Add(XElement.Parse("<InvoiceRet><TxnID>T5</TxnID><CustomerRef><FullName>Acme:Store</FullName></CustomerRef><TxnDate>2026-03-02</TxnDate><RefNumber>1003</RefNumber><DueDate>2026-04-01</DueDate><IsPaid>false</IsPaid><BalanceRemaining>300.00</BalanceRemaining></InvoiceRet>"),
+                    XElement.Parse("<InvoiceRet><TxnID>T9</TxnID><CustomerRef><FullName>Acme</FullName></CustomerRef><TxnDate>2026-03-03</TxnDate><RefNumber>1009</RefNumber><IsPaid>false</IsPaid><BalanceRemaining>40.00</BalanceRemaining></InvoiceRet>"));
+            }
             return new XDocument(new XElement("QBXML", new XElement("QBXMLMsgsRs", rs))).ToString();
         }
 
-        private static XElement Journal(XElement rq)
+        private static XElement Journal(XElement rq, (string Id, string Type, string Date, string? Number, string? Name, string? Memo, (string Account, decimal Debit, decimal Credit)[] Lines)[] transactions)
         {
             Assert.Equal("Journal", (string?)rq.Element("GeneralDetailReportType"));
             var from = DateOnly.Parse((string)rq.Element("ReportPeriod")!.Element("FromReportDate")!, CultureInfo.InvariantCulture);
@@ -194,7 +232,7 @@ public sealed class QuickBooksExportTests : IAsyncLifetime
             string Col(string type) => (columns.IndexOf(type) + 2).ToString(CultureInfo.InvariantCulture);
             var data = new XElement("ReportData");
             var row = 0;
-            foreach (var t in Transactions.Where(t => DateOnly.Parse(t.Date, CultureInfo.InvariantCulture) is var d && d >= from && d <= to))
+            foreach (var t in transactions.Where(t => DateOnly.Parse(t.Date, CultureInfo.InvariantCulture) is var d && d >= from && d <= to))
             {
                 for (var i = 0; i < t.Lines.Length; i++)
                 {

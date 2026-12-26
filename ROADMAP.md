@@ -83,7 +83,7 @@ V1.1–V1.9 are complete (2026-10-24), as are L1, L3–L9, L11–L14. Their stat
 | L5 | Projects & assets | Time tracking, timer, billable time, project budgets & profitability, mileage; fixed asset register, depreciation (SL, DB, MACRS), disposal, loan amortization |
 | L6 | Reporting advanced | Custom report builder, scheduled emails, dashboards, KPIs, cash-flow forecasting, scenarios; 1099 e-file, accountant package & adjusting mode |
 | L7 | Security | Granular permissions, OIDC/SSO, 2FA, accountant invite |
-| L8 | Migration | QBO API / QBXML, GnuCash, Xero/Wave/FreshBooks, scheduled cloud backups |
+| L8 | Migration | QBO API / QBXML, GnuCash, Xero/Wave/FreshBooks, scheduled cloud backups. **QuickBooks Online's own Excel exports, and unpaid invoices and bills as documents, 2026-12-26** |
 | L9 | Platform | Plugin system, PWA, offline capture (drafts that sync), CLI, localization. Plan and offline design below the table notes |
 | L10 | Payroll — **planned 2026-12-17**, **P1 + P2 first part built 2026-12-19**, **P3, P4a, P4b and P5 2026-12-20** (on hold from 2026-10-25 until then) | Employees, calculated paychecks for federal and Georgia taxes, pay runs, quarterly and year-end forms, direct deposit, deductions, then the states with no income tax. OpenBook calculates and fills the forms; the business deposits and files. **Past pay brought in from another service's pay register and compared, 2026-12-26.** Plan below the table notes |
 | L11 | Industry editions | Professional services, then e-commerce, then nonprofit (decided 2026-10-29), and trucking (decided 2026-11-25: L15, L16), then wholesale and retail (decided 2026-11-29: L17, L18); the others not planned. Plan below the table notes |
