@@ -65,6 +65,9 @@
     {
         if (AuthState is not null)
             _user = (await AuthState).User;
+        // An employee who sees only their own pay asks whoever runs payroll, not a list of sign-in names.
+        if (_user is not null && OpenBook.Application.Companies.AuthClaims.SeesOnlyOwnPay(_user))
+            return;
         // Names only, so people know whom to ask.
         _admins = (await Companies.ListUsersAsync(default))
             .Where(u => u.IsActive && u.Role == UserRole.Admin && u.PermissionSetId is null)

@@ -106,6 +106,27 @@ public sealed class OwnPayTests : IAsyncLifetime
         Assert.Null(await Mine(s => s.MineAsync(user.Id)));
     }
 
+    /// <summary>Behind the path check: what reads the user's row and not the sign-in's claims gives them nothing either.</summary>
+    [Fact]
+    public async Task Their_row_reaches_no_customer_cost_or_price()
+    {
+        var user = await _db.InScope(sp => OwnPayPeople.SignUpAsync(sp, _dana));
+        TestUser.Acting.Value = user.Username;
+        try
+        {
+            var access = await _db.InScope(async sp =>
+            {
+                var a = sp.GetRequiredService<OpenBook.Application.Sales.CustomerAccess>();
+                return ((await a.CurrentAsync()).All, await a.HideCostAsync(), await a.HideListPriceAsync());
+            });
+            Assert.Equal((false, true, true), access);
+        }
+        finally
+        {
+            TestUser.Acting.Value = null;
+        }
+    }
+
     [Fact]
     public async Task W2s_show_once_the_company_says_so()
     {
@@ -146,7 +167,13 @@ public sealed class OwnPayTests : IAsyncLifetime
         // Someone in the office keeps their role and sees their own pay too; a role given on purpose lifts "only".
         var linked = await Users(s => s.LinkEmployeeAsync(clerk.Id, _bo.Id, false));
         Assert.Equal((UserRole.Standard, false, (Guid?)_bo.Id), (linked.Role, linked.OwnPayOnly, linked.EmployeeId));
-        var promoted = await Users(s => s.ChangeRoleAsync(user.Id, UserRole.ViewOnly));
+        // Putting back the role a list shows (view-only) is refused: it would open the books.
+        Assert.Equal("user.own_pay_only", (await Assert.ThrowsAsync<DomainException>(() => Users(s => s.ChangeRoleAsync(user.Id, UserRole.ViewOnly)))).Code);
+        // Nobody's: they see nothing, and the employee can have another sign-in.
+        var nobody = await Users(s => s.LinkEmployeeAsync(user.Id, null, true));
+        Assert.Equal((true, (Guid?)null), (nobody.OwnPayOnly, nobody.EmployeeId));
+        await Users(s => s.LinkEmployeeAsync(user.Id, _dana.Id, true));
+        var promoted = await Users(s => s.ChangeRoleAsync(user.Id, UserRole.ViewOnly, leaveOwnPay: true));
         Assert.Equal((false, (Guid?)_dana.Id), (promoted.OwnPayOnly, promoted.EmployeeId));
         // The only admin can't be turned into one.
         await Assert.ThrowsAsync<DomainException>(() => Users(s => s.LinkEmployeeAsync(_db.Owner!.Id, _dana.Id, true)));
@@ -227,7 +254,12 @@ public sealed class OwnPayPagesTests(EmptyCompanyApp app) : IClassFixture<EmptyC
 
         // On the Users page they aren't "view-only", which reads everything.
         var users = await app.Browser.GetStringAsync("/settings/users");
-        Assert.Contains("own pay only", users, StringComparison.Ordinal);
+        Assert.Contains("Their own pay only", users, StringComparison.Ordinal);
+        Assert.DoesNotContain($"role-{user.Id}", users, StringComparison.Ordinal);
+        // The pages' own styles and scripts load; a file address of the company's doesn't.
+        var style = System.Text.RegularExpressions.Regex.Match(mine, "href=\"/?(app[^\"]*[.]css)\"").Groups[1].Value;
+        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/" + style)).StatusCode);
+        Assert.StartsWith("/access-denied", (await browser.GetAsync("/inventory/items.csv")).Headers.Location?.OriginalString, StringComparison.Ordinal);
         Assert.Contains("They see their own pay and nothing else.", await app.Browser.GetStringAsync($"/settings/users/{user.Id}"), StringComparison.Ordinal);
         Assert.Contains("signs in as dana", await app.Browser.GetStringAsync($"/payroll/employees/{dana.Id}"), StringComparison.Ordinal);
     }
@@ -245,8 +277,9 @@ public sealed class OwnPayPagesTests(EmptyCompanyApp app) : IClassFixture<EmptyC
         ];
         // Open without signing in, so signing in can't close them.
         string[] anonymous = ["login", "invite", "portal", "pay", "give", "view", "Error", "error"];
-        string[] ownSignIn = ["account/password", "account/two-factor", "account/passkeys", "account/sessions", "account/sso", "account/region", "account/accessibility", "_blazor"];
+        string[] ownSignIn = ["account/password", "account/two-factor", "account/passkeys", "account/sessions", "account/sso", "account/region", "account/accessibility"];
         var extra = app.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.StaticAssets.StaticAssetDescriptor>() is null)
             .Select(e => (Pattern: e.RoutePattern.RawText!.Trim('/'), Methods: e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["GET"]))
             .SelectMany(e => e.Methods.Select(m => (e.Pattern, Method: m)))
             .Where(e => AccessRules.Allows(employee, "/" + System.Text.RegularExpressions.Regex.Replace(e.Pattern, @"\{[^}]*\}", "x"), e.Method, out _))
