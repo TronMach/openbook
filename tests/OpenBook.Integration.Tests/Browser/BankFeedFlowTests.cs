@@ -108,7 +108,23 @@ public sealed class BankFeedFlowTests(BrowserApp app)
         await Assertions.Expect(p.Locator(".alert.notice")).ToContainTextAsync("2 lines are waiting for review", new() { Timeout = Slow });
 
         await p.GotoAsync($"/banking/{bank.Id}/feed");
-        await p.GetByRole(AriaRole.Button, new() { Name = "Match the sure one" }).ClickAsync(new() { Timeout = Slow });
+        var sure = p.GetByRole(AriaRole.Button, new() { Name = "Match the sure one" });
+        await Assertions.Expect(sure).ToBeVisibleAsync(new() { Timeout = Slow });
+        // The first click may come before the circuit is up, and once one works the button is gone.
+        deadline = DateTime.UtcNow.AddMilliseconds(Slow);
+        while (await sure.IsVisibleAsync() && DateTime.UtcNow < deadline)
+        {
+            try
+            {
+                await sure.ClickAsync(new() { Timeout = 2000 });
+            }
+            catch (TimeoutException)
+            {
+            }
+
+            await p.WaitForTimeoutAsync(500);
+        }
+
         await Assertions.Expect(p.Locator(".alert.notice")).ToContainTextAsync("Matched 1 line", new() { Timeout = Slow });
         Assert.Equal([BankFeedStatus.Matched, BankFeedStatus.Pending], (await Feed(bank.Id)).OrderBy(f => f.Amount).Select(f => f.Status));
         await page.AssertCleanAsync();
