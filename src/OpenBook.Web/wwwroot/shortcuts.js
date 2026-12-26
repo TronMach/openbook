@@ -29,11 +29,34 @@
         applyTheme();
     });
 
-    // A button that asks first. The question is data, so a name in it (a file's, say) can never run as script: an
-    // inline onclick builds JavaScript from it, and HTML encoding doesn't stop that.
-    document.addEventListener('click', e => {
-        const asking = e.target instanceof Element ? e.target.closest('[data-confirm]') : null;
-        if (asking && !confirm(asking.dataset.confirm)) e.preventDefault();
+    // Bigger buttons and boxes (the Accessibility page), kept in this browser as the theme is. The bar's pages are
+    // fitted again, since they take more room.
+    const targetsKey = 'ob-targets';
+    const largeTargets = () => { try { return localStorage.getItem(targetsKey) === 'large'; } catch { return false; } };
+    const applyTargets = () => {
+        const large = largeTargets();
+        if (large) document.documentElement.setAttribute('data-targets', 'large');
+        else document.documentElement.removeAttribute('data-targets');
+    };
+    // The Accessibility page's choices show what this browser keeps.
+    const showDisplay = () => {
+        applyTargets();
+        const page = document.querySelector('[data-display-settings]');
+        if (!page) return;
+        page.querySelector('[data-large-targets] input').checked = largeTargets();
+        for (const choice of page.querySelectorAll('[data-theme-choice] input')) choice.checked = choice.value === storedTheme();
+        for (const part of page.querySelectorAll('[data-large-targets], [data-theme-choice]')) part.hidden = false;
+    };
+    document.addEventListener('change', e => {
+        if (!(e.target instanceof HTMLInputElement)) return;
+        if (e.target.closest('[data-large-targets]')) {
+            try { if (e.target.checked) localStorage.setItem(targetsKey, 'large'); else localStorage.removeItem(targetsKey); } catch { e.target.checked = false; }
+            applyTargets();
+            window.dispatchEvent(new Event('resize'));
+        } else if (e.target.closest('[data-theme-choice]')) {
+            try { localStorage.setItem(themeKey, e.target.value); } catch { /* private mode: stays as it was */ }
+            applyTheme();
+        }
     });
 
     // Drop-down menus (<details class="menu">: the simple view's menu bar, the full view's drop-downs, the account menu,
@@ -175,7 +198,7 @@
     document.addEventListener('submit', e => {
         const form = e.target;
         if (form instanceof HTMLFormElement && form.hasAttribute('data-needs-saved') && unsaved
-            && !confirm('You have changes above that aren\'t saved. Go on without them?')) {
+            && !window.OpenBookConfirm.before(form, e.submitter, document.getElementById('ob-confirm')?.dataset.unsaved)) {
             e.preventDefault();
             e.stopImmediatePropagation();
             return;
@@ -564,6 +587,7 @@
     };
 
     applyTheme();
+    showDisplay();
     showSingleKeys();
     holdBehind();
     fitBar();
@@ -578,6 +602,7 @@
         window.Blazor.addEventListener('enhancedload', openRefused);
         window.Blazor.addEventListener('enhancedload', () => macKeys(document));
         window.Blazor.addEventListener('enhancedload', applyTheme);
+        window.Blazor.addEventListener('enhancedload', showDisplay);
         window.Blazor.addEventListener('enhancedload', showSingleKeys);
         window.Blazor.addEventListener('enhancedload', fitBar);
         window.Blazor.addEventListener('enhancedload', formSteps);

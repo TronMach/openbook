@@ -173,6 +173,7 @@ public sealed class GoToFinder(
         Add("/account/two-factor", L["Two-factor sign-in"], account, "2fa authenticator code");
         Add("/account/passkeys", L["Passkeys"], account, "passkey security key windows hello");
         Add("/account/region", L["Language and region"], account, "locale date format");
+        Add("/account/accessibility", L["Accessibility"], account, "bigger larger big buttons targets text size zoom dark light theme colors voice dictation numbers eye tracker gaze touch simple");
         Add("/account/top-bar", L["Customize the top bar"], account, "menu pin pages");
         Add("/drafts", L["Saved drafts"], account, "unsaved finish later");
         Add("/capture", L["Offline capture on your phone"], account, "receipt photo phone");
