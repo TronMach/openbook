@@ -69,6 +69,14 @@
             {
                 <dt>@L["Hours from"]</dt><dd>@(p.FromTimeSheets ? L["Approved time sheets"] : p.Lines.Any(l => l.Kind == PayLineKind.Salary) ? L["Salary"] : L["Typed"])</dd>
             }
+            @if (p.Late.Count > 0)
+            {
+                <dt>@L["Earlier days paid here"]</dt><dd>@string.Join(", ", p.Late.Select(d => d.ToString("d"))) <span class="hint">@L["Approved after their own pay period was paid."]</span></dd>
+            }
+            @if (p.PayRegisterImportId is not null)
+            {
+                <dt>@L["Brought in"]</dt><dd><a href="/payroll/import">@L["From a pay register"]</a></dd>
+            }
             @if (p.Memo is { } memo)
             {
                 <dt>@L["Memo"]</dt><dd>@memo</dd>
@@ -87,9 +95,20 @@
             }
         }
 
-        @if (!p.IsHistory && p.Status == PaycheckStatus.Draft)
+        @if (!p.IsHistory && p.Status == PaycheckStatus.Draft && !_compared)
         {
-            <div class="alert notice" role="note">@L["Preview: check these amounts against your current payroll service before you pay from them."]</div>
+            <div class="alert notice" role="note">@L["Preview: check these amounts against your current payroll service before you pay from them."] <ActionLink Href="/payroll/compare">@L["Compare with your old payroll service"]</ActionLink></div>
+        }
+        @if (_limitGaps.Count > 0)
+        {
+            <div class="alert notice" role="note" id="limit-gaps">
+                <ul>
+                    @foreach (var gap in _limitGaps)
+                    {
+                        <li>@gap</li>
+                    }
+                </ul>
+            </div>
         }
         @if (_already is { } already)
         {
@@ -116,7 +135,7 @@
                         <td>@PayrollLabels.Line(L, line.Kind)@(line.Rate is { } rate ? $" @ {rate:N2}" : "")</td>
                         <td class="num">@line.Hours?.ToString("0.##")</td>
                         <td class="num">@line.Amount.ToString("N2")</td>
-                        <td></td>
+                        <td>@Calculated(line)</td>
                     </tr>
                 }
                 <tr><th scope="row">@L["Gross pay"]</th><td></td><td class="num">@p.Gross.ToString("N2")</td><td></td></tr>
@@ -282,7 +301,8 @@
                         <PaycheckFields Employee="_employee" PeriodStart="p.PeriodStart" PeriodEnd="p.PeriodEnd" PayDate="p.PayDate"
                                         RegularHours="@p.Lines.FirstOrDefault(l => l.Kind is PayLineKind.Regular or PayLineKind.Salary && l.Hours is not null)?.Hours"
                                         OvertimeHours="@p.Lines.FirstOrDefault(l => l.Kind == PayLineKind.Overtime)?.Hours"
-                                        Salary="@(p.Lines.Any(l => l.Kind == PayLineKind.Regular) ? null : p.Amount(PayLineKind.Salary))"
+                                        Salary="@(p.Lines.Any(l => l.Kind == PayLineKind.Regular || l is { Kind: PayLineKind.Salary, Calculated: not null, Overridden: false }) ? null : p.Amount(PayLineKind.Salary))"
+                                        RegularPay="@TypedPay(p, PayLineKind.Regular)" OvertimePay="@TypedPay(p, PayLineKind.Overtime)"
                                         Bonus="p.Amount(PayLineKind.Bonus)" Commission="p.Amount(PayLineKind.Commission)"
                                         CashTips="p.Amount(PayLineKind.CashTips)" ChargedTips="p.Amount(PayLineKind.ChargedTips)" Memo="@p.Memo" />
                         @if (_benefitKinds.Count > 0)
@@ -367,6 +387,10 @@
     private PayPlan? _plan;
     private bool _hasAccounts;
     private Paycheck? _already;
+    private bool _compared;
+
+    /// <summary>On a voided paycheck: the year's limits its employee's other paychecks now come up short of.</summary>
+    private IReadOnlyList<string> _limitGaps = [];
 
     /// <summary>For a voided paycheck: one that stands (or waits) for the same period, so it isn't replaced twice.</summary>
     private Paycheck? _replacement;
@@ -399,6 +423,9 @@
         var p = _view.Paycheck;
         _employee = await Payroll.GetEmployeeAsync(p.EmployeeId);
         _steps = PayrollService.StepsOf(p);
+        _compared = (await Payroll.GetSettingsAsync()).ComparedOn is not null;
+        if (p.Status == PaycheckStatus.Voided && p.Number > 0)
+            _limitGaps = await Payroll.LimitGapsAsync(p.PayDate.Year, p.EmployeeId);
         if (p.Status == PaycheckStatus.Voided && p.Number > 0 && !p.IsHistory)
         {
             _replacement = (await Payroll.ListPaychecksAsync(p.EmployeeId)).Select(v => v.Paycheck)
@@ -428,6 +455,10 @@
             <td class="num">−@line.Amount.ToString("N2")</td>
             <td>@Calculated(line)</td>
         </tr>;
+
+    /// <summary>Pay typed over what the hours come to; from before OpenBook, whatever it was.</summary>
+    private static decimal? TypedPay(Paycheck p, PayLineKind kind) =>
+        p.Lines.FirstOrDefault(l => l.Kind == kind) is { } line && (line.Overridden || p.IsHistory && line.Rate is null) ? line.Amount : null;
 
     private string? Calculated(PaycheckLine line) =>
         line.Overridden ? L["Typed over {0}", line.Calculated!.Value.ToString("N2")].Value : null;

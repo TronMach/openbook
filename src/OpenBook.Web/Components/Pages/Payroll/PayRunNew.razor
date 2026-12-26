@@ -61,6 +61,10 @@
                     <input id="run-pay-date" name="payDate" type="date" value="@_payDate.ToString("yyyy-MM-dd")" required />
                 </div>
             </div>
+            @foreach (var note in PayRunService.PayDateNotes(_end, _payDate))
+            {
+                <p class="hint">@note</p>
+            }
             <div class="field">
                 <label for="run-memo">@L["Memo"]</label>
                 <input id="run-memo" name="memo" maxlength="200" />

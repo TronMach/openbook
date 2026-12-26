@@ -2,7 +2,7 @@
 
 Payroll keeps your employees in OpenBook and works out each paycheck: federal income tax, Social Security, Medicare, federal unemployment (FUTA), Georgia income tax and unemployment, North Carolina, South Carolina and Alabama income tax and unemployment, and the unemployment tax of the nine states with no income tax on wages (with Washington's paid leave and WA Cares premiums). Each paycheck you approve is posted to your books. OpenBook calculates and records; **you** pay your employees, deposit the taxes and file the returns.
 
-> **Payroll is a preview.** Check every calculated paycheck against your current payroll service, or against a pay register you trust, before you pay anyone from it. OpenBook fills the quarterly returns (941 with Schedule B, Georgia G-7 and DOL-4) and the year-end forms (W-2s, the W-2 file, 940 and Georgia G-1003), and makes the direct deposit file you upload to your bank.
+> **Payroll is a preview until you've compared it.** Bring in the last few paydays from your current payroll service, look at each paycheck beside OpenBook's own calculation, and pay people from OpenBook once you accept every difference: see [Moving from another payroll service](#moving-from-another-payroll-service). OpenBook fills the quarterly returns (941 with Schedule B, Georgia G-7 and DOL-4) and the year-end forms (W-2s, the W-2 file, 940 and Georgia G-1003), and makes the direct deposit file you upload to your bank.
 
 ## What it does and doesn't do
 
@@ -39,6 +39,7 @@ To turn it off again, use **Payroll → Payroll settings → Turn off payroll**.
 - **Works in (state)**: pick the state from the list. The states OpenBook calculates come first (Georgia, North Carolina, South Carolina, Alabama and the states with no income tax: Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming); for the others you type the state's amounts on each paycheck. Only the chosen state's form shows below it (Georgia's G-4, the NC-4, SC W-4 and A-4 boxes, or Washington's WA Cares box).
 - **Job title**: Washington's and Alaska's quarterly wage reports ask for it.
 - **WA Cares exemption approved** (Washington only): tick it when the employee gives you the Employment Security Department's letter approving their WA Cares exemption, and keep the letter. No WA Cares premium is withheld from them.
+- **No overtime for hours over 8 in a day** (Alaska and Nevada only): see [Overtime](#overtime).
 - **Exempt from overtime**: most salaried managers and professionals are. Anyone who isn't gets half again their regular rate for hours over 40 in a workweek. For salaried staff who aren't exempt, OpenBook takes the salary to pay for 40 hours a week.
 
 ### Changes of pay
@@ -106,10 +107,10 @@ South Carolina's unemployment is worked out on each employee's first $14,000 of 
 
 ### Settings, payments and returns
 
-In **Payroll settings → Other states → South Carolina**, type your withholding file number and your unemployment account number. South Carolina's withholding is paid when your federal deposits are due, so it follows the federal deposit schedule in **Payroll settings**; there's no separate choice for it.
+In **Payroll settings → Other states → South Carolina**, type your withholding file number and your unemployment account number. For a business based in South Carolina, its withholding is paid when your federal deposits are due, so it follows the federal deposit schedule in **Payroll settings** and there's nothing to choose. When the address in **Company details** is in another state, choose how it's paid: by the 15th of the next month, or with the quarter's return when it's under $500 a quarter.
 
 - **Accounts**: South Carolina income tax withheld goes to **South Carolina Withholding Payable**, and its unemployment and assessment to **South Carolina Unemployment Payable**.
-- **Paying**: on **Pay liabilities**, the withholding is due on the same days as your federal deposits (by the 15th of the next month for a monthly depositor, the Wednesday or Friday after payday for a semiweekly one, with the return for a quarterly one). Unemployment is due with its quarterly wage report, the last day of the month after the quarter, or the next business day.
+- **Paying**: on **Pay liabilities**, the withholding is due on the same days as your federal deposits (by the 15th of the next month for a monthly depositor, the Wednesday or Friday after payday for a semiweekly one, with the return for a quarterly one); a business based in another state pays by the 15th of the next month or with the return. Unemployment is due with its quarterly wage report, the last day of the month after the quarter, or the next business day.
 - **The quarter**: the quarter's page shows the withholding and what was paid each month for the WH-1605, filed in MyDORWAY for the first three quarters. The fourth quarter has no WH-1605: the WH-1606 takes its place. The unemployment wage report is filed in the Department of Employment and Workforce's SUITS; it also asks for each employee's hours and occupation code, which OpenBook doesn't keep.
 - **The year**: the year's page shows each employee's South Carolina wages and tax on the W-2s, the WH-1606's figures, and **South Carolina W-2 file (W2Report_YY.txt)** for MyDORWAY, with only the employees who have South Carolina wages. File the WH-1606 and the W-2s by January 31. The file holds full Social Security numbers, and each download is recorded in the audit log.
 - **New hires**: report each new or rehired South Carolina employee to the South Carolina New Hire Reporting Program within 20 days.
@@ -181,6 +182,8 @@ The quarter's page shows each state's report: each employee's gross wages, the p
 - any **Bonus** or **Commission**;
 - **Cash tips reported** (tips the employee kept and reported to you) and **Card tips** (tips customers added to card payments, which you pay out on the paycheck).
 
+**Pay that isn't hours times the rate**, under the hours, takes the **Regular pay** or **Overtime pay** itself: for a raise in the middle of the period, two rates in one week, or overtime you worked out with a bonus in it. The hours still print on the pay stub, and the paycheck shows what the hours alone would have come to.
+
 **Work it out** makes a **draft**: nothing is posted yet. The paycheck's page shows the earnings, each tax taken out and the net pay, then your own payroll taxes (the employer's share of Social Security and Medicare, FUTA and Georgia unemployment), which don't come out of the paycheck.
 
 ### How the amounts are worked out
@@ -235,6 +238,8 @@ A voided paycheck has **Make the replacement**: a new paycheck with the same pay
 
 Once a quarter's 941 is marked filed, OpenBook won't void or approve a paycheck dated in that quarter, because the return would no longer match. Correct it on a later paycheck and file a Form 941-X for the quarter (see the IRS's instructions for Form 941-X). If the 941 was marked filed by mistake, **Remove the filing note** on the quarter's page opens it again.
 
+Voiding a paycheck that had used up a yearly limit (Social Security, FUTA or a state's unemployment) can leave the later ones with too little of that tax. The employee's paychecks and the year's page then say which tax and how much. Their next paycheck in the same year takes it by itself; if there won't be one, void their latest paycheck and make its replacement.
+
 ## Deductions, benefits and tips
 
 Open an employee and choose **Change deductions and tips** (in **Deductions and tips**). Under **Add a deduction or contribution**, choose the **Kind**, how it's **Worked out as** (the same amount each paycheck, a percent of pay, or for your retirement contribution a match of the employee's deferrals), the amount or percent, **What it's for**, and the **First pay date** and **Last pay date** it runs between (blank runs until you end it). An employee can have up to 20. Each paycheck takes those running on its pay date; a paycheck already worked out keeps its amounts until you work it out again.
@@ -274,17 +279,18 @@ Box 12 code DD, the cost of health coverage, is optional for an employer that fi
 
 A pay run pays everyone on one pay schedule for one pay period at once. **Payroll → Run payroll**:
 
-1. Choose the **pay schedule** (weekly, every two weeks, twice a month or monthly) if you have more than one. OpenBook fills in the next pay period after your last run of that schedule, paid on its last day; change the dates if you need to.
+1. Choose the **pay schedule** (weekly, every two weeks, twice a month or monthly) if you have more than one. OpenBook fills in the next pay period after your last run of that schedule (or after the last payday you brought in from another service), paid as many days after the period as that one was. Change the dates if you need to. If the pay date is a weekend or a bank holiday, or falls in the next year, the page says so.
 2. **Work out the paychecks.** Everyone paid on that schedule who worked in the period gets a draft paycheck:
    - **Salaried**: the period's share of the salary. Someone hired or leaving during the period gets the share for the weekdays (Monday to Friday) they were employed, out of the period's weekdays.
    - **Hourly, linked to Time**: the hours on their **approved** time sheets in the period. A week that's waiting for approval, was returned or wasn't handed in isn't counted, and the run lists it so you can approve it and **Work it out again**.
    - **Hourly, not linked to Time**: their usual hours.
+   - Hours approved late: if a week's time sheet is approved after its pay period was paid, its hours go on the next run, with the overtime they add to their own week. The run names the days. It looks back about two months.
    - Someone with a paycheck for that period already (made on its own or on another run) isn't added, and the run says so.
    - Someone whose paycheck can't be worked out, because their taxes and deductions come to more than their pay, or whose class is inactive, is left off too, and the run says why. The others aren't held up.
 3. Check the review screen: each employee's hours, gross pay, taxes and net pay, and the run's totals. **Change** opens a paycheck to change its hours or add a bonus or commission; it comes back to the run when you **Work it out again**. **Take off** removes someone from this run. A paycheck marked **See notes** or **Amounts typed** has its notes, and what was typed over, under **Notes on these paychecks** below the list.
 4. **Approve all** with the bank account the pay comes out of. Every paycheck on the run gets its number and posts its entry, in one go.
 
-**Approve all** looks at everyone again first. If someone on the run has left, was paid for the period another way (a bonus on its own doesn't count), or would get other amounts now because of a paycheck approved or a change made since, it stops, names each of them, and posts nothing. **Work it out again** puts it right: it takes in the changes, keeps the hours and amounts you typed, and takes off anyone who shouldn't be on the run, with a note. A salary stays as it was on the paycheck; if the employee's page would now give another one (a raise or a last day you entered since), the run says both so you can change it. If you do owe someone more for a period they've been paid for, make them a paycheck of their own with **New paycheck**.
+**Approve all** looks at everyone again first. If someone on the run has left, was paid for the period another way (a bonus on its own doesn't count), or would get other amounts now because of a paycheck approved or a change made since, it stops, names each of them, and posts nothing. **Work it out again** puts it right: it takes in the changes, keeps the hours and amounts you typed, and takes off anyone who shouldn't be on the run, with a note. A salary nobody typed follows the employee's page, so a raise or a last day you entered since is taken in. A salary you typed stays, and the run says what the page would now give. If you do owe someone more for a period they've been paid for, make them a paycheck of their own with **New paycheck**.
 
 **A payday the banks are closed on.** Direct deposits then arrive on the banking day before, and the run says which day that is. For a payday of January 1 the money arrives in the old year, while OpenBook counts the pay in the new one, by its pay date. Pay an employee can already use in December may belong to that year's W-2 and taxes, so ask your accountant, or discard the run and start it again with another pay date.
 
@@ -295,6 +301,8 @@ A pay run pays everyone on one pay schedule for one pay period at once. **Payrol
 Overtime is the hours over 40 in each **workweek**, not in the pay period: 45 hours one week and 35 the next is 5 hours of overtime, even though the two weeks add up to 80. A workweek is seven days in a row starting on the same day each week. Choose the day in **Payroll settings → Workweek for overtime** (Monday until you change it; time sheets run Monday to Sunday).
 
 When a workweek starts in one pay period and ends in the next (twice-a-month and monthly pay), the days paid on the earlier period count first: if someone worked 40 hours Monday to Friday on the first half of the month and 5 more on Saturday the 16th, those 5 are overtime on the second half.
+
+**Alaska and Nevada** also count overtime by the day: over 8 hours in a day in Alaska, and in Nevada for anyone paid less than $18.00 an hour (one and a half times its $12.00 minimum wage). OpenBook works it out from the time sheets, and an hour that's overtime for the day isn't counted again for the week. Tick **No overtime for hours over 8 in a day** on the employee's page when it doesn't apply: an agreed four-day week, a union contract, or an Alaska business with three or fewer employees.
 
 Employees exempt from overtime get no overtime hours, whatever their time sheets say.
 
@@ -349,9 +357,36 @@ If the bank never got a file, or refused it, **Withdraw** it: its entry is rever
 - **A return** (a code from R01 to R85, such as R03, no account): the money comes back to your bank. On the employee's direct deposit page, **A deposit came back** records it on the account, so no more pay goes there until the account is changed. A paycheck already approved and waiting for its bank file isn't sent there either: correct the account, and the deposit goes to the corrected one (after its prenote, if you send one), or void the paycheck and pay it by check. Record the money that came back as a deposit to **Net Pay Clearing**, then pay the employee by check written from Net Pay Clearing.
 - **A notice of change** (a C code, such as C01, incorrect account number): the deposit went through, but the bank gives a corrected number. Change the account to match before the next payday.
 
+## Moving from another payroll service
+
+Bring in what your old service paid, and see whether OpenBook would have withheld the same. Nothing is posted, and you can stop after looking.
+
+### Bringing in past pay
+
+1. **Add your employees first**, each with their W-4 and state form as the old service has them.
+2. In the old service, export the **pay register** (some call it the payroll journal or payroll summary) for this year's paydays, as CSV or Excel. It needs each tax and deduction under its own name, not one total for taxes. OpenBook reads three layouts: a row for each paycheck; a row for each line of a paycheck; and a summary with the employees across the top.
+3. **Payroll → Bring in past pay**, and choose the file.
+4. **What each column holds**: OpenBook goes by the headings. Correct any it got wrong, and set **Not used** on totals and anything you don't need. Every service names its columns its own way, so look through the list the first time. Your choices are kept for the next file.
+5. **Who each name is**: names that match an employee are filled in. Choose the others, or **Leave out**.
+6. **Dates the file doesn't have**: type them if the file has no pay date or pay period. For one line of totals for a whole quarter, type the quarter's first and last day and its last payday.
+7. **The paychecks** shows each one as it will come in, beside OpenBook's own calculation. One whose parts don't add up to the file's gross or net pay needs a column put right first; tick **Bring in paychecks whose parts don't add up** if you want it as it is.
+8. **Bring in**. Each becomes a paycheck from before OpenBook: it counts toward the year's totals, limits, W-2s and quarterly returns, and posts nothing, because those wages are already in your books.
+
+A paycheck that's here already is passed over, so a file that overlaps the last one is fine. **Brought in before**, at the bottom of the page, lists each file, with **Take back** to void everything that came from it (until one of its quarters is marked filed).
+
+Social Security numbers in the file aren't read or kept.
+
+### Comparing with OpenBook
+
+**Payroll → Compare past pay** works out the taxes on each past paycheck again, from the same pay and deductions, and lists what differs by more than 2 cents, with the likeliest reason: a W-4 or state form that isn't the same, a deduction taken before tax in one place and after it in the other, a bonus taxed at the flat rate, an unemployment rate that isn't yours, or a wage limit that an earlier paycheck had used up. A line that covers more than one payday, like a quarter's total, isn't compared.
+
+Employer taxes are compared only when the file has them.
+
+For a **parallel run**, keep paying from the old service for a payday or two, bring in its register each time, and compare. Once every difference has a reason you accept, choose **I've compared them**. Payroll then stops saying it's a preview. **Call it a preview again** takes that back.
+
 ## Starting partway through the year
 
-Most businesses start payroll in OpenBook partway through a year. The yearly limits (Social Security, FUTA, Georgia unemployment, the $200,000 Additional Medicare threshold) need what each employee was paid earlier in the year, so enter each paycheck from before OpenBook:
+Most businesses start payroll in OpenBook partway through a year. The yearly limits (Social Security, FUTA, Georgia unemployment, the $200,000 Additional Medicare threshold) need what each employee was paid earlier in the year. [Bring in past pay](#bringing-in-past-pay) from a file does it in one go. For a few paychecks, you can type each one instead:
 
 1. **New paycheck**, choose the employee, and fill in the period, pay date and pay as usual.
 2. Open **A paycheck from before OpenBook**, tick **This paycheck was already paid before you started payroll in OpenBook**, and type each tax it withheld, as your old payroll service shows it. A tax you leave blank counts as none withheld.
@@ -376,7 +411,7 @@ These paychecks count toward the year's totals and limits but post nothing, beca
 - **Georgia withholding**: monthly, semiweekly or quarterly, as the Department of Revenue told you (**Georgia withholding paid** in **Payroll settings**).
 - **Georgia unemployment**: each quarter's, with its DOL-4, by the end of the next month.
 - **North Carolina withholding**: monthly, semiweekly or quarterly, as the Department of Revenue told you (see [North Carolina](#north-carolina)).
-- **South Carolina withholding**: paid with your federal deposits, so there's nothing to choose (see [South Carolina](#south-carolina)).
+- **South Carolina withholding**: paid with your federal deposits when your business is based there, otherwise monthly or quarterly (see [South Carolina](#south-carolina)).
 - **Alabama withholding**: monthly or quarterly, as the Department of Revenue told you (see [Alabama](#alabama)).
 - **Another state's unemployment**: with its quarterly report (and in Washington, paid leave and WA Cares; see [States with no income tax](#states-with-no-income-tax)).
 
@@ -403,10 +438,15 @@ Line 16 shows the tax liability the way your deposit schedule needs it: nothing 
 **Form 941 (PDF)** opens the IRS's own fillable Form 941 for the year, filled in, with Schedule B behind it when you're semiweekly and the payment voucher (Form 941-V) filled when there's a balance due. Before you file it:
 
 1. Check every figure against your records.
-2. Answer Parts 3 and 4 (business closed, seasonal employer, third-party designee), and on line 15 choose whether an overpayment is applied to the next return or refunded.
+2. Answer Part 4 (a third-party designee), and on line 15 choose whether an overpayment is applied to the next return or refunded.
 3. Sign and date page 2, and file it by mail or through a filing service. OpenBook doesn't file it.
 
 The form needs the company's EIN and address (**Settings → Company details**): put the city, state and ZIP code on the address's last line, like `Atlanta, GA 30303`. The 941 is printed for one year ("Form 941 for 2026"), so each new year's form comes with an OpenBook update. Until then the page shows the figures to copy onto the form from irs.gov.
+
+**A quarter with no wages** still needs its 941, with zeros, once you've paid wages in an earlier quarter, and so do its state reports. OpenBook lists them as due and fills the 941. Two answers in **Payroll settings → Your kind of business** change that:
+
+- **We only hire for part of the year**: quarters without wages aren't listed, and line 18 is ticked on the ones you file.
+- **Last day wages were paid**: when you've stopped paying employees for good. That quarter's 941 has line 17 ticked with the date, and nothing is listed after it. The IRS also wants a statement attached with the name and address of whoever keeps the payroll records.
 
 ### Georgia G-7
 
@@ -452,6 +492,8 @@ When you file 10 or more information returns in a year (W-2s and 1099s together)
 ### Form 940
 
 The 940 section shows the year's FUTA return line by line: the state (line 1a), total payments to employees (3), payments that weren't FUTA wages for employees under the $7,000 wage base (4), payments over the wage base (5), taxable FUTA wages (7), the tax at 0.6% (8 and 12), your recorded FUTA deposits (13) and any balance due or overpayment, and the tax by quarter (Part 5) when it's over $500. **Form 940 (PDF)** opens the IRS's own fillable form filled in, with the payment voucher when there's a balance due. Payments that weren't FUTA wages include cafeteria plan premiums and HSA (line 4a) and your retirement contributions (4c). Before you file it, tick on line 4 why any payments were exempt, fill in lines 9 and 10 if they apply to you (they don't for a Georgia employer that paid its DOL-4s on time), answer Parts 6 and 7, and sign it. OpenBook doesn't file it.
+
+A 501(c)(3) organization owes no FUTA and files no 940: tick **A 501(c)(3) organization: no federal unemployment tax** in **Payroll settings → Your kind of business**. New paychecks then take none; ones already approved keep theirs. Other nonprofits owe it.
 
 ### IRS e-file data
 

@@ -128,6 +128,8 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
             ("/payroll/liabilities", L["Pay liabilities"]),
             ("/payroll/quarters", L["Quarterly returns"]),
             ("/payroll/reports", L["Payroll reports"]),
+            ("/payroll/import", L["Bring in past pay"]),
+            ("/payroll/compare", L["Compare past pay"]),
             ("/payroll/settings", L["Payroll settings"])),
         "/purchases" => Group(AreaIcons.Store, L["Purchases"],
             ("/vendors/center", L["Vendors"]),

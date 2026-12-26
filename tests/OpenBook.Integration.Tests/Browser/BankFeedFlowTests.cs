@@ -251,6 +251,58 @@ public sealed class BankFeedFlowTests(BrowserApp app)
         await page.AssertCleanAsync();
     }
 
+    [BrowserFact]
+    public async Task A_pay_register_is_looked_at_corrected_brought_in_and_taken_back()
+    {
+        var tag = Tag();
+        await app.InScope(async sp =>
+        {
+            var payroll = sp.GetRequiredService<OpenBook.Application.Payroll.PayrollService>();
+            await payroll.SetOnAsync(true);
+            await payroll.CreateEmployeeAsync(new OpenBook.Domain.Payroll.EmployeeDetails("Reg", tag, null, new DateOnly(2025, 6, 2), null, OpenBook.Domain.Payroll.PayType.Hourly, 25m,
+                OpenBook.Domain.Payroll.PayFrequency.Weekly), null, null, null);
+            return 0;
+        });
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync("/payroll/import");
+        var columns = p.GetByRole(AriaRole.Heading, new() { Name = "What each column holds" });
+        var deadline = DateTime.UtcNow.AddMilliseconds(Slow);
+        while (true)
+        {
+            await p.Locator("#register-file").SetInputFilesAsync(new FilePayload
+            {
+                Name = $"register-{tag}.csv",
+                MimeType = "text/csv",
+                Buffer = Encoding.UTF8.GetBytes($"Employee,Period Begin,Period End,Pay Date,Regular Pay,Code 7,Federal Income Tax,Social Security,Medicare,Net Pay\nReg {tag},08/03/2026,08/09/2026,08/14/2026,1000.00,50.00,60.00,62.00,14.50,813.50\n"),
+            });
+            try
+            {
+                await Assertions.Expect(columns).ToBeVisibleAsync(new() { Timeout = 2000 });
+                break;
+            }
+            catch (PlaywrightException) when (DateTime.UtcNow < deadline)
+            {
+            }
+        }
+
+        // Code 7 was taken out but nobody has said what it is, so the net pay doesn't add up.
+        var bring = p.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Bring in 1 paycheck$|^Bring in 0 paychecks$") });
+        await Assertions.Expect(bring).ToBeDisabledAsync(new() { Timeout = Slow });
+        await Assertions.Expect(p.Locator("#register-paychecks")).ToContainTextAsync("in a column that isn't used");
+        await p.GetByLabel("Code 7").SelectOptionAsync(new SelectOptionValue { Value = "AfterTaxDeduction" });
+        await Assertions.Expect(bring).ToBeEnabledAsync(new() { Timeout = Slow });
+        await page.AssertCleanAsync();
+        await bring.ClickAsync();
+        await Assertions.Expect(p.Locator(".alert.success")).ToContainTextAsync("Brought in 1 paycheck.", new() { Timeout = Slow });
+
+        var row = p.Locator("#register-imports tbody tr").Filter(new() { HasText = tag });
+        await row.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Take back") }).ClickAsync();
+        await row.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Yes, take back") }).ClickAsync();
+        await Assertions.Expect(row).ToContainTextAsync("Taken back", new() { Timeout = Slow });
+        await page.AssertCleanAsync();
+    }
+
     // First-look review (2026-12-21): a new employee is entered in three steps, one shown at a time.
     [BrowserFact]
     public async Task A_new_employee_is_entered_in_three_steps()

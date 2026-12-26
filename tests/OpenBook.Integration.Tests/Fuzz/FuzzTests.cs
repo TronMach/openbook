@@ -56,6 +56,13 @@ public sealed class FuzzTests
         new("freshbooks", b => MigrationReaders.Read(MigrationSource.FreshBooks, b, "USD"), Seeds.FreshBooks),
         new("ofx", b => Ofx.Parse(Text(b)), Seeds.SgmlOfx, Seeds.XmlOfx),
         new("csv", b => Csv.Parse(Text(b)), Seeds.Statement, Seeds.Wave, Seeds.Etsy, Seeds.QuickBooksItems),
+        new("pay-register", b =>
+        {
+            var table = OpenBook.Application.Payroll.PayRegister.Read(Text(b));
+            var checks = OpenBook.Application.Payroll.PayRegister.Paychecks(table, table.Guesses, out _);
+            if (checks.Any(c => c.Amounts.Values.Any(a => Math.Abs(a) > Money.MaxAmount)))
+                throw new InvalidOperationException("an amount past what money can hold");
+        }, Seeds.PayRegisterRows, Seeds.PayRegisterLines, Seeds.PayRegisterSummary),
         new("iris-template", b => IrisFile.Fill(Text(b), IrisFile.Nec, [Seeds.IrisReturn]), Seeds.IrisTemplate),
         new("excel", b => Csv.Parse(ExcelFiles.TextOf(b))) { Binary = [Seeds.Workbook(), Seeds.Workbook(stored: true)] },
         new("statement-values", b => StatementLine(Text(b)), Seeds.Statement),

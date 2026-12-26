@@ -231,7 +231,7 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
                             ? L["On · Georgia unemployment {0}%", (await payroll.GetSettingsAsync()).SutaPercentFor(CompanyTime.Today.Year)].Value
                             : L["Off"].Value;
                     }),
-                    Keywords: "payroll employees paychecks wages w-4 g-4 suta withholding tax tables deposit schedule 941 g-7 dol-4 semiweekly"),
+                    Keywords: "payroll employees paychecks wages w-4 g-4 suta withholding tax tables deposit schedule 941 g-7 dol-4 semiweekly nonprofit 501c3 futa exempt seasonal closed"),
                 new("/settings/users", L["Users and invitations"],
                     L["Who can sign in and what each person may do; invite someone by email."],
                     Status("/settings/users", async () =>
@@ -279,6 +279,7 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
                     : Array.Empty<SettingsEntry>()),
                 new("/import/migrate", L["Move in from another program"], L["QuickBooks Desktop or Online, GnuCash, Xero, Wave or FreshBooks."], Keywords: "import quickbooks migrate"),
                 new("/journal/import", L["Import transactions"], L["Journal entries or opening balances from a spreadsheet (CSV)."], Keywords: "csv import"),
+                new("/payroll/import", L["Bring in past pay"], L["Paychecks from the payroll service you used before, from its pay register, compared with OpenBook's own calculation."], Keywords: "import payroll history gusto adp paychex pay register"),
                 new("/import/open-documents", L["Import unpaid invoices and bills"], L["What's owed when starting fresh, from a CSV."], Keywords: "csv import open invoices bills opening"),
                 new("/audit", L["Audit log"], L["Every change, who made it and when."], Keywords: "history changes who"),
             ]),

@@ -1,0 +1,29 @@
+@using OpenBook.Application.Payroll
+@* A past paycheck beside OpenBook's calculation: that it matches, or each tax that differs with the likeliest reason. *@
+@if (Comparison.CantCompare is { } why)
+{
+    <span class="muted">@L["Not compared."] @why</span>
+}
+else if (Comparison.Matches)
+{
+    <span class="badge ok">@L["Matches"]</span>
+}
+else
+{
+    <details>
+        <summary>@L["{0} different", Comparison.Differences.Count()]: @string.Join(", ", Comparison.Differences.Select(d => $"{PayrollLabels.Line(L, d.Kind)} {Signed(d.Difference)}"))</summary>
+        <ul>
+            @foreach (var d in Comparison.Differences)
+            {
+                <li>@L["{0}: the old service {1}, OpenBook {2}.", PayrollLabels.Line(L, d.Kind), d.OldService.ToString("N2"), d.OpenBook.ToString("N2")] @d.Why</li>
+            }
+        </ul>
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public PayComparison Comparison { get; set; } = default!;
+
+    private static string Signed(decimal amount) => $"{(amount > 0m ? "+" : "−")}{Math.Abs(amount):N2}";
+}
