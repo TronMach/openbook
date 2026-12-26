@@ -5392,6 +5392,14 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("ComparedOn")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("EfileEfin")
+                        .HasMaxLength(6)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EfileEtin")
+                        .HasMaxLength(5)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("EfileNameControl")
                         .HasMaxLength(4)
                         .HasColumnType("TEXT");
@@ -5411,6 +5419,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<string>("EfileSoftwareId")
                         .HasMaxLength(8)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("EfileSubmissions")
+                        .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("EmployerTaxesAccountId")
                         .HasColumnType("TEXT");

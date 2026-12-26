@@ -116,6 +116,25 @@ public static class PayrollYearEndpoints
             }
         }).RequireAuthorization();
 
+        // The return packed for the IRS with its signed Form 8453-EMP. Fields: signed (a PDF), refund, file (package, or transmission: what the IRS's page takes).
+        app.MapPost("/payroll/years/{year:int}/940-package", async (int year, IFormCollection form, PayrollEfileService efile, CancellationToken ct) =>
+        {
+            try
+            {
+                if (form.Files["signed"] is not { Length: > 0 and <= OpenBook.Domain.Payroll.MefPackage.MaxSignatureBytes } file)
+                    throw new DomainException("efile.signature_required", "Choose the signed Form 8453-EMP: a PDF of up to 10 MB.");
+                using var memory = new MemoryStream();
+                await file.CopyToAsync(memory, ct);
+                var signed = memory.ToArray();
+                var (name, content) = await efile.Package940Async(year, form["refund"] == "true", signed, form["file"] == "transmission", ct);
+                return Results.File(content, "application/octet-stream", name);
+            }
+            catch (DomainException ex)
+            {
+                return Error($"/payroll/years/{year}", ex.Message, "#efile");
+            }
+        }).RequireAuthorization().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(OpenBook.Domain.Payroll.MefPackage.MaxSignatureBytes * 2));
+
         // L10 P9: a state with income tax other than Georgia's W-2 file (North Carolina's eNC3 W2REPORT.txt).
         app.MapGet("/payroll/years/{year:int}/w2-{state:alpha:length(2)}.txt", async (int year, string state, PayrollYearService years, CancellationToken ct) =>
         {

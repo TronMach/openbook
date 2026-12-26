@@ -38,6 +38,11 @@ public sealed record EfileReport(string Form, int Year, int Quarter, IReadOnlyLi
 
     /// <summary>The company has an IRS software ID, so it's a registered e-file developer: only then does the page open with the technical details.</summary>
     public bool HasSoftwareId { get; init; }
+
+    /// <summary>With a software ID and an EFIN, the package to send can be made; with an ETIN also the file the IRS's web page takes.</summary>
+    public bool CanPackage { get; init; }
+
+    public bool CanTransmit { get; init; }
 }
 
 /// <summary>
@@ -49,7 +54,7 @@ public sealed class PayrollEfileService(
     IPayrollStore store, ICompanyStore companies, PayrollQuarterService quarters, PayrollYearService years, IIrsSchemas schemas, IClock clock, ICurrentUser user)
 {
     public async Task<PayrollSettings> SetEfileDetailsAsync(string? nameControl, string? softwareId, string? signerName, string? signerTitle, string? signerPhone,
-        CancellationToken ct = default)
+        string? efin = null, string? etin = null, CancellationToken ct = default)
     {
         if ((await companies.GetCompanyAsync(ct))?.UsesPayroll != true)
             throw new DomainException("payroll.off", "Payroll is turned off. Turn it on from Payroll in the menu first.");
@@ -62,6 +67,7 @@ public sealed class PayrollEfileService(
 
         var before = Snapshot(settings);
         settings.SetEfileDetails(nameControl, softwareId, signerName, signerTitle, signerPhone);
+        settings.SetTransmitter(efin, etin);
         var after = Snapshot(settings);
         if (after != before)
             store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, PayrollService.SettingsEntity, settings.Id, before, after));
@@ -84,7 +90,11 @@ public sealed class PayrollEfileService(
         var check = report.Paychecks > 0 && !problems.Any(p => p.Stops)
             ? schemas.Check(Mef94x.Return941(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Now), "941") : IrsSchemaCheck.Missing;
         return new EfileReport("941", report.Year, report.Quarter, problems, check, schemas.Folder, report.Federal.Overpayment, report.Paychecks > 0)
-            { HasSoftwareId = report.Settings.EfileSoftwareId is not null };
+            {
+                HasSoftwareId = report.Settings.EfileSoftwareId is not null,
+                CanPackage = report.Settings is { EfileSoftwareId: not null, EfileEfin: not null },
+                CanTransmit = report.Settings is { EfileSoftwareId: not null, EfileEfin: not null, EfileEtin: not null },
+            };
     }
 
     public async Task<EfileReport> Check940Async(int year, CancellationToken ct = default) => Check940(await years.YearAsync(year, ct));
@@ -98,7 +108,11 @@ public sealed class PayrollEfileService(
         var check = report.Paychecks > 0 && !problems.Any(p => p.Stops)
             ? schemas.Check(Mef94x.Return940(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Now), "940") : IrsSchemaCheck.Missing;
         return new EfileReport("940", report.Year, 0, problems, check, schemas.Folder, report.Federal.Overpayment, report.Paychecks > 0)
-            { HasSoftwareId = report.Settings.EfileSoftwareId is not null };
+            {
+                HasSoftwareId = report.Settings.EfileSoftwareId is not null,
+                CanPackage = report.Settings is { EfileSoftwareId: not null, EfileEfin: not null },
+                CanTransmit = report.Settings is { EfileSoftwareId: not null, EfileEfin: not null, EfileEtin: not null },
+            };
     }
 
     /// <summary>The quarter's 941 (with Schedule B for a semiweekly depositor) as e-file data; the download is recorded.</summary>
@@ -124,6 +138,57 @@ public sealed class PayrollEfileService(
         var file = Mef94x.Bytes(Mef94x.Return940(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Now, refund));
         await RecordAsync("940 e-file data", year, 0, ct);
         return ($"Form 940 {year} e-file.xml", file);
+    }
+
+    /// <summary>
+    /// The quarter's 941 packed the way the IRS takes it, with its signed Form 8453-EMP: the submission's zip, or with
+    /// <paramref name="transmission"/> the file its Internet Filing Application takes. Making it sends nothing.
+    /// </summary>
+    public async Task<(string FileName, byte[] Content)> Package941Async(int year, int quarter, bool refund, byte[] signedForm, bool transmission, CancellationToken ct = default)
+    {
+        var (report, filer, signer) = await Quarter(year, quarter, ct);
+        if (report.Paychecks == 0)
+            throw new DomainException("efile.empty", "No paychecks were paid this quarter.");
+        Refuse(Problems941(report, filer, signer));
+        var from = new DateOnly(year, quarter * 3 - 2, 1);
+        return await PackAsync("941", year, quarter, from, from.AddMonths(3).AddDays(-1), filer,
+            Mef94x.Return941(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Now, refund), signedForm, transmission, ct);
+    }
+
+    /// <summary>The year's 940, packed the same way.</summary>
+    public async Task<(string FileName, byte[] Content)> Package940Async(int year, bool refund, byte[] signedForm, bool transmission, CancellationToken ct = default)
+    {
+        var (report, filer, signer) = await Year(year, ct);
+        if (report.Paychecks == 0)
+            throw new DomainException("efile.empty", "No paychecks were paid this year.");
+        Refuse(Mef94x.Problems940(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Today));
+        return await PackAsync("940", year, 0, new DateOnly(year, 1, 1), new DateOnly(year, 12, 31), filer,
+            Mef94x.Return940(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Now, refund), signedForm, transmission, ct);
+    }
+
+    private async Task<(string FileName, byte[] Content)> PackAsync(string form, int year, int quarter, DateOnly from, DateOnly to, Mef94xFiler filer, XDocument data,
+        byte[] signedForm, bool transmission, CancellationToken ct)
+    {
+        if (to >= Today)
+            throw new DomainException("efile.not_ended", "A return is sent once its period is over.");
+        var settings = await store.GetSettingsAsync(ct);
+        if (settings is not { EfileSoftwareId: not null, EfileEfin: { } efin })
+            throw new DomainException("efile.not_registered", "The package needs the IRS software ID and EFIN of a registered e-file provider, in Payroll settings.");
+        if (transmission && settings.EfileEtin is null)
+            throw new DomainException("efile.etin", "The file to upload needs the transmitter's number (ETIN), in Payroll settings.");
+        if (filer.NameControl is null || settings.EfileSignerName is null || settings.EfileSignerTitle is null || settings.EfileSignerPhone is null)
+            throw new DomainException("efile.details", "The package needs the name control and who signs, in Payroll settings.");
+        var signed = MefPackage.WithSignature(data);
+        // With the IRS's schemas here, a return they refuse isn't packed: the IRS would send it back.
+        if (schemas.Check(signed, form) is { Found: true, Errors.Count: > 0 } check)
+            throw new DomainException("efile.schema", $"The return doesn't match the IRS's schema: {check.Errors[0]}");
+        var id = MefPackage.SubmissionId(efin, Today, settings.NextSubmission());
+        var package = MefPackage.Submission(MefPackage.Manifest(id, efin, form, year, from, to, filer.Ein), signed, signedForm);
+        var (name, content) = transmission
+            ? ($"{id}.mime", MefPackage.Transmission(settings.EfileEtin!, id[^7..], Now, [(id, package)]))
+            : ($"{id}.zip", package);
+        await RecordAsync($"{form} e-file package {id}", year, quarter, ct);
+        return (name, content);
     }
 
     /// <summary>The return's problems, and lines 17 and 18 (a last return, a seasonal employer), which the data doesn't carry: that return goes on paper.</summary>
@@ -177,5 +242,7 @@ public sealed class PayrollEfileService(
         s.EfileSignerName,
         s.EfileSignerTitle,
         s.EfileSignerPhone,
+        s.EfileEfin,
+        s.EfileEtin,
     });
 }
