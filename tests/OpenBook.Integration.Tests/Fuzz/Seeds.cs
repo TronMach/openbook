@@ -269,6 +269,10 @@ internal static class Seeds
         ",\"Not-active\",\"Other Charge\",\"Delivery\",\"Delivery\",\"Non\",\"Sales\",,,,0.00,,30.00,\"\",,\n" +
         ",\"Active\",\"Sales Tax Item\",\"STATE TAX\",\"Sales Tax\",,\"Sales Tax Payable\",,,,0.00,,6%,\"\",,\n";
 
+    public const string BankWithoutHeadings = "\"03/02/2026\",\"-42.10\",\"*\",\"\",\"PURCHASE PUBLIX\"\n\"03/14/2026\",\"1,200.00\",\"*\",\"1042\",\"ACME CORP\"\n";
+
+    public const string BankDebitColumn = "Posting Date,Amount,Type,Description\n3/2/2026,42.10,Debit,PUBLIX\n3/14/2026,1200.00 CR,Credit,ACME\n";
+
     public const string Statement =
         "My Bank\nAccount ending 6789\n\n" +
         "Date,Description,Money out,Money in,Balance\n" +

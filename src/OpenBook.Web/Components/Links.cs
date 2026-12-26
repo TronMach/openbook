@@ -150,6 +150,7 @@ public static class Links
         "bank_rule" => $"/banking/rules/{id}",
         "bank_connection" => $"/banking/connections/{id}",
         "petty_cash_fund" => $"/banking/petty-cash/{id}",
+        "bank_csv_layout" => $"/banking/{id}/import",
         "positive_pay_export" => $"/banking/positive-pay?accountId={id}",
         "tax_agency" => $"/sales-tax/agencies/{id}",
         "tax_rate" => $"/sales-tax/rates/{id}",

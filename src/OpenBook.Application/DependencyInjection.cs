@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<ReconciliationService>();
         services.AddScoped<BankFeedService>();
         services.AddScoped<FeedDocumentService>();
+        services.AddScoped<FeedReturnService>();
         services.AddScoped<BankRuleService>();
         services.AddScoped<CheckService>();
         services.AddScoped<BankConnectionService>();
