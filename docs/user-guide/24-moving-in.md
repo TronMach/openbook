@@ -32,7 +32,7 @@ If you sell through Shopify, Amazon, eBay, Etsy, PayPal, Stripe or Square, your 
 | --- | --- | --- |
 | QuickBooks Desktop (IIF) | File › Utilities › Export › Lists to IIF Files, plus transactions as exported by QuickBooks or another tool | Accounts, customers, vendors, products and services, and transactions; estimates and orders are skipped |
 | QuickBooks Desktop (qbXML) | The files OpenBook's QuickBooks export helper saves (see [below](#quickbooks-desktop-company-files-qbw-qbm-qbb)), or other SDK responses saved from a query tool | From the helper: the company, accounts, customers, vendors, items and every transaction. Other qbXML files: journal entries only, other transaction types are listed but not imported. Jobs are listed but not imported |
-| QuickBooks Online | API query responses saved as JSON (for example from Intuit's API Explorer) for Account, Customer, Vendor, Item and JournalEntry | The same; include the accounts, because journal lines find them by id |
+| QuickBooks Online | **Settings › Export data**: All Dates, every report and list, then **Export to Excel**, which gives a zip. Then **Reports › Journal**, All Dates, **Export to Excel** (see [below](#quickbooks-online)) | Accounts with their types, customers, vendors and every transaction. API query responses saved as JSON (Account, Customer, Vendor, Item, JournalEntry) work too |
 | GnuCash | File › Save As, XML format (compressed is fine) | The account tree and every transaction in the book's currency |
 | Xero | Chart of accounts, contacts or manual journals as CSV, one file at a time | Whichever it is, recognized by its columns; journal lines find accounts by code. Import the chart first: where a code is already an account number here, or the account is here already by name, the account keeps Xero's code so later journals find the right one |
 | Wave | Settings › Data export › Export accounting transactions (CSV) | Accounts, customers, vendors and every transaction |
@@ -41,6 +41,22 @@ If you sell through Shopify, Amazon, eBay, Etsy, PayPal, Stripe or Square, your 
 Files can be up to 20 MB; export larger books in parts (lists, then transactions by year).
 
 What the old program says about each record comes over where the file has it: inactive customers, vendors, items come in inactive (QuickBooks Desktop and Online), payment terms (QuickBooks Desktop), whether an item is taxable, customers QuickBooks didn't charge sales tax (they come in exempt: the resale number as the certificate when there is one, else "Not taxable (from the old program)"; check them on each customer's page), and from QuickBooks Desktop's qbXML each income and expense account's tax line, when one of your return's lines clearly matches its name ("Sch C: Advertising" becomes Schedule C line 8). Check the mapping under **Reports → Tax summary** afterwards. Classes on QuickBooks transactions come over too (IIF, qbXML and QuickBooks Online): missing classes are made, with their parents, and class tracking is turned on, so program and grant history keeps its classes.
+
+### QuickBooks Online
+
+QuickBooks Online gives you its lists and reports as Excel files. OpenBook reads them as they are, so there's nothing to rearrange.
+
+1. **Export the lists and reports.** In QuickBooks Online, open **Settings › Export data**. Choose **All Dates**, leave every report and list ticked, and select **Export to Excel**. You get one zip file.
+2. **Export the history.** Open **Reports**, find **Journal**, choose **All Dates** and run it. Select **Export › Export to Excel**. The zip has a General Ledger, but only the Journal says which lines belong together, so OpenBook takes the history from the Journal.
+3. **Upload them one at a time** under **Settings → Move in from another program**, **From: QuickBooks Online**: the zip first, for the accounts, customers and vendors, then the Journal.
+4. **Bring in the unpaid invoices and bills** as documents, so you can receive and pay them: run **Open Invoices** and **Unpaid Bills** in QuickBooks Online, export each to Excel, and import them as [Unpaid invoices and bills already in the history](#unpaid-invoices-and-bills-already-in-the-history) says.
+5. **Add your products and services** from QuickBooks Online's Products and Services list (**Products and services → Import CSV**, chapter 14), since the export doesn't have them.
+
+Good to know:
+
+- The kind of each account comes from the **Account List** report when you upload it, otherwise from where the account stands on the Balance Sheet and the Profit and Loss in the zip. If the preview says it can't tell what kind an account is, export **Reports › Account List** to Excel and upload that first.
+- When the file has a Trial Balance, OpenBook compares the journal with it and names any account that doesn't come out the same, before anything is imported.
+- Subaccounts and sub-customers ("Acme:Kitchen") keep their places. Employees aren't brought in.
 
 ### QuickBooks Desktop company files (.QBW, .QBM, .QBB)
 
@@ -54,7 +70,7 @@ OpenBook can't open a QuickBooks company file itself: the format is Intuit's own
 Good to know:
 
 - Active customers, vendors and items come over; every account comes over, including inactive ones, because old transactions use them. Jobs come in as sub-customers billed with their customer (a job name used twice gets its customer's name in front), and their transactions as journal entries. Inventory parts come in as inventory items with their stock on hand at cost, on the date of the last transaction, without changing the balances that came with the history. When the lists and the transactions come in separate files (the QuickBooks export helper splits large companies this way, and an IIF export often does too), the preview of the lists file says so: tick **Its transaction history comes in another file** before importing it, so the stock comes in without its value being counted a second time when the history arrives. If the history came in first, OpenBook sees that and does the same by itself. Left unticked with no history in the books, the stock's value goes to Inventory Asset against Opening Balance Equity.
-- Each transaction becomes one journal entry with QuickBooks' type, number and name in its memo (for example "Invoice 1001 · Acme"). As with every import, invoices and bills don't become documents, so the A/R and A/P aging won't list them (see [What to expect](#what-to-expect)).
+- Each transaction becomes one journal entry with QuickBooks' type, number and name in its memo (for example "Invoice 1001 · Acme"). Invoices and bills that are **still unpaid** also come in as real invoices and bills for what's left on them, so aging lists them and you can receive or pay them. The preview counts them as **Unpaid invoices** and **Unpaid bills**. They're the last thing in the last file, and each is taken out of the history on its own day and accounts, so no balance changes. Files saved by an older helper don't have them: run the new one, or use [Unpaid invoices and bills](#unpaid-invoices-and-bills-already-in-the-history).
 - The helper goes back month by month until it finds five years in a row with nothing. If your books have an older gap than that, run it from a command prompt with `--from` and the first date, for example `OpenBook.QuickBooksExport --from 2005-01-01`. `--help` lists the other options (another folder, a date range, a company file for QuickBooks to open).
 - If your antivirus stops the helper, it's because the program is new and not yet signed; allow it, or ask whoever runs OpenBook.
 
@@ -62,9 +78,22 @@ Good to know:
 
 - **Nothing is imported unless every row is valid.** The preview shows what will come in and lists any problems. Fix them in the file and upload again.
 - **What's already in is left as it is**, so you can import lists first and transactions later, or run an import twice without duplicates. Names you already have aren't touched. A transaction with the same date, memo, accounts and amounts as one from an earlier import is shown as already there and left out, and the preview says how many; if one is a genuine repeat, enter it by hand. After **Undo the whole import**, the file can come in again.
-- **Transactions come in as journal entries**, one each, so balances and accrual reports are right. On the cash basis an imported invoice or bill counts when it was entered, not when it was paid, so take the move-in year's cash-basis figures, and its 1099 totals, from your old program. They don't become invoices or bills, so the A/R and A/P aging won't list them; enter still-open invoices and bills as documents (and leave them out of the imported history, or reverse their effect with a journal entry, so they aren't counted twice).
+- **Transactions come in as journal entries**, one each, so balances and accrual reports are right. On the cash basis an imported invoice or bill counts when it was entered, not when it was paid, so take the move-in year's cash-basis figures, and its 1099 totals, from your old program. They don't become invoices or bills by themselves, so bring the unpaid ones in as the next part says.
 - OpenBook's subaccounts must have their parent's type. A GnuCash account whose type differs from its parent's becomes a top-level account of its own.
 - One currency only: transactions in other currencies are refused. Lines on GnuCash trading accounts are left out when they cancel each other, as they do on a home-currency stock purchase; otherwise the transaction is refused.
+
+### Unpaid invoices and bills already in the history
+
+After the history is in, the balances of accounts receivable and payable are right, but there are no invoices or bills to receive or pay. (QuickBooks Desktop's export helper brings the unpaid ones by itself.) To add them:
+
+1. In the old program, save its list of unpaid invoices as Excel or CSV. In QuickBooks, Desktop or Online, that's the **Open Invoices** report, and **Unpaid Bills** for bills.
+2. Open **Import → Unpaid invoices and bills** and choose which you're bringing in.
+3. Tick **I've imported the history these are in**, choose the file, and look at the preview.
+4. Select **Import**.
+
+Each one is taken out of the imported history as it's added, on the same day and from the same accounts, so nothing counts twice and no balance changes. One that isn't in the imported history is shown as a problem, and nothing comes in until it's sorted out.
+
+### Undoing an import
 
 Imported entries are marked as an import batch. To undo an import, open any of its entries from the **Journal** and use **Undo the whole import**: with a reason, **Void all … entries** voids every entry from that file that's still standing, all at once. If one of them can't be voided (it's been reconciled, or it's in a closed period and you don't have the closing password), none are. Accounts, customers, vendors and products the import added stay; make them inactive if you don't want them.
 

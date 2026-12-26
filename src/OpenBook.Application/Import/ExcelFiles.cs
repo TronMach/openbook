@@ -25,6 +25,9 @@ public static class ExcelFiles
     public const int MaxRows = 100_000;
     public const int MaxColumns = 256;
 
+    /// <summary>The most sheets read of one workbook.</summary>
+    public const int MaxSheets = 50;
+
     private const string Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private const string OfficeRelationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
@@ -59,22 +62,76 @@ public static class ExcelFiles
     {
         ArgumentNullException.ThrowIfNull(workbook);
         if (workbook.AsSpan().StartsWith(OldFormat))
-            throw new DomainException("excel.old_format", "That's an older Excel file (.xls) or one saved with a password. In Excel, choose Save As, pick Excel Workbook (.xlsx) or CSV without a password, then upload that.");
-        try
+            throw OldFile();
+        return Reading(workbook, (zip, budget) =>
         {
-            using var zip = new ZipArchive(new MemoryStream(workbook, writable: false), ZipArchiveMode.Read);
-            var budget = new Budget();
-            var (sheetPath, date1904) = FirstSheet(zip, budget);
-            var sheet = zip.GetEntry(sheetPath) ?? throw Unreadable();
+            var (sheets, date1904) = ShownSheets(zip, budget);
+            var sheet = zip.GetEntry(sheets[0].Path) ?? throw Unreadable();
             var strings = SharedStrings(zip, budget);
             var dateStyles = DateStyles(zip, budget);
             return Sheet(sheet, budget, strings, dateStyles, date1904);
+        });
+    }
+
+    private static T Reading<T>(byte[] workbook, Func<ZipArchive, Budget, T> read)
+    {
+        try
+        {
+            using var zip = new ZipArchive(new MemoryStream(workbook, writable: false), ZipArchiveMode.Read);
+            return read(zip, new Budget());
         }
         catch (Exception ex) when (ex is InvalidDataException or XmlException or NotSupportedException or IOException or InvalidOperationException or ArgumentException or FormatException or OverflowException)
         {
             throw Unreadable();
         }
     }
+
+    /// <summary>Whether it's a workbook, not some other zip file.</summary>
+    public static bool IsWorkbook(byte[] content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (content.AsSpan().StartsWith(OldFormat))
+            return true;
+        if (!content.AsSpan().StartsWith(Zip))
+            return false;
+        try
+        {
+            using var zip = new ZipArchive(new MemoryStream(content, writable: false), ZipArchiveMode.Read);
+            return zip.GetEntry("xl/workbook.xml") is not null;
+        }
+        catch (InvalidDataException)
+        {
+            throw Unreadable();
+        }
+    }
+
+    /// <summary>Every sheet that isn't hidden as CSV text, in order, under the one limit on what the file may unpack to.</summary>
+    public static IReadOnlyList<(string Name, string Csv)> Sheets(byte[] workbook)
+    {
+        ArgumentNullException.ThrowIfNull(workbook);
+        if (workbook.AsSpan().StartsWith(OldFormat))
+            throw OldFile();
+        return Reading(workbook, (zip, budget) =>
+        {
+            var (shown, date1904) = ShownSheets(zip, budget);
+            var strings = SharedStrings(zip, budget);
+            var dateStyles = DateStyles(zip, budget);
+            var sheets = new List<(string, string)>();
+            var length = 0L;
+            foreach (var (name, path) in shown)
+            {
+                var csv = Sheet(zip.GetEntry(path) ?? throw Unreadable(), budget, strings, dateStyles, date1904);
+                if ((length += csv.Length) > MaxTextLength * 2L)
+                    throw TooLarge();
+                sheets.Add((name, csv));
+            }
+
+            return sheets;
+        });
+    }
+
+    private static DomainException OldFile() =>
+        new("excel.old_format", "That's an older Excel file (.xls) or one saved with a password. In Excel, choose Save As, pick Excel Workbook (.xlsx) or CSV without a password, then upload that.");
 
     private static DomainException Unreadable() =>
         new("excel.unreadable", "That file couldn't be read as an Excel workbook. Save it again as Excel Workbook (.xlsx) or CSV and upload that.");
@@ -140,11 +197,12 @@ public static class ExcelFiles
             IgnoreProcessingInstructions = true,
         });
 
-    /// <summary>The path of the first sheet that isn't hidden (the first of all when every one is), and whether dates count from 1904.</summary>
-    private static (string Path, bool Date1904) FirstSheet(ZipArchive zip, Budget budget)
+    /// <summary>The sheets that aren't hidden, by name and path (the first of all when every one is), and whether dates count from 1904.</summary>
+    private static (List<(string Name, string Path)> Sheets, bool Date1904) ShownSheets(ZipArchive zip, Budget budget)
     {
         var workbook = zip.GetEntry("xl/workbook.xml") ?? throw Unreadable();
-        string? first = null, firstShown = null;
+        (string Name, string Id)? first = null;
+        var shown = new List<(string Name, string Id)>();
         var date1904 = false;
         using (var xml = Open(workbook, budget))
         {
@@ -158,29 +216,30 @@ public static class ExcelFiles
                 }
                 else if (xml.LocalName == "sheet" && xml.GetAttribute("id", OfficeRelationships) is { Length: > 0 } id)
                 {
-                    first ??= id;
-                    if (xml.GetAttribute("state") is null or "visible")
-                        firstShown ??= id;
+                    var sheet = (xml.GetAttribute("name") ?? "Sheet", id);
+                    first ??= sheet;
+                    if (xml.GetAttribute("state") is null or "visible" && shown.Count < MaxSheets)
+                        shown.Add(sheet);
                 }
             }
         }
 
-        var wanted = firstShown ?? first ?? throw Unreadable();
+        if (shown.Count == 0)
+            shown.Add(first ?? throw Unreadable());
         var relationships = zip.GetEntry("xl/_rels/workbook.xml.rels") ?? throw Unreadable();
+        var paths = new Dictionary<string, string>(StringComparer.Ordinal);
         using (var xml = Open(relationships, budget))
         {
             while (xml.Read())
             {
-                if (xml.NodeType == XmlNodeType.Element && xml.LocalName == "Relationship" && xml.GetAttribute("Id") == wanted
+                // Targets are relative to xl/ unless they start at the root; a part is only ever looked up by name in the file.
+                if (xml.NodeType == XmlNodeType.Element && xml.LocalName == "Relationship" && xml.GetAttribute("Id") is { } id
                     && xml.GetAttribute("TargetMode") != "External" && xml.GetAttribute("Target") is { Length: > 0 } target)
-                {
-                    // Targets are relative to xl/ unless they start at the root; a part is only ever looked up by name in the file.
-                    return (target.StartsWith('/') ? target[1..] : "xl/" + target, date1904);
-                }
+                    paths.TryAdd(id, target.StartsWith('/') ? target[1..] : "xl/" + target);
             }
         }
 
-        throw Unreadable();
+        return ([.. shown.Select(s => (s.Name, paths.GetValueOrDefault(s.Id) ?? throw Unreadable()))], date1904);
     }
 
     /// <summary>The workbook's shared texts, which cells refer to by position.</summary>

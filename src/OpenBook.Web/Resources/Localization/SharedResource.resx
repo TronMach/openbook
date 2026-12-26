@@ -4097,6 +4097,9 @@
   <data name="I've compared them" xml:space="preserve">
     <value>I've compared them</value>
   </data>
+  <data name="I've imported the history these are in" xml:space="preserve">
+    <value>I've imported the history these are in</value>
+  </data>
   <data name="I've saved them" xml:space="preserve">
     <value>I've saved them</value>
   </data>
@@ -7193,6 +7196,9 @@
   <data name="QuickBooks Desktop or Online, GnuCash, Xero, Wave or FreshBooks." xml:space="preserve">
     <value>QuickBooks Desktop or Online, GnuCash, Xero, Wave or FreshBooks.</value>
   </data>
+  <data name="QuickBooks' own Open Invoices and Unpaid Bills reports work as they are, from Desktop (saved as CSV) or Online (exported to Excel)." xml:space="preserve">
+    <value>QuickBooks' own Open Invoices and Unpaid Bills reports work as they are, from Desktop (saved as CSV) or Online (exported to Excel).</value>
+  </data>
   <data name="Quit OpenBook if it's running, then open Command Prompt and run this, with your username in place of yourname:" xml:space="preserve">
     <value>Quit OpenBook if it's running, then open Command Prompt and run this, with your username in place of yourname:</value>
   </data>
@@ -9950,6 +9956,9 @@
   <data name="Tick it only once they've said yes (in writing is best): texting people who haven't agreed breaks carriers' rules and, in many places, the law." xml:space="preserve">
     <value>Tick it only once they've said yes (in writing is best): texting people who haven't agreed breaks carriers' rules and, in many places, the law.</value>
   </data>
+  <data name="Tick it when your old program's transactions came in first. Each invoice or bill is then taken out of the imported history as it's added, on the same day and accounts, so nothing counts twice and no balance changes." xml:space="preserve">
+    <value>Tick it when your old program's transactions came in first. Each invoice or bill is then taken out of the imported history as it's added, on the same day and accounts, so nothing counts twice and no balance changes.</value>
+  </data>
   <data name="Tick {0}" xml:space="preserve">
     <value>Tick {0}</value>
   </data>
@@ -10375,6 +10384,9 @@
   </data>
   <data name="Use {0} in customers' links" xml:space="preserve">
     <value>Use {0} in customers' links</value>
+  </data>
+  <data name="Used for those the history doesn't say it for." xml:space="preserve">
+    <value>Used for those the history doesn't say it for.</value>
   </data>
   <data name="User" xml:space="preserve">
     <value>User</value>

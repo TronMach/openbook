@@ -269,6 +269,16 @@ internal static class Seeds
         ",\"Not-active\",\"Other Charge\",\"Delivery\",\"Delivery\",\"Non\",\"Sales\",,,,0.00,,30.00,\"\",,\n" +
         ",\"Active\",\"Sales Tax Item\",\"STATE TAX\",\"Sales Tax\",,\"Sales Tax Payable\",,,,0.00,,6%,\"\",,\n";
 
+    public const string QuickBooksOnlineJournal =
+        "Pine Hardware\nJournal\n\nDate,Transaction Type,Num,Name,Memo/Description,Account,Debit,Credit\n" +
+        "02/10/2025,Invoice,1001,Acme,Shelving,1200 Accounts Receivable (A/R),350.00,\n,,,,Shelving,4000 Sales,,350.00\n,,,,,,$350.00,$350.00\n";
+
+    public const string QuickBooksOnlineBalances =
+        "Pine Hardware\nBalance Sheet\n\n,Total\nASSETS,\nBank Accounts,\n1000 Checking,\"1,350.00\"\nTotal Bank Accounts,\"$1,350.00\"\nEquity,\nNet Income,1.00\nTotal Equity,1.00\n";
+
+    public const string OpenInvoicesReport =
+        "Open Invoices\n,Date,Transaction Type,Num,Terms,Due Date,Open Balance\nAcme (1),,,,,,\n,11/20/2025,Invoice,1002,Net 30,12/20/2025,150.00\nTotal for Acme,,,,,,$150.00\n";
+
     public const string BankWithoutHeadings = "\"03/02/2026\",\"-42.10\",\"*\",\"\",\"PURCHASE PUBLIX\"\n\"03/14/2026\",\"1,200.00\",\"*\",\"1042\",\"ACME CORP\"\n";
 
     public const string BankDebitColumn = "Posting Date,Amount,Type,Description\n3/2/2026,42.10,Debit,PUBLIX\n3/14/2026,1200.00 CR,Credit,ACME\n";
