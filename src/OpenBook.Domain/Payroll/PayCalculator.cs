@@ -270,10 +270,11 @@ public sealed record StateSetup(string Code, decimal? RatePercent = null, decima
 /// <param name="Benefits">This paycheck's deductions and employer contributions, with their amounts.</param>
 /// <param name="AgeAtYearEnd">The employee's age on December 31 of the pay date's year, for the catch-up limits; null when the birth date isn't known.</param>
 /// <param name="HsaFamily">The employee's HSA is for family coverage (the higher limit).</param>
+/// <param name="FutaExempt">The employer owes no federal unemployment tax (a 501(c)(3) organization): no FUTA line and no FUTA wages.</param>
 public sealed record PayInput(
     PayFrequency Frequency, DateOnly PayDate, IReadOnlyList<(PayLineKind Kind, decimal Amount)> Earnings, FederalSetup Federal, GeorgiaSetup? Georgia,
     YearToDate YearToDate, decimal SutaPercent, IReadOnlyList<BenefitLine>? Benefits = null, int? AgeAtYearEnd = null, bool HsaFamily = false,
-    StateSetup? State = null, StateIncomeSetup? StateIncome = null);
+    StateSetup? State = null, StateIncomeSetup? StateIncome = null, bool FutaExempt = false);
 
 /// <summary>A line of the worksheet behind an amount, for "Show the math".</summary>
 public sealed record PayStep(string Tax, string Line, string Text, decimal? Amount);
@@ -461,9 +462,9 @@ public static class PayCalculator
         // Employer taxes and contributions.
         Add(lines, PayLineKind.EmployerSocialSecurity, ss);
         Add(lines, PayLineKind.EmployerMedicare, medicare);
-        var futaWages = Math.Min(ficaWages, Math.Max(0m, federal.FutaWageBase - ytd.FutaWages));
+        var futaWages = input.FutaExempt ? 0m : Math.Min(ficaWages, Math.Max(0m, federal.FutaWageBase - ytd.FutaWages));
         var futa = Percent(futaWages, federal.FutaPercent);
-        steps.Add(new("FUTA", "Tax", $"{futaWages:N2} of the first {federal.FutaWageBase:N2} this year × {federal.FutaPercent}% (6.0% less the 5.4% credit; Georgia and the states with no income tax aren't credit reduction states)", futa));
+        steps.Add(input.FutaExempt ? new("FUTA", "Tax", "None: Payroll settings says this is a 501(c)(3) organization, which owes no federal unemployment tax", 0m) : new("FUTA", "Tax", $"{futaWages:N2} of the first {federal.FutaWageBase:N2} this year × {federal.FutaPercent}% (6.0% less the 5.4% credit; Georgia and the states with no income tax aren't credit reduction states)", futa));
         Add(lines, PayLineKind.Futa, futa);
 
         var sutaWages = 0m;

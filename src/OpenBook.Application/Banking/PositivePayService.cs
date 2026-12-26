@@ -17,15 +17,15 @@ public sealed record PositivePayCheck(CheckKind Kind, Guid Id, DateOnly Date, st
 
 public sealed record PositivePayFile(string FileName, byte[] Content, int Count, decimal Total);
 
-/// <summary>A numbered paycheck written on the account, which the file leaves out (see <see cref="PositivePayService.PaychecksLeftOutAsync"/>).</summary>
+/// <summary>A numbered paycheck written on the account, for someone who may not see payroll to be told of (see <see cref="PositivePayService.PaychecksLeftOutAsync"/>).</summary>
 public sealed record PaycheckLeftOut(Guid Id, DateOnly Date, string Number, decimal Amount, string Employee, bool Void);
 
 /// <param name="BankAccountNumber">The account number at the bank; remembered for the next export.</param>
 public sealed record PositivePayOptions(string? BankAccountNumber, PositivePayDateFormat DateFormat, bool IncludeHeader);
 
 /// <summary>
-/// Positive pay issue files: every numbered check written on a bank account in a date range (expenses and bill
-/// payments), voided ones marked void, as a CSV the bank's positive pay upload takes. The layout is remembered per
+/// Positive pay issue files: every numbered check written on a bank account in a date range (expenses, bill payments and
+/// the rest, and paychecks when whoever makes the file may see payroll), voided ones marked void, as a CSV the bank's positive pay upload takes. The layout is remembered per
 /// account, and so is how far exports have gone, so the next one can pick up the day after.
 /// </summary>
 public sealed class PositivePayService(
@@ -46,20 +46,21 @@ public sealed class PositivePayService(
     }
 
     /// <summary>Checks dated in the range, oldest first, to send again. Only numeric references count as check numbers.</summary>
-    public Task<IReadOnlyList<PositivePayCheck>> ListAsync(Guid accountId, DateOnly from, DateOnly to, CancellationToken ct = default) =>
+    /// <param name="withPaychecks">Paychecks too: only for someone who may see payroll, since the file has each name and amount.</param>
+    public Task<IReadOnlyList<PositivePayCheck>> ListAsync(Guid accountId, DateOnly from, DateOnly to, bool withPaychecks = false, CancellationToken ct = default) =>
         to < from
             ? throw new DomainException("positive_pay.range_invalid", "The end date is before the start date.")
-            : ChecksAsync(accountId, (date, _) => date >= from && date <= to, ct);
+            : ChecksAsync(accountId, (date, _) => date >= from && date <= to, withPaychecks, ct);
 
     /// <summary>
     /// What the bank hasn't been told yet, whatever its date: new checks, and voids of ones it knows of. The first file for
     /// an account goes back <see cref="FirstFileDays"/> days, because older checks have long cleared; a range sends those.
     /// </summary>
-    public async Task<IReadOnlyList<PositivePayCheck>> UnsentAsync(Guid accountId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<PositivePayCheck>> UnsentAsync(Guid accountId, bool withPaychecks = false, CancellationToken ct = default)
     {
         var sentBefore = (await bank.GetPositivePaySettingsAsync(accountId, ct))?.LastExportedAt is not null;
         var from = sentBefore ? DateOnly.MinValue : CompanyTime.Today.AddDays(-FirstFileDays);
-        return await ChecksAsync(accountId, (date, needsSending) => needsSending && date >= from, ct);
+        return await ChecksAsync(accountId, (date, needsSending) => needsSending && date >= from, withPaychecks, ct);
     }
 
     /// <summary>How far back the first file for an account looks.</summary>
@@ -69,14 +70,15 @@ public sealed class PositivePayService(
     public const int PaycheckDays = 30;
 
     /// <summary>
-    /// Paychecks paid by numbered check from the account, oldest first. They aren't in the file: what each person is paid
-    /// stays with payroll, and a paycheck has no record of what the bank was told. So the page names them, for the person to
-    /// give the bank themselves. With no dates, those of the last <see cref="PaycheckDays"/> days and any dated ahead.
+    /// Paychecks paid by numbered check from the account that the bank hasn't been told of, oldest first. They're only in a
+    /// file made by someone who may see payroll: what each person is paid stays with payroll. So the page tells anyone else
+    /// their numbers. With no dates, those of the last <see cref="PaycheckDays"/> days and any dated ahead.
     /// </summary>
     public async Task<IReadOnlyList<PaycheckLeftOut>> PaychecksLeftOutAsync(Guid accountId, DateOnly? from, DateOnly? to, CancellationToken ct = default)
     {
         var filter = new Payroll.PaycheckFilter(PaidFrom: from ?? (to is null ? CompanyTime.Today.AddDays(-PaycheckDays) : null), PaidTo: to);
-        var paychecks = (await payroll.ReadPaychecksAsync(filter, ct)).Where(p => p.Number > 0 && p.BankAccountId == accountId && !p.IsHistory && IsCheckNumber(p.CheckNumber)).ToList();
+        var paychecks = (await payroll.ReadPaychecksAsync(filter, ct)).Where(p => p.Number > 0 && p.BankAccountId == accountId && !p.IsHistory && IsCheckNumber(p.CheckNumber)
+            && (from is not null || to is not null || p.NeedsSendingToBank(p.Status == Domain.Payroll.PaycheckStatus.Voided))).ToList();
         if (paychecks.Count == 0)
             return [];
         var names = (await payroll.ListEmployeesAsync(ct)).ToDictionary(e => e.Id, e => e.Name);
@@ -84,7 +86,7 @@ public sealed class PositivePayService(
             .Select(p => new PaycheckLeftOut(p.Id, p.PayDate, p.CheckNumber!.Trim(), p.Net, names.GetValueOrDefault(p.EmployeeId) ?? "", p.Status == Domain.Payroll.PaycheckStatus.Voided))];
     }
 
-    private async Task<IReadOnlyList<PositivePayCheck>> ChecksAsync(Guid accountId, Func<DateOnly, bool, bool> wanted, CancellationToken ct)
+    private async Task<IReadOnlyList<PositivePayCheck>> ChecksAsync(Guid accountId, Func<DateOnly, bool, bool> wanted, bool withPaychecks, CancellationToken ct)
     {
         EnsureBank((await accounts.GetChartAsync(ct)).Get(accountId));
         var vendors = (await purchases.ListVendorsAsync(ct)).ToDictionary(v => v.Id, v => v.DisplayName);
@@ -114,7 +116,18 @@ public sealed class PositivePayService(
                 && wanted(x.Refund.Date, x.Refund.NeedsSendingToBank(x.Refund.IsVoided)))
             .Select(x => new PositivePayCheck(CheckKind.RetainerRefund, x.Refund.Id, x.Refund.Date, x.Refund.Reference!.Trim(), x.Refund.Amount,
                 customers.GetValueOrDefault(x.Retainer.CustomerId) ?? string.Empty, x.Refund.IsVoided));
-        return expenses.Concat(payments).Concat(deposits).Concat(refunds).Concat(retainerRefunds)
+        IEnumerable<PositivePayCheck> paychecks = [];
+        if (withPaychecks)
+        {
+            var staff = (await payroll.ListEmployeesAsync(ct)).ToDictionary(e => e.Id, e => e.Name);
+            paychecks = (await payroll.ReadPaychecksAsync(new Payroll.PaycheckFilter(), ct))
+                .Where(p => p.Number > 0 && p.BankAccountId == accountId && !p.IsHistory && IsCheckNumber(p.CheckNumber)
+                    && wanted(p.PayDate, p.NeedsSendingToBank(p.Status == Domain.Payroll.PaycheckStatus.Voided)))
+                .Select(p => new PositivePayCheck(CheckKind.Paycheck, p.Id, p.PayDate, p.CheckNumber!.Trim(), p.Net, staff.GetValueOrDefault(p.EmployeeId) ?? string.Empty,
+                    p.Status == Domain.Payroll.PaycheckStatus.Voided));
+        }
+
+        return expenses.Concat(payments).Concat(paychecks).Concat(deposits).Concat(refunds).Concat(retainerRefunds)
             .OrderBy(c => c.Date)
             .ThenBy(c => c.Number.Length)
             .ThenBy(c => c.Number, StringComparer.Ordinal)
@@ -125,12 +138,12 @@ public sealed class PositivePayService(
     /// Writes the issue file and records, check by check, what the bank now knows. With no dates it holds everything the
     /// bank hasn't had; with dates, those dates' checks, to send again.
     /// </summary>
-    public async Task<PositivePayFile> ExportAsync(Guid accountId, DateOnly? from, DateOnly? to, PositivePayOptions options, CancellationToken ct = default)
+    public async Task<PositivePayFile> ExportAsync(Guid accountId, DateOnly? from, DateOnly? to, PositivePayOptions options, bool withPaychecks = false, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(options);
         var today = CompanyTime.Today;
         var ranged = from is not null || to is not null;
-        var checks = ranged ? await ListAsync(accountId, from ?? DateOnly.MinValue, to ?? today, ct) : await UnsentAsync(accountId, ct);
+        var checks = ranged ? await ListAsync(accountId, from ?? DateOnly.MinValue, to ?? today, withPaychecks, ct) : await UnsentAsync(accountId, withPaychecks, ct);
         if (checks.Count == 0)
             throw new DomainException("positive_pay.no_checks", ranged ? "There are no numbered checks on this account in that range." : "The bank knows of every numbered check on this account.");
 
@@ -162,6 +175,9 @@ public sealed class PositivePayService(
             {
                 case CheckKind.Expense:
                     (await bank.GetTransactionAsync(check.Id, ct))!.MarkSentToBank(now, check.Void);
+                    break;
+                case CheckKind.Paycheck:
+                    (await payroll.GetPaycheckAsync(check.Id, ct))!.MarkSentToBank(now, check.Void);
                     break;
                 case CheckKind.CustomerRefund:
                     (await sales.GetRefundAsync(check.Id, ct))!.MarkSentToBank(now, check.Void);

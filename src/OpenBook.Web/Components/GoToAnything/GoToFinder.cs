@@ -111,6 +111,8 @@ public sealed class GoToFinder(
         ["/payroll/quarters"] = "file form 941 940 w-2 w-3 year end payroll taxes g-7 dol-4 g-1003",
         ["/reports/january"] = "1099 1099-nec 1099-misc w-2 year end irs iris file contractors deadline due dates",
         ["/payroll/direct-deposit"] = "pay employees bank file ach nacha prenote",
+        ["/payroll/import"] = "import pay register payroll history from gusto adp paychex quickbooks previous paychecks year to date",
+        ["/payroll/compare"] = "parallel run check payroll against gusto adp paychex old service",
         ["/payroll/reports"] = "payroll register summary wages by employee",
         ["/accounts/new?type=Bank"] = "add bank account credit card checking savings new",
         ["/settings/forms"] = "logo colors invoice look",

@@ -40,6 +40,15 @@ public sealed record PayrollLiabilities(IReadOnlyList<AgencyLiabilities> Agencie
 public sealed record QuarterStatus(int Year, int Quarter, int Paychecks, bool Ended, DateOnly Due941, DateOnly DueGeorgia, IReadOnlyList<PayrollFiling> Filings)
 {
     public PayrollFiling? Filed(PayrollForm form) => Filings.FirstOrDefault(f => f.Form == form);
+
+    /// <summary>
+    /// No wages were paid, and its returns are owed all the same: the 941 is filed every quarter after the first one with
+    /// wages, unless the business hires only for a season or stopped paying wages (Form 941 instructions).
+    /// </summary>
+    public bool OwesZeroReturns { get; init; }
+
+    /// <summary>For a quarter with no wages, the states of the last quarter that had some: their reports are owed at zero too.</summary>
+    public IReadOnlyList<string> ZeroStates { get; init; } = [];
 }
 
 /// <summary>A return that's ready to file: its quarter (or year, for quarter 0) has ended and it isn't marked filed.</summary>
@@ -86,7 +95,7 @@ public interface IPayrollFormFiller
     bool Has941For(int year);
 
     /// <summary>Form 941 for the quarter, with Schedule B behind it for a semiweekly depositor.</summary>
-    byte[] Fill941(Form941 figures, PayrollEmployer employer);
+    byte[] Fill941(Form941 figures, PayrollEmployer employer, Form941Part3? about = null);
 
     /// <summary>Whether OpenBook has the IRS's Form 940 for that year (printed "940 for 2026").</summary>
     bool Has940For(int year);
@@ -192,6 +201,9 @@ public sealed partial class PayrollQuarterService(
         s.GeorgiaDolAccount,
     });
 
+    /// <summary>The state in the company's address, or null when it can't be read.</summary>
+    public async Task<string?> BasedInAsync(CancellationToken ct = default) => await companies.GetCompanyAsync(ct) is { } company ? Employer(company).State : null;
+
     // Liabilities and payments.
 
     /// <summary>Every deposit owed from approved paychecks (not those from before OpenBook), by agency, with the payments recorded against them.</summary>
@@ -210,9 +222,10 @@ public sealed partial class PayrollQuarterService(
         }.ToList();
         // The states with income tax other than Georgia (L10 P9): their withholding, on the company's payer type.
         var setups = await store.ListStateSetupsAsync(ct);
+        var basedIn = await BasedInAsync(ct);
         foreach (var state in PayrollStates.IncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code)))
         {
-            var payer = PayrollStates.PayerFor(state, setups.FirstOrDefault(x => x.State == state.Code)?.WithholdingPayer, settings.FederalSchedule);
+            var payer = PayrollStates.PayerFor(state, setups.FirstOrDefault(x => x.State == state.Code)?.WithholdingPayer, settings.FederalSchedule, basedIn);
             plans.Add((state.Withholding, Deposits.StateWithholding(state, checks.Where(c => c.WorkState == state.Code).Select(c => new Liability(c.PayDate, c.StateIncomeTax)), payer)));
         }
 
@@ -358,10 +371,23 @@ public sealed partial class PayrollQuarterService(
 
     /// <summary>Every quarter from the first paycheck's (or filing's) to today's, newest first.</summary>
     public async Task<IReadOnlyList<QuarterStatus>> QuartersAsync(DateOnly today, CancellationToken ct = default) =>
-        await QuartersAsync(today, [.. (await ApprovedAsync(ct)).Select(p => p.PayDate)], ct);
+        await QuartersAsync(today, [.. (await ApprovedAsync(ct)).Select(p => (p.PayDate, p.WorkState ?? PayrollStates.Georgia))], ct);
 
-    private async Task<IReadOnlyList<QuarterStatus>> QuartersAsync(DateOnly today, IReadOnlyCollection<DateOnly> paydays, CancellationToken ct)
+    /// <summary>The states whose reports a quarter without wages still owes: those of the last quarter that had some; none for a seasonal business or once wages stopped.</summary>
+    private static IReadOnlyList<string> ZeroStates(IReadOnlyList<QuarterCheck> all, int paychecks, DateOnly start, PayrollSettings settings)
     {
+        if (paychecks > 0 || settings.SeasonalEmployer || settings.WagesStoppedOn < start || all.Where(c => c.PayDate < start).Select(c => (DateOnly?)c.PayDate).Max() is not { } last)
+            return [];
+        var from = PayrollCalendar.QuarterStart(last.Year, PayrollCalendar.QuarterOf(last));
+        return [.. all.Where(c => c.PayDate >= from && c.PayDate <= last).Select(c => c.WorkState ?? (c.InGeorgia ? PayrollStates.Georgia : "")).Distinct()];
+    }
+
+    private async Task<IReadOnlyList<QuarterStatus>> QuartersAsync(DateOnly today, IReadOnlyCollection<(DateOnly Day, string State)> paid, CancellationToken ct)
+    {
+        List<DateOnly> paydays = [.. paid.Select(p => p.Day)];
+        var settings = await store.GetSettingsAsync(ct) ?? PayrollSettings.Create();
+        var firstPaid = paydays.Count == 0 ? (DateOnly?)null : paydays.Min();
+        IReadOnlyList<string> lastStates = [];
         var filings = await store.ListFilingsAsync(ct);
         var starts = paydays.Select(d => PayrollCalendar.QuarterStart(d.Year, PayrollCalendar.QuarterOf(d)))
             .Concat(filings.Where(f => f.Quarter != 0).Select(f => PayrollCalendar.QuarterStart(f.Year, f.Quarter))).ToList();
@@ -374,9 +400,14 @@ public sealed partial class PayrollQuarterService(
         {
             var (year, quarter) = (q.Year, PayrollCalendar.QuarterOf(q));
             var end = PayrollCalendar.QuarterEnd(year, quarter);
+            var states = paid.Where(p => p.Day >= q && p.Day <= end).Select(p => p.State).Distinct().Order(StringComparer.Ordinal).ToList();
+            if (states.Count > 0)
+                lastStates = states;
+            // Without wages: owed all the same, but for a seasonal business and once wages stopped for good.
+            var zero = states.Count == 0 && firstPaid < q && !settings.SeasonalEmployer && !(settings.WagesStoppedOn < q);
             list.Add(new QuarterStatus(year, quarter, paydays.Count(d => d >= q && d <= end), end < today,
                 PayrollCalendar.QuarterReturnDue(year, quarter, HolidayCalendar.DistrictOfColumbia), PayrollCalendar.QuarterReturnDue(year, quarter, HolidayCalendar.Georgia),
-                [.. filings.Where(f => f.Year == year && f.Quarter == quarter).OrderBy(f => f.Form)]));
+                [.. filings.Where(f => f.Year == year && f.Quarter == quarter).OrderBy(f => f.Form)]) { OwesZeroReturns = zero, ZeroStates = zero ? lastStates : [] });
         }
 
         list.Reverse();
@@ -390,14 +421,14 @@ public sealed partial class PayrollQuarterService(
             return [];
         var checks = (await ChecksAsync(ct)).Select(c => c.Check).ToList();
         var due = new List<PayrollReturnDue>();
-        foreach (var q in await QuartersAsync(today, [.. checks.Select(c => c.PayDate)], ct))
+        foreach (var q in await QuartersAsync(today, [.. checks.Select(c => (c.PayDate, c.WorkState ?? (c.InGeorgia ? PayrollStates.Georgia : "")))], ct))
         {
-            if (!q.Ended || q.Paychecks == 0)
+            if (!q.Ended || q.Paychecks == 0 && !q.OwesZeroReturns)
                 continue;
             var (start, end) = (PayrollCalendar.QuarterStart(q.Year, q.Quarter), PayrollCalendar.QuarterEnd(q.Year, q.Quarter));
             if (q.Filed(PayrollForm.Form941) is null)
                 due.Add(new PayrollReturnDue(PayrollForm.Form941, q.Year, q.Quarter, q.Due941));
-            if (checks.Any(c => c.InGeorgia && c.PayDate >= start && c.PayDate <= end))
+            if (checks.Any(c => c.InGeorgia && c.PayDate >= start && c.PayDate <= end) || q.ZeroStates.Contains(PayrollStates.Georgia))
             {
                 if (q.Filed(PayrollForm.GeorgiaG7) is null)
                     due.Add(new PayrollReturnDue(PayrollForm.GeorgiaG7, q.Year, q.Quarter, q.DueGeorgia));
@@ -406,14 +437,14 @@ public sealed partial class PayrollQuarterService(
             }
 
             // Each state with income tax other than Georgia wages were paid in (L10 P9): its quarter's withholding return.
-            foreach (var state in PayrollStates.IncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code && c.PayDate >= start && c.PayDate <= end)))
+            foreach (var state in PayrollStates.IncomeTax.Where(s => s.Code != PayrollStates.Georgia && (q.ZeroStates.Contains(s.Code) || checks.Any(c => c.WorkState == s.Code && c.PayDate >= start && c.PayDate <= end))))
             {
                 if (state.HasQuarterReturn(q.Quarter) && q.Filed(state.QuarterForm) is null)
                     due.Add(new PayrollReturnDue(state.QuarterForm, q.Year, q.Quarter, PayrollStates.WithholdingDue(state, StatePayer.Quarterly, start, end)));
             }
 
             // Each other state wages were paid in (L10 P7, P9): its unemployment report, and Washington's paid leave report.
-            foreach (var state in PayrollStates.Unemployment.Where(s => checks.Any(c => c.WorkState == s.Code && c.PayDate >= start && c.PayDate <= end)))
+            foreach (var state in PayrollStates.Unemployment.Where(s => q.ZeroStates.Contains(s.Code) || checks.Any(c => c.WorkState == s.Code && c.PayDate >= start && c.PayDate <= end)))
             {
                 if (q.Filed(state.Form) is null)
                     due.Add(new PayrollReturnDue(state.Form, q.Year, q.Quarter, PayrollStates.QuarterDue(state, q.Year, q.Quarter)));
@@ -424,12 +455,14 @@ public sealed partial class PayrollQuarterService(
 
         // The year's returns (P4b), once the year is over: W-2s and 940, and the G-1003 with Georgia wages.
         var filings = await store.ListFilingsAsync(ct);
+        var futaExempt = (await store.GetSettingsAsync(ct))?.FutaExempt == true;
         foreach (var year in checks.Select(c => c.PayDate.Year).Distinct().Where(y => new DateOnly(y, 12, 31) < today))
         {
             bool Filed(PayrollForm form) => filings.Any(f => f.Year == year && f.Quarter == 0 && f.Form == form);
             if (!Filed(PayrollForm.FormW2))
                 due.Add(new PayrollReturnDue(PayrollForm.FormW2, year, 0, YearForms.W2Due(year, HolidayCalendar.DistrictOfColumbia)));
-            if (!Filed(PayrollForm.Form940))
+            // A 501(c)(3) owes no federal unemployment tax and files no 940.
+            if (!Filed(PayrollForm.Form940) && !futaExempt)
                 due.Add(new PayrollReturnDue(PayrollForm.Form940, year, 0, YearForms.Form940Due(year)));
             if (checks.Any(c => c.PayDate.Year == year && (c.GeorgiaIncomeTax != 0m || c.GeorgiaIncomeWages != 0m)) && !Filed(PayrollForm.GeorgiaG1003))
                 due.Add(new PayrollReturnDue(PayrollForm.GeorgiaG1003, year, 0, YearForms.W2Due(year, HolidayCalendar.Georgia)));
@@ -453,6 +486,8 @@ public sealed partial class PayrollQuarterService(
         var settings = await store.GetSettingsAsync(ct) ?? PayrollSettings.Create();
         var company = await companies.GetRequiredCompanyAsync(ct);
         var checks = all.Where(c => c.PayDate >= start && c.PayDate <= end).ToList();
+        var zeroStates = ZeroStates(all, checks.Count, start, settings);
+        bool Reports(string code) => checks.Any(c => c.WorkState == code) || zeroStates.Contains(code);
         var payments = (await store.ListPaymentsAsync(ct)).Where(p => p.Counts && p.PeriodEnd >= start && p.PeriodEnd <= end).ToList();
         var filings = (await store.ListFilingsAsync(ct)).ToList();
         var deposits = payments.Where(p => p.Agency == PayrollAgency.Irs941).Sum(p => p.Amount);
@@ -500,18 +535,18 @@ public sealed partial class PayrollQuarterService(
         // The states with income tax other than Georgia (L10 P9): the quarter's withholding by month, and what was paid.
         var setups = await store.ListStateSetupsAsync(ct);
         var withholding = new List<StateWithholdingReport>();
-        foreach (var state in PayrollStates.IncomeTax.Where(s => checks.Any(c => c.WorkState == s.Code)))
+        foreach (var state in PayrollStates.IncomeTax.Where(s => s.Code != PayrollStates.Georgia && Reports(s.Code)))
         {
             var setup = setups.FirstOrDefault(x => x.State == state.Code);
             withholding.Add(StateWithholdingReport.Build(state, year, quarter, checks,
-                [.. payments.Where(p => p.Agency == state.Withholding).Select(p => (p.PeriodEnd, p.Amount))], PayrollStates.PayerFor(state, setup?.WithholdingPayer, settings.FederalSchedule)));
+                [.. payments.Where(p => p.Agency == state.Withholding).Select(p => (p.PeriodEnd, p.Amount))], PayrollStates.PayerFor(state, setup?.WithholdingPayer, settings.FederalSchedule, employer.State)));
             if (string.IsNullOrWhiteSpace(setup?.WithholdingNumber))
                 warnings.Add($"Add your {state.Name} withholding account number in Payroll settings: the {state.QuarterReturn} and the W-2s need it.");
         }
 
         // The other states (L10 P7, P9): each one's unemployment report from its paychecks, at the company's rate (or the new employer rate).
         var states = new List<StateUnemploymentReport>();
-        foreach (var state in PayrollStates.Unemployment.Where(s => checks.Any(c => c.WorkState == s.Code)))
+        foreach (var state in PayrollStates.Unemployment.Where(s => Reports(s.Code)))
         {
             var setup = setups.FirstOrDefault(x => x.State == state.Code);
             var (table, _) = PayrollTables.StateFor(state.Code, start);
@@ -625,9 +660,17 @@ public sealed partial class PayrollQuarterService(
         if (!forms.Has941For(year))
             throw new DomainException("form941.no_form", $"This version of OpenBook doesn't have the IRS's Form 941 for {year} yet. Update OpenBook, or copy the figures from this page onto the form.");
         var report = await QuarterAsync(year, quarter, ct);
-        if (report.Paychecks == 0)
-            throw new DomainException("form941.empty", "No paychecks were paid this quarter.");
-        return ($"Form 941 {year} Q{quarter}.pdf", forms.Fill941(report.Federal, report.Employer));
+        // A quarter without wages has a return of zeros once there was a quarter with some.
+        if (report.Paychecks == 0 && !(await store.ReadPaychecksAsync(new PaycheckFilter(Status: PaycheckStatus.Approved, PaidTo: PayrollCalendar.QuarterEnd(year, quarter)), ct)).Any())
+            throw new DomainException("form941.empty", "No paychecks were paid by the end of this quarter.");
+        return ($"Form 941 {year} Q{quarter}.pdf", forms.Fill941(report.Federal, report.Employer, Part3(report)));
+    }
+
+    /// <summary>Part 3 of the quarter's 941: wages stopped for good in it (line 17), or the business hires for a season (line 18).</summary>
+    internal static Form941Part3 Part3(QuarterReport report)
+    {
+        var (start, end) = (PayrollCalendar.QuarterStart(report.Year, report.Quarter), PayrollCalendar.QuarterEnd(report.Year, report.Quarter));
+        return new Form941Part3(report.Settings.WagesStoppedOn is { } last && last >= start && last <= end ? last : null, report.Settings.SeasonalEmployer);
     }
 
     // New hires.

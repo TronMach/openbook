@@ -84,6 +84,14 @@ public interface IPayrollStore
 
     void Add(PayrollPayment payment);
 
+    /// <summary>The pay registers brought in, taken back ones too, newest first.</summary>
+    Task<IReadOnlyList<PayRegisterImport>> ListImportsAsync(CancellationToken ct);
+
+    /// <summary>The paychecks one pay register made, tracked for changes.</summary>
+    Task<IReadOnlyList<Paycheck>> ListImportPaychecksAsync(Guid importId, CancellationToken ct);
+
+    void Add(PayRegisterImport import);
+
     void Add(PayrollFiling filing);
 
     void Remove(PayrollFiling filing);
@@ -116,6 +124,8 @@ public sealed record PaycheckFilter(Guid? EmployeeId = null, PaycheckStatus? Sta
 
 /// <summary>What a paycheck form sends: the period, the hours and extra pay, and any amounts typed over the calculated ones.</summary>
 /// <param name="SalaryAmount">This check's salary when it isn't the usual share (a first or last check); null for the usual.</param>
+/// <param name="RegularAmount">An hourly employee's regular pay when it isn't the hours at the rate (a raise inside the period, another rate for some hours); null for hours × rate.</param>
+/// <param name="OvertimeAmount">Overtime pay when it isn't the hours at half again the rate (worked out week by week with a bonus in it); null for the usual.</param>
 /// <param name="Typed">Taxes typed over the calculation. A paycheck from before OpenBook types every tax it withheld.</param>
 /// <param name="IsHistory">From before OpenBook: counted in the year's totals, posts nothing.</param>
 /// <param name="CashTips">Cash tips the employee reported for the period: taxed, not paid again.</param>
@@ -124,7 +134,7 @@ public sealed record PaycheckFilter(Guid? EmployeeId = null, PaycheckStatus? Sta
 public sealed record PaycheckDraft(
     Guid EmployeeId, DateOnly PeriodStart, DateOnly PeriodEnd, DateOnly PayDate, decimal? RegularHours = null, decimal? OvertimeHours = null,
     decimal? SalaryAmount = null, decimal Bonus = 0m, decimal Commission = 0m, IReadOnlyDictionary<PayLineKind, decimal>? Typed = null, bool IsHistory = false,
-    string? Memo = null, decimal CashTips = 0m, decimal ChargedTips = 0m);
+    string? Memo = null, decimal CashTips = 0m, decimal ChargedTips = 0m, decimal? RegularAmount = null, decimal? OvertimeAmount = null);
 
 /// <summary>A paycheck with its employee's name, for lists and the paycheck page.</summary>
 public sealed record PaycheckView(Paycheck Paycheck, string EmployeeName);
@@ -217,6 +227,37 @@ public sealed class PayrollService(
                 JsonSerializer.Serialize(new { WorkweekStart = before.ToString() }), JsonSerializer.Serialize(new { WorkweekStart = settings.WorkweekStart.ToString() })));
         }
 
+        await store.SaveChangesAsync(ct);
+        return settings;
+    }
+
+    /// <summary>
+    /// Facts about the business that change what it owes and files: a 501(c)(3) (no FUTA, no 940), hiring only for a season,
+    /// and the last day wages were paid once it stopped paying them.
+    /// </summary>
+    public Task<PayrollSettings> SetEmployerFactsAsync(bool futaExempt, bool seasonal, DateOnly? wagesStoppedOn, CancellationToken ct = default) =>
+        ChangeSettingsAsync(s => s.SetEmployerFacts(futaExempt, seasonal, wagesStoppedOn), s => new { s.FutaExempt, s.SeasonalEmployer, s.WagesStoppedOn }, ct);
+
+    /// <summary>Notes the day someone accepted the comparison with the old payroll service, or clears it.</summary>
+    internal Task<PayrollSettings> SetComparedAsync(DateOnly? on, string by, CancellationToken ct) =>
+        ChangeSettingsAsync(s => s.SetCompared(on, by), s => new { s.ComparedOn, s.ComparedBy }, ct);
+
+    /// <summary>Changes payroll's settings, with an audit record of what's in <paramref name="shown"/> when it changed.</summary>
+    private async Task<PayrollSettings> ChangeSettingsAsync(Action<PayrollSettings> change, Func<PayrollSettings, object> shown, CancellationToken ct)
+    {
+        await EnsureOnAsync(ct);
+        var settings = await store.GetSettingsAsync(ct);
+        if (settings is null)
+        {
+            settings = PayrollSettings.Create();
+            store.Add(settings);
+        }
+
+        var before = JsonSerializer.Serialize(shown(settings));
+        change(settings);
+        var after = JsonSerializer.Serialize(shown(settings));
+        if (after != before)
+            store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, SettingsEntity, settings.Id, before, after));
         await store.SaveChangesAsync(ct);
         return settings;
     }
@@ -474,6 +515,20 @@ public sealed class PayrollService(
     }
 
     /// <summary>
+    /// The yearly limits an employee's standing paychecks come up short of (<see cref="YearLimits"/>), as sentences: what a
+    /// voided paycheck that had used a limit up leaves behind. Null <paramref name="employeeId"/> is everyone.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> LimitGapsAsync(int year, Guid? employeeId = null, CancellationToken ct = default)
+    {
+        var settings = await GetSettingsAsync(ct);
+        var gaps = YearLimits.Gaps(year, await store.ReadPaychecksAsync(PaycheckFilter.Year(year, employeeId), ct), settings.FutaExempt);
+        if (gaps.Count == 0)
+            return [];
+        var names = (await store.ListEmployeesAsync(ct)).ToDictionary(e => e.Id, e => e.Name);
+        return [.. gaps.Select(g => $"{names.GetValueOrDefault(g.EmployeeId) ?? "An employee"}: {g.Tax} was taken on {g.Taxed:N2} of {year}'s wages and is owed on {g.Expected:N2}, because a paycheck that had used up the year's limit was voided or typed in later. The next paycheck paid in {year} takes the {g.Missing:N2} by itself. If there won't be one, void the latest paycheck and make its replacement.")];
+    }
+
+    /// <summary>
     /// A voided paycheck's time sheets can be returned and changed again, unless another approved paycheck paid hours
     /// from them too (a week split between two pay periods).
     /// </summary>
@@ -499,7 +554,7 @@ public sealed class PayrollService(
     }
 
     /// <summary>Employed by the period's first day, or hired soon enough after the pay date; the rule a paycheck is made, changed and approved by.</summary>
-    private static void EnsureEmployed(Employee employee, DateOnly periodStart, DateOnly payDate)
+    internal static void EnsureEmployed(Employee employee, DateOnly periodStart, DateOnly payDate)
     {
         if (payDate < employee.HireDate.AddDays(-31) || employee.EndDate is { } end && periodStart > end)
             throw new DomainException("paycheck.not_employed", $"{employee.Name} wasn't employed in that pay period, by the hire date and last day on their page.");
@@ -515,10 +570,14 @@ public sealed class PayrollService(
         ArgumentNullException.ThrowIfNull(paycheck);
         var (regular, overtime) = hours ?? HoursOn(paycheck);
         // No salary line is a salary of nothing (a bonus on its own), not the usual share, unless it was worked out as hourly pay.
-        decimal? salary = paycheck.Lines.Any(l => l.Kind == PayLineKind.Regular) ? null : paycheck.Amount(PayLineKind.Salary);
+        // A salary that wasn't typed over isn't carried, so a raise entered since counts; one from before that was noted (no calculated amount) is taken as typed.
+        var salaryLine = paycheck.Lines.FirstOrDefault(l => l.Kind == PayLineKind.Salary);
+        decimal? salary = paycheck.Lines.Any(l => l.Kind == PayLineKind.Regular) || salaryLine is { Calculated: not null, Overridden: false } ? null : salaryLine?.Amount ?? 0m;
+        decimal? TypedPay(PayLineKind kind) => paycheck.Lines.FirstOrDefault(l => l.Kind == kind) is { Overridden: true } line ? line.Amount : null;
         return new PaycheckDraft(paycheck.EmployeeId, paycheck.PeriodStart, paycheck.PeriodEnd, paycheck.PayDate, regular, overtime, salary,
-            paycheck.Amount(PayLineKind.Bonus), paycheck.Amount(PayLineKind.Commission), paycheck.Lines.Where(l => l.Overridden).ToDictionary(l => l.Kind, l => l.Amount),
-            paycheck.IsHistory, paycheck.Memo, paycheck.Amount(PayLineKind.CashTips), paycheck.Amount(PayLineKind.ChargedTips));
+            paycheck.Amount(PayLineKind.Bonus), paycheck.Amount(PayLineKind.Commission), paycheck.Lines.Where(l => l.Overridden && !PayLineKinds.IsEarning(l.Kind)).ToDictionary(l => l.Kind, l => l.Amount),
+            paycheck.IsHistory, paycheck.Memo, paycheck.Amount(PayLineKind.CashTips), paycheck.Amount(PayLineKind.ChargedTips),
+            TypedPay(PayLineKind.Regular), TypedPay(PayLineKind.Overtime));
     }
 
     /// <summary>
@@ -549,7 +608,7 @@ public sealed class PayrollService(
     internal async Task<IReadOnlyList<Paycheck>> PaidForPeriodAsync(DateOnly start, DateOnly end, Guid? employeeId, CancellationToken ct) =>
         [.. (await store.ReadPaychecksAsync(new PaycheckFilter(employeeId, PaycheckStatus.Approved, PeriodFrom: start, PeriodTo: end), ct)).Where(p => !p.IsHistory && HasRegularPay(p))];
 
-    private static bool HasRegularPay(Paycheck paycheck) =>
+    internal static bool HasRegularPay(Paycheck paycheck) =>
         paycheck.Lines.Any(l => l.Kind is PayLineKind.Regular or PayLineKind.Salary or PayLineKind.Overtime);
 
     /// <summary>For a draft made by hand with regular pay: the paycheck its employee already has for that period, to say so. More pay for a period can be meant.</summary>
@@ -576,7 +635,12 @@ public sealed class PayrollService(
     /// <remarks>A state with no income tax's unemployment wages count only paychecks worked out for the same state (<paramref name="state"/>).</remarks>
     internal async Task<YearToDate> YearToDateAsync(Guid employeeId, DateOnly payDate, Guid excluding, CancellationToken ct, string? state = null)
     {
-        var others = (await store.ReadPaychecksAsync(PaycheckFilter.Year(payDate.Year, employeeId), ct)).Where(p => p.Id != excluding).ToList();
+        return YearToDateOf((await store.ReadPaychecksAsync(PaycheckFilter.Year(payDate.Year, employeeId), ct)).Where(p => p.Id != excluding).ToList(), state);
+    }
+
+    /// <summary>What a set of paychecks (one employee's, one year's) comes to, for the caps and limits.</summary>
+    internal static YearToDate YearToDateOf(IReadOnlyCollection<Paycheck> others, string? state)
+    {
         var sameState = others.Where(p => p.WorkState == state).ToList();
         return new YearToDate(
             others.Sum(p => p.SocialSecurityWages), others.Sum(p => p.MedicareWages), others.Sum(p => p.FutaWages), others.Sum(p => p.GeorgiaSutaWages),
@@ -587,9 +651,12 @@ public sealed class PayrollService(
             others.Sum(p => p.Amount(PayLineKind.SocialSecurity) + p.UncollectedSocialSecurity));
     }
 
-    internal async Task FillAsync(Paycheck paycheck, Employee employee, PaycheckDraft draft, CancellationToken ct)
+    internal Task FillAsync(Paycheck paycheck, Employee employee, PaycheckDraft draft, CancellationToken ct) => FillAsync(paycheck, employee, draft, null, ct);
+
+    /// <param name="yearSoFar">The employee's year so far when the caller knows it (paychecks not saved yet, or only the earlier ones); null reads it.</param>
+    internal async Task FillAsync(Paycheck paycheck, Employee employee, PaycheckDraft draft, YearToDate? yearSoFar, CancellationToken ct)
     {
-        var (earnings, warnings, qualifiedOvertime) = Earnings(employee, draft);
+        var (earnings, warnings, qualifiedOvertime, usualPay) = Earnings(employee, draft);
         var typed = new Dictionary<PayLineKind, decimal>(draft.Typed ?? new Dictionary<PayLineKind, decimal>());
         // A paycheck from before OpenBook withheld what its old service says: a tax left blank was none.
         if (draft.IsHistory)
@@ -611,14 +678,14 @@ public sealed class PayrollService(
             warnings.Add($"This paycheck has only a bonus or commission, and takes the usual deductions of {usual:N2} as well. If the period's regular paycheck takes them, type 0 for them on this one.");
         var settings = await GetSettingsAsync(ct);
         paycheck.ForState(employee.WorkState);
-        var ytd = await YearToDateAsync(employee.Id, draft.PayDate, paycheck.Id, ct, employee.WorkState);
+        var ytd = yearSoFar ?? await YearToDateAsync(employee.Id, draft.PayDate, paycheck.Id, ct, employee.WorkState);
         var setup = (await store.ListStateSetupsAsync(ct)).FirstOrDefault(s => s.State == employee.WorkState);
         var state = employee.StateFor(setup);
         try
         {
             var result = PayCalculator.Calculate(new PayInput(employee.Frequency, draft.PayDate, [.. earnings.Select(e => (e.Kind, e.Amount))],
                 employee.FederalOn(draft.PayDate), employee.Georgia, ytd, settings.SutaPercentFor(draft.PayDate.Year), benefits, employee.AgeAtEndOf(draft.PayDate.Year),
-                benefits.Count > 0 && setups.Any(b => b.HsaFamily && b.RunsOn(draft.PayDate)), state, employee.StateIncome));
+                benefits.Count > 0 && setups.Any(b => b.HsaFamily && b.RunsOn(draft.PayDate)), state, employee.StateIncome, settings.FutaExempt));
             if (!draft.IsHistory && draft.PayDate > employee.ExemptThrough)
                 warnings.Add($"{employee.Name}'s exemption from federal income tax ended {employee.ExemptThrough:MMMM d, yyyy}, so tax is withheld as single with no adjustments. When you have a new W-4, type it on {employee.Name}'s page with the day you got it, and work this paycheck out again.");
             else if (!draft.IsHistory && employee is { HasW4: true, FederalExempt: true, W4ReceivedOn: null })
@@ -632,7 +699,7 @@ public sealed class PayrollService(
                 warnings.Add(stateRateWarning);
             if (warnings.Count > 0)
                 result = result with { Warnings = [.. result.Warnings, .. warnings] };
-            paycheck.Calculated(earnings, result, typed, JsonSerializer.Serialize(result.Steps), qualifiedOvertime);
+            paycheck.Calculated(earnings, result, typed, JsonSerializer.Serialize(result.Steps), qualifiedOvertime, usualPay);
         }
         catch (DomainException ex) when (ex.Code == "payroll.no_federal_table" && draft.IsHistory)
         {
@@ -643,7 +710,7 @@ public sealed class PayrollService(
             var fica = gross - benefits.Where(b => PayLineKinds.BeforeFica(b.Kind)).Sum(b => b.Amount);
             paycheck.Typed([.. earnings, .. typed.Where(t => !PayLineKinds.IsBenefit(t.Key)).Select(t => (t.Key, t.Value, (decimal?)null, (decimal?)null)),
                     .. benefits.Select(b => (b.Kind, b.Amount, (decimal?)null, (decimal?)null))],
-                new TaxableWages(income, fica, fica, fica, employee.WorksInGeorgia ? income : 0m, employee.WorksInGeorgia ? fica : 0m, Math.Min(tips, fica),
+                new TaxableWages(income, fica, fica, settings.FutaExempt ? 0m : fica, employee.WorksInGeorgia ? income : 0m, employee.WorksInGeorgia ? fica : 0m, Math.Min(tips, fica),
                     PayrollStates.Find(state?.Code)?.UnemploymentWages(gross, gross - fica) ?? 0m, state?.Code == PayrollStates.Washington ? fica - Math.Min(tips, fica) : 0m, employee.StateIncome is null ? 0m : income),
                 qualifiedOvertime);
         }
@@ -683,10 +750,12 @@ public sealed class PayrollService(
     /// Also gives the qualified overtime for W-2 box 12 TT: the premium the FLSA requires, half the regular rate for each
     /// overtime hour (with a weekly check's bonus and commission in that rate, whose overtime share is all premium).
     /// </remarks>
-    internal static (List<(PayLineKind Kind, decimal Amount, decimal? Hours, decimal? Rate)> Lines, List<string> Warnings, decimal QualifiedOvertime) Earnings(
+    /// <returns><c>Usual</c> holds what the hours at the rate, or the salary's share, come to, beside pay that was typed over.</returns>
+    internal static (List<(PayLineKind Kind, decimal Amount, decimal? Hours, decimal? Rate)> Lines, List<string> Warnings, decimal QualifiedOvertime, Dictionary<PayLineKind, decimal> Usual) Earnings(
         Employee employee, PaycheckDraft draft)
     {
         var lines = new List<(PayLineKind, decimal, decimal?, decimal?)>();
+        var usual = new Dictionary<PayLineKind, decimal>();
         var warnings = new List<string>();
         // One from before OpenBook may sum up a quarter or the year so far.
         var most = draft.IsHistory ? 5_000m : 400m;
@@ -707,20 +776,31 @@ public sealed class PayrollService(
         // The rate on the period's last day (a change of pay that starts inside the period isn't split).
         var rate = employee.HourlyRateOn(draft.PeriodEnd);
         if (employee.RateChangeInside(draft.PeriodStart, draft.PeriodEnd) is { } change)
-            warnings.Add($"{employee.Name}'s pay changed on {change.EffectiveFrom:d}, inside this pay period: the new rate is used for all of it. If part of the period is at the old rate, type the amounts.");
+            warnings.Add($"{employee.Name}'s pay changed on {change.EffectiveFrom:d}, inside this pay period: the new rate is used for all of it. If part of the period is at the old rate, type the {(employee.PayType == PayType.Hourly ? "regular pay" : "salary")} for it.");
         if (employee.PayType == PayType.Hourly)
         {
-            if (regularHours > 0m)
-                lines.Add((PayLineKind.Regular, Round(regularHours * rate), regularHours, rate));
+            var worked = Round(regularHours * rate);
+            var regular = draft.RegularAmount is { } typed ? Money2(typed, "Regular pay") : worked;
+            if (regular > 0m)
+                lines.Add((PayLineKind.Regular, regular, regularHours > 0m ? regularHours : null, regular == worked ? rate : null));
+            if (!draft.IsHistory)
+                usual[PayLineKind.Regular] = worked;
         }
         else
         {
-            var salary = draft.SalaryAmount is { } typed ? Money2(typed, "Salary") : employee.SalaryPerPeriodOn(draft.PeriodEnd);
+            var share = draft.IsHistory ? employee.SalaryPerPeriodOn(draft.PeriodEnd) : UsualSalary(employee, draft.PeriodStart, draft.PeriodEnd);
+            if (draft.SalaryAmount is null && !draft.IsHistory && share != employee.SalaryPerPeriodOn(draft.PeriodEnd))
+                warnings.Add($"{employee.Name} wasn't employed for the whole pay period, by the dates on their page, so the salary is the part for the weekdays they were: {share:N2}.");
+            var salary = draft.SalaryAmount is { } typed ? Money2(typed, "Salary") : share;
+            if (!draft.IsHistory)
+                usual[PayLineKind.Salary] = share;
             if (salary > 0m)
                 lines.Add((PayLineKind.Salary, salary, regularHours > 0m ? regularHours : null, null));
         }
 
-        if (overtimeHours > 0m)
+        if (draft.OvertimeAmount is { } typedOvertime && Money2(typedOvertime, "Overtime pay") > 0m && employee.OvertimeExempt)
+            throw new DomainException("paycheck.overtime_exempt", $"{employee.Name} is exempt from overtime, so this paycheck can't have overtime pay.");
+        if (overtimeHours > 0m || draft.OvertimeAmount > 0m)
         {
             var overtimeRate = rate * 1.5m;
             var amount = overtimeHours * overtimeRate;
@@ -735,12 +815,25 @@ public sealed class PayrollService(
                     amount += extra;
                     premium += extra;
                 }
-                else
-                    warnings.Add("A bonus or commission on a paycheck covering more than one workweek raises the overtime rate for the weeks it was earned in. Work out each week's overtime and type it in if it differs.");
+                else if (draft.OvertimeAmount is null)
+                    warnings.Add("A bonus or commission on a paycheck covering more than one workweek raises the overtime rate for the weeks it was earned in. Work out each week's overtime and type the overtime pay if it differs.");
             }
 
-            lines.Add((PayLineKind.Overtime, Round(amount), overtimeHours, decimal.Round(overtimeRate, 4)));
-            qualifiedOvertime = Math.Min(Round(premium), Round(amount));
+            var workedOvertime = Round(amount);
+            if (!draft.IsHistory)
+                usual[PayLineKind.Overtime] = workedOvertime;
+            if (draft.OvertimeAmount is { } typed && typed != workedOvertime)
+            {
+                // Typed overtime is time and a half of whatever rate it was worked out at: a third of it is the premium.
+                if (typed > 0m)
+                    lines.Add((PayLineKind.Overtime, typed, overtimeHours > 0m ? overtimeHours : null, null));
+                qualifiedOvertime = Round(typed / 3m);
+            }
+            else
+            {
+                lines.Add((PayLineKind.Overtime, workedOvertime, overtimeHours, decimal.Round(overtimeRate, 4)));
+                qualifiedOvertime = Math.Min(Round(premium), workedOvertime);
+            }
         }
 
         if (bonus > 0m)
@@ -753,7 +846,14 @@ public sealed class PayrollService(
             lines.Add((PayLineKind.ChargedTips, chargedTips, null, null));
         if (lines.Count == 0)
             throw new DomainException("paycheck.nothing", "Enter the hours worked or the pay for this paycheck.");
-        return (lines, warnings, qualifiedOvertime);
+        return (lines, warnings, qualifiedOvertime, usual);
+    }
+
+    /// <summary>A salary's share for a pay period, in part for someone who started or left in it; the whole share when the dates on their page miss the period altogether.</summary>
+    public static decimal UsualSalary(Employee employee, DateOnly start, DateOnly end)
+    {
+        ArgumentNullException.ThrowIfNull(employee);
+        return employee.SalaryFor(start, end) is var part && part > 0m ? part : employee.SalaryPerPeriodOn(end);
     }
 
     /// <summary>Where a paycheck's net pay is credited: Net Pay Clearing until its direct deposit file is made, else the bank.</summary>

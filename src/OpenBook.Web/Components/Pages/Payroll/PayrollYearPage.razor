@@ -212,58 +212,65 @@
 
         <section class="card" id="940" aria-labelledby="f940-title">
             <h2 id="f940-title">@L["Form 940"] <span class="muted">@L["due {0}", r.Due940.ToString("d")]</span></h2>
-            <table class="data">
-                <thead><tr><th>@L["Line"]</th><th>@L["What it is"]</th><th class="num">@L["Amount"]</th></tr></thead>
-                <tbody>
-                    <tr><td>1a</td><td>@L["State where you paid unemployment tax"]</td><td class="num">@(f.MultiState ? L["more than one (1b)"].Value : f.State ?? "")</td></tr>
-                    <tr><td>3</td><td>@L["Total payments to all employees"]</td><td class="num">@f.TotalPayments.ToString("N2")</td></tr>
-                    <tr><td>4</td><td>@L["Payments exempt from FUTA tax"]</td><td class="num">@f.ExemptPayments.ToString("N2")</td></tr>
-                    <tr><td>5</td><td>@L["Payments to each employee over the wage base"]</td><td class="num">@f.OverWageBase.ToString("N2")</td></tr>
-                    <tr><td>6</td><td>@L["Subtotal"]</td><td class="num">@f.Subtotal.ToString("N2")</td></tr>
-                    <tr><td>7</td><td>@L["Total taxable FUTA wages"]</td><td class="num">@f.TaxableWages.ToString("N2")</td></tr>
-                    <tr><td>8</td><td>@L["FUTA tax before adjustments (× 0.006)"]</td><td class="num">@f.Tax.ToString("N2")</td></tr>
-                    <tr><td>12</td><td>@L["Total FUTA tax after adjustments"]</td><td class="num"><strong>@f.Tax.ToString("N2")</strong></td></tr>
-                    <tr><td>13</td><td>@L["FUTA tax deposited for the year"]</td><td class="num">@f.Deposits.ToString("N2")</td></tr>
-                    @if (f.BalanceDue > 0m)
-                    {
-                        <tr><td>14</td><td>@L["Balance due"]</td><td class="num">@f.BalanceDue.ToString("N2")</td></tr>
-                    }
-                    @if (f.Overpayment > 0m)
-                    {
-                        <tr><td>15</td><td>@L["Overpayment: on the form, choose to apply it to the next return or have it refunded"]</td><td class="num">@f.Overpayment.ToString("N2")</td></tr>
-                    }
-                </tbody>
-            </table>
-            @if (f.HasPart5)
+            @if (r.Settings.FutaExempt)
             {
-                <h3>@L["Part 5: FUTA tax liability by quarter"]</h3>
-                <table class="data">
-                    <thead><tr><th>@L["Quarter"]</th><th class="num">@L["Liability"]</th></tr></thead>
-                    <tbody>
-                        @for (var q = 0; q < 4; q++)
-                        {
-                            <tr><td>@L["Quarter {0}", q + 1]</td><td class="num">@f.QuarterLiability[q].ToString("N2")</td></tr>
-                        }
-                        <tr><td><strong>@L["Total (equals line 12)"]</strong></td><td class="num"><strong>@f.QuarterLiability.Sum().ToString("N2")</strong></td></tr>
-                    </tbody>
-                </table>
-            }
-            <p class="hint">@L["Lines 9 and 10 (wages excluded from state unemployment tax, or state tax paid late) and 11 (a credit reduction state) are left blank: they don't apply to a Georgia employer that paid its DOL-4s on time. If they apply to you, fill them in on the form."]</p>
-            <div class="actions">
-                @if (r.CanFill940 && r.Paychecks > 0)
-                {
-                    <ActionLink Class="button" Href="@($"/payroll/years/{Year}/940.pdf")" target="_blank">@L["Form 940 (PDF)"]</ActionLink>
-                }
-            </div>
-            @if (!r.CanFill940)
-            {
-                <p class="hint">@L["This version of OpenBook doesn't have the IRS's Form 940 for {0} yet. Update OpenBook, or copy these figures onto the form from irs.gov.", Year]</p>
+                <p>@L["Payroll settings says this is a 501(c)(3) organization, which owes no federal unemployment tax and files no Form 940."] <a href="/payroll/settings#employer">@L["Payroll settings"]</a></p>
             }
             else
             {
-                <p class="hint">@L["The IRS's own fillable form, filled in. Check it, answer Parts 6 and 7, sign it and file it. OpenBook doesn't file it."]</p>
+                <table class="data">
+                    <thead><tr><th>@L["Line"]</th><th>@L["What it is"]</th><th class="num">@L["Amount"]</th></tr></thead>
+                    <tbody>
+                        <tr><td>1a</td><td>@L["State where you paid unemployment tax"]</td><td class="num">@(f.MultiState ? L["more than one (1b)"].Value : f.State ?? "")</td></tr>
+                        <tr><td>3</td><td>@L["Total payments to all employees"]</td><td class="num">@f.TotalPayments.ToString("N2")</td></tr>
+                        <tr><td>4</td><td>@L["Payments exempt from FUTA tax"]</td><td class="num">@f.ExemptPayments.ToString("N2")</td></tr>
+                        <tr><td>5</td><td>@L["Payments to each employee over the wage base"]</td><td class="num">@f.OverWageBase.ToString("N2")</td></tr>
+                        <tr><td>6</td><td>@L["Subtotal"]</td><td class="num">@f.Subtotal.ToString("N2")</td></tr>
+                        <tr><td>7</td><td>@L["Total taxable FUTA wages"]</td><td class="num">@f.TaxableWages.ToString("N2")</td></tr>
+                        <tr><td>8</td><td>@L["FUTA tax before adjustments (× 0.006)"]</td><td class="num">@f.Tax.ToString("N2")</td></tr>
+                        <tr><td>12</td><td>@L["Total FUTA tax after adjustments"]</td><td class="num"><strong>@f.Tax.ToString("N2")</strong></td></tr>
+                        <tr><td>13</td><td>@L["FUTA tax deposited for the year"]</td><td class="num">@f.Deposits.ToString("N2")</td></tr>
+                        @if (f.BalanceDue > 0m)
+                        {
+                            <tr><td>14</td><td>@L["Balance due"]</td><td class="num">@f.BalanceDue.ToString("N2")</td></tr>
+                        }
+                        @if (f.Overpayment > 0m)
+                        {
+                            <tr><td>15</td><td>@L["Overpayment: on the form, choose to apply it to the next return or have it refunded"]</td><td class="num">@f.Overpayment.ToString("N2")</td></tr>
+                        }
+                    </tbody>
+                </table>
+                @if (f.HasPart5)
+                {
+                    <h3>@L["Part 5: FUTA tax liability by quarter"]</h3>
+                    <table class="data">
+                        <thead><tr><th>@L["Quarter"]</th><th class="num">@L["Liability"]</th></tr></thead>
+                        <tbody>
+                            @for (var q = 0; q < 4; q++)
+                            {
+                                <tr><td>@L["Quarter {0}", q + 1]</td><td class="num">@f.QuarterLiability[q].ToString("N2")</td></tr>
+                            }
+                            <tr><td><strong>@L["Total (equals line 12)"]</strong></td><td class="num"><strong>@f.QuarterLiability.Sum().ToString("N2")</strong></td></tr>
+                        </tbody>
+                    </table>
+                }
+                <p class="hint">@L["Lines 9 and 10 (wages excluded from state unemployment tax, or state tax paid late) and 11 (a credit reduction state) are left blank: they don't apply to a Georgia employer that paid its DOL-4s on time. If they apply to you, fill them in on the form."]</p>
+                <div class="actions">
+                    @if (r.CanFill940 && r.Paychecks > 0)
+                    {
+                        <ActionLink Class="button" Href="@($"/payroll/years/{Year}/940.pdf")" target="_blank">@L["Form 940 (PDF)"]</ActionLink>
+                    }
+                </div>
+                @if (!r.CanFill940)
+                {
+                    <p class="hint">@L["This version of OpenBook doesn't have the IRS's Form 940 for {0} yet. Update OpenBook, or copy these figures onto the form from irs.gov.", Year]</p>
+                }
+                else
+                {
+                    <p class="hint">@L["The IRS's own fillable form, filled in. Check it, answer Parts 6 and 7, sign it and file it. OpenBook doesn't file it."]</p>
+                }
+                <FilingBox Filing="r.Filed(PayrollForm.Form940)" Form="PayrollForm.Form940" Ended="r.Ended(_today)" Page="@($"/payroll/years/{Year}")" />
             }
-            <FilingBox Filing="r.Filed(PayrollForm.Form940)" Form="PayrollForm.Form940" Ended="r.Ended(_today)" Page="@($"/payroll/years/{Year}")" />
         </section>
 
         @if (_efile is not null)

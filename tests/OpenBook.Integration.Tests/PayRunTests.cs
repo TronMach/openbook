@@ -316,13 +316,23 @@ public sealed class PayRunTests : IAsyncLifetime
         await In<PayStubs, PrintedPaychecks>(s => s.PrintChecksAsync(ids, "5000"));
         Assert.Equal(["001041", "001042"], (await View(run.Id)).Paychecks.Select(p => p.Paycheck.CheckNumber));
 
-        // The positive pay file leaves paychecks out, so its page names them.
+        // The positive pay file has them for someone who may see pay; for anyone else its page names the check numbers it leaves out.
         var (from, to) = (Jan4.AddDays(-7), Jan4.AddDays(31));
         Assert.Empty(await In<PositivePayService, IReadOnlyList<PositivePayCheck>>(s => s.ListAsync(_checking.Id, from, to)));
         await In<PayrollService, Paycheck>(s => s.VoidAsync(ids[1], "Not cashed"));
         var leftOut = await In<PositivePayService, IReadOnlyList<PaycheckLeftOut>>(s => s.PaychecksLeftOutAsync(_checking.Id, from, to));
         Assert.Equal([("001041", checks[0].Net, false), ("001042", checks[1].Net, true)], leftOut.Select(c => (c.Number, c.Amount, c.Void)));
         Assert.Empty(await In<PositivePayService, IReadOnlyList<PaycheckLeftOut>>(s => s.PaychecksLeftOutAsync(_checking.Id, to, to)));
+        Task<IReadOnlyList<PositivePayCheck>> Unsent() => In<PositivePayService, IReadOnlyList<PositivePayCheck>>(s => s.UnsentAsync(_checking.Id, withPaychecks: true));
+        // The one voided before the bank ever heard of it isn't news.
+        var unsent = Assert.Single(await Unsent());
+        Assert.Equal((CheckKind.Paycheck, "001041", checks[0].Net, false), (unsent.Kind, unsent.Number, unsent.Amount, unsent.Void));
+        await In<PositivePayService, PositivePayFile>(s => s.ExportAsync(_checking.Id, null, null, new PositivePayOptions("5550001", OpenBook.Domain.Banking.PositivePayDateFormat.MonthDayYear, true), withPaychecks: true));
+        Assert.Empty(await Unsent());
+        // Voided after its check was sent, it goes to the bank again as void.
+        await In<PayrollService, Paycheck>(s => s.VoidAsync(ids[0], "Lost"));
+        unsent = Assert.Single(await Unsent());
+        Assert.Equal(("001041", true), (unsent.Number, unsent.Void));
     }
 
     [Fact]

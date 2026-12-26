@@ -56,7 +56,7 @@ public sealed record W2EmailRun(int Sent, IReadOnlyList<string> OnPaper, IReadOn
 /// OpenBook fills and writes the files; the business checks, signs, files and pays, and notes here that it did.
 /// </summary>
 public sealed class PayrollYearService(
-    IPayrollStore store, ICompanyStore companies, ISecretProtector protector, IPayrollFormFiller forms, PayrollQuarterService quarters,
+    IPayrollStore store, ICompanyStore companies, ISecretProtector protector, IPayrollFormFiller forms, PayrollQuarterService quarters, PayrollService payroll,
     EmailService email, IClock clock, ICurrentUser user)
 {
     public async Task<PayrollSettings> SetW2DetailsAsync(string? contactName, string? contactPhone, string? contactEmail, string? bsoUserId, char kindOfEmployer,
@@ -183,11 +183,12 @@ public sealed class PayrollYearService(
                 warnings.Add($"{annual.Paid:N2} of {state.Name} withholding is recorded as paid for {year}; the W-2s show {annual.W2Tax:N2}. The {state.AnnualReturn} settles the difference.");
         }
 
+        warnings.AddRange(await payroll.LimitGapsAsync(year, null, ct));
         var problems = FileProblems(year, w2s, employees, settings, employer);
         return new YearReport(year, w2s, w3, federal, georgia, employer, settings, employees,
             [.. filings.Where(f => f.Year == year && f.Quarter == 0).OrderBy(f => f.Form)], checks.Count,
             YearForms.W2Due(year, HolidayCalendar.DistrictOfColumbia), YearForms.Form940Due(year), YearForms.W2Due(year, HolidayCalendar.Georgia),
-            forms.Has940For(year), forms.HasW2For(year), [.. federal.Warnings, .. warnings], problems, stateReturns, stateIds);
+            forms.Has940For(year), forms.HasW2For(year), [.. settings.FutaExempt ? [] : federal.Warnings, .. warnings], problems, stateReturns, stateIds);
     }
 
     /// <summary>What stops the W-2 file being written: settings and employees' details the file needs.</summary>

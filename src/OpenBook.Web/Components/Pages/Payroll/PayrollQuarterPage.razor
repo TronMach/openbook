@@ -34,6 +34,10 @@
         var r = _report;
         var f = r.Federal;
         <p class="muted">@L["Worked out from {0} approved paychecks paid from {1} to {2}. OpenBook fills these returns; you check, sign and file them, and pay what's left by the due date.", r.Paychecks, PayrollCalendar.QuarterStart(Year, Quarter).ToString("d"), PayrollCalendar.QuarterEnd(Year, Quarter).ToString("d")]</p>
+        @if (_status?.OwesZeroReturns == true)
+        {
+            <div class="alert notice" role="note">@L["No wages were paid this quarter, but its returns are still due, with zeros. If you only hire for part of the year, or stopped paying employees for good, say so in Payroll settings and they won't be listed."] <a href="/payroll/settings#employer">@L["Payroll settings"]</a></div>
+        }
         @foreach (var warning in r.Warnings)
         {
             <div class="alert notice" role="note">@warning</div>
@@ -118,7 +122,7 @@
             }
 
             <div class="actions">
-                @if (r.CanFillPdf && r.Paychecks > 0)
+                @if (r.CanFillPdf && (r.Paychecks > 0 || _status?.OwesZeroReturns == true))
                 {
                     <ActionLink Class="button" Href="@($"/payroll/quarters/{Year}/{Quarter}/941.pdf")" target="_blank">@L["Form 941 (PDF)"]</ActionLink>
                 }
@@ -382,6 +386,7 @@
     private bool _on;
     private DateOnly _today;
     private QuarterReport? _report;
+    private QuarterStatus? _status;
     private EfileReport? _efile;
     private IReadOnlyList<StatePayrollSetup> _setups = [];
 
@@ -405,6 +410,8 @@
         {
             _report = await Quarters.QuarterAsync(Year, Quarter);
             _efile = Efile.Check941(_report);
+            if (_report.Paychecks == 0)
+                _status = (await Quarters.QuartersAsync(_today)).FirstOrDefault(q => q.Year == Year && q.Quarter == Quarter);
             _setups = await Payroll.ListStateSetupsAsync();
         }
     }

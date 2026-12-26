@@ -24,6 +24,9 @@ public enum CheckKind
 
     /// <summary>A deposit paid to a vendor ahead of their bill (<c>VendorDeposit</c>).</summary>
     VendorDeposit,
+
+    /// <summary>A payroll paycheck: only in positive pay files, for someone who may see payroll. Its check is printed from Payroll.</summary>
+    Paycheck,
 }
 
 /// <param name="OwnerId">The record a row of belongs to: the retainer, for a retainer refund.</param>
