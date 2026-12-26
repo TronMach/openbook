@@ -132,7 +132,8 @@ public sealed class PayrollEfileTests : IAsyncLifetime
         Assert.Contains($"<SubmissionId>{again[..20]}</SubmissionId>", text, StringComparison.Ordinal);
         Assert.Contains("<ETIN>00111</ETIN>", text, StringComparison.Ordinal);
         Assert.Contains($"{again[..20]}.zip", text, StringComparison.Ordinal);
-        Assert.True(await _db.InDb(db => db.AuditRecords.AnyAsync(a => a.Action == AuditAction.Exported && a.After!.Contains($"941 e-file package {name[..20]}"))));
+        var made = $"941 e-file package {name[..20]}";
+        Assert.True(await _db.InDb(db => db.AuditRecords.AnyAsync(a => a.Action == AuditAction.Exported && a.After!.Contains(made))));
     }
 
     [Fact]
