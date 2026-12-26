@@ -305,7 +305,7 @@ public sealed class Employee
         StateW4ExtraPerPeriod = certificate.ExtraPerPeriod >= 0m && certificate.ExtraPerPeriod <= Money.MaxAmount && decimal.Round(certificate.ExtraPerPeriod, 2) == certificate.ExtraPerPeriod
             ? certificate.ExtraPerPeriod : throw new DomainException("employee.state_w4_amount", "Extra state withholding: enter zero or more, in cents.");
         StateW4OtherAllowances = certificate.OtherAllowances is >= 0 and <= 99 ? certificate.OtherAllowances : throw new DomainException("employee.state_w4_allowances", "Allowances are between 0 and 99.");
-        StateW4Percent = certificate.ElectedPercent is null or (>= 0m and <= 100m) && (certificate.ElectedPercent is not { } p || decimal.Round(p, 2) == p)
+        StateW4Percent = certificate.ElectedPercent is null || PayrollStates.IncomeTax.Any(s => s.Elections?.Contains(certificate.ElectedPercent.Value) == true)
             ? certificate.ElectedPercent : throw new DomainException("employee.state_w4_percent", "Choose one of the percentages on the certificate.");
         (HasStateW4, StateW4ReceivedOn, StateW4Exempt) = (true, certificate.ReceivedOn, certificate.Exempt);
     }
