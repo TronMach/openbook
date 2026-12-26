@@ -10,11 +10,13 @@ using OpenBook.Domain.Webhooks;
 
 namespace OpenBook.Api;
 
+/// <param name="OwnPayOnly">They see only their own pay, whatever <paramref name="Role"/> says.</param>
 public sealed record UserResponse(
     Guid Id, string Username, UserRole Role, bool IsActive, DateTimeOffset CreatedAt, DateTimeOffset? LastLoginAt, bool TwoFactor = false,
-    string? Email = null, DateOnly? AccessEndsOn = null, Guid? PermissionSetId = null)
+    string? Email = null, DateOnly? AccessEndsOn = null, Guid? PermissionSetId = null,
+    Guid? EmployeeId = null, bool OwnPayOnly = false)
 {
-    public static UserResponse From(User u) => new(u.Id, u.Username, u.Role, u.IsActive, u.CreatedAt, u.LastLoginAt, u.HasTwoFactor, u.Email, u.AccessEndsOn, u.PermissionSetId);
+    public static UserResponse From(User u) => new(u.Id, u.Username, u.Role, u.IsActive, u.CreatedAt, u.LastLoginAt, u.HasTwoFactor, u.Email, u.AccessEndsOn, u.PermissionSetId, u.EmployeeId, u.OwnPayOnly);
 }
 
 /// <param name="TwoFactorRequiredFrom">Null: nobody has to; otherwise this role and every role above it.</param>
@@ -49,7 +51,8 @@ public sealed record SsoSettingsRequest(
 public sealed record CreateUserRequest(string Username, string Password, UserRole Role);
 
 /// <param name="PermissionSetId">Give a permission set instead of a built-in role (the role is then ignored).</param>
-public sealed record ChangeRoleRequest(UserRole Role, Guid? PermissionSetId = null);
+/// <param name="LeaveOwnPay">Needed to give a role to someone who sees only their own pay: any role opens the books to them.</param>
+public sealed record ChangeRoleRequest(UserRole Role, Guid? PermissionSetId = null, bool LeaveOwnPay = false);
 
 /// <param name="Levels">Area key (as in API key scopes) → ViewOnly, Standard or Accountant; areas left out have none.</param>
 /// <param name="CustomerScope">All customers, or only the person's own (customers whose responsible person is the worker linked to them); null keeps a set's, and a new set reaches all.</param>
@@ -138,7 +141,7 @@ internal static class AccessApi
             return Results.Created($"/api/users/{user.Id}", UserResponse.From(user));
         });
         users.MapPut("/{id:guid}/role", async (Guid id, ChangeRoleRequest r, UserService s, CancellationToken ct) =>
-            UserResponse.From(r.PermissionSetId is { } setId ? await s.AssignPermissionSetAsync(id, setId, ct) : await s.ChangeRoleAsync(id, r.Role, ct)));
+            UserResponse.From(r.PermissionSetId is { } setId ? await s.AssignPermissionSetAsync(id, setId, r.LeaveOwnPay, ct) : await s.ChangeRoleAsync(id, r.Role, r.LeaveOwnPay, ct)));
 
         var sets = users.MapGroup("/permission-sets");
         sets.MapGet("/", async (PermissionSetService s, CancellationToken ct) => (await s.ListAsync(ct)).Select(PermissionSetResponse.From));

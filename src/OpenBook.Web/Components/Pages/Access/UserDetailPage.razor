@@ -3,6 +3,8 @@
 @inject UserService UserService
 @inject SingleSignOnService SingleSignOn
 @inject ApiKeyService Keys
+@inject OpenBook.Application.Payroll.OwnPayService OwnPay
+@inject OpenBook.Application.Payroll.PayrollService Payroll
 @inject NavigationManager Navigation
 
 <PageTitle>@(_user?.Username ?? "User") · OpenBook</PageTitle>
@@ -19,7 +21,7 @@
             <ActionLink Href="/settings/users">@L["Users"]</ActionLink>
         </div>
         <p class="muted">
-            @AccessMiddleware.Describe(_user.Role) · @(_user.IsActive ? L["Active"] : L["Inactive"]) ·
+            @(_user.OwnPayOnly ? L["sees only their own pay"].Value : AccessMiddleware.Describe(_user.Role)) · @(_user.IsActive ? L["Active"] : L["Inactive"]) ·
             @(_user.HasTwoFactor ? L["two-factor sign-in on"] : L["two-factor sign-in off"])
         </p>
 
@@ -46,6 +48,55 @@
             </div>
             <button type="submit">@L["Save"]</button>
         </form>
+
+        @if (_ownPayOn || _user.EmployeeId is not null)
+        {
+            <h2 id="own-pay">@L["Their own pay"]</h2>
+            @if (_user.OwnPayOnly)
+            {
+                <p>@L["They see their own pay and nothing else."]</p>
+            }
+            <form method="post" @formname="own-pay" @onsubmit="LinkEmployeeAsync">
+                <AntiforgeryToken />
+                <div class="field">
+                    <label for="employee">@L["The employee they are"]</label>
+                    <select id="employee" name="EmployeeId">
+                        <option value="">@(_user.OwnPayOnly ? L["None: they see nothing at all"] : L["None: they don't see any pay of their own"])</option>
+                        @foreach (var e in _employees)
+                        {
+                            <option value="@e.Id" selected="@(e.Id == _user.EmployeeId)">@e.Name</option>
+                        }
+                    </select>
+                    <span class="hint">@L["Choose carefully: they'll see this person's pay stubs and W-2s under My pay. Saving signs them out."]</span>
+                </div>
+                @if (!_user.OwnPayOnly)
+                {
+                    <label class="check"><input type="checkbox" name="OwnPayOnly" value="true" checked="@(_user.Role == UserRole.ViewOnly && _user.PermissionSetId is null)" /> <span>@L["Only that: take away their role, so nothing else opens for them"]</span></label>
+                }
+                <button type="submit">@L["Save"]</button>
+            </form>
+            @if (_user.OwnPayOnly)
+            {
+                <details class="more-options">
+                    <summary>@L["Give them a role instead"]</summary>
+                    <p>@L["Any role opens the company's books to them. View-only reads everything: every customer, account and report."]</p>
+                    <form method="post" @formname="leave-own-pay" @onsubmit="GiveRoleAsync">
+                        <AntiforgeryToken />
+                        <div class="field">
+                            <label for="new-role">@L["Role"]</label>
+                            <select id="new-role" name="NewRole" required>
+                                <option value="">@L["Choose…"]</option>
+                                @foreach (var role in Enum.GetValues<UserRole>())
+                                {
+                                    <option value="@role">@AccessMiddleware.Describe(role)</option>
+                                }
+                            </select>
+                        </div>
+                        <button type="submit" class="secondary" data-confirm="@L["Open the company's books to {0}?", _user.Username]">@L["Give them this role"]</button>
+                    </form>
+                </details>
+            }
+        }
 
         <h2>@L["API keys"]</h2>
         @if (_keys.Count == 0)
@@ -108,6 +159,47 @@
 
     [SupplyParameterFromQuery] private bool Saved { get; set; }
 
+    private bool _ownPayOn;
+    private IReadOnlyList<OpenBook.Domain.Payroll.Employee> _employees = [];
+
+    [SupplyParameterFromForm(Name = "EmployeeId")] private string? PostedEmployee { get; set; }
+    [SupplyParameterFromForm(Name = "OwnPayOnly")] private bool PostedOnly { get; set; }
+
+    [SupplyParameterFromForm(Name = "NewRole")] private string? PostedRole { get; set; }
+
+    private async Task GiveRoleAsync()
+    {
+        try
+        {
+            await UserService.ChangeRoleAsync(Id, Enum.TryParse<UserRole>(PostedRole, out var role) ? role : throw new DomainException("user.role_invalid", "Choose a role."), leaveOwnPay: true);
+        }
+        catch (DomainException ex)
+        {
+            _error = ex.Message;
+            return;
+        }
+
+        Navigation.NavigateTo($"/settings/users/{Id}?saved=true");
+    }
+
+    private async Task LinkEmployeeAsync()
+    {
+        try
+        {
+            Guid? employee = Guid.TryParse(PostedEmployee, out var id) ? id : null;
+            if (employee is { } chosen && await Payroll.GetEmployeeAsync(chosen) is null)
+                throw new EntityNotFoundException("employee", chosen);
+            await UserService.LinkEmployeeAsync(Id, employee, PostedOnly || _user?.OwnPayOnly == true);
+        }
+        catch (DomainException ex)
+        {
+            _error = ex.Message;
+            return;
+        }
+
+        Navigation.NavigateTo($"/settings/users/{Id}?saved=true");
+    }
+
     [SupplyParameterFromForm(Name = "Email")] private string? PostedEmail { get; set; }
     [SupplyParameterFromForm(Name = "AccessEndsOn")] private string? PostedEnd { get; set; }
 
@@ -117,6 +209,9 @@
     {
         _user = await UserService.GetAsync(Id);
         _keys = _user is null ? [] : await Keys.ListAsync(_user.Id);
+        _ownPayOn = await OwnPay.IsOnAsync();
+        if (_ownPayOn || _user?.EmployeeId is not null)
+            _employees = [.. (await Payroll.ListEmployeesAsync()).Where(e => e.IsActive || e.Id == _user?.EmployeeId)];
     }
 
     /// <summary>An admin revoking someone else's key (a leaver's, or one in the wrong hands).</summary>

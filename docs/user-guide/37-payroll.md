@@ -390,6 +390,25 @@ A **pay stub** shows the paycheck's earnings (hours, rate and amount), each tax 
 - **Email pay stubs** on an approved run emails each employee who has an email address their own stub, attached. Those without one are listed so you can print theirs. Nothing is emailed until you press it, and a stub emailed in the last hour isn't sent again. A paycheck's own page has **Email pay stub**, where you can change the message before it goes.
 - The message's wording is **Settings → Email messages → Pay stub**. Pay stubs are only ever attached: never a link.
 
+## Employees seeing their own pay
+
+Employees can sign in and see their own pay stubs, time off and W-2s, and nothing else in OpenBook. It's off until an administrator turns it on.
+
+1. **Payroll settings → Employees see their own pay**: select **Let employees see their own pay** (administrators only).
+2. Open the employee and select **Invite them to see their pay** under **Their own sign-in**. The invitation form opens with their name and email filled in. They get a link, and choose their own username and password.
+3. They sign in at the same address as everyone else and land on **My pay**.
+
+**My pay** lists their pay stubs, each from its payday on (not before, even when the pay run is approved early), their sick leave and vacation, and their W-2s. A paycheck you void leaves the list. Pay from before OpenBook has no stub, so it isn't listed.
+
+**W-2s** show once you say so: when the year is over and you've checked them, select **Show them on My pay** under **Employees' copies** on the year's page. **Hide them on My pay** takes them back. Showing a W-2 here doesn't replace the paper one: someone who hasn't agreed to an electronic W-2 still gets theirs on paper.
+
+- **Someone who already uses OpenBook** (an office manager on payroll, say) keeps their role: open them on **Settings → Users and invitations**, choose **The employee they are**, and save. **My pay** is then in their own menu, top right. Tick **Only that** instead to take their role away.
+- **Giving someone more** than their own pay: on their user page, **Give them a role instead**. Any role opens the company's books to them, and **view-only** reads everything, so OpenBook asks you to confirm.
+- **The wrong person linked, or a new sign-in for someone**: on the old sign-in's page choose **None**. It then sees nothing, and the employee can be invited again.
+- **Where it works**: wherever the employee can reach your OpenBook. At the office that's the office network. From outside they need the same way in as anyone else, and an approved device if you've asked for that (see [Reaching OpenBook from outside](08-users-and-backups.md#reaching-openbook-from-outside)). The address made for customers doesn't open it.
+- **When someone leaves**, their sign-in keeps working, so they can get their last W-2. Give it an end on their user page (**Access ends on**), or make them inactive.
+- Turning it off closes **My pay** for everyone at once; their sign-ins stay, with nothing to open.
+
 ## Direct deposit
 
 OpenBook makes the file of a payday's net pay that you upload to your bank. It doesn't send the file or move the money: your bank does, once you upload it. Before the first payday, ask your bank for **ACH origination** (some call it ACH payments or business direct deposit). The bank checks your business and has you sign an agreement, then gives you its details for the file: the routing number it receives files on, your **company ID** and the **immediate origin** it assigned (often "1" and your EIN). Enter them under **Purchases → ACH payments**, for the bank account the pay comes out of (the same details serve bill payments by ACH).

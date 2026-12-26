@@ -67,6 +67,8 @@ To bring someone in, such as an outside accountant, invite them rather than maki
 
 The **Invitations** list shows each one as waiting, accepted, expired or withdrawn. **Send again** makes a new link (the old one stops working); **Withdraw** cancels it. Each link works once.
 
+An **employee** invited from their page in Payroll sees only their own pay stubs, time off and W-2s. They show as **Their own pay only** in the list, and nothing else opens for them unless you give them a role on their own page. See [Employees seeing their own pay](37-payroll.md#employees-seeing-their-own-pay).
+
 ### Email and end of access
 
 Select a username on the Users page to set their **Email** and **Access ends on**. From the day access ends, they can't sign in, their API keys stop working, and within the hour they're made inactive (signed out everywhere). Clear the date to keep them on. You can't end your own access, and there must always be an administrator whose access doesn't end. The same page lists their **API keys** (name, the key's last characters, when it was made and last used): **Revoke** one that's in the wrong hands, or a leaver's, and programs using it stop at once.

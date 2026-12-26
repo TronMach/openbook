@@ -11,6 +11,12 @@
 <a class="skip-link" href="@_toMain">@L["Skip to content"]</a>
 <AuthorizeView>
     <Authorized>
+        @if (OpenBook.Application.Companies.AuthClaims.SeesOnlyOwnPay(context.User))
+        {
+            <OwnPayBar Name="@context.User.Identity?.Name" />
+        }
+        else
+        {
         <header class="topbar">
             <a class="brand" href="/">OpenBook</a>
             @{ var barStyle = !_simple && _menu == MenuStyle.Bar; }
@@ -100,6 +106,10 @@
                 <summary title="@L["Your account, how OpenBook looks for you, and signing out"]">@context.User.Identity?.Name ▾</summary>
                 <div class="menu-list">
                     <span class="menu-note">@L["Signed in as {0} ({1})", context.User.Identity?.Name ?? "", AccessMiddleware.Describe(AccessRules.RoleOf(context.User) ?? UserRole.ViewOnly)]</span>
+                    @if (context.User.HasClaim(c => c.Type == OpenBook.Application.Companies.AuthClaims.HasOwnPay))
+                    {
+                        <a href="/my-pay">@L["My pay"]</a>
+                    }
                     <a href="/account/password">@L["Password and sessions"]</a>
                     <a href="/account/two-factor">@L["Two-factor sign-in"]</a>
                     <a href="/account/passkeys">@L["Passkeys"]</a>
@@ -168,6 +178,7 @@
         @if (_simple)
         {
             <SimpleNav User="context.User" Edition="_edition" Settlements="_settlements" Dispatch="_dispatch" Payroll="_payroll" Stock="_stock" Icons="_icons" ReturnUrl="@ReturnUrl" />
+        }
         }
     </Authorized>
 </AuthorizeView>
@@ -246,6 +257,9 @@
         // A re-executed status page must draw without waiting: the framework doesn't wait for it, and would dispose
         // its services under a query on a database that really waits. So "not found" shows the usual menu.
         if (missing is not null)
+            return;
+        // Theirs is the short bar: nothing about the company is read for it.
+        if (OpenBook.Application.Companies.AuthClaims.SeesOnlyOwnPay(HttpContext.User))
             return;
         var view = await Views.CurrentAsync(HttpContext.RequestAborted);
         if (HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) is { } person)

@@ -316,6 +316,8 @@ public sealed class PayrollYearService(
     /// The employees' copies of their W-2s (B, C and 2), with the Social Security number shortened to the last four as the
     /// IRS allows on employee copies: every employee's, two to a sheet, or one employee's.
     /// </summary>
+    public bool HasW2For(int year) => forms.HasW2For(year);
+
     public async Task<(string FileName, byte[] Content)> W2CopiesAsync(int year, Guid? employeeId = null, CancellationToken ct = default)
     {
         if (!forms.HasW2For(year))

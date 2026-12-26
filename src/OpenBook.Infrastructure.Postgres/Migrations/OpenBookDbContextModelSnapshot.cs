@@ -2206,6 +2206,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(320)
                         .HasColumnType("character varying(320)");
 
+                    b.Property<Guid?>("EmployeeId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ExternalLogin")
                         .HasMaxLength(400)
                         .HasColumnType("character varying(400)");
@@ -2224,6 +2227,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
 
                     b.Property<DateTimeOffset?>("LockedUntil")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("OwnPayOnly")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -2264,6 +2270,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
+                    b.HasIndex("EmployeeId")
+                        .IsUnique();
+
                     b.HasIndex("ExternalLogin")
                         .IsUnique();
 
@@ -2294,6 +2303,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .IsRequired()
                         .HasMaxLength(320)
                         .HasColumnType("character varying(320)");
+
+                    b.Property<Guid?>("EmployeeId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
@@ -5466,6 +5478,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<Guid?>("OtherDeductionsPayableAccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("OwnPayOn")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("ReportHealthCoverage")
                         .HasColumnType("boolean");
 
@@ -5496,6 +5511,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<string>("W2ContactPhone")
                         .HasMaxLength(15)
                         .HasColumnType("character varying(15)");
+
+                    b.Property<int?>("W2sShownThrough")
+                        .HasColumnType("integer");
 
                     b.Property<Guid?>("WagesAccountId")
                         .HasColumnType("uuid");

@@ -25,6 +25,8 @@ public static class AccessRules
 
         // Everyone: their own password and API keys, saved reports, signing out.
         ("/account", UserRole.ViewOnly, UserRole.ViewOnly),
+        // Their own pay stubs and W-2s; the service gives a user only the employee they are.
+        ("/my-pay", UserRole.ViewOnly, UserRole.ViewOnly),
         ("/settings/api-keys", UserRole.ViewOnly, UserRole.ViewOnly),
         ("/api/api-keys", UserRole.ViewOnly, UserRole.ViewOnly),
         ("/api/me", UserRole.ViewOnly, UserRole.ViewOnly),
@@ -70,6 +72,8 @@ public static class AccessRules
         ("/api/settings/sign-in", UserRole.Admin, UserRole.Admin),
         ("/settings/plugins", UserRole.Admin, UserRole.Admin),
         ("/settings/system", UserRole.Admin, UserRole.Admin),
+        // Letting employees see their own pay.
+        ("/settings/employee-pay", UserRole.Admin, UserRole.Admin),
         // A company started from a backup: turning its connections on lets it charge cards and email customers.
         ("/settings/companies/connections-on", UserRole.Admin, UserRole.Admin),
         // Several companies (L19): opening another closes this one for everyone.
@@ -342,6 +346,9 @@ public static class AccessRules
         needed = Required(path, method);
         if (RoleOf(user) is not { } role)
             return false;
+        // First, and by a list of what's open: nothing added later opens to employees by itself.
+        if (AuthClaims.SeesOnlyOwnPay(user))
+            return role >= needed && OpenWithOwnPayOnly(path);
         if (!user.HasClaim(c => c.Type == WebSecurity.PermissionSetClaim))
             return role >= needed;
         if (needed == UserRole.Admin)
@@ -358,6 +365,25 @@ public static class AccessRules
         return AreaOf(path) is { } area
             ? LevelIn(user, area) is { } level && level >= needed
             : needed == UserRole.ViewOnly;
+    }
+
+    /// <summary>
+    /// The only paths someone who sees just their own pay may open: that page, their own sign-in, how the pages look to them,
+    /// the guide, and what's open without signing in. No API at all, whatever key they hold.
+    /// </summary>
+    public static bool OpenWithOwnPayOnly(PathString path)
+    {
+        var segments = (path.Value ?? "/").Trim('/').ToLowerInvariant().Split('/');
+        return segments switch
+        {
+            ["my-pay", ..] or ["logout"] or ["login", ..] or ["invite", ..] or ["access-denied"] or ["not-found"] or ["error"] => true,
+            ["account", "password" or "two-factor" or "passkeys" or "sessions" or "sso" or "region" or "accessibility", ..] => true,
+            // The guide's chapters; the pages for an assistant and for feedback say things about the installation.
+            ["help"] => true,
+            ["help", var chapter] => chapter is not ("ai-guide" or "feedback") && !chapter.Contains('.', StringComparison.Ordinal),
+            ["portal" or "pay" or "give" or "view", ..] => true,
+            _ => false,
+        };
     }
 
     /// <summary>
@@ -559,6 +585,20 @@ public sealed class AccessMiddleware(RequestDelegate next)
                     await http.Response.WriteAsJsonAsync(new { code = "auth.scope", message = "This API key isn't allowed to do that. Its areas: " + string.Join(", ", scopes) + "." });
                     return;
                 }
+            }
+
+            // Signing in leads to the home page; theirs is their own pay.
+            if (AuthClaims.SeesOnlyOwnPay(http.User) && http.Request.Path.Value is "/" or "" && HttpMethods.IsGet(http.Request.Method))
+            {
+                http.Response.Redirect("/my-pay");
+                return;
+            }
+
+            // The pages' own styles and scripts, by what the endpoint is, never by the address's ending.
+            if (AuthClaims.SeesOnlyOwnPay(http.User) && http.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.StaticAssets.StaticAssetDescriptor>() is not null)
+            {
+                await next(http);
+                return;
             }
 
             if (!AccessRules.Allows(http.User, http.Request.Path, http.Request.Method, out var needed))

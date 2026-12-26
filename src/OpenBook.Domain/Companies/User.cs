@@ -113,10 +113,11 @@ public sealed class User
     /// <summary>Ends the user's sessions, so they sign in again with the new role. Takes away a permission set.</summary>
     public void ChangeRole(UserRole role)
     {
-        if (ValidRole(role) == Role && PermissionSetId is null)
+        if (ValidRole(role) == Role && PermissionSetId is null && !OwnPayOnly)
             return;
         Role = role;
         PermissionSetId = null;
+        OwnPayOnly = false;
         SecurityStamp = NewStamp();
     }
 
@@ -128,6 +129,43 @@ public sealed class User
             throw new DomainException("permission_set.inactive", $"The permission set '{set.Name}' is switched off.");
         PermissionSetId = set.Id;
         Role = set.Highest;
+        OwnPayOnly = false;
+        SecurityStamp = NewStamp();
+    }
+
+    /// <summary>The payroll employee this person is, so they can see their own pay (<c>/my-pay</c>); null for nobody's.</summary>
+    public Guid? EmployeeId { get; private set; }
+
+    /// <summary>
+    /// They can open nothing but their own pay and their own account pages: no company data at all. <see cref="Role"/> is then
+    /// view-only underneath, so whatever reads a role from this row looks here first (<c>AuthenticatedAsync</c>, <c>CustomerAccess</c>).
+    /// </summary>
+    public bool OwnPayOnly { get; private set; }
+
+    /// <summary>
+    /// Says which employee they are (null: none). With <paramref name="only"/> they lose any role or permission set and see
+    /// nothing but their own pay. Ends their sessions, so what they can open applies at once.
+    /// </summary>
+    public void LinkEmployee(Guid? employeeId, bool only)
+    {
+        if (employeeId == Guid.Empty)
+            employeeId = null;
+        // Someone already limited can be nobody's: they see nothing at all, and the employee can be given another sign-in.
+        if (only && employeeId is null && !OwnPayOnly)
+            throw new DomainException("user.own_pay_employee", "Choose which employee they are, to let them see only their own pay.");
+        if (employeeId == EmployeeId && only == OwnPayOnly)
+            return;
+        // Leaving "only their own pay" without a new role leaves view-only behind, which reads everything: ask for the role instead.
+        if (OwnPayOnly && !only)
+            throw new DomainException("user.own_pay_role", "They see only their own pay now. Give them a role on the Users page first, if they should see more, or make them inactive.");
+        EmployeeId = employeeId;
+        if (only)
+        {
+            OwnPayOnly = true;
+            Role = UserRole.ViewOnly;
+            PermissionSetId = null;
+        }
+
         SecurityStamp = NewStamp();
     }
 

@@ -324,6 +324,24 @@
             <p class="hint">@L["Paychecks dated in a year without federal tables can't be calculated: update OpenBook, or type the amounts. When Georgia's tables for a new year aren't in this version yet, the last year's are used with a warning on each paycheck."]</p>
         </section>
 
+        <section id="own-pay" aria-labelledby="own-pay-title">
+            <h2 id="own-pay-title">@L["Employees see their own pay"]</h2>
+            @if (_settings.OwnPayOn)
+            {
+                <p>@L["On: an employee you've invited signs in and sees their own pay stubs from each payday, their time off, and the W-2s you've chosen to show. Nothing else in OpenBook opens for them."]</p>
+                <p><ActionLink Href="/settings/users">@L["Users: who has a sign-in"]</ActionLink> @L["Invite someone from their employee page."]</p>
+            }
+            else
+            {
+                <p>@L["Off. Turned on, you can invite employees to sign in and see their own pay stubs, time off and W-2s, and nothing else. Their sign-in works wherever they can reach your OpenBook: at the office, or from outside if you've set that up."]</p>
+            }
+            <PostForm Action="/settings/employee-pay">
+                <AntiforgeryToken />
+                <input type="hidden" name="on" value="@(_settings.OwnPayOn ? "false" : "true")" />
+                <button type="submit" class="secondary">@(_settings.OwnPayOn ? L["Turn it off"] : L["Let employees see their own pay"])</button>
+            </PostForm>
+        </section>
+
         <section aria-labelledby="off-title">
             <h2 id="off-title">@L["Turn off payroll"]</h2>
             <p class="hint">@L["Takes Payroll out of the menu and stops new paychecks. Employees and paychecks stay as they are, and turning it on again brings them back."]</p>

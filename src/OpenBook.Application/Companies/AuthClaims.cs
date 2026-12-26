@@ -39,6 +39,18 @@ public static class AuthClaims
         return user.HasClaim(c => c.Type == HideListPrice);
     }
 
+    /// <summary>On the principal of someone who sees only their own pay (<see cref="User.OwnPayOnly"/>): every path but a short list is refused.</summary>
+    public const string OwnPayOnly = "openbook:own-pay-only";
+
+    /// <summary>On the principal of a user an admin said is an employee, so menus offer their own pay. Whose it is comes from the database each time.</summary>
+    public const string HasOwnPay = "openbook:has-own-pay";
+
+    public static bool SeesOnlyOwnPay(ClaimsPrincipal user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return user.HasClaim(c => c.Type == OwnPayOnly);
+    }
+
     /// <summary>On a principal signed in with a key limited to some areas; the areas are <see cref="Scope"/>s.</summary>
     public const string Scoped = "obk:scoped";
     public const string Scope = "obk:scope";

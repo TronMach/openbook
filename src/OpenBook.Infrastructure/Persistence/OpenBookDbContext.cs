@@ -1126,6 +1126,8 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasIndex(u => u.Email).IsUnique();
             b.Property(u => u.ExternalLogin).HasMaxLength(User.MaxExternalLoginLength);
             b.HasIndex(u => u.ExternalLogin).IsUnique();
+            // No foreign key: adding one would have EF rebuild the table on SQLite. An employee is never deleted once paid.
+            b.HasIndex(u => u.EmployeeId).IsUnique();
             b.HasOne<PermissionSet>().WithMany().HasForeignKey(u => u.PermissionSetId).OnDelete(DeleteBehavior.Restrict);
         });
 
