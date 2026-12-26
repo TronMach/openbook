@@ -154,28 +154,76 @@ public static class Workweeks
     /// <summary>The first day of the workweek holding <paramref name="day"/>.</summary>
     public static DateOnly StartOf(DateOnly day, DayOfWeek workweekStart) => day.AddDays(-(((int)day.DayOfWeek - (int)workweekStart + 7) % 7));
 
-    /// <param name="time">Time from the start of the first workweek the period touches to the period's end; anything else is ignored.</param>
-    public static PeriodHours Split(IEnumerable<WorkedTime> time, DateOnly periodStart, DateOnly periodEnd, DayOfWeek workweekStart)
+    /// <param name="time">Time from the start of the first workweek the period touches (or a late day's) to the period's end; anything later is ignored.</param>
+    /// <param name="dailyAfter">
+    /// Where the state also counts overtime by the day (<see cref="DailyOvertime"/>), the hours a day it starts after; null
+    /// elsewhere. A day's hours past it are overtime and don't count toward the week's 40 as well.
+    /// </param>
+    /// <param name="late">
+    /// Days before the period paid now, because their time was approved after their own period was paid. Their workweek's
+    /// overtime is worked out with them and without them, and the difference is paid now.
+    /// </param>
+    public static PeriodHours Split(IEnumerable<WorkedTime> time, DateOnly periodStart, DateOnly periodEnd, DayOfWeek workweekStart, decimal? dailyAfter = null,
+        IReadOnlyCollection<DateOnly>? late = null)
     {
         ArgumentNullException.ThrowIfNull(time);
-        var from = StartOf(periodStart, workweekStart);
+        bool Now(DateOnly day) => day >= periodStart || late?.Contains(day) == true;
+        decimal OvertimeIn(IEnumerable<decimal> days)
+        {
+            decimal straight = 0m, over = 0m;
+            foreach (var hours in days)
+            {
+                var most = dailyAfter is { } limit ? Math.Min(hours, limit) : hours;
+                straight += most;
+                over += hours - most;
+            }
+
+            return over + Math.Max(0m, straight - OvertimeAfter);
+        }
+
         var weeks = new List<(DateOnly, decimal, decimal)>();
         decimal regular = 0m, overtime = 0m;
-        foreach (var week in time.Where(t => t.Date >= from && t.Date <= periodEnd && t.Hours > 0m)
+        foreach (var week in time.Where(t => t.Date <= periodEnd && t.Hours > 0m)
                      .GroupBy(t => StartOf(t.Date, workweekStart)).OrderBy(g => g.Key))
         {
-            var before = week.Where(t => t.Date < periodStart).Sum(t => t.Hours);
-            var inPeriod = week.Where(t => t.Date >= periodStart).Sum(t => t.Hours);
-            if (inPeriod == 0m)
+            var days = week.GroupBy(t => t.Date).Select(d => (Date: d.Key, Hours: d.Sum(t => t.Hours))).ToList();
+            var paidNow = days.Where(d => Now(d.Date)).Sum(d => d.Hours);
+            if (paidNow == 0m)
                 continue;
-            // What's left of the week's 40 after the days paid on the period before.
-            var left = Math.Max(0m, OvertimeAfter - before);
-            var weekOvertime = Math.Max(0m, inPeriod - left);
-            regular += inPeriod - weekOvertime;
+            // The week's earlier days were paid before; what overtime they made went with them.
+            var weekOvertime = OvertimeIn(days.Select(d => d.Hours)) - OvertimeIn(days.Where(d => !Now(d.Date)).Select(d => d.Hours));
+            regular += paidNow - weekOvertime;
             overtime += weekOvertime;
-            weeks.Add((week.Key, inPeriod, weekOvertime));
+            weeks.Add((week.Key, paidNow, weekOvertime));
         }
 
         return new PeriodHours(regular, overtime, weeks);
+    }
+}
+
+/// <summary>
+/// The two states OpenBook calculates that also count overtime by the day. Alaska: over 8 hours a day (AS 23.10.060;
+/// employers of three or fewer people are exempt). Nevada: over 8 hours in a workday for someone paid less than one and a
+/// half times the minimum wage (NRS 608.018; $18.00 with the $12.00 minimum in force since July 1, 2024, Labor
+/// Commissioner's annual bulletin, June 29, 2026). An agreed four-day week, a union contract or another exemption is
+/// noted on the employee (<see cref="Employee.NoDailyOvertime"/>).
+/// </summary>
+public static class DailyOvertime
+{
+    public const decimal Hours = 8m;
+    public const decimal NevadaBelowRate = 18m;
+
+    /// <summary>The hours a day overtime starts after for this employee on a day; null where only the week counts.</summary>
+    public static decimal? After(Employee employee, DateOnly day)
+    {
+        ArgumentNullException.ThrowIfNull(employee);
+        if (employee.OvertimeExempt || employee.NoDailyOvertime)
+            return null;
+        return employee.WorkState switch
+        {
+            "AK" => Hours,
+            "NV" when employee.HourlyRateOn(day) < NevadaBelowRate => Hours,
+            _ => null,
+        };
     }
 }

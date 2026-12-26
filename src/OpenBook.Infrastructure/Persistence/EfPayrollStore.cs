@@ -66,6 +66,15 @@ internal sealed class EfPayrollStore(OpenBookDbContext db) : IPayrollStore
 
     public Task<EmployeeBankAccount?> GetBankAccountAsync(Guid id, CancellationToken ct) => db.EmployeeBankAccounts.SingleOrDefaultAsync(a => a.Id == id, ct);
 
+    // SQLite can't order by a DateTimeOffset: newest first in memory.
+    public async Task<IReadOnlyList<PayRegisterImport>> ListImportsAsync(CancellationToken ct) =>
+        (await db.PayRegisterImports.ToListAsync(ct)).OrderByDescending(i => i.ImportedAt.UtcTicks).ToList();
+
+    public async Task<IReadOnlyList<Paycheck>> ListImportPaychecksAsync(Guid importId, CancellationToken ct) =>
+        await db.Paychecks.Where(p => p.PayRegisterImportId == importId).ToListAsync(ct);
+
+    public void Add(PayRegisterImport import) => db.PayRegisterImports.Add(import);
+
     public void Add(EmployeeBankAccount account) => db.EmployeeBankAccounts.Add(account);
 
     public void Remove(EmployeeBankAccount account) => db.EmployeeBankAccounts.Remove(account);

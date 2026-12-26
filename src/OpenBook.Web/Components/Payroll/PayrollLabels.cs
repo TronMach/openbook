@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Localization;
+using OpenBook.Application.Payroll;
 using OpenBook.Domain.Payroll;
 using OpenBook.Web.Localization;
 
@@ -52,6 +53,31 @@ public static class PayrollLabels
         PayLineKind.EmployerRetirement => L["Retirement plan (employer)"],
         PayLineKind.EmployerHsa => L["HSA (employer)"],
         _ => L["Health premiums (employer)"],
+    };
+
+    /// <summary>What a pay register's column can be said to hold, as the choices read.</summary>
+    public static string Field(IStringLocalizer<SharedResource> L, PayRegisterField field) => field switch
+    {
+        PayRegisterField.Ignore => L["Not used"],
+        PayRegisterField.Employee => L["Employee's name"],
+        PayRegisterField.FirstName => L["First name"],
+        PayRegisterField.LastName => L["Last name"],
+        PayRegisterField.Period => L["Pay period, both dates"],
+        PayRegisterField.PeriodStart => L["Pay period from"],
+        PayRegisterField.PeriodEnd => L["Pay period to"],
+        PayRegisterField.PayDate => L["Pay date"],
+        PayRegisterField.CheckNumber => L["Check number"],
+        PayRegisterField.RegularHours => L["Regular hours"],
+        PayRegisterField.OvertimeHours => L["Overtime hours"],
+        PayRegisterField.RegularPay => L["Regular pay, salary or time off"],
+        PayRegisterField.OvertimePay => L["Overtime pay"],
+        PayRegisterField.Gross => L["Gross pay (a check)"],
+        PayRegisterField.Net => L["Net pay (a check)"],
+        PayRegisterField.Reimbursement => L["Paid back to the employee (not pay)"],
+        PayRegisterField.StateIncomeTax => L["State income tax"],
+        PayRegisterField.StateUnemployment => L["State unemployment (employer)"],
+        PayRegisterField.StateUnemploymentAssessment => L["State unemployment assessment"],
+        _ => Enum.TryParse<PayLineKind>(field.ToString(), out var kind) ? Line(L, kind) : field.ToString(),
     };
 
     public static string Method(IStringLocalizer<SharedResource> L, EmployeeBenefit benefit) => benefit.Method switch

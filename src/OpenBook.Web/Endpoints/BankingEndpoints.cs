@@ -148,7 +148,7 @@ public static class BankingEndpoints
                 var options = new PositivePayOptions(form["bankAccountNumber"],
                     Enum.TryParse<PositivePayDateFormat>(form["dateFormat"], out var format) ? format : PositivePayDateFormat.MonthDayYear,
                     form["includeHeader"] == "true");
-                var file = await service.ExportAsync(accountId.Value, from, to, options, ct);
+                var file = await service.ExportAsync(accountId.Value, from, to, options, http.User.CanReach("/payroll/paychecks"), ct);
                 http.Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileNameStar = file.FileName }.ToString();
                 return Results.File(file.Content, "text/csv");
             }

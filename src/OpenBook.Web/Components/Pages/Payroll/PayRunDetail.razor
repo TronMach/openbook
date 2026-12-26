@@ -1,5 +1,6 @@
 @page "/payroll/runs/{Id:guid}"
 @inject PayRunService Runs
+@inject PayrollService Payroll
 @inject PayStubs Stubs
 @inject AccountService Accounts
 @inject DirectDepositService Deposits
@@ -70,9 +71,15 @@
             }
         </dl>
 
-        @if (draft)
+        @if (draft && !_compared)
         {
-            <div class="alert notice" role="note">@L["Preview: check these amounts against your current payroll service before you pay from them."]</div>
+            <div class="alert notice" role="note">@L["Preview: check these amounts against your current payroll service before you pay from them."] <ActionLink Href="/payroll/compare">@L["Compare with your old payroll service"]</ActionLink></div>
+        }
+        @if (draft && PayRunService.PayDateNotes(run.PeriodEnd, run.PayDate) is { Count: > 0 } dateNotes)
+        {
+            <div class="alert notice" role="note" id="pay-date-notes">
+                @string.Join(" ", dateNotes) @L["To change the pay date, discard this run and start it again."]
+            </div>
         }
         @if (_view.Notes.Count > 0)
         {
@@ -306,6 +313,7 @@
     private string? _firstNumber;
     private Dictionary<Guid, PayPlan> _plans = [];
     private IReadOnlyList<PaycheckView> _noted = [];
+    private bool _compared;
 
     [Parameter]
     public Guid Id { get; set; }
@@ -341,6 +349,7 @@
         _view = await Runs.GetAsync(Id);
         if (_view is null)
             return;
+        _compared = (await Payroll.GetSettingsAsync()).ComparedOn is not null;
         _noted = [.. _view.Paychecks.Where(v => v.Paycheck.Status != PaycheckStatus.Voided && (v.Paycheck.Warnings is not null || v.Paycheck.AnyOverridden))];
         foreach (var p in _view.Paychecks.Select(v => v.Paycheck).Where(p => p.Status == PaycheckStatus.Draft))
             _plans[p.Id] = await Deposits.PlanAsync(p);

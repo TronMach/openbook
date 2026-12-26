@@ -62,6 +62,7 @@
                     <label><input type="checkbox" name="history" value="true" /> @L["This paycheck was already paid before you started payroll in OpenBook"]</label>
                     <span class="hint">@L["It counts toward the year's totals and wage limits but posts nothing: those wages are already in your books. Type each tax it withheld below, as your old payroll service shows it."]</span>
                 </div>
+                <p class="hint">@L["To bring in many at once from a file:"] <ActionLink Href="/payroll/import">@L["Bring in past pay"]</ActionLink></p>
                 <TypedTaxes Kinds="PayrollEndpointsKinds" />
             </details>
             <div class="actions"><button type="submit">@L["Work it out"]</button></div>

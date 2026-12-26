@@ -307,17 +307,29 @@ public static class PayrollStates
 
     /// <summary>
     /// How an employer pays a state's withholding: on the payer type set for the state, or, where the state follows the
-    /// federal schedule (South Carolina), the federal one (paid with the return becomes quarterly).
+    /// federal schedule (South Carolina), the federal one (paid with the return becomes quarterly). That's for a business
+    /// based in the state: one based elsewhere pays South Carolina by the 15th of the next month, or with the quarter's
+    /// return under $500 a quarter (Form WH-105), as set for the state.
     /// </summary>
-    public static StatePayer PayerFor(IncomeTaxState state, StatePayer? set, DepositSchedule federal)
+    /// <param name="basedIn">The state in the company's address; null or blank when it isn't known, taken as based in the state.</param>
+    public static StatePayer PayerFor(IncomeTaxState state, StatePayer? set, DepositSchedule federal, string? basedIn = null)
     {
         ArgumentNullException.ThrowIfNull(state);
+        if (state.FollowsFederal && IsElsewhere(state, basedIn))
+            return set == StatePayer.Quarterly ? StatePayer.Quarterly : StatePayer.Monthly;
         return !state.FollowsFederal ? set ?? StatePayer.Monthly : federal switch
         {
             DepositSchedule.Monthly => StatePayer.Monthly,
             DepositSchedule.Semiweekly => StatePayer.Semiweekly,
             _ => StatePayer.Quarterly,
         };
+    }
+
+    /// <summary>Whether the business's address is in another state than this one.</summary>
+    public static bool IsElsewhere(IncomeTaxState state, string? basedIn)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return !string.IsNullOrWhiteSpace(basedIn) && !string.Equals(basedIn.Trim(), state.Code, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>A state's yearly reconciliation and W-2s: January 31 after the year, moved past a weekend.</summary>

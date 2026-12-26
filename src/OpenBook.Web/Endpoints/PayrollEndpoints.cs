@@ -49,6 +49,34 @@ public static class PayrollEndpoints
             }
         }).RequireAuthorization();
 
+        // Fields: futaExempt, seasonal, wagesStoppedOn.
+        app.MapPost("/payroll/settings/employer", async (IFormCollection form, PayrollService payroll, CancellationToken ct) =>
+        {
+            try
+            {
+                await payroll.SetEmployerFactsAsync(form["futaExempt"] == "true", form["seasonal"] == "true", Date(form["wagesStoppedOn"]), ct);
+                return Results.Redirect("/payroll/settings?saved=1");
+            }
+            catch (DomainException ex)
+            {
+                return Back("/payroll/settings", ex.Message, "#employer");
+            }
+        }).RequireAuthorization();
+
+        // Fields: accepted ("true", or "false" to take it back).
+        app.MapPost("/payroll/compare", async (IFormCollection form, PayCompare compare, CancellationToken ct) =>
+        {
+            try
+            {
+                await compare.SetComparedAsync(form["accepted"] == "true", ct);
+                return Results.Redirect("/payroll/compare?saved=1");
+            }
+            catch (DomainException ex)
+            {
+                return Back("/payroll/compare", ex.Message);
+            }
+        }).RequireAuthorization();
+
         app.MapPost("/payroll/employees", async (IFormCollection form, PayrollService payroll, CancellationToken ct) =>
         {
             try
@@ -327,7 +355,8 @@ public static class PayrollEndpoints
             salary = null;
         return new PaycheckDraft(employeeId, periodStart, periodEnd, payDate, FormNumbers.Number(form["regularHours"]), FormNumbers.Number(form["overtimeHours"]),
             salary, FormNumbers.Amount(form["bonus"]) ?? 0m, FormNumbers.Amount(form["commission"]) ?? 0m, typed,
-            form["history"] == "true", form["memo"], FormNumbers.Amount(form["cashTips"]) ?? 0m, FormNumbers.Amount(form["chargedTips"]) ?? 0m);
+            form["history"] == "true", form["memo"], FormNumbers.Amount(form["cashTips"]) ?? 0m, FormNumbers.Amount(form["chargedTips"]) ?? 0m,
+            FormNumbers.Amount(form["regularPay"]), FormNumbers.Amount(form["overtimePay"]));
     }
 
     private static EmployeeDetails Details(IFormCollection form) => new(
@@ -339,7 +368,7 @@ public static class PayrollEndpoints
         Enum.TryParse<PayFrequency>(form["frequency"], out var frequency) && Enum.IsDefined(frequency) ? frequency : throw new DomainException("employee.frequency", "Choose how often the employee is paid."),
         form["overtimeExempt"] == "true", FormNumbers.Number(form["defaultHours"]), form["workState"].ToString(), Date(form["birthDate"]),
         Guid.TryParse(form["classId"], out var classId) ? classId : null, form["memo"],
-        Guid.TryParse(form["workerId"], out var workerId) ? workerId : null, form["email"], form["jobTitle"], form["caresExempt"] == "true");
+        Guid.TryParse(form["workerId"], out var workerId) ? workerId : null, form["email"], form["jobTitle"], form["caresExempt"] == "true", form["noDailyOvertime"] == "true");
 
     private static W4Details? W4(IFormCollection form) => form["hasW4"] != "true" ? null : new W4Details(
         Date(form["w4ReceivedOn"]),

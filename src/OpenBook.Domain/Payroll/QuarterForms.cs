@@ -38,6 +38,9 @@ public sealed record QuarterCheck(
     public bool Covers(DateOnly day) => PeriodStart <= day && day <= PeriodEnd;
 }
 
+/// <summary>Part 3 of the 941: the last day wages were paid when the business stopped paying them in the quarter (line 17), and a seasonal employer (line 18).</summary>
+public sealed record Form941Part3(DateOnly? WagesStoppedOn, bool Seasonal);
+
 /// <summary>Which box of the 941's line 16 applies.</summary>
 public enum Form941Schedule
 {
