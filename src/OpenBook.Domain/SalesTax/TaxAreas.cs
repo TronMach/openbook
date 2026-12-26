@@ -63,7 +63,7 @@ public sealed class TaxAreas
     public const int MaxKept = 3_000_000;
     public const int MaxLineLength = 2_000;
 
-    private sealed record Span(int Low, int High, DateOnly From, DateOnly To, int Set);
+    private readonly record struct Span(int Low, int High, DateOnly From, DateOnly To, int Set);
 
     private readonly List<TaxAreaRate> _rates;
     private readonly List<(string? Reporting, IReadOnlyList<TaxArea> Areas)> _sets;
@@ -187,13 +187,14 @@ public sealed class TaxAreas
         var five = int.Parse(digits.AsSpan(0, 5), CultureInfo.InvariantCulture);
         var parts = Covering(_plus4, five * 10_000, five * 10_000 + 9_999, on).ToList();
         var totals = parts.Select(s => Total(s.Set, on, withinState)).Distinct().ToList();
-        var exact = digits.Length == 9 ? parts.FirstOrDefault(s => int.Parse(digits, CultureInfo.InvariantCulture) is var nine && s.Low <= nine && s.High >= nine) : null;
-        var found = exact ?? Covering(_zips, five, five, on).MinBy(s => Total(s.Set, on, withinState)) ?? parts.MinBy(s => Total(s.Set, on, withinState));
-        if (found is null)
+        var nine = digits.Length == 9 ? int.Parse(digits, CultureInfo.InvariantCulture) : -1;
+        var exact = parts.Where(s => s.Low <= nine && s.High >= nine).Select(s => (int?)s.Set).FirstOrDefault();
+        int? Lowest(IEnumerable<Span> spans) => spans.Select(s => (int?)s.Set).MinBy(set => Total(set!.Value, on, withinState));
+        if ((exact ?? Lowest(Covering(_zips, five, five, on)) ?? Lowest(parts)) is not { } found)
             return null;
-        var areas = Charged(found.Set, on, withinState);
+        var areas = Charged(found, on, withinState);
         var total = areas.Sum(a => a.Percent);
-        return new TaxAreaMatch(State, exact is not null, areas, totals.Append(total).Min(), totals.Append(total).Max(), _sets[found.Set].Reporting);
+        return new TaxAreaMatch(State, exact is not null, areas, totals.Append(total).Min(), totals.Append(total).Max(), _sets[found].Reporting);
     }
 
     /// <summary>A jurisdiction's percent on a day and from which day it holds; null when it has none then.</summary>
@@ -255,18 +256,18 @@ public sealed class TaxAreas
             Span? open = null;
             foreach (var next in run.OrderBy(s => s.Low))
             {
-                if (open is not null && next.Low <= open.High + 1 && next.High / 10_000 == open.Low / 10_000)
-                    open = open with { High = Math.Max(open.High, next.High) };
+                if (open is { } o && next.Low <= o.High + 1 && next.High / 10_000 == o.Low / 10_000)
+                    open = o with { High = Math.Max(o.High, next.High) };
                 else
                 {
-                    if (open is not null)
-                        joined.Add(open);
+                    if (open is { } done)
+                        joined.Add(done);
                     open = next;
                 }
             }
 
-            if (open is not null)
-                joined.Add(open);
+            if (open is { } last)
+                joined.Add(last);
         }
 
         joined.Sort((x, y) => x.Low.CompareTo(y.Low));
@@ -342,7 +343,7 @@ public sealed class TaxAreas
             for (var i = 0; i < fields.Length; i++)
                 fields[i] = fields[i].Trim().Trim('"').Trim();
             // Some files start with the column names.
-            if (number == 1 && fields[0].Length > 2 && !fields[0].All(char.IsAsciiDigit))
+            if (number == 1 && fields.Length >= 9 && fields[0].Length > 2 && !fields[0].All(char.IsAsciiDigit))
                 continue;
             yield return (number, fields);
         }
@@ -401,14 +402,12 @@ public sealed class TaxAreaFile
         if (areas.State != State)
             throw new DomainException("tax_areas.other_state", $"Those files are for {areas.State}.");
         static string Name(string name) => name.Length <= MaxFileNameLength ? name : name[..MaxFileNameLength];
-        (RateFileName, BoundaryFileName, QuarterFrom) = (Name(rateFileName), Name(boundaryFileName), Quarter(rateFileName) ?? Start(today));
+        (RateFileName, BoundaryFileName, QuarterFrom) = (Name(rateFileName), Name(boundaryFileName), Quarter(rateFileName) ?? QuarterStart(today));
         (ImportedAt, ImportedBy, Packed) = (now.ToUniversalTime(), actor, areas.Pack());
     }
 
-    /// <summary>A newer quarter has begun than the files are for.</summary>
-    public bool IsOld(DateOnly today) => QuarterFrom < Start(today);
-
-    private static DateOnly Start(DateOnly day) => new(day.Year, (day.Month - 1) / 3 * 3 + 1, 1);
+    /// <summary>The first day of a day's quarter.</summary>
+    public static DateOnly QuarterStart(DateOnly day) => new(day.Year, (day.Month - 1) / 3 * 3 + 1, 1);
 
     private static DateOnly? Quarter(string name)
     {

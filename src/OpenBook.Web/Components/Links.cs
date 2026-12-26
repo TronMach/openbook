@@ -153,6 +153,7 @@ public static class Links
         "bank_csv_layout" => $"/banking/{id}/import",
         "positive_pay_export" => $"/banking/positive-pay?accountId={id}",
         "tax_agency" => $"/sales-tax/agencies/{id}",
+        "tax_area_file" => "/sales-tax/by-address",
         "tax_rate" => $"/sales-tax/rates/{id}",
         "tax_code" => $"/sales-tax/codes/{id}",
         "sales_tax_payment" => $"/sales-tax/payments/{id}",

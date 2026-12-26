@@ -138,6 +138,15 @@ internal static class SalesTaxApi
                 report.Agencies.Select(a => new TaxLiabilityAgencyResponse(a.Agency.Id, a.Agency.Name, a.Rates, a.Tax, a.OwedAtStart, a.Paid, a.OwedAtEnd)).ToList(),
                 report.UntaxedSales);
         });
+        // What applies at a ZIP code or ZIP+4, from the states' files brought in at Sales tax > Rates by address.
+        tax.MapGet("/by-zip/{zip}", async (string zip, TaxAreaService s, CancellationToken ct) =>
+            await s.FindZipAsync(zip, ct) is { } m
+                ? Results.Ok(new
+                {
+                    m.State, m.Total, m.ByPlus4, m.NeedsPlus4, m.Lowest, m.Highest, m.ReportingCode,
+                    Rates = m.Areas.Select(a => new { Name = TaxAreaService.NameOf(a.Area, m.State), Kind = a.Area.Kind.ToString(), a.Area.Code, a.Percent }),
+                })
+                : Results.NotFound());
         tax.MapGet("/nexus", async (NexusService s, CancellationToken ct) =>
             (await s.ThresholdsAsync(ct)).Select(t => new NexusThresholdRequest(t.Region, t.SalesAmount, t.Transactions)));
         tax.MapPut("/nexus", async (NexusThresholdRequest r, NexusService s, CancellationToken ct) =>
