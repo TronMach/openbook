@@ -278,6 +278,10 @@
                 {
                     <p class="hint">@L["File the A-1 for the quarter in {0} by the last day of the month after it. A monthly payer also files an A-6 with each of the quarter's first two months' payments, by the 15th of the next month, and pays the third month with the A-1.", income.Portal]</p>
                 }
+                else if (income.Paying is { } paying)
+                {
+                    <p class="hint">@paying</p>
+                }
                 else
                 {
                     <p class="hint">@L["Pay in {0} when your federal deposits are due, and file the {1} for the quarter there. The fourth quarter has no {1}: the {2} on the year's page takes its place.", income.Portal, income.QuarterReturn, income.AnnualReturn]</p>

@@ -167,7 +167,7 @@
         {
             <section id="states" aria-labelledby="states-title">
                 <h2 id="states-title">@L["Other states"]</h2>
-                <p>@L["Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina, South Carolina and Alabama also have income tax to withhold: North Carolina's and Alabama's are paid on the schedule their Departments of Revenue gave you, South Carolina's when your federal deposits are due if your business is based there."]</p>
+                <p>@L["Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. Some also have income tax to withhold: it's paid on the schedule the state's Department of Revenue gave you, and South Carolina's when your federal deposits are due if your business is based there."]</p>
                 @foreach (var state in _states)
                 {
                     var setup = _setups.FirstOrDefault(x => x.State == state.Code);

@@ -65,6 +65,12 @@ public enum PayrollAgency
     WithholdingSC,
     UnemploymentAL,
     WithholdingAL,
+    UnemploymentIL,
+    WithholdingIL,
+    UnemploymentVA,
+    WithholdingVA,
+    UnemploymentAZ,
+    WithholdingAZ,
 }
 
 public enum DepositKind

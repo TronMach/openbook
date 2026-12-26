@@ -1831,6 +1831,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             // L10 P9: a work state with income tax other than Georgia's certificate (NC-4).
             b.Property(e => e.StateW4Status).HasConversion<string>().HasMaxLength(30);
             b.Property(e => e.StateW4ExtraPerPeriod).HasColumnName("StateW4ExtraPerPeriodMinor").HasConversion(MinorUnits);
+            b.Property(e => e.StateW4Percent).HasColumnName("StateW4PercentTenThousandths").HasConversion(NullableTenThousandths);
             b.Ignore(e => e.StateIncome);
             // Changes of pay with the rate each replaced (rates in ten-thousandths, as the employee's).
             b.OwnsMany(e => e.RateChanges, r =>

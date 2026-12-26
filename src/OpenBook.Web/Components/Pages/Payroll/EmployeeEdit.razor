@@ -278,8 +278,11 @@
             </fieldset>
 
             <fieldset data-shown-by="#emp-state" data-shown-for="@string.Join(' ', PayrollStates.IncomeTax.Select(s => s.Code).Where(c => c != PayrollStates.Georgia))">
-                <legend>@L["State withholding certificate (NC-4, SC W-4 or A-4)"]</legend>
-                <p class="hint">@L["Only for an employee who works in North Carolina (Form NC-4), South Carolina (Form SC W-4) or Alabama (Form A-4). Without one, North Carolina tax is withheld as single with no allowances, South Carolina tax with no allowances, and Alabama tax with no exemptions (status 0)."]</p>
+                <legend>@L["State withholding certificate"]</legend>
+                @foreach (var s in PayrollStates.IncomeTax)
+                {
+                    <p class="hint" data-shown-by="#emp-state" data-shown-for="@s.Code">@PayrollLabels.CertificateHint(L, s)</p>
+                }
                 <div class="field checkbox">
                     <label><input type="checkbox" name="hasStateW4" value="true" checked="@(_employee?.HasStateW4 == true)" /> @L["The state certificate is on file"]</label>
                 </div>
@@ -288,7 +291,7 @@
                         <label for="nc4-received">@L["Received on"]</label>
                         <input id="nc4-received" name="stateW4ReceivedOn" type="date" value="@_employee?.StateW4ReceivedOn?.ToString("yyyy-MM-dd")" />
                     </div>
-                    <div class="field">
+                    <div class="field" data-shown-by="#emp-state" data-shown-for="@Codes(s => s.FilingStatuses.Count > 0)">
                         <label for="nc4-status">@L["Filing status (North Carolina and Alabama)"]</label>
                         <select id="nc4-status" name="stateW4Status">
                             @foreach (var s in PayrollStates.FindIncomeTax(_employee?.WorkState)?.FilingStatuses is { Count: > 0 } statuses ? statuses : Enum.GetValues<StateFilingStatus>())
@@ -297,17 +300,31 @@
                             }
                         </select>
                     </div>
-                    <div class="field">
-                        <label for="nc4-allowances">@L["Allowances (NC-4 line 1, SC W-4 line 5) or dependents (A-4 line 4)"]</label>
+                    <div class="field" data-shown-by="#emp-state" data-shown-for="@Codes(s => s.Elections is not null)">
+                        <label for="az-percent">@L["Percent of pay chosen (Arizona A-4)"]</label>
+                        <select id="az-percent" name="stateW4Percent">
+                            <option value="">@L["None chosen: {0}%", 2.0m.ToString("0.0")]</option>
+                            @foreach (var p in PayrollStates.FindIncomeTax(PayrollStates.Arizona)!.Elections!)
+                            {
+                                <option value="@p.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)" selected="@(_employee?.StateW4Percent == p)">@p.ToString("0.0")%</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field" data-shown-by="#emp-state" data-shown-for="@Codes(s => s.Elections is null)">
+                        <label for="nc4-allowances">@L["Allowances (NC-4 line 1, SC W-4 line 5, IL-W-4 line 1, VA-4 line 1a) or dependents (Alabama A-4 line 4)"]</label>
                         <input id="nc4-allowances" name="stateW4Allowances" type="number" min="0" max="99" value="@(_employee?.StateW4Allowances ?? 0)" />
                         <span class="hint">@L["More than 10 allowances, or exempt: North Carolina asks for a copy of the NC-4."]</span>
                     </div>
+                    <div class="field" data-shown-by="#emp-state" data-shown-for="@Codes(s => s.OtherAllowances is not null)">
+                        <label for="state-other">@L["Allowances for age or blindness (IL-W-4 line 2, VA-4 line 1b)"]</label>
+                        <input id="state-other" name="stateW4Other" type="number" min="0" max="99" value="@(_employee?.StateW4OtherAllowances ?? 0)" />
+                    </div>
                     <div class="field">
-                        <label for="nc4-extra">@L["Extra state withholding each paycheck (NC-4 line 2, SC W-4 line 6, A-4 line 5)"]</label>
+                        <label for="nc4-extra">@L["Extra state withholding each paycheck"]</label>
                         <input id="nc4-extra" name="stateW4Extra" inputmode="decimal" value="@Amount(_employee?.StateW4ExtraPerPeriod)" />
                     </div>
                     <div class="field checkbox">
-                        <label><input type="checkbox" name="stateW4Exempt" value="true" checked="@(_employee?.StateW4Exempt == true)" /> @L["Claims exemption from state withholding (SC W-4 line 7: until December 31)"]</label>
+                        <label><input type="checkbox" name="stateW4Exempt" value="true" checked="@(_employee?.StateW4Exempt == true)" /> @L["Claims exemption from state withholding"]</label>
                     </div>
                 </div>
             </fieldset>
@@ -482,6 +499,9 @@
 </div>
 
 @code {
+    /// <summary>The codes of the states with income tax a box belongs to, for data-shown-for.</summary>
+    private static string Codes(Func<IncomeTaxState, bool> which) => string.Join(' ', PayrollStates.IncomeTax.Where(which).Select(s => s.Code));
+
     // The employee's state, Georgia for a new one.
     private string WorkState => _employee?.WorkState ?? PayrollStates.Georgia;
 
