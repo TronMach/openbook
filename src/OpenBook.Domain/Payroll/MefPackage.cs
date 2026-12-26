@@ -54,11 +54,11 @@ public static class MefPackage
                 new XElement(Ns + "EIN", ein)));
 
     /// <summary>Adds to a return the document that describes its signed Form 8453-EMP, which goes in the package as a PDF.</summary>
-    public static XDocument WithSignature(XDocument signed)
+    public static XDocument WithSignature(XDocument filled)
     {
-        ArgumentNullException.ThrowIfNull(signed);
-        var document = new XDocument(signed);
-        var data = document.Root?.Element(Ns + "ReturnData") ?? throw new ArgumentException("Not a return.", nameof(signed));
+        ArgumentNullException.ThrowIfNull(filled);
+        var document = new XDocument(filled);
+        var data = document.Root?.Element(Ns + "ReturnData") ?? throw new ArgumentException("Not a return.", nameof(filled));
         data.Add(new XElement(Ns + "BinaryAttachment", new XAttribute("documentId", "SignatureDoc8453"),
             new XElement(Ns + "DocumentType", "PDF"),
             new XElement(Ns + "Desc", SignatureDescription),
