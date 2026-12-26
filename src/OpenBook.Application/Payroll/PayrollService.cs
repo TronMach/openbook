@@ -94,6 +94,9 @@ public interface IPayrollStore
     /// <summary>Tracked, recorded days off no paycheck has paid yet, oldest first; everyone's when <paramref name="employeeId"/> is null.</summary>
     Task<IReadOnlyList<TimeOffTaken>> ListTimeOffWaitingAsync(Guid? employeeId, CancellationToken ct);
 
+    /// <summary>Everyone's days off from one day to another, paid or waiting.</summary>
+    Task<IReadOnlyList<TimeOffTaken>> ListTimeOffBetweenAsync(DateOnly from, DateOnly to, CancellationToken ct);
+
     /// <summary>Tracked, the recorded days off one paycheck paid.</summary>
     Task<IReadOnlyList<TimeOffTaken>> ListTimeOffPaidOnAsync(Guid paycheckId, CancellationToken ct);
 

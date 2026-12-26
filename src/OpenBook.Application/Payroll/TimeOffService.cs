@@ -157,12 +157,12 @@ public sealed class TimeOffService(IPayrollStore store, PayrollService payroll, 
         return taken;
     }
 
-    /// <summary>Records a holiday for everyone employed that day who doesn't have one on it already.</summary>
+    /// <summary>Records a holiday for everyone employed that day who doesn't have one on it already, paid or waiting.</summary>
     /// <returns>How many people it was recorded for.</returns>
     public async Task<int> RecordHolidayAsync(DateOnly date, decimal hours, string? note, CancellationToken ct = default)
     {
         await payroll.EnsureOnAsync(ct);
-        var has = (await store.ListTimeOffWaitingAsync(null, ct)).Where(t => t.Kind == TimeOffKind.Holiday && t.Date == date).Select(t => t.EmployeeId).ToHashSet();
+        var has = (await store.ListTimeOffBetweenAsync(date, date, ct)).Where(t => t.Kind == TimeOffKind.Holiday).Select(t => t.EmployeeId).ToHashSet();
         var staff = (await store.ListEmployeesAsync(ct)).Where(e => e.EmployedDuring(date, date) && !has.Contains(e.Id)).ToList();
         if (staff.Count == 0)
             throw new DomainException("time_off.nobody", has.Count > 0 ? "Everyone has that holiday already." : "No one is employed on that day.");
@@ -185,7 +185,7 @@ public sealed class TimeOffService(IPayrollStore store, PayrollService payroll, 
 
     private async Task<List<TimeOffTaken>> AddAsync(List<Employee> staff, TimeOffKind kind, List<DateOnly> days, decimal hours, string? note, CancellationToken ct)
     {
-        var already = await store.ListTimeOffWaitingAsync(staff.Count == 1 ? staff[0].Id : null, ct);
+        var already = await store.ListTimeOffBetweenAsync(days.Min(), days.Max(), ct);
         var added = new List<TimeOffTaken>();
         foreach (var employee in staff)
         {
