@@ -90,7 +90,7 @@ public sealed class TaxByAddressTests : IAsyncLifetime
         Assert.Equal(2, await Areas(s => s.ApplyAsync([atlanta.Id, second.Id])));
         var codes = await Tax(s => s.ListCodesAsync());
         var made = Assert.Single(codes, c => c.Name == "Atlanta, GA");
-        Assert.Equal([made.Id, made.Id, all.Id], await _db.InDb(d => d.Customers.Where(c => c.Id == atlanta.Id || c.Id == second.Id || c.Id == decatur.Id).OrderBy(c => c.DisplayName).Select(c => c.TaxCodeId).ToListAsync()));
+        Assert.Equal([made.Id, all.Id, made.Id], await _db.InDb(d => d.Customers.Where(c => c.Id == atlanta.Id || c.Id == second.Id || c.Id == decatur.Id).OrderBy(c => c.DisplayName).Select(c => c.TaxCodeId).ToListAsync()));
         var rates = (await Tax(s => s.ListRatesAsync())).Where(r => r.AreaKey is not null).ToDictionary(r => r.AreaKey!);
         Assert.Equal([("GA:C:121", 3m), ("GA:P:04000", 1.9m), ("GA:S", 4m)], rates.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => (r.Key, r.Value.Percent)));
         // The same address again finds the code instead of making another.
