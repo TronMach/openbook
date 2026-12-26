@@ -356,7 +356,8 @@ public static class PayrollEndpoints
         return new PaycheckDraft(employeeId, periodStart, periodEnd, payDate, FormNumbers.Number(form["regularHours"]), FormNumbers.Number(form["overtimeHours"]),
             salary, FormNumbers.Amount(form["bonus"]) ?? 0m, FormNumbers.Amount(form["commission"]) ?? 0m, typed,
             form["history"] == "true", form["memo"], FormNumbers.Amount(form["cashTips"]) ?? 0m, FormNumbers.Amount(form["chargedTips"]) ?? 0m,
-            FormNumbers.Amount(form["regularPay"]), FormNumbers.Amount(form["overtimePay"]));
+            FormNumbers.Amount(form["regularPay"]), FormNumbers.Amount(form["overtimePay"]),
+            new TimeOffHours(FormNumbers.Number(form["sickHours"]) ?? 0m, FormNumbers.Number(form["vacationHours"]) ?? 0m, FormNumbers.Number(form["holidayHours"]) ?? 0m));
     }
 
     private static EmployeeDetails Details(IFormCollection form) => new(

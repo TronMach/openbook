@@ -1,0 +1,206 @@
+@page "/payroll/employees/{Id:guid}/time-off"
+@inject PayrollService Payroll
+@inject TimeOffService TimeOff
+
+<PageTitle>@L["Time off"] · @(_employee?.Name ?? "") · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Time off"]@(_employee is null ? "" : $": {_employee.Name}")</h1>
+        @if (_employee is not null)
+        {
+            <ActionLink Class="button secondary" Href="@($"/payroll/employees/{_employee.Id}")">@L["Employee"]</ActionLink>
+            <ActionLink Class="button secondary" Href="@($"/payroll/time-off?employee={_employee.Id}#record")">@L["Record time off"]</ActionLink>
+        }
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (Saved is not null)
+    {
+        <div class="alert success" role="status">@L["Saved."]</div>
+    }
+
+    @if (!_on)
+    {
+        <p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn on payroll"]</ActionLink></p>
+    }
+    else if (_employee is null)
+    {
+        <p>@L["That employee doesn't exist."]</p>
+    }
+    else
+    {
+        @if (_policies.Count == 0)
+        {
+            <p>@L["There's no time off policy yet."] <ActionLink Href="/payroll/time-off#policy-form">@L["Add a policy"]</ActionLink></p>
+        }
+        @foreach (var kind in new[] { TimeOffKind.Sick, TimeOffKind.Vacation })
+        {
+            var account = _accounts.FirstOrDefault(a => a.Place.Kind == kind);
+            var choices = _policies.Where(p => p.Kind == kind && (p.IsActive || p.Id == account?.Policy.Id)).ToList();
+            var id = kind.ToString().ToLowerInvariant();
+            if (choices.Count == 0)
+            {
+                continue;
+            }
+            <section class="card" id="@id" aria-labelledby="@($"{id}-title")">
+                <h2 id="@($"{id}-title")">@PayrollLabels.TimeOff(L, kind)</h2>
+                @if (account is not null)
+                {
+                    var balance = account.Balance(CompanyTime.Today);
+                    <p><strong>@L["{0} hours", balance.Hours.ToString("0.##")]</strong> · @L["{0} earned and {1} used this year", balance.EarnedThisYear.ToString("0.##"), balance.UsedThisYear.ToString("0.##")]
+                        @if (balance.UsableFrom > CompanyTime.Today)
+                        {
+                            @(" · ")@L["can be used from {0}", balance.UsableFrom.ToString("d")]
+                        }
+                    </p>
+                    <div class="table-wrap">
+                        <table class="data">
+                            <caption class="visually-hidden">@L["History"]</caption>
+                            <thead><tr><th>@L["Date"]</th><th>@L["What"]</th><th class="num">@L["Hours"]</th><th class="num">@L["Balance"]</th></tr></thead>
+                            <tbody>
+                                @foreach (var line in balance.Lines.Reverse().Take(MaxLines))
+                                {
+                                    <tr>
+                                        <td>@line.Date.ToString("d")</td>
+                                        <td>
+                                            @What(line.What)
+                                            @if (line.PaycheckId is { } check)
+                                            {
+                                                @(" ")<a href="/payroll/paychecks/@check">@L["Paycheck {0}", line.Number]</a>
+                                            }
+                                            @if (line.Note is { } note)
+                                            {
+                                                @(": ")@note
+                                            }
+                                        </td>
+                                        <td class="num">@line.Change.ToString("0.##")</td>
+                                        <td class="num">@line.Balance.ToString("0.##")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (balance.Lines.Count > MaxLines)
+                    {
+                        <p class="hint">@L["The newest {0} lines.", MaxLines]</p>
+                    }
+                    <details class="more-options">
+                        <summary>@L["Correct the balance"]</summary>
+                        <PostForm Action="@($"/payroll/employees/{_employee.Id}/time-off/correct")">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="kind" value="@kind" />
+                            <div class="row">
+                                <div class="field">
+                                    <label for="@($"{id}-way")">@L["Change"]</label>
+                                    <select id="@($"{id}-way")" name="way">
+                                        <option value="add">@L["Add hours"]</option>
+                                        <option value="take">@L["Take hours off"]</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label for="@($"{id}-hours")">@L["Hours"]</label>
+                                    <input id="@($"{id}-hours")" name="hours" inputmode="decimal" required />
+                                </div>
+                                <div class="field">
+                                    <label for="@($"{id}-date")">@L["Date"]</label>
+                                    <input id="@($"{id}-date")" name="date" type="date" required value="@CompanyTime.Today.ToString("yyyy-MM-dd")" />
+                                </div>
+                                <div class="field">
+                                    <label for="@($"{id}-note")">@L["Why"]</label>
+                                    <input id="@($"{id}-note")" name="note" required maxlength="@TimeOffEntry.MaxNoteLength" />
+                                </div>
+                            </div>
+                            <div class="actions"><button type="submit">@L["Correct the balance"]</button></div>
+                        </PostForm>
+                    </details>
+                }
+                <details class="more-options" open="@(account is null)">
+                    <summary>@(account is null ? L["Choose a policy"] : L["Policy: {0}", account.Policy.Name])</summary>
+                    <PostForm Action="@($"/payroll/employees/{_employee.Id}/time-off")">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="kind" value="@kind" />
+                        <div class="row">
+                            <div class="field">
+                                <label for="@($"{id}-policy")">@L["Policy"]</label>
+                                <select id="@($"{id}-policy")" name="policyId">
+                                    <option value="">@L["None"]</option>
+                                    @foreach (var p in choices)
+                                    {
+                                        <option value="@p.Id" selected="@(account is null ? choices.Count == 1 : p.Id == account.Policy.Id)">@p.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="@($"{id}-starts")">@L["Starts on"]</label>
+                                <input id="@($"{id}-starts")" name="startsOn" type="date" required value="@((account?.Place.StartsOn ?? CompanyTime.Today).ToString("yyyy-MM-dd"))" />
+                                <span class="hint">@L["Paychecks paid from this day earn and use hours."]</span>
+                            </div>
+                            <div class="field">
+                                <label for="@($"{id}-opening")">@L["Hours they had that day"]</label>
+                                <input id="@($"{id}-opening")" name="opening" inputmode="decimal" value="@((account?.Place.OpeningHours ?? 0m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" />
+                                <span class="hint">@L["From your old payroll service. For a policy that gives all its hours each January 1, this year's hours that are left."]</span>
+                            </div>
+                        </div>
+                        <div class="actions"><button type="submit">@L["Save"]</button></div>
+                    </PostForm>
+                </details>
+            </section>
+        }
+
+        @if (_waiting.Count > 0)
+        {
+            <section class="card" aria-labelledby="waiting-title">
+                <h2 id="waiting-title">@L["Recorded, not paid yet"]</h2>
+                <ul>
+                    @foreach (var t in _waiting)
+                    {
+                        <li>@t.Date.ToString("d"): @PayrollLabels.TimeOff(L, t.Kind), @L["{0} hours", t.Hours.ToString("0.##")]@(t.Note is null ? "" : $" ({t.Note})")</li>
+                    }
+                </ul>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private const int MaxLines = 100;
+    private bool _on;
+    private Employee? _employee;
+    private IReadOnlyList<TimeOffAccount> _accounts = [];
+    private IReadOnlyList<TimeOffPolicy> _policies = [];
+    private IReadOnlyList<TimeOffTaken> _waiting = [];
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _on = await Payroll.IsOnAsync();
+        _employee = await Payroll.GetEmployeeAsync(Id);
+        if (!_on || _employee is null)
+            return;
+        _accounts = await TimeOff.AccountsAsync(Id);
+        _policies = await TimeOff.ListPoliciesAsync();
+        _waiting = await TimeOff.WaitingAsync(Id);
+    }
+
+    private string What(TimeOffLineKind what) => what switch
+    {
+        TimeOffLineKind.Opening => L["Starting balance"],
+        TimeOffLineKind.Earned => L["Earned"],
+        TimeOffLineKind.Used => L["Used"],
+        TimeOffLineKind.Correction => L["Correction"],
+        TimeOffLineKind.Lost => L["Over the limit for the new year"],
+        _ => L["Given for the year"],
+    };
+}

@@ -136,6 +136,41 @@ public sealed class Paycheck
     public IReadOnlyList<DateOnly> Late =>
         LateDays is { } days ? [.. days.Split(',').Select(d => DateOnly.ParseExact(d, "yyyy-MM-dd", CultureInfo.InvariantCulture))] : [];
 
+    /// <summary>The recorded time off it pays (<see cref="TimeOffTaken"/>), comma-separated; null when none, or when the hours were only typed.</summary>
+    public string? TimeOffIds { get; private set; }
+
+    public IReadOnlyList<Guid> TimeOffTaken =>
+        TimeOffIds is { } ids ? [.. ids.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Guid.Parse)] : [];
+
+    /// <summary>Sick leave it earned, worked out when it was approved.</summary>
+    public decimal SickEarnedHours { get; private set; }
+
+    /// <summary>Vacation it earned, worked out when it was approved.</summary>
+    public decimal VacationEarnedHours { get; private set; }
+
+    /// <summary>The hours of time off on it.</summary>
+    public TimeOffHours TimeOff => TimeOffHours.Of(kind => _lines.Where(l => l.Kind == PayLineKinds.For(kind)).Sum(l => l.Hours ?? 0m));
+
+    /// <summary>The hours of sick leave or vacation it earned.</summary>
+    public decimal Earned(TimeOffKind kind) => kind switch { TimeOffKind.Sick => SickEarnedHours, TimeOffKind.Vacation => VacationEarnedHours, _ => 0m };
+
+    /// <summary>On a draft: which recorded days off it pays.</summary>
+    public void PaysTimeOff(IReadOnlyCollection<Guid> taken)
+    {
+        ArgumentNullException.ThrowIfNull(taken);
+        EnsureDraft();
+        TimeOffIds = taken.Count > 0 ? string.Join(',', taken.Order()) : null;
+    }
+
+    /// <summary>As it's approved: the hours its work earned.</summary>
+    public void EarnsTimeOff(decimal sick, decimal vacation)
+    {
+        EnsureDraft();
+        if (sick < 0m || vacation < 0m)
+            throw new DomainException("time_off.earned", "A paycheck can't earn less than no hours.");
+        (SickEarnedHours, VacationEarnedHours) = (sick, vacation);
+    }
+
     /// <summary>The pay register it was brought in from (from before OpenBook only); null when typed or worked out.</summary>
     public Guid? PayRegisterImportId { get; private set; }
 

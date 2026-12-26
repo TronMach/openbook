@@ -95,9 +95,9 @@ public sealed class PayCompare(IPayrollStore store, PayrollService payroll, IClo
         try
         {
             await payroll.FillAsync(mine, employee, new PaycheckDraft(employee.Id, old.PeriodStart, old.PeriodEnd, old.PayDate, Math.Min(regular, 400m), Math.Min(overtime, 400m),
-                salaried ? old.Amount(PayLineKind.Salary) + old.Amount(PayLineKind.Regular) : null, old.Amount(PayLineKind.Bonus), old.Amount(PayLineKind.Commission), typed,
+                salaried ? old.Amount(PayLineKind.Salary) + old.Amount(PayLineKind.Regular) + TimeOff(old) : null, old.Amount(PayLineKind.Bonus), old.Amount(PayLineKind.Commission), typed,
                 CashTips: old.Amount(PayLineKind.CashTips), ChargedTips: old.Amount(PayLineKind.ChargedTips),
-                RegularAmount: salaried ? null : old.Amount(PayLineKind.Regular) + old.Amount(PayLineKind.Salary), OvertimeAmount: old.Amount(PayLineKind.Overtime)),
+                RegularAmount: salaried ? null : old.Amount(PayLineKind.Regular) + old.Amount(PayLineKind.Salary) + TimeOff(old), OvertimeAmount: old.Amount(PayLineKind.Overtime)),
                 PayrollService.YearToDateOf(year, employee.WorkState), ct);
         }
         catch (DomainException ex)
@@ -118,6 +118,8 @@ public sealed class PayCompare(IPayrollStore store, PayrollService payroll, IClo
 
         return new PayComparison(lines, null);
     }
+
+    private static decimal TimeOff(Paycheck p) => p.Lines.Where(l => PayLineKinds.IsTimeOff(l.Kind)).Sum(l => l.Amount);
 
     /// <summary>The likeliest reason for a difference, from what's on file: a clue to look into, not a finding.</summary>
     private static string? Why(PayLineKind kind, decimal theirs, decimal ours, Paycheck old, Paycheck mine, Employee employee, List<Paycheck> year)

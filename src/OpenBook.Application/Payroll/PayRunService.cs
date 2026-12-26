@@ -162,6 +162,7 @@ public sealed class PayRunService(
         var notes = new List<string>();
         var paid = (await payroll.PaidForPeriodAsync(run.PeriodStart, run.PeriodEnd, null, ct)).Select(p => p.EmployeeId).ToHashSet();
         var inactive = await InactiveClassesAsync(ct);
+        var waiting = await TimeOffWaitingAsync(run, ct);
         void TakeOff(Paycheck paycheck, Employee employee, string before, string reason, string? note)
         {
             paycheck.Void(reason);
@@ -196,6 +197,10 @@ public sealed class PayRunService(
             }
 
             var (regular, overtime) = PayrollService.HoursOn(paycheck);
+            var off = TimeOffAgain(run, paycheck, employee, waiting[employee.Id], notes);
+            // Usual hours less the time off keep adding up to the usual hours when the time off changes.
+            if (employee is { PayType: PayType.Hourly, WorkerId: null, DefaultHours: { } typical } && regular + paycheck.TimeOff.Total == typical)
+                regular = Math.Max(0m, typical - off.Total);
             IReadOnlyCollection<Guid>? sheets = null;
             IReadOnlyList<DateOnly> late = [];
             if (paycheck.FromTimeSheets && employee.WorkerId is not null)
@@ -203,7 +208,7 @@ public sealed class PayRunService(
                 var hours = await HoursAsync(employee, run.PeriodStart, run.PeriodEnd, settings.WorkweekStart, run.Id, ct);
                 (regular, overtime, sheets, late) = (hours.Regular, employee.OvertimeExempt ? 0m : hours.Overtime, hours.Sheets, hours.Late);
                 notes.AddRange(hours.Notes);
-                if (employee.PayType == PayType.Hourly && regular + overtime == 0m && paycheck.Amount(PayLineKind.Bonus) + paycheck.Amount(PayLineKind.Commission) == 0m)
+                if (employee.PayType == PayType.Hourly && regular + overtime + off.Total == 0m && paycheck.Amount(PayLineKind.Bonus) + paycheck.Amount(PayLineKind.Commission) == 0m)
                 {
                     TakeOff(paycheck, employee, before, "No approved hours any more", $"{employee.Name} has no approved hours in this period any more, so was taken off this run.");
                     continue;
@@ -212,7 +217,8 @@ public sealed class PayRunService(
 
             try
             {
-                await payroll.FillAsync(paycheck, employee, PayrollService.DraftOf(paycheck, (regular, overtime)), ct);
+                await payroll.FillAsync(paycheck, employee, PayrollService.DraftOf(paycheck, (regular, overtime), off), ct);
+                await payroll.TakeTimeOffAsync(paycheck, ct);
             }
             catch (DomainException ex) when (IsTheirs(ex))
             {
@@ -222,7 +228,7 @@ public sealed class PayRunService(
 
             paycheck.HoursFrom(sheets, late);
             // A salary someone typed is kept; what it would be by their page now shows here.
-            if (employee.PayType == PayType.Salary && !paycheck.Lines.Any(l => l is { Kind: PayLineKind.Salary, Calculated: not null, Overridden: false }) && paycheck.Amount(PayLineKind.Salary) is var kept && employee.SalaryFor(run.PeriodStart, run.PeriodEnd) is var usual && kept != usual)
+            if (employee.PayType == PayType.Salary && PayrollService.TypedSalary(paycheck) is { } kept && employee.SalaryFor(run.PeriodStart, run.PeriodEnd) is var usual && kept != usual)
                 notes.Add($"{employee.Name}'s paycheck keeps its salary of {kept:N2}. By their page it would be {usual:N2} for this period: change it on the paycheck if that's what they should get.");
             store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, PayrollService.PaycheckEntity, paycheck.Id, before, PayrollService.Snapshot(paycheck, employee.Name)));
         }
@@ -320,6 +326,7 @@ public sealed class PayRunService(
             var entry = await engine.StageAsync(new PostJournalEntryCommand(paycheck.PayDate,
                 PayrollService.Postings(paycheck, settings, PayrollService.NetPayAccount(plan, settings, bank.Id), employee.ClassId, states),
                 JournalEntry.Fit(memo), Paycheck.Source, paycheck.Id), ct);
+            await payroll.SettleTimeOffAsync(paycheck, employee, ct);
             paycheck.Approve(number, entry.Id, bank.Id, null, now, user.Actor, plan.Deposits);
             foreach (var sheetId in paycheck.TimeSheets)
             {
@@ -353,7 +360,7 @@ public sealed class PayRunService(
                 twice.Add($"{employee.Name} (paycheck {other.Number}, {other.PeriodStart:MMM d} to {other.PeriodEnd:MMM d})");
             else if (employee.ClassId is { } classId && inactive.TryGetValue(classId, out var className))
                 classless.Add($"{employee.Name} ({className})");
-            else if (await payroll.HasChangedAsync(paycheck, employee, ct))
+            else if (await payroll.HasChangedAsync(paycheck, employee, ct) || await payroll.TimeOffChangedAsync(paycheck, ct))
                 changed.Add(employee.Name);
         }
 
@@ -363,7 +370,7 @@ public sealed class PayRunService(
         if (twice.Count > 0)
             problems.Add($"Already paid for this period: {Names(twice)}. If more is owed for it, take them off this run and make them a paycheck of their own.");
         if (changed.Count > 0)
-            problems.Add($"The amounts would be different now, because another paycheck was approved, or something on their page, their deductions or Payroll settings changed since: {Names(changed)}.");
+            problems.Add($"The amounts would be different now, because another paycheck was approved, or something on their page, their deductions, their time off or Payroll settings changed since: {Names(changed)}.");
         if (classless.Count > 0)
             problems.Add($"Their class is inactive: {Names(classless)}. Choose another on their page, or make it active again.");
         if (problems.Count == 0)
@@ -459,6 +466,7 @@ public sealed class PayRunService(
             .Where(p => p.Status != PaycheckStatus.Voided && !p.IsHistory && p.PayRunId != run.Id)
             .ToLookup(p => p.EmployeeId);
         var inactive = await InactiveClassesAsync(ct);
+        var waiting = await TimeOffWaitingAsync(run, ct);
         foreach (var employee in (await store.ListEmployeesAsync(ct))
                      .Where(e => OnSchedule(run, e) && !already.Contains(e.Id))
                      .OrderBy(e => e.LastName, StringComparer.OrdinalIgnoreCase).ThenBy(e => e.FirstName, StringComparer.OrdinalIgnoreCase))
@@ -470,6 +478,7 @@ public sealed class PayRunService(
             }
 
             decimal regular = 0m, overtime = 0m;
+            var off = Recorded(run, employee, waiting[employee.Id], notes);
             IReadOnlyCollection<Guid>? sheets = null;
             IReadOnlyList<DateOnly> late = [];
             if (employee.WorkerId is not null)
@@ -480,12 +489,12 @@ public sealed class PayRunService(
             }
             else if (employee.PayType == PayType.Hourly)
             {
-                regular = employee.DefaultHours ?? 0m;
+                regular = Math.Max(0m, (employee.DefaultHours ?? 0m) - off.Total);
                 if (regular > 0m && (employee.HireDate > run.PeriodStart || employee.EndDate < run.PeriodEnd))
                     notes.Add($"{employee.Name} started or left during this period: their usual hours are filled in, so check them.");
             }
 
-            if (employee.PayType == PayType.Hourly && regular + overtime == 0m)
+            if (employee.PayType == PayType.Hourly && regular + overtime + off.Total == 0m)
             {
                 notes.Add(employee.WorkerId is null
                     ? $"{employee.Name} has no usual hours and isn't linked to Time, so isn't on this run. Add their hours on a paycheck of their own, or set their usual hours."
@@ -506,7 +515,8 @@ public sealed class PayRunService(
             try
             {
                 await payroll.FillAsync(paycheck, employee,
-                    new PaycheckDraft(employee.Id, run.PeriodStart, run.PeriodEnd, run.PayDate, regular, overtime, employee.PayType == PayType.Salary ? salary : null, Memo: run.Memo), ct);
+                    new PaycheckDraft(employee.Id, run.PeriodStart, run.PeriodEnd, run.PayDate, regular, overtime, employee.PayType == PayType.Salary ? salary : null, Memo: run.Memo, TimeOff: off), ct);
+                await payroll.TakeTimeOffAsync(paycheck, ct);
             }
             catch (DomainException ex) when (IsTheirs(ex))
             {
@@ -520,6 +530,31 @@ public sealed class PayRunService(
         }
 
         run.SetNotes(notes);
+    }
+
+    /// <summary>The recorded days off waiting to be paid, dated through the run's period.</summary>
+    private async Task<ILookup<Guid, TimeOffTaken>> TimeOffWaitingAsync(PayRun run, CancellationToken ct) =>
+        (await store.ListTimeOffWaitingAsync(null, ct)).Where(t => t.Date <= run.PeriodEnd).ToLookup(t => t.EmployeeId);
+
+    /// <summary>The hours recorded for an employee, saying so when some are from before the period (recorded after it was paid).</summary>
+    private static TimeOffHours Recorded(PayRun run, Employee employee, IEnumerable<TimeOffTaken> waiting, List<string> notes)
+    {
+        var mine = waiting.ToList();
+        var late = mine.Where(t => t.Date < run.PeriodStart).ToList();
+        if (late.Count > 0)
+            notes.Add($"{employee.Name}: {late.Sum(t => t.Hours):0.##} hours of time off from {string.Join(", ", late.Select(t => t.Date).Distinct().Order().Select(d => d.ToString("MMM d", CultureInfo.CurrentCulture)))} are added. They hadn't been paid yet.");
+        return TimeOffHours.Of(kind => mine.Where(t => t.Kind == kind).Sum(t => t.Hours));
+    }
+
+    /// <summary>A draft's time off as it's recorded now; hours someone typed on the paycheck instead stay.</summary>
+    private static TimeOffHours TimeOffAgain(PayRun run, Paycheck paycheck, Employee employee, IEnumerable<TimeOffTaken> waiting, List<string> notes)
+    {
+        var now = waiting.ToList();
+        var ids = paycheck.TimeOffTaken.ToHashSet();
+        var had = now.Where(t => ids.Contains(t.Id)).ToList();
+        // One of its days was removed or paid elsewhere: what's left is what's recorded.
+        var asRecorded = had.Count != ids.Count || paycheck.TimeOff == TimeOffHours.Of(kind => had.Where(t => t.Kind == kind).Sum(t => t.Hours));
+        return asRecorded ? Recorded(run, employee, now, notes) : paycheck.TimeOff;
     }
 
     private async Task<Paycheck> RunPaycheckAsync(PayRun run, Guid paycheckId, CancellationToken ct)
