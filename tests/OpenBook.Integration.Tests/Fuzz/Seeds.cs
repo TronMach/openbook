@@ -404,6 +404,14 @@ internal static class Seeds
         "2026-03-12,113-1,MUG-1,1,SELLABLE,UNWANTED_ITEM\n" +
         "2026-03-13,113-1,MUG-1,1,DAMAGED,DEFECTIVE\n";
 
+    public const string VendorFile =
+        "Parts Supply Co,,,,,,\n" +
+        "Item No,UPC,Description,Qty Shipped,UOM,Unit Price,Extended\n" +
+        "MG-1,036000291452,\"Mug, blue\",2,CS,24.125,48.25\n" +
+        "BW-2,36000291452,Bowl,1.234,EA,\"$1,234.50\",\"(12,00)\"\n" +
+        "PL-3,1.23E+11,Plate,0,EA,3,\n" +
+        "Total,,,,,,96.50\n";
+
     public const string VendorInvoice = """
         Paper Co
         12 Mill Road, Springfield IL 62701

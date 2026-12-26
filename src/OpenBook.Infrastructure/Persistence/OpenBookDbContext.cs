@@ -159,6 +159,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<OpenBook.Domain.Documents.BillsMailboxProgress> BillsMailboxProgress => Set<OpenBook.Domain.Documents.BillsMailboxProgress>();
     public DbSet<OpenBook.Domain.Documents.CapturedDocument> CapturedDocuments => Set<OpenBook.Domain.Documents.CapturedDocument>();
     public DbSet<OpenBook.Domain.Documents.DocumentItemCode> DocumentItemCodes => Set<OpenBook.Domain.Documents.DocumentItemCode>();
+    public DbSet<OpenBook.Domain.Documents.VendorFileLayout> VendorFileLayouts => Set<OpenBook.Domain.Documents.VendorFileLayout>();
     public DbSet<CustomerItem> CustomerItems => Set<CustomerItem>();
     public DbSet<OpenBook.Domain.Documents.DocumentReadingSettings> DocumentReadingSettings => Set<OpenBook.Domain.Documents.DocumentReadingSettings>();
     public DbSet<OpenBook.Domain.Common.HashKey> HashKeys => Set<OpenBook.Domain.Common.HashKey>();
@@ -3528,9 +3529,20 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
                 l.Property(x => x.Quantity).HasColumnName("QuantityTenThousandths").HasConversion(NullableTenThousandths);
                 l.Property(x => x.UnitPrice).HasColumnName("UnitPriceTenThousandths").HasConversion(NullableTenThousandths);
                 l.Property(x => x.Amount).HasColumnName("AmountMinor").HasConversion(NullableMinorUnits);
+                l.Property(x => x.Unit).HasMaxLength(Item.MaxUnitLength);
+                l.Property(x => x.Barcode).HasMaxLength(50);
                 l.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             });
             b.Navigation(d => d.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<OpenBook.Domain.Documents.VendorFileLayout>(b =>
+        {
+            b.ToTable("VendorFileLayouts");
+            b.HasKey(l => l.Id);
+            b.Property(l => l.Shape).HasMaxLength(OpenBook.Domain.Documents.VendorFileLayout.MaxShape);
+            b.Ignore(l => l.Columns);
+            b.HasOne<Vendor>().WithMany().HasForeignKey(l => l.VendorId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<CustomerItem>(b =>

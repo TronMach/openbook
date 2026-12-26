@@ -49,6 +49,10 @@ internal sealed class EfDocumentStore(OpenBookDbContext db) : IDocumentStore
     public async Task<IReadOnlyList<DocumentItemCode>> ListItemCodesAsync(Guid partyId, CancellationToken ct) =>
         await db.DocumentItemCodes.Where(c => c.PartyId == partyId).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<VendorFileLayout>> ListFileLayoutsAsync(CancellationToken ct) => await db.VendorFileLayouts.ToListAsync(ct);
+
+    public void Add(VendorFileLayout layout) => db.VendorFileLayouts.Add(layout);
+
     public void Add(CapturedDocument document) => db.CapturedDocuments.Add(document);
 
     public void Add(DocumentItemCode code) => db.DocumentItemCodes.Add(code);

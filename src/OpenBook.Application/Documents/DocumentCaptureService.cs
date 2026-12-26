@@ -70,6 +70,11 @@ public interface IDocumentStore
 
     void Remove(DocumentItemCode code);
 
+    /// <summary>Tracked; how every vendor's files are laid out (L25 I3).</summary>
+    Task<IReadOnlyList<VendorFileLayout>> ListFileLayoutsAsync(CancellationToken ct);
+
+    void Add(VendorFileLayout layout);
+
     void Add(CapturedDocument document);
     void Add(DocumentItemCode code);
     void Add(DocumentReadingSettings settings);
@@ -164,6 +169,16 @@ public static class DocumentTextNotes
 
 /// <summary>A vendor's or customer's product code learned from their documents.</summary>
 public sealed record LearnedItemCode(Guid Id, string Code, Guid ItemId, string ItemName);
+
+/// <summary>A vendor's file with the columns to start from, for the columns page (L25 I3).</summary>
+/// <param name="VendorId">Whose file it is, as far as that's known.</param>
+/// <param name="Remembered">The columns were chosen for an earlier file with the same headings, not worked out from them.</param>
+public sealed record VendorFileView(CapturedDocument Document, VendorFileTable Table, VendorFileColumns Columns, Guid? VendorId, bool Remembered);
+
+/// <param name="VendorId">Whose file it is; the columns are remembered for them.</param>
+/// <param name="HeaderRow">The row the headings are on, counted from 0; null finds it.</param>
+/// <param name="HasHeader">False when the first row is a product already; nothing is remembered then.</param>
+public sealed record ReadColumnsCommand(VendorFileColumns Columns, Guid? VendorId = null, int? HeaderRow = null, bool HasHeader = true);
 
 public sealed class DocumentCaptureService(
     IDocumentStore store,
@@ -670,7 +685,7 @@ public sealed class DocumentCaptureService(
         if (!useClaude && document.Kind == DocumentKind.CustomerCheck && document.Crop is not null)
             throw new DomainException("check.page_has_several", "This check shares its page with other checks, which only Claude tells apart. Fill in its fields from the check.");
         var before = Snapshot(document);
-        await ReadAsync(document, useClaude, ct);
+        await ReadAsync(document, useClaude, ct, byColumns: !useClaude || !claude.CanRead(document.FileName));
         store.Add(Audit(AuditAction.Updated, document, before));
         await store.SaveChangesAsync(ct);
         return document;
@@ -858,8 +873,9 @@ public sealed class DocumentCaptureService(
         return document;
     }
 
+    /// <param name="byColumns">Read a vendor's CSV or Excel file by its columns; false when someone asked for Claude to read it.</param>
     /// <param name="orderHint">The purchase order to fall back on when reading finds none (the one it was uploaded from, or the one chosen before).</param>
-    private async Task ReadAsync(CapturedDocument document, bool useClaude, CancellationToken ct, Guid? orderHint = null)
+    private async Task ReadAsync(CapturedDocument document, bool useClaude, CancellationToken ct, Guid? orderHint = null, bool byColumns = true)
     {
         if (document.Kind == DocumentKind.CustomerCheck)
         {
@@ -876,6 +892,13 @@ public sealed class DocumentCaptureService(
         var customers = (await sales.ListCustomersAsync(ct)).Where(c => c.IsActive).ToList();
         var fromVendor = DocumentKinds.IsFromVendor(document.Kind);
         var names = fromVendor ? vendors.Select(v => v.DisplayName) : customers.Select(c => c.DisplayName);
+
+        if (byColumns && fromVendor && VendorFile.Is(document.FileName) && await ReadTableAsync(document, bytes, orderHint, ct) is { } table)
+        {
+            document.Read(null, table.Method, table.Note, table.Fields);
+            await MatchAsync(document, table.Above, table.VendorId, orderHint, vendors, customers, ct);
+            return;
+        }
 
         string? text = null, method = null, note = null;
         var fields = DocumentFields.Empty;
@@ -923,10 +946,148 @@ public sealed class DocumentCaptureService(
         }
 
         document.Read(text, method, note, fields);
+        await MatchAsync(document, text, null, orderHint, vendors, customers, ct);
+    }
 
-        // Match the sender, our purchase order and the items, then keep that as the starting point to check.
+    /// <summary>Whether it's a vendor's CSV or Excel file waiting for someone to say, or check, what its columns are (L25 I3).</summary>
+    public static bool NeedsColumns(CapturedDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return HasColumns(document) && document.ReadBy != DocumentReadMethods.Columns;
+    }
+
+    /// <summary>Whether the document's columns can be chosen: a vendor's CSV or Excel file still to deal with.</summary>
+    public static bool HasColumns(CapturedDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return document.Status == CapturedDocumentStatus.New && DocumentKinds.IsFromVendor(document.Kind) && VendorFile.Is(document.FileName);
+    }
+
+    /// <summary>A vendor's file with the columns to start from: those remembered for its headings, else worked out from them.</summary>
+    /// <param name="headerRow">The row the headings are on, counted from 0; null finds it.</param>
+    /// <param name="hasHeader">False when the first row is a product already.</param>
+    public async Task<VendorFileView> ColumnsAsync(Guid id, int? headerRow = null, bool hasHeader = true, CancellationToken ct = default)
+    {
+        var document = await store.GetDocumentAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        EnsureColumns(document);
+        var records = VendorFile.Records(await FileAsync(document, ct));
+        if (headerRow is null && hasHeader && FindLayout(records, await store.ListFileLayoutsAsync(ct), document.VendorId) is { } known)
+            return new VendorFileView(document, VendorFile.Look(records, known.Row), known.Layout.Columns, document.VendorId ?? known.Layout.VendorId, Remembered: true);
+        var table = VendorFile.Look(records, headerRow, hasHeader);
+        return new VendorFileView(document, table, VendorFile.Guess(table), document.VendorId, Remembered: false);
+    }
+
+    /// <summary>
+    /// Reads a vendor's file by the columns a person chose, in place of the lines it had; the number, dates, totals and order
+    /// stay as they were. With a vendor and headings the choice is remembered for their next file with the same headings.
+    /// </summary>
+    public async Task<CapturedDocument> ReadColumnsAsync(Guid id, ReadColumnsCommand command, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var columns = command.Columns ?? throw new DomainException("vendor_file.product_column", "Choose the columns.");
+        var document = await store.GetDocumentAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+        EnsureColumns(document);
+        if (command.VendorId is { } vendorId && await purchases.GetVendorAsync(vendorId, ct) is null)
+            throw new EntityNotFoundException("vendor", vendorId);
+        var records = VendorFile.Records(await FileAsync(document, ct));
+        var table = VendorFile.Look(records, command.HeaderRow, command.HasHeader);
+        var read = VendorFile.Lines(table, columns, document.Kind);
+
+        var before = Snapshot(document);
+        var order = document.PurchaseOrderId;
+        document.Read(null, DocumentReadMethods.Columns, string.Join(" ", read.Notes) is { Length: > 0 } notes ? notes : null, new DocumentFields(
+            document.Party, document.Number, document.Date, document.DueDate, document.OrderReference, document.Subtotal, document.Tax, document.Shipping, document.Total, read.Lines));
+        await MatchAsync(document, null, command.VendorId, order, null, null, ct);
+        if (command.VendorId is { } vendor && table.Shape is { } shape)
+        {
+            // Two vendors merged may leave two for the same headings: both take the new choice.
+            var known = (await store.ListFileLayoutsAsync(ct)).Where(l => l.VendorId == vendor && l.Shape == shape).ToList();
+            var was = known.Count > 0 ? known[0].Columns : null;
+            foreach (var layout in known)
+                layout.Update(columns);
+            if (known.Count == 0)
+                store.Add(VendorFileLayout.Create(vendor, shape, columns));
+            if (was != columns)
+                store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, "vendor", vendor,
+                    JsonSerializer.Serialize(new { FileColumns = was }), JsonSerializer.Serialize(new { FileColumns = columns, Headings = shape })));
+        }
+
+        store.Add(Audit(AuditAction.Updated, document, before));
+        await store.SaveChangesAsync(ct);
+        return document;
+    }
+
+    private static void EnsureColumns(CapturedDocument document)
+    {
+        if (document.Status != CapturedDocumentStatus.New)
+            throw new DomainException("document.done", "This document has already been dealt with.");
+        if (!HasColumns(document))
+            throw new DomainException("vendor_file.not_a_table", "Columns are chosen for a vendor's CSV or Excel file.");
+    }
+
+    private async Task<byte[]> FileAsync(CapturedDocument document, CancellationToken ct)
+    {
+        var files = await attachments.ListAsync(EntityType, document.Id, ct);
+        return files.Count == 0 ? [] : await attachments.GetContentAsync(files[0].Id, ct) ?? [];
+    }
+
+    /// <summary>
+    /// The layout remembered for the file's headings, and the row they're on. The vendor's own when they're known; else only when
+    /// one vendor's files look like this, since headings such as "Item, Qty, Price" say nothing about who sent it.
+    /// </summary>
+    private static (VendorFileLayout Layout, int Row)? FindLayout(IReadOnlyList<Import.CsvRecord> records, IReadOnlyList<VendorFileLayout> layouts, Guid? vendorId)
+    {
+        for (var i = 0; i < Math.Min(VendorFile.HeaderRows, records.Count) && layouts.Count > 0; i++)
+        {
+            if (VendorFile.ShapeOf(records[i].Fields) is not { } shape)
+                continue;
+            var same = layouts.Where(l => l.Shape == shape && (vendorId is null || l.VendorId == vendorId)).OrderByDescending(l => l.Id).ToList();
+            if (same.Count > 0 && same.Select(l => l.VendorId).Distinct().Count() == 1)
+                return (same[0], i);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// A vendor's CSV or Excel file read by its columns (L25 I3), on this server: those remembered for its headings, else those the
+    /// headings name. Null when neither says enough of a CSV file, which is then read as text or by Claude as before.
+    /// </summary>
+    private async Task<(DocumentFields Fields, string? Method, string? Note, Guid? VendorId, string? Above)?> ReadTableAsync(
+        CapturedDocument document, byte[] bytes, Guid? orderHint, CancellationToken ct)
+    {
+        var workbook = !Path.GetExtension(document.FileName).Equals(".csv", StringComparison.OrdinalIgnoreCase);
+        try
+        {
+            var records = VendorFile.Records(bytes);
+            var vendorId = orderHint is { } orderId ? (await purchases.GetPurchaseOrderAsync(orderId, ct))?.VendorId : null;
+            var known = FindLayout(records, await store.ListFileLayoutsAsync(ct), vendorId);
+            var table = VendorFile.Look(records, known?.Row);
+            var columns = known?.Layout.Columns ?? VendorFile.Guess(table);
+            if (known is null && !VendorFile.Enough(columns, document.Kind))
+                return workbook ? (DocumentFields.Empty, null, "OpenBook can't tell what this file's columns are. Choose them to read it.", null, null) : null;
+            var read = VendorFile.Lines(table, columns, document.Kind);
+            var notes = known is null ? read.Notes.Prepend("The columns were worked out from the file's headings: check them.") : read.Notes;
+            var above = string.Join('\n', records.Take(table.HeaderRow ?? 0).SelectMany(r => r.Fields));
+            return (DocumentFields.Empty with { Lines = read.Lines }, known is null ? DocumentReadMethods.Headings : DocumentReadMethods.Columns,
+                string.Join(" ", notes) is { Length: > 0 } note ? note : null, vendorId ?? known?.Layout.VendorId, above);
+        }
+        catch (DomainException ex)
+        {
+            return workbook ? (DocumentFields.Empty, null, ex.Message, null, null) : null;
+        }
+    }
+
+    /// <summary>Matches the sender, our purchase order and the items to what was read, and keeps that as the starting point to check.</summary>
+    /// <param name="vendorId">The vendor when it's known already; otherwise found by name.</param>
+    private async Task MatchAsync(CapturedDocument document, string? text, Guid? vendorId, Guid? orderHint, List<Vendor>? vendors, List<Customer>? customers, CancellationToken ct)
+    {
+        var fromVendor = DocumentKinds.IsFromVendor(document.Kind);
+        vendors ??= (await purchases.ListVendorsAsync(ct)).Where(v => v.IsActive).ToList();
+        customers ??= (await sales.ListCustomersAsync(ct)).Where(c => c.IsActive).ToList();
         var text2 = string.Join('\n', new[] { document.Party, text }.Where(t => t is not null));
-        Guid? vendorId = fromVendor ? DocumentMatching.Party(document.Party, text2, vendors.Select(v => (v.Id, v.DisplayName))) : null;
+        if (fromVendor)
+            vendorId ??= DocumentMatching.Party(document.Party, text2, vendors.Select(v => (v.Id, v.DisplayName)));
         Guid? customerId = fromVendor ? null : DocumentMatching.Party(document.Party, text2, customers.Select(c => (c.Id, c.DisplayName)));
         PurchaseOrder? order = null;
         if (fromVendor && document.Kind != DocumentKind.VendorQuote)
@@ -945,12 +1106,24 @@ public sealed class DocumentCaptureService(
             foreach (var their in await sales.ListCustomerItemsAsync(customer, ct))
                 if (their.Number is { } number && items.Any(i => i.Id == their.ItemId))
                     codes.TryAdd(DocumentItemCode.Normalize(number), their.ItemId);
+
+        // A file's columns say which code is the barcode and what the quantity counts, so a case's code can be taken for a case (L25 I3).
+        var byColumns = document.ReadBy is DocumentReadMethods.Columns or DocumentReadMethods.Headings;
+        var barcodes = byColumns ? items.SelectMany(i => i.Codes.Select(c => (Item: i, c.Unit, Key: Barcodes.Key(c.Code)))).ToLookup(c => c.Key, StringComparer.Ordinal) : null;
+        (Guid ItemId, string? Unit)? ByBarcode(string? code) =>
+            code is not null && barcodes?[Barcodes.Key(code)].ToList() is [var only] ? (only.Item.Id, only.Unit) : null;
+
         document.Review(new DocumentReview(
             document.Party, vendorId, customerId, document.Number, document.Date, document.DueDate, document.OrderReference, order?.Id,
             document.Subtotal, document.Tax, document.Shipping, document.Total,
-            document.Lines.Select(l => new DocumentReviewLine(l.Description, l.Sku, l.Quantity, l.UnitPrice, l.Amount,
-                (l.Sku is { } sku && codes.TryGetValue(DocumentItemCode.Normalize(sku), out var learned) ? learned : (Guid?)null)
-                ?? DocumentMatching.Item(l.Sku, l.Description, items, order))).ToList()));
+            document.Lines.Select(l =>
+            {
+                var scanned = ByBarcode(l.Barcode) ?? ByBarcode(l.Sku);
+                var learned = l.Sku is { } sku && codes.TryGetValue(DocumentItemCode.Normalize(sku), out var known) ? known : (Guid?)null;
+                var itemId = ByBarcode(l.Barcode)?.ItemId ?? learned ?? scanned?.ItemId ?? DocumentMatching.Item(l.Sku, l.Description, items, order);
+                return new DocumentReviewLine(l.Description, l.Sku, l.Quantity, l.UnitPrice, l.Amount, itemId,
+                    l.Unit ?? (scanned is { } s && s.ItemId == itemId ? s.Unit : null), l.Barcode);
+            }).ToList()));
     }
 
     /// <summary>

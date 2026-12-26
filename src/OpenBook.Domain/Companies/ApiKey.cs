@@ -162,7 +162,8 @@ public static class ApiScopes
         return parts[at + 2].ToUpperInvariant() switch
         {
             "BILL" or "RECEIVE" or "PURCHASE-ORDER" => "purchases",
-            "SALES-ORDER" or "PAYMENT" => "sales",
+            // Items are in the sales area.
+            "SALES-ORDER" or "PAYMENT" or "PRODUCTS" => "sales",
             "GIFT" => "nonprofit",
             _ => null,
         };

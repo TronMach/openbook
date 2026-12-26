@@ -374,7 +374,7 @@ public sealed class ScanReceivingService(
         var orderLines = (order?.Lines ?? []).Where(l => l.IsItem).ToList();
         var ids = counted.Keys.Union(orderLines.Select(l => l.ItemId!.Value)).ToList();
         var products = await sales.GetItemsAsync(ids, ct);
-        var onSlip = slip is null ? null : slip.Lines.Where(l => l.ItemId is not null && l.Quantity is > 0m).GroupBy(l => l.ItemId!.Value).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity!.Value));
+        var onSlip = slip is null ? null : slip.Lines.Where(l => l.ItemId is not null && l.Quantity is > 0m).GroupBy(l => l.ItemId!.Value).ToDictionary(g => g.Key, g => g.ToList());
 
         var received = order?.Received ?? new Dictionary<int, decimal>();
         var receive = new List<ReceiveLine>();
@@ -405,7 +405,8 @@ public sealed class ScanReceivingService(
                 (unit, factor) = (null, 1m);
             var slipFactor = lines.Count > 0 ? lines[0].Line.UnitFactor : 1m;
             rows.Add(new ScannedRow(item, unit, factor, lines.Count > 0, lines.Sum(l => l.Left * l.Line.UnitFactor),
-                onSlip is null ? null : onSlip.GetValueOrDefault(id) * slipFactor, scanned, left, costs.GetValueOrDefault(id)));
+                // A slip's line that names its unit is in that; any other counts as the order does.
+                onSlip is null ? null : onSlip.GetValueOrDefault(id, []).Sum(l => l.Quantity!.Value * (l.Unit is not null && DocumentUnits.Find(item, l.Unit) is { } u ? u.Factor : slipFactor)), scanned, left, costs.GetValueOrDefault(id)));
         }
 
         var last = lastId is null ? null : entries.FirstOrDefault(e => e.Id == lastId);
