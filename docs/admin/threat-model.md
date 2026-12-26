@@ -69,6 +69,7 @@ Left to you: sending links only to the right people, and revoking a portal link 
 What OpenBook does:
 
 - **One access decision** for pages, form posts and the API: `AccessRules` by path and method, enforced by `AccessMiddleware` on every request. Roles are View-only < Standard < Accountant < Admin; a **permission set** gives a level per area instead. Tests check every page has an area and the rules' mapping. Buttons a person can't use are greyed out, but the server decides.
+- **Employees who see only their own pay** are checked against a short list of pages before any role: everything else, the API included, is refused, and a test runs every endpoint through it. Whose pay it is comes from the database by who is signed in, never from the address.
 - Users, others' API keys, webhooks, sign-in settings, backups, restore, the data export and add-ins are admin only. There's always an active admin; nobody changes their own role or access.
 - **Closed periods**: posting or voiding before the closing date needs the closing password (stored hashed), and each override is audited.
 - **Posted entries are immutable.** Everything that affects balances posts through `PostingEngine`; corrections are voids posting a reversal. Database triggers refuse an unbalanced entry, any change to a sealed entry or its lines, and any update or delete of the audit log (`SqliteLedgerTriggers`; the same in PL/pgSQL on PostgreSQL, which also refuses TRUNCATE).

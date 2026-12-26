@@ -157,6 +157,15 @@ One state a step, Georgia's pattern repeated through shared pieces, so the next 
 - **State starting points** (`TimeOffRules`): AK, AZ, IL, NV, WA from each labor department's page. A prefill only: nothing checks a policy against the law.
 - Not built: years that don't start in January, more than one policy of a kind, paying out a balance when someone leaves (type it as a bonus), requests from employees, and accruing unused time as a liability.
 
+## Employees' own pay (2026-12-26)
+
+- Off by default: `PayrollSettings.OwnPayOn`, set by an admin (`POST /settings/employee-pay`). `W2sShownThrough` is the latest year whose W-2s show (`/payroll/years/{year}/show-w2s`, only once the year is over), since a W-2 can change until it's checked.
+- `User.EmployeeId` (unique; no foreign key, which would have EF rebuild the table on SQLite) says who a user is; `User.OwnPayOnly` that they see nothing else. `LinkEmployee` ends their sessions. An own-pay-only user can't be unlinked (`user.own_pay_role`): that would leave view-only behind, which reads everything; `ChangeRole` and a permission set lift it on purpose. `UserInvite.EmployeeId` always makes one, whatever role the invitation names (`InviteService.GiveSetAsync`, single sign-on too).
+- **Two locks**: `AccessRules.Allows` checks `AuthClaims.OwnPayOnly` before anything else against a short list (`OpenWithOwnPayOnly`), so a page added later is closed to them; and `AuthenticatedAsync` gives them a permission set with no areas, so whatever checks an area refuses too. No API, with any key. `OwnPayPagesTests` runs every mapped endpoint through it: a new one that opens fails the test.
+- `OwnPayService` takes the user's id, reads which employee they are from the database each time, and never an employee from the address or a form. Someone else's paycheck is "not found", like one that doesn't exist. Stubs show when approved, from their payday, not for `IsHistory`. `/my-pay` and its PDFs are `no-store`.
+- `MainLayout` draws `OwnPayBar` for them: no search, menus or drafts, and nothing about the company is read. `/` leads to `/my-pay`.
+- The public port doesn't answer `/my-pay` (it isn't in `PublicPrefixes`); the outside port asks for an approved device as for everyone.
+
 ## Past pay and the parallel run (2026-12-26)
 
 - **Reader** (`Application/Payroll/PayRegister.cs`, pure): no service publishes its register's layout and each lets people pick columns, so there's one reader for all, and nothing in it is tied to a service. It hasn't been tried on a real Gusto, ADP, Paychex or QuickBooks file. `Read` evens out three layouts (`Wide` a row a paycheck, `Long` a row a line, `Sideways` employees across the top) into a `PayRegisterTable` with a guess per heading (`Guess`, by its words); `Paychecks` makes `RegisterPaycheck`s from the columns as the person left them, adding rows for the same person, dates and check. Dates written over the table apply to the rows under them. A column with only negative amounts is turned round when it's a tax, a deduction or the employer's. A heading about Social Security numbers is never read. A new wording goes in `Guess` with a case in `PayRegisterTests`.
