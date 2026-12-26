@@ -14,7 +14,7 @@ public static class MigrationReaders
     {
         MigrationSource.QuickBooksIif => "QuickBooks Desktop (IIF)",
         MigrationSource.QuickBooksQbxml => "QuickBooks Desktop (qbXML)",
-        MigrationSource.QuickBooksOnline => "QuickBooks Online (API JSON)",
+        MigrationSource.QuickBooksOnline => "QuickBooks Online",
         MigrationSource.GnuCash => "GnuCash",
         MigrationSource.Xero => "Xero (CSV)",
         MigrationSource.Wave => "Wave (CSV)",
@@ -33,7 +33,7 @@ public static class MigrationReaders
         {
             MigrationSource.QuickBooksIif => IifImportService.Read(Decode(content, TextFiles.Windows1252)),
             MigrationSource.QuickBooksQbxml => QbxmlReader.Read(LoadXml(content)),
-            MigrationSource.QuickBooksOnline => QuickBooksOnlineReader.Read(Decode(content)),
+            MigrationSource.QuickBooksOnline => QuickBooksOnlineReports.Is(content) ? QuickBooksOnlineReports.Read(content) : QuickBooksOnlineReader.Read(Decode(content)),
             MigrationSource.GnuCash => GnuCashReader.Read(LoadXml(Decompress(content)), homeCurrency),
             MigrationSource.Xero => XeroReader.Read(Csv.Parse(Decode(content))),
             MigrationSource.Wave => WaveReader.Read(Csv.Parse(Decode(content))),
@@ -117,7 +117,7 @@ public static class MigrationReaders
         var company = Readable(() => source switch
         {
             MigrationSource.QuickBooksQbxml => QbxmlReader.Company(LoadXml(content)),
-            MigrationSource.QuickBooksOnline => QuickBooksOnlineReader.Company(Decode(content)),
+            MigrationSource.QuickBooksOnline => QuickBooksOnlineReports.Is(content) ? null : QuickBooksOnlineReader.Company(Decode(content)),
             MigrationSource.GnuCash => GnuCashReader.Company(LoadXml(Decompress(content))),
             _ => null,
         });
