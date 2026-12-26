@@ -38,7 +38,8 @@ public sealed record PayRunCommand(PayFrequency Frequency, DateOnly PeriodStart,
 /// <summary>An employee's hours for a pay period from their approved time sheets.</summary>
 /// <param name="Sheets">The approved time sheets the period's hours came from.</param>
 /// <param name="Notes">Weeks with time that isn't approved, so isn't counted.</param>
-public sealed record TimeSheetHours(decimal Regular, decimal Overtime, IReadOnlyList<Guid> Sheets, IReadOnlyList<string> Notes);
+/// <param name="Late">Days before the period whose time was approved after their own period was paid: their hours are in these.</param>
+public sealed record TimeSheetHours(decimal Regular, decimal Overtime, IReadOnlyList<Guid> Sheets, IReadOnlyList<string> Notes, IReadOnlyList<DateOnly> Late);
 
 /// <summary>
 /// Pay runs (L10 P3): everyone on a pay schedule paid for one period at once. Starting a run works out a draft paycheck
@@ -81,12 +82,46 @@ public sealed class PayRunService(
         return new PayRunView(run, Ordered(checks));
     }
 
-    /// <summary>The next period for a schedule: after its last run, else the one holding today; paid on its last day.</summary>
+    /// <summary>
+    /// The next period for a schedule: after its last run, else after the last payday brought in from before OpenBook, else
+    /// the one holding today. It's paid as many days after the period's end as that last one was (on its last day the first time).
+    /// </summary>
     public async Task<(DateOnly Start, DateOnly End, DateOnly PayDate)> SuggestAsync(PayFrequency frequency, CancellationToken ct = default)
     {
-        var last = (await store.ListRunsAsync(ct)).Where(r => r.Frequency == frequency && r.Status != PayRunStatus.Discarded).MaxBy(r => r.PeriodEnd);
-        var (start, end) = last is null ? PayPeriods.Holding(frequency, CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone)) : PayPeriods.After(frequency, last.PeriodEnd);
-        return (start, end, end);
+        var last = (await store.ListRunsAsync(ct)).Where(r => r.Frequency == frequency && r.Status != PayRunStatus.Discarded).MaxBy(r => r.PeriodEnd) is { } run
+            ? (run.PeriodEnd, run.PayDate) : await LastBeforeOpenBookAsync(frequency, ct);
+        if (last is not { } paid)
+        {
+            var (first, to) = PayPeriods.Holding(frequency, CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone));
+            return (first, to, to);
+        }
+
+        var (start, end) = PayPeriods.After(frequency, paid.PeriodEnd);
+        return (start, end, end.AddDays(Math.Max(0, paid.PayDate.DayNumber - paid.PeriodEnd.DayNumber)));
+    }
+
+    /// <summary>The last pay period from before OpenBook on this schedule, when its paychecks cover one period and not a quarter or the year so far.</summary>
+    private async Task<(DateOnly PeriodEnd, DateOnly PayDate)?> LastBeforeOpenBookAsync(PayFrequency frequency, CancellationToken ct)
+    {
+        var today = CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone);
+        var staff = (await store.ListEmployeesAsync(ct)).Where(e => e.Frequency == frequency).Select(e => e.Id).ToHashSet();
+        var last = (await store.ReadPaychecksAsync(new PaycheckFilter(Status: PaycheckStatus.Approved, PaidFrom: today.AddDays(-62), PaidTo: today.AddDays(31)), ct))
+            .Where(p => p.IsHistory && staff.Contains(p.EmployeeId) && PayCompare.IsOnePeriod(frequency, p.PeriodStart, p.PeriodEnd)).MaxBy(p => p.PeriodEnd);
+        return last is null ? null : (last.PeriodEnd, last.PayDate);
+    }
+
+    /// <summary>What to notice about a pay date before anything is approved: a day the banks are closed, or another year than the period's.</summary>
+    public static IReadOnlyList<string> PayDateNotes(DateOnly periodEnd, DateOnly payDate)
+    {
+        var notes = new List<string>();
+        var day = payDate.ToString("D", CultureInfo.CurrentCulture);
+        if (payDate.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+            notes.Add($"The pay date, {day}, is on a weekend.");
+        else if (!DirectDeposits.IsBankingDay(payDate))
+            notes.Add($"The pay date, {day}, is a bank holiday.");
+        if (payDate.Year != periodEnd.Year)
+            notes.Add($"The pay period ends in {periodEnd.Year} and is paid in {payDate.Year}. The pay date decides the tax year, so this pay goes on {payDate.Year}'s W-2s, returns and limits.");
+        return notes;
     }
 
     /// <summary>The schedules employees are paid on, with how many active employees each has.</summary>
@@ -162,10 +197,11 @@ public sealed class PayRunService(
 
             var (regular, overtime) = PayrollService.HoursOn(paycheck);
             IReadOnlyCollection<Guid>? sheets = null;
+            IReadOnlyList<DateOnly> late = [];
             if (paycheck.FromTimeSheets && employee.WorkerId is not null)
             {
-                var hours = await HoursAsync(employee, run.PeriodStart, run.PeriodEnd, settings.WorkweekStart, ct);
-                (regular, overtime, sheets) = (hours.Regular, employee.OvertimeExempt ? 0m : hours.Overtime, hours.Sheets);
+                var hours = await HoursAsync(employee, run.PeriodStart, run.PeriodEnd, settings.WorkweekStart, run.Id, ct);
+                (regular, overtime, sheets, late) = (hours.Regular, employee.OvertimeExempt ? 0m : hours.Overtime, hours.Sheets, hours.Late);
                 notes.AddRange(hours.Notes);
                 if (employee.PayType == PayType.Hourly && regular + overtime == 0m && paycheck.Amount(PayLineKind.Bonus) + paycheck.Amount(PayLineKind.Commission) == 0m)
                 {
@@ -184,9 +220,9 @@ public sealed class PayRunService(
                 continue;
             }
 
-            paycheck.HoursFrom(sheets);
-            // The salary may have been typed, so it's kept; a raise or a last day entered since shows here.
-            if (employee.PayType == PayType.Salary && paycheck.Amount(PayLineKind.Salary) is var kept && employee.SalaryFor(run.PeriodStart, run.PeriodEnd) is var usual && kept != usual)
+            paycheck.HoursFrom(sheets, late);
+            // A salary someone typed is kept; what it would be by their page now shows here.
+            if (employee.PayType == PayType.Salary && !paycheck.Lines.Any(l => l is { Kind: PayLineKind.Salary, Calculated: not null, Overridden: false }) && paycheck.Amount(PayLineKind.Salary) is var kept && employee.SalaryFor(run.PeriodStart, run.PeriodEnd) is var usual && kept != usual)
                 notes.Add($"{employee.Name}'s paycheck keeps its salary of {kept:N2}. By their page it would be {usual:N2} for this period: change it on the paycheck if that's what they should get.");
             store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, PayrollService.PaycheckEntity, paycheck.Id, before, PayrollService.Snapshot(paycheck, employee.Name)));
         }
@@ -265,8 +301,8 @@ public sealed class PayRunService(
             var employee = employees[paycheck.EmployeeId];
             if (employee.WorkerId is null)
                 throw new DomainException("payrun.time_changed", $"{employee.Name} isn't linked to Time any more. Work the run out again, then approve.");
-            var hours = await HoursAsync(employee, run.PeriodStart, run.PeriodEnd, settings.WorkweekStart, ct);
-            if (PayrollService.HoursOn(paycheck) != (hours.Regular, employee.OvertimeExempt ? 0m : hours.Overtime) || !hours.Sheets.Order().SequenceEqual(paycheck.TimeSheets))
+            var hours = await HoursAsync(employee, run.PeriodStart, run.PeriodEnd, settings.WorkweekStart, run.Id, ct);
+            if (PayrollService.HoursOn(paycheck) != (hours.Regular, employee.OvertimeExempt ? 0m : hours.Overtime) || !hours.Late.SequenceEqual(paycheck.Late) || !hours.Sheets.Order().SequenceEqual(paycheck.TimeSheets))
                 throw new DomainException("payrun.time_changed", $"{employee.Name}'s approved time changed since this run was worked out. Work it out again, then approve.");
         }
 
@@ -359,25 +395,59 @@ public sealed class PayRunService(
     /// (<see cref="Workweeks"/>), with the earlier days of a workweek that started before the period counted first. Time
     /// in a week that isn't approved isn't counted, and is named.
     /// </summary>
-    public async Task<TimeSheetHours> HoursAsync(Employee employee, DateOnly start, DateOnly end, DayOfWeek workweekStart, CancellationToken ct = default)
+    /// <param name="runId">The run the hours are for, whose own paychecks don't count as having paid a day already.</param>
+    /// <remarks>
+    /// Days of earlier periods whose time was approved after those periods were paid are added, and named
+    /// (<see cref="LateDaysAsync"/>): nobody would be paid for them otherwise.
+    /// </remarks>
+    public async Task<TimeSheetHours> HoursAsync(Employee employee, DateOnly start, DateOnly end, DayOfWeek workweekStart, Guid? runId = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(employee);
         if (employee.WorkerId is not { } worker)
-            return new TimeSheetHours(0m, 0m, [], []);
-        var from = Workweeks.StartOf(start, workweekStart);
+            return new TimeSheetHours(0m, 0m, [], [], []);
+        var from = Workweeks.StartOf(start.AddDays(-LateDaysBack), workweekStart);
         var time = (await projects.ListTimeAsync(new TimeFilter(from, end, worker), ct)).Where(t => !t.IsRunning && t.Hours > 0m).ToList();
         var sheets = new Dictionary<DateOnly, TimeSheet?>();
         foreach (var monday in time.Select(t => TimeSheet.MondayOf(t.Date)).Distinct())
             sheets[monday] = await projects.GetTimeSheetAsync(worker, monday, ct);
         bool Approved(TimeEntry t) => sheets[TimeSheet.MondayOf(t.Date)] is { Status: TimeSheetStatus.Approved };
 
-        var split = Workweeks.Split(time.Where(Approved).Select(t => new WorkedTime(t.Date, t.Hours)), start, end, workweekStart);
+        var approved = time.Where(Approved).ToList();
+        var late = await LateDaysAsync(employee, start, [.. approved.Where(t => t.Date < start).Select(t => (t.Date, sheets[TimeSheet.MondayOf(t.Date)]!.Id)).Distinct()], runId, ct);
+        var split = Workweeks.Split(approved.Select(t => new WorkedTime(t.Date, t.Hours)), start, end, workweekStart, DailyOvertime.After(employee, end), late);
         var inPeriod = time.Where(t => t.Date >= start && t.Date <= end).ToList();
-        var used = inPeriod.Where(Approved).Select(t => sheets[TimeSheet.MondayOf(t.Date)]!.Id).Distinct().Order().ToList();
+        var used = inPeriod.Where(Approved).Concat(approved.Where(t => late.Contains(t.Date))).Select(t => sheets[TimeSheet.MondayOf(t.Date)]!.Id).Distinct().Order().ToList();
         var notes = inPeriod.Where(t => !Approved(t)).GroupBy(t => TimeSheet.MondayOf(t.Date)).OrderBy(g => g.Key)
             .Select(g => $"{employee.Name}: the week of {g.Key.ToString("MMM d", CultureInfo.CurrentCulture)} {(sheets[g.Key] is { } sheet ? sheet.Status == TimeSheetStatus.Submitted ? "is waiting for approval" : "was returned" : "hasn't been handed in")}, so its {g.Sum(t => t.Hours):0.##} hours aren't on this paycheck.")
             .ToList();
-        return new TimeSheetHours(split.Regular, split.Overtime, used, notes);
+        if (late.Count > 0)
+        {
+            notes.Add($"{employee.Name}: {approved.Where(t => late.Contains(t.Date)).Sum(t => t.Hours):0.##} hours from {string.Join(", ", late.Select(d => d.ToString("MMM d", CultureInfo.CurrentCulture)))} are added. They were approved after that pay period was paid.");
+        }
+
+        return new TimeSheetHours(split.Regular, split.Overtime, used, notes, late);
+    }
+
+    /// <summary>How far back a run looks for time approved after its pay period was paid.</summary>
+    public const int LateDaysBack = 62;
+
+    /// <summary>
+    /// The days before the period, of time that's approved now, that no paycheck paid. A day is paid when a paycheck for
+    /// the period it's in took its week's time sheet, took typed hours (whoever typed them saw to it), is from before
+    /// OpenBook or is still a draft, or when a later paycheck already added it. Days before the first pay period paid from
+    /// time sheets aren't looked at: they were paid before OpenBook read the hours.
+    /// </summary>
+    private async Task<IReadOnlyList<DateOnly>> LateDaysAsync(Employee employee, DateOnly start, IReadOnlyList<(DateOnly Date, Guid Sheet)> days, Guid? runId, CancellationToken ct)
+    {
+        if (days.Count == 0)
+            return [];
+        var paychecks = (await store.ReadPaychecksAsync(new PaycheckFilter(employee.Id, PeriodFrom: days.Min(d => d.Date)), ct))
+            .Where(p => p.Status != PaycheckStatus.Voided && (runId is null || p.PayRunId != runId)).ToList();
+        if (paychecks.Where(p => p.FromTimeSheets && p.PeriodStart < start).Select(p => (DateOnly?)p.PeriodStart).Min() is not { } first)
+            return [];
+        bool Paid((DateOnly Date, Guid Sheet) day) => paychecks.Any(p => p.Late.Contains(day.Date)
+            || p.PeriodStart <= day.Date && p.PeriodEnd >= day.Date && (p.Status == PaycheckStatus.Draft || !p.FromTimeSheets && PayrollService.HasRegularPay(p) || p.TimeSheets.Contains(day.Sheet)));
+        return [.. days.Where(d => d.Date >= first && !Paid(d)).Select(d => d.Date).Distinct().Order()];
     }
 
     /// <summary>Works out a draft paycheck for each eligible employee not on the run yet, and notes who was left off.</summary>
@@ -401,10 +471,11 @@ public sealed class PayRunService(
 
             decimal regular = 0m, overtime = 0m;
             IReadOnlyCollection<Guid>? sheets = null;
+            IReadOnlyList<DateOnly> late = [];
             if (employee.WorkerId is not null)
             {
-                var hours = await HoursAsync(employee, run.PeriodStart, run.PeriodEnd, settings.WorkweekStart, ct);
-                (regular, overtime, sheets) = (hours.Regular, employee.OvertimeExempt ? 0m : hours.Overtime, hours.Sheets);
+                var hours = await HoursAsync(employee, run.PeriodStart, run.PeriodEnd, settings.WorkweekStart, run.Id, ct);
+                (regular, overtime, sheets, late) = (hours.Regular, employee.OvertimeExempt ? 0m : hours.Overtime, hours.Sheets, hours.Late);
                 notes.AddRange(hours.Notes);
             }
             else if (employee.PayType == PayType.Hourly)
@@ -443,7 +514,7 @@ public sealed class PayRunService(
                 continue;
             }
 
-            paycheck.HoursFrom(sheets);
+            paycheck.HoursFrom(sheets, late);
             store.Add(paycheck);
             store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Created, PayrollService.PaycheckEntity, paycheck.Id, null, PayrollService.Snapshot(paycheck, employee.Name)));
         }

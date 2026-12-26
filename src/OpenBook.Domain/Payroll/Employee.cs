@@ -17,10 +17,11 @@ public enum PayType
 /// <param name="Email">Where pay stubs are emailed; null when they're printed.</param>
 /// <param name="JobTitle">The job title or occupation code some states' wage reports ask for (Washington, Alaska).</param>
 /// <param name="CaresExempt">Washington: the employee gave ESD's letter approving a WA Cares exemption, so nothing is withheld for it.</param>
+/// <param name="NoDailyOvertime">Alaska and Nevada: overtime over 8 hours a day doesn't apply (an agreed four-day week, a union contract, or an Alaska employer of three or fewer).</param>
 public sealed record EmployeeDetails(
     string FirstName, string LastName, string? Address, DateOnly HireDate, DateOnly? EndDate, PayType PayType, decimal Rate, PayFrequency Frequency,
     bool OvertimeExempt = false, decimal? DefaultHours = null, string WorkState = "GA", DateOnly? BirthDate = null, Guid? ClassId = null, string? Memo = null,
-    Guid? WorkerId = null, string? Email = null, string? JobTitle = null, bool CaresExempt = false);
+    Guid? WorkerId = null, string? Email = null, string? JobTitle = null, bool CaresExempt = false, bool NoDailyOvertime = false);
 
 /// <summary>Form W-4 as the employee filled it in, and when it came in.</summary>
 public sealed record W4Details(
@@ -84,6 +85,10 @@ public sealed class Employee
 
     /// <summary>Washington: ESD approved a WA Cares exemption (the employer keeps the letter), so no WA Cares premium is withheld.</summary>
     public bool CaresExempt { get; private set; }
+
+    /// <summary>Alaska and Nevada: the state's overtime over 8 hours a day doesn't apply to this employee.</summary>
+    public bool NoDailyOvertime { get; private set; }
+
     public string? Memo { get; private set; }
 
     public bool HasW4 { get; private set; }
@@ -213,6 +218,7 @@ public sealed class Employee
         WorkerId = details.WorkerId == Guid.Empty ? null : details.WorkerId;
         JobTitle = Text.Optional(details.JobTitle, 60, "employee.job_title_too_long", "Job title");
         CaresExempt = WorkState == PayrollStates.Washington && details.CaresExempt;
+        NoDailyOvertime = WorkState is "AK" or "NV" && details.NoDailyOvertime;
         (HireDate, EndDate, BirthDate, OvertimeExempt, ClassId) = (details.HireDate, details.EndDate, details.BirthDate, details.OvertimeExempt, details.ClassId);
         // Hired again: the rehire has to be reported too.
         if (NewHireReportedOn is { } reported && IsForEarlierHire(reported))

@@ -11,7 +11,7 @@
     </div>
     <p class="muted">
         With positive pay, your bank only cashes checks listed in an issue file you send it. This makes that file: every numbered check
-        written on the account in the date range (expenses and bill payments), with voided checks marked <strong>V</strong>. Upload it on
+        written on the account in the date range (expenses, bill payments and, if you run payroll, paychecks), with voided checks marked <strong>V</strong>. Upload it on
         your bank's positive pay page. Banks differ, so check the columns and date format against their instructions.
     </p>
 
@@ -57,20 +57,7 @@
         @if (_paychecks.Count > 0)
         {
             <div class="alert notice" role="note" id="paychecks-left-out">
-                @if (HttpContext.User.CanReach("/payroll/paychecks"))
-                {
-                    <p><strong>@L["Paychecks aren't in this file."]</strong> @L["Add these checks on your bank's positive pay page yourself, or the bank may refuse them:"]</p>
-                    <ul>
-                        @foreach (var p in _paychecks)
-                        {
-                            <li><a href="/payroll/paychecks/@p.Id">@L["Check {0}", p.Number]</a>: @Labels.Date(p.Date), @Labels.Amount(p.Amount), @p.Employee@(p.Void ? L[" (voided: tell the bank not to pay it)"] : "")</li>
-                        }
-                    </ul>
-                }
-                else
-                {
-                    <p><strong>@L["Paychecks aren't in this file."]</strong> @L["The bank may refuse these checks until someone who runs payroll adds them on the bank's positive pay page: {0}.", string.Join(", ", _paychecks.Select(p => p.Number))]</p>
-                }
+                <p><strong>@L["Paychecks aren't in this file."]</strong> @L["The bank may refuse these checks until someone who runs payroll makes the file, which then has them too: {0}.", string.Join(", ", _paychecks.Select(p => p.Number))]</p>
             </div>
         }
 
@@ -158,10 +145,12 @@
         // By default, what the bank hasn't had; dates are for sending checks again.
         _to = Parse(To);
         _from = Parse(From);
+        var seesPay = HttpContext.User.CanReach("/payroll/paychecks");
         _checks = _from is null && _to is null
-            ? await PayService.UnsentAsync(_accountId)
-            : await PayService.ListAsync(_accountId, _from ?? DateOnly.MinValue, _to ?? CompanyTime.Today);
-        _paychecks = await PayService.PaychecksLeftOutAsync(_accountId, _from, _to);
+            ? await PayService.UnsentAsync(_accountId, withPaychecks: seesPay)
+            : await PayService.ListAsync(_accountId, _from ?? DateOnly.MinValue, _to ?? CompanyTime.Today, withPaychecks: seesPay);
+        // What each person is paid stays with payroll: anyone else is told only the check numbers.
+        _paychecks = seesPay ? [] : await PayService.PaychecksLeftOutAsync(_accountId, _from, _to);
     }
 
     private static DateOnly? Parse(string? text) =>

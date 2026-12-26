@@ -1,3 +1,4 @@
+@using OpenBook.Application.Payroll
 @using OpenBook.Domain.Payroll
 @* A paycheck's period and earnings, shared by the new paycheck form and a draft's "Change" form. *@
 <div class="row">
@@ -16,12 +17,12 @@
     </div>
     @if (Employee.PayType == PayType.Salary)
     {
-        var usual = Employee.SalaryPerPeriodOn(PeriodEnd);
+        var usual = PayrollService.UsualSalary(Employee, PeriodStart, PeriodEnd);
         var filled = Salary ?? usual;
         <div class="field">
             <label for="pc-salary">@L["Salary this paycheck"]</label>
             <input id="pc-salary" name="salary" inputmode="decimal" value="@Cents(filled)" />
-            <span class="hint">@L["The usual share is {0}; change it for a first or last paycheck.", usual.ToString("N2")]</span>
+            <span class="hint">@L["By their page it's {0} for this period, less the days before they started or after they left.", usual.ToString("N2")]</span>
             @if (filled == usual)
             {
                 @* Sent back as it was filled in, it wasn't typed: the salary in force for the dates chosen is used (a raise may start between them). *@
@@ -42,7 +43,9 @@
         <div class="field">
             <label for="pc-overtime">@L["Overtime hours"]</label>
             <input id="pc-overtime" name="overtimeHours" inputmode="decimal" value="@Hours(OvertimeHours)" />
-            <span class="hint">@L["Hours over 40 in a workweek, at half again the regular rate."]</span>
+            <span class="hint">@(DailyOvertime.After(Employee, PeriodEnd) is null
+                ? L["Hours over 40 in a workweek, at half again the regular rate."]
+                : L["Hours over 8 in a day or 40 in a workweek, at half again the regular rate: {0} counts both.", PayrollStates.Name(Employee.WorkState)])</span>
         </div>
     }
     <div class="field">
@@ -66,6 +69,29 @@
         <span class="hint">@L["Tips customers added to card payments, paid on this paycheck."]</span>
     </div>
 </div>
+@if (Employee.PayType == PayType.Hourly || !Employee.OvertimeExempt)
+{
+    <details class="more-options" open="@(RegularPay is not null || OvertimePay is not null)">
+        <summary>@L["Pay that isn't hours times the rate"]</summary>
+        <p class="hint">@L["For a raise inside the period, hours at another rate, or overtime with a bonus worked into it. Leave a field blank to use the hours at the rate on their page."]</p>
+        <div class="row">
+            @if (Employee.PayType == PayType.Hourly)
+            {
+                <div class="field">
+                    <label for="pc-regular-pay">@L["Regular pay for those hours"]</label>
+                    <input id="pc-regular-pay" name="regularPay" inputmode="decimal" value="@Typed(RegularPay)" />
+                </div>
+            }
+            @if (!Employee.OvertimeExempt)
+            {
+                <div class="field">
+                    <label for="pc-overtime-pay">@L["Overtime pay for those hours"]</label>
+                    <input id="pc-overtime-pay" name="overtimePay" inputmode="decimal" value="@Typed(OvertimePay)" />
+                </div>
+            }
+        </div>
+    </details>
+}
 <div class="field">
     <label for="pc-memo">@L["Memo"]</label>
     <input id="pc-memo" name="memo" maxlength="@Paycheck.MaxMemoLength" value="@Memo" />
@@ -93,6 +119,13 @@
     [Parameter]
     public decimal? Salary { get; set; }
 
+    /// <summary>Regular pay typed over hours × rate; null for the usual.</summary>
+    [Parameter]
+    public decimal? RegularPay { get; set; }
+
+    [Parameter]
+    public decimal? OvertimePay { get; set; }
+
     [Parameter]
     public decimal? Bonus { get; set; }
 
@@ -109,6 +142,8 @@
     public string? Memo { get; set; }
 
     private static string Cents(decimal amount) => amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string? Typed(decimal? amount) => amount is { } a ? Cents(a) : null;
 
     private static string? Text(decimal? amount) => amount is { } a && a != 0m ? Cents(a) : null;
 

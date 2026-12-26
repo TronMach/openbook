@@ -31,6 +31,8 @@
                 <ActionLink Class="button secondary" Href="/payroll/reports">@L["Payroll reports"]</ActionLink>
             </div>
             <div class="hub-group"><span class="hub-label">@L["Set up"]</span>
+                <ActionLink Class="button secondary" Href="/payroll/import">@L["Bring in past pay"]</ActionLink>
+                <ActionLink Class="button secondary" Href="/payroll/compare">@L["Compare past pay"]</ActionLink>
                 <ActionLink Class="button secondary" Href="/payroll/settings">@L["Payroll settings"]</ActionLink>
             </div>
         </div>
@@ -56,9 +58,17 @@
     }
     else
     {
-        <div class="alert notice" role="note">
-            @L["Preview: compare calculated paychecks with your current payroll service before you pay anyone from them. OpenBook calculates; you deposit the taxes and file the returns."]
-        </div>
+        @if (_settings.ComparedOn is { } compared)
+        {
+            <p class="muted">@L["Compared with your old payroll service on {0}. OpenBook calculates; you deposit the taxes and file the returns.", compared.ToString("d")] <a href="/payroll/compare">@L["See the comparison"]</a></p>
+        }
+        else
+        {
+            <div class="alert notice" role="note">
+                @L["Preview: compare calculated paychecks with your current payroll service before you pay anyone from them. OpenBook calculates; you deposit the taxes and file the returns."]
+                <ActionLink Href="/payroll/import">@L["Bring in past pay and compare it"]</ActionLink>
+            </div>
+        }
         @if (On is not null)
         {
             <div class="alert success" role="status">@L["Payroll is on. Add your employees, then make their first paychecks."]</div>
@@ -180,6 +190,7 @@
 
 @code {
     private bool _on;
+    private PayrollSettings _settings = PayrollSettings.Create();
     private int _year;
     private IReadOnlyList<EmployeeYear> _people = [];
     private IReadOnlyList<PaycheckView> _drafts = [];
@@ -197,6 +208,7 @@
         if (!_on)
             return;
         _year = CompanyTime.Today.Year;
+        _settings = await Payroll.GetSettingsAsync();
         _people = await Payroll.YearAsync(_year);
         // A pay run's drafts are listed with their run.
         _drafts = [.. (await Payroll.ListDraftsAsync()).Where(p => p.Paycheck.PayRunId is null)];

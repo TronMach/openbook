@@ -312,14 +312,14 @@ public sealed partial class PayrollFormFiller : IPayrollFormFiller, IForm1099Fil
         }
     }
 
-    public byte[] Fill941(Form941 figures, PayrollEmployer employer)
+    public byte[] Fill941(Form941 figures, PayrollEmployer employer, Form941Part3? about = null)
     {
         ArgumentNullException.ThrowIfNull(figures);
         ArgumentNullException.ThrowIfNull(employer);
         if (!Forms941.TryGetValue(figures.Year, out var file))
             throw new Domain.Common.DomainException("form941.no_form", $"This version of OpenBook doesn't have the IRS's Form 941 for {figures.Year}.");
 
-        var document = Fill(file, f => Fill941Fields(f, figures, employer));
+        var document = Fill(file, f => Fill941Fields(f, figures, employer, about));
         if (figures.Schedule == Form941Schedule.Semiweekly)
         {
             // Schedule B's pages go behind the 941's; its fields keep their filled appearance for printing.
@@ -334,7 +334,7 @@ public sealed partial class PayrollFormFiller : IPayrollFormFiller, IForm1099Fil
         return stream.ToArray();
     }
 
-    private static void Fill941Fields(Fields f, Form941 x, PayrollEmployer e)
+    private static void Fill941Fields(Fields f, Form941 x, PayrollEmployer e, Form941Part3? about)
     {
         var (ein2, ein7) = (Part(e.Ein, 0, 2), Part(e.Ein, 2, 7));
         foreach (var page in new[] { Page1 + "Header[0].EntityArea[0].", Page2 + "EIN_Number[0].", Page3 + "EIN_Number[0]." })
@@ -392,6 +392,17 @@ public sealed partial class PayrollFormFiller : IPayrollFormFiller, IForm1099Fil
                 f.Check(Page2 + "c2_1[2]");
                 break;
         }
+
+        // Part 3, lines 17 and 18.
+        if (about?.WagesStoppedOn is { } last)
+        {
+            f.Check(Page2 + "c2_2[0]");
+            // A box for each of the date's eight figures; the slashes are printed.
+            f.Text(Page2 + "f2_9[0]", last.ToString("MMddyyyy", CultureInfo.InvariantCulture));
+        }
+
+        if (about?.Seasonal == true)
+            f.Check(Page2 + "c2_3[0]");
 
         // The payment voucher, when there's a balance due.
         if (x.BalanceDue > 0m)

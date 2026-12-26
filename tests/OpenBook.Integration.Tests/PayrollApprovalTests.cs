@@ -196,6 +196,9 @@ public sealed class PayrollApprovalTests : IAsyncLifetime
         var bo = await Hire(Details("Bo"));
         var cy = await Hire(Details("Cy"));
         var run = await Start(D(1, 1), D(1, 31));
+        // Bo's salary is typed on the paycheck; Ana's and Cy's are worked out.
+        var typed = (await View(run)).Paychecks.Single(p => p.Paycheck.EmployeeId == bo.Id).Paycheck;
+        await In<PayrollService, Paycheck>(s => s.UpdateDraftAsync(typed.Id, new PaycheckDraft(bo.Id, D(1, 1), D(1, 31), D(1, 31), SalaryAmount: 7_000m)));
         var alone = await Draft(new PaycheckDraft(ana.Id, D(2, 1), D(2, 28), D(2, 28)));
         await In<PayrollService, Employee>(s => s.UpdateEmployeeAsync(ana.Id, Details("Ana", left: new DateOnly(2025, 12, 31)), null, null, null));
         await In<PayrollService, Employee>(s => s.UpdateEmployeeAsync(bo.Id, Details("Bo", left: D(1, 15)), null, null, null));
@@ -212,8 +215,8 @@ public sealed class PayrollApprovalTests : IAsyncLifetime
         Assert.Equal(bo.Id, Assert.Single(view.Paychecks).Paycheck.EmployeeId);
         Assert.Contains(view.Notes, n => n.StartsWith("Ana Baker", StringComparison.Ordinal) && n.Contains("taken off", StringComparison.Ordinal));
         Assert.Contains(view.Notes, n => n.StartsWith("Cy Baker", StringComparison.Ordinal) && n.Contains("taken off", StringComparison.Ordinal));
-        // Bo left on the 15th: 11 of January's 22 weekdays. The salary on the paycheck may have been typed, so it stays and is named.
-        Assert.Contains(view.Notes, n => n.StartsWith("Bo Baker", StringComparison.Ordinal) && n.Contains("8,000.00", StringComparison.Ordinal) && n.Contains("4,000.00", StringComparison.Ordinal));
+        // Bo left on the 15th: 11 of January's 22 weekdays. The salary on the paycheck was typed, so it stays and is named.
+        Assert.Contains(view.Notes, n => n.StartsWith("Bo Baker", StringComparison.Ordinal) && n.Contains("7,000.00", StringComparison.Ordinal) && n.Contains("4,000.00", StringComparison.Ordinal));
         await ApproveAll(run);
         Assert.Empty(await Posted(ana.Id));
     }

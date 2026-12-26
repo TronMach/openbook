@@ -144,6 +144,10 @@
                         <label><input type="checkbox" name="caresExempt" value="true" checked="@(_employee?.CaresExempt == true)" /> @L["WA Cares exemption approved"]</label>
                         <span class="hint">@L["Washington only: tick when the employee gave you ESD's letter approving their exemption, and keep the letter. No WA Cares premium is withheld."]</span>
                     </div>
+                    <div class="field checkbox" data-shown-by="#emp-state" data-shown-for="AK NV">
+                        <label><input type="checkbox" name="noDailyOvertime" value="true" checked="@(_employee?.NoDailyOvertime == true)" /> @L["No overtime for hours over 8 in a day"]</label>
+                        <span class="hint">@L["Alaska and Nevada also pay overtime by the day (in Nevada, for anyone paid less than {0} an hour). Tick this for an agreed four-day week, a union contract, or an Alaska business with three or fewer employees.", DailyOvertime.NevadaBelowRate.ToString("N2")]</span>
+                    </div>
                     <div class="field checkbox">
                         <label><input type="checkbox" name="overtimeExempt" value="true" checked="@(_employee?.OvertimeExempt == true)" /> @L["Exempt from overtime"]</label>
                         <span class="hint">@L["Most salaried managers and professionals are; anyone who isn't gets half again for hours over 40 in a workweek."]</span>

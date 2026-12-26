@@ -273,6 +273,10 @@ internal static class EveryRecordKind
         await Do<OpenBook.Application.Payroll.PayRunService>(s => s.ApproveAllAsync(run.Id, checking));
         await Do<OpenBook.Application.Payroll.PayRunService>(s => s.StartAsync(new OpenBook.Application.Payroll.PayRunCommand(
             OpenBook.Domain.Payroll.PayFrequency.Weekly, new DateOnly(2027, 1, 30), new DateOnly(2027, 2, 5), new DateOnly(2027, 2, 5))));
+        // Past pay from another service (payroll you can check), for the import and comparison pages.
+        await Do<OpenBook.Application.Payroll.PayRegisterImportService>(s => s.ImportAsync(new OpenBook.Application.Payroll.PayRegisterRequest("december.csv",
+            "Employee,Period Begin,Period End,Pay Date,Regular Hours,Regular Pay,Federal Income Tax,Social Security,Medicare,GA Income Tax,Net Pay\n"
+            + "\"Payton, Avery\",12/12/2026,12/18/2026,12/18/2026,40,1000.00,95.00,62.00,14.50,45.00,783.50")));
         // Payroll's quarters (L10 P4a): a 941 deposit, and the quarter before marked filed by a previous service, for the liabilities and quarter pages.
         await Do<OpenBook.Application.Payroll.PayrollQuarterService>(s => s.RecordPaymentAsync(new OpenBook.Application.Payroll.RecordPayrollPayment(
             OpenBook.Domain.Payroll.PayrollAgency.Irs941, new DateOnly(2027, 1, 15), new DateOnly(2027, 1, 15), new DateOnly(2027, 2, 10), 100m, checking, Reference: "EFT-1")));

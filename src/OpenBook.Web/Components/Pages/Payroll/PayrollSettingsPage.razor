@@ -2,6 +2,7 @@
 @inject PayrollService Payroll
 @inject AccountService Accounts
 @inject PayrollEfileService Efile
+@inject PayrollQuarterService Quarters
 
 <PageTitle>@L["Payroll settings"] · OpenBook</PageTitle>
 
@@ -56,6 +57,30 @@
                             <option value="@day" selected="@(_settings.WorkweekStart == day)">@System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day)</option>
                         }
                     </select>
+                </div>
+                <div class="actions"><button type="submit">@L["Save"]</button></div>
+            </PostForm>
+        </section>
+
+        <section id="employer" aria-labelledby="employer-title">
+            <h2 id="employer-title">@L["Your kind of business"]</h2>
+            <p class="muted">@L["These change what you owe and which returns are listed as due."]</p>
+            <PostForm Action="/payroll/settings/employer">
+                <AntiforgeryToken />
+                <div class="field checkbox">
+                    <label><input type="checkbox" name="futaExempt" value="true" checked="@_settings.FutaExempt" /> @L["A 501(c)(3) organization: no federal unemployment tax"]</label>
+                    <span class="hint">@L["Paychecks take no FUTA and no Form 940 is due. Other nonprofits owe it. Paychecks already approved keep theirs."]</span>
+                </div>
+                <div class="field checkbox">
+                    <label><input type="checkbox" name="seasonal" value="true" checked="@_settings.SeasonalEmployer" /> @L["We only hire for part of the year"]</label>
+                    <span class="hint">@L["Quarters without wages need no Form 941, and line 18 is ticked on the ones you file."]</span>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="wages-stopped">@L["Last day wages were paid"]</label>
+                        <input id="wages-stopped" name="wagesStoppedOn" type="date" value="@_settings.WagesStoppedOn?.ToString("yyyy-MM-dd")" />
+                        <span class="hint">@L["Only if you've stopped paying employees for good: that quarter's 941 is marked as your last, and none are due after it. Otherwise a 941 is due every quarter, even one with no wages."]</span>
+                    </div>
                 </div>
                 <div class="actions"><button type="submit">@L["Save"]</button></div>
             </PostForm>
@@ -142,7 +167,7 @@
         {
             <section id="states" aria-labelledby="states-title">
                 <h2 id="states-title">@L["Other states"]</h2>
-                <p>@L["Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina, South Carolina and Alabama also have income tax to withhold: North Carolina's and Alabama's are paid on the schedule their Departments of Revenue gave you, South Carolina's when your federal deposits are due."]</p>
+                <p>@L["Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina, South Carolina and Alabama also have income tax to withhold: North Carolina's and Alabama's are paid on the schedule their Departments of Revenue gave you, South Carolina's when your federal deposits are due if your business is based there."]</p>
                 @foreach (var state in _states)
                 {
                     var setup = _setups.FirstOrDefault(x => x.State == state.Code);
@@ -184,7 +209,20 @@
                         </div>
                         @if (PayrollStates.FindIncomeTax(state.Code) is { } income)
                         {
-                            @if (income.FollowsFederal)
+                            @if (income.FollowsFederal && PayrollStates.IsElsewhere(income, _basedIn))
+                            {
+                                <div class="field">
+                                    <label for="payer-@state.Code">@L["{0} withholding is paid", state.Name]</label>
+                                    <select id="payer-@state.Code" name="withholdingPayer">
+                                        @foreach (var p in new[] { StatePayer.Monthly, StatePayer.Quarterly })
+                                        {
+                                            <option value="@p" selected="@((setup?.WithholdingPayer ?? StatePayer.Monthly) == p)">@PayrollLabels.StatePayerLabel(L, p)</option>
+                                        }
+                                    </select>
+                                    <span class="hint">@L["Your business is based in another state, so {0} wants its withholding by the 15th of the next month, or with the quarter's return if it's under $500 a quarter (Form WH-105).", state.Name]</span>
+                                </div>
+                            }
+                            else if (income.FollowsFederal)
                             {
                                 <input type="hidden" name="withholdingPayer" value="@StatePayer.Monthly" />
                                 <p class="hint">@income.Rules</p>
@@ -305,6 +343,9 @@
     private List<PayrollState> _states = [];
     private string? _suggestedNameControl;
 
+    /// <summary>The state in the company's address: South Carolina's due dates depend on whether the business is based there.</summary>
+    private string? _basedIn;
+
     [SupplyParameterFromQuery]
     public string? Error { get; set; }
 
@@ -318,6 +359,7 @@
         if (_on && _settings.EfileNameControl is null)
             _suggestedNameControl = await Efile.SuggestedNameControlAsync();
         _chart = await Accounts.GetChartAsync();
+        _basedIn = await Quarters.BasedInAsync();
         _setups = await Payroll.ListStateSetupsAsync();
         var used = (await Payroll.ListEmployeesAsync()).Where(e => e.IsActive).Select(e => e.WorkState).Concat(_setups.Select(x => x.State)).ToHashSet();
         _states = [.. PayrollStates.Unemployment.Where(s => used.Contains(s.Code))];

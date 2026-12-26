@@ -202,10 +202,10 @@ internal static class BankingProApi
         });
 
         banking.MapGet("/positive-pay", async (Guid accountId, DateOnly? from, DateOnly? to, PositivePayService s, CancellationToken ct) =>
-            from is null && to is null ? await s.UnsentAsync(accountId, ct) : await s.ListAsync(accountId, from ?? DateOnly.MinValue, to ?? CompanyTime.Today, ct));
+            from is null && to is null ? await s.UnsentAsync(accountId, ct: ct) : await s.ListAsync(accountId, from ?? DateOnly.MinValue, to ?? CompanyTime.Today, ct: ct));
         banking.MapPost("/positive-pay/export", async (PositivePayExportRequest r, HttpContext http, PositivePayService s, CancellationToken ct) =>
         {
-            var file = await s.ExportAsync(r.AccountId, r.From, r.To, new PositivePayOptions(r.BankAccountNumber, r.DateFormat, r.IncludeHeader), ct);
+            var file = await s.ExportAsync(r.AccountId, r.From, r.To, new PositivePayOptions(r.BankAccountNumber, r.DateFormat, r.IncludeHeader), ct: ct);
             http.Response.Headers.ContentDisposition = new System.Net.Http.Headers.ContentDispositionHeaderValue("attachment") { FileNameStar = file.FileName }.ToString();
             return Results.File(file.Content, "text/csv");
         });

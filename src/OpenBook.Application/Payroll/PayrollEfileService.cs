@@ -80,7 +80,7 @@ public sealed class PayrollEfileService(
     {
         ArgumentNullException.ThrowIfNull(report);
         var (filer, signer) = (Filer(report.Employer, report.Settings), Signer(report.Settings));
-        var problems = Mef94x.Problems941(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Today);
+        var problems = Problems941(report, filer, signer);
         var check = report.Paychecks > 0 && !problems.Any(p => p.Stops)
             ? schemas.Check(Mef94x.Return941(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Now), "941") : IrsSchemaCheck.Missing;
         return new EfileReport("941", report.Year, report.Quarter, problems, check, schemas.Folder, report.Federal.Overpayment, report.Paychecks > 0)
@@ -108,7 +108,7 @@ public sealed class PayrollEfileService(
         var (report, filer, signer) = await Quarter(year, quarter, ct);
         if (report.Paychecks == 0)
             throw new DomainException("efile.empty", "No paychecks were paid this quarter.");
-        Refuse(Mef94x.Problems941(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Today));
+        Refuse(Problems941(report, filer, signer));
         var file = Mef94x.Bytes(Mef94x.Return941(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Now, refund));
         await RecordAsync("941 e-file data", year, quarter, ct);
         return ($"Form 941 {year} Q{quarter} e-file.xml", file);
@@ -124,6 +124,14 @@ public sealed class PayrollEfileService(
         var file = Mef94x.Bytes(Mef94x.Return940(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Now, refund));
         await RecordAsync("940 e-file data", year, 0, ct);
         return ($"Form 940 {year} e-file.xml", file);
+    }
+
+    /// <summary>The return's problems, and lines 17 and 18 (a last return, a seasonal employer), which the data doesn't carry: that return goes on paper.</summary>
+    private IReadOnlyList<Mef94xProblem> Problems941(QuarterReport report, Mef94xFiler filer, Mef94xSigner signer)
+    {
+        var problems = Mef94x.Problems941(report.Federal, filer, signer, report.Settings.EfileSoftwareId, Today);
+        return PayrollQuarterService.Part3(report) is { WagesStoppedOn: null, Seasonal: false } ? problems
+            : [.. problems, new Mef94xProblem("Payroll settings says wages stopped or that you hire for a season (lines 17 and 18), which this data doesn't carry. File this 941 on paper: the PDF has both.", true)];
     }
 
     private DateOnly Today => CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone);

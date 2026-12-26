@@ -277,6 +277,17 @@ internal static class Seeds
         "2026-03-05,Rent,\"1,200.00\",,2545.00\n" +
         "05.03.2026,Card fee,(2.50),,2542.50\n";
 
+    public const string PayRegisterRows =
+        "Payroll Register\nPay period: 12/01/2026 - 12/07/2026\nEmployee,Pay Date,Regular Hours,Regular Pay,Gross Pay,Federal Income Tax,Social Security,Medicare,GA Income Tax,Net Pay\n" +
+        "\"Reyes, Dana\",12/11/2026,40.5,\"1,012.50\",\"1,012.50\",-62.00,-62.78,-14.68,-39.00,834.04\nTotals,,40.5,\"1,012.50\",\"1,012.50\",-62.00,-62.78,-14.68,-39.00,834.04\n";
+
+    public const string PayRegisterLines =
+        "Employee,Pay Date,Description,Hours,Amount\nDana Reyes,12/11/2026,Regular,40,1000.00\n,,Overtime,2,75.00\n,,Federal Income Tax,,70.00\n,,Social Security Employer,,66.65\n";
+
+    public const string PayRegisterSummary =
+        ",Dana Reyes,,,Bo Hale,,\n,Hours,Rate,Amount,Hours,Rate,Amount\nHourly Rate,40,25.00,1000.00,38,20.00,760.00\nTaxes Withheld,,,,,,\n" +
+        "Federal Withholding,,,-70.00,,,-40.00\nMedicare Employee,,,-14.50,,,-11.02\nEmployer Taxes,,,,,,\nMedicare,,,14.50,,,11.02\n";
+
     public const string Amazon =
         "settlement-id\tsettlement-start-date\tsettlement-end-date\tdeposit-date\ttotal-amount\tcurrency\ttransaction-type\torder-id\tamount-type\tamount-description\tamount\tposted-date\tsku\n" +
         "111\t2026-03-01 00:00:00 UTC\t2026-03-14 00:00:00 UTC\t2026-03-16 00:00:00 UTC\t73.50\tUSD\t\t\t\t\t\t\t\n" +

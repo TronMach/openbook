@@ -4640,6 +4640,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<DateOnly?>("NewHireReportedOn")
                         .HasColumnType("date");
 
+                    b.Property<bool>("NoDailyOvertime")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("OvertimeExempt")
                         .HasColumnType("boolean");
 
@@ -4854,6 +4857,46 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.ToTable("EmployeeBenefits", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Payroll.PayRegisterImport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Choices")
+                        .IsRequired()
+                        .HasMaxLength(60000)
+                        .HasColumnType("character varying(60000)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateOnly>("FirstPayDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ImportedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateOnly>("LastPayDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Paychecks")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("UndoneAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PayRegisterImports", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Payroll.PayRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4983,6 +5026,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<Guid?>("JournalEntryId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("LateDays")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<long>("MedicareWages")
                         .HasColumnType("bigint")
                         .HasColumnName("MedicareWagesMinor");
@@ -5006,6 +5053,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<DateOnly>("PayDate")
                         .HasColumnType("date");
 
+                    b.Property<Guid?>("PayRegisterImportId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("PayRunId")
                         .HasColumnType("uuid");
 
@@ -5014,6 +5064,12 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
 
                     b.Property<DateOnly>("PeriodStart")
                         .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("PositivePaySentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("PositivePayVoidSentAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset?>("PrintedAt")
                         .HasColumnType("timestamp with time zone");
@@ -5087,6 +5143,8 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasIndex("JournalEntryId");
 
                     b.HasIndex("Number");
+
+                    b.HasIndex("PayRegisterImportId");
 
                     b.HasIndex("PayRunId");
 
@@ -5222,6 +5280,13 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
 
+                    b.Property<string>("ComparedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateOnly?>("ComparedOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("EfileNameControl")
                         .HasMaxLength(4)
                         .HasColumnType("character varying(4)");
@@ -5258,6 +5323,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
 
                     b.Property<Guid?>("FutaAccountId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("FutaExempt")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid?>("GarnishmentsPayableAccountId")
                         .HasColumnType("uuid");
@@ -5304,6 +5372,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<Guid?>("RetirementPayableAccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("SeasonalEmployer")
+                        .HasColumnType("boolean");
+
                     b.Property<long>("SutaPercent")
                         .HasColumnType("bigint")
                         .HasColumnName("SutaPercentTenThousandths");
@@ -5328,6 +5399,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
 
                     b.Property<Guid?>("WagesAccountId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("WagesStoppedOn")
+                        .HasColumnType("date");
 
                     b.Property<string>("WorkweekStart")
                         .IsRequired()
@@ -12786,6 +12860,11 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasOne("OpenBook.Domain.Ledger.JournalEntry", null)
                         .WithMany()
                         .HasForeignKey("JournalEntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Payroll.PayRegisterImport", null)
+                        .WithMany()
+                        .HasForeignKey("PayRegisterImportId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("OpenBook.Domain.Payroll.PayRun", null)

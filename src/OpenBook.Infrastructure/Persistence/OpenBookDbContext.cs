@@ -86,6 +86,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<OpenBook.Domain.Settlements.OwnerSettlement> OwnerSettlements => Set<OpenBook.Domain.Settlements.OwnerSettlement>();
     public DbSet<OpenBook.Domain.Payroll.Employee> Employees => Set<OpenBook.Domain.Payroll.Employee>();
     public DbSet<OpenBook.Domain.Payroll.Paycheck> Paychecks => Set<OpenBook.Domain.Payroll.Paycheck>();
+    public DbSet<OpenBook.Domain.Payroll.PayRegisterImport> PayRegisterImports => Set<OpenBook.Domain.Payroll.PayRegisterImport>();
     public DbSet<OpenBook.Domain.Payroll.PayrollSettings> PayrollSettings => Set<OpenBook.Domain.Payroll.PayrollSettings>();
     public DbSet<OpenBook.Domain.Payroll.EmployeeBenefit> EmployeeBenefits => Set<OpenBook.Domain.Payroll.EmployeeBenefit>();
     public DbSet<OpenBook.Domain.Payroll.EmployeeBankAccount> EmployeeBankAccounts => Set<OpenBook.Domain.Payroll.EmployeeBankAccount>();
@@ -1850,6 +1851,17 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasOne<Account>().WithMany().HasForeignKey(r => r.BankAccountId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        // Payroll: a pay register brought in from an earlier service (audit milestone 2); its paychecks point at it.
+        modelBuilder.Entity<OpenBook.Domain.Payroll.PayRegisterImport>(b =>
+        {
+            b.ToTable("PayRegisterImports");
+            b.HasKey(i => i.Id);
+            b.Property(i => i.Id).ValueGeneratedNever();
+            b.Property(i => i.FileName).HasMaxLength(OpenBook.Domain.Payroll.PayRegisterImport.MaxFileNameLength);
+            b.Property(i => i.Choices).HasMaxLength(OpenBook.Domain.Payroll.PayRegisterImport.MaxChoicesLength);
+            b.Property(i => i.ImportedBy).HasMaxLength(100);
+        });
+
         modelBuilder.Entity<OpenBook.Domain.Payroll.Paycheck>(b =>
         {
             b.ToTable("Paychecks");
@@ -1863,6 +1875,10 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(p => p.CheckNumber).HasMaxLength(20);
             b.Property(p => p.TimeSheetIds).HasMaxLength(2000);
             b.Ignore(p => p.TimeSheets);
+            b.Property(p => p.LateDays).HasMaxLength(1000);
+            b.Ignore(p => p.Late);
+            b.HasIndex(p => p.PayRegisterImportId);
+            b.HasOne<OpenBook.Domain.Payroll.PayRegisterImport>().WithMany().HasForeignKey(p => p.PayRegisterImportId).OnDelete(DeleteBehavior.Restrict);
             b.Property(p => p.PaidBy).HasConversion<string>().HasMaxLength(20);
             b.Property(p => p.DepositList).HasMaxLength(2000);
             b.Ignore(p => p.Deposits);
@@ -1933,6 +1949,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(s => s.W2ContactEmail).HasMaxLength(40);
             b.Property(s => s.BsoUserId).HasMaxLength(8);
             b.Property(s => s.EfileNameControl).HasMaxLength(4);
+            b.Property(s => s.ComparedBy).HasMaxLength(100);
             b.Property(s => s.EfileSoftwareId).HasMaxLength(8);
             b.Property(s => s.EfileSignerName).HasMaxLength(35);
             b.Property(s => s.EfileSignerTitle).HasMaxLength(35);
