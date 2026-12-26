@@ -59,7 +59,7 @@ public sealed class OwnPayTests : IAsyncLifetime
         _checking = await _db.CreateAccount("Checking", AccountType.Bank, "1000");
         await _db.InScope(sp => sp.GetRequiredService<PayrollService>().SetOnAsync(true));
         _dana = await _db.InScope(sp => OwnPayPeople.AddAsync(sp, "Dana", 25m, "123-45-6789"));
-        _bo = await _db.InScope(sp => OwnPayPeople.AddAsync(sp, "Bo", 40m, "123-45-6780"));
+        _bo = await _db.InScope(sp => OwnPayPeople.AddAsync(sp, "Bob", 40m, "123-45-6780"));
     }
 
     public Task DisposeAsync() => _db.DisposeAsync();
@@ -212,7 +212,7 @@ public sealed class OwnPayPagesTests(EmptyCompanyApp app) : IClassFixture<EmptyC
             return 0;
         });
         var dana = await In(sp => OwnPayPeople.AddAsync(sp, "Dana", 25m, "123-45-6789"));
-        var bo = await In(sp => OwnPayPeople.AddAsync(sp, "Bo", 40m, "123-45-6780"));
+        var bo = await In(sp => OwnPayPeople.AddAsync(sp, "Bob", 40m, "123-45-6780"));
         var payday = CompanyTime.Today.AddDays(-7);
         var own = await In(sp => OwnPayPeople.PayAsync(sp, dana.Id, payday, bank.Id));
         var others = await In(sp => OwnPayPeople.PayAsync(sp, bo.Id, payday, bank.Id));

@@ -61,7 +61,7 @@
                             {
                                 var b = a.Balance(CompanyTime.Today);
                                 <tr>
-                                    <td>@a.Policy.Name@(b.UsableFrom > CompanyTime.Today ? $" ({L["from {0}", Labels.Date(b.UsableFrom)].Value})" : "")</td>
+                                    <td>@a.Policy.Name@(b.UsableFrom > CompanyTime.Today ? $" ({L["usable from {0}", Labels.Date(b.UsableFrom)].Value})" : "")</td>
                                     <td class="num">@Hours(b.Hours)</td>
                                     <td class="num">@Hours(b.EarnedThisYear)</td>
                                     <td class="num">@Hours(b.UsedThisYear)</td>
