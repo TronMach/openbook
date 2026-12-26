@@ -7,6 +7,7 @@ Developer notes moved out of `CLAUDE.md` (index there). Read this file before ch
 - `ViewMode`/`ViewPreference`, `ViewModeService`; only changes what's shown, never data, rules or access; `SimpleNav`, `WorkflowHome`, centers, `<MoreOptions>`, setup templates; familiar, never Intuit's look: "Simple view (L14)".
 - `<ActionLink>`/`<PostForm>`/`<FormAccess>` grey out, never hide; menus hide with `CanReach`; `/settings` index entries; `HelpTopics`; `AreaIcons.For` beside names; `data-filter`: "Usability pass (2026-11-02)".
 - `SearchSelect` on interactive forms, `data-search` on static ones; the box is bound, never `value=` with `@oninput`: "Pickers".
+- Bigger targets, the bar that asks first (`data-confirm`, never `confirm()`) and Show numbers: "Easier to point at, and to say (2026-12-26)".
 - `AccessibilityTests` on `DemoBrowserApp`, a record per kind in `EveryRecordKind`; visually-hidden headings, `--danger-text`, `.table-wrap` scrolling; `ThemeCssTests`: "Accessibility (2026-11-13)".
 - One list in `KeyboardShortcuts.razor`, `ShortcutListTests`; Mac keys; Help menu; shortcuts card: "Keyboard shortcuts page (L20 E1, 2026-11-30)".
 - `LineGrid` blank line, `DecimalBox` text numbers, `linegrid.js` keys, `ItemEditPanel` (Ctrl + E): "Line grids (L20 E3, 2026-11-30)".
@@ -115,6 +116,12 @@ Developer notes moved out of `CLAUDE.md` (index there). Read this file before ch
 - **Panels** (`.quick-add-backdrop`): while one is open `shortcuts.js` (`holdBehind`) makes everything behind it `inert`, Esc closes it wherever the focus is, and the focus goes back where it was.
 - **Forms in steps**: Enter (and Ctrl + Enter) before the last step presses Next; a form's hidden save button would otherwise take it.
 - Reconcile's figures stay at the top (`.summary-bar.stays`) and the difference is a `role="status"`.
+
+## Easier to point at, and to say (2026-12-26)
+
+- **Choices kept in the browser** (`localStorage`, like the theme): `ob-targets` = `large` puts `data-targets="large"` on `<html>` (head script in `App.razor`, then `shortcuts.js`), and one block at the end of `app.css` does the rest: 44 px for what's pressed, 48 px table rows, 32 px tick boxes. A new kind of control that isn't a `button`, `summary`, `input` or `select` needs a line there. `/account/accessibility` holds the choices (`data-display-settings`), hidden until the script shows them.
+- **Asking first**: `confirm.js` and `ConfirmBar.razor` take the place of the browser's `confirm()`. Put `data-confirm="question"` on the submit button and nothing else: the press is held in the capture phase, the bar asks, and a yes presses the button again (so the button, its `formaction` and Blazor's enhanced forms work as before). Never write `onsubmit="return confirm(…)"`. The bar opens in the half of the window away from the pressed button, **No, go back** has the focus, and the other button is disabled for 700 ms. Its words are the pressed button's own, so name the act on it ("Void this check", not "OK"). Forms with `data-needs-saved` ask through `OpenBookConfirm.before`. In browser tests, answer with `BrowserTests.AnswerAsync(page, yes)`.
+- **Show numbers**: `numbers.js` makes its layer from the `<template>` in `NumbersBar.razor` and moves it into whichever dialog is on top. Only what a press would reach is numbered (`elementFromPoint`), an element keeps its number while it stays in view, and number words are read too, with the ones dictation confuses ("to", "for", "ate").
 
 ## Errors in view (2026-12-08)
 

@@ -87,6 +87,9 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
                     L["How dates and numbers look for you, and the language of the screens that are translated."],
                     () => Task.FromResult<SettingsStatus?>(new SettingsStatus(System.Globalization.CultureInfo.CurrentCulture.DisplayName)),
                     Keywords: "language locale date format"),
+                new("/account/accessibility", L["Accessibility"],
+                    L["Bigger buttons and boxes, numbers to say or type, and light or dark. Kept in this browser."],
+                    Keywords: "large targets eye tracker voice dictation theme dark bigger"),
             ]),
             new("sales", L["Sales and getting paid"], L["How invoices look, how they're sent and paid, and what you charge."],
             [
@@ -354,7 +357,7 @@ public sealed class SettingsCatalog(IStringLocalizer<SharedResource> L, IService
 
         var regrouped = new List<SettingsSection>
         {
-            Section("company", L["Your company"], about.GetValueOrDefault("company"), "/settings/company", "/settings/custom-fields", "/account/region"),
+            Section("company", L["Your company"], about.GetValueOrDefault("company"), "/settings/company", "/settings/custom-fields", "/account/region", "/account/accessibility"),
             Section("sales", L["Invoices and getting paid"], about.GetValueOrDefault("sales"), "/settings/communications", "/settings/forms", "/settings/email",
                 "/settings/email-templates", "/settings/texts", "/settings/online-payments", "/pricing", "/sales/collections/settings", "/sales/commissions/settings"),
             Section("sales-tax", L["Sales tax"], L["The agencies you pay, the rates they charge and the tax codes customers and invoices use."], "/sales-tax"),

@@ -229,6 +229,7 @@ public sealed class AiGuide(
             ("/account/two-factor", L["Two-factor sign-in"]),
             ("/account/passkeys", L["Passkeys"]),
             ("/account/region", L["Language and region"]),
+            ("/account/accessibility", L["Accessibility"]),
             ("/account/top-bar", L["Customize the top bar"]),
             ("/drafts", L["Saved drafts"]),
         })
