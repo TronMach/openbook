@@ -238,8 +238,10 @@ public sealed record GeorgiaSetup(bool HasG4, GeorgiaFilingStatus Status = Georg
 /// The employee's certificate for a state with income tax other than Georgia (L10 P9), such as North Carolina's NC-4:
 /// without one the state withholds as single with no allowances.
 /// </summary>
+/// <param name="OtherAllowances">The second count, for age and blindness (Illinois, Virginia), at <see cref="StateIncomeRates.OtherAllowance"/> each.</param>
+/// <param name="ElectedPercent">The percent the employee chose (Arizona); null for the state's default.</param>
 public sealed record StateIncomeSetup(string Code, bool HasCertificate, StateFilingStatus Status = StateFilingStatus.SingleFiler, int Allowances = 0,
-    decimal ExtraPerPeriod = 0m, bool Exempt = false);
+    decimal ExtraPerPeriod = 0m, bool Exempt = false, int OtherAllowances = 0, decimal? ElectedPercent = null);
 
 /// <summary>What the employee was paid earlier in the calendar year, from their other paychecks.</summary>
 /// <param name="FederalIncomeTaxWithheld">Federal income tax already withheld: supplemental wages may go at the flat rate only once some has been.</param>
@@ -863,8 +865,12 @@ public static class PayCalculator
             return 0m;
         }
 
+        var extra = certificate.HasCertificate ? certificate.ExtraPerPeriod : 0m;
+        if (state.Elections is not null)
+            return ElectedStateTax(state, rates, certificate, regular + supplemental, Step) + extra;
         var status = state.StatusFor(certificate.HasCertificate ? certificate.Status : null);
         var allowances = certificate.HasCertificate ? certificate.Allowances : 0;
+        var others = certificate.HasCertificate && rates.OtherAllowance > 0m ? certificate.OtherAllowances : 0;
         if (!certificate.HasCertificate)
             Step(state.Certificate, state.FilingStatuses.Count == 0 ? $"No {state.Certificate} on file: withheld with no allowances"
                 : $"No {state.Certificate} on file: withheld as {StatusLabel(status)} with no {(rates.DependentTiers is null ? "allowances" : "dependents")}", null);
@@ -872,14 +878,13 @@ public static class PayCalculator
         var annual = wages * periods;
         var deduction = rates.Deduction(status, annual, allowances);
         var each = rates.AllowanceOn(annual);
-        var allowanceAmount = allowances * each;
+        var allowanceAmount = allowances * each + others * rates.OtherAllowance;
         var federal = rates.DeductsFederalTax ? federalTax * periods : 0m;
         var personal = rates.PersonalExemption?.GetValueOrDefault(status) ?? 0m;
         var taxable = Math.Max(0m, annual - deduction - allowanceAmount - federal - personal);
         var yearly = rates.Tax(taxable, status);
         var perPeriod = yearly / periods;
         var rounded = rates.RoundToDollar ? decimal.Round(perPeriod, 0, MidpointRounding.AwayFromZero) : decimal.Round(perPeriod, 2, MidpointRounding.AwayFromZero);
-        var extra = certificate.HasCertificate ? certificate.ExtraPerPeriod : 0m;
         Step("1", supplemental > 0m ? $"Wages this pay period, {supplemental:N2} of them supplemental (added to regular wages)" : "Wages this pay period", wages);
         Step("2", $"Line 1 × {periods} pay periods", annual);
         Step("3", rates.PhasedDeductions?.ContainsKey(status) == true ? $"Standard deduction for {StatusLabel(status)} on line 2's wages"
@@ -887,8 +892,9 @@ public static class PayCalculator
             ? rates.DeductionNeedsAllowance && allowances < 1
                 ? "Standard deduction: none, since no allowance is claimed"
                 : $"Standard deduction, {dp}% of line 2{(rates.DeductionCap is { } cap ? $" up to {cap:N0}" : "")}"
+            : state.FilingStatuses.Count == 0 ? deduction > 0m ? "Standard deduction" : $"Standard deduction: none in {state.Name}'s method"
             : $"Standard deduction, {StatusLabel(status)}", deduction);
-        Step("4", rates.DependentTiers is null ? $"{allowances} allowance{(allowances == 1 ? "" : "s")} × {each:N0}"
+        Step("4", rates.DependentTiers is null ? $"{allowances} allowance{(allowances == 1 ? "" : "s")} × {each:N0}{(others > 0 ? $" and {others} for age or blindness × {rates.OtherAllowance:N0}" : "")}"
             : $"{allowances} dependent{(allowances == 1 ? "" : "s")} × {each:N0}", allowanceAmount);
         if (rates.DeductsFederalTax)
             Step("4a", $"Federal income tax withheld {federalTax:N2} × {periods}", federal);
@@ -902,6 +908,18 @@ public static class PayCalculator
         if (extra > 0m)
             Step("8", $"Extra withholding on the {state.Certificate}", extra);
         return rounded + extra;
+    }
+
+    /// <summary>A state whose certificate asks for a percent of the pay (Arizona's A-4): that percent of the period's wages, the state's default without one.</summary>
+    private static decimal ElectedStateTax(IncomeTaxState state, StateIncomeRates rates, StateIncomeSetup certificate, decimal wages, Action<string, string, decimal?> step)
+    {
+        var chosen = certificate.HasCertificate ? certificate.ElectedPercent : null;
+        var tax = Percent(wages, chosen ?? rates.Percent);
+        step("1", "Wages this pay period", wages);
+        step("2", chosen is { } percent ? $"Line 1 × {percent}%, chosen on the {state.Certificate}" : $"Line 1 × {rates.Percent}%, {state.Name}'s rate without a choice on Form {state.Certificate}", tax);
+        if (certificate is { HasCertificate: true, ExtraPerPeriod: > 0m })
+            step("3", $"Extra withholding on the {state.Certificate}", certificate.ExtraPerPeriod);
+        return tax;
     }
 
     private static string StatusLabel(StateFilingStatus status) => status switch

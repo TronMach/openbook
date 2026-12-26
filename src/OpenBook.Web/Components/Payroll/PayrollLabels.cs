@@ -103,6 +103,19 @@ public static class PayrollLabels
         _ => L["Single"],
     };
 
+    /// <summary>What a state's certificate decides, and what's withheld without one.</summary>
+    public static string CertificateHint(IStringLocalizer<SharedResource> L, IncomeTaxState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return state.Code switch
+        {
+            PayrollStates.NorthCarolina => L["Form NC-4. Without one, tax is withheld as single with no allowances."],
+            PayrollStates.Alabama => L["Form A-4. Without one, tax is withheld with no exemptions (status 0)."],
+            PayrollStates.Arizona => L["Form A-4. The employee chooses a percent of their pay within 5 days of being hired; without a choice, {0} is withheld. An employee who expects to owe no Arizona tax can choose zero: tick the exemption, and ask for a new form by February 15 each year.", "2.0%"],
+            _ => L["Form {0}. Without one, tax is withheld with no allowances.", state.Certificate],
+        };
+    }
+
     /// <summary>A state certificate's filing status (North Carolina's NC-4, L10 P9).</summary>
     public static string StateStatus(IStringLocalizer<SharedResource> L, StateFilingStatus status) => status switch
     {

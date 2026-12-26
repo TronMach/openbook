@@ -394,7 +394,9 @@ public static class PayrollEndpoints
         Enum.TryParse<StateFilingStatus>(form["stateW4Status"], out var status) && Enum.IsDefined(status) ? status : StateFilingStatus.SingleFiler,
         int.TryParse(form["stateW4Allowances"], out var allowances) ? allowances : 0,
         FormNumbers.Amount(form["stateW4Extra"]) ?? 0m,
-        form["stateW4Exempt"] == "true");
+        form["stateW4Exempt"] == "true",
+        int.TryParse(form["stateW4Other"], out var other) ? other : 0,
+        decimal.TryParse(form["stateW4Percent"], NumberStyles.Number, CultureInfo.InvariantCulture, out var percent) ? percent : null);
 
     private static DateOnly? Date(string? value) =>
         DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;

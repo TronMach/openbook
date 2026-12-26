@@ -53,7 +53,10 @@
       "state": "AL", "wageBase": 8000, "employeePercent": 0, "newEmployerPercent": 2.7, "assessmentPercent": 0,
       "source": "Alabama Department of Workforce, Employers FAQ and What is the new account rate? (read 2026-12-21): tax on the first $8,000 each worker earns in a calendar year; a newly liable employer pays 2.70%, which includes the 0.06% Employment Security Enhancement Assessment.",
       "url": "https://workforce.alabama.gov/employers/faq/"
-    }
+    },
+    {"state": "IL", "wageBase": 14592, "employeePercent": 0, "newEmployerPercent": 3.75, "assessmentPercent": 0, "source": "Illinois Department of Employment Security, UI Tax Rates 2027: taxable wage base $14,592; the standard rate for an employer without its own is 3.750%, the 0.550% fund builder inside it (some industries have their own).", "url": "https://ides.illinois.gov/content/dam/soi/en/web/ides/ides_forms_and_publications/ui-tax-rates-2027.pdf"},
+    {"state": "VA", "wageBase": 8000, "employeePercent": 0, "newEmployerPercent": 2.5, "assessmentPercent": 0, "source": "Virginia Employment Commission, Employer UI Tax Questions: the first $8,000 of each employee's yearly wages; new employers start at 2.5% plus add-ons that change by year: type the rate on your notice, add-ons included.", "url": "https://www.vec.virginia.gov/employers/faqs/Employer-UI-Tax-Questions"},
+    {"state": "AZ", "wageBase": 8000, "employeePercent": 0, "newEmployerPercent": 2.0, "assessmentPercent": 0, "source": "Arizona Department of Economic Security, Unemployment Insurance employer handbook (UIT-1271A): the first $8,000 a year from 2023 (A.R.S. 23-622); 2.0% for at least a new employer's first two calendar years.", "url": "https://des.az.gov/sites/default/files/dl/UIT-1271A.pdf"}
   ],
   "washington": {
     "paidLeavePercent": 1.2, "employeeSharePercent": 70.7, "paidLeaveWageCap": 192300, "caresPercent": 0.58,

@@ -857,8 +857,11 @@
   <data name="Allowances (2019 or earlier only)" xml:space="preserve">
     <value>Allowances (2019 or earlier only)</value>
   </data>
-  <data name="Allowances (NC-4 line 1, SC W-4 line 5) or dependents (A-4 line 4)" xml:space="preserve">
-    <value>Allowances (NC-4 line 1, SC W-4 line 5) or dependents (A-4 line 4)</value>
+  <data name="Allowances (NC-4 line 1, SC W-4 line 5, IL-W-4 line 1, VA-4 line 1a) or dependents (Alabama A-4 line 4)" xml:space="preserve">
+    <value>Allowances (NC-4 line 1, SC W-4 line 5, IL-W-4 line 1, VA-4 line 1a) or dependents (Alabama A-4 line 4)</value>
+  </data>
+  <data name="Allowances for age or blindness (IL-W-4 line 2, VA-4 line 1b)" xml:space="preserve">
+    <value>Allowances for age or blindness (IL-W-4 line 2, VA-4 line 1b)</value>
   </data>
   <data name="Already counted on the owner's 1099" xml:space="preserve">
     <value>Already counted on the owner's 1099</value>
@@ -2003,8 +2006,8 @@
   <data name="Claims exemption from Georgia withholding" xml:space="preserve">
     <value>Claims exemption from Georgia withholding</value>
   </data>
-  <data name="Claims exemption from state withholding (SC W-4 line 7: until December 31)" xml:space="preserve">
-    <value>Claims exemption from state withholding (SC W-4 line 7: until December 31)</value>
+  <data name="Claims exemption from state withholding" xml:space="preserve">
+    <value>Claims exemption from state withholding</value>
   </data>
   <data name="Claims exemption from withholding" xml:space="preserve">
     <value>Claims exemption from withholding</value>
@@ -2828,8 +2831,8 @@
   <data name="Each shipment is an invoice: its stock leaves with it, and what's left stays on the order. Priced as on the order; an amount discount goes on the first invoice, percent discounts and notes on each one, and tax is worked out on each invoice. Print the invoice with a packing slip design to go in the box." xml:space="preserve">
     <value>Each shipment is an invoice: its stock leaves with it, and what's left stays on the order. Priced as on the order; an amount discount goes on the first invoice, percent discounts and notes on each one, and tax is worked out on each invoice. Print the invoice with a packing slip design to go in the box.</value>
   </data>
-  <data name="Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina, South Carolina and Alabama also have income tax to withhold: North Carolina's and Alabama's are paid on the schedule their Departments of Revenue gave you, South Carolina's when your federal deposits are due if your business is based there." xml:space="preserve">
-    <value>Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina, South Carolina and Alabama also have income tax to withhold: North Carolina's and Alabama's are paid on the schedule their Departments of Revenue gave you, South Carolina's when your federal deposits are due if your business is based there.</value>
+  <data name="Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. Some also have income tax to withhold: it's paid on the schedule the state's Department of Revenue gave you, and South Carolina's when your federal deposits are due if your business is based there." xml:space="preserve">
+    <value>Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. Some also have income tax to withhold: it's paid on the schedule the state's Department of Revenue gave you, and South Carolina's when your federal deposits are due if your business is based there.</value>
   </data>
   <data name="Each text gets its own link to view the document as it stands, which you can turn off in the history below. Twilio charges for each part it's split into." xml:space="preserve">
     <value>Each text gets its own link to view the document as it stands, which you can turn off in the history below. Twilio charges for each part it's split into.</value>
@@ -3209,8 +3212,8 @@
   <data name="Extra Georgia withholding each paycheck" xml:space="preserve">
     <value>Extra Georgia withholding each paycheck</value>
   </data>
-  <data name="Extra state withholding each paycheck (NC-4 line 2, SC W-4 line 6, A-4 line 5)" xml:space="preserve">
-    <value>Extra state withholding each paycheck (NC-4 line 2, SC W-4 line 6, A-4 line 5)</value>
+  <data name="Extra state withholding each paycheck" xml:space="preserve">
+    <value>Extra state withholding each paycheck</value>
   </data>
   <data name="Extra ways to slice reports: by department, branch, project or anything you choose." xml:space="preserve">
     <value>Extra ways to slice reports: by department, branch, project or anything you choose.</value>
@@ -3611,8 +3614,20 @@
   <data name="Form 941 (PDF)" xml:space="preserve">
     <value>Form 941 (PDF)</value>
   </data>
+  <data name="Form A-4. The employee chooses a percent of their pay within 5 days of being hired; without a choice, {0} is withheld. An employee who expects to owe no Arizona tax can choose zero: tick the exemption, and ask for a new form by February 15 each year." xml:space="preserve">
+    <value>Form A-4. The employee chooses a percent of their pay within 5 days of being hired; without a choice, {0} is withheld. An employee who expects to owe no Arizona tax can choose zero: tick the exemption, and ask for a new form by February 15 each year.</value>
+  </data>
+  <data name="Form A-4. Without one, tax is withheld with no exemptions (status 0)." xml:space="preserve">
+    <value>Form A-4. Without one, tax is withheld with no exemptions (status 0).</value>
+  </data>
+  <data name="Form NC-4. Without one, tax is withheld as single with no allowances." xml:space="preserve">
+    <value>Form NC-4. Without one, tax is withheld as single with no allowances.</value>
+  </data>
   <data name="Form {0} as IRS e-file data" xml:space="preserve">
     <value>Form {0} as IRS e-file data</value>
+  </data>
+  <data name="Form {0}. Without one, tax is withheld with no allowances." xml:space="preserve">
+    <value>Form {0}. Without one, tax is withheld with no allowances.</value>
   </data>
   <data name="Forwarded client addresses" xml:space="preserve">
     <value>Forwarded client addresses</value>
@@ -5636,6 +5651,9 @@
   <data name="None (use the payee below)" xml:space="preserve">
     <value>None (use the payee below)</value>
   </data>
+  <data name="None chosen: {0}%" xml:space="preserve">
+    <value>None chosen: {0}%</value>
+  </data>
   <data name="None given" xml:space="preserve">
     <value>None given</value>
   </data>
@@ -6067,9 +6085,6 @@
   </data>
   <data name="Only comparing? You can stop here: nothing has been saved." xml:space="preserve">
     <value>Only comparing? You can stop here: nothing has been saved.</value>
-  </data>
-  <data name="Only for an employee who works in North Carolina (Form NC-4), South Carolina (Form SC W-4) or Alabama (Form A-4). Without one, North Carolina tax is withheld as single with no allowances, South Carolina tax with no allowances, and Alabama tax with no exemptions (status 0)." xml:space="preserve">
-    <value>Only for an employee who works in North Carolina (Form NC-4), South Carolina (Form SC W-4) or Alabama (Form A-4). Without one, North Carolina tax is withheld as single with no allowances, South Carolina tax with no allowances, and Alabama tax with no exemptions (status 0).</value>
   </data>
   <data name="Only if you've stopped paying employees for good: that quarter's 941 is marked as your last, and none are due after it. Otherwise a 941 is due every quarter, even one with no wages." xml:space="preserve">
     <value>Only if you've stopped paying employees for good: that quarter's 941 is marked as your last, and none are due after it. Otherwise a 941 is due every quarter, even one with no wages.</value>
@@ -6913,6 +6928,9 @@
   </data>
   <data name="Per mile" xml:space="preserve">
     <value>Per mile</value>
+  </data>
+  <data name="Percent of pay chosen (Arizona A-4)" xml:space="preserve">
+    <value>Percent of pay chosen (Arizona A-4)</value>
   </data>
   <data name="Percent off" xml:space="preserve">
     <value>Percent off</value>
@@ -8807,8 +8825,8 @@
   <data name="State where you paid unemployment tax" xml:space="preserve">
     <value>State where you paid unemployment tax</value>
   </data>
-  <data name="State withholding certificate (NC-4, SC W-4 or A-4)" xml:space="preserve">
-    <value>State withholding certificate (NC-4, SC W-4 or A-4)</value>
+  <data name="State withholding certificate" xml:space="preserve">
+    <value>State withholding certificate</value>
   </data>
   <data name="Statement" xml:space="preserve">
     <value>Statement</value>
@@ -10450,6 +10468,9 @@
   </data>
   <data name="Upload the pay register from the service you used before, such as Gusto, ADP, Paychex or QuickBooks, as CSV or Excel. Each paycheck in it counts toward the year's totals and wage limits and posts nothing. Before anything is saved, you see each one beside what OpenBook works out for the same pay." xml:space="preserve">
     <value>Upload the pay register from the service you used before, such as Gusto, ADP, Paychex or QuickBooks, as CSV or Excel. Each paycheck in it counts toward the year's totals and wage limits and posts nothing. Before anything is saved, you see each one beside what OpenBook works out for the same pay.</value>
+  </data>
+  <data name="Upload the W-2 file in {0}: it holds only the employees with {1} wages. Illinois has no yearly return." xml:space="preserve">
+    <value>Upload the W-2 file in {0}: it holds only the employees with {1} wages. Illinois has no yearly return.</value>
   </data>
   <data name="Uploaded" xml:space="preserve">
     <value>Uploaded</value>

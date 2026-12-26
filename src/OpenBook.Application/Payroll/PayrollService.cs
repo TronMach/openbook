@@ -1190,7 +1190,7 @@ public sealed class PayrollService(
         W4 = e.HasW4 ? $"{e.W4Version} {e.FederalStatus}{(e.W4Step2 ? " step 2" : "")}{Of("step 3", e.W4Step3Credits)}{Of("step 4(a)", e.W4Step4aOtherIncome)}"
             + $"{Of("step 4(b)", e.W4Step4bDeductions)}{Of("extra", e.W4ExtraPerPeriod)}{Of("allowances", e.W4Allowances)}{(e.FederalExempt ? " exempt" : "")}{Received(e.W4ReceivedOn)}" : null,
         G4 = e.HasG4 ? $"{e.GeorgiaStatus} {e.GeorgiaDependentAllowances}+{e.GeorgiaAdditionalAllowances}{Of("extra", e.GeorgiaExtraPerPeriod)}{(e.GeorgiaExempt ? " exempt" : "")}{Received(e.G4ReceivedOn)}" : null,
-        StateW4 = e.HasStateW4 ? $"{e.StateW4Status} {e.StateW4Allowances}{Of("extra", e.StateW4ExtraPerPeriod)}{(e.StateW4Exempt ? " exempt" : "")}{Received(e.StateW4ReceivedOn)}" : null,
+        StateW4 = e.HasStateW4 ? $"{e.StateW4Status} {e.StateW4Allowances}{(e.StateW4OtherAllowances > 0 ? $" + {e.StateW4OtherAllowances}" : "")}{(e.StateW4Percent is { } sp ? $" {sp}%" : "")}{Of("extra", e.StateW4ExtraPerPeriod)}{(e.StateW4Exempt ? " exempt" : "")}{Received(e.StateW4ReceivedOn)}" : null,
         PrivateDetailsChanged = privateChanges is { Count: > 0 } ? privateChanges : null,
     });
 
