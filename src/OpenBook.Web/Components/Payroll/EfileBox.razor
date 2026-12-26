@@ -57,6 +57,29 @@
                     <div class="actions"><button type="submit" class="secondary">@L["Download the e-file data (XML)"]</button></div>
                 </form>
                 <p class="hint">@L["Each download is noted in the audit log."]</p>
+                @if (Report.CanPackage)
+                {
+                    <h3>@L["The package to send"]</h3>
+                    <p>@L["Print and sign Form 8453-EMP for this return, scan it as a PDF, and choose it here. OpenBook packs it with the return the way the IRS takes it. Making the package sends nothing."]</p>
+                    <PostForm Action="@Href.Replace(".xml", "-package", StringComparison.Ordinal)" enctype="multipart/form-data" data-enhance="false">
+                        <AntiforgeryToken />
+                        <div class="field">
+                            <label for="signed-form">@L["Signed Form 8453-EMP (PDF)"]</label>
+                            <input id="signed-form" name="signed" type="file" accept=".pdf,application/pdf" required />
+                        </div>
+                        @if (Report.Overpayment > 0m)
+                        {
+                            <label class="check"><input type="checkbox" name="refund" value="true" /> <span>@L["Send the overpayment back rather than apply it to the next return"]</span></label>
+                        }
+                        <div class="actions">
+                            <button type="submit" name="file" value="package" class="secondary">@L["Package for a transmitter (ZIP)"]</button>
+                            @if (Report.CanTransmit)
+                            {
+                                <button type="submit" name="file" value="transmission" class="secondary">@L["File for the IRS's Internet Filing Application"]</button>
+                            }
+                        </div>
+                    </PostForm>
+                }
             }
         }
     </details>

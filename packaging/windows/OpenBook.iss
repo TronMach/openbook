@@ -79,6 +79,9 @@ PrivilegesRequiredOverrideAllUsers=&Several people on our network%nThis computer
 PrivilegesRequiredOverrideAllUsersRecommended=&Several people on our network%nThis computer keeps the books and stays on; everyone opens OpenBook in their browser. Needs an administrator.
 PrivilegesRequiredOverrideCurrentUser=&Just me, on this computer
 PrivilegesRequiredOverrideCurrentUserRecommended=&Just me, on this computer
+; What the program sends by itself, said before it's installed (SignPath Foundation's terms ask for that; PRIVACY.md has it whole).
+ReadyLabel2a=Click Install to continue, or click Back to review or change any settings.%n%nOnce a day OpenBook asks GitHub whether there's a newer version. Nothing about your company is sent. You can turn that off in OpenBook, under Settings, System, Updates.
+ReadyLabel2b=Click Install to continue.%n%nOnce a day OpenBook asks GitHub whether there's a newer version. Nothing about your company is sent. You can turn that off in OpenBook, under Settings, System, Updates.
 
 [Tasks]
 Name: "desktopicon"; Description: "Put an OpenBook icon on the desktop"; Flags: unchecked; Check: not IsAdminInstallMode
