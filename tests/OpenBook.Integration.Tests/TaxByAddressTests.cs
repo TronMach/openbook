@@ -56,7 +56,7 @@ public sealed class TaxByAddressTests : IAsyncLifetime
     });
 
     private Task<Customer> Customer(string name, string? address, Guid? code = null, string? exemption = null) =>
-        _db.InScope(sp => sp.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails(name, BillingAddress: address, TaxCodeId: code, ExemptionCertificate: exemption)));
+        _db.InScope(sp => sp.GetRequiredService<CustomerService>().CreateAsync(new CustomerDetails(name, BillingAddress: address, TaxCodeId: code, ExemptionCertificate: exemption, ExemptionReason: exemption is null ? null : ExemptionReason.Resale)));
 
     [Fact]
     public async Task Customers_get_the_code_their_address_needs_and_later_files_change_its_rates()
