@@ -128,6 +128,7 @@ public static class DependencyInjection
         services.AddScoped<OpenBook.Application.Payroll.PayCompare>();
         services.AddScoped<OpenBook.Application.Payroll.PayRegisterImportService>();
         services.AddScoped<OpenBook.Application.Payroll.PayStubs>();
+        services.AddScoped<OpenBook.Application.Payroll.OwnPayService>();
         services.AddScoped<OpenBook.Application.Payroll.PayrollQuarterService>();
         services.AddScoped<OpenBook.Application.Payroll.PayrollYearService>();
         services.AddScoped<OpenBook.Application.Payroll.PayrollReports>();
