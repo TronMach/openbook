@@ -1,6 +1,6 @@
 # Payroll
 
-Payroll keeps your employees in OpenBook and works out each paycheck: federal income tax, Social Security, Medicare, federal unemployment (FUTA), Georgia income tax and unemployment, North Carolina, South Carolina and Alabama income tax and unemployment, and the unemployment tax of the nine states with no income tax on wages (with Washington's paid leave and WA Cares premiums). Each paycheck you approve is posted to your books. OpenBook calculates and records; **you** pay your employees, deposit the taxes and file the returns.
+Payroll keeps your employees in OpenBook and works out each paycheck: federal income tax, Social Security, Medicare, federal unemployment (FUTA), Georgia income tax and unemployment, North Carolina, South Carolina, Alabama, Illinois, Virginia and Arizona income tax and unemployment, and the unemployment tax of the nine states with no income tax on wages (with Washington's paid leave and WA Cares premiums). Each paycheck you approve is posted to your books. OpenBook calculates and records; **you** pay your employees, deposit the taxes and file the returns.
 
 > **Payroll is a preview until you've compared it.** Bring in the last few paydays from your current payroll service, look at each paycheck beside OpenBook's own calculation, and pay people from OpenBook once you accept every difference: see [Moving from another payroll service](#moving-from-another-payroll-service). OpenBook fills the quarterly returns (941 with Schedule B, Georgia G-7 and DOL-4) and the year-end forms (W-2s, the W-2 file, 940 and Georgia G-1003), and makes the direct deposit file you upload to your bank.
 
@@ -13,8 +13,9 @@ Payroll keeps your employees in OpenBook and works out each paycheck: federal in
 - At year end it fills the employees' W-2s and Form 940 on the IRS's own forms, writes the W-2 file for the Social Security Administration and the Georgia Tax Center, and the G-1003.
 - For direct deposit it makes the payday's bank file (NACHA) for you to upload to your bank. It doesn't send the file or move the money itself.
 - It doesn't pay anyone, move money, deposit taxes or file anything. You pay your employees, deposit the taxes (EFTPS for the IRS, the Georgia Tax Center and the Department of Labor's Employer Portal for Georgia) and file the 941, 940, G-7, DOL-4, W-2s and G-1003 yourself.
+- It keeps sick leave and vacation balances, and pays the days off you record (see [Time off](#time-off)).
 - It takes out deductions (401(k) and 403(b), Roth, cafeteria plan health premiums, HSA, garnishments and others), adds your own contributions, and handles cash and card tips, each taxed the way the IRS and Georgia treat it.
-- It calculates Georgia, North Carolina (see [North Carolina](#north-carolina)), South Carolina (see [South Carolina](#south-carolina)), Alabama (see [Alabama](#alabama)), and the nine states with no income tax on wages: Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming (see [States with no income tax](#states-with-no-income-tax)). For an employee who works in another state, type that state's amounts on each paycheck.
+- It calculates Georgia, North Carolina (see [North Carolina](#north-carolina)), South Carolina (see [South Carolina](#south-carolina)), Alabama (see [Alabama](#alabama)), Illinois, Virginia and Arizona (see [Illinois](#illinois), [Virginia](#virginia) and [Arizona](#arizona)), and the nine states with no income tax on wages: Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming (see [States with no income tax](#states-with-no-income-tax)). For an employee who works in another state, type that state's amounts on each paycheck.
 - Not handled yet: dependent care and other cafeteria plan benefits besides health premiums and HSA, the legal limits on garnishments, nonresident aliens, employees who live in one state and work in another, and corrections to a quarter you've already filed.
 
 ## Turning it on
@@ -36,7 +37,7 @@ To turn it off again, use **Payroll → Payroll settings → Turn off payroll**.
 - **Usual hours a pay period** (hourly only) are filled in on each new paycheck, and on a pay run for someone not linked to Time.
 - **Hours from Time**: link the employee to their person in **Time**, and a pay run takes their hours from their approved time sheets (see **Pay runs**).
 - **Email**: where their pay stubs go when you email them.
-- **Works in (state)**: pick the state from the list. The states OpenBook calculates come first (Georgia, North Carolina, South Carolina, Alabama and the states with no income tax: Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming); for the others you type the state's amounts on each paycheck. Only the chosen state's form shows below it (Georgia's G-4, the NC-4, SC W-4 and A-4 boxes, or Washington's WA Cares box).
+- **Works in (state)**: pick the state from the list. The states OpenBook calculates come first (Georgia, North Carolina, South Carolina, Alabama, Illinois, Virginia, Arizona and the states with no income tax: Alaska, Florida, Nevada, New Hampshire, South Dakota, Tennessee, Texas, Washington and Wyoming); for the others you type the state's amounts on each paycheck. Only the chosen state's form shows below it (Georgia's G-4, the state withholding certificate's boxes, or Washington's WA Cares box).
 - **Job title**: Washington's and Alaska's quarterly wage reports ask for it.
 - **WA Cares exemption approved** (Washington only): tick it when the employee gives you the Employment Security Department's letter approving their WA Cares exemption, and keep the letter. No WA Cares premium is withheld from them.
 - **No overtime for hours over 8 in a day** (Alaska and Nevada only): see [Overtime](#overtime).
@@ -69,7 +70,7 @@ For an employee who works in North Carolina, OpenBook withholds North Carolina i
 
 ### Form NC-4
 
-Type the employee's North Carolina Form NC-4 in **State withholding certificate (NC-4 or SC W-4)** on the employee's page: the **filing status** (single or married filing separately, married filing jointly or surviving spouse, or head of household), the **allowances** (line 1), any extra withholding each paycheck (line 2), and whether they claim exemption. Tick **The state certificate is on file**. With no NC-4 on file, North Carolina tax is withheld as single with no allowances. North Carolina asks for a copy of an NC-4 that claims more than 10 allowances or exemption; each paycheck reminds you.
+Type the employee's North Carolina Form NC-4 in **State withholding certificate** on the employee's page: the **filing status** (single or married filing separately, married filing jointly or surviving spouse, or head of household), the **allowances** (line 1), any extra withholding each paycheck (line 2), and whether they claim exemption. Tick **The state certificate is on file**. With no NC-4 on file, North Carolina tax is withheld as single with no allowances. North Carolina asks for a copy of an NC-4 that claims more than 10 allowances or exemption; each paycheck reminds you.
 
 ### How the withholding is worked out
 
@@ -95,7 +96,7 @@ For an employee who works in South Carolina, OpenBook withholds South Carolina i
 
 ### Form SC W-4
 
-Type the employee's Form SC W-4 in **State withholding certificate (NC-4 or SC W-4)** on the employee's page: the **allowances** (line 5), any extra withholding each paycheck (line 6), and whether they claim exemption (line 7). The filing status box is for North Carolina only; South Carolina's withholding doesn't depend on it. With no SC W-4 on file, South Carolina tax is withheld with no allowances. An exemption lasts until December 31: ask for a new SC W-4 each year.
+Type the employee's Form SC W-4 in **State withholding certificate** on the employee's page: the **allowances** (line 5), any extra withholding each paycheck (line 6), and whether they claim exemption (line 7). The filing status box is for North Carolina only; South Carolina's withholding doesn't depend on it. With no SC W-4 on file, South Carolina tax is withheld with no allowances. An exemption lasts until December 31: ask for a new SC W-4 each year.
 
 ### How the withholding is worked out
 
@@ -121,7 +122,7 @@ For an employee who works in Alabama, OpenBook withholds Alabama income tax and 
 
 ### Form A-4
 
-Type the employee's Form A-4 in **State withholding certificate (NC-4, SC W-4 or A-4)** on the employee's page: the **filing status** (0 for no personal exemption, S single, MS married filing separately, M married filing jointly, H head of family), the number of **dependents** (line 4, in the allowances box), any extra withholding each paycheck (line 5), and whether they claim exemption. Alabama doesn't accept a federal W-4 in its place: with no A-4 on file, Alabama tax is withheld at zero exemptions.
+Type the employee's Form A-4 in **State withholding certificate** on the employee's page: the **filing status** (0 for no personal exemption, S single, MS married filing separately, M married filing jointly, H head of family), the number of **dependents** (line 4, in the allowances box), any extra withholding each paycheck (line 5), and whether they claim exemption. Alabama doesn't accept a federal W-4 in its place: with no A-4 on file, Alabama tax is withheld at zero exemptions.
 
 ### How the withholding is worked out
 
@@ -147,6 +148,40 @@ In **Payroll settings → Other states → Alabama**, choose how your Alabama wi
 - **The quarter**: the quarter's page shows the withholding and what was paid each month for the A-1, filed every quarter, even with nothing withheld.
 - **The year**: the year's page shows each employee's Alabama wages and tax on the W-2s, the A-3's figures, and **Alabama W-2 file (W2Report.txt)** in the Department's Form 10 layout, with only the employees who have Alabama wages. Upload it with the A-3 in My Alabama Taxes by January 31. The file holds full Social Security numbers, and each download is recorded in the audit log.
 - **New hires**: report each new or rehired Alabama employee to the Alabama New-Hire Program within 7 days.
+
+## Illinois
+
+For an employee who works in Illinois, OpenBook withholds Illinois income tax and works out Illinois unemployment, in place of Georgia's.
+
+- **Form IL-W-4**: in **State withholding certificate** on the employee's page, type the **allowances** from line 1, the **allowances for age or blindness** from line 2, any extra withholding from line 3, and whether they claim exemption. With no IL-W-4 on file, tax is withheld with no allowances.
+- **How it's worked out**: 4.95% of the paycheck's wages, less a share of the year's allowances: $2,925 in 2026 and $3,025 in 2027 for each on line 1, and $1,000 for each on line 2 (Booklet IL-700-T's formula). The wages are the same as for federal income tax.
+- **Unemployment**: on each employee's first $14,250 in 2026 and $14,592 in 2027, at the rate on the Department of Employment Security's notice, which you type in **Payroll settings → Other states**. Until you do, the new employer rate is used (3.35% in 2026, 3.75% in 2027).
+- **Paying**: choose **Monthly** or **Semiweekly** in **Payroll settings → Other states**, as the Department of Revenue told you: semiweekly once you withheld more than $12,000 in the July to June before. A month's withholding is due by the 15th of the next month in MyTax Illinois.
+- **The quarter and the year**: the quarter's page has the IL-941's figures, filed in MyTax Illinois by the last day of the month after the quarter. Illinois has no yearly return: the four IL-941s and the **Illinois W-2 file**, on the year's page, settle the year by January 31.
+- **New hires**: report each one to the Illinois New Hire Directory within 20 days.
+
+## Virginia
+
+For an employee who works in Virginia, OpenBook withholds Virginia income tax and works out Virginia unemployment, in place of Georgia's.
+
+- **Form VA-4**: in **State withholding certificate** on the employee's page, type the **personal and dependent exemptions** (line 1(a), in the allowances box), the **exemptions for age or blindness** (line 1(b)), any extra withholding, and whether they claim exemption. With no VA-4 on file, tax is withheld with no exemptions.
+- **How it's worked out**: Virginia Tax's formula: the paycheck's wages times the paychecks in a year, less a standard deduction ($8,750 in 2026, $9,200 in 2027), $930 for each personal or dependent exemption and $800 for each for age or blindness. The tax on what's left is 2% to $3,000, 3% to $5,000, 5% to $17,000 and 5.75% above, divided back by the paychecks in a year. A bonus or commission on its own paycheck, once tax was withheld from regular pay this year, is taxed at 5.75%. Virginia's printed tables go by the top of each row, so they can differ from this by some cents.
+- **Unemployment**: on each employee's first $8,000 a year, at the rate on the Virginia Employment Commission's notice, which you type in **Payroll settings → Other states**. Until you do, the new employer rate of 2.5% and the year's add-ons are used.
+- **Paying**: choose **Quarterly** (under $100 a month on average), **Monthly** (to $1,000) or **Semiweekly** in **Payroll settings → Other states**. A month's withholding is due by the 25th of the next month with Form VA-5; a semiweekly payer pays with Form VA-15 and files the VA-16 for the quarter.
+- **The year**: the VA-6's figures and the **Virginia W-2 file** are on the year's page, both due by January 31.
+- **New hires**: report each one to the Virginia New Hire Reporting Center within 20 days.
+
+## Arizona
+
+For an employee who works in Arizona, OpenBook withholds Arizona income tax and works out Arizona unemployment, in place of Georgia's.
+
+- **Form A-4**: Arizona has no allowances. The employee chooses a percent of their pay, from 0.5% to 3.5%: pick it in **Percent of pay chosen (Arizona A-4)** on the employee's page. Until they give you a form, 2.0% is withheld. Someone who chooses zero because they expect to owe no Arizona tax is marked **Claims exemption from state withholding**, and gives you a new form by February 15 each year.
+- **How it's worked out**: that percent of the paycheck's wages (the same as for federal income tax), plus any extra the form asks for.
+- **Unemployment**: on each employee's first $8,000 a year, at the rate on the Department of Economic Security's notice, which you type in **Payroll settings → Other states**. Until you do, the new employer rate of 2.0% is used.
+- **Paying**: quarterly when your last four quarters averaged $1,500 or less withheld. Over that, Arizona's is due when your federal deposits are: choose the same schedule in **Payroll settings → Other states**. You pay and file in AZTaxes.gov.
+- **The quarter and the year**: the quarter's page has the A1-QRT's figures, and the year's page the A1-R's and the **Arizona W-2 file**.
+- **Sick time**: Arizona asks for paid sick time, shown on each pay stub. See [Time off](#time-off).
+- **New hires**: report each one to the Arizona New Hire Reporting Center within 20 days.
 
 ## States with no income tax
 
@@ -180,6 +215,7 @@ The quarter's page shows each state's report: each employee's gross wages, the p
 - **Regular hours** (hourly) or **Salary this paycheck** (salaried: the usual share is filled in; change it for a first or last paycheck). Left as it was filled in, the salary is the one in force on the pay period's last day, whatever dates you choose;
 - **Overtime hours**, for anyone not exempt from overtime;
 - any **Bonus** or **Commission**;
+- **Sick leave**, **Vacation** and **Holiday hours**, filled in from what you recorded (see [Time off](#time-off));
 - **Cash tips reported** (tips the employee kept and reported to you) and **Card tips** (tips customers added to card payments, which you pay out on the paycheck).
 
 **Pay that isn't hours times the rate**, under the hours, takes the **Regular pay** or **Overtime pay** itself: for a raise in the middle of the period, two rates in one week, or overtime you worked out with a bonus in it. The hours still print on the pay stub, and the paycheck shows what the hours alone would have come to.
@@ -285,6 +321,7 @@ A pay run pays everyone on one pay schedule for one pay period at once. **Payrol
    - **Hourly, linked to Time**: the hours on their **approved** time sheets in the period. A week that's waiting for approval, was returned or wasn't handed in isn't counted, and the run lists it so you can approve it and **Work it out again**.
    - **Hourly, not linked to Time**: their usual hours.
    - Hours approved late: if a week's time sheet is approved after its pay period was paid, its hours go on the next run, with the overtime they add to their own week. The run names the days. It looks back about two months.
+   - Days off you recorded through the period's end are on the paycheck too. Someone paid their usual hours gets those hours less the time off.
    - Someone with a paycheck for that period already (made on its own or on another run) isn't added, and the run says so.
    - Someone whose paycheck can't be worked out, because their taxes and deductions come to more than their pay, or whose class is inactive, is left off too, and the run says why. The others aren't held up.
 3. Check the review screen: each employee's hours, gross pay, taxes and net pay, and the run's totals. **Change** opens a paycheck to change its hours or add a bonus or commission; it comes back to the run when you **Work it out again**. **Take off** removes someone from this run. A paycheck marked **See notes** or **Amounts typed** has its notes, and what was typed over, under **Notes on these paychecks** below the list.
@@ -312,11 +349,42 @@ Once a run is approved, the time sheets its hours came from are locked, like tim
 
 Hours you change by hand on a paycheck replace the time sheets' hours, and those time sheets aren't locked by it.
 
+## Time off
+
+**Payroll → Time off** keeps sick leave, vacation and holidays: the days people were off, their balances, and the policies that say how hours are earned.
+
+### Recording a day off
+
+Under **Record time off**, choose the employee, **Sick leave**, **Vacation** or **Holiday**, the first and last day off and the hours each day. Weekends between the two days are left out. **A holiday for everyone** records one day for everyone employed on it.
+
+What you record waits under **Recorded, not paid yet** until a paycheck for that period pays it: a pay run puts it on by itself, and a new paycheck has the hours filled in. A day recorded after its period was paid goes on the next paycheck, and the run says so. **Remove** takes back a day that hasn't been paid. To change one that was, void its paycheck: the day waits again.
+
+- **Hourly**: the hours are paid at the employee's rate, on their own line. They aren't hours worked, so they don't count toward overtime.
+- **Salaried**: time off is a part of the salary, not added to it. The paycheck and the pay stub show how much of the salary was for time off, at 40 hours a week.
+
+Time off is wages for every tax. OpenBook doesn't post unused hours as money you owe.
+
+### Policies and balances
+
+Under **Policies**, a policy has a name, is for sick leave or vacation, and says how hours are earned: **One hour for every so many hours worked**, **The same hours every paycheck**, **All at once each January 1**, or **Not by itself**, when you type the balance. You can set the most earned in a year, the most kept into a new year, the highest balance, and the days after hiring before it can be used.
+
+For paid sick leave, **Start from a state's sick leave law** fills the policy in with the least that Alaska, Arizona, Illinois, Nevada or Washington asks for. Cities and counties can ask for more, and some states less of small employers: the line above the form says which.
+
+Tick **Put every active employee without one of this kind on it** as you add a policy, or open an employee's **Policies and history** to choose their policy, the day it starts and the hours they had that day. An employee has one policy of each kind at most.
+
+- Hours are earned when a paycheck is approved, on its regular and overtime hours. Someone exempt from overtime is taken to work 40 hours a week, less their time off.
+- A paycheck that takes more hours than the balance, or takes them before they can be used, says so. It doesn't stop you.
+- **Correct the balance** on the employee's page adds or takes off hours, with why.
+- When you change a policy, the new terms count from the next paycheck you approve. Hours already earned, and years already begun, stay as they were.
+- Years run from January to December.
+
+Each pay stub shows what the paycheck earned and used, what was used this year and what's left.
+
 ## Checks and pay stubs
 
 An approved pay run has **Print paychecks**: one check a page on standard voucher check stock (check on top), with the pay stub on both stubs. Paychecks without a check number are numbered from the **First check number**, which starts after the highest check number on the bank account (paychecks' numbers count too). Printing again keeps the numbers. A single paycheck has **Print check** on its own page.
 
-A **pay stub** shows the paycheck's earnings (hours, rate and amount), each tax withheld, and the net pay, each beside the **year to date**: every approved paycheck of the employee paid that calendar year up to and including this one, those from before OpenBook too. Voided paychecks don't count.
+A **pay stub** shows the paycheck's earnings (hours, rate and amount), each tax withheld, and the net pay, each beside the **year to date**, and the sick leave and vacation earned, used and left. The year to date counts every approved paycheck of the employee paid that calendar year up to and including this one, those from before OpenBook too. Voided paychecks don't count.
 
 - **Print pay stubs** on an approved run gives every employee's stub, one a page. A paycheck's own page has **Pay stub (PDF)**.
 - **Email pay stubs** on an approved run emails each employee who has an email address their own stub, attached. Those without one are listed so you can print theirs. Nothing is emailed until you press it, and a stub emailed in the last hour isn't sent again. A paycheck's own page has **Email pay stub**, where you can change the message before it goes.
@@ -413,6 +481,7 @@ These paychecks count toward the year's totals and limits but post nothing, beca
 - **North Carolina withholding**: monthly, semiweekly or quarterly, as the Department of Revenue told you (see [North Carolina](#north-carolina)).
 - **South Carolina withholding**: paid with your federal deposits when your business is based there, otherwise monthly or quarterly (see [South Carolina](#south-carolina)).
 - **Alabama withholding**: monthly or quarterly, as the Department of Revenue told you (see [Alabama](#alabama)).
+- **Illinois, Virginia and Arizona withholding**: as each state told you (see [Illinois](#illinois), [Virginia](#virginia) and [Arizona](#arizona)).
 - **Another state's unemployment**: with its quarterly report (and in Washington, paid leave and WA Cares; see [States with no income tax](#states-with-no-income-tax)).
 
 Due dates that fall on a weekend or a legal holiday move to the next business day. For the IRS that's the District of Columbia's holidays, as Publication 15 says; for Georgia, OpenBook moves dates only past holidays Georgia surely keeps, so a Georgia date may be a day earlier than Georgia allows, never later.

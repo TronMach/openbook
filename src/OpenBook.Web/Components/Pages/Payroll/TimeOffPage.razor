@@ -1,0 +1,355 @@
+@page "/payroll/time-off"
+@inject PayrollService Payroll
+@inject TimeOffService TimeOff
+
+<PageTitle>@L["Time off"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Time off"]</h1>
+        <ActionLink Class="button secondary" Href="/payroll">@L["Payroll"]</ActionLink>
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (Holiday is { } count)
+    {
+        <div class="alert success" role="status">@L["Holiday recorded for {0} people. Their next paychecks for that period pay it.", count]</div>
+    }
+    else if (Saved is not null)
+    {
+        <div class="alert success" role="status">@L["Saved."]</div>
+    }
+
+    @if (!_on)
+    {
+        <p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn on payroll"]</ActionLink></p>
+    }
+    else
+    {
+        <p class="muted">@L["Record days off here, and the next paycheck for that period pays them. Sick leave and vacation come off each person's balance when the paycheck is approved. A holiday is paid without a balance."]</p>
+
+        <section class="card" id="record" aria-labelledby="record-title">
+            <h2 id="record-title">@L["Record time off"]</h2>
+            @if (_rows.Count == 0)
+            {
+                <p>@L["No employees yet."] <ActionLink Href="/payroll/employees/new">@L["Add an employee"]</ActionLink></p>
+            }
+            else
+            {
+                <PostForm Action="/payroll/time-off">
+                    <AntiforgeryToken />
+                    <div class="row">
+                        <div class="field">
+                            <label for="off-employee">@L["Employee"]</label>
+                            <select id="off-employee" name="employeeId" required>
+                                <option value="">@L["Choose"]</option>
+                                @foreach (var row in _rows)
+                                {
+                                    <option value="@row.Employee.Id" selected="@(row.Employee.Id == EmployeeId)">@row.Employee.SortName</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="off-kind">@L["Kind of time off"]</label>
+                            <select id="off-kind" name="kind">
+                                @foreach (var kind in Enum.GetValues<TimeOffKind>())
+                                {
+                                    <option value="@kind">@PayrollLabels.TimeOff(L, kind)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="off-from">@L["First day off"]</label>
+                            <input id="off-from" name="from" type="date" required value="@CompanyTime.Today.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="field">
+                            <label for="off-to">@L["Last day off"]</label>
+                            <input id="off-to" name="to" type="date" />
+                            <span class="hint">@L["Blank for one day. Weekends between the two are left out."]</span>
+                        </div>
+                        <div class="field">
+                            <label for="off-hours">@L["Hours each day"]</label>
+                            <input id="off-hours" name="hours" inputmode="decimal" required value="8" />
+                        </div>
+                        <div class="field">
+                            <label for="off-note">@L["Note"]</label>
+                            <input id="off-note" name="note" maxlength="@TimeOffEntry.MaxNoteLength" />
+                        </div>
+                    </div>
+                    <div class="actions"><button type="submit">@L["Record time off"]</button></div>
+                </PostForm>
+                <details class="more-options" id="holiday">
+                    <summary>@L["A holiday for everyone"]</summary>
+                    <PostForm Action="/payroll/time-off/holiday">
+                        <AntiforgeryToken />
+                        <div class="row">
+                            <div class="field">
+                                <label for="holiday-date">@L["Holiday"]</label>
+                                <input id="holiday-date" name="date" type="date" required />
+                            </div>
+                            <div class="field">
+                                <label for="holiday-hours">@L["Hours paid"]</label>
+                                <input id="holiday-hours" name="hours" inputmode="decimal" required value="8" />
+                                <span class="hint">@L["The same for everyone. For someone with other hours, remove theirs below and record it for them."]</span>
+                            </div>
+                            <div class="field">
+                                <label for="holiday-note">@L["Name of the holiday"]</label>
+                                <input id="holiday-note" name="note" maxlength="@TimeOffEntry.MaxNoteLength" />
+                            </div>
+                        </div>
+                        <div class="actions"><button type="submit">@L["Record the holiday for everyone"]</button></div>
+                    </PostForm>
+                </details>
+            }
+        </section>
+
+        @if (_rows.Any(r => r.Waiting.Count > 0))
+        {
+            <section class="card" id="waiting" aria-labelledby="waiting-title">
+                <h2 id="waiting-title">@L["Recorded, not paid yet"]</h2>
+                <div class="table-wrap">
+                    <table class="data">
+                        <thead><tr><th>@L["Employee"]</th><th>@L["Day"]</th><th>@L["Kind of time off"]</th><th class="num">@L["Hours"]</th><th>@L["Note"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+                        <tbody>
+                            @foreach (var (row, t) in _rows.SelectMany(r => r.Waiting.Select(t => (r, t))).OrderBy(x => x.t.Date).ThenBy(x => x.r.Employee.SortName))
+                            {
+                                <tr>
+                                    <td>@row.Employee.Name</td>
+                                    <td>@t.Date.ToString("d")</td>
+                                    <td>@PayrollLabels.TimeOff(L, t.Kind)</td>
+                                    <td class="num">@t.Hours.ToString("0.##")</td>
+                                    <td>@t.Note</td>
+                                    <td>
+                                        <PostForm Action="@($"/payroll/time-off/{t.Id}/remove")">
+                                            <AntiforgeryToken />
+                                            <button type="submit" class="link">@L["Remove"]<span class="visually-hidden"> @row.Employee.Name, @t.Date.ToString("d")</span></button>
+                                        </PostForm>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+
+        @if (_rows.Count > 0)
+        {
+            <section class="card" id="balances" aria-labelledby="balances-title">
+                <h2 id="balances-title">@L["Balances today"]</h2>
+                <div class="table-wrap">
+                    <table class="data">
+                        <thead>
+                            <tr>
+                                <th>@L["Employee"]</th><th class="num">@L["Sick leave"]</th><th class="num">@L["Sick leave used this year"]</th>
+                                <th class="num">@L["Vacation"]</th><th class="num">@L["Vacation used this year"]</th><th><span class="visually-hidden">@L["Actions"]</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in _rows)
+                            {
+                                <tr>
+                                    <td><a href="@($"/payroll/employees/{row.Employee.Id}/time-off")">@row.Employee.SortName</a></td>
+                                    @foreach (var kind in new[] { TimeOffKind.Sick, TimeOffKind.Vacation })
+                                    {
+                                        var balance = row.Balances.Where(b => b.Policy.Kind == kind).Select(b => b.Balance).FirstOrDefault();
+                                        <td class="num">
+                                            @if (balance is null)
+                                            {
+                                                <span class="muted">@L["No policy"]</span>
+                                            }
+                                            else
+                                            {
+                                                @balance.Hours.ToString("0.##")
+                                                @if (row.WaitingHours(kind) is var waiting && waiting > 0m)
+                                                {
+                                                    <div class="muted">@L["{0} once what's recorded is paid", (balance.Hours - waiting).ToString("0.##")]</div>
+                                                }
+                                            }
+                                        </td>
+                                        <td class="num">@balance?.UsedThisYear.ToString("0.##")</td>
+                                    }
+                                    <td><a href="@($"/payroll/employees/{row.Employee.Id}/time-off")">@L["Policies and history"]<span class="visually-hidden"> @row.Employee.Name</span></a></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="hint">@L["In hours. OpenBook doesn't post unused time off as money owed."]</p>
+            </section>
+        }
+
+        <section class="card" id="policies" aria-labelledby="policies-title">
+            <h2 id="policies-title">@L["Policies"]</h2>
+            @if (_policies.Count == 0)
+            {
+                <p>@L["None yet. A policy says how sick leave or vacation is earned."]</p>
+            }
+            else
+            {
+                <table class="data">
+                    <thead><tr><th>@L["Name"]</th><th>@L["Kind of time off"]</th><th>@L["How it's earned"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var p in _policies)
+                        {
+                            <tr class="@(p.IsActive ? "" : "muted")">
+                                <td>@p.Name @(p.IsActive ? "" : L["(retired)"])</td>
+                                <td>@PayrollLabels.TimeOff(L, p.Kind)</td>
+                                <td>@PayrollLabels.Terms(L, p)</td>
+                                <td><a href="@($"/payroll/time-off?edit={p.Id}#policy-form")">@L["Change"]<span class="visually-hidden"> @p.Name</span></a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+
+            <h3 id="policy-form">@(_editing is null ? L["Add a policy"] : L["Change {0}", _editing.Name])</h3>
+            @if (_editing is null)
+            {
+                <p>@L["Start from a state's sick leave law:"]
+                    @foreach (var rule in _rules)
+                    {
+                        <a class="button secondary" href="@($"/payroll/time-off?state={rule.State}#policy-form")" aria-current="@(rule == _rule ? "true" : null)">@PayrollStates.Name(rule.State)</a>
+                        @(" ")
+                    }
+                </p>
+                @if (_rule is not null)
+                {
+                    <p class="alert notice" role="note">@PayrollStates.Name(_rule.State): @_rule.Summary @L["From the {0}, read December 26, 2026. A city or county can ask for more.", _rule.Agency]</p>
+                }
+            }
+            <PostForm Action="/payroll/time-off/policies">
+                <AntiforgeryToken />
+                @if (_editing is not null)
+                {
+                    <input type="hidden" name="policyId" value="@_editing.Id" />
+                    <input type="hidden" name="kind" value="@_editing.Kind" />
+                }
+                <div class="row">
+                    <div class="field">
+                        <label for="p-name">@L["Name"]</label>
+                        <input id="p-name" name="name" required maxlength="@TimeOffPolicy.MaxNameLength" value="@_form.Name" />
+                    </div>
+                    <div class="field">
+                        <label for="p-kind">@L["Kind of time off"]</label>
+                        <select id="p-kind" name="kind" disabled="@(_editing is not null)">
+                            @foreach (var kind in new[] { TimeOffKind.Sick, TimeOffKind.Vacation })
+                            {
+                                <option value="@kind" selected="@(_form.Kind == kind)">@PayrollLabels.TimeOff(L, kind)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="p-earning">@L["How it's earned"]</label>
+                        <select id="p-earning" name="earning">
+                            <option value="HoursWorked" selected="@(_form.Earning == TimeOffEarning.HoursWorked)">@L["One hour for every so many hours worked"]</option>
+                            <option value="PayPeriod" selected="@(_form.Earning == TimeOffEarning.PayPeriod)">@L["The same hours every paycheck"]</option>
+                            <option value="YearStart" selected="@(_form.Earning == TimeOffEarning.YearStart)">@L["All at once each January 1"]</option>
+                            <option value="Typed" selected="@(_form.Earning == TimeOffEarning.Typed)">@L["Not by itself: I type the balance"]</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="p-worked">@L["Hours worked that earn one hour"]</label>
+                        <input id="p-worked" name="hoursWorkedFor" inputmode="decimal" value="@Hours(_form.HoursWorkedFor)" />
+                    </div>
+                    <div class="field">
+                        <label for="p-given">@L["Hours given each paycheck, or each January 1"]</label>
+                        <input id="p-given" name="hoursGiven" inputmode="decimal" value="@Hours(_form.HoursGiven)" />
+                    </div>
+                    <div class="field">
+                        <label for="p-yearly">@L["Most earned in a year"]</label>
+                        <input id="p-yearly" name="yearlyMax" inputmode="decimal" value="@Hours(_form.YearlyMax)" />
+                        <span class="hint">@L["Blank for no limit."]</span>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="p-carry">@L["Most kept into a new year"]</label>
+                        <input id="p-carry" name="carryoverMax" inputmode="decimal" value="@Hours(_form.CarryoverMax)" />
+                        <span class="hint">@L["Blank keeps everything; 0 starts each year again."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="p-most">@L["Highest balance"]</label>
+                        <input id="p-most" name="balanceMax" inputmode="decimal" value="@Hours(_form.BalanceMax)" />
+                        <span class="hint">@L["Earning stops there. Blank for no limit."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="p-wait">@L["Days after hiring before it can be used"]</label>
+                        <input id="p-wait" name="waitingDays" inputmode="numeric" value="@_form.WaitingDays" />
+                    </div>
+                </div>
+                @if (_editing is null)
+                {
+                    <div class="field checkbox">
+                        <label><input type="checkbox" name="everyone" value="true" /> @L["Put every active employee without one of this kind on it, from today with no hours"]</label>
+                    </div>
+                }
+                else
+                {
+                    <p class="hint">@L["New terms count from the next paycheck approved. Hours already earned stay."]</p>
+                    <div class="field checkbox">
+                        <label><input type="checkbox" name="retired" value="true" checked="@(!_form.IsActive)" /> @L["Retired: no one new goes on it"]</label>
+                    </div>
+                }
+                <div class="actions">
+                    <button type="submit">@(_editing is null ? L["Add the policy"] : L["Save"])</button>
+                    @if (_editing is not null)
+                    {
+                        <a class="button secondary" href="/payroll/time-off#policies">@L["Cancel"]</a>
+                    }
+                </div>
+            </PostForm>
+        </section>
+    }
+</div>
+
+@code {
+    private bool _on;
+    private IReadOnlyList<TimeOffRow> _rows = [];
+    private IReadOnlyList<TimeOffPolicy> _policies = [];
+    private IReadOnlyList<TimeOffRule> _rules = [];
+    private TimeOffPolicy? _editing;
+    private TimeOffRule? _rule;
+    private TimeOffPolicyCommand _form = new(null, TimeOffKind.Sick, TimeOffEarning.HoursWorked);
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
+    [SupplyParameterFromQuery]
+    public int? Holiday { get; set; }
+
+    [SupplyParameterFromQuery(Name = "employee")]
+    public Guid? EmployeeId { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Edit { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? State { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _on = await Payroll.IsOnAsync();
+        if (!_on)
+            return;
+        _rows = await TimeOff.OverviewAsync();
+        _policies = await TimeOff.ListPoliciesAsync();
+        // The states people work in first.
+        _rules = [.. TimeOffRules.All.OrderByDescending(r => _rows.Any(x => x.Employee.WorkState == r.State)).ThenBy(r => PayrollStates.Name(r.State))];
+        _editing = Guid.TryParse(Edit, out var edit) ? _policies.FirstOrDefault(p => p.Id == edit) : null;
+        _rule = _editing is null ? TimeOffRules.For(State) : null;
+        _form = _editing is { } p
+            ? new TimeOffPolicyCommand(p.Name, p.Kind, p.Earning, p.HoursWorkedFor, p.HoursGiven, p.YearlyMax, p.CarryoverMax, p.BalanceMax, p.WaitingDays, p.IsActive)
+            : _rule?.Policy ?? _form;
+    }
+
+    private static string? Hours(decimal? hours) => hours?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+}
