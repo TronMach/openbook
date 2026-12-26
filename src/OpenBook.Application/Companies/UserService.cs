@@ -35,7 +35,7 @@ public sealed class UserService(ICompanyStore store, IPasswordHasher hasher, ICl
     public async Task<User> ChangeRoleAsync(Guid id, UserRole role, CancellationToken ct = default)
     {
         var user = await GetRequiredAsync(id, ct);
-        if (user.Role == role && user.PermissionSetId is null)
+        if (user.Role == role && user.PermissionSetId is null && !user.OwnPayOnly)
             return user;
         if (user.Role == UserRole.Admin)
         {
@@ -45,6 +45,28 @@ public sealed class UserService(ICompanyStore store, IPasswordHasher hasher, ICl
 
         var before = Snapshot(user);
         user.ChangeRole(role);
+        store.Add(Audit(AuditAction.Updated, user, before));
+        await store.SaveChangesAsync(ct);
+        return user;
+    }
+
+    /// <summary>
+    /// Says which payroll employee a user is (null: none), so they can see their own pay; with <paramref name="only"/>, that
+    /// and nothing else, in place of their role. One sign-in an employee. Signs them out everywhere.
+    /// </summary>
+    public async Task<User> LinkEmployeeAsync(Guid id, Guid? employeeId, bool only, CancellationToken ct = default)
+    {
+        var user = await GetRequiredAsync(id, ct);
+        if (employeeId is { } employee && employee != Guid.Empty && (await store.ListUsersAsync(ct)).FirstOrDefault(u => u.EmployeeId == employee && u.Id != id) is { } theirs)
+            throw new DomainException("user.employee_taken", $"{theirs.Username} is already that employee's sign-in.");
+        if (only && user.Role == UserRole.Admin)
+        {
+            EnsureNotSelf(user, "take away your own role");
+            await EnsureAnotherAdminAsync(user, ct);
+        }
+
+        var before = Snapshot(user);
+        user.LinkEmployee(employeeId, only);
         store.Add(Audit(AuditAction.Updated, user, before));
         await store.SaveChangesAsync(ct);
         return user;
@@ -200,7 +222,7 @@ public sealed class UserService(ICompanyStore store, IPasswordHasher hasher, ICl
     private AuditRecord Audit(AuditAction action, User u, string? before) =>
         AuditRecord.Create(clock.UtcNow, currentUser.Actor, action, EntityType, u.Id, before, Snapshot(u));
 
-    internal static string Snapshot(User u) => JsonSerializer.Serialize(new { u.Username, Role = u.Role.ToString(), u.PermissionSetId, u.IsActive, u.Email, u.AccessEndsOn });
+    internal static string Snapshot(User u) => JsonSerializer.Serialize(new { u.Username, Role = u.Role.ToString(), u.PermissionSetId, u.IsActive, u.Email, u.AccessEndsOn, u.EmployeeId, u.OwnPayOnly });
 
     private Task Notify(User user, SecurityChange change, CancellationToken ct) => notices?.SendAsync(user, change, ct) ?? Task.CompletedTask;
 }

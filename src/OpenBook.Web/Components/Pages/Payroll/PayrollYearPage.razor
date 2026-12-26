@@ -145,6 +145,16 @@
                         </PostForm>
                     }
                 }
+                @if (_settings.OwnPayOn && r.Ended(_today))
+                {
+                    var shown = _settings.W2sShownThrough >= Year;
+                    <p>@(shown ? L["Employees with a sign-in see their {0} W-2 on My pay.", Year] : L["Employees with a sign-in don't see their {0} W-2 yet. Show it once you've checked the W-2s.", Year]) @L["Someone who didn't agree to an electronic W-2 still gets theirs on paper."]</p>
+                    <PostForm Action="@($"/payroll/years/{Year}/show-w2s")">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="show" value="@(shown ? "false" : "true")" />
+                        <button type="submit" class="secondary">@(shown ? L["Hide them on My pay"] : L["Show them on My pay"])</button>
+                    </PostForm>
+                }
                 <p class="hint">@L["An employee gets their W-2 by email only if they agreed to it, which you note on their page (Electronic W-2). Everyone else gets it on paper by the due date."]</p>
             }
         </section>
@@ -354,6 +364,7 @@
 </div>
 
 @code {
+    private PayrollSettings _settings = PayrollSettings.Create();
     private bool _on;
     private DateOnly _today;
     private YearReport? _report;
@@ -396,6 +407,7 @@
     {
         _today = CompanyTime.Today;
         _on = await Payroll.IsOnAsync();
+        _settings = await Payroll.GetSettingsAsync();
         if (_on && Year is >= 2000 and <= 2100)
         {
             _report = await Years.YearAsync(Year);

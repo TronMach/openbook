@@ -92,6 +92,8 @@ public static class WebSecurity
             new(ClaimTypes.Name, user.Username),
             new(ClaimTypes.Role, user.Role.ToString()),
             new(StampClaim, user.SecurityStamp),
+            .. user.OwnPayOnly ? [new Claim(AuthClaims.OwnPayOnly, "true")] : Array.Empty<Claim>(),
+            .. user.EmployeeId is not null ? [new Claim(AuthClaims.HasOwnPay, "true")] : Array.Empty<Claim>(),
             .. areas,
         ];
     }

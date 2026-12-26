@@ -3,6 +3,9 @@
 @inject DirectDepositService Deposits
 @inject PayrollBenefitService Benefits
 @inject PayrollService Payroll
+@inject OwnPayService OwnPay
+@inject UserService Users
+@inject InviteService Invites
 @inject OpenBook.Application.Projects.WorkerService Workers
 
 <PageTitle>@(_employee?.Name ?? L["New employee"]) · OpenBook</PageTitle>
@@ -449,6 +452,27 @@
                 <ActionLink Class="button secondary" Href="@($"/payroll/employees/{_employee.Id}/time-off")">@L["Sick leave and vacation"]</ActionLink>
             </section>
 
+            <section class="card" id="own-pay" aria-labelledby="own-pay-title">
+                <h2 id="own-pay-title">@L["Their own sign-in"]</h2>
+                @if (!_ownPayOn)
+                {
+                    <p class="muted">@L["Employees can sign in to see their own pay stubs, time off and W-2s, and nothing else."] <ActionLink Href="/payroll/settings#own-pay">@L["Turn it on in payroll settings"]</ActionLink></p>
+                }
+                else if (_signIn is { } theirs)
+                {
+                    <p>@(theirs.IsActive ? L["{0} signs in as {1} and sees their own pay.", _employee.Name, theirs.Username] : L["{0}'s sign-in, {1}, is inactive.", _employee.Name, theirs.Username]) <ActionLink Href="@($"/settings/users/{theirs.Id}")">@L["Their sign-in"]</ActionLink></p>
+                }
+                else if (_invited is { } invite)
+                {
+                    <p>@L["Invited at {0} on {1}; waiting for them to accept.", invite.Email, Labels.Date(DateOnly.FromDateTime(invite.CreatedAt.InCompanyTime().DateTime))] <ActionLink Href="/settings/users#invites">@L["Send again or withdraw"]</ActionLink></p>
+                }
+                else
+                {
+                    <p class="muted">@L["They choose their own password, and see their own pay stubs, time off and W-2s, and nothing else."]</p>
+                    <ActionLink Class="button secondary" Href="@($"/settings/users?employee={_employee.Id}#invites")">@L["Invite them to see their pay"]</ActionLink>
+                }
+            </section>
+
             <section class="card" id="w2-consent" aria-labelledby="w2-consent-title">
                 <h2 id="w2-consent-title">@L["Electronic W-2"]</h2>
                 @if (_employee.ElectronicW2ConsentOn is { } agreed)
@@ -518,6 +542,11 @@
 
     private bool _on;
     private Employee? _employee;
+
+    // Their own sign-in, to see their own pay: whether that's on, theirs, or an invitation still waiting.
+    private bool _ownPayOn;
+    private User? _signIn;
+    private UserInvite? _invited;
     private IReadOnlyList<Paycheck> _paychecks = [];
     private IReadOnlyList<EmployeeBankAccount> _accounts = [];
     private IReadOnlyList<EmployeeBenefit> _benefits = [];
@@ -543,6 +572,12 @@
                 _paychecks = [.. (await Payroll.ListPaychecksAsync(id)).Select(v => v.Paycheck)];
                 _accounts = await Deposits.AccountsAsync(id);
                 _benefits = await Benefits.ListAsync(id);
+                _ownPayOn = await OwnPay.IsOnAsync();
+                if (_ownPayOn)
+                {
+                    _signIn = (await Users.ListAsync()).FirstOrDefault(u => u.EmployeeId == id);
+                    _invited = _signIn is null ? (await Invites.ListAsync()).FirstOrDefault(i => i.EmployeeId == id && i.IsOpen(DateTimeOffset.UtcNow)) : null;
+                }
             }
         }
 
