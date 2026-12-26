@@ -378,9 +378,9 @@ public static class AccessRules
         {
             ["my-pay", ..] or ["logout"] or ["login", ..] or ["invite", ..] or ["access-denied"] or ["not-found"] or ["error"] => true,
             ["account", "password" or "two-factor" or "passkeys" or "sessions" or "sso" or "region" or "accessibility", ..] => true,
-            // The connection of the interactive parts of those pages.
-            ["_blazor", ..] => true,
-            ["help"] or ["help", _] => true,
+            // The guide's chapters; the pages for an assistant and for feedback say things about the installation.
+            ["help"] => true,
+            ["help", var chapter] => chapter is not ("ai-guide" or "feedback") && !chapter.Contains('.', StringComparison.Ordinal),
             ["portal" or "pay" or "give" or "view", ..] => true,
             _ => false,
         };
@@ -591,6 +591,13 @@ public sealed class AccessMiddleware(RequestDelegate next)
             if (AuthClaims.SeesOnlyOwnPay(http.User) && http.Request.Path.Value is "/" or "" && HttpMethods.IsGet(http.Request.Method))
             {
                 http.Response.Redirect("/my-pay");
+                return;
+            }
+
+            // The pages' own styles and scripts, by what the endpoint is, never by the address's ending.
+            if (AuthClaims.SeesOnlyOwnPay(http.User) && http.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.StaticAssets.StaticAssetDescriptor>() is not null)
+            {
+                await next(http);
                 return;
             }
 

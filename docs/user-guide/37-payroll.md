@@ -403,6 +403,8 @@ Employees can sign in and see their own pay stubs, time off and W-2s, and nothin
 **W-2s** show once you say so: when the year is over and you've checked them, select **Show them on My pay** under **Employees' copies** on the year's page. **Hide them on My pay** takes them back. Showing a W-2 here doesn't replace the paper one: someone who hasn't agreed to an electronic W-2 still gets theirs on paper.
 
 - **Someone who already uses OpenBook** (an office manager on payroll, say) keeps their role: open them on **Settings → Users and invitations**, choose **The employee they are**, and save. **My pay** is then in their own menu, top right. Tick **Only that** instead to take their role away.
+- **Giving someone more** than their own pay: on their user page, **Give them a role instead**. Any role opens the company's books to them, and **view-only** reads everything, so OpenBook asks you to confirm.
+- **The wrong person linked, or a new sign-in for someone**: on the old sign-in's page choose **None**. It then sees nothing, and the employee can be invited again.
 - **Where it works**: wherever the employee can reach your OpenBook. At the office that's the office network. From outside they need the same way in as anyone else, and an approved device if you've asked for that (see [Reaching OpenBook from outside](08-users-and-backups.md#reaching-openbook-from-outside)). The address made for customers doesn't open it.
 - **When someone leaves**, their sign-in keeps working, so they can get their last W-2. Give it an end on their user page (**Access ends on**), or make them inactive.
 - Turning it off closes **My pay** for everyone at once; their sign-ins stay, with nothing to open.

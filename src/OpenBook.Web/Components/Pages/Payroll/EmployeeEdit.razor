@@ -545,8 +545,8 @@
 
     // Their own sign-in, to see their own pay: whether that's on, theirs, or an invitation still waiting.
     private bool _ownPayOn;
-    private User? _signIn;
-    private UserInvite? _invited;
+    private OpenBook.Domain.Companies.User? _signIn;
+    private OpenBook.Domain.Companies.UserInvite? _invited;
     private IReadOnlyList<Paycheck> _paychecks = [];
     private IReadOnlyList<EmployeeBankAccount> _accounts = [];
     private IReadOnlyList<EmployeeBenefit> _benefits = [];

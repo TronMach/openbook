@@ -67,7 +67,7 @@ To bring someone in, such as an outside accountant, invite them rather than maki
 
 The **Invitations** list shows each one as waiting, accepted, expired or withdrawn. **Send again** makes a new link (the old one stops working); **Withdraw** cancels it. Each link works once.
 
-An **employee** invited from their page in Payroll sees only their own pay stubs, time off and W-2s. They show as **own pay only** in the list, and nothing else opens for them until you give them a role. See [Employees seeing their own pay](37-payroll.md#employees-seeing-their-own-pay).
+An **employee** invited from their page in Payroll sees only their own pay stubs, time off and W-2s. They show as **Their own pay only** in the list, and nothing else opens for them unless you give them a role on their own page. See [Employees seeing their own pay](37-payroll.md#employees-seeing-their-own-pay).
 
 ### Email and end of access
 

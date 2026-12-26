@@ -32,9 +32,11 @@ public sealed class UserService(ICompanyStore store, IPasswordHasher hasher, ICl
     }
 
     /// <summary>Signs the user out everywhere, so the new role applies at once.</summary>
-    public async Task<User> ChangeRoleAsync(Guid id, UserRole role, CancellationToken ct = default)
+    /// <param name="leaveOwnPay">Meant for someone who sees only their own pay: even view-only reads all the books, so it's never by accident.</param>
+    public async Task<User> ChangeRoleAsync(Guid id, UserRole role, bool leaveOwnPay = false, CancellationToken ct = default)
     {
         var user = await GetRequiredAsync(id, ct);
+        EnsureNotOwnPayOnly(user, leaveOwnPay);
         if (user.Role == role && user.PermissionSetId is null && !user.OwnPayOnly)
             return user;
         if (user.Role == UserRole.Admin)
@@ -73,9 +75,11 @@ public sealed class UserService(ICompanyStore store, IPasswordHasher hasher, ICl
     }
 
     /// <summary>Gives the user a permission set in place of a built-in role; signs them out everywhere.</summary>
-    public async Task<User> AssignPermissionSetAsync(Guid id, Guid permissionSetId, CancellationToken ct = default)
+    /// <param name="leaveOwnPay">As in <see cref="ChangeRoleAsync"/>.</param>
+    public async Task<User> AssignPermissionSetAsync(Guid id, Guid permissionSetId, bool leaveOwnPay = false, CancellationToken ct = default)
     {
         var user = await GetRequiredAsync(id, ct);
+        EnsureNotOwnPayOnly(user, leaveOwnPay);
         if (user.PermissionSetId == permissionSetId)
             return user;
         var set = await store.GetPermissionSetAsync(permissionSetId, ct) ?? throw new EntityNotFoundException(PermissionSetService.EntityType, permissionSetId);
@@ -221,6 +225,12 @@ public sealed class UserService(ICompanyStore store, IPasswordHasher hasher, ICl
 
     private AuditRecord Audit(AuditAction action, User u, string? before) =>
         AuditRecord.Create(clock.UtcNow, currentUser.Actor, action, EntityType, u.Id, before, Snapshot(u));
+
+    private static void EnsureNotOwnPayOnly(User user, bool leaveOwnPay)
+    {
+        if (user.OwnPayOnly && !leaveOwnPay)
+            throw new DomainException("user.own_pay_only", $"{user.Username} sees only their own pay. Any role, view-only too, opens the company's books to them: give one on their own page if that's what you mean.");
+    }
 
     internal static string Snapshot(User u) => JsonSerializer.Serialize(new { u.Username, Role = u.Role.ToString(), u.PermissionSetId, u.IsActive, u.Email, u.AccessEndsOn, u.EmployeeId, u.OwnPayOnly });
 

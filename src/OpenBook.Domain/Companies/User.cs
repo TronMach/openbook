@@ -136,7 +136,10 @@ public sealed class User
     /// <summary>The payroll employee this person is, so they can see their own pay (<c>/my-pay</c>); null for nobody's.</summary>
     public Guid? EmployeeId { get; private set; }
 
-    /// <summary>They can open nothing but their own pay and their own account pages: no company data at all.</summary>
+    /// <summary>
+    /// They can open nothing but their own pay and their own account pages: no company data at all. <see cref="Role"/> is then
+    /// view-only underneath, so whatever reads a role from this row looks here first (<c>AuthenticatedAsync</c>, <c>CustomerAccess</c>).
+    /// </summary>
     public bool OwnPayOnly { get; private set; }
 
     /// <summary>
@@ -147,7 +150,8 @@ public sealed class User
     {
         if (employeeId == Guid.Empty)
             employeeId = null;
-        if (only && employeeId is null)
+        // Someone already limited can be nobody's: they see nothing at all, and the employee can be given another sign-in.
+        if (only && employeeId is null && !OwnPayOnly)
             throw new DomainException("user.own_pay_employee", "Choose which employee they are, to let them see only their own pay.");
         if (employeeId == EmployeeId && only == OwnPayOnly)
             return;

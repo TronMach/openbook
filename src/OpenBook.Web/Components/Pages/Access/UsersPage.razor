@@ -71,17 +71,19 @@
                         }
                     </td>
                     <td>
+                        @if (user.OwnPayOnly)
+                        {
+                            @* No role box here: "view-only" looks like the least, and reads everything. *@
+                            <span>@L["Their own pay only"]</span> <ActionLink Href="@($"/settings/users/{user.Id}#own-pay")">@L["Change"]</ActionLink>
+                        }
+                        else
+                        {
                         <form method="post" @formname="@($"role-{user.Id}")" @onsubmit="() => ChangeRoleAsync(user.Id)" class="inline">
                             <AntiforgeryToken />
                             <select name="Role" aria-label="Role for @user.Username" @onchange="e => _role = e.Value as string">
-                                @* Not "view-only", which reads everything: pressing Change on this one asks for a role instead. *@
-                                @if (user.OwnPayOnly)
-                                {
-                                    <option value="" selected>@L["own pay only"]</option>
-                                }
                                 @foreach (var role in Enum.GetValues<UserRole>().Reverse())
                                 {
-                                    <option value="@role" selected="@(user.PermissionSetId is null && !user.OwnPayOnly && role == user.Role)">@AccessMiddleware.Describe(role)</option>
+                                    <option value="@role" selected="@(user.PermissionSetId is null && role == user.Role)">@AccessMiddleware.Describe(role)</option>
                                 }
                                 @if (_sets.Count > 0)
                                 {
@@ -95,6 +97,7 @@
                             </select>
                             <button type="submit" class="secondary">Change</button>
                         </form>
+                        }
                     </td>
                     <td class="muted">@(user.LastLoginAt is { } at ? Labels.Date(DateOnly.FromDateTime(at.InCompanyTime().DateTime)) : "never")</td>
                     <td>
