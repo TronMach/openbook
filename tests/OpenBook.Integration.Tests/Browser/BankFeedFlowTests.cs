@@ -76,11 +76,12 @@ public sealed class BankFeedFlowTests(BrowserApp app)
         await app.InScope(sp => sp.GetRequiredService<BankingService>().RecordAsync(new RecordBankTransactionCommand(BankTransactionKind.Spend, bank.Id, Day, [new BankSplit(spent.Id, 42.10m)], $"Paper {tag}")));
         await using var page = await app.SignedInAsync();
         var p = page.Page;
+        // The bank names the shop its own way: a line that reads just like one in the books starts unticked, as a possible duplicate.
         var file = new FilePayload
         {
             Name = "odd.csv",
             MimeType = "text/csv",
-            Buffer = Encoding.UTF8.GetBytes($"When,What for,Sum\n{Day:yyyy-MM-dd},Paper {tag},-42.10\n{Day:yyyy-MM-dd},Other {tag},-7.00\n"),
+            Buffer = Encoding.UTF8.GetBytes($"When,What for,Sum\n{Day:yyyy-MM-dd},POS SHOP {tag},-42.10\n{Day:yyyy-MM-dd},Other {tag},-7.00\n"),
         };
         await p.GotoAsync($"/banking/{bank.Id}/import");
         var date = p.GetByLabel("Date", new() { Exact = true });
