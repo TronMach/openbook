@@ -2978,6 +2978,9 @@
   <data name="Effective date" xml:space="preserve">
     <value>Effective date</value>
   </data>
+  <data name="EFIN" xml:space="preserve">
+    <value>EFIN</value>
+  </data>
   <data name="Electronic W-2" xml:space="preserve">
     <value>Electronic W-2</value>
   </data>
@@ -3175,6 +3178,9 @@
   </data>
   <data name="Estimates waiting for an answer" xml:space="preserve">
     <value>Estimates waiting for an answer</value>
+  </data>
+  <data name="ETIN" xml:space="preserve">
+    <value>ETIN</value>
   </data>
   <data name="Every area of OpenBook in the menu" xml:space="preserve">
     <value>Every area of OpenBook in the menu</value>
@@ -3392,6 +3398,9 @@
   <data name="File" xml:space="preserve">
     <value>File</value>
   </data>
+  <data name="File for the IRS's Internet Filing Application" xml:space="preserve">
+    <value>File for the IRS's Internet Filing Application</value>
+  </data>
   <data name="File in {0}. A quarterly payer files the NC-5 with the quarter's payment; a monthly payer files an NC-5 with each month's payment (mark the quarter filed after the third); a semiweekly payer pays with NC-5P and files the NC-5Q for the quarter." xml:space="preserve">
     <value>File in {0}. A quarterly payer files the NC-5 with the quarter's payment; a monthly payer files an NC-5 with each month's payment (mark the quarter filed after the third); a semiweekly payer pays with NC-5P and files the NC-5Q for the quarter.</value>
   </data>
@@ -3583,6 +3592,9 @@
   </data>
   <data name="Fiscal year starts in {0}" xml:space="preserve">
     <value>Fiscal year starts in {0}</value>
+  </data>
+  <data name="Five digits, for whoever sends the returns." xml:space="preserve">
+    <value>Five digits, for whoever sends the returns.</value>
   </data>
   <data name="Fix what stopped a draft (reopen the period, reactivate the customer) and try again, or dismiss it and enter it by hand." xml:space="preserve">
     <value>Fix what stopped a draft (reopen the period, reactivate the customer) and try again, or dismiss it and enter it by hand.</value>
@@ -6788,6 +6800,9 @@
   <data name="Owner-operators" xml:space="preserve">
     <value>Owner-operators</value>
   </data>
+  <data name="Package for a transmitter (ZIP)" xml:space="preserve">
+    <value>Package for a transmitter (ZIP)</value>
+  </data>
   <data name="Page" xml:space="preserve">
     <value>Page</value>
   </data>
@@ -7477,6 +7492,9 @@
   </data>
   <data name="Print" xml:space="preserve">
     <value>Print</value>
+  </data>
+  <data name="Print and sign Form 8453-EMP for this return, scan it as a PDF, and choose it here. OpenBook packs it with the return the way the IRS takes it. Making the package sends nothing." xml:space="preserve">
+    <value>Print and sign Form 8453-EMP for this return, scan it as a PDF, and choose it here. OpenBook packs it with the return the way the IRS takes it. Making the package sends nothing.</value>
   </data>
   <data name="Print check" xml:space="preserve">
     <value>Print check</value>
@@ -8735,6 +8753,9 @@
   <data name="Send text" xml:space="preserve">
     <value>Send text</value>
   </data>
+  <data name="Send the overpayment back rather than apply it to the next return" xml:space="preserve">
+    <value>Send the overpayment back rather than apply it to the next return</value>
+  </data>
   <data name="Sending from {0}" xml:space="preserve">
     <value>Sending from {0}</value>
   </data>
@@ -9026,6 +9047,9 @@
   <data name="sign-in provider" xml:space="preserve">
     <value>sign-in provider</value>
   </data>
+  <data name="Signed Form 8453-EMP (PDF)" xml:space="preserve">
+    <value>Signed Form 8453-EMP (PDF)</value>
+  </data>
   <data name="Signed in" xml:space="preserve">
     <value>Signed in</value>
   </data>
@@ -9073,6 +9097,9 @@
   </data>
   <data name="Single-key shortcuts" xml:space="preserve">
     <value>Single-key shortcuts</value>
+  </data>
+  <data name="Six digits, from the IRS's e-file application." xml:space="preserve">
+    <value>Six digits, from the IRS's e-file application.</value>
   </data>
   <data name="Skip to content" xml:space="preserve">
     <value>Skip to content</value>
@@ -9952,6 +9979,9 @@
   </data>
   <data name="The owner-operators you pay by settlement: what each owes you, and what you hold for them." xml:space="preserve">
     <value>The owner-operators you pay by settlement: what each owes you, and what you hold for them.</value>
+  </data>
+  <data name="The package to send" xml:space="preserve">
+    <value>The package to send</value>
   </data>
   <data name="The page holds several checks; this one is outlined." xml:space="preserve">
     <value>The page holds several checks; this one is outlined.</value>
