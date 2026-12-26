@@ -42,12 +42,16 @@
     const setMeta = (key, value) => tx('meta', 'readwrite', s => s.put(value, key));
 
     async function key() {
-        let k = await getMeta('key');
-        if (!k) {
-            k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-            await setMeta('key', k);
-        }
-        return k;
+        const kept = await getMeta('key');
+        if (kept) return kept;
+        const made = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+        // The first draft can be saved while the lists arrive, or in another tab: whichever key is stored first is
+        // everyone's, or what the other one encrypted could never be read again.
+        return tx('meta', 'readwrite', async (s, done) => {
+            const first = await req(s.get('key'));
+            if (!first) s.put(made, 'key');
+            done(first || made);
+        });
     }
 
     async function seal(value) {
