@@ -299,4 +299,32 @@ public sealed partial class SecondAuditPlatformTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await sales.PostAsJsonAsync(pay, new { kind = "Invoice", documentId = invoice.Id })).StatusCode);
         Assert.Equal(0m, (await In<InvoiceService, Invoice?>(s => s.GetAsync(invoice.Id)))!.Balance);
     }
+
+    [Fact]
+    public async Task Sure_lines_are_matched_by_the_api_and_a_returned_payment_needs_sales_access()
+    {
+        await In<ChartTemplates, ChartImportResult>(t => t.ApplyAsync("nonprofit"));
+        var checking = (await In<AccountService, ChartOfAccounts>(s => s.GetChartAsync())).FindByFullName("Checking")!.Id;
+        var customer = await In<CustomerService, Customer>(s => s.CreateAsync(new CustomerDetails("Acme")));
+        var payment = await In<PaymentService, CustomerPayment>(s => s.ReceiveAsync(new ReceivePaymentCommand(customer.Id, new DateOnly(2026, 3, 2), checking, [], Amount: 300m)));
+        await In<BankFeedService, FeedImportResult>(s => s.QueueAsync(checking,
+            [new FeedLine(new DateOnly(2026, 3, 3), 300m, "DEPOSIT", null, null, "P1"), new FeedLine(new DateOnly(2026, 3, 9), -300m, "RETURNED ITEM", null, null, "P2")]));
+        var clerk = await AddUser("clerk", UserRole.Standard);
+        var banking = await Api(clerk, "banking:write");
+
+        var feed = (await banking.GetFromJsonAsync<JsonElement>($"/api/banking/accounts/{checking}/feed")).EnumerateArray().ToList();
+        Assert.Equal(payment.JournalEntryId, feed[0].GetProperty("sureMatch").GetGuid());
+        var matched = await banking.PostAsync($"/api/banking/accounts/{checking}/feed/match-sure", null);
+        Assert.Equal(1, (await matched.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("matched").GetInt32());
+
+        var returns = $"/api/banking/accounts/{checking}/feed/returned-payments";
+        var record = $"/api/banking/feed/{feed[1].GetProperty("item").GetProperty("id").GetGuid()}/returned-payment";
+        Assert.Empty((await banking.GetFromJsonAsync<JsonElement>(returns)).EnumerateObject());
+        Assert.Equal(HttpStatusCode.Forbidden, (await banking.PostAsJsonAsync(record, new { paymentId = payment.Id })).StatusCode);
+
+        var sales = await Api(clerk, "banking:write", "sales:write");
+        Assert.Equal(payment.Id, (await sales.GetFromJsonAsync<JsonElement>(returns)).EnumerateObject().Single().Value[0].GetProperty("paymentId").GetGuid());
+        Assert.Equal(HttpStatusCode.OK, (await sales.PostAsJsonAsync(record, new { paymentId = payment.Id })).StatusCode);
+        Assert.Equal(new DateOnly(2026, 3, 9), (await In<PaymentService, CustomerPayment?>(s => s.GetAsync(payment.Id)))!.ReturnedOn);
+    }
 }

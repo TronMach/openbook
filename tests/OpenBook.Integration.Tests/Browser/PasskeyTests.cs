@@ -56,8 +56,8 @@ public sealed class PasskeyTests(BrowserApp app)
         Assert.NotNull((await app.InScope(sp => sp.GetRequiredService<OpenBookDbContext>().UserPasskeys.AsNoTracking().SingleAsync())).LastUsedAt);
 
         // Removed here, the key the device still holds is refused.
-        p.Dialog += (_, dialog) => dialog.AcceptAsync();
         await p.GetByRole(AriaRole.Button, new() { Name = "Remove Test key" }).ClickAsync();
+        await BrowserTests.AnswerAsync(p, yes: true);
         await Assertions.Expect(p.Locator(".alert.notice")).ToContainTextAsync("Passkey removed", new() { Timeout = Slow });
         await SignOutAsync(page);
         await p.GotoAsync($"{Address}/login");

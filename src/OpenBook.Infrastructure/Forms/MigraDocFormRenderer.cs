@@ -253,6 +253,16 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
             Body(taxes, look, three, 0, "Net pay", Money(stub.Net, stub.Currency), Money(stub.NetYearToDate, stub.Currency)).Format.Font.Bold = true;
             // Kept on one page with its heading.
             taxes.Rows[0].KeepWith = taxes.Rows.Count - 1;
+            if (stub.TimeOff is { Count: > 0 } off)
+            {
+                section.AddParagraph().Format.SpaceAfter = 6;
+                var hours = Table(section, look, [3.2, 0.9, 1.0, 1.2, 1.3]);
+                Heading(hours, look, [("Time off (hours)", aligns[0]), ("Earned", aligns[1]), ("Used", aligns[2]), ("Used this year", aligns[3]), ("Balance", aligns[4])]);
+                stripe = 0;
+                foreach (var line in off)
+                    Body(hours, look, aligns, stripe++, line.Name, OffHours(line.Earned), OffHours(line.Used), OffHours(line.UsedYearToDate), OffHours(line.Balance));
+                hours.Rows[0].KeepWith = hours.Rows.Count - 1;
+            }
 
             if (!string.IsNullOrWhiteSpace(stub.Message))
                 section.AddParagraph(stub.Message).Format.SpaceBefore = 14;
@@ -260,6 +270,8 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
 
         return Pdf(document);
     }
+
+    private static string OffHours(decimal hours) => hours.ToString("#,##0.00", CultureInfo.CurrentCulture);
 
     private static string Hours(decimal? hours) => hours is { } h ? h.ToString("#,##0.##", CultureInfo.CurrentCulture) : "";
 
@@ -381,6 +393,12 @@ internal sealed class MigraDocFormRenderer : IFormRenderer
         foreach (var line in stub.Deductions ?? [])
             Add(line.Description, "", "", $"−{Amount(line.Current)}", Amount(line.YearToDate));
         Add("Net pay", "", "", Amount(stub.Net), Amount(stub.NetYearToDate), bold: true, rule: true);
+        // One line each, since the check stock's stub is short.
+        foreach (var line in stub.TimeOff ?? [])
+        {
+            var text = frame.AddParagraph($"{line.Name}, hours: earned {OffHours(line.Earned)}, used {OffHours(line.Used)}, used this year {OffHours(line.UsedYearToDate)}, balance {OffHours(line.Balance)}");
+            text.Format.Font.Size = 8;
+        }
     }
 
     private static void Frame(Section section, double left, double top, double width, double height, Action<TextFrame> fill)

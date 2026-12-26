@@ -98,9 +98,9 @@
     <div class="card">
         <h2>Delete budget</h2>
         <p class="muted">Deleting a budget removes its amounts. Your books aren't affected.</p>
-        <PostForm Action="@($"/reports/budgets/{_budget.Id}/delete")" data-enhance="false" onsubmit="return confirm('Delete this budget?')">
+        <PostForm Action="@($"/reports/budgets/{_budget.Id}/delete")" data-enhance="false">
             <AntiforgeryToken />
-            <button type="submit" class="secondary">Delete budget</button>
+            <button type="submit" class="secondary" data-confirm="Delete this budget?">Delete budget</button>
         </PostForm>
     </div>
 </div>

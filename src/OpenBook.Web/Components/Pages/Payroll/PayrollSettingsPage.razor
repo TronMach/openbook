@@ -2,6 +2,7 @@
 @inject PayrollService Payroll
 @inject AccountService Accounts
 @inject PayrollEfileService Efile
+@inject PayrollQuarterService Quarters
 
 <PageTitle>@L["Payroll settings"] · OpenBook</PageTitle>
 
@@ -56,6 +57,30 @@
                             <option value="@day" selected="@(_settings.WorkweekStart == day)">@System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day)</option>
                         }
                     </select>
+                </div>
+                <div class="actions"><button type="submit">@L["Save"]</button></div>
+            </PostForm>
+        </section>
+
+        <section id="employer" aria-labelledby="employer-title">
+            <h2 id="employer-title">@L["Your kind of business"]</h2>
+            <p class="muted">@L["These change what you owe and which returns are listed as due."]</p>
+            <PostForm Action="/payroll/settings/employer">
+                <AntiforgeryToken />
+                <div class="field checkbox">
+                    <label><input type="checkbox" name="futaExempt" value="true" checked="@_settings.FutaExempt" /> @L["A 501(c)(3) organization: no federal unemployment tax"]</label>
+                    <span class="hint">@L["Paychecks take no FUTA and no Form 940 is due. Other nonprofits owe it. Paychecks already approved keep theirs."]</span>
+                </div>
+                <div class="field checkbox">
+                    <label><input type="checkbox" name="seasonal" value="true" checked="@_settings.SeasonalEmployer" /> @L["We only hire for part of the year"]</label>
+                    <span class="hint">@L["Quarters without wages need no Form 941, and line 18 is ticked on the ones you file."]</span>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="wages-stopped">@L["Last day wages were paid"]</label>
+                        <input id="wages-stopped" name="wagesStoppedOn" type="date" value="@_settings.WagesStoppedOn?.ToString("yyyy-MM-dd")" />
+                        <span class="hint">@L["Only if you've stopped paying employees for good: that quarter's 941 is marked as your last, and none are due after it. Otherwise a 941 is due every quarter, even one with no wages."]</span>
+                    </div>
                 </div>
                 <div class="actions"><button type="submit">@L["Save"]</button></div>
             </PostForm>
@@ -119,6 +144,16 @@
                         <label for="software-id">@L["IRS software ID"]</label>
                         <input id="software-id" name="softwareId" maxlength="8" inputmode="numeric" value="@_settings.EfileSoftwareId" />
                     </div>
+                    <div class="field">
+                        <label for="efin">@L["EFIN"]</label>
+                        <input id="efin" name="efin" maxlength="6" inputmode="numeric" value="@_settings.EfileEfin" />
+                        <span class="hint">@L["Six digits, from the IRS's e-file application."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="etin">@L["ETIN"]</label>
+                        <input id="etin" name="etin" maxlength="5" inputmode="numeric" value="@_settings.EfileEtin" />
+                        <span class="hint">@L["Five digits, for whoever sends the returns."]</span>
+                    </div>
                 </div>
                 <div class="row">
                     <div class="field">
@@ -142,7 +177,7 @@
         {
             <section id="states" aria-labelledby="states-title">
                 <h2 id="states-title">@L["Other states"]</h2>
-                <p>@L["Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. North Carolina, South Carolina and Alabama also have income tax to withhold: North Carolina's and Alabama's are paid on the schedule their Departments of Revenue gave you, South Carolina's when your federal deposits are due."]</p>
+                <p>@L["Each state has its own unemployment tax on wages up to its yearly wage base, at the rate on the notice the state sends you. Until you type a rate, a new employer's rate is used where the state has one for everyone. Some also have income tax to withhold: it's paid on the schedule the state's Department of Revenue gave you, and South Carolina's when your federal deposits are due if your business is based there."]</p>
                 @foreach (var state in _states)
                 {
                     var setup = _setups.FirstOrDefault(x => x.State == state.Code);
@@ -184,7 +219,20 @@
                         </div>
                         @if (PayrollStates.FindIncomeTax(state.Code) is { } income)
                         {
-                            @if (income.FollowsFederal)
+                            @if (income.FollowsFederal && PayrollStates.IsElsewhere(income, _basedIn))
+                            {
+                                <div class="field">
+                                    <label for="payer-@state.Code">@L["{0} withholding is paid", state.Name]</label>
+                                    <select id="payer-@state.Code" name="withholdingPayer">
+                                        @foreach (var p in new[] { StatePayer.Monthly, StatePayer.Quarterly })
+                                        {
+                                            <option value="@p" selected="@((setup?.WithholdingPayer ?? StatePayer.Monthly) == p)">@PayrollLabels.StatePayerLabel(L, p)</option>
+                                        }
+                                    </select>
+                                    <span class="hint">@L["Your business is based in another state, so {0} wants its withholding by the 15th of the next month, or with the quarter's return if it's under $500 a quarter (Form WH-105).", state.Name]</span>
+                                </div>
+                            }
+                            else if (income.FollowsFederal)
                             {
                                 <input type="hidden" name="withholdingPayer" value="@StatePayer.Monthly" />
                                 <p class="hint">@income.Rules</p>
@@ -286,6 +334,24 @@
             <p class="hint">@L["Paychecks dated in a year without federal tables can't be calculated: update OpenBook, or type the amounts. When Georgia's tables for a new year aren't in this version yet, the last year's are used with a warning on each paycheck."]</p>
         </section>
 
+        <section id="own-pay" aria-labelledby="own-pay-title">
+            <h2 id="own-pay-title">@L["Employees see their own pay"]</h2>
+            @if (_settings.OwnPayOn)
+            {
+                <p>@L["On: an employee you've invited signs in and sees their own pay stubs from each payday, their time off, and the W-2s you've chosen to show. Nothing else in OpenBook opens for them."]</p>
+                <p><ActionLink Href="/settings/users">@L["Users: who has a sign-in"]</ActionLink> @L["Invite someone from their employee page."]</p>
+            }
+            else
+            {
+                <p>@L["Off. Turned on, you can invite employees to sign in and see their own pay stubs, time off and W-2s, and nothing else. Their sign-in works wherever they can reach your OpenBook: at the office, or from outside if you've set that up."]</p>
+            }
+            <PostForm Action="/settings/employee-pay">
+                <AntiforgeryToken />
+                <input type="hidden" name="on" value="@(_settings.OwnPayOn ? "false" : "true")" />
+                <button type="submit" class="secondary">@(_settings.OwnPayOn ? L["Turn it off"] : L["Let employees see their own pay"])</button>
+            </PostForm>
+        </section>
+
         <section aria-labelledby="off-title">
             <h2 id="off-title">@L["Turn off payroll"]</h2>
             <p class="hint">@L["Takes Payroll out of the menu and stops new paychecks. Employees and paychecks stay as they are, and turning it on again brings them back."]</p>
@@ -305,6 +371,9 @@
     private List<PayrollState> _states = [];
     private string? _suggestedNameControl;
 
+    /// <summary>The state in the company's address: South Carolina's due dates depend on whether the business is based there.</summary>
+    private string? _basedIn;
+
     [SupplyParameterFromQuery]
     public string? Error { get; set; }
 
@@ -318,6 +387,7 @@
         if (_on && _settings.EfileNameControl is null)
             _suggestedNameControl = await Efile.SuggestedNameControlAsync();
         _chart = await Accounts.GetChartAsync();
+        _basedIn = await Quarters.BasedInAsync();
         _setups = await Payroll.ListStateSetupsAsync();
         var used = (await Payroll.ListEmployeesAsync()).Where(e => e.IsActive).Select(e => e.WorkState).Concat(_setups.Select(x => x.State)).ToHashSet();
         _states = [.. PayrollStates.Unemployment.Where(s => used.Contains(s.Code))];

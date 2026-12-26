@@ -66,6 +66,70 @@ public sealed class BankFeedFlowTests(BrowserApp app)
         await page.AssertCleanAsync();
     }
 
+    /// <summary>The columns nobody could name are chosen on the page, and the account's next file is read the same way.</summary>
+    [BrowserFact]
+    public async Task A_files_columns_are_chosen_by_hand_and_the_sure_line_is_matched_with_one_press()
+    {
+        var tag = Tag();
+        var bank = await NewAccount($"Columns {tag}", AccountType.Bank);
+        var spent = await NewAccount($"Paper {tag}", AccountType.Expense);
+        await app.InScope(sp => sp.GetRequiredService<BankingService>().RecordAsync(new RecordBankTransactionCommand(BankTransactionKind.Spend, bank.Id, Day, [new BankSplit(spent.Id, 42.10m)], $"Paper {tag}")));
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        // The bank names the shop its own way: a line that reads just like one in the books starts unticked, as a possible duplicate.
+        var file = new FilePayload
+        {
+            Name = "odd.csv",
+            MimeType = "text/csv",
+            Buffer = Encoding.UTF8.GetBytes($"When,What for,Sum\n{Day:yyyy-MM-dd},POS SHOP {tag},-42.10\n{Day:yyyy-MM-dd},Other {tag},-7.00\n"),
+        };
+        await p.GotoAsync($"/banking/{bank.Id}/import");
+        var date = p.GetByLabel("Date", new() { Exact = true });
+        var deadline = DateTime.UtcNow.AddMilliseconds(Slow);
+        // The file is read over the circuit, which may not be up for the first try.
+        while (true)
+        {
+            await p.Locator("#file").SetInputFilesAsync(file);
+            try
+            {
+                await Assertions.Expect(date).ToBeVisibleAsync(new() { Timeout = 2000 });
+                break;
+            }
+            catch (PlaywrightException) when (DateTime.UtcNow < deadline)
+            {
+            }
+        }
+
+        await date.SelectOptionAsync(new SelectOptionValue { Label = "When" });
+        await p.GetByLabel("Amount", new() { Exact = true }).SelectOptionAsync(new SelectOptionValue { Label = "Sum" });
+        await p.GetByLabel("Description", new() { Exact = true }).SelectOptionAsync(new SelectOptionValue { Label = "What for" });
+        await p.GetByRole(AriaRole.Button, new() { Name = "Read the file this way" }).ClickAsync();
+        await p.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Send 2 to review") }).ClickAsync(new() { Timeout = Slow });
+        await Assertions.Expect(p.Locator(".alert.notice")).ToContainTextAsync("2 lines are waiting for review", new() { Timeout = Slow });
+
+        await p.GotoAsync($"/banking/{bank.Id}/feed");
+        var sure = p.GetByRole(AriaRole.Button, new() { Name = "Match the sure one" });
+        await Assertions.Expect(sure).ToBeVisibleAsync(new() { Timeout = Slow });
+        // The first click may come before the circuit is up, and once one works the button is gone.
+        deadline = DateTime.UtcNow.AddMilliseconds(Slow);
+        while (await sure.IsVisibleAsync() && DateTime.UtcNow < deadline)
+        {
+            try
+            {
+                await sure.ClickAsync(new() { Timeout = 2000 });
+            }
+            catch (TimeoutException)
+            {
+            }
+
+            await p.WaitForTimeoutAsync(500);
+        }
+
+        await Assertions.Expect(p.Locator(".alert.notice")).ToContainTextAsync("Matched 1 line", new() { Timeout = Slow });
+        Assert.Equal([BankFeedStatus.Matched, BankFeedStatus.Pending], (await Feed(bank.Id)).OrderBy(f => f.Amount).Select(f => f.Status));
+        await page.AssertCleanAsync();
+    }
+
     [BrowserFact]
     public async Task Lines_are_added_split_excluded_and_brought_back()
     {
@@ -248,6 +312,58 @@ public sealed class BankFeedFlowTests(BrowserApp app)
         await Assertions.Expect(picker).ToHaveValueAsync($"Plants {tag}", new() { Timeout = Slow });
         var account = await Db(db => db.Accounts.AsNoTracking().SingleAsync(a => a.Name == $"Plants {tag}"));
         Assert.Equal((AccountType.Expense, "Mulch and fertiliser for jobs"), (account.Type, account.Description));
+        await page.AssertCleanAsync();
+    }
+
+    [BrowserFact]
+    public async Task A_pay_register_is_looked_at_corrected_brought_in_and_taken_back()
+    {
+        var tag = Tag();
+        await app.InScope(async sp =>
+        {
+            var payroll = sp.GetRequiredService<OpenBook.Application.Payroll.PayrollService>();
+            await payroll.SetOnAsync(true);
+            await payroll.CreateEmployeeAsync(new OpenBook.Domain.Payroll.EmployeeDetails("Reg", tag, null, new DateOnly(2025, 6, 2), null, OpenBook.Domain.Payroll.PayType.Hourly, 25m,
+                OpenBook.Domain.Payroll.PayFrequency.Weekly), null, null, null);
+            return 0;
+        });
+        await using var page = await app.SignedInAsync();
+        var p = page.Page;
+        await p.GotoAsync("/payroll/import");
+        var columns = p.GetByRole(AriaRole.Heading, new() { Name = "What each column holds" });
+        var deadline = DateTime.UtcNow.AddMilliseconds(Slow);
+        while (true)
+        {
+            await p.Locator("#register-file").SetInputFilesAsync(new FilePayload
+            {
+                Name = $"register-{tag}.csv",
+                MimeType = "text/csv",
+                Buffer = Encoding.UTF8.GetBytes($"Employee,Period Begin,Period End,Pay Date,Regular Pay,Code 7,Federal Income Tax,Social Security,Medicare,Net Pay\nReg {tag},08/03/2026,08/09/2026,08/14/2026,1000.00,50.00,60.00,62.00,14.50,813.50\n"),
+            });
+            try
+            {
+                await Assertions.Expect(columns).ToBeVisibleAsync(new() { Timeout = 2000 });
+                break;
+            }
+            catch (PlaywrightException) when (DateTime.UtcNow < deadline)
+            {
+            }
+        }
+
+        // Code 7 was taken out but nobody has said what it is, so the net pay doesn't add up.
+        var bring = p.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Bring in 1 paycheck$|^Bring in 0 paychecks$") });
+        await Assertions.Expect(bring).ToBeDisabledAsync(new() { Timeout = Slow });
+        await Assertions.Expect(p.Locator("#register-paychecks")).ToContainTextAsync("in a column that isn't used");
+        await p.GetByLabel("Code 7").SelectOptionAsync(new SelectOptionValue { Value = "AfterTaxDeduction" });
+        await Assertions.Expect(bring).ToBeEnabledAsync(new() { Timeout = Slow });
+        await page.AssertCleanAsync();
+        await bring.ClickAsync();
+        await Assertions.Expect(p.Locator(".alert.success")).ToContainTextAsync("Brought in 1 paycheck.", new() { Timeout = Slow });
+
+        var row = p.Locator("#register-imports tbody tr").Filter(new() { HasText = tag });
+        await row.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Take back") }).ClickAsync();
+        await row.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Yes, take back") }).ClickAsync();
+        await Assertions.Expect(row).ToContainTextAsync("Taken back", new() { Timeout = Slow });
         await page.AssertCleanAsync();
     }
 

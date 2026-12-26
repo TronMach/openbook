@@ -1,0 +1,9 @@
+@* The question before something is voided, removed or sent (data-confirm): confirm.js fills it in and opens it, in the
+   half of the window away from the button just pressed. The texts are here to be in the person's language. *@
+<dialog id="ob-confirm" class="confirm-bar" aria-labelledby="ob-confirm-question" data-yes="@L["Go on"]" data-unsaved="@L["You have changes above that aren't saved. Go on without them?"]" data-nosnippet>
+    <p id="ob-confirm-question" data-confirm-question></p>
+    <div class="confirm-choices">
+        <button type="button" class="secondary" data-confirm-no>@L["No, go back"]</button>
+        <button type="button" class="danger" data-confirm-yes>@L["Go on"]</button>
+    </div>
+</dialog>

@@ -1,0 +1,142 @@
+@page "/payroll/compare"
+@inject PayCompare Compare
+@inject PayrollService Payroll
+
+<PageTitle>@L["Compare past pay"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Compare past pay"]</h1>
+        <ActionLink Class="button secondary" Href="/payroll/import">@L["Bring in past pay"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/payroll">@L["Payroll"]</ActionLink>
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    else if (Saved is not null)
+    {
+        <div class="alert success" role="status">@L["Saved."]</div>
+    }
+
+    @if (!_on)
+    {
+        <div class="card"><p>@L["Payroll is turned off."] <ActionLink Href="/payroll">@L["Turn on payroll"]</ActionLink></p></div>
+    }
+    else if (_years.Count == 0)
+    {
+        <div class="card">
+            <p>@L["There's no past pay to compare yet. Bring in the last few paydays from the service you used before, and this shows each paycheck's taxes beside what OpenBook works out for the same pay."]</p>
+            <div class="actions"><ActionLink Class="button" Href="/payroll/import">@L["Bring in past pay"]</ActionLink></div>
+        </div>
+    }
+    else
+    {
+        <p class="muted">@L["Each paycheck from before OpenBook, its taxes worked out again from the same pay and deductions, the employee's W-4 and state form on their page, and the year up to that payday. Differences of 2 cents or less are rounding."]</p>
+        @if (_years.Count > 1)
+        {
+            <nav aria-label="@L["Year"]">
+                <p>
+                    @foreach (var y in _years)
+                    {
+                        @if (y == _year)
+                        {
+                            <strong>@y</strong>
+                        }
+                        else
+                        {
+                            <a href="/payroll/compare?year=@y">@y</a>
+                        }
+                        @(" ")
+                    }
+                </p>
+            </nav>
+        }
+
+        <section class="card" aria-labelledby="compare-summary-title">
+            <h2 id="compare-summary-title">@L["{0} of {1} match", _compared.Count(c => c.Comparison.Matches), _compared.Count(c => c.Comparison.Compared)]</h2>
+            @if (_byTax.Count > 0)
+            {
+                <table class="data" id="compare-by-tax">
+                    <thead><tr><th>@L["Tax"]</th><th class="num">@L["Paychecks that differ"]</th><th class="num">@L["Old service"]</th><th class="num">@L["OpenBook"]</th><th class="num">@L["Difference"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var t in _byTax)
+                        {
+                            <tr><td>@PayrollLabels.Line(L, t.Kind)</td><td class="num">@t.Paychecks</td><td class="num">@t.Old.ToString("N2")</td><td class="num">@t.New.ToString("N2")</td><td class="num">@((t.New - t.Old).ToString("N2"))</td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            @if (_settings.ComparedOn is { } on)
+            {
+                <p>@L["{0} looked at this on {1} and accepted it, so payroll no longer says it's a preview.", _settings.ComparedBy ?? "", on.ToString("d")]</p>
+                <PostForm Action="/payroll/compare">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="accepted" value="false" />
+                    <div class="actions"><button type="submit" class="secondary">@L["Call it a preview again"]</button></div>
+                </PostForm>
+            }
+            else
+            {
+                <p>@L["Once every difference has a reason you accept, say so here. Payroll then stops saying it's a preview."]</p>
+                <PostForm Action="/payroll/compare">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="accepted" value="true" />
+                    <div class="actions"><button type="submit">@L["I've compared them"]</button></div>
+                </PostForm>
+            }
+        </section>
+
+        <div class="table-wrap">
+            <table class="data" id="compare-paychecks">
+                <thead><tr><th>@L["Pay date"]</th><th>@L["Employee"]</th><th class="num">@L["Gross"]</th><th class="num">@L["Employee taxes"]</th><th class="num">@L["Net"]</th><th>@L["Compared with OpenBook"]</th></tr></thead>
+                <tbody>
+                    @foreach (var c in _compared)
+                    {
+                        <tr>
+                            <td>@c.Paycheck.PayDate.ToString("d")</td>
+                            <td><a href="/payroll/paychecks/@c.Paycheck.Id">@c.Employee<span class="visually-hidden">, @L["paid {0}", c.Paycheck.PayDate.ToString("d")]</span></a></td>
+                            <td class="num">@c.Paycheck.Gross.ToString("N2")</td>
+                            <td class="num">@c.Paycheck.EmployeeTaxes.ToString("N2")</td>
+                            <td class="num">@c.Paycheck.Net.ToString("N2")</td>
+                            <td><PayComparisonCell Comparison="c.Comparison" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private bool _on;
+    private int _year;
+    private IReadOnlyList<int> _years = [];
+    private IReadOnlyList<ComparedPaycheck> _compared = [];
+    private List<(PayLineKind Kind, int Paychecks, decimal Old, decimal New)> _byTax = [];
+    private PayrollSettings _settings = PayrollSettings.Create();
+
+    [SupplyParameterFromQuery]
+    public int? Year { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _on = await Payroll.IsOnAsync();
+        if (!_on)
+            return;
+        _settings = await Payroll.GetSettingsAsync();
+        _years = await Compare.YearsAsync();
+        if (_years.Count == 0)
+            return;
+        _year = Year is { } chosen && _years.Contains(chosen) ? chosen : _years[0];
+        _compared = await Compare.YearAsync(_year);
+        _byTax = [.. _compared.SelectMany(c => c.Comparison.Differences).GroupBy(d => d.Kind).OrderBy(g => g.Key).Select(g => (g.Key, g.Count(), g.Sum(d => d.OldService), g.Sum(d => d.OpenBook)))];
+    }
+}

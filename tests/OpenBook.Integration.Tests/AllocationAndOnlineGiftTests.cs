@@ -80,7 +80,7 @@ public sealed class AllocationAndOnlineGiftTests : IAsyncLifetime
         await Rule();
         Task<IReadOnlyList<AllocationRun>>? other = null;
         await _db.InScope(sp => ActivatorUtilities.CreateInstance<AllocationService>(sp, AtTheSameTime.After(sp.GetRequiredService<INonprofitStore>(),
-            nameof(INonprofitStore.ListAllocationRulesAsync), () => other = In<AllocationService, IReadOnlyList<AllocationRun>>(s => s.RunAsync(Mar1, Mar31)))).RunAsync(Mar1, Mar31));
+            nameof(INonprofitStore.ListAllocationRulesAsync), () => In<AllocationService, IReadOnlyList<AllocationRun>>(s => s.RunAsync(Mar1, Mar31)), out other)).RunAsync(Mar1, Mar31));
 
         Assert.Empty(await other!);
         Assert.Equal(0m, (await Lines()).Where(l => l.AccountId == _rent.Id && l.ClassId is null).Sum(l => l.Amount));

@@ -405,6 +405,7 @@ async Task<int> ServeAsync(CancellationToken stopping)
             app.MapGoToEndpoints();
             app.MapHelpEndpoints();
             app.MapNexusEndpoints();
+            app.MapTaxAreaEndpoints();
             app.MapMicrosoftMailEndpoints();
             app.MapPasskeyEndpoints();
             app.MapSingleSignOn();
@@ -419,7 +420,9 @@ async Task<int> ServeAsync(CancellationToken stopping)
             app.MapPayrollQuarterEndpoints();
             app.MapDirectDepositEndpoints();
             app.MapPayrollBenefitEndpoints();
+            app.MapTimeOffEndpoints();
             app.MapPayrollYearEndpoints();
+            app.MapOwnPayEndpoints();
             app.MapSegmentEndpoints();
             app.MapCollectionEndpoints();
             app.MapSalesFlowEndpoints();

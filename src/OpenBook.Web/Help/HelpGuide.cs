@@ -207,6 +207,7 @@ public static class HelpTopics
         ("/settings/companies", "35-companies"),
         ("/settings", "08-users-and-backups"),
         ("/account/region", "02-finding-your-way"),
+        ("/account/accessibility", "02-finding-your-way"),
         ("/account", "08-users-and-backups"),
         ("/backup", "08-users-and-backups"),
         ("/audit", "08-users-and-backups"),

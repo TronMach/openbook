@@ -269,6 +269,20 @@ internal static class Seeds
         ",\"Not-active\",\"Other Charge\",\"Delivery\",\"Delivery\",\"Non\",\"Sales\",,,,0.00,,30.00,\"\",,\n" +
         ",\"Active\",\"Sales Tax Item\",\"STATE TAX\",\"Sales Tax\",,\"Sales Tax Payable\",,,,0.00,,6%,\"\",,\n";
 
+    public const string QuickBooksOnlineJournal =
+        "Pine Hardware\nJournal\n\nDate,Transaction Type,Num,Name,Memo/Description,Account,Debit,Credit\n" +
+        "02/10/2025,Invoice,1001,Acme,Shelving,1200 Accounts Receivable (A/R),350.00,\n,,,,Shelving,4000 Sales,,350.00\n,,,,,,$350.00,$350.00\n";
+
+    public const string QuickBooksOnlineBalances =
+        "Pine Hardware\nBalance Sheet\n\n,Total\nASSETS,\nBank Accounts,\n1000 Checking,\"1,350.00\"\nTotal Bank Accounts,\"$1,350.00\"\nEquity,\nNet Income,1.00\nTotal Equity,1.00\n";
+
+    public const string OpenInvoicesReport =
+        "Open Invoices\n,Date,Transaction Type,Num,Terms,Due Date,Open Balance\nAcme (1),,,,,,\n,11/20/2025,Invoice,1002,Net 30,12/20/2025,150.00\nTotal for Acme,,,,,,$150.00\n";
+
+    public const string BankWithoutHeadings = "\"03/02/2026\",\"-42.10\",\"*\",\"\",\"PURCHASE PUBLIX\"\n\"03/14/2026\",\"1,200.00\",\"*\",\"1042\",\"ACME CORP\"\n";
+
+    public const string BankDebitColumn = "Posting Date,Amount,Type,Description\n3/2/2026,42.10,Debit,PUBLIX\n3/14/2026,1200.00 CR,Credit,ACME\n";
+
     public const string Statement =
         "My Bank\nAccount ending 6789\n\n" +
         "Date,Description,Money out,Money in,Balance\n" +
@@ -276,6 +290,17 @@ internal static class Seeds
         "03/04/2026,\"ACME, INC PAYROLL\",,2500.00,3745.00\n" +
         "2026-03-05,Rent,\"1,200.00\",,2545.00\n" +
         "05.03.2026,Card fee,(2.50),,2542.50\n";
+
+    public const string PayRegisterRows =
+        "Payroll Register\nPay period: 12/01/2026 - 12/07/2026\nEmployee,Pay Date,Regular Hours,Regular Pay,Gross Pay,Federal Income Tax,Social Security,Medicare,GA Income Tax,Net Pay\n" +
+        "\"Reyes, Dana\",12/11/2026,40.5,\"1,012.50\",\"1,012.50\",-62.00,-62.78,-14.68,-39.00,834.04\nTotals,,40.5,\"1,012.50\",\"1,012.50\",-62.00,-62.78,-14.68,-39.00,834.04\n";
+
+    public const string PayRegisterLines =
+        "Employee,Pay Date,Description,Hours,Amount\nDana Reyes,12/11/2026,Regular,40,1000.00\n,,Overtime,2,75.00\n,,Federal Income Tax,,70.00\n,,Social Security Employer,,66.65\n";
+
+    public const string PayRegisterSummary =
+        ",Dana Reyes,,,Bo Hale,,\n,Hours,Rate,Amount,Hours,Rate,Amount\nHourly Rate,40,25.00,1000.00,38,20.00,760.00\nTaxes Withheld,,,,,,\n" +
+        "Federal Withholding,,,-70.00,,,-40.00\nMedicare Employee,,,-14.50,,,-11.02\nEmployer Taxes,,,,,,\nMedicare,,,14.50,,,11.02\n";
 
     public const string Amazon =
         "settlement-id\tsettlement-start-date\tsettlement-end-date\tdeposit-date\ttotal-amount\tcurrency\ttransaction-type\torder-id\tamount-type\tamount-description\tamount\tposted-date\tsku\n" +

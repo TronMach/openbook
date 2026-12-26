@@ -64,6 +64,16 @@ public interface ISalesTaxStore
 
     void Remove(NexusThreshold threshold);
 
+    /// <summary>The states' rate files brought in, without the rates (they can be megabytes), by state.</summary>
+    Task<IReadOnlyList<TaxAreaFileInfo>> ListTaxAreaFilesAsync(CancellationToken ct);
+
+    /// <summary>Tracked, with the packed rates.</summary>
+    Task<TaxAreaFile?> GetTaxAreaFileAsync(string state, CancellationToken ct);
+
+    void Add(TaxAreaFile file);
+
+    void Remove(TaxAreaFile file);
+
     Task SaveChangesAsync(CancellationToken ct);
 }
 
@@ -391,11 +401,11 @@ public sealed class SalesTaxService(ISalesTaxStore store, AccountService account
         a.IsActive,
     });
 
-    private static string Snapshot(TaxRate r) => JsonSerializer.Serialize(new
+    internal static string Snapshot(TaxRate r) => JsonSerializer.Serialize(new
     {
         r.Name, r.AgencyId, r.Percent, r.IsActive,
         Changes = r.Changes.Select(c => $"{c.EffectiveFrom:yyyy-MM-dd}: {c.Percent.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)}%").ToList(),
     });
 
-    private static string Snapshot(TaxCode c) => JsonSerializer.Serialize(new { c.Name, c.Description, c.RateIds, c.IsActive });
+    internal static string Snapshot(TaxCode c) => JsonSerializer.Serialize(new { c.Name, c.Description, c.RateIds, c.IsActive });
 }

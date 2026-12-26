@@ -61,7 +61,8 @@ public sealed class BankFeedClearingTests : IAsyncLifetime
     public async Task A_check_cleared_late_can_be_matched_by_hand_for_six_months_and_a_later_entry_for_a_week()
     {
         await PayByCheck(await EnterBill(_labor, 900m, D(2, 1)), D(2, 2), "5001");
-        await FromBank(D(7, 20), -900m, "CHECK", "5001");
+        // Without the check's number: with it, the check is offered however late it clears.
+        await FromBank(D(7, 20), -900m, "CHECK");
         var line = Assert.Single(await Review());
         Assert.Empty(line.Matches);
         var entry = await _db.InDb(d => d.BillPayments.Select(p => p.JournalEntryId).SingleAsync());

@@ -129,6 +129,67 @@ public sealed class Paycheck
     /// <summary>The time sheets its hours came from, comma-separated; null when none.</summary>
     public string? TimeSheetIds { get; private set; }
 
+    /// <summary>Days of earlier pay periods its hours include, because their time was approved after those periods were paid; comma-separated, null when none.</summary>
+    public string? LateDays { get; private set; }
+
+    /// <summary>The earlier days whose hours it pays (<see cref="LateDays"/>).</summary>
+    public IReadOnlyList<DateOnly> Late =>
+        LateDays is { } days ? [.. days.Split(',').Select(d => DateOnly.ParseExact(d, "yyyy-MM-dd", CultureInfo.InvariantCulture))] : [];
+
+    /// <summary>The recorded time off it pays (<see cref="TimeOffTaken"/>), comma-separated; null when none, or when the hours were only typed.</summary>
+    public string? TimeOffIds { get; private set; }
+
+    public IReadOnlyList<Guid> TimeOffTaken =>
+        TimeOffIds is { } ids ? [.. ids.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Guid.Parse)] : [];
+
+    /// <summary>Sick leave it earned, worked out when it was approved.</summary>
+    public decimal SickEarnedHours { get; private set; }
+
+    /// <summary>Vacation it earned, worked out when it was approved.</summary>
+    public decimal VacationEarnedHours { get; private set; }
+
+    /// <summary>The hours of time off on it.</summary>
+    public TimeOffHours TimeOff => TimeOffHours.Of(kind => _lines.Where(l => l.Kind == PayLineKinds.For(kind)).Sum(l => l.Hours ?? 0m));
+
+    /// <summary>The hours of sick leave or vacation it earned.</summary>
+    public decimal Earned(TimeOffKind kind) => kind switch { TimeOffKind.Sick => SickEarnedHours, TimeOffKind.Vacation => VacationEarnedHours, _ => 0m };
+
+    /// <summary>On a draft: which recorded days off it pays.</summary>
+    public void PaysTimeOff(IReadOnlyCollection<Guid> taken)
+    {
+        ArgumentNullException.ThrowIfNull(taken);
+        EnsureDraft();
+        TimeOffIds = taken.Count > 0 ? string.Join(',', taken.Order()) : null;
+    }
+
+    /// <summary>As it's approved: the hours its work earned.</summary>
+    public void EarnsTimeOff(decimal sick, decimal vacation)
+    {
+        EnsureDraft();
+        if (sick < 0m || vacation < 0m)
+            throw new DomainException("time_off.earned", "A paycheck can't earn less than no hours.");
+        (SickEarnedHours, VacationEarnedHours) = (sick, vacation);
+    }
+
+    /// <summary>The pay register it was brought in from (from before OpenBook only); null when typed or worked out.</summary>
+    public Guid? PayRegisterImportId { get; private set; }
+
+    /// <summary>When a positive pay file first told the bank of its check, and later of its void.</summary>
+    public DateTimeOffset? PositivePaySentAt { get; private set; }
+
+    public DateTimeOffset? PositivePayVoidSentAt { get; private set; }
+
+    /// <summary>Records that a positive pay file carried this paycheck's check, or its void.</summary>
+    public void MarkSentToBank(DateTimeOffset at, bool asVoid)
+    {
+        PositivePaySentAt ??= at.ToUniversalTime();
+        if (asVoid)
+            PositivePayVoidSentAt ??= at.ToUniversalTime();
+    }
+
+    /// <summary>Whether the next positive pay file should carry it: new, or void now and the bank doesn't know.</summary>
+    public bool NeedsSendingToBank(bool isVoid) => isVoid ? PositivePaySentAt is not null && PositivePayVoidSentAt is null : PositivePaySentAt is null;
+
     /// <summary>When its check was last printed.</summary>
     public DateTimeOffset? PrintedAt { get; private set; }
 
@@ -188,7 +249,7 @@ public sealed class Paycheck
     public bool AnyOverridden => _lines.Any(l => l.Overridden);
 
     public static Paycheck Create(Guid employeeId, DateOnly periodStart, DateOnly periodEnd, DateOnly payDate, bool isHistory, string? memo, DateTimeOffset now, string actor,
-        Guid? payRunId = null)
+        Guid? payRunId = null, Guid? payRegisterImportId = null)
     {
         if (employeeId == Guid.Empty)
             throw new DomainException("paycheck.employee_required", "Choose the employee.");
@@ -198,6 +259,7 @@ public sealed class Paycheck
             EmployeeId = employeeId,
             IsHistory = isHistory,
             PayRunId = isHistory ? null : payRunId,
+            PayRegisterImportId = isHistory ? payRegisterImportId : null,
             Status = PaycheckStatus.Draft,
             CreatedAt = now.ToUniversalTime(),
             CreatedBy = actor,
@@ -227,19 +289,22 @@ public sealed class Paycheck
     /// <remarks>
     /// A deduction typed over the employee's usual amount comes in already in <paramref name="result"/> (it changes the
     /// taxable wages), with the usual amount in <see cref="PayResult.Planned"/>, which is kept as the calculated one.
+    /// Regular pay, a salary or overtime typed over comes in <paramref name="earnings"/>, with what the hours and rate come
+    /// to in <paramref name="usual"/>.
     /// </remarks>
     public void Calculated(IReadOnlyList<(PayLineKind Kind, decimal Amount, decimal? Hours, decimal? Rate)> earnings, PayResult result,
-        IReadOnlyDictionary<PayLineKind, decimal> typed, string steps, decimal qualifiedOvertime = 0m)
+        IReadOnlyDictionary<PayLineKind, decimal> typed, string steps, decimal qualifiedOvertime = 0m,
+        IReadOnlyDictionary<PayLineKind, decimal>? usual = null)
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(typed);
         EnsureDraft();
         var lines = new List<PaycheckLine>();
         foreach (var e in earnings.Where(e => e.Amount != 0m))
-            lines.Add(new PaycheckLine(e.Kind, Cents(e.Amount, PayLineKinds.Label(e.Kind)), null, e.Hours, e.Rate));
+            lines.Add(new PaycheckLine(e.Kind, Cents(e.Amount, PayLineKinds.Label(e.Kind)), usual is not null && usual.TryGetValue(e.Kind, out var share) ? share : null, e.Hours, e.Rate));
         foreach (var kind in Enum.GetValues<PayLineKind>().Where(k => !PayLineKinds.IsEarning(k)))
         {
-            var calculated = result.Planned is { } planned && planned.TryGetValue(kind, out var usual) ? usual : result.Amount(kind);
+            var calculated = result.Planned is { } planned && planned.TryGetValue(kind, out var plan) ? plan : result.Amount(kind);
             var amount = PayLineKinds.IsBenefit(kind) ? result.Amount(kind)
                 : typed.TryGetValue(kind, out var t) ? Cents(t, PayLineKinds.Label(kind)) : calculated;
             if (amount != 0m || calculated != 0m)
@@ -287,11 +352,13 @@ public sealed class Paycheck
     }
 
     /// <summary>Where the hours came from: approved time sheets (locked once it's approved), or typed.</summary>
-    public void HoursFrom(IReadOnlyCollection<Guid>? timeSheets)
+    /// <param name="late">Days before the pay period among them, approved too late for their own.</param>
+    public void HoursFrom(IReadOnlyCollection<Guid>? timeSheets, IReadOnlyCollection<DateOnly>? late = null)
     {
         EnsureDraft();
         FromTimeSheets = timeSheets is not null;
         TimeSheetIds = timeSheets is { Count: > 0 } ? string.Join(',', timeSheets.Order()) : null;
+        LateDays = timeSheets is not null && late is { Count: > 0 } ? string.Join(',', late.Order().Select(d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))) : null;
     }
 
     /// <summary>The time sheets its hours came from.</summary>
@@ -427,6 +494,16 @@ public sealed class PayrollSettings
 
     public Guid Id { get; private set; }
 
+    /// <summary>Employees with a sign-in can see their own pay stubs and time off (<c>/my-pay</c>). Off until an admin turns it on.</summary>
+    public bool OwnPayOn { get; private set; }
+
+    /// <summary>The latest year whose W-2s employees see there; null for none. Set once they're checked, since a W-2 can change until then.</summary>
+    public int? W2sShownThrough { get; private set; }
+
+    public void SetOwnPay(bool on) => OwnPayOn = on;
+
+    public void ShowW2s(int? through) => W2sShownThrough = through;
+
     /// <summary>The company's Georgia unemployment rate, in percent, from its yearly DOL-626 notice.</summary>
     public decimal SutaPercent { get; private set; }
 
@@ -504,6 +581,28 @@ public sealed class PayrollSettings
 
     public const string KindsOfEmployer = "NTSYF";
 
+    /// <summary>
+    /// A section 501(c)(3) organization owes no federal unemployment tax and files no Form 940 (Form 940 instructions,
+    /// "Who must file"). Other nonprofits owe it, so this isn't taken from <see cref="KindOfEmployer"/>.
+    /// </summary>
+    public bool FutaExempt { get; private set; }
+
+    /// <summary>Form 941 line 18: hires only for part of the year, so quarters without wages need no return.</summary>
+    public bool SeasonalEmployer { get; private set; }
+
+    /// <summary>Form 941 line 17: the last day wages were paid, once the business has stopped paying them; no return is due for later quarters.</summary>
+    public DateOnly? WagesStoppedOn { get; private set; }
+
+    public void SetEmployerFacts(bool futaExempt, bool seasonal, DateOnly? wagesStoppedOn) =>
+        (FutaExempt, SeasonalEmployer, WagesStoppedOn) = (futaExempt, seasonal, wagesStoppedOn);
+
+    /// <summary>When someone looked at the comparison with the old payroll service and accepted it; until then payroll says it's a preview.</summary>
+    public DateOnly? ComparedOn { get; private set; }
+
+    public string? ComparedBy { get; private set; }
+
+    public void SetCompared(DateOnly? on, string? by) => (ComparedOn, ComparedBy) = (on, on is null ? null : Text.Optional(by, 100, "payroll.compared_by", "Name"));
+
     public static PayrollSettings Create() => new() { Id = Guid.CreateVersion7(), SutaPercent = NewEmployerSutaPercent, WorkweekStart = DayOfWeek.Monday };
 
     public void SetWorkweek(DayOfWeek start) =>
@@ -544,6 +643,26 @@ public sealed class PayrollSettings
 
     public string? EfileSignerTitle { get; private set; }
     public string? EfileSignerPhone { get; private set; }
+
+    /// <summary>The six-digit number the IRS gives an authorized e-file provider; each submission's number starts with it.</summary>
+    public string? EfileEfin { get; private set; }
+
+    /// <summary>The five-digit number of the one who sends returns to the IRS (a transmitter); needed only for the file its web page takes.</summary>
+    public string? EfileEtin { get; private set; }
+
+    /// <summary>How many submission packages were made: the last seven digits of the newest one's number.</summary>
+    public int EfileSubmissions { get; private set; }
+
+    public void SetTransmitter(string? efin, string? etin)
+    {
+        var provider = Text.Optional(efin, 6, "payroll.efin", "EFIN");
+        EfileEfin = provider is null || MefPackage.IsEfin(provider) ? provider : throw new DomainException("payroll.efin", "An EFIN is six digits, from the IRS's e-file application.");
+        var transmitter = Text.Optional(etin, 5, "payroll.etin", "ETIN");
+        EfileEtin = transmitter is null || MefPackage.IsEtin(transmitter) ? transmitter : throw new DomainException("payroll.etin", "An ETIN is five digits, from the IRS's e-file application.");
+    }
+
+    /// <summary>The next package's count; never used twice, so no two submissions share a number.</summary>
+    public int NextSubmission() => ++EfileSubmissions;
 
     public void SetEfileDetails(string? nameControl, string? softwareId, string? signerName, string? signerTitle, string? signerPhone)
     {

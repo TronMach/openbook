@@ -1,5 +1,8 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using OpenBook.Application.Payroll;
+using OpenBook.Domain.Payroll;
 
 namespace OpenBook.Integration.Tests;
 
@@ -59,12 +62,47 @@ public sealed partial class PayrollDuePagesTests(EmptyCompanyApp app) : IClassFi
         Assert.Contains("There&#x27;s nothing you need to do here.", quarter, StringComparison.Ordinal);
         Assert.Matches("<details class=\"more-options\">\\s*<summary>Form 941 as IRS e-file data", quarter);
 
-        // The positive pay page names the paycheck's check, since its file leaves it out.
+        // The positive pay page has the paycheck's check among the others, for someone who may open paychecks.
         var account = Bank().Match(await browser.GetStringAsync("/banking/positive-pay")).Groups[1].Value;
         var positive = await browser.GetStringAsync($"/banking/positive-pay?accountId={account}&from=2026-09-01&to=2026-09-30");
-        Assert.Contains("Paychecks aren&#x27;t in this file.", positive, StringComparison.Ordinal);
-        Assert.Contains("Check 1001", positive, StringComparison.Ordinal);
+        Assert.DoesNotContain("Paychecks aren&#x27;t in this file.", positive, StringComparison.Ordinal);
+        Assert.Contains("1001", positive, StringComparison.Ordinal);
         Assert.Contains("Dana Reyes", positive, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Past_pay_is_brought_in_compared_and_the_preview_notice_goes()
+    {
+        var browser = app.Browser;
+        var home = await browser.GetStringAsync("/payroll");
+        if (home.Contains("action=\"/payroll/turn-on\"", StringComparison.Ordinal))
+            await Post(home, "/payroll/turn-on");
+        var import = await browser.GetStringAsync("/payroll/import");
+        Assert.Contains("Pay register (CSV or Excel)", import, StringComparison.Ordinal);
+        Assert.Contains("There&#x27;s no past pay to compare yet.", await browser.GetStringAsync("/payroll/compare"), StringComparison.Ordinal);
+
+        await using (var scope = app.App.Services.CreateAsyncScope())
+        {
+            var payroll = scope.ServiceProvider.GetRequiredService<PayrollService>();
+            await payroll.CreateEmployeeAsync(new EmployeeDetails("Bo", "Hale", null, new DateOnly(2025, 6, 2), null, PayType.Salary, 104_000m, PayFrequency.Weekly, OvertimeExempt: true), null, null, null);
+            await scope.ServiceProvider.GetRequiredService<PayRegisterImportService>().ImportAsync(new PayRegisterRequest("august.csv",
+                "Employee,Period Begin,Period End,Pay Date,Gross Pay,Federal Income Tax,Social Security,Medicare\nBo Hale,08/03/2026,08/09/2026,08/14/2026,2000.00,900.00,124.00,29.00"));
+        }
+
+        var compare = await browser.GetStringAsync("/payroll/compare");
+        Assert.Contains("0 of 1 match", compare, StringComparison.Ordinal);
+        Assert.Contains("no W-4", compare, StringComparison.Ordinal);
+        Assert.Contains("Preview:", await browser.GetStringAsync("/payroll"), StringComparison.Ordinal);
+        Assert.Equal("/payroll/compare?saved=1", (await Post(compare, "/payroll/compare", ("accepted", "true"))).Headers.Location?.OriginalString);
+        Assert.DoesNotContain("Preview:", await browser.GetStringAsync("/payroll"), StringComparison.Ordinal);
+        Assert.Contains("august.csv", await browser.GetStringAsync("/payroll/import"), StringComparison.Ordinal);
+
+        // What kind of business it is, on the settings page.
+        var settings = await browser.GetStringAsync("/payroll/settings");
+        Assert.Equal("/payroll/settings?saved=1", (await Post(settings, "/payroll/settings/employer", ("futaExempt", "true"), ("wagesStoppedOn", ""))).Headers.Location?.OriginalString);
+        Assert.Contains("owes no federal unemployment tax and files no Form 940", await browser.GetStringAsync("/payroll/years/2026"), StringComparison.Ordinal);
+        Assert.Contains("Not owed", await browser.GetStringAsync("/payroll/quarters"), StringComparison.Ordinal);
+        await Post(settings, "/payroll/settings/employer", ("wagesStoppedOn", ""));
     }
 
     [Fact]

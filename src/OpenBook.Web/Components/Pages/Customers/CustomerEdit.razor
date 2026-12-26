@@ -10,6 +10,7 @@
 @inject OpenBook.Application.Nonprofit.GiftHistoryService GiftHistory
 @inject OpenBook.Application.Nonprofit.HouseholdService Households
 @inject SalesTaxService Taxes
+@inject TaxAreaService TaxAreas
 @inject PricingService Pricing
 @inject CustomerAccess Access
 @inject FormDesignService Designs
@@ -291,6 +292,10 @@
                                 }
                             </InputSelect>
                             <span class="hint">Where you deliver to them decides the rate. New invoices, receipts and estimates start with it.</span>
+                            @if (_byAddress is { NeedsPlus4: false } match)
+                            {
+                                <span class="hint">@L["At their address the rate is {0}%, from {1}'s files.", match.Total.ToString("0.####", System.Globalization.CultureInfo.CurrentCulture), match.State] <ActionLink Href="/sales-tax/by-address#customers">@L["Rates by address"]</ActionLink></span>
+                            }
                         </div>
                     </div>
                     <div class="row">
@@ -503,6 +508,9 @@
     private IReadOnlyList<Invoice> _invoices = [];
     private IReadOnlyList<CustomerPayment> _payments = [];
     private IReadOnlyList<TaxCode> _taxCodes = [];
+
+    /// <summary>What applies at their address, when their state's rate files are here.</summary>
+    private TaxAreaMatch? _byAddress;
     private IReadOnlyList<PriceLevel> _levels = [];
     private bool _ownCustomersOnly;
     private IReadOnlyList<CustomerSummary> _all = [];
@@ -555,6 +563,7 @@
             _invoices = await Invoices.ListAsync(id);
             _payments = await Payments.ListAsync(id);
             _designs = await Designs.ListAsync();
+            _byAddress = await TaxAreas.FindAsync(TaxAreaService.AddressOf(_customer).State, TaxAreaService.AddressOf(_customer).Zip);
         }
 
         Input ??= _customer is null

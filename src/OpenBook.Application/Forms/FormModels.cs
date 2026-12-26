@@ -247,7 +247,11 @@ public sealed record PayStubForm(
     string Currency,
     FormStyle Style,
     string? Message = null,
-    IReadOnlyList<PayStubLine>? Deductions = null);
+    IReadOnlyList<PayStubLine>? Deductions = null,
+    IReadOnlyList<PayStubTimeOff>? TimeOff = null);
+
+/// <summary>A sick leave or vacation balance on a pay stub, in hours: what the paycheck earned and used, the year so far, and what's left.</summary>
+public sealed record PayStubTimeOff(string Name, decimal Earned, decimal Used, decimal UsedYearToDate, decimal Balance);
 
 /// <summary>Renders forms to PDF. Implemented with MigraDoc in Infrastructure.</summary>
 public interface IFormRenderer
