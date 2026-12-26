@@ -39,8 +39,10 @@ Download transactions from your bank's website and import them, instead of typin
 1. On the Banking page, select **Import** on the account.
 2. Choose the **statement file**. OpenBook reads:
    - **OFX, QFX or QBO** files (often called "Quicken", "Money" or "QuickBooks Web Connect" downloads). These are the most reliable.
-   - **CSV** files, with a date, a description and either one amount column or separate money-out and money-in columns. Lines some banks put above the column headings (the account name, a balance, the dates covered) are skipped.
+   - **CSV** files, with a date, a description and either one amount column or separate money-out and money-in columns. Lines some banks put above the column headings (the account name, a balance, the dates covered) are skipped. A file without headings (Wells Fargo's) is read by what its columns hold, and the page says so. Amounts without a sign take it from a column that says debit or credit, or from "DR" or "CR" after the amount.
 3. **Check how the file was read.** For CSV files OpenBook shows which columns it used, how it read the dates and which sign it took as money out. If every date in the file would make sense both month-first and day-first, it says so; check a few dates against your statement. Amounts it can't read with certainty are flagged rather than guessed.
+
+   If a column was taken for the wrong thing, select **Choose the columns yourself**: say which is the date, the amount (or money out and money in), the one that says debit or credit, the description, the check number and the memo, then **Read the file this way**. The choice opens by itself for a file OpenBook can't make out. What you choose, the way the dates are written and what a positive amount means are remembered for this account, so the next file of the same kind is read the same way; **Let OpenBook work it out instead** goes back.
 4. Untick any lines you don't want, then **Send to review**.
 
 Nothing is posted yet. Lines you've imported before are skipped, so overlapping downloads are safe.
@@ -53,10 +55,17 @@ Instead of downloading files, an accountant can connect accounts through SimpleF
 
 Select **Review** (or **… to review**) on the account. Each pending line can be:
 
-- **Matched** to a transaction already in OpenBook with the same amount, dated up to 25 days before the bank's line (a mailed check takes a while to clear) or up to 7 days after it: a check you wrote through Pay bills, a deposit you made from Undeposited Funds. When there are possible matches, a list shows them (pick the right one if there are several); select **Match**. Nothing new is posted, and the two are linked.
+- **Matched** to a transaction already in OpenBook with the same amount, dated up to 25 days before the bank's line (a mailed check takes a while to clear) or up to 7 days after it: a check you wrote through Pay bills, a deposit you made from Undeposited Funds. When there are possible matches, a list shows them (pick the right one if there are several); select **Match**. Nothing new is posted, and the two are linked. A check is found by its number too, up to six months after you wrote it. When one entry has several lines on the account (a returned payment and the bank's fee for it), each can match a line of its own.
 - **Paid to an open invoice or bill**: when money in matches what an open invoice still owes, or money out what an open bill owes, the invoice or bill is offered. **Receive payment and match** (or **Pay bill and match**) records the payment into this account on the line's date, with its reference, and matches the line to it in one step. So a customer's transfer doesn't have to be received, deposited and matched separately, and isn't added as income a second time. Receiving needs standard access to customers and sales, paying a bill to vendors and purchases; without it the line says so and waits.
 - **Added** as a new transaction: choose a **category** (and optionally a vendor or payee), then **Add**. Money going out that you'll pass on to a client can be billed straight away: choose them under **Bill to customer…** and the expense is marked billable to them at their default markup as it's added (it waits under **Sales → Billable expenses** for their next invoice). Lines a bank rule recognized arrive with their category filled in and a "Rule" badge. Lines with a category, and nothing recorded or owed that they match, can all be added at once with the button above the list; one that pays an open bill or invoice is left for you, so it isn't counted twice.
+- **A payment that came back**: when a line reads like a returned deposit ("RETURNED ITEM", "NSF", "CHARGEBACK") and a customer's payment of that amount went into this account, the payment is offered. **This payment came back** records its return on the line's date, makes the invoices it paid owed again, and matches the line. The bank's fee is usually a line of its own: add it to your bank fees. This needs standard access to customers and sales.
 - **Excluded**, for duplicates or lines that never happened in this account. Not for personal spending: see below.
+
+### The sure ones, all at once
+
+**Match the … sure ones**, above the list, matches every line marked **Sure match** in one go. A match is sure when the check number and the amount are the same, or when one entry in the books has the amount, within 3 days of the bank's date, and no other line, open invoice or open bill has it. Everything else is left for you to look at, and a line matched this way can be put back from the **Matched** tab.
+
+A line no rule recognizes, from someone you've added a line for before on this account, arrives with the category (and vendor, class and location) you gave it last time, and a **Same as last time** badge. Check it, change it if it's something else this time, and **Add**. If you find yourself agreeing every time, make it a rule.
 
 ### Personal spending from a business account
 

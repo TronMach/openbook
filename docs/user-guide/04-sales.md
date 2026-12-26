@@ -196,6 +196,8 @@ A check that bounces, or a transfer the bank reverses, isn't voided: the payment
 - **The bank's fee**, if it charged one, and the account it goes to (**Bank Service Charges** unless you choose another).
 - **Why it came back**, for example "insufficient funds".
 
+If the return is on your bank's feed, you can record it there instead: see [Reviewing imported transactions](06-banking.md#reviewing-imported-transactions).
+
 **Record the returned payment** takes the money (and the fee) out of the bank it was deposited to on that date, takes back any early payment discount, and makes the invoices it paid owed again from that date. Agings and statements on earlier dates still show them paid; the statement lists the return as its own line. Any credit the payment left with the customer is gone. On the cash basis the income comes off on the day it came back. To charge the customer a fee for it, make an invoice.
 
 The payment shows **Returned by the bank**, with the picture of the check open on its page if it was recorded from a scanned check, and can't then be changed, voided, refunded or applied; nor can its deposit be changed or voided. If it was recorded by mistake, **Take the return back** puts everything as it was, unless one of its invoices has been paid another way since. A payment still waiting in **Undeposited Funds** never reached the bank: void it instead.

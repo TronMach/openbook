@@ -26,11 +26,21 @@ public sealed record FeedSuggestion(Guid CategoryAccountId, string? Payee, Guid?
     IReadOnlyList<BankSplit>? Splits = null);
 
 /// <summary>A transaction already in the books that looks like the line: same amount, near its day (<see cref="BankFeedService.LooksLike"/>).</summary>
-public sealed record FeedMatch(Guid JournalEntryId, long EntryNumber, DateOnly Date, decimal Amount, string Description, string Source, Guid? SourceId);
+/// <param name="CheckNumber">The number of the check it was paid with, without leading zeros.</param>
+/// <param name="IsPart">One of the entry's lines on this account: the bank lists a returned check and its fee for it apart.</param>
+public sealed record FeedMatch(Guid JournalEntryId, long EntryNumber, DateOnly Date, decimal Amount, string Description, string Source, Guid? SourceId,
+    string? CheckNumber = null, bool IsPart = false);
+
+/// <summary>What the last line of the same payee on the account was added as, for a line no rule fits.</summary>
+/// <param name="Date">That line's date.</param>
+public sealed record FeedLastTime(Guid CategoryAccountId, string? Payee, Guid? VendorId, Guid? ClassId, Guid? LocationId, DateOnly Date);
 
 /// <param name="Matches">Entries for exactly this amount.</param>
 /// <param name="PartMatches">Smaller entries near it, the same way round, that several of could add up to it.</param>
-public sealed record FeedReviewItem(BankFeedItem Item, FeedSuggestion? Suggestion, IReadOnlyList<FeedMatch> Matches, IReadOnlyList<FeedMatch> PartMatches);
+/// <param name="SureMatch">The entry it can only be: nothing else has the amount, and the check number is the same or the days are close.</param>
+/// <param name="LastTime">Set when no rule fits and a line of the same payee was added before.</param>
+public sealed record FeedReviewItem(BankFeedItem Item, FeedSuggestion? Suggestion, IReadOnlyList<FeedMatch> Matches, IReadOnlyList<FeedMatch> PartMatches,
+    Guid? SureMatch = null, FeedLastTime? LastTime = null);
 
 /// <summary>Add a line as a new spend or receive in this category.</summary>
 /// <param name="Splits">Instead of one category: lines adding up to the bank line.</param>
@@ -75,6 +85,9 @@ public sealed class BankFeedService(
 
     /// <summary>How long after its date an entry can be matched by hand: banks may refuse a check after six months.</summary>
     public const int LatestClearingDays = 180;
+
+    /// <summary>How far apart in days the bank's line and the only entry for its amount may be to be the same without a look.</summary>
+    public const int SureDays = 3;
     private const int MostPartMatches = 30;
 
     /// <summary>Reads a CSV or OFX/QFX/QBO statement and flags lines already imported or already in the books.</summary>
@@ -214,21 +227,109 @@ public sealed class BankFeedService(
             return [];
         var rules = await ActiveRulesAsync(ct);
         var candidates = await MatchCandidatesAsync(accountId, ct);
+        var sure = status == BankFeedStatus.Pending ? await SureMatchesAsync(accountId, items, candidates, ct) : new Dictionary<Guid, Guid>();
+        var lastTimes = status == BankFeedStatus.Pending
+            ? await LastTimesAsync(accountId, [.. items.Where(i => !rules.Any(r => r.Fits(i)))], ct) : new Dictionary<Guid, FeedLastTime>();
         return items.Select(item =>
         {
             var rule = item.Status == BankFeedStatus.Pending ? rules.FirstOrDefault(r => r.Fits(item)) : null;
             var suggestion = rule is null ? null : new FeedSuggestion(rule.CategoryAccountId, rule.Payee, rule.VendorId, rule, rule.ClassId, rule.LocationId, rule.SplitsFor(Math.Abs(item.Amount)));
             var matches = item.Status == BankFeedStatus.Pending
                 ? candidates.Where(c => LooksLike(c, item))
-                    .OrderBy(c => Math.Abs(c.Date.DayNumber - item.Date.DayNumber)).Take(5).ToList()
+                    .OrderByDescending(c => c.JournalEntryId == sure.GetValueOrDefault(item.Id)).ThenByDescending(c => SameCheck(c, item))
+                    .ThenBy(c => Math.Abs(c.Date.DayNumber - item.Date.DayNumber)).Take(5).ToList()
                 : [];
             var parts = item.Status == BankFeedStatus.Pending
-                ? candidates.Where(c => c.Amount != item.Amount && Math.Sign(c.Amount) == Math.Sign(item.Amount) && Math.Abs(c.Amount) < Math.Abs(item.Amount)
+                ? candidates.Where(c => !c.IsPart && c.Amount != item.Amount && Math.Sign(c.Amount) == Math.Sign(item.Amount) && Math.Abs(c.Amount) < Math.Abs(item.Amount)
                         && Math.Abs(c.Date.DayNumber - item.Date.DayNumber) <= MatchWindowDays)
                     .OrderBy(c => c.Date).ThenBy(c => c.EntryNumber).Take(MostPartMatches).ToList()
                 : [];
-            return new FeedReviewItem(item, suggestion, matches, parts);
+            return new FeedReviewItem(item, suggestion, matches, parts, sure.TryGetValue(item.Id, out var entry) ? entry : null, lastTimes.GetValueOrDefault(item.Id));
         }).ToList();
+    }
+
+    /// <summary>Matches every line that can only be one entry (<see cref="FeedReviewItem.SureMatch"/>), all in one save.</summary>
+    /// <returns>How many lines were matched.</returns>
+    public async Task<int> MatchSureAsync(Guid accountId, CancellationToken ct = default)
+    {
+        BankingRules.EnsureBankingAccount((await accounts.GetChartAsync(ct)).Get(accountId));
+        var items = (await bank.ListFeedItemsAsync(accountId, ct)).Where(i => i.Status == BankFeedStatus.Pending).ToList();
+        var sure = await SureMatchesAsync(accountId, items, await MatchCandidatesAsync(accountId, ct), ct);
+        foreach (var item in items)
+        {
+            if (!sure.TryGetValue(item.Id, out var entry))
+                continue;
+            var before = Snapshot(item);
+            item.MarkMatched([entry], clock.UtcNow, user.Actor);
+            bank.Add(Audit(item, before));
+        }
+
+        if (sure.Count > 0)
+            await bank.SaveChangesAsync(ct);
+        return sure.Count;
+    }
+
+    /// <summary>
+    /// The lines that can only be one entry. With the same check number and amount it's that check, however long it took to
+    /// clear. Otherwise there's one entry for the amount, within <see cref="SureDays"/>, no other line or open invoice or bill
+    /// it could be, and no check number that says otherwise.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<Guid, Guid>> SureMatchesAsync(Guid accountId, List<BankFeedItem> pending, List<FeedMatch> candidates, CancellationToken ct)
+    {
+        var sure = new Dictionary<Guid, Guid>();
+        var byAmount = candidates.ToLookup(c => c.Amount);
+        List<(DateOnly Date, decimal Amount)>? open = null;
+        foreach (var item in pending.Where(i => !i.PossibleDuplicate))
+        {
+            var likely = byAmount[item.Amount].Where(c => LooksLike(c, item)).ToList();
+            if (likely.Count == 0)
+                continue;
+            var twins = pending.Where(i => i.Id != item.Id && i.Amount == item.Amount).ToList();
+            var check = likely.Where(c => SameCheck(c, item)).ToList();
+            if (check.Count > 0)
+            {
+                if (check.Count == 1 && !twins.Any(t => SameCheck(check[0], t)))
+                    sure[item.Id] = check[0].JournalEntryId;
+                continue;
+            }
+
+            if (likely.Count != 1 || twins.Any(t => LooksLike(likely[0], t))
+                || Math.Abs(likely[0].Date.DayNumber - item.Date.DayNumber) > SureDays
+                || likely[0].CheckNumber is not null && FeedText.CheckNumber(item) is not null)
+                continue;
+            open ??= await OpenDocumentsAsync(accountId, ct);
+            if (!open.Any(d => d.Amount == item.Amount && d.Date <= item.Date))
+                sure[item.Id] = likely[0].JournalEntryId;
+        }
+
+        return sure;
+    }
+
+    /// <summary>For each line, how the latest added line of the same payee went into the books, if its one category can still be used.</summary>
+    private async Task<IReadOnlyDictionary<Guid, FeedLastTime>> LastTimesAsync(Guid accountId, List<BankFeedItem> pending, CancellationToken ct)
+    {
+        var result = new Dictionary<Guid, FeedLastTime>();
+        var wanted = pending.Select(i => (Item: i, Who: FeedText.Who(i))).Where(x => x.Who is not null).ToLookup(x => (x.Item.IsMoneyIn, x.Who!), x => x.Item);
+        if (wanted.Count == 0)
+            return result;
+        var latest = (await bank.ListFeedItemsAsync(accountId, ct))
+            .Where(i => i.Status == BankFeedStatus.Added && i.BankTransactionId is not null)
+            .Select(i => (Item: i, Key: (i.IsMoneyIn, FeedText.Who(i) ?? "")))
+            .Where(x => wanted.Contains(x.Key))
+            .GroupBy(x => x.Key).Select(g => g.OrderByDescending(x => x.Item.Date).ThenByDescending(x => x.Item.Id).First()).ToList();
+        var transactions = await bank.GetTransactionsAsync([.. latest.Select(x => x.Item.BankTransactionId!.Value)], ct);
+        var chart = await accounts.GetChartAsync(ct);
+        foreach (var (item, key) in latest)
+        {
+            if (transactions.GetValueOrDefault(item.BankTransactionId!.Value) is not { Status: BankTransactionStatus.Posted } transaction
+                || await banking.SplitsAsync(transaction, ct) is not [var split]
+                || chart.Find(split.AccountId) is not { IsActive: true })
+                continue;
+            foreach (var line in wanted[key])
+                result[line.Id] = new FeedLastTime(split.AccountId, transaction.Payee, transaction.VendorId, split.ClassId, transaction.LocationId, item.Date);
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -278,8 +379,9 @@ public sealed class BankFeedService(
         if (ids.Count == 0)
             throw new DomainException("feed.match_not_found", "Choose what this line matches.");
         var item = await PendingAsync(itemId, ct);
-        var available = (await MatchCandidatesAsync(item.AccountId, ct)).ToDictionary(c => c.JournalEntryId);
-        var chosen = ids.Select(id => available.GetValueOrDefault(id)
+        var available = (await MatchCandidatesAsync(item.AccountId, ct)).ToLookup(c => c.JournalEntryId);
+        // One entry can stand for the line by one of its own lines; several are each taken whole.
+        var chosen = ids.Select(id => (ids.Count == 1 ? available[id].FirstOrDefault(c => c.Amount == item.Amount) : null) ?? available[id].FirstOrDefault(c => !c.IsPart)
             ?? throw new DomainException("feed.match_not_found", "That transaction isn't on this account, is voided, or is already matched.")).ToList();
         var total = chosen.Sum(c => c.Amount);
         if (total != item.Amount)
@@ -448,25 +550,40 @@ public sealed class BankFeedService(
     private async Task<List<FeedMatch>> MatchCandidatesAsync(Guid accountId, CancellationToken ct)
     {
         var chart = await accounts.GetChartAsync(ct);
-        var matched = (await bank.ListFeedItemsAsync(accountId, ct))
-            .Where(i => i.Status == BankFeedStatus.Matched).SelectMany(i => i.MatchedEntryIds)
-            .Concat((await bank.ListFeedItemsAsync(accountId, ct)).Where(i => i.Status == BankFeedStatus.Added && i.BankTransactionId is not null)
-                .Select(i => i.BankTransactionId!.Value))
-            .ToHashSet();
+        var feed = await bank.ListFeedItemsAsync(accountId, ct);
+        var matched = FeedCoverage.ByEntry(feed);
+        var added = feed.Where(i => i.Status == BankFeedStatus.Added && i.BankTransactionId is not null).Select(i => i.BankTransactionId!.Value).ToHashSet();
         var lines = (await bank.GetAccountLinesAsync(accountId, ct)).Where(l => !l.IsVoidPair).ToList();
         var documents = await bank.GetTransactionsAsync(lines.Where(l => l.SourceId is not null).Select(l => l.SourceId!.Value).Distinct().ToList(), ct);
-        return lines
-            .GroupBy(l => l.JournalEntryId)
-            .Select(g => (Entry: g.Key, First: g.First(), Amount: g.Sum(l => l.Amount)))
-            .Where(e => !matched.Contains(e.Entry) && !(e.First.SourceId is { } s && matched.Contains(s)) && e.Amount != 0m)
-            .Select(e => new FeedMatch(e.Entry, e.First.EntryNumber, e.First.Date, e.Amount,
-                BankingRules.Describe(chart, accountId, e.First, e.First.SourceId is { } id ? documents.GetValueOrDefault(id) : null),
-                e.First.Source, e.First.SourceId))
-            .ToList();
+        var checks = await bank.GetCheckNumbersAsync(accountId, ct);
+        var found = new List<FeedMatch>();
+        foreach (var entry in lines.Where(l => !(l.SourceId is { } s && added.Contains(s))).GroupBy(l => l.JournalEntryId))
+        {
+            var left = FeedCoverage.Left([.. entry], matched.GetValueOrDefault(entry.Key));
+            var total = left.Sum(l => l.Amount);
+            if (total == 0m)
+                continue;
+            var first = left[0];
+            var whole = new FeedMatch(entry.Key, first.EntryNumber, first.Date, total,
+                BankingRules.Describe(chart, accountId, first, first.SourceId is { } id ? documents.GetValueOrDefault(id) : null),
+                first.Source, first.SourceId, FeedText.Number(checks.GetValueOrDefault(entry.Key)));
+            found.Add(whole);
+            // The bank may list the lines of one entry apart: a returned check and its fee, a pay day's checks.
+            if (left.Count > 1)
+            {
+                found.AddRange(left.Where(l => l.Amount != total && l.Amount != 0m).DistinctBy(l => l.Amount)
+                    .Select(l => whole with { Amount = l.Amount, IsPart = true, Description = l.LineMemo is { } memo ? $"{whole.Description} · {memo}" : whole.Description }));
+            }
+        }
+
+        return found;
     }
 
-    /// <summary>Whether an entry is likely what the bank's line shows: the same amount, from a week after the line's day to <see cref="ClearingDays"/> before it.</summary>
-    internal static bool LooksLike(FeedMatch entry, BankFeedItem item) => entry.Amount == item.Amount && IsNear(entry, item, ClearingDays);
+    /// <summary>Whether an entry is likely what the bank's line shows: the same amount, from a week after the line's day to <see cref="ClearingDays"/> before it, or <see cref="LatestClearingDays"/> with the same check number.</summary>
+    internal static bool LooksLike(FeedMatch entry, BankFeedItem item) =>
+        entry.Amount == item.Amount && IsNear(entry, item, entry.CheckNumber is not null && SameCheck(entry, item) ? LatestClearingDays : ClearingDays);
+
+    private static bool SameCheck(FeedMatch entry, BankFeedItem item) => entry.CheckNumber is { } number && number == FeedText.CheckNumber(item);
 
     private static bool IsNear(FeedMatch entry, BankFeedItem item, int before) => item.Date.DayNumber - entry.Date.DayNumber is var days && days >= -MatchWindowDays && days <= before;
 

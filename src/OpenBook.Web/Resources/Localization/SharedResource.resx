@@ -353,6 +353,9 @@
   <data name="A CSV with Donor, Date and Amount columns, and Description, Reference, In kind (Yes or No), Goods value and Goods description if it has them. Each donor must already be a customer with that name. Nothing is imported unless every row can be. Gifts already there with the same donor, date, amount and reference are left out, so a file can be imported again." xml:space="preserve">
     <value>A CSV with Donor, Date and Amount columns, and Description, Reference, In kind (Yes or No), Goods value and Goods description if it has them. Each donor must already be a customer with that name. Nothing is imported unless every row can be. Gifts already there with the same donor, date, amount and reference are left out, so a file can be imported again.</value>
   </data>
+  <data name="A customer's payment of this amount may have come back. Recording that needs standard access to sales: ask an admin." xml:space="preserve">
+    <value>A customer's payment of this amount may have come back. Recording that needs standard access to sales: ask an admin.</value>
+  </data>
   <data name="A database login that isn't a superuser" xml:space="preserve">
     <value>A database login that isn't a superuser</value>
   </data>
@@ -1916,6 +1919,9 @@
   <data name="Choose an item…" xml:space="preserve">
     <value>Choose an item…</value>
   </data>
+  <data name="Choose the columns yourself" xml:space="preserve">
+    <value>Choose the columns yourself</value>
+  </data>
   <data name="Choose the employee" xml:space="preserve">
     <value>Choose the employee</value>
   </data>
@@ -3299,6 +3305,9 @@
   <data name="Filled in from the check: received today, by check, into Undeposited Funds until you make the deposit, with the check's date in the memo. Check it against the picture, then save: the picture is attached to the payment and the check leaves the list." xml:space="preserve">
     <value>Filled in from the check: received today, by check, into Undeposited Funds until you make the deposit, with the check's date in the memo. Check it against the picture, then save: the picture is attached to the payment and the check leaves the list.</value>
   </data>
+  <data name="Filled in from the last line like this one, on {0}" xml:space="preserve">
+    <value>Filled in from the last line like this one, on {0}</value>
+  </data>
   <data name="Filter charges" xml:space="preserve">
     <value>Filter charges</value>
   </data>
@@ -4649,6 +4658,9 @@
   <data name="Legal structure" xml:space="preserve">
     <value>Legal structure</value>
   </data>
+  <data name="Let OpenBook work it out instead" xml:space="preserve">
+    <value>Let OpenBook work it out instead</value>
+  </data>
   <data name="Let people sign in with their Microsoft (Entra ID), Google or other OpenID Connect account. Only people who already have a user here (with the same email) or a waiting invitation get in; the provider's own two-factor check replaces OpenBook's." xml:space="preserve">
     <value>Let people sign in with their Microsoft (Entra ID), Google or other OpenID Connect account. Only people who already have a user here (with the same email) or a waiting invitation get in; the provider's own two-factor check replaces OpenBook's.</value>
   </data>
@@ -4693,6 +4705,9 @@
   </data>
   <data name="Lines of invoices, bills and journal entries" xml:space="preserve">
     <value>Lines of invoices, bills and journal entries</value>
+  </data>
+  <data name="Lines with one possible match: the same amount, and the same check number or a date within 3 days" xml:space="preserve">
+    <value>Lines with one possible match: the same amount, and the same check number or a date within 3 days</value>
   </data>
   <data name="Link" xml:space="preserve">
     <value>Link</value>
@@ -4865,6 +4880,12 @@
   <data name="Married filing separately (Alabama MS; North Carolina withholds it as single)" xml:space="preserve">
     <value>Married filing separately (Alabama MS; North Carolina withholds it as single)</value>
   </data>
+  <data name="Match the sure one" xml:space="preserve">
+    <value>Match the sure one</value>
+  </data>
+  <data name="Match the {0} sure ones" xml:space="preserve">
+    <value>Match the {0} sure ones</value>
+  </data>
   <data name="Match up to (% of pay)" xml:space="preserve">
     <value>Match up to (% of pay)</value>
   </data>
@@ -4955,8 +4976,14 @@
   <data name="Money in the bank" xml:space="preserve">
     <value>Money in the bank</value>
   </data>
+  <data name="Money is in" xml:space="preserve">
+    <value>Money is in</value>
+  </data>
   <data name="Money out" xml:space="preserve">
     <value>Money out</value>
+  </data>
+  <data name="Money out and money in columns" xml:space="preserve">
+    <value>Money out and money in columns</value>
   </data>
   <data name="Money taken now for something given later (services and non-inventory products only)" xml:space="preserve">
     <value>Money taken now for something given later (services and non-inventory products only)</value>
@@ -5720,6 +5747,9 @@
   <data name="Nothing due this week" xml:space="preserve">
     <value>Nothing due this week</value>
   </data>
+  <data name="Nothing else in the books has this amount around this date, or the check number is the same" xml:space="preserve">
+    <value>Nothing else in the books has this amount around this date, or the check number is the same</value>
+  </data>
   <data name="Nothing has been emailed or texted from OpenBook yet." xml:space="preserve">
     <value>Nothing has been emailed or texted from OpenBook yet.</value>
   </data>
@@ -5905,6 +5935,9 @@
   </data>
   <data name="Once the server is connected, your own people open OpenBook at its Tailscale address, in the office too." xml:space="preserve">
     <value>Once the server is connected, your own people open OpenBook at its Tailscale address, in the office too.</value>
+  </data>
+  <data name="One amount column" xml:space="preserve">
+    <value>One amount column</value>
   </data>
   <data name="One company is open at a time. Opening another backs up this one first, closes it, and opens the other at the same address. Each company has its own users, settings and backups." xml:space="preserve">
     <value>One company is open at a time. Opening another backs up this one first, closes it, and opens the other at the same address. Each company has its own users, settings and backups.</value>
@@ -6163,6 +6196,9 @@
   </data>
   <data name="OpenBook read these from the headings. Correct any that are wrong: columns with the same meaning are added together, and your choices are kept for the next file." xml:space="preserve">
     <value>OpenBook read these from the headings. Correct any that are wrong: columns with the same meaning are added together, and your choices are kept for the next file.</value>
+  </data>
+  <data name="OpenBook remembers what you choose for this account's next file of the same kind." xml:space="preserve">
+    <value>OpenBook remembers what you choose for this account's next file of the same kind.</value>
   </data>
   <data name="OpenBook sees this browser at {0}: {1}." xml:space="preserve">
     <value>OpenBook sees this browser at {0}: {1}.</value>
@@ -6697,6 +6733,9 @@
   </data>
   <data name="Payment recorded." xml:space="preserve">
     <value>Payment recorded.</value>
+  </data>
+  <data name="Payment that came back" xml:space="preserve">
+    <value>Payment that came back</value>
   </data>
   <data name="Payment voided." xml:space="preserve">
     <value>Payment voided.</value>
@@ -7264,6 +7303,12 @@
   </data>
   <data name="Read on this server" xml:space="preserve">
     <value>Read on this server</value>
+  </data>
+  <data name="Read the file this way" xml:space="preserve">
+    <value>Read the file this way</value>
+  </data>
+  <data name="Read the way you chose for this account's last file like it." xml:space="preserve">
+    <value>Read the way you chose for this account's last file like it.</value>
   </data>
   <data name="Read them with Claude (sent to Anthropic)" xml:space="preserve">
     <value>Read them with Claude (sent to Anthropic)</value>
@@ -7919,6 +7964,9 @@
   <data name="Salespeople limited to their own customers also reach the customers of the territories they cover. Sub-customers without a territory of their own go with this one." xml:space="preserve">
     <value>Salespeople limited to their own customers also reach the customers of the territories they cover. Sub-customers without a territory of their own go with this one.</value>
   </data>
+  <data name="Same as last time" xml:space="preserve">
+    <value>Same as last time</value>
+  </data>
   <data name="Save" xml:space="preserve">
     <value>Save</value>
   </data>
@@ -8077,6 +8125,9 @@
   </data>
   <data name="Say who pays you and which bank account the money goes into. After that, each statement's codes are given accounts once and remembered." xml:space="preserve">
     <value>Say who pays you and which bank account the money goes into. After that, each statement's codes are given accounts once and remembered.</value>
+  </data>
+  <data name="Says debit or credit" xml:space="preserve">
+    <value>Says debit or credit</value>
   </data>
   <data name="Scan checks" xml:space="preserve">
     <value>Scan checks</value>
@@ -8804,6 +8855,9 @@
   <data name="Support file" xml:space="preserve">
     <value>Support file</value>
   </data>
+  <data name="Sure match" xml:space="preserve">
+    <value>Sure match</value>
+  </data>
   <data name="Switch company" xml:space="preserve">
     <value>Switch company</value>
   </data>
@@ -9235,6 +9289,9 @@
   </data>
   <data name="The file's details" xml:space="preserve">
     <value>The file's details</value>
+  </data>
+  <data name="The first line names the columns" xml:space="preserve">
+    <value>The first line names the columns</value>
   </data>
   <data name="The first month of your financial year: where reports' year and the year-end close start. Changing it doesn't alter any transactions." xml:space="preserve">
     <value>The first month of your financial year: where reports' year and the year-end close start. Changing it doesn't alter any transactions.</value>
@@ -9758,6 +9815,9 @@
   <data name="This draft was discarded or saved by someone else." xml:space="preserve">
     <value>This draft was discarded or saved by someone else.</value>
   </data>
+  <data name="This file doesn't name its columns, so OpenBook went by what's in them. Check a few lines below against your statement." xml:space="preserve">
+    <value>This file doesn't name its columns, so OpenBook went by what's in them. Check a few lines below against your statement.</value>
+  </data>
   <data name="This invitation has expired, been withdrawn or already been used. Ask whoever invited you for a new one." xml:space="preserve">
     <value>This invitation has expired, been withdrawn or already been used. Ask whoever invited you for a new one.</value>
   </data>
@@ -9808,6 +9868,9 @@
   </data>
   <data name="This paycheck's amounts were typed, not calculated." xml:space="preserve">
     <value>This paycheck's amounts were typed, not calculated.</value>
+  </data>
+  <data name="This payment came back" xml:space="preserve">
+    <value>This payment came back</value>
   </data>
   <data name="This PDF holds its own text, so the figures are read exactly; which part each belongs to can still be wrong. Nothing leaves this computer." xml:space="preserve">
     <value>This PDF holds its own text, so the figures are read exactly; which part each belongs to can still be wrong. Nothing leaves this computer.</value>
@@ -10793,6 +10856,9 @@
   <data name="Which claims" xml:space="preserve">
     <value>Which claims</value>
   </data>
+  <data name="Which column is which" xml:space="preserve">
+    <value>Which column is which</value>
+  </data>
   <data name="Which form" xml:space="preserve">
     <value>Which form</value>
   </data>
@@ -11584,6 +11650,9 @@
   </data>
   <data name="{0} · last {1}" xml:space="preserve">
     <value>{0} · last {1}</value>
+  </data>
+  <data name="{0} · paid {1}" xml:space="preserve">
+    <value>{0} · paid {1}</value>
   </data>
   <data name="{0} · used unless a customer or document has another" xml:space="preserve">
     <value>{0} · used unless a customer or document has another</value>
