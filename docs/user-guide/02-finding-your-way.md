@@ -7,7 +7,7 @@ Every page has the same bar across the top:
 - **The menu**: Home, Sales, Purchases, Inventory, Banking, Payroll, Projects, Reports and Accounting (the order depends on your edition, below; Inventory only when you keep stock), then **Settings**. The simple view's menu has the same areas in the same order. **Payroll** is always there, so it can be found before it's turned on. **Accounting** holds the chart of accounts, the journal, fixed assets, loans and closing the books; the dashboard is **Reports → Figures at a glance**. Each has a small picture beside its name (a bank for **Banking**, a box for **Inventory**, a chart for **Reports**), the same picture wherever that area appears, so you can spot it at a glance.
 - **Go to…** is the one box in the top bar: type part of the name of any page, report, setting, customer, vendor, product or document and go straight to it (see [Go to anything](#go-to-anything)). **Ctrl + K** or `/` opens the same box on any page.
 - **Help** opens a short menu: **The guide for this page** (the chapter of this guide about the page you're on, see [Help inside OpenBook](#help-inside-openbook)), **The whole user guide**, **Keyboard shortcuts**, **Use with an AI** and **Send feedback** (see [Use with an AI](#use-with-an-ai) and [Send feedback](#send-feedback)).
-- **Your username** opens a menu of your own things: who you're signed in as and your role, **Password and sessions**, **Two-factor sign-in**, **Passkeys**, **Offline capture on your phone**, **Language and region**, **Theme** (automatic, light or dark), **Switch to simple view** (a menu bar by task and a home page that walks through each step; see [The simple view](28-simple-view.md)), **Customize the top bar** (see below), **Show the menu as drop-downs**, **Hide the menu pictures** (names only; **Show the menu pictures** brings them back, and the choice is remembered wherever you sign in), and **Sign out**.
+- **Your username** opens a menu of your own things: who you're signed in as and your role, **Password and sessions**, **Two-factor sign-in**, **Passkeys**, **Offline capture on your phone**, **Language and region**, **Accessibility**, **Theme** (automatic, light or dark), **Switch to simple view** (a menu bar by task and a home page that walks through each step; see [The simple view](28-simple-view.md)), **Customize the top bar** (see below), **Show the menu as drop-downs**, **Hide the menu pictures** (names only; **Show the menu pictures** brings them back, and the choice is remembered wherever you sign in), and **Sign out**.
 
 ### The menu as a bar or as drop-downs
 
@@ -154,6 +154,7 @@ The main ones:
 | `Ctrl` + `Enter` | Save the form you're typing in |
 | `Esc` | Close an open menu, a picker's list or a full-screen preview |
 | `Alt` + `Q` | Jump to the quick-entry row in an account register |
+| `Alt` + `N` | Show or hide a number on every link, button and box ([Show numbers](#show-numbers)) |
 | `g` then `?` | Open this guide at the chapter for the page you're on |
 | `g` then `1` to `9` | The first to ninth page on your top bar after **Home** (with the menu shown as a bar) |
 | `g` then a letter | **Go to**: `h` home, `s` sales, `p` purchases, `b` banking, `i` inventory, `j` journal, `r` reports, `a` accounts, `c` customers, `v` vendors |
@@ -175,9 +176,31 @@ On the lines of invoices, sales receipts, estimates, orders, credit memos, bills
 
 A blank line always waits at the end of those lines and isn't saved. `Tab` from a line's last box goes on to the next line (the × that removes a line is for the mouse; `Ctrl` + `Delete` does it from the keyboard). Clicking into a quantity, rate or amount selects what's there, so what you type replaces it.
 
-Single-key shortcuts are ignored while you're typing in a field, so they never get in the way of data entry. They're also ignored when the keys come as fast as a dictated word, so saying "next" with no box selected doesn't open a page. To turn them off altogether, open **Help → Keyboard shortcuts** and untick **Single-key shortcuts**: the ones with Ctrl or Alt stay on. The choice is remembered on that browser.
+Single-key shortcuts are ignored while you're typing in a field, so they never get in the way of data entry. They're also ignored when the keys come as fast as a dictated word, so saying "next" with no box selected doesn't open a page. To turn them off altogether, open **Help → Accessibility** (or **Help → Keyboard shortcuts**) and untick **Single-key shortcuts**: the ones with Ctrl or Alt stay on. The choice is remembered on that browser.
 
 The home page has a **Work faster with the keyboard** card with five of them. **Hide this card** puts it away for you (not for anyone else); **Show the keyboard card on the home page again**, at the bottom of the shortcuts page, brings it back.
+
+## Easier to see, point at and say
+
+**Help → Accessibility** (also in the menu under your username) gathers what makes OpenBook easier to use with an eye tracker, by voice, on a touch screen or with a shaky hand. Each choice works as soon as you make it, and is remembered on that browser.
+
+- **Bigger buttons and boxes**: buttons, menus, tick boxes, links in lists and table rows get bigger, with more room between them.
+- **Show numbers** and **Show numbers on every page**: see below.
+- **Single-key shortcuts**: untick it if words you dictate, or stray key presses, open other pages.
+- **Colors**: as your computer is set, **Light** or **Dark**.
+- **Switch to simple view**: a shorter menu, and a home page that shows each step of the work ([chapter 28](28-simple-view.md)).
+
+For bigger text, zoom the page: `Ctrl` and `+` makes everything bigger, `Ctrl` and `0` goes back.
+
+### Show numbers
+
+`Alt` + `N`, or **Help → Show numbers**, puts a number on every link, button and box in view. Say or type a number, and OpenBook presses that link or button, or puts the cursor in that box. "Twenty three" works as well as "23". When another number starts the same way (2 and 23), it waits a moment for the rest; `Enter` goes at once. The numbers follow as you scroll, and what's still in view keeps its number.
+
+`Esc` or **Hide numbers** takes them away. They also go once a number has been used, unless **Show numbers on every page** is ticked.
+
+### When OpenBook asks first
+
+Before something is voided, removed or sent, a bar across the window asks, with **No, go back** at one end and what will happen, such as **Void this invoice**, at the other. The bar opens in the half of the window away from the button you pressed, and the second button wakes up a moment later, so neither a double press nor a resting gaze can answer for you. `Esc` goes back.
 
 ## Dark mode
 

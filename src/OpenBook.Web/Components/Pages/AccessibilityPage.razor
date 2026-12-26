@@ -1,0 +1,62 @@
+@page "/account/accessibility"
+@using OpenBook.Domain.Companies
+@inject ViewModeService Views
+
+<PageTitle>@L["Accessibility"] · OpenBook</PageTitle>
+
+<div class="wide" data-display-settings>
+    <h1>@L["Accessibility"]</h1>
+    <p class="muted">@L["How OpenBook looks and answers for you. Each choice works as soon as you make it and is kept in this browser."] <HelpLink Chapter="02-finding-your-way" Section="easier-to-see-point-at-and-say" Text="@L["More in the user guide"]" /></p>
+    <noscript><p class="alert notice">@L["These choices need JavaScript, which is off in this browser."]</p></noscript>
+
+    <div class="card">
+        <h2>@L["Easier to point at"]</h2>
+        <label class="check" data-large-targets hidden>
+            <input type="checkbox" aria-describedby="targets-hint" />
+            <span>@L["Bigger buttons and boxes"]</span>
+        </label>
+        <p id="targets-hint" class="hint">@L["Buttons, menus, tick boxes, links in lists and table rows get bigger, with more room between them. Good for an eye tracker, a touch screen or a shaky hand."]</p>
+    </div>
+
+    <div class="card">
+        <h2>@L["Easier by voice"]</h2>
+        <p>@L["Show numbers puts a number on every link, button and box in view. Say or type the number to press it, or to put the cursor in that box. Esc hides them."]</p>
+        <div class="actions"><button type="button" class="secondary" data-numbers-toggle aria-pressed="false" aria-keyshortcuts="Alt+N">@L["Show numbers"]</button> <span class="muted"><kbd data-key="Alt">Alt</kbd> + <kbd>N</kbd></span></div>
+        <label class="check" data-numbers-kept hidden style="margin-top: 1rem">
+            <input type="checkbox" />
+            <span>@L["Show numbers on every page"]</span>
+        </label>
+        <div data-single-keys hidden>
+            <label class="check"><input type="checkbox" checked aria-describedby="single-keys-hint" /> <span>@L["Single-key shortcuts"]</span></label>
+            <p id="single-keys-hint" class="hint">@L["Keys pressed on their own: g or n and then another key, / and ?. Turn them off if words you dictate, or stray key presses, open other pages. Shortcuts with Ctrl or Alt stay on. Kept for this browser."]</p>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>@L["Easier to see"]</h2>
+        <fieldset data-theme-choice hidden>
+            <legend>@L["Colors"]</legend>
+            <label class="check"><input type="radio" name="theme" value="auto" /> <span>@L["As this computer is set"]</span></label>
+            <label class="check"><input type="radio" name="theme" value="light" /> <span>@L["Light"]</span></label>
+            <label class="check"><input type="radio" name="theme" value="dark" /> <span>@L["Dark"]</span></label>
+        </fieldset>
+        <p class="hint">@L["For bigger text, zoom the page: Ctrl and + makes everything bigger, Ctrl and 0 goes back."]</p>
+    </div>
+
+    <div class="card">
+        <h2>@L["Fewer things on the screen"]</h2>
+        <p>@L["The simple view has a shorter menu and a home page that shows each step of the work."]</p>
+        <form method="post" action="/account/view">
+            <AntiforgeryToken />
+            <input type="hidden" name="view" value="@(_simple ? "Full" : "Simple")" />
+            <input type="hidden" name="returnUrl" value="/account/accessibility" />
+            <button type="submit" class="secondary">@(_simple ? L["Switch to full view"] : L["Switch to simple view"])</button>
+        </form>
+    </div>
+</div>
+
+@code {
+    private bool _simple;
+
+    protected override async Task OnInitializedAsync() => _simple = (await Views.CurrentAsync()).Mode == ViewMode.Simple;
+}
