@@ -521,6 +521,55 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.ToTable("BankConnections", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Banking.BankCsvLayout", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("AmountColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DateColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DateOrder")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("DirectionColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("HasHeader")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MemoColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MoneyInColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MoneyOutColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PayeeColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("PositiveIsMoneyOut")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ReferenceColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Shape")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("AccountId");
+
+                    b.ToTable("BankCsvLayouts", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Banking.BankFeedItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -10845,6 +10894,15 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Accounts");
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Banking.BankCsvLayout", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Banking.BankFeedItem", b =>

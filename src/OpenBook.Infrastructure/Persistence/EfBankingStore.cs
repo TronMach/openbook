@@ -196,6 +196,32 @@ internal sealed class EfBankingStore(OpenBookDbContext db) : IBankingStore
 
     public void Add(PositivePaySettings settings) => db.PositivePaySettings.Add(settings);
 
+    public Task<BankCsvLayout?> GetCsvLayoutAsync(Guid accountId, CancellationToken ct) => db.BankCsvLayouts.SingleOrDefaultAsync(l => l.AccountId == accountId, ct);
+
+    public void Add(BankCsvLayout layout) => db.BankCsvLayouts.Add(layout);
+
+    public void Remove(BankCsvLayout layout) => db.BankCsvLayouts.Remove(layout);
+
+    public async Task<IReadOnlyDictionary<Guid, string>> GetCheckNumbersAsync(Guid accountId, CancellationToken ct)
+    {
+        List<(Guid Entry, string Number)> found =
+        [
+            .. (await db.BankTransactions.Where(t => t.AccountId == accountId && t.Kind == BankTransactionKind.Spend && t.Reference != null)
+                .Select(t => new { t.JournalEntryId, Number = t.Reference! }).ToListAsync(ct)).Select(x => (x.JournalEntryId, x.Number)),
+            .. (await db.BillPayments.Where(p => p.PaymentAccountId == accountId && p.Reference != null)
+                .Select(p => new { p.JournalEntryId, Number = p.Reference! }).ToListAsync(ct)).Select(x => (x.JournalEntryId, x.Number)),
+            .. (await db.VendorDeposits.Where(d => d.PaidFromAccountId == accountId && d.Reference != null)
+                .Select(d => new { d.JournalEntryId, Number = d.Reference! }).ToListAsync(ct)).Select(x => (x.JournalEntryId, x.Number)),
+            .. (await db.CustomerRefunds.Where(r => r.PaymentAccountId == accountId && r.Reference != null)
+                .Select(r => new { r.JournalEntryId, Number = r.Reference! }).ToListAsync(ct)).Select(x => (x.JournalEntryId, x.Number)),
+            .. (await db.Retainers.SelectMany(r => r.Refunds).Where(r => r.PaymentAccountId == accountId && r.Reference != null)
+                .Select(r => new { r.JournalEntryId, Number = r.Reference! }).ToListAsync(ct)).Select(x => (x.JournalEntryId, x.Number)),
+            .. (await db.Paychecks.Where(p => p.BankAccountId == accountId && p.CheckNumber != null && p.JournalEntryId != null)
+                .Select(p => new { JournalEntryId = p.JournalEntryId!.Value, Number = p.CheckNumber! }).ToListAsync(ct)).Select(x => (x.JournalEntryId, x.Number)),
+        ];
+        return found.GroupBy(f => f.Entry).ToDictionary(g => g.Key, g => g.First().Number);
+    }
+
     public void Add(Reconciliation reconciliation) => db.Reconciliations.Add(reconciliation);
 
     public void Remove(Reconciliation reconciliation) => db.Reconciliations.Remove(reconciliation);

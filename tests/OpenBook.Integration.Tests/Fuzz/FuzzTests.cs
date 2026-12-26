@@ -65,6 +65,7 @@ public sealed class FuzzTests
         }, Seeds.PayRegisterRows, Seeds.PayRegisterLines, Seeds.PayRegisterSummary),
         new("iris-template", b => IrisFile.Fill(Text(b), IrisFile.Nec, [Seeds.IrisReturn]), Seeds.IrisTemplate),
         new("excel", b => Csv.Parse(ExcelFiles.TextOf(b))) { Binary = [Seeds.Workbook(), Seeds.Workbook(stored: true)] },
+        new("bank-csv", b => BankFile(Text(b)), Seeds.Statement, Seeds.BankWithoutHeadings, Seeds.BankDebitColumn),
         new("statement-values", b => StatementLine(Text(b)), Seeds.Statement),
         new("settlement-csv", b => OpenBook.Application.Settlements.SettlementReader.Read(Text(b), new DateOnly(2026, 3, 13)), Seeds.Settlement),
         new("owner-charges-csv", b => OpenBook.Application.Settlements.OwnerChargeReader.Read(Text(b)), Seeds.FuelCard, Seeds.Tolls),
@@ -402,6 +403,16 @@ public sealed class FuzzTests
     }
 
     // What the statement import does with each row's cells: dates in each order, amounts.
+    private static BankCsvFile BankFile(string text)
+    {
+        var records = Csv.Parse(text);
+        _ = BankCsv.Look(records);
+        var file = BankCsv.Read(records);
+        foreach (var record in file.Body)
+            _ = BankCsv.TryReadAmount(BankCsv.Field(record, file.Columns.Amount), out _, out _);
+        return BankCsv.Read(records, file.Columns with { HasHeader = !file.Columns.HasHeader });
+    }
+
     private static void StatementLine(string text)
     {
         foreach (var record in Csv.Parse(text))

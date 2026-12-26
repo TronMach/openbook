@@ -126,6 +126,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<RecurringExpense> RecurringExpenses => Set<RecurringExpense>();
     public DbSet<CashCount> CashCounts => Set<CashCount>();
     public DbSet<PositivePaySettings> PositivePaySettings => Set<PositivePaySettings>();
+    public DbSet<BankCsvLayout> BankCsvLayouts => Set<BankCsvLayout>();
 
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Territory> Territories => Set<Territory>();
@@ -829,6 +830,16 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(s => s.BankAccountNumber).HasMaxLength(34);
             b.Property(s => s.DateFormat).HasConversion<string>().HasMaxLength(30);
             b.HasOne<Account>().WithMany().HasForeignKey(s => s.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<BankCsvLayout>(b =>
+        {
+            b.ToTable("BankCsvLayouts");
+            b.HasKey(l => l.AccountId);
+            b.Property(l => l.Shape).HasMaxLength(BankCsvLayout.MaxShape);
+            b.Property(l => l.DateOrder).HasMaxLength(20);
+            b.Ignore(l => l.Columns);
+            b.HasOne<Account>().WithMany().HasForeignKey(l => l.AccountId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Segment>(b =>
