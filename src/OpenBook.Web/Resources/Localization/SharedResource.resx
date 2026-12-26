@@ -428,6 +428,9 @@
   <data name="A note with your gift" xml:space="preserve">
     <value>A note with your gift</value>
   </data>
+  <data name="A number on every link, button and box, to say or type" xml:space="preserve">
+    <value>A number on every link, button and box, to say or type</value>
+  </data>
   <data name="A paycheck from before OpenBook" xml:space="preserve">
     <value>A paycheck from before OpenBook</value>
   </data>
@@ -505,6 +508,9 @@
   </data>
   <data name="Access ends on" xml:space="preserve">
     <value>Access ends on</value>
+  </data>
+  <data name="Accessibility" xml:space="preserve">
+    <value>Accessibility</value>
   </data>
   <data name="Account" xml:space="preserve">
     <value>Account</value>
@@ -1088,6 +1094,9 @@
   <data name="As sold" xml:space="preserve">
     <value>As sold</value>
   </data>
+  <data name="As this computer is set" xml:space="preserve">
+    <value>As this computer is set</value>
+  </data>
   <data name="As typed into each run" xml:space="preserve">
     <value>As typed into each run</value>
   </data>
@@ -1334,6 +1343,12 @@
   <data name="believed from {0} only" xml:space="preserve">
     <value>believed from {0} only</value>
   </data>
+  <data name="Bigger buttons and boxes" xml:space="preserve">
+    <value>Bigger buttons and boxes</value>
+  </data>
+  <data name="Bigger buttons and boxes, numbers to say or type, and light or dark. Kept in this browser." xml:space="preserve">
+    <value>Bigger buttons and boxes, numbers to say or type, and light or dark. Kept in this browser.</value>
+  </data>
   <data name="Biggest expenses, year to date" xml:space="preserve">
     <value>Biggest expenses, year to date</value>
   </data>
@@ -1513,6 +1528,9 @@
   </data>
   <data name="Button text (optional)" xml:space="preserve">
     <value>Button text (optional)</value>
+  </data>
+  <data name="Buttons, menus, tick boxes, links in lists and table rows get bigger, with more room between them. Good for an eye tracker, a touch screen or a shaky hand." xml:space="preserve">
+    <value>Buttons, menus, tick boxes, links in lists and table rows get bigger, with more room between them. Good for an eye tracker, a touch screen or a shaky hand.</value>
   </data>
   <data name="By" xml:space="preserve">
     <value>By</value>
@@ -2102,6 +2120,9 @@
   <data name="Collections" xml:space="preserve">
     <value>Collections</value>
   </data>
+  <data name="Colors" xml:space="preserve">
+    <value>Colors</value>
+  </data>
   <data name="Coming back" xml:space="preserve">
     <value>Coming back</value>
   </data>
@@ -2419,6 +2440,9 @@
   </data>
   <data name="Damaged on arrival" xml:space="preserve">
     <value>Damaged on arrival</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Dark</value>
   </data>
   <data name="Dashboard" xml:space="preserve">
     <value>Dashboard</value>
@@ -2828,6 +2852,15 @@
   <data name="Earning" xml:space="preserve">
     <value>Earning</value>
   </data>
+  <data name="Easier by voice" xml:space="preserve">
+    <value>Easier by voice</value>
+  </data>
+  <data name="Easier to point at" xml:space="preserve">
+    <value>Easier to point at</value>
+  </data>
+  <data name="Easier to see" xml:space="preserve">
+    <value>Easier to see</value>
+  </data>
   <data name="Edit" xml:space="preserve">
     <value>Edit</value>
   </data>
@@ -3215,6 +3248,9 @@
   <data name="Fetch payouts now" xml:space="preserve">
     <value>Fetch payouts now</value>
   </data>
+  <data name="Fewer things on the screen" xml:space="preserve">
+    <value>Fewer things on the screen</value>
+  </data>
   <data name="Field value contains" xml:space="preserve">
     <value>Field value contains</value>
   </data>
@@ -3457,6 +3493,9 @@
   </data>
   <data name="For an account given to someone else at the provider; their next single sign-on links again by email." xml:space="preserve">
     <value>For an account given to someone else at the provider; their next single sign-on links again by email.</value>
+  </data>
+  <data name="For bigger text, zoom the page: Ctrl and + makes everything bigger, Ctrl and 0 goes back." xml:space="preserve">
+    <value>For bigger text, zoom the page: Ctrl and + makes everything bigger, Ctrl and 0 goes back.</value>
   </data>
   <data name="For businesses that don't keep exact counts. The count goes below zero and the extra units are costed at the item's purchase cost until stock comes in, which then corrects the cost. Each item can follow this or always or never allow it; items with lot or serial numbers never do." xml:space="preserve">
     <value>For businesses that don't keep exact counts. The count goes below zero and the extra units are costed at the item's purchase cost until stock comes in, which then corrects the cost. Each item can follow this or always or never allow it; items with lot or serial numbers never do.</value>
@@ -3806,6 +3845,9 @@
   <data name="Go back to the usual top bar? The pages you added and the names you gave them are taken off." xml:space="preserve">
     <value>Go back to the usual top bar? The pages you added and the names you gave them are taken off.</value>
   </data>
+  <data name="Go on" xml:space="preserve">
+    <value>Go on</value>
+  </data>
   <data name="Go to" xml:space="preserve">
     <value>Go to</value>
   </data>
@@ -3917,6 +3959,9 @@
   <data name="Help and guide" xml:space="preserve">
     <value>Help and guide</value>
   </data>
+  <data name="Help › Show numbers does the same." xml:space="preserve">
+    <value>Help › Show numbers does the same.</value>
+  </data>
   <data name="Hidden from the list above. Their files and backups are where they were." xml:space="preserve">
     <value>Hidden from the list above. Their files and backups are where they were.</value>
   </data>
@@ -3926,11 +3971,17 @@
   <data name="Hide items' list prices" xml:space="preserve">
     <value>Hide items' list prices</value>
   </data>
+  <data name="Hide numbers" xml:space="preserve">
+    <value>Hide numbers</value>
+  </data>
   <data name="Hide the keyboard card on the home page" xml:space="preserve">
     <value>Hide the keyboard card on the home page</value>
   </data>
   <data name="Hide the menu pictures" xml:space="preserve">
     <value>Hide the menu pictures</value>
+  </data>
+  <data name="Hide the numbers" xml:space="preserve">
+    <value>Hide the numbers</value>
   </data>
   <data name="Hide this card" xml:space="preserve">
     <value>Hide this card</value>
@@ -4063,6 +4114,9 @@
   </data>
   <data name="How OpenBook is set up: the menu, view, stock rules, books, time zone and region" xml:space="preserve">
     <value>How OpenBook is set up: the menu, view, stock rules, books, time zone and region</value>
+  </data>
+  <data name="How OpenBook looks and answers for you. Each choice works as soon as you make it and is kept in this browser." xml:space="preserve">
+    <value>How OpenBook looks and answers for you. Each choice works as soon as you make it and is kept in this browser.</value>
   </data>
   <data name="How OpenBook sends invoices, statements, reminders and invitations: through your email provider's server, or saved to a folder while you try things out." xml:space="preserve">
     <value>How OpenBook sends invoices, statements, reminders and invitations: through your email provider's server, or saved to a folder while you try things out.</value>
@@ -4675,6 +4729,9 @@
   </data>
   <data name="Liability" xml:space="preserve">
     <value>Liability</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Light</value>
   </data>
   <data name="Line" xml:space="preserve">
     <value>Line</value>
@@ -5516,6 +5573,9 @@
   <data name="No such chapter" xml:space="preserve">
     <value>No such chapter</value>
   </data>
+  <data name="No such number here." xml:space="preserve">
+    <value>No such number here.</value>
+  </data>
   <data name="No territories yet." xml:space="preserve">
     <value>No territories yet.</value>
   </data>
@@ -5542,6 +5602,9 @@
   </data>
   <data name="No wages were subject to Social Security or Medicare: box ticked" xml:space="preserve">
     <value>No wages were subject to Social Security or Medicare: box ticked</value>
+  </data>
+  <data name="No, go back" xml:space="preserve">
+    <value>No, go back</value>
   </data>
   <data name="No." xml:space="preserve">
     <value>No.</value>
@@ -5836,6 +5899,9 @@
   </data>
   <data name="Number" xml:space="preserve">
     <value>Number</value>
+  </data>
+  <data name="Number to press" xml:space="preserve">
+    <value>Number to press</value>
   </data>
   <data name="Number, customer, PO or amount" xml:space="preserve">
     <value>Number, customer, PO or amount</value>
@@ -8465,6 +8531,18 @@
   <data name="Show inactive" xml:space="preserve">
     <value>Show inactive</value>
   </data>
+  <data name="Show numbers" xml:space="preserve">
+    <value>Show numbers</value>
+  </data>
+  <data name="Show numbers on every page" xml:space="preserve">
+    <value>Show numbers on every page</value>
+  </data>
+  <data name="Show numbers puts a number on every link, button and box in view. Say or type the number to press it, or to put the cursor in that box. Esc hides them." xml:space="preserve">
+    <value>Show numbers puts a number on every link, button and box in view. Say or type the number to press it, or to put the cursor in that box. Esc hides them.</value>
+  </data>
+  <data name="Show or hide a number on every link, button and box" xml:space="preserve">
+    <value>Show or hide a number on every link, button and box</value>
+  </data>
   <data name="Show the cost of health coverage (box 12 DD)" xml:space="preserve">
     <value>Show the cost of health coverage (box 12 DD)</value>
   </data>
@@ -9527,6 +9605,9 @@
   <data name="The simple view has a short menu by task and a home page that walks through each step; the full view has every area. Each person can switch with the link at the top of the page, and their choice is kept." xml:space="preserve">
     <value>The simple view has a short menu by task and a home page that walks through each step; the full view has every area. Each person can switch with the link at the top of the page, and their choice is kept.</value>
   </data>
+  <data name="The simple view has a shorter menu and a home page that shows each step of the work." xml:space="preserve">
+    <value>The simple view has a shorter menu and a home page that shows each step of the work.</value>
+  </data>
   <data name="The sixth page" xml:space="preserve">
     <value>The sixth page</value>
   </data>
@@ -9733,6 +9814,9 @@
   </data>
   <data name="These change what you owe and which returns are listed as due." xml:space="preserve">
     <value>These change what you owe and which returns are listed as due.</value>
+  </data>
+  <data name="These choices need JavaScript, which is off in this browser." xml:space="preserve">
+    <value>These choices need JavaScript, which is off in this browser.</value>
   </data>
   <data name="These decide when payroll taxes are due on Pay liabilities and the home page, and fill the quarterly returns. The IRS sets your deposit schedule each year from the 941 taxes of July to June before; a new employer is monthly. The Department of Revenue tells you how often to pay Georgia withholding." xml:space="preserve">
     <value>These decide when payroll taxes are due on Pay liabilities and the home page, and fill the quarterly returns. The IRS sets your deposit schedule each year from the 941 taxes of July to June before; a new employer is monthly. The Department of Revenue tells you how often to pay Georgia withholding.</value>
@@ -11110,6 +11194,9 @@
   </data>
   <data name="You have an unfinished {0} from {1}." xml:space="preserve">
     <value>You have an unfinished {0} from {1}.</value>
+  </data>
+  <data name="You have changes above that aren't saved. Go on without them?" xml:space="preserve">
+    <value>You have changes above that aren't saved. Go on without them?</value>
   </data>
   <data name="You have no keys" xml:space="preserve">
     <value>You have no keys</value>

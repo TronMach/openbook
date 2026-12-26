@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace OpenBook.Integration.Tests;
 
-/// <summary>Two rules every page follows, checked in the pages' own code. No database.</summary>
+/// <summary>Rules every page follows, checked in the pages' own code. No database.</summary>
 public sealed partial class PageScriptRulesTests
 {
     /// <summary>A link to a part of a page with nothing before the #, written out or in an expression.</summary>
@@ -48,6 +48,15 @@ public sealed partial class PageScriptRulesTests
         Assert.DoesNotContain(names, n => !secret.IsMatch(Words(n)));
         Assert.DoesNotMatch(secret, Words("shipping"));
         Assert.DoesNotMatch(secret, Words("accountId"));
+    }
+
+    /// <summary>The browser's own OK box can open under a resting pointer or gaze: data-confirm on the button asks in OpenBook's bar.</summary>
+    [Fact]
+    public void Nothing_asks_with_the_browsers_own_box()
+    {
+        Assert.Empty(Pages().Where(p => Regex.IsMatch(p.Text, @"\bconfirm\(")).Select(p => p.Name));
+        var scripts = Directory.GetFiles(Path.Combine(Root(), "src", "OpenBook.Web", "wwwroot"), "*.js");
+        Assert.Equal(["confirm.js"], scripts.Where(f => Regex.IsMatch(File.ReadAllText(f), @"(?<!function )\bconfirm\(")).Select(f => Path.GetFileName(f)));
     }
 
     private static List<(string Name, string Text)> Pages()

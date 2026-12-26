@@ -89,6 +89,8 @@
                     <a class="help-topic" href="/help/@OpenBook.Web.Help.HelpTopics.For(ReturnUrl)">@L["The guide for this page"]</a>
                     <a href="/help">@L["The whole user guide"]</a>
                     <a href="/shortcuts">@L["Keyboard shortcuts"]</a>
+                    <a href="/account/accessibility">@L["Accessibility"]</a>
+                    <button type="button" class="link" data-numbers-toggle aria-pressed="false" aria-keyshortcuts="Alt+N" title="@L["A number on every link, button and box, to say or type"]">@L["Show numbers"]</button>
                     <a href="/help/ai-guide">@L["Use with an AI"]</a>
                     <hr />
                     <a href="/help/feedback?from=@Uri.EscapeDataString(CurrentPath)">@L["Send feedback"]</a>
@@ -111,6 +113,7 @@
                         <a href="/account/top-bar">@L["Customize the top bar"]</a>
                     }
                     <hr />
+                    <a href="/account/accessibility">@L["Accessibility"]</a>
                     <button type="button" id="theme-toggle" class="link theme-toggle">Theme: auto</button>
                     <form method="post" action="/account/view">
                         <AntiforgeryToken />

@@ -68,7 +68,7 @@ Status notes for M0–M5 (all complete 2026-10-22): `docs/dev/roadmap-history.md
 | V1.6 | Inventory | Inventory / non-inventory / service items, FIFO cost layers, valuation report, quantity adjustments, reorder points | L |
 | V1.7 | Reports, budgets, tax | Cash flow statement, comparative reports, drill-down, export PDF/CSV/XLSX, saved reports, sales/expense/open-items/1099 reports, budgets + budget vs. actual, tax-line mapping + tax summary | L |
 | V1.8 | Multi-user & server | PostgreSQL provider, roles (admin/standard/view-only/accountant), encryption at rest (SQLCipher for SQLite), Docker image, full REST API, webhooks | L |
-| V1.9 | Portability & UX | Transaction + opening-balance CSV import, full documented data export, QuickBooks IIF import, keyboard quick-entry, register view, notes on any record, dark mode | M |
+| V1.9 | Portability & UX | Transaction + opening-balance CSV import, full documented data export, QuickBooks IIF import, keyboard quick-entry, register view, notes on any record, dark mode. **Easier to point at and to say (bigger targets, numbers to say, a bar in place of the browser's question box), 2026-12-26** | M |
 
 V1.1–V1.9 are complete (2026-10-24), as are L1, L3–L9, L11–L14. Their status notes, plans and designs (plugins, offline capture, editing posted documents, security, desktop and server, simple view) are in `docs/dev/roadmap-history.md`; the rules that still hold are in the area notes.
 
