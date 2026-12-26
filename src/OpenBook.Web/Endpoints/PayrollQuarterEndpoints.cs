@@ -33,12 +33,12 @@ public static class PayrollQuarterEndpoints
             }
         }).RequireAuthorization();
 
-        // IRS e-file details (L10 P8). Fields: nameControl, softwareId, signerName, signerTitle, signerPhone.
+        // IRS e-file details (L10 P8). Fields: nameControl, softwareId, signerName, signerTitle, signerPhone, efin, etin.
         app.MapPost("/payroll/settings/efile", async (IFormCollection form, PayrollEfileService efile, CancellationToken ct) =>
         {
             try
             {
-                await efile.SetEfileDetailsAsync(form["nameControl"], form["softwareId"], form["signerName"], form["signerTitle"], form["signerPhone"], ct);
+                await efile.SetEfileDetailsAsync(form["nameControl"], form["softwareId"], form["signerName"], form["signerTitle"], form["signerPhone"], form["efin"], form["etin"], ct);
                 return Results.Redirect("/payroll/settings?saved=1#efile");
             }
             catch (DomainException ex)
@@ -142,6 +142,25 @@ public static class PayrollQuarterEndpoints
                 return Back($"/payroll/quarters/{year}/{quarter}", ex.Message, "#efile");
             }
         }).RequireAuthorization();
+
+        // The return packed for the IRS with its signed Form 8453-EMP. Fields: signed (a PDF), refund, file (package, or transmission: what the IRS's page takes).
+        app.MapPost("/payroll/quarters/{year:int}/{quarter:int}/941-package", async (int year, int quarter, IFormCollection form, PayrollEfileService efile, CancellationToken ct) =>
+        {
+            try
+            {
+                if (form.Files["signed"] is not { Length: > 0 and <= OpenBook.Domain.Payroll.MefPackage.MaxSignatureBytes } file)
+                    throw new DomainException("efile.signature_required", "Choose the signed Form 8453-EMP: a PDF of up to 10 MB.");
+                using var memory = new MemoryStream();
+                await file.CopyToAsync(memory, ct);
+                var signed = memory.ToArray();
+                var (name, content) = await efile.Package941Async(year, quarter, form["refund"] == "true", signed, form["file"] == "transmission", ct);
+                return Results.File(content, "application/octet-stream", name);
+            }
+            catch (DomainException ex)
+            {
+                return Back($"/payroll/quarters/{year}/{quarter}", ex.Message, "#efile");
+            }
+        }).RequireAuthorization().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(OpenBook.Domain.Payroll.MefPackage.MaxSignatureBytes * 2));
 
         // The payroll reports as CSV: report (Register, ByEmployee, ByItem), from, to (yyyy-MM-dd).
         app.MapGet("/payroll/reports.csv", async (string? report, string? from, string? to, PayrollReports reports, CancellationToken ct) =>

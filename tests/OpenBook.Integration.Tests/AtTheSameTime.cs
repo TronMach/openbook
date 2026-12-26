@@ -9,11 +9,28 @@ namespace OpenBook.Integration.Tests;
 /// </summary>
 internal static class AtTheSameTime
 {
-    /// <summary>The store, starting <paramref name="other"/> once, right after <paramref name="method"/> has answered.</summary>
-    public static T After<T>(T store, string method, Func<Task> other) where T : class
+    /// <summary>
+    /// The store, starting <paramref name="other"/> once, right after <paramref name="method"/> has answered.
+    /// <paramref name="answer"/> is the second one's, there from the beginning: on a busy computer the first one can be
+    /// done before the second one's work has given its task back.
+    /// </summary>
+    public static T After<T, TAnswer>(T store, string method, Func<Task<TAnswer>> other, out Task<TAnswer> answer) where T : class
     {
+        var done = new TaskCompletionSource<TAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        answer = done.Task;
         var proxy = DispatchProxy.Create<T, Interrupted>();
-        ((Interrupted)(object)proxy).Set(store, method, other);
+        ((Interrupted)(object)proxy).Set(store, method, async started =>
+        {
+            started.Set();
+            try
+            {
+                done.SetResult(await other());
+            }
+            catch (Exception ex)
+            {
+                done.SetException(ex);
+            }
+        });
         return proxy;
     }
 
@@ -23,9 +40,9 @@ internal static class AtTheSameTime
     {
         private object _store = null!;
         private string _method = "";
-        private Func<Task>? _other;
+        private Func<ManualResetEventSlim, Task>? _other;
 
-        public void Set(object store, string method, Func<Task> other) => (_store, _method, _other) = (store, method, other);
+        public void Set(object store, string method, Func<ManualResetEventSlim, Task> other) => (_store, _method, _other) = (store, method, other);
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
@@ -33,7 +50,11 @@ internal static class AtTheSameTime
             if (targetMethod.Name == _method && Interlocked.Exchange(ref _other, null) is { } other)
             {
                 ((Task)answer!).GetAwaiter().GetResult();
-                Task.WaitAny(Task.Run(other), Task.Delay(500));
+                // The half second counts from when the second one's work has a thread, however busy the computer is.
+                var started = new ManualResetEventSlim();
+                var second = Task.Run(() => other(started));
+                started.Wait(TimeSpan.FromSeconds(30));
+                Task.WaitAny(second, Task.Delay(500));
             }
 
             return answer;

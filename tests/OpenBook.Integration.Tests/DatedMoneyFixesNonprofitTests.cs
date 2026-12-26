@@ -93,7 +93,7 @@ public sealed class DatedMoneyFixesNonprofitTests : IAsyncLifetime
         await _db.InScope(sp =>
         {
             var ledger = ActivatorUtilities.CreateInstance<ReportLedger>(sp, AtTheSameTime.After(sp.GetRequiredService<ILedgerStore>(),
-                nameof(ILedgerStore.GetLinesAsync), () => other = In<NonprofitService, RestrictionRelease>(s => s.ReleaseAsync(release))));
+                nameof(ILedgerStore.GetLinesAsync), () => In<NonprofitService, RestrictionRelease>(s => s.ReleaseAsync(release)), out other));
             return ActivatorUtilities.CreateInstance<NonprofitService>(sp, ledger).ReleaseAsync(release);
         });
 

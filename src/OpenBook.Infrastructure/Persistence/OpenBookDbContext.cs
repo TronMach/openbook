@@ -1976,6 +1976,8 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(s => s.EfileNameControl).HasMaxLength(4);
             b.Property(s => s.ComparedBy).HasMaxLength(100);
             b.Property(s => s.EfileSoftwareId).HasMaxLength(8);
+            b.Property(s => s.EfileEfin).HasMaxLength(6);
+            b.Property(s => s.EfileEtin).HasMaxLength(5);
             b.Property(s => s.EfileSignerName).HasMaxLength(35);
             b.Property(s => s.EfileSignerTitle).HasMaxLength(35);
             b.Property(s => s.EfileSignerPhone).HasMaxLength(10);

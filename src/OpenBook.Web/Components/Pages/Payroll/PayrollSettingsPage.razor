@@ -144,6 +144,16 @@
                         <label for="software-id">@L["IRS software ID"]</label>
                         <input id="software-id" name="softwareId" maxlength="8" inputmode="numeric" value="@_settings.EfileSoftwareId" />
                     </div>
+                    <div class="field">
+                        <label for="efin">@L["EFIN"]</label>
+                        <input id="efin" name="efin" maxlength="6" inputmode="numeric" value="@_settings.EfileEfin" />
+                        <span class="hint">@L["Six digits, from the IRS's e-file application."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="etin">@L["ETIN"]</label>
+                        <input id="etin" name="etin" maxlength="5" inputmode="numeric" value="@_settings.EfileEtin" />
+                        <span class="hint">@L["Five digits, for whoever sends the returns."]</span>
+                    </div>
                 </div>
                 <div class="row">
                     <div class="field">

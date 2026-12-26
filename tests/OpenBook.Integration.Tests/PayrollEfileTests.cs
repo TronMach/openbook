@@ -95,6 +95,48 @@ public sealed class PayrollEfileTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_package_holds_the_return_its_manifest_and_the_signed_form()
+    {
+        await PayAQuarter();
+        _db.Clock.UtcNow = new DateTimeOffset(2026, 4, 20, 15, 0, 0, TimeSpan.Zero);
+        var pdf = "%PDF-1.7 signed"u8.ToArray();
+        await Efile(e => e.SetEfileDetailsAsync("peac", "26000001", "Dana Baker", "Owner", "(404) 555-0100"));
+        Assert.False((await Efile(e => e.Check941Async(2026, 1))).CanPackage);
+        Assert.Equal("efile.not_registered", (await Assert.ThrowsAsync<DomainException>(() => Efile(e => e.Package941Async(2026, 1, false, pdf, false)))).Code);
+        await Efile(e => e.SetEfileDetailsAsync("peac", "26000001", "Dana Baker", "Owner", "(404) 555-0100", "001234"));
+        var check = await Efile(e => e.Check941Async(2026, 1));
+        Assert.Equal((true, false), (check.CanPackage, check.CanTransmit));
+        Assert.Equal("efile.signature_not_pdf", (await Assert.ThrowsAsync<DomainException>(() => Efile(e => e.Package941Async(2026, 1, false, "hello"u8.ToArray(), false)))).Code);
+        Assert.Equal("efile.etin", (await Assert.ThrowsAsync<DomainException>(() => Efile(e => e.Package941Async(2026, 1, false, pdf, true)))).Code);
+        Assert.Equal("efile.not_ended", (await Assert.ThrowsAsync<DomainException>(() => Efile(e => e.Package940Async(2026, false, pdf, false)))).Code);
+
+        // EFIN, the year and day of the year it's made, and a count that's never used twice.
+        var (name, content) = await Efile(e => e.Package941Async(2026, 1, false, pdf, false));
+        Assert.Matches("^0012342026110[0-9]{7}[.]zip$", name);
+        using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(content)))
+        {
+            Assert.Equal(["manifest/manifest.xml", "xml/submission.xml", "attachment/8453SignatureDoc.pdf"], zip.Entries.Select(e => e.FullName));
+            var manifest = XDocument.Load(zip.Entries[0].Open()).Root!;
+            Assert.Equal([name[..20], "001234", "IRS", "941", "2026", "2026-01-01", "2026-03-31", "123456789"], manifest.Elements().Select(e => e.Value));
+            var data = XDocument.Load(zip.Entries[1].Open()).Root!.Element(Irs + "ReturnData")!;
+            Assert.Equal(data.Elements().Count().ToString(System.Globalization.CultureInfo.InvariantCulture), data.Attribute("documentCnt")!.Value);
+            Assert.Equal("8453SignatureDoc.pdf", data.Element(Irs + "BinaryAttachment")!.Element(Irs + "AttachmentLocationTxt")!.Value);
+        }
+
+        await Efile(e => e.SetEfileDetailsAsync("peac", "26000001", "Dana Baker", "Owner", "(404) 555-0100", "001234", "00111"));
+        var (again, mime) = await Efile(e => e.Package941Async(2026, 1, false, pdf, true));
+        Assert.EndsWith(".mime", again, StringComparison.Ordinal);
+        Assert.True(string.CompareOrdinal(again[..20], name[..20]) > 0);
+        var text = Encoding.Latin1.GetString(mime);
+        Assert.StartsWith("MIME-Version: 1.0\r\n", text, StringComparison.Ordinal);
+        Assert.Contains($"<SubmissionId>{again[..20]}</SubmissionId>", text, StringComparison.Ordinal);
+        Assert.Contains("<ETIN>00111</ETIN>", text, StringComparison.Ordinal);
+        Assert.Contains($"{again[..20]}.zip", text, StringComparison.Ordinal);
+        var made = $"941 e-file package {name[..20]}";
+        Assert.True(await _db.InDb(db => db.AuditRecords.AnyAsync(a => a.Action == AuditAction.Exported && a.After!.Contains(made))));
+    }
+
+    [Fact]
     public async Task The_940_file_has_the_year()
     {
         await PayAQuarter();
