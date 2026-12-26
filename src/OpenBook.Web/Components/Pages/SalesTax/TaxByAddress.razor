@@ -1,0 +1,247 @@
+@page "/sales-tax/by-address"
+@using System.Globalization
+@inject TaxAreaService Areas
+
+<PageTitle>@L["Sales tax rates by address"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Sales tax rates by address"]</h1>
+        <ActionLink Class="button secondary" Href="/sales-tax">@L["Sales tax"]</ActionLink>
+    </div>
+    <p class="muted">
+        @L["Bring in your state's own rate files, and OpenBook finds the state, county, city and district rates at a customer's ZIP code and makes the tax code for them. Free, and nothing about your customers leaves this computer."]
+    </p>
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+    @if (State is { Length: 2 })
+    {
+        <div class="alert notice" role="status">
+            <p>@L["{0}'s rates are in: {1} ZIP codes and {2} ZIP+4 ranges.", State, Number(Zips), Number(Ranges)]</p>
+            @if (Changed is { Length: > 0 })
+            {
+                <p>@L["Changed on your tax rates: {0}.", Changed]</p>
+            }
+            @if (Gone is { Length: > 0 })
+            {
+                <p>@L["No longer in the state's files, so check them: {0}.", Gone]</p>
+            }
+        </div>
+    }
+    @if (Removed)
+    {
+        <div class="alert notice" role="status">@L["Files removed. Your tax rates and codes stay as they were."]</div>
+    }
+    @if (Code is { Length: > 0 })
+    {
+        <div class="alert notice" role="status">@L["The tax code for that address is {0}.", Code] <a href="/sales-tax">@L["See your tax codes"]</a></div>
+    }
+    @if (Updated is { } updated)
+    {
+        <div class="alert notice" role="status">@(updated == 1 ? L["1 customer now has the tax code their address needs."] : L["{0} customers now have the tax code their address needs.", updated])</div>
+    }
+
+    <section class="card" aria-labelledby="files-title">
+        <h2 id="files-title">@L["Your states' files"]</h2>
+        @if (_files.Count > 0)
+        {
+            <div class="table-wrap">
+                <table class="data">
+                    <thead><tr><th>@L["State"]</th><th>@L["Rates as of"]</th><th>@L["Files"]</th><th>@L["Brought in"]</th><th><span class="visually-hidden">@L["Actions"]</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var f in _files)
+                        {
+                            <tr>
+                                <td>@f.State</td>
+                                <td>
+                                    @Labels.Date(f.QuarterFrom)
+                                    @if (_old.Contains(f.State))
+                                    {
+                                        <span class="badge warning">@L["A newer quarter is out"]</span>
+                                    }
+                                </td>
+                                <td>@f.RateFileName<br />@f.BoundaryFileName</td>
+                                <td>@Labels.Date(DateOnly.FromDateTime(f.ImportedAt.InCompanyTime().DateTime)), @f.ImportedBy</td>
+                                <td>
+                                    <PostForm Action="/sales-tax/by-address/remove" class="inline" data-enhance="false">
+                                        <AntiforgeryToken />
+                                        <input type="hidden" name="state" value="@f.State" />
+                                        <button type="submit" class="link" aria-label="@L["Remove {0}'s files", f.State]">@L["Remove"]</button>
+                                    </PostForm>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        <MoreOptions Open="@(_files.Count == 0 || _old.Count > 0)" Title="@L["Bring in a state's files"]">
+            <ol>
+                <li>
+                    @L["Open the states' download page:"]
+                    <a href="https://www.streamlinedsalestax.org/for-states/rate-and-boundary-files/rate-and-boundary-file-updates" target="_blank" rel="noopener noreferrer">@L["rate and boundary files (opens in a new tab)"]</a>.
+                    @L["These states publish them: {0}.", "AR, GA, IA, KS, MI, MN, NC, ND, NE, NV, OH, OK, SD, TN, UT, VT, WA, WI, WV, WY"]
+                </li>
+                <li>@L["Download your state's newest rate file (its name has an R after the state, such as GAR2027Q1) and boundary file (a B, such as GAB2027Q1)."]</li>
+                <li>@L["Choose both here, zipped or not. A big state takes a minute."]</li>
+            </ol>
+            <PostForm Action="/sales-tax/by-address/files" enctype="multipart/form-data" data-enhance="false">
+                <AntiforgeryToken />
+                <div class="row">
+                    <div class="field"><label for="rate-file">@L["Rate file"]</label><input id="rate-file" name="rates" type="file" accept=".zip,.csv,.txt" required /></div>
+                    <div class="field"><label for="boundary-file">@L["Boundary file"]</label><input id="boundary-file" name="boundaries" type="file" accept=".zip,.csv,.txt" required /></div>
+                </div>
+                <div class="actions"><button type="submit">@L["Bring them in"]</button></div>
+            </PostForm>
+            <p class="muted">@L["Bring in the new files each quarter: a rate that changed gets the new percent from its date, and invoices already made keep theirs. The files' general rate is used; a lower rate on food isn't. In a state without files, type its rates on the sales tax page."]</p>
+        </MoreOptions>
+    </section>
+
+    @if (_files.Count > 0)
+    {
+        <section class="card" aria-labelledby="lookup-title" id="lookup">
+            <h2 id="lookup-title">@L["Look up an address"]</h2>
+            <form method="get" action="/sales-tax/by-address#lookup">
+                <div class="row">
+                    <div class="field">
+                        <label for="zip">@L["ZIP code"]</label>
+                        <input id="zip" name="zip" value="@Zip" class="short" required maxlength="10" placeholder="30303-1234" aria-describedby="zip-hint" />
+                        <span class="hint" id="zip-hint">@L["With the last four digits when you have them: one ZIP code can cross a county or city line."]</span>
+                    </div>
+                    <div class="field">
+                        <label for="city">@L["City"] <span class="muted">@L["(optional)"]</span></label>
+                        <input id="city" name="city" value="@City" maxlength="80" />
+                        <span class="hint">@L["Names the tax code."]</span>
+                    </div>
+                </div>
+                <div class="actions"><button type="submit" class="secondary">@L["Find the rate"]</button></div>
+            </form>
+            @if (Zip is { Length: > 0 } && _match is null)
+            {
+                <p role="status">@L["None of the files here have {0}. Check the number, or bring in that state's files.", Zip]</p>
+            }
+            @if (_match is { } match)
+            {
+                <div class="table-wrap">
+                    <table class="data" aria-label="@L["What applies at {0}", Zip!]">
+                        <thead><tr><th>@L["Jurisdiction"]</th><th class="num">@L["Rate"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var (area, percent) in match.Areas)
+                            {
+                                <tr><td>@TaxAreaService.NameOf(area, match.State)</td><td class="num">@Percent(percent)</td></tr>
+                            }
+                        </tbody>
+                        <tfoot><tr><th scope="row">@L["Total"]</th><td class="num"><strong>@Percent(match.Total)</strong></td></tr></tfoot>
+                    </table>
+                </div>
+                @if (match.NeedsPlus4)
+                {
+                    <p role="status">@L["This ZIP code has more than one rate, from {0} to {1}. Type the last four digits to get the right one; the lowest is shown.", Percent(match.Lowest), Percent(match.Highest)]</p>
+                }
+                @if (match.ReportingCode is { } reporting)
+                {
+                    <p>@L["The state's code for its return: {0}.", reporting]</p>
+                }
+                @if (match.Areas.Count > 0)
+                {
+                    <PostForm Action="/sales-tax/by-address/code" data-enhance="false">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="zip" value="@Zip" />
+                        <input type="hidden" name="city" value="@City" />
+                        <div class="actions"><button type="submit">@L["Make its tax code"]</button></div>
+                    </PostForm>
+                }
+            }
+        </section>
+
+        <section class="card" aria-labelledby="customers-title" id="customers">
+            <h2 id="customers-title">@L["Customers in these states"]</h2>
+            @if (_customers.Count == 0)
+            {
+                <p class="muted">@L["No active customer has an address in these states that ends in the state and ZIP code, like Atlanta, GA 30303."]</p>
+            }
+            else
+            {
+                <p class="muted">@L["The shipping address counts, else the billing one. Tick who should get the tax code their address needs; invoices already made don't change."]</p>
+                <PostForm Action="/sales-tax/by-address/customers" data-enhance="false">
+                    <AntiforgeryToken />
+                    <div class="table-wrap">
+                        <table class="data">
+                            <thead><tr><th>@L["Change"]</th><th>@L["Customer"]</th><th>@L["ZIP code"]</th><th>@L["Charged now"]</th><th class="num">@L["At their address"]</th><th>@L["Note"]</th></tr></thead>
+                            <tbody>
+                                @foreach (var c in _customers.Take(MaxShown))
+                                {
+                                    <tr>
+                                        <td>
+                                            @if (c.Match is { Areas.Count: > 0 } && !c.Agrees)
+                                            {
+                                                <input type="checkbox" name="customer" value="@c.Id" checked="@c.Suggested" aria-label="@L["Change {0}", c.Name]" />
+                                            }
+                                        </td>
+                                        <td><a href="/customers/@c.Id">@c.Name</a></td>
+                                        <td>@c.State @c.Zip</td>
+                                        <td>@(c.Code is { } code ? $"{code.Name}, {Percent(c.Charged ?? 0m)}" : L["No tax code"].Value)</td>
+                                        <td class="num">@(c.Match is { } m ? Percent(m.Total) : "")</td>
+                                        <td>@Note(c)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (_customers.Count > MaxShown)
+                    {
+                        <p class="muted">@L["The first {0} of {1}, those to change first. Change these, and the next ones show.", MaxShown, Number(_customers.Count)]</p>
+                    }
+                    <div class="actions"><button type="submit">@L["Give the ticked customers their tax code"]</button></div>
+                </PostForm>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private const int MaxShown = 500;
+
+    private IReadOnlyList<TaxAreaFileInfo> _files = [];
+    private IReadOnlyList<string> _old = [];
+    private IReadOnlyList<TaxAreaCustomer> _customers = [];
+    private TaxAreaMatch? _match;
+
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+    [SupplyParameterFromQuery] private string? State { get; set; }
+    [SupplyParameterFromQuery] private int Zips { get; set; }
+    [SupplyParameterFromQuery] private int Ranges { get; set; }
+    [SupplyParameterFromQuery] private string? Changed { get; set; }
+    [SupplyParameterFromQuery] private string? Gone { get; set; }
+    [SupplyParameterFromQuery] private bool Removed { get; set; }
+    [SupplyParameterFromQuery] private string? Code { get; set; }
+    [SupplyParameterFromQuery] private int? Updated { get; set; }
+    [SupplyParameterFromQuery] private string? Zip { get; set; }
+    [SupplyParameterFromQuery] private string? City { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _files = await Areas.ListFilesAsync();
+        _old = await Areas.OldAsync();
+        if (_files.Count == 0)
+            return;
+        if (Zip is { Length: > 0 })
+            _match = await Areas.FindZipAsync(Zip);
+        // Those to change first, so a long list opens on the work.
+        _customers = [.. (await Areas.CustomersAsync()).OrderByDescending(c => c.Suggested)];
+    }
+
+    private static string Percent(decimal percent) => percent.ToString("0.####", CultureInfo.CurrentCulture) + "%";
+
+    private static string Number(int count) => count.ToString("N0", CultureInfo.CurrentCulture);
+
+    private string Note(TaxAreaCustomer c) =>
+        c.Match is null ? L["That ZIP code isn't in the state's files"]
+        : c.Match.Areas.Count == 0 ? L["No sales tax there"]
+        : c.Agrees ? (c.Match.NeedsPlus4 ? L["Matches the lowest rate; add the ZIP code's last four digits to be sure"] : L["Right"])
+        : c.Match.NeedsPlus4 ? L["Add the ZIP code's last four digits: rates run from {0} to {1}", Percent(c.Match.Lowest), Percent(c.Match.Highest)]
+        : c.Exempt ? L["Exempt"]
+        : "";
+}

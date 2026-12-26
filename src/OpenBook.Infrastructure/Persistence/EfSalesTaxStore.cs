@@ -74,6 +74,16 @@ internal sealed class EfSalesTaxStore(OpenBookDbContext db) : ISalesTaxStore
 
     public void Remove(NexusThreshold threshold) => db.NexusThresholds.Remove(threshold);
 
+    public async Task<IReadOnlyList<TaxAreaFileInfo>> ListTaxAreaFilesAsync(CancellationToken ct) =>
+        await db.TaxAreaFiles.AsNoTracking().OrderBy(f => f.State)
+            .Select(f => new TaxAreaFileInfo(f.Id, f.State, f.RateFileName, f.BoundaryFileName, f.QuarterFrom, f.ImportedAt, f.ImportedBy)).ToListAsync(ct);
+
+    public Task<TaxAreaFile?> GetTaxAreaFileAsync(string state, CancellationToken ct) => db.TaxAreaFiles.SingleOrDefaultAsync(f => f.State == state, ct);
+
+    public void Add(TaxAreaFile file) => db.TaxAreaFiles.Add(file);
+
+    public void Remove(TaxAreaFile file) => db.TaxAreaFiles.Remove(file);
+
     public void Add(AuditRecord record) => db.AuditRecords.Add(record);
 
     public Task SaveChangesAsync(CancellationToken ct) => db.SaveChangesAsync(ct);

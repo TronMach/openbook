@@ -65,6 +65,8 @@ public sealed class FuzzTests
             if (checks.Any(c => c.Amounts.Values.Any(a => Math.Abs(a) > Money.MaxAmount)))
                 throw new InvalidOperationException("an amount past what money can hold");
         }, Seeds.PayRegisterRows, Seeds.PayRegisterLines, Seeds.PayRegisterSummary),
+        new("tax-rate-file", b => OpenBook.Domain.SalesTax.TaxAreas.Read(new StringReader(Text(b)), new StringReader(TaxByAddressTests.Boundaries), new DateOnly(2025, 1, 1)).Find("30303", new DateOnly(2027, 1, 1), true), TaxByAddressTests.Rates()),
+        new("tax-boundary-file", b => OpenBook.Domain.SalesTax.TaxAreas.Read(new StringReader(TaxByAddressTests.Rates()), new StringReader(Text(b)), new DateOnly(2025, 1, 1)).Find("30303-1234", new DateOnly(2027, 1, 1), true), TaxByAddressTests.Boundaries),
         new("iris-template", b => IrisFile.Fill(Text(b), IrisFile.Nec, [Seeds.IrisReturn]), Seeds.IrisTemplate),
         new("excel", b => Csv.Parse(ExcelFiles.TextOf(b))) { Binary = [Seeds.Workbook(), Seeds.Workbook(stored: true)] },
         new("bank-csv", b => BankFile(Text(b)), Seeds.Statement, Seeds.BankWithoutHeadings, Seeds.BankDebitColumn),

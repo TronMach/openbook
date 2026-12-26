@@ -9948,6 +9948,49 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.ToTable("TaxAgencies", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.SalesTax.TaxAreaFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BoundaryFileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("ImportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ImportedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<byte[]>("Packed")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateOnly>("QuarterFrom")
+                        .HasColumnType("date");
+
+                    b.Property<string>("RateFileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("State")
+                        .IsUnique();
+
+                    b.ToTable("TaxAreaFiles", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.SalesTax.TaxCode", b =>
                 {
                     b.Property<Guid>("Id")
@@ -9982,6 +10025,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
 
                     b.Property<Guid>("AgencyId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("AreaKey")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");

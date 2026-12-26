@@ -22,6 +22,26 @@ OpenBook works out sales tax on invoices, sales receipts, estimates and credit m
 
 When a rate changes, edit its percentage. The new rate applies to documents from then on; existing ones keep the rate they were charged, even when you change them later: the tax is worked out again on the lines you change, at the rates and exemption the document had. Choosing a different tax code on the document uses that code as it stands now.
 
+## Finding the rate at an address
+
+A customer's rate depends on where you deliver: the state, the county, and often the city and a transit or school district. In the 20 states that publish free rate files (Arkansas, Georgia, Iowa, Kansas, Michigan, Minnesota, Nebraska, Nevada, North Carolina, North Dakota, Ohio, Oklahoma, South Dakota, Tennessee, Utah, Vermont, Washington, West Virginia, Wisconsin and Wyoming), OpenBook finds it for you. Open **Sales → Sales tax → Rates by address**.
+
+1. Under **Bring in a state's files**, follow the link to the states' download page and download two files for your state: the newest **rate file** (its name has an R after the state, like GAR2027Q1) and the newest **boundary file** (a B, like GAB2027Q1).
+2. Choose both, zipped or not, and select **Bring them in**. The lookups then happen on your own computer; no customer's address is sent anywhere.
+3. Make sure you have an agency for the state, with its **State** filled in (GA, for example). OpenBook only makes tax codes for a state where you have one, because you collect its tax only once you're registered there.
+4. **Customers in these states** lists each active customer with an address there: the code and rate they're charged now, and the rate at their address. Those that differ start ticked. Select **Give the ticked customers their tax code**. OpenBook makes the rates and the code it needs, such as "Atlanta, GA", and uses the same one for the next customer there.
+
+**Look up an address** shows what applies at one ZIP code, jurisdiction by jurisdiction. **Make its tax code** adds the code without giving it to a customer, for a one-time sale.
+
+Good to know:
+
+- **Type the last four digits of the ZIP code when you have them** (30303-1234). One ZIP code can cross a county or city line. When it does, the page says so and shows the lowest and highest rate, and leaves that customer unticked until the address has the four digits.
+- The customer's shipping address counts, else the billing one. It has to end in the state and ZIP code, like Atlanta, GA 30303.
+- The files have codes, not names, so a rate is called "GA county 121" until you rename it. Renaming it is fine: OpenBook remembers which jurisdiction it's for.
+- **Each quarter**, the home page's to-do list says when your files are from an earlier one. Bring in the new ones the same way. A rate that changed gets the new percent from its date under **Rate changes**, and the page lists what changed. Invoices already made keep theirs.
+- The general rate is used. A lower rate on groceries, and rows that go by street address instead of ZIP code, aren't.
+- In a state without these files, type its rates as above.
+
 ## On sales
 
 When you choose a customer, their tax code is selected in the form's **Sales tax** field (it only appears once you have tax codes). Change it for one sale if you need to, for example delivery to a different place, or choose **No sales tax**. An exempt customer's form says so; if their certificate has expired, it warns you and tax is charged. Each product line has a **Tax** box that starts from the product's setting; untick or tick it to change that line only (the product stays as it is). A line that differs from its product says so under the box (*item: not taxable*). The box in the **Tax** heading ticks or unticks every line at once. The column is there even before a tax code is chosen: the boxes are kept and count once one is. On invoices, sales receipts and credit memos, when the tax should be a different amount than OpenBook works out (it has to match a customer's or a marketplace's figure, say), type it in **Tax amount** under the tax lines; it's shared between the code's rates the same way. Leave it blank to have it worked out. A typed amount stays when you change the document later as long as the taxable amount stays the same; change the lines and it's worked out again unless you type it again.
