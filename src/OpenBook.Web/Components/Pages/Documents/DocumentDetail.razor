@@ -557,6 +557,15 @@
                     <ClosedPeriodPassword Visible="Password" Interactive="false" />
                     <div class="actions"><button type="submit">Receive the goods</button></div>
                 </PostForm>
+                @if (_document.PurchaseOrderId is not null)
+                {
+                    <PostForm Action="/inventory/receive/start" data-enhance="false" data-needs-saved="true">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="document" value="@_document.Id" />
+                        <p class="muted">@L["Or scan the barcodes as you unpack, to check the goods against this slip."]</p>
+                        <div class="actions"><button type="submit" class="secondary">@L["Receive by scanning"]</button></div>
+                    </PostForm>
+                }
             }
         </div>
     }

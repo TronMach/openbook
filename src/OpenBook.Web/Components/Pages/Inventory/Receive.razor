@@ -1,0 +1,113 @@
+@page "/inventory/receive"
+@using OpenBook.Application.Inventory
+@inject ScanReceivingService Scans
+@inject VendorService Vendors
+@inject WarehouseService Warehouses
+
+@* Choosing what's arriving before anything is scanned (L25 I2). *@
+<PageTitle>@L["Receive by scanning"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Receive by scanning"]</h1>
+        <ActionLink Class="button secondary" Href="/inventory">@L["Inventory"]</ActionLink>
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+
+    @if (_going.Count > 0)
+    {
+        <div class="card">
+            <h2>@L["Being scanned"]</h2>
+            <ul class="todo-list">
+                @foreach (var one in _going)
+                {
+                    <li>
+                        <a href="/inventory/receive/@one.Session.Id">@one.VendorName@(one.OrderNumber is { } number ? " · " + L["order {0}", number] : "")</a>
+                        @if (one.Session.Status == ScanSessionStatus.Ready)
+                        {
+                            <span class="badge">@L["Ready to check"]</span>
+                        }
+                        <span class="muted">@L["Started by {0}, {1}", one.Session.StartedBy, one.Session.StartedAt.InCompanyTime().ToString("g")]</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+
+    <div class="card">
+        <h2>@L["With a purchase order"]</h2>
+        @if (_orders.Count == 0)
+        {
+            <p class="muted">@L["No purchase order has goods still to come."]</p>
+        }
+        else
+        {
+            <PostForm Action="/inventory/receive/start" data-enhance="false">
+                <AntiforgeryToken />
+                <div class="field">
+                    <label for="receive-order">@L["Purchase order"]</label>
+                    <select id="receive-order" name="order" data-search required>
+                        <option value="">@L["Choose…"]</option>
+                        @foreach (var (order, vendor) in _orders)
+                        {
+                            <option value="@order.Id">@vendor · @order.Number · @Labels.Date(order.Date)</option>
+                        }
+                    </select>
+                </div>
+                <div class="actions"><button type="submit">@L["Start scanning"]</button></div>
+            </PostForm>
+        }
+    </div>
+
+    <div class="card">
+        <h2>@L["Without an order"]</h2>
+        <p class="muted">@L["Scan what came, and OpenBook makes the purchase order from it when you finish, so the vendor's bill has something to match."]</p>
+        <PostForm Action="/inventory/receive/start" data-enhance="false">
+            <AntiforgeryToken />
+            <div class="field">
+                <label for="receive-vendor">@L["Vendor"]</label>
+                <select id="receive-vendor" name="vendor" data-search required>
+                    <option value="">@L["Choose…"]</option>
+                    @foreach (var vendor in _vendors)
+                    {
+                        <option value="@vendor.Id">@vendor.DisplayName</option>
+                    }
+                </select>
+            </div>
+            @if (_warehouses.Count > 1)
+            {
+                <div class="field">
+                    <label for="receive-warehouse">@L["Warehouse"]</label>
+                    <select id="receive-warehouse" name="warehouse">
+                        @foreach (var warehouse in _warehouses)
+                        {
+                            <option value="@warehouse.Key">@warehouse.Name</option>
+                        }
+                    </select>
+                </div>
+            }
+            <div class="actions"><button type="submit">@L["Start scanning"]</button></div>
+        </PostForm>
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<ReceivingSummary> _going = [];
+    private IReadOnlyList<(PurchaseOrder Order, string VendorName)> _orders = [];
+    private List<Vendor> _vendors = [];
+    private IReadOnlyList<Warehouse> _warehouses = [];
+
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _going = await Scans.ListAsync();
+        _orders = await Scans.OrdersToReceiveAsync();
+        _vendors = (await Vendors.ListRecordsAsync()).Where(v => v.IsActive).OrderBy(v => v.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList();
+        _warehouses = await Warehouses.ListAsync();
+    }
+}

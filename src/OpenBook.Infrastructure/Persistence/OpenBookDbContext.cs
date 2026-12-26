@@ -146,6 +146,8 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
     public DbSet<ReturnAuthorization> ReturnAuthorizations => Set<ReturnAuthorization>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<ScanSession> ScanSessions => Set<ScanSession>();
+    public DbSet<ScanEntry> ScanEntries => Set<ScanEntry>();
     public DbSet<OnlinePaymentSettings> OnlinePaymentSettings => Set<OnlinePaymentSettings>();
     public DbSet<PaymentLink> PaymentLinks => Set<PaymentLink>();
     public DbSet<PortalAccess> PortalAccess => Set<PortalAccess>();
@@ -294,7 +296,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
         typeof(Invoice), typeof(CreditMemo), typeof(CustomerPayment), typeof(SalesReceipt), typeof(Estimate), typeof(SalesOrder), typeof(Retainer),
         typeof(PaymentLink), typeof(ScheduledEmail), typeof(RecurringInvoice), typeof(OnlineRefund), typeof(SavedCard), typeof(CardCharge),
         typeof(OpenBook.Domain.Drafts.DocumentDraft),
-        typeof(Bill), typeof(BillPayment), typeof(VendorCredit), typeof(VendorDeposit), typeof(ReceiptCapture), typeof(PurchaseOrder), typeof(RecurringBill), typeof(RecurringExpense),
+        typeof(Bill), typeof(BillPayment), typeof(VendorCredit), typeof(VendorDeposit), typeof(ReceiptCapture), typeof(PurchaseOrder), typeof(ScanSession), typeof(RecurringBill), typeof(RecurringExpense),
         typeof(BankFeedItem), typeof(RecurringEntry), typeof(Reconciliation),
         typeof(Domain.Nonprofit.Donation), typeof(Domain.Nonprofit.Pledge), typeof(Domain.Nonprofit.Grant), typeof(Domain.Nonprofit.RecurringGift),
         typeof(Domain.Nonprofit.DonationCheckout),
@@ -3790,6 +3792,37 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
                 r.HasOne<JournalEntry>().WithMany().HasForeignKey(x => x.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
             });
             b.Navigation(o => o.Receipts).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        // Scanning sessions (L25 I2): not books. Entries are rows of their own, so two phones adding at once don't conflict.
+        modelBuilder.Entity<ScanSession>(b =>
+        {
+            b.ToTable("ScanSessions");
+            b.HasKey(s => s.Id);
+            b.Property(s => s.Id).ValueGeneratedNever();
+            b.Property(s => s.Purpose).HasConversion<string>().HasMaxLength(20);
+            b.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(s => s.StartedBy).HasMaxLength(100);
+            b.Property(s => s.EndedBy).HasMaxLength(100);
+            b.HasIndex(s => s.Status);
+            b.HasOne<Vendor>().WithMany().HasForeignKey(s => s.VendorId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<PurchaseOrder>().WithMany().HasForeignKey(s => s.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<PurchaseOrder>().WithMany().HasForeignKey(s => s.MadeOrderId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ScanEntry>(b =>
+        {
+            b.ToTable("ScanEntries");
+            b.HasKey(e => e.Id);
+            b.Property(e => e.Id).ValueGeneratedNever();
+            b.Property(e => e.Code).HasMaxLength(50);
+            b.Property(e => e.Unit).HasMaxLength(Item.MaxUnitLength);
+            b.Property(e => e.Factor).HasColumnName("FactorTenThousandths").HasConversion(TenThousandths);
+            b.Property(e => e.Quantity).HasColumnName("QuantityTenThousandths").HasConversion(TenThousandths);
+            b.Property(e => e.By).HasMaxLength(100);
+            b.HasIndex(e => e.SessionId);
+            b.HasOne<ScanSession>().WithMany().HasForeignKey(e => e.SessionId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Item>().WithMany().HasForeignKey(e => e.ItemId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PurchasingSettings>(b =>

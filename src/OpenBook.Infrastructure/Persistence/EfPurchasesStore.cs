@@ -218,6 +218,13 @@ internal sealed class EfPurchasesStore(OpenBookDbContext db) : IPurchasesStore
         vendorCreditIds.Count == 0 ? [] : await db.VendorRefunds.AsNoTracking()
             .Where(r => r.Status == DocumentStatus.Posted && vendorCreditIds.Contains(r.VendorCreditId)).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<ItemBillCost>> ListBillCostsAsync(IReadOnlyCollection<Guid> itemIds, CancellationToken ct) =>
+        (await db.Bills.Where(b => b.Status == DocumentStatus.Posted)
+            .SelectMany(b => b.Lines, (b, l) => new { b.VendorId, b.Date, l.ItemId, l.Amount, l.Quantity })
+            .Where(l => l.ItemId != null && itemIds.Contains(l.ItemId.Value) && l.Quantity != null).ToListAsync(ct))
+        .Where(l => l.Quantity > 0m && l.Amount > 0m)
+        .Select(l => new ItemBillCost(l.ItemId!.Value, l.VendorId, l.Date, l.Amount, l.Quantity!.Value)).ToList();
+
     public async Task<IReadOnlyList<ItemDocumentRow<DocumentStatus>>> ListBillsWithItemAsync(Guid itemId, DateOnly? since, CancellationToken ct)
     {
         var lines = await db.Bills.Where(b => since == null || b.Date >= since).SelectMany(b => b.Lines).Where(l => l.ItemId == itemId)

@@ -218,6 +218,12 @@ internal sealed partial class RecurringPostingService(
             return true;
         }, ct);
 
+        await StepAsync("Dropped scanning", async services =>
+        {
+            await services.GetRequiredService<OpenBook.Application.Inventory.ScanReceivingService>().RemoveDroppedAsync(ct);
+            return true;
+        }, ct);
+
         if (checks.IsDue(DateTimeOffset.UtcNow))
         {
             await StepAsync("Books check", async services =>

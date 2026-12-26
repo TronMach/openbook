@@ -204,7 +204,9 @@
             return;
         }
         if (!(form instanceof HTMLFormElement) || form.method !== 'post' || form.target === '_blank'
-            || e.submitter?.formTarget === '_blank' || form.hasAttribute('data-print-form')) return;
+            || e.submitter?.formTarget === '_blank' || form.hasAttribute('data-print-form')
+            // Scans follow each other quickly, and each has an id of its own (scan.js).
+            || form.hasAttribute('data-scan-send')) return;
         const at = posted.get(form);
         if (at && Date.now() - at < resubmitAfter) {
             e.preventDefault();

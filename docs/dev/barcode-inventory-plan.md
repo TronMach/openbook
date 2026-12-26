@@ -79,6 +79,15 @@ Total: about 20–35 M tokens. I1 and I2 come first: together they make stock li
 
 ## I2 Receive by scanning (M–L)
 
+**Built 2026-12-26.** What differs from the plan below:
+
+- An entry has no bin: orders are received into a warehouse, not a bin. Counting and moving (I4) add it.
+- Single ones that aren't an exact part of the unit ordered (7 of a case of 12) aren't received as a share, which would put a rounded quantity in stock. They're treated like goods the order doesn't cover: kept on a new order in single ones, or left out.
+- An unknown code is settled by putting it on a product with the Scan page; there's no choosing a product for one delivery only.
+- The explanation about stock going up with the bill is on the check page every time, not only the first.
+- A packing slip needs its purchase order chosen before it can be scanned.
+- There's no API for sessions yet; it comes with I6, which needs it.
+
 **Sessions.** `ScanSession` (purpose, status Open / Ready to check / Done / Dropped, warehouse, what it's for, who started it) and `ScanEntry` (the device's own id for it, code as read, item, unit and factor, quantity, bin, who, when). Entries are only added; a correction is a new entry with a negative quantity, so two phones never overwrite each other. The device's id is unique, so a resend adds nothing twice. Migration in both projects, `ScanSession` in `Versioned`, audit `scan_session` when it's started, finished or dropped (not for each beep), old dropped sessions cleared by the hourly job.
 
 **With a purchase order or packing slip:**
