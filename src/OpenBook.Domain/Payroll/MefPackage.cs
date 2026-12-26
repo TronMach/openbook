@@ -93,7 +93,7 @@ public static class MefPackage
         var at = now.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
         var envelope = new XDocument(new XDeclaration("1.0", "UTF-8", null),
             new XElement(Soap + "Envelope", new XAttribute("xmlns", Ns.NamespaceName), new XAttribute(XNamespace.Xmlns + "SOAP", Soap.NamespaceName),
-                new XAttribute(XNamespace.Xmlns + "xsi", Xsi.NamespaceName), new XAttribute(XNamespace.Xmlns + "efile", Ns.NamespaceName),
+                new XAttribute(XNamespace.Xmlns + "xsi", Xsi.NamespaceName),
                 new XElement(Soap + "Header",
                     new XElement(Ns + "TransmissionHeader",
                         new XElement(Ns + "TransmissionId", transmissionId),
