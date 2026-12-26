@@ -1,0 +1,146 @@
+@page "/documents/{Id:guid}/columns"
+@using OpenBook.Application.Documents
+@using OpenBook.Domain.Documents
+@inject DocumentCaptureService DocumentService
+@inject VendorService VendorService
+
+@* What the columns of a vendor's CSV or Excel file are (L25 I3), chosen once for each vendor's kind of file. *@
+<PageTitle>@L["Choose the columns"] · OpenBook</PageTitle>
+
+@if (_view is not { } view)
+{
+    <div class="card">
+        <p>@(_problem ?? L["That document doesn't exist."].Value) <a href="@(_document is null ? "/documents" : $"/documents/{Id}")">@(_document is null ? L["Back to the inbox"] : L["Back to the document"])</a></p>
+    </div>
+}
+else
+{
+    <div class="wide">
+        <div class="toolbar">
+            <h1>@L["Choose the columns"]</h1>
+            <ActionLink Class="button secondary" Href="@($"/documents/{Id}")">@L["Back to the document"]</ActionLink>
+        </div>
+        <p class="muted">@view.Document.FileName</p>
+        @if (Error is not null)
+        {
+            <div class="alert error" role="alert">@Error</div>
+        }
+        <p>
+            @if (view.Remembered)
+            {
+                @L["These are the columns chosen before for files with these headings."]
+            }
+            else
+            {
+                @L["Say what each column is. With a vendor chosen, OpenBook remembers it and reads their next file with the same headings by itself."]
+            }
+        </p>
+
+        <form method="get" action="/documents/@Id/columns" class="card">
+            <div class="field">
+                <label for="headings">@L["The headings are"]</label>
+                <select id="headings" name="headings">
+                    @for (var i = 0; i < Math.Min(VendorFile.HeaderRows, view.Table.Records.Count); i++)
+                    {
+                        <option value="@(i + 1)" selected="@(view.Table.HeaderRow == i)">@L["Row {0}: {1}", i + 1, Short(view.Table.Records[i].Fields)]</option>
+                    }
+                    <option value="0" selected="@(view.Table.HeaderRow is null)">@L["Nowhere: the first row is a product"]</option>
+                </select>
+            </div>
+            <div class="actions"><button type="submit" class="secondary">@L["Show with these headings"]</button></div>
+        </form>
+
+        <PostForm Action="@($"/documents/{Id}/columns")" data-enhance="false" class="card">
+            <AntiforgeryToken />
+            <input type="hidden" name="headerRow" value="@view.Table.HeaderRow" />
+            <div class="field">
+                <label for="vendorId">@L["Vendor"]</label>
+                <select id="vendorId" name="vendorId" data-search>
+                    <option value="">@L["Not chosen"]</option>
+                    @foreach (var vendor in _vendors)
+                    {
+                        <option value="@vendor.Id" selected="@(vendor.Id == view.VendorId)">@vendor.DisplayName</option>
+                    }
+                </select>
+            </div>
+            <div class="row">
+                @Pick("code", L["Vendor's code"].Value, view.Columns.Code)
+                @Pick("barcode", L["Barcode"].Value, view.Columns.Barcode)
+                @Pick("description", L["Description"].Value, view.Columns.Description)
+            </div>
+            <div class="row">
+                @Pick("quantity", L["Quantity"].Value, view.Columns.Quantity)
+                @Pick("unit", L["Unit (each, case)"].Value, view.Columns.Unit)
+                @if (DocumentKinds.HasPrices(view.Document.Kind))
+                {
+                    @Pick("cost", L["Cost of one"].Value, view.Columns.Cost)
+                    @Pick("amount", L["Line total"].Value, view.Columns.Amount)
+                }
+            </div>
+            @if (view.Document.Lines.Count > 0)
+            {
+                <p class="hint">@L["This replaces the document's lines, including anything you corrected on them."]</p>
+            }
+            <div class="actions"><button type="submit">@L["Read the file"]</button></div>
+        </PostForm>
+
+        <h2>@L["The file's first rows"]</h2>
+        <div class="table-wrap">
+            <table class="data">
+                <thead><tr>@foreach (var name in view.Table.Names) { <th>@name</th> }</tr></thead>
+                <tbody>
+                    @foreach (var row in view.Table.Body.Take(10))
+                    {
+                        <tr>@for (var c = 0; c < view.Table.Names.Count; c++) { <td>@(c < row.Fields.Count ? row.Fields[c] : "")</td> }</tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private CapturedDocument? _document;
+    private VendorFileView? _view;
+    private string? _problem;
+    private List<Vendor> _vendors = [];
+
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    /// <summary>The headings' row counted from 1, 0 for none; nothing finds it.</summary>
+    [SupplyParameterFromQuery] private int? Headings { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _document = await DocumentService.GetAsync(Id);
+        if (_document is null)
+            return;
+        try
+        {
+            _view = await DocumentService.ColumnsAsync(Id, Headings is > 0 and var row ? row - 1 : null, Headings != 0);
+        }
+        catch (DomainException ex)
+        {
+            _problem = ex.Message;
+            return;
+        }
+
+        _vendors = [.. (await VendorService.ListRecordsAsync()).Where(v => v.IsActive || v.Id == _view.VendorId).OrderBy(v => v.DisplayName, StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    private RenderFragment Pick(string name, string label, int? chosen) =>
+        @<div class="field">
+            <label for="col-@name">@label</label>
+            <select id="col-@name" name="@name">
+                <option value="">@L["Not in the file"]</option>
+                @for (var i = 0; i < _view!.Table.Names.Count; i++)
+                {
+                    <option value="@i" selected="@(chosen == i)">@_view.Table.Names[i]</option>
+                }
+            </select>
+        </div>;
+
+    private static string Short(IReadOnlyList<string> fields) =>
+        string.Join(", ", fields.Where(f => f.Length > 0)) is var text && text.Length > 60 ? OpenBook.Domain.Common.TextCleaning.Cut(text, 60) + "…" : text;
+}

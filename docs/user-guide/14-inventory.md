@@ -223,7 +223,7 @@ Scan a delivery as you unpack it instead of typing what came. Nothing is receive
 **Start** in one of three ways:
 
 - On the purchase order, under **Receive goods**, select **Receive by scanning**.
-- On a packing slip in the [document inbox](16-document-inbox.md) that has its purchase order chosen, select **Receive by scanning**. The list then also shows what the slip says.
+- On a packing slip in the [document inbox](16-document-inbox.md) that has its purchase order chosen, select **Receive by scanning**. The list then also shows what the slip says. A vendor's packing list sent as a [CSV or Excel file](16-document-inbox.md#a-vendors-csv-or-excel-file) works the same way.
 - **Inventory → Receive by scanning**: choose the purchase order, or under **Without an order** the vendor (and the warehouse, if you have several), then **Start scanning**.
 
 Starting an order someone is already scanning joins them, so two phones can work on one delivery without counting it twice.

@@ -2967,6 +2967,48 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.ToTable("DocumentReadingSettings", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Documents.VendorFileLayout", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("AmountColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("BarcodeColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CodeColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CostColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("DescriptionColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("QuantityColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Shape")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int?>("UnitColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId");
+
+                    b.ToTable("VendorFileLayouts", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Drafts.DocumentDraft", b =>
                 {
                     b.Property<Guid>("Id")
@@ -12059,6 +12101,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                                 .HasColumnType("bigint")
                                 .HasColumnName("AmountMinor");
 
+                            b1.Property<string>("Barcode")
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)");
+
                             b1.Property<string>("Description")
                                 .HasMaxLength(500)
                                 .HasColumnType("character varying(500)");
@@ -12073,6 +12119,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<string>("Sku")
                                 .HasMaxLength(50)
                                 .HasColumnType("character varying(50)");
+
+                            b1.Property<string>("Unit")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
 
                             b1.Property<long?>("UnitPrice")
                                 .HasColumnType("bigint")
@@ -12110,6 +12160,15 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasOne("OpenBook.Domain.Sales.Item", null)
                         .WithMany()
                         .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Documents.VendorFileLayout", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Purchases.Vendor", null)
+                        .WithMany()
+                        .HasForeignKey("VendorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

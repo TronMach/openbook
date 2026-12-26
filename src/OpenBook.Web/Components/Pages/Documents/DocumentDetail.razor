@@ -51,6 +51,14 @@
     {
         <div class="alert notice" role="status">Saved.</div>
     }
+    else if (Done is "columns")
+    {
+        <div class="alert notice" role="status">@L["Read by the columns you chose. Check the lines below."]</div>
+    }
+    else if (Done is "products" && Made is > 0 and var made)
+    {
+        <div class="alert notice" role="status">@(made == 1 ? L["1 product was made and put on its lines."] : L["{0} products were made and put on their lines.", made])</div>
+    }
     else if (Done is "payer")
     {
         <div class="alert notice" role="status">@L["The customer is chosen."]</div>
@@ -125,11 +133,16 @@
             DocumentReadMethods.Claude => "Read by Claude.",
             DocumentReadMethods.Ocr => "Read on this server with OCR; scans can be misread, so check every figure.",
             DocumentReadMethods.Text => "Read from the file's text on this server.",
+            DocumentReadMethods.Columns or DocumentReadMethods.Headings => L["Read by the file's columns on this server."],
             _ when _check => L["Nothing was read from this check."],
             _ => "Nothing was read from this file.",
         })
         @_document.ReadNote
     </p>
+    @if (DocumentCaptureService.HasColumns(_document))
+    {
+        <p><ActionLink Class="button secondary" Href="@($"/documents/{_document.Id}/columns")">@(_document.ReadBy == DocumentReadMethods.Columns ? L["Change the columns"] : L["Choose the columns"])</ActionLink></p>
+    }
 
     @if (_file is not null && _check)
     {
@@ -386,6 +399,10 @@
                         <thead>
                             <tr>
                                 <th>Code</th><th>Description</th><th>Item</th><th class="num">Quantity</th>
+                                @if (_fromVendor)
+                                {
+                                    <th>@L["Unit"]</th>
+                                }
                                 @if (_prices)
                                 {
                                     <th class="num">Unit price</th><th class="num">Amount</th>
@@ -397,7 +414,14 @@
                             {
                                 var line = i < _document.Lines.Count ? _document.Lines[i] : null;
                                 <tr>
-                                    <td><input name="sku:@i" maxlength="50" value="@line?.Sku" aria-label="Code, line @(i + 1)" style="width: 8rem" /></td>
+                                    <td>
+                                        <input name="sku:@i" maxlength="50" value="@line?.Sku" aria-label="Code, line @(i + 1)" style="width: 8rem" />
+                                        @if (line?.Barcode is { } barcode)
+                                        {
+                                            <input type="hidden" name="barcode:@i" value="@barcode" />
+                                            <div class="hint">@L["Barcode {0}", barcode]</div>
+                                        }
+                                    </td>
                                     <td><input name="desc:@i" maxlength="500" value="@line?.Description" aria-label="Description, line @(i + 1)" style="min-width: 16rem" /></td>
                                     <td>
                                         <select name="item:@i" data-search data-options="#item-list" aria-label="Item, line @(i + 1)">
@@ -409,6 +433,16 @@
                                         </select>
                                     </td>
                                     <td class="num"><input name="qty:@i" class="amount" style="width: 6rem" inputmode="decimal" value="@Plain(line?.Quantity)" aria-label="Quantity, line @(i + 1)" /></td>
+                                    @if (_fromVendor)
+                                    {
+                                        <td>
+                                            <input name="unit:@i" maxlength="@Item.MaxUnitLength" style="width: 5rem" value="@line?.Unit" aria-label="@L["Unit, line {0}", i + 1]" />
+                                            @if (line is not null && UnknownUnit(line) is { } problem)
+                                            {
+                                                <div class="hint">@problem</div>
+                                            }
+                                        </td>
+                                    }
                                     @if (_prices)
                                     {
                                         <td class="num"><input name="price:@i" class="amount" style="width: 6rem" inputmode="decimal" value="@Price(line?.UnitPrice)" aria-label="Unit price, line @(i + 1)" /></td>
@@ -458,6 +492,15 @@
             </div>
             <p class="hint">Reading again replaces the fields above, including anything you corrected.</p>
         </div>
+
+        @if (_new > 0)
+        {
+            <div class="card" id="new-products">
+                <h2>@L["Lines without a product"]</h2>
+                <p class="muted">@L["{0} of the lines have no product in OpenBook. Choose one on the line above if you have it, or make new products from them.", _new]</p>
+                <div class="actions"><ActionLink Class="button secondary" Href="@($"/documents/{_document.Id}/new-products")">@L["Make products…"]</ActionLink></div>
+            </div>
+        }
 
         <div class="card" id="make">
             <h2>@(_document.Kind switch
@@ -595,6 +638,7 @@
     private bool _check;
     private bool _prices;
     private int _rows;
+    private int _new;
     private decimal? _linesTotal;
     private List<(Guid Id, string Name)> _parties = [];
     private Dictionary<Guid, string> _names = [];
@@ -609,10 +653,16 @@
     [SupplyParameterFromQuery] private string? Error { get; set; }
     [SupplyParameterFromQuery] private string? Done { get; set; }
     [SupplyParameterFromQuery] private bool Password { get; set; }
+    [SupplyParameterFromQuery] private int? Made { get; set; }
 
     /// <summary>Lines that become category lines: priced lines without an inventory item.</summary>
     private bool NeedsCategory(CapturedDocumentLine line) =>
         (line.Amount is not null || line.UnitPrice is not null) && !(line.ItemId is { } id && _items.FirstOrDefault(i => i.Id == id) is { IsInventory: true });
+
+    /// <summary>A unit the line's product doesn't have (L25 I3): it can't be entered until it's put right.</summary>
+    private string? UnknownUnit(CapturedDocumentLine line) =>
+        line.Unit is { } unit && _items.FirstOrDefault(i => i.Id == line.ItemId) is { } item && DocumentUnits.Find(item, unit) is null
+            ? L["{0} has no unit called that. Add it on the product, or clear it if these are single ones.", item.Name].Value : null;
 
     protected override async Task OnInitializedAsync()
     {
@@ -635,6 +685,7 @@
             _suggestion = await CheckMatches.SuggestAsync(_document.Id);
         _prices = DocumentKinds.HasPrices(_document.Kind);
         _rows = _document.Lines.Count + 5;
+        _new = _fromVendor && _document.Status == CapturedDocumentStatus.New ? _document.Lines.Count(l => l.ItemId is null && (l.Sku ?? l.Barcode ?? l.Description) is not null) : 0;
         _linesTotal = _document.Lines.Any(l => l.Amount is not null) ? _document.Lines.Sum(l => l.Amount ?? 0m) : null;
 
         var today = CompanyTime.Today;

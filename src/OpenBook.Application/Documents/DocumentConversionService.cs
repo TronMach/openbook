@@ -73,7 +73,7 @@ public sealed class DocumentConversionService(
                 used.Add(orderLine.LineNumber);
                 if (orderLine.IsItem)
                 {
-                    var quantity = line.Line.Quantity ?? throw new DomainException("document.quantity_required", $"Enter the quantity on line {line.Line.LineNumber}.");
+                    var quantity = InOrderUnit(line.Line, orderLine, items);
                     var soFar = ordered.GetValueOrDefault(orderLine.LineNumber, (0m, 0m, line.Line.LineNumber));
                     ordered[orderLine.LineNumber] = (soFar.Item1 + quantity, soFar.Item2 + line.Amount, soFar.Item3);
                 }
@@ -86,6 +86,8 @@ public sealed class DocumentConversionService(
                 continue;
             }
 
+            if (FromColumns(document) && line.Line is { ItemId: not null, Quantity: null })
+                throw new DomainException("document.quantity_required", $"Enter the quantity on line {line.Line.LineNumber}.");
             extra.Add(BillLine(line, vendor, items, accounts));
             expected += line.Amount;
         }
@@ -134,6 +136,7 @@ public sealed class DocumentConversionService(
         var document = await OpenAsync(id, DocumentKind.CustomerOrder, ct);
         var customerId = document.CustomerId ?? throw new DomainException("document.customer_required", "Choose the customer.");
         var lines = new List<SalesLineDraft>();
+        var items = await ItemsAsync(ct);
         foreach (var line in document.Lines)
         {
             if (line.ItemId is null)
@@ -146,8 +149,9 @@ public sealed class DocumentConversionService(
             }
 
             var quantity = line.Quantity ?? 1m;
+            var unit = line.Unit is null ? null : items.TryGetValue(line.ItemId.Value, out var item) ? DocumentUnits.Of(item, line).Name : null;
             var rate = line.UnitPrice ?? (line.Amount is { } a && quantity != 0m ? decimal.Round(a / quantity, 4, MidpointRounding.AwayFromZero) : (decimal?)null);
-            lines.Add(new SalesLineDraft(line.ItemId, line.Description, quantity, rate ?? 0m, AutoPrice: rate is null));
+            lines.Add(new SalesLineDraft(line.ItemId, line.Description, quantity, rate ?? 0m, AutoPrice: rate is null, Unit: unit));
         }
 
         if (!lines.Any(l => l.ItemId is not null))
@@ -165,6 +169,8 @@ public sealed class DocumentConversionService(
         var document = await OpenAsync(id, DocumentKind.PackingSlip, ct);
         var orderId = document.PurchaseOrderId ?? throw new DomainException("document.order_required", "Choose the purchase order these goods were ordered on.");
         var order = await purchases.GetPurchaseOrderAsync(orderId, ct) ?? throw new EntityNotFoundException("purchase_order", orderId);
+        EnsureQuantities(document);
+        var items = await ItemsAsync(ct);
         var receive = new List<ReceiveLine>();
         foreach (var line in document.Lines.Where(l => l.Quantity is > 0m))
         {
@@ -174,7 +180,7 @@ public sealed class DocumentConversionService(
             var orderLine = candidates.FirstOrDefault(l => l.Quantity - order.Received.GetValueOrDefault(l.LineNumber) - receive.Where(r => r.LineNumber == l.LineNumber).Sum(r => r.Quantity) > 0m)
                 ?? candidates.FirstOrDefault()
                 ?? throw new DomainException("document.not_on_order", $"Line {line.LineNumber} ({line.Description ?? line.Sku}) isn't on purchase order {order.Number}.");
-            receive.Add(new ReceiveLine(orderLine.LineNumber, line.Quantity!.Value));
+            receive.Add(new ReceiveLine(orderLine.LineNumber, InOrderUnit(line, orderLine, items)));
         }
 
         if (receive.Count == 0)
@@ -206,11 +212,11 @@ public sealed class DocumentConversionService(
         {
             if (line.Line.ItemId is { } itemId && items.TryGetValue(itemId, out var item) && item.IsInventory && !item.IsAssembly)
             {
-                var quantity = line.Line.Quantity ?? 1m;
+                var quantity = line.Line.Quantity ?? (FromColumns(document) ? 0m : 1m);
                 if (quantity == 0m)
                     throw new DomainException("document.quantity_required", $"Enter the quantity on line {line.Line.LineNumber}.");
                 lines.Add(new PurchaseOrderLineDraft(itemId, null, line.Line.Description, quantity,
-                    line.Line.UnitPrice ?? decimal.Round(line.Amount / quantity, 4, MidpointRounding.AwayFromZero)));
+                    line.Line.UnitPrice ?? decimal.Round(line.Amount / quantity, 4, MidpointRounding.AwayFromZero), DocumentUnits.Of(item, line.Line).Name));
             }
             else
             {
@@ -310,6 +316,34 @@ public sealed class DocumentConversionService(
 
     private async Task<Dictionary<Guid, Item>> ItemsAsync(CancellationToken ct) => (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Id);
 
+    private static bool FromColumns(CapturedDocument document) => document.ReadBy is DocumentReadMethods.Columns or DocumentReadMethods.Headings;
+
+    /// <summary>A vendor's file with a figure that couldn't be read (L25 I3): the goods on that line aren't passed over in silence.</summary>
+    private static void EnsureQuantities(CapturedDocument document)
+    {
+        if (FromColumns(document) && document.Lines.FirstOrDefault(l => l.ItemId is not null && l.Quantity is null) is { } line)
+            throw new DomainException("document.quantity_required", $"Enter the quantity on line {line.LineNumber}.");
+    }
+
+    /// <summary>
+    /// A line's quantity in the unit our order counts in. A line that doesn't name its unit counts in the order's; one that does
+    /// (L25 I3) is worked out, and refused when it doesn't come out even: 7 single ones of a case of 12.
+    /// </summary>
+    private static decimal InOrderUnit(CapturedDocumentLine line, PurchaseOrderLine ordered, Dictionary<Guid, Item> items)
+    {
+        var quantity = line.Quantity ?? throw new DomainException("document.quantity_required", $"Enter the quantity on line {line.LineNumber}.");
+        if (line.Unit is null || !items.TryGetValue(ordered.ItemId!.Value, out var item))
+            return quantity;
+        var factor = DocumentUnits.Of(item, line).Factor;
+        if (factor == ordered.UnitFactor)
+            return quantity;
+        var inOrder = quantity * factor / ordered.UnitFactor;
+        if (decimal.Round(inOrder, 4) * ordered.UnitFactor != quantity * factor)
+            throw new DomainException("document.unit_not_exact", string.Create(CultureInfo.CurrentCulture,
+                $"Line {line.LineNumber}: {quantity:0.####} {line.Unit} of {item.Name} isn't an exact number of what the order counts in ({ordered.UnitLabel ?? item.Unit ?? "single ones"}). Correct the quantity or the unit."));
+        return decimal.Round(inOrder, 4);
+    }
+
     /// <summary>The lines with an amount (given, or quantity × unit price); lines with neither are notes and left out.</summary>
     private static IEnumerable<(CapturedDocumentLine Line, decimal Amount)> Priced(CapturedDocument document) =>
         document.Lines
@@ -323,7 +357,7 @@ public sealed class DocumentConversionService(
         var (l, amount) = line;
         var description = l.Description ?? l.Sku;
         if (l.ItemId is { } itemId && items.TryGetValue(itemId, out var item) && item.IsInventory)
-            return new BillLineDraft(Guid.Empty, amount, description, itemId, l.Quantity ?? 1m);
+            return new BillLineDraft(Guid.Empty, amount, description, itemId, l.Quantity ?? 1m, Unit: DocumentUnits.Of(item, l).Name);
         var account = (accounts.LineAccounts?.TryGetValue(l.LineNumber, out var chosen) == true ? chosen : (Guid?)null)
             ?? accounts.DefaultAccountId ?? vendor.DefaultExpenseAccountId
             ?? throw new DomainException("document.category_required", $"Choose a category for line {l.LineNumber} ({description}).");

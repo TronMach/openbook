@@ -67,7 +67,8 @@
                 </div>
                 <div class="field">
                     <label for="file">Files</label>
-                    <input id="file" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv" multiple required />
+                    <input id="file" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv,.xlsx" multiple required />
+                    <span class="hint">@L["A vendor's CSV or Excel file works too: you say once what its columns are."]</span>
                     <span class="hint">Choose several at once if you like (up to @OpenBook.Web.Endpoints.DocumentEndpoints.MaxFiles, all of the same kind).</span>
                 </div>
             </div>

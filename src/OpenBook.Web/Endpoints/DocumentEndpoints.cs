@@ -59,13 +59,50 @@ public static class DocumentEndpoints
                 var rows = int.TryParse(form["rows"], NumberStyles.None, CultureInfo.InvariantCulture, out var r) ? Math.Min(r, CapturedDocument.MaxLines + 20) : 0;
                 var lines = Enumerable.Range(0, rows).Select(i => new DocumentReviewLine(
                     Text(form[$"desc:{i}"]), Text(form[$"sku:{i}"]), Number(form[$"qty:{i}"], "Quantity"), Number(form[$"price:{i}"], "Unit price"),
-                    Amount(form[$"amount:{i}"], "Amount"), Id(form[$"item:{i}"]))).ToList();
+                    Amount(form[$"amount:{i}"], "Amount"), Id(form[$"item:{i}"]), Text(form[$"unit:{i}"]), Text(form[$"barcode:{i}"]))).ToList();
                 await documents.ReviewAsync(id, new DocumentReview(
                     Text(form["party"]), fromVendor ? party : null, fromVendor ? null : party, Text(form["number"]), Date(form["date"]), Date(form["dueDate"]),
                     Text(form["orderReference"]), fromVendor ? Id(form["purchaseOrderId"]) : null,
                     Amount(form["subtotal"], "Subtotal"), Amount(form["tax"], "Tax"), Amount(form["shipping"], "Shipping"), Amount(form["total"], "Total"), lines), ct);
                 return "done=saved";
             })).RequireAuthorization();
+
+        // A vendor's CSV or Excel file (L25 I3). Fields: vendorId, headerRow (blank: the file has no headings), and a column number or
+        // blank in code, barcode, description, quantity, unit, cost, amount.
+        app.MapPost("/documents/{id:guid}/columns", async (Guid id, IFormCollection form, DocumentCaptureService documents, CancellationToken ct) =>
+        {
+            int? Column(string name) => int.TryParse(form[name], NumberStyles.None, CultureInfo.InvariantCulture, out var c) ? c : null;
+            var header = Column("headerRow");
+            try
+            {
+                await documents.ReadColumnsAsync(id, new ReadColumnsCommand(new VendorFileColumns(Column("code"), Column("barcode"), Column("description"),
+                    Column("quantity"), Column("unit"), Column("cost"), Column("amount")), Id(form["vendorId"]), header, header is not null), ct);
+                return Results.Redirect($"/documents/{id}?done=columns");
+            }
+            catch (DomainException ex)
+            {
+                return Results.Redirect($"/documents/{id}/columns?error={Uri.EscapeDataString(ex.Message)}&headings={(header is { } h ? (h + 1).ToString(CultureInfo.InvariantCulture) : "0")}");
+            }
+        }).RequireAuthorization();
+
+        // Products from lines without one (L25 I3). Fields: type, incomeAccountId, category, unit, taxable, markup, and per product, by its
+        // line number n: make (repeated: n), name:n, barcode:n, cost:n, per:n.
+        app.MapPost("/documents/{id:guid}/products", async (Guid id, IFormCollection form, DocumentProductService products, CancellationToken ct) =>
+        {
+            try
+            {
+                var chosen = form["make"].Select(n => int.TryParse(n, NumberStyles.None, CultureInfo.InvariantCulture, out var line) ? line : 0).Where(n => n > 0)
+                    .Select(n => new MakeProduct(n, Text(form[$"name:{n}"]) ?? "", Text(form[$"barcode:{n}"]), Number(form[$"cost:{n}"], "Cost"), Number(form[$"per:{n}"], "How many in one"))).ToList();
+                var made = await products.MakeAsync(id, new MakeProductsCommand(chosen,
+                    form["type"] == "NonInventory" ? OpenBook.Domain.Sales.ItemType.NonInventory : OpenBook.Domain.Sales.ItemType.Inventory,
+                    Id(form["incomeAccountId"]), Text(form["category"]), Text(form["unit"]), form["taxable"] == "true", Number(form["markup"], "Markup")), ct);
+                return Results.Redirect($"/documents/{id}?done=products&made={made.Count}");
+            }
+            catch (DomainException ex)
+            {
+                return Results.Redirect($"/documents/{id}/new-products?error={Uri.EscapeDataString(ex.Message)}");
+            }
+        }).RequireAuthorization();
 
         // Field: with = claude | server.
         app.MapPost("/documents/{id:guid}/read", async (Guid id, IFormCollection form, DocumentCaptureService documents, CancellationToken ct) =>
@@ -185,7 +222,7 @@ public static class DocumentEndpoints
         }
 
         if (made.Count == 1 && refused.Count == 0)
-            return Results.Redirect($"/documents/{made[0]}");
+            return Results.Redirect(await documents.GetAsync(made[0], ct) is { } one && DocumentCaptureService.NeedsColumns(one) ? $"/documents/{one.Id}/columns" : $"/documents/{made[0]}");
         var query = $"uploaded={made.Count}";
         if (refused.Count > 0)
             query += $"&error={Uri.EscapeDataString(string.Join(" ", refused))}";

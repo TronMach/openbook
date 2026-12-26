@@ -2960,6 +2960,48 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.ToTable("DocumentReadingSettings", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Documents.VendorFileLayout", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("AmountColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("BarcodeColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CodeColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CostColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("DescriptionColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("QuantityColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Shape")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("UnitColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId");
+
+                    b.ToTable("VendorFileLayouts", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Drafts.DocumentDraft", b =>
                 {
                     b.Property<Guid>("Id")
@@ -12042,6 +12084,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("AmountMinor");
 
+                            b1.Property<string>("Barcode")
+                                .HasMaxLength(50)
+                                .HasColumnType("TEXT");
+
                             b1.Property<string>("Description")
                                 .HasMaxLength(500)
                                 .HasColumnType("TEXT");
@@ -12055,6 +12101,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                             b1.Property<string>("Sku")
                                 .HasMaxLength(50)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Unit")
+                                .HasMaxLength(20)
                                 .HasColumnType("TEXT");
 
                             b1.Property<long?>("UnitPrice")
@@ -12093,6 +12143,15 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasOne("OpenBook.Domain.Sales.Item", null)
                         .WithMany()
                         .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Documents.VendorFileLayout", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Purchases.Vendor", null)
+                        .WithMany()
+                        .HasForeignKey("VendorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

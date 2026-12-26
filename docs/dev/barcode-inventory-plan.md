@@ -109,6 +109,14 @@ Total: about 20–35 M tokens. I1 and I2 come first: together they make stock li
 
 ## I3 Vendor files (M)
 
+**Built 2026-12-26.** Rules in `purchases.md`, "Vendor files". What differs from the plan below:
+
+- Lines carry the printed **unit** and a **barcode** of their own. Before, a line's quantity always counted in the order's unit, so 24 EA on an order for cases would have been 24 cases.
+- Headings OpenBook knows ("Item No", "UPC", "Qty Shipped") fill the lines at once, marked to check; the columns page still opens until someone has confirmed them for the vendor.
+- A layout is used by itself only when exactly one vendor has those headings (or the upload came from that vendor's order).
+- Making products asks how many are in a case, so stock can be counted in single ones, and puts a case's own barcode (14 digits starting 1 to 8) on the case.
+- Selling prices without a markup are zero, since an item always has a price.
+
 - **New products from unmatched lines.** The inbox review page gets **Make products…** for lines with no item: name from the description, purchase cost from the line, preferred vendor from the document, type, category and unit to choose, and the code as the barcode when its check digit is right (otherwise as the vendor's code, learned as today). Selling price is left blank, or a markup typed once for all of them. Shown as a list to check first, then made in one transaction. Needs the right to add items.
 - **CSV and Excel with chosen columns.** A vendor's order, invoice or packing list uploaded as a file gets a column page: which column is the code, barcode, description, quantity, unit and cost. The choice is remembered per vendor (`VendorFileLayout`, by its headings) and used by itself next time. `ExcelFiles.ReadAsync` already turns a workbook into CSV.
 - It lands as a normal `CapturedDocument` with its lines filled in, so review, matching, duplicate checks and conversions are unchanged. It never needs Claude.

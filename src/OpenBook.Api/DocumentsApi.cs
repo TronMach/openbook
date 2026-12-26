@@ -13,6 +13,18 @@ public sealed record DocumentReadingSettingsResponse(bool UseClaude, string Mode
 
 public sealed record ReadDocumentRequest(bool UseClaude);
 
+/// <summary>An item made from a document's line.</summary>
+public sealed record MadeProductResponse(Guid Id, string Name);
+
+/// <param name="Rows">The file's first rows after its headings.</param>
+/// <param name="Remembered">The columns were chosen for an earlier file with the same headings.</param>
+public sealed record VendorFileResponse(
+    IReadOnlyList<string> Names, int? HeaderRow, IReadOnlyList<IReadOnlyList<string>> Rows, OpenBook.Domain.Documents.VendorFileColumns Columns, Guid? VendorId, bool Remembered)
+{
+    public static VendorFileResponse From(VendorFileView v) =>
+        new(v.Table.Names, v.Table.HeaderRow, [.. v.Table.Body.Take(10).Select(r => r.Fields)], v.Columns, v.VendorId, v.Remembered);
+}
+
 public sealed record ReceiveDocumentRequest(DateOnly? Date = null);
 
 /// <summary>The document inbox: upload (raw body), check, read again, dismiss; the Claude setting (admin).</summary>
@@ -42,6 +54,14 @@ public static class DocumentsApi
         documents.MapGet("/{id:guid}/duplicates", async (Guid id, DocumentCaptureService s, CancellationToken ct) =>
             await s.GetAsync(id, ct) is { } d ? Results.Ok(await s.DuplicatesAsync(d, ct)) : Results.NotFound());
         documents.MapPut("/{id:guid}", async (Guid id, DocumentReview r, DocumentCaptureService s, CancellationToken ct) => await s.ReviewAsync(id, r, ct));
+        // A vendor's CSV or Excel file (L25 I3): its columns and first rows, with those remembered or worked out; then read by the ones chosen.
+        documents.MapGet("/{id:guid}/columns", async (Guid id, DocumentCaptureService s, CancellationToken ct, int? headerRow = null, bool hasHeader = true) =>
+            VendorFileResponse.From(await s.ColumnsAsync(id, headerRow, hasHeader, ct)));
+        documents.MapPost("/{id:guid}/columns", async (Guid id, ReadColumnsCommand r, DocumentCaptureService s, CancellationToken ct) => await s.ReadColumnsAsync(id, r, ct));
+        // Products to make from lines no product matches (L25 I3), and making them.
+        documents.MapGet("/{id:guid}/new-products", async (Guid id, DocumentProductService s, CancellationToken ct) => await s.ProposeAsync(id, ct));
+        documents.MapPost("/{id:guid}/products", async (Guid id, MakeProductsCommand r, DocumentProductService s, CancellationToken ct) =>
+            (await s.MakeAsync(id, r, ct)).Select(i => new MadeProductResponse(i.Id, i.Name)).ToList());
         // A check's own fields (L21 K1), with the payer's account number when it's typed to correct the one read (only its last four digits and a keyed hash are kept).
         documents.MapPut("/{id:guid}/check", async (Guid id, CheckReviewCommand r, DocumentCaptureService s, CancellationToken ct) => await s.ReviewCheckAsync(id, r, ct));
         // Who sent a check and what it pays (L21 K2): suggestions only, among the customers the caller reaches.
