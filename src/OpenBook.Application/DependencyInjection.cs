@@ -163,6 +163,8 @@ public static class DependencyInjection
         services.AddScoped<SalesTaxPaymentService>();
         services.AddScoped<SalesTaxReports>();
         services.AddScoped<NexusService>();
+        services.AddSingleton<TaxAreaCache>();
+        services.AddScoped<TaxAreaService>();
         services.AddScoped<CustomerImportService>();
         services.AddScoped<ItemImportService>();
         services.AddScoped<OpenBook.Application.Inventory.ItemFileService>();

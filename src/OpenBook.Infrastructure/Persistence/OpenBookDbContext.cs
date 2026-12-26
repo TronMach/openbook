@@ -237,6 +237,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<SalesTaxPayment> SalesTaxPayments => Set<SalesTaxPayment>();
     public DbSet<SalesTaxFiling> SalesTaxFilings => Set<SalesTaxFiling>();
     public DbSet<UseTax> UseTaxes => Set<UseTax>();
+    public DbSet<TaxAreaFile> TaxAreaFiles => Set<TaxAreaFile>();
     public DbSet<NexusThreshold> NexusThresholds => Set<NexusThreshold>();
     public DbSet<Budget> Budgets => Set<Budget>();
     public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
@@ -940,6 +941,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.ToTable("TaxRates");
             b.HasKey(r => r.Id);
             b.Property(r => r.Name).HasMaxLength(100);
+            b.Property(r => r.AreaKey).HasMaxLength(20);
             b.HasIndex(r => r.Name).IsUnique();
             b.Property(r => r.Percent).HasColumnName("PercentTenThousandths").HasConversion(TenThousandths);
             b.HasOne<TaxAgency>().WithMany().HasForeignKey(r => r.AgencyId).OnDelete(DeleteBehavior.Restrict);
@@ -2245,6 +2247,18 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.HasOne<Segment>().WithMany().HasForeignKey(r => r.ClassId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        // A state's sales tax rate and boundary files (2026-12-26), packed into one value: up to a million rows otherwise.
+        modelBuilder.Entity<TaxAreaFile>(b =>
+        {
+            b.ToTable("TaxAreaFiles");
+            b.HasKey(f => f.Id);
+            b.Property(f => f.Id).ValueGeneratedNever();
+            b.Property(f => f.State).HasMaxLength(2);
+            b.HasIndex(f => f.State).IsUnique();
+            b.Property(f => f.RateFileName).HasMaxLength(TaxAreaFile.MaxFileNameLength);
+            b.Property(f => f.BoundaryFileName).HasMaxLength(TaxAreaFile.MaxFileNameLength);
+            b.Property(f => f.ImportedBy).HasMaxLength(100);
+        });
         modelBuilder.Entity<NexusThreshold>(b =>
         {
             b.ToTable("NexusThresholds");

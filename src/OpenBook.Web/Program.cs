@@ -405,6 +405,7 @@ async Task<int> ServeAsync(CancellationToken stopping)
             app.MapGoToEndpoints();
             app.MapHelpEndpoints();
             app.MapNexusEndpoints();
+            app.MapTaxAreaEndpoints();
             app.MapMicrosoftMailEndpoints();
             app.MapPasskeyEndpoints();
             app.MapSingleSignOn();

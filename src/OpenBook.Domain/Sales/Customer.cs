@@ -87,6 +87,13 @@ public sealed class Customer
     /// <summary>The sales territory the customer belongs to (L22 S7); null = the parent's, up the tree, if any.</summary>
     public Guid? TerritoryId { get; private set; }
 
+    /// <summary>The sales tax code alone, as finding it by the customer's address sets it.</summary>
+    public void SetTaxCode(Guid codeId)
+    {
+        EnsureNotErased();
+        TaxCodeId = codeId;
+    }
+
     public void SetTerritory(Guid? territoryId) => TerritoryId = territoryId == Guid.Empty ? null : territoryId;
 
     /// <summary>How billed time shows on this client's invoices.</summary>
