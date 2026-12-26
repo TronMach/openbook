@@ -74,20 +74,7 @@ public sealed class ReorderService(
                 .GroupBy(s => s.Item.Id).ToDictionary(g => g.Key, g => g.Sum(s => s.Quantity));
         bool Counts(Guid? warehouseId) => warehouse is null || warehouseId == warehouse.Key;
 
-        var onOrder = new Dictionary<Guid, decimal>();
-        // A drop-ship order (L17 W4) goes straight to its customer: none of it comes into stock.
-        foreach (var order in (await purchases.ListOpenPurchaseOrdersAsync(ct)).Where(o => Counts(o.WarehouseId) && !o.IsDropShip))
-        {
-            var progress = await orders.ProgressAsync(order, ct);
-            foreach (var line in progress.Lines.Where(l => l.Line.ItemId is not null))
-            {
-                // Units come into stock on delivery (received into stock) or with the bill's item lines.
-                var inStock = order.InStock(line.Line.LineNumber).Quantity + (line.BilledQuantity - line.BilledFromStock);
-                var waiting = (line.Line.Quantity - inStock) * line.Line.UnitFactor;
-                if (waiting > 0m)
-                    onOrder[line.Line.ItemId!.Value] = onOrder.GetValueOrDefault(line.Line.ItemId!.Value) + waiting;
-            }
-        }
+        var onOrder = await OnOrderAsync(o => Counts(o.WarehouseId), null, ct);
 
         var promised = await reservations.PromisedAsync(warehouse?.Key, allWarehouses: warehouse is null, ct: ct);
 
@@ -106,6 +93,31 @@ public sealed class ReorderService(
                 decimal.Round(sold.GetValueOrDefault(s.Item.Id) * 30m / SalesDays, 2, MidpointRounding.AwayFromZero)))
             .OrderBy(s => s.Item.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+    }
+
+    /// <summary>How many base units of one item open purchase orders still bring in, everywhere (the Scan page).</summary>
+    public async Task<decimal> OnOrderAsync(Guid itemId, CancellationToken ct = default) =>
+        (await OnOrderAsync(_ => true, itemId, ct)).GetValueOrDefault(itemId);
+
+    private async Task<Dictionary<Guid, decimal>> OnOrderAsync(Func<PurchaseOrder, bool> counts, Guid? itemId, CancellationToken ct)
+    {
+        var onOrder = new Dictionary<Guid, decimal>();
+        // A drop-ship order (L17 W4) goes straight to its customer: none of it comes into stock.
+        foreach (var order in (await purchases.ListOpenPurchaseOrdersAsync(ct))
+            .Where(o => counts(o) && !o.IsDropShip && (itemId is null || o.Lines.Any(l => l.ItemId == itemId))))
+        {
+            var progress = await orders.ProgressAsync(order, ct);
+            foreach (var line in progress.Lines.Where(l => l.Line.ItemId is not null))
+            {
+                // Units come into stock on delivery (received into stock) or with the bill's item lines.
+                var inStock = order.InStock(line.Line.LineNumber).Quantity + (line.BilledQuantity - line.BilledFromStock);
+                var waiting = (line.Line.Quantity - inStock) * line.Line.UnitFactor;
+                if (waiting > 0m)
+                    onOrder[line.Line.ItemId!.Value] = onOrder.GetValueOrDefault(line.Line.ItemId!.Value) + waiting;
+            }
+        }
+
+        return onOrder;
     }
 
     /// <summary>Inventory products (not assemblies, which are built) that need ordering, with the suggested quantity.</summary>

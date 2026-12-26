@@ -379,7 +379,7 @@
                     <datalist id="item-list">
                         @foreach (var item in _items)
                         {
-                            <option value="@item.Id" data-keywords="@item.Barcode">@item.Name</option>
+                            <option value="@item.Id" data-keywords="@PickerOptions.CodeWords(item)">@item.Name</option>
                         }
                     </datalist>
                     <table class="data">

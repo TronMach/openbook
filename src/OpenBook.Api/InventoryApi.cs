@@ -153,6 +153,10 @@ internal static class InventoryApi
         inventory.MapGet("/lots/{lot}", async (string lot, InventoryService s, CancellationToken ct) => await s.LotHistoryAsync(lot, ct));
         inventory.MapGet("/items/barcode/{code}", async (string code, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
             await s.FindByBarcodeAsync(code, ct) is { } item ? Results.Ok(ItemResponse.From(item, user)) : Results.NotFound());
+        // What a scan is (L25): the unit the code is printed on too. In the query, since a code may hold a slash. Several when
+        // items share a retail code written differently; an empty list when no item has it.
+        inventory.MapGet("/scan", async (string code, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            (await s.FindCodeAsync(code, ct)).Select(m => new { m.Code, m.Unit, m.Factor, Item = ItemResponse.From(m.Item, user) }));
 
         inventory.MapPut("/items/{id:guid}/lots/{lot}/expiry", async (Guid id, string lot, LotExpiryRequest r, InventoryService s, CancellationToken ct) =>
             await s.SetLotExpiryAsync(id, lot, r.ExpiresOn, ct));

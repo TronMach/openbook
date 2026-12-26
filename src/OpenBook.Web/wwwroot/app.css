@@ -1149,3 +1149,14 @@ button.link.danger-link { color: var(--danger); }
     & :is(ul.links, .report-list ul, .settings-list, .check-list, .pin-pages ul) :is(li) { min-height: 44px; }
     & :is(ul.links, .report-list, .settings-list) li > a { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* The Scan page (L25) */
+.scan-box { display: flex; gap: 0.5rem; }
+.scan-box input { flex: 1 1 auto; min-width: 0; font-size: 1.15rem; }
+.scan-view { position: relative; max-width: 36rem; margin-top: 0.75rem; border-radius: 8px; overflow: hidden; background: #000; }
+.scan-view video { display: block; width: 100%; }
+.scan-frame { position: absolute; inset: 20% 10%; border: 3px solid #fff; border-radius: 8px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 35%); }
+.scan [hidden] { display: none; } /* over the display buttons have of their own */
+.scan-box button { white-space: nowrap; }
+.scan-name { font-size: 1.5rem; margin: 0 0 0.35rem; overflow-wrap: anywhere; }
+.scan-count { font-size: 1.75rem; font-weight: 700; margin: 0.35rem 0 0.75rem; overflow-wrap: anywhere; }

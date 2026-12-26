@@ -361,6 +361,46 @@
             <div class="actions"><button type="submit" class="secondary">@L["Save units"]</button></div>
         </PostForm>
     </div>
+
+    <div class="card" id="barcodes">
+        <h2>@L["Other barcodes"]</h2>
+        @if (BarcodeError is not null)
+        {
+            <div class="alert error" role="alert">@BarcodeError</div>
+        }
+        else if (BarcodesSaved == "saved")
+        {
+            <div class="alert notice" role="status">@L["Barcodes saved."]</div>
+        }
+        <p class="muted">@L["More codes {0} arrives with, such as another maker's or an old one still on the shelf. Scanning any of them finds it.", _item.Name]</p>
+        <PostForm Action="@($"/items/{_item.Id}/barcodes")">
+            <AntiforgeryToken />
+            <div class="table-wrap">
+                <table class="data entry">
+                    <thead><tr><th>@L["Barcode"]</th><th>@L["Printed on"]</th></tr></thead>
+                    <tbody>
+                        @for (var n = 0; n < Math.Min(_item.OtherBarcodes.Count + 2, Item.MaxOtherBarcodes); n++)
+                        {
+                            var b = n < _item.OtherBarcodes.Count ? _item.OtherBarcodes[n] : null;
+                            <tr>
+                                <td><input name="otherBarcode@(n)" aria-label="@L["Barcode"]" value="@b?.Code" maxlength="50" autocomplete="off" /></td>
+                                <td>
+                                    <select name="otherBarcodeUnit@(n)" aria-label="@L["Printed on"]">
+                                        <option value="">@(_item.Unit is { } single ? L["A single one ({0})", single] : L["A single one"])</option>
+                                        @foreach (var u in _item.Units)
+                                        {
+                                            <option value="@u.Name" selected="@(u.Name == b?.Unit)">@u.Name</option>
+                                        }
+                                    </select>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="actions"><button type="submit" class="secondary">@L["Save barcodes"]</button></div>
+        </PostForm>
+    </div>
 }
 
 @if (_style is not null)
@@ -670,6 +710,19 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
     /// <summary>Whether the person can open the pricing pages at all; the card is theirs to use only then.</summary>
     private bool _canPrice;
 
+    [SupplyParameterFromQuery]
+    public string? BarcodeError { get; set; }
+
+    [SupplyParameterFromQuery(Name = "barcodes")]
+    public string? BarcodesSaved { get; set; }
+
+    /// <summary>A new product's scanned barcode, and the page to go back to once it's saved (the Scan page).</summary>
+    [SupplyParameterFromQuery(Name = "barcode")]
+    public string? NewBarcode { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Back { get; set; }
+
     [SupplyParameterFromQuery(Name = "units")]
     public string? UnitsSaved { get; set; }
 
@@ -847,7 +900,12 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
         }
 
         Input ??= _item is null
-            ? new ItemModel { IncomeAccountId = _incomeAccounts.FirstOrDefault()?.Id, Taxable = true }
+            ? new ItemModel
+            {
+                IncomeAccountId = _incomeAccounts.FirstOrDefault()?.Id, Taxable = true, Barcode = NewBarcode,
+                // Something with a barcode on it is a thing, and the Scan page counts stock.
+                Type = NewBarcode is null ? ItemType.Service : ItemType.Inventory,
+            }
             : new ItemModel
             {
                 Name = _item.Name, Type = _item.Type, Description = _item.Description, Rate = _item.Rate, IncomeAccountId = _item.IncomeAccountId, Taxable = _item.Taxable,
@@ -900,7 +958,7 @@ else if (_item is not null && !Item.HasComponents(_item.Type))
             await Versions.EnsureUnchangedAsync<Item>(_item?.Id ?? Guid.Empty, Input.Version);
             var saved = _item is null ? await ItemService.CreateAsync(details) : await ItemService.UpdateAsync(_item.Id, details);
             // A new bundle or assembly goes straight on to its components.
-            Navigation.NavigateTo(_item is null && Item.HasComponents(saved.Type) ? $"/items/{saved.Id}#components" : "/items");
+            Navigation.NavigateTo(_item is null && Item.HasComponents(saved.Type) ? $"/items/{saved.Id}#components" : (_item is null ? AccessRules.LocalPath(Back) : null) ?? "/items");
         }
         catch (DomainException ex)
         {

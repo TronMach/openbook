@@ -95,7 +95,8 @@ public sealed class OpeningStockImportService(ISalesStore sales, InventoryServic
 
         var items = await sales.ListItemsAsync(ct);
         var byName = items.GroupBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        var byCode = items.Where(i => i.Barcode is not null).GroupBy(i => i.Barcode!, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        // A case's code isn't looked for: its quantity would be cases, not the single units the file counts.
+        var byCode = items.SelectMany(i => i.Codes.Where(c => c.Unit is null).Select(c => (Key: Barcodes.Key(c.Code), Item: i))).GroupBy(x => x.Key).ToDictionary(g => g.Key, g => g.First().Item);
         var onHand = (await inventory.StockAsync(null, ct)).ToDictionary(s => s.Item.Id, s => s.Quantity);
         var seen = new HashSet<Guid>();
         var rows = new List<OpeningStockRow>();
@@ -104,7 +105,7 @@ public sealed class OpeningStockImportService(ISalesStore sales, InventoryServic
             string? F(int? c) => CsvColumns.Field(r, c);
             var name = F(itemColumn)?.Trim();
             var hasQuantity = TryParse(F(quantityColumn), out var quantity);
-            var item = name is null ? null : byName.GetValueOrDefault(name) ?? byCode.GetValueOrDefault(name);
+            var item = name is null ? null : byName.GetValueOrDefault(name) ?? byCode.GetValueOrDefault(Barcodes.Key(name));
             decimal? cost = TryParse(F(costColumn), out var unit) ? unit : null;
             decimal? value = TryParse(F(valueColumn), out var total) ? total : null;
             var unitCost = cost ?? (value is { } v && quantity != 0m ? decimal.Round(v / quantity, 4, MidpointRounding.AwayFromZero) : item?.PurchaseCost ?? 0m);

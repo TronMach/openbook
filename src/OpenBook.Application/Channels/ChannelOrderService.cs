@@ -255,7 +255,7 @@ public sealed class ChannelOrderService(
             }
 
             var item = items.FirstOrDefault(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase))
-                ?? items.FirstOrDefault(i => string.Equals(i.Barcode, name, StringComparison.OrdinalIgnoreCase))
+                ?? items.FirstOrDefault(i => i.HasBaseCode(name))
                 ?? throw new DomainException("channel.sku_item_unknown", $"Line {r.Line}: there's no item named \"{name}\".");
             plan.Add((sku, item.Id));
         }
@@ -661,7 +661,7 @@ public sealed class ChannelOrderService(
     }
 
     private static Item? Automatic(string sku, IReadOnlyList<Item> items) =>
-        items.FirstOrDefault(i => i.IsActive && i.Barcode is { } code && string.Equals(code, sku, StringComparison.OrdinalIgnoreCase))
+        items.FirstOrDefault(i => i.IsActive && i.HasBaseCode(sku))
         ?? items.FirstOrDefault(i => i.IsActive && string.Equals(i.Name, sku, StringComparison.OrdinalIgnoreCase));
 
     private async Task<SalesChannel> RequiredChannelAsync(Guid id, CancellationToken ct) =>

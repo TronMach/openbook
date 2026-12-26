@@ -133,7 +133,7 @@ Lists of records and documents (products and services, customers, vendors, the S
 
 Wherever you pick a customer, vendor, product or account, the field is a search box: type any part of the name, use the arrow keys to move through the matches and Enter to pick one. Every word you type has to match, in any order, ignoring capitals and accents, so `office sup` finds "Supplies:Office". Accounts can also be found by number. Esc closes the list and leaves you in the box; Tab goes on to the next one.
 
-Products can be found by barcode too: scan into the product field and press Enter.
+Products can be found by barcode too: scan into the product field and press Enter. A case's barcode puts the line in cases. To look a product up with your phone's camera, use [Inventory → Scan](14-inventory.md#scanning-looking-a-product-up).
 
 ## When a save is refused
 

@@ -25,7 +25,17 @@ internal sealed class EfSalesStore(OpenBookDbContext db) : ISalesStore
     public async Task<IReadOnlyList<CustomerItem>> ListCustomerItemsAsync(Guid? customerId, CancellationToken ct) =>
         await (customerId is { } id ? db.CustomerItems.Where(c => c.CustomerId == id) : db.CustomerItems).ToListAsync(ct);
 
-    public async Task<IReadOnlyList<Item>> ListItemsAsync(CancellationToken ct) => await db.Items.ToListAsync(ct);
+    public async Task<IReadOnlyList<Item>> ListItemsAsync(CancellationToken ct) => await db.Items.AsSplitQuery().ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Item>> ListItemsByCodeAsync(IReadOnlyCollection<string> codes, CancellationToken ct)
+    {
+        var wanted = codes.Select(c => c.ToUpperInvariant()).ToList();
+#pragma warning disable CA1304, CA1311 // These run as SQL's upper(), which knows no culture (and codes are plain ASCII).
+        return await db.Items.AsSplitQuery()
+            .Where(i => wanted.Contains(i.Barcode!.ToUpper()) || i.Units.Any(u => wanted.Contains(u.Barcode!.ToUpper())) || i.OtherBarcodes.Any(b => wanted.Contains(b.Code.ToUpper())))
+            .ToListAsync(ct);
+#pragma warning restore CA1304, CA1311
+    }
 
     public async Task<IReadOnlyDictionary<Guid, Item>> GetItemsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
         ids.Count == 0 ? new Dictionary<Guid, Item>() : await db.Items.Where(i => ids.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);

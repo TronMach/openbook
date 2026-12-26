@@ -1077,7 +1077,7 @@ public static class DocumentMatching
     /// </summary>
     public static Guid? Item(string? sku, string? description, IReadOnlyList<Item> items, PurchaseOrder? order = null)
     {
-        if (sku is not null && items.FirstOrDefault(i => string.Equals(i.Barcode, sku, StringComparison.OrdinalIgnoreCase) || string.Equals(i.Name, sku, StringComparison.OrdinalIgnoreCase)) is { } byCode)
+        if (sku is not null && items.FirstOrDefault(i => i.HasBaseCode(sku) || string.Equals(i.Name, sku, StringComparison.OrdinalIgnoreCase)) is { } byCode)
             return byCode.Id;
         if (description is null)
             return null;

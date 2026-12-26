@@ -68,6 +68,39 @@ public static class InventoryEndpoints
             }
         }).RequireAuthorization();
 
+        // An item's other barcodes (L25). Fields: otherBarcode{n}, otherBarcodeUnit{n} (blank: a single one); blank rows are skipped.
+        app.MapPost("/items/{id:guid}/barcodes", async (Guid id, IFormCollection form, ItemService items, CancellationToken ct) =>
+        {
+            try
+            {
+                var barcodes = Enumerable.Range(0, Item.MaxOtherBarcodes)
+                    .Select(n => new ItemBarcode(form[$"otherBarcode{n}"].ToString().Trim(), form[$"otherBarcodeUnit{n}"].ToString().Trim() is { Length: > 0 } unit ? unit : null))
+                    .Where(b => b.Code.Length > 0).ToList();
+                await items.SetOtherBarcodesAsync(id, barcodes, ct);
+                return Results.Redirect($"/items/{id}?barcodes=saved#barcodes");
+            }
+            catch (DomainException ex)
+            {
+                return Results.Redirect($"/items/{id}?barcodeError={Uri.EscapeDataString(ex.Message)}#barcodes");
+            }
+        }).RequireAuthorization();
+
+        // The Scan page: puts a code no product has on this one. Fields: code, unit (blank: a single one).
+        app.MapPost("/items/{id:guid}/barcodes/add", async (Guid id, IFormCollection form, ItemService items, CancellationToken ct) =>
+        {
+            var code = form["code"].ToString().Trim();
+            var back = $"/inventory/scan?code={Uri.EscapeDataString(code)}";
+            try
+            {
+                await items.AddCodeAsync(id, code, form["unit"].ToString().Trim() is { Length: > 0 } unit ? unit : null, ct);
+                return Results.Redirect($"{back}&added=1");
+            }
+            catch (DomainException ex)
+            {
+                return Results.Redirect($"{back}&item={id}&error={Uri.EscapeDataString(ex.Message)}");
+            }
+        }).RequireAuthorization();
+
         // Fields: option{n} (a name) and values{n} (comma-separated).
         app.MapPost("/items/{id:guid}/variants", async (Guid id, IFormCollection form, ItemService items, CancellationToken ct) =>
         {

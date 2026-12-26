@@ -2882,6 +2882,17 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
                 u.HasIndex(x => x.Barcode).IsUnique();
             });
             b.Navigation(i => i.Units).UsePropertyAccessMode(PropertyAccessMode.Field);
+            b.Ignore(i => i.Codes);
+            b.OwnsMany(i => i.OtherBarcodes, c =>
+            {
+                c.ToTable("ItemBarcodes");
+                c.WithOwner().HasForeignKey("ItemId");
+                c.HasKey("ItemId", nameof(ItemBarcode.Code));
+                c.Property(x => x.Code).HasMaxLength(50);
+                c.Property(x => x.Unit).HasMaxLength(Item.MaxUnitLength);
+                c.HasIndex(x => x.Code).IsUnique();
+            });
+            b.Navigation(i => i.OtherBarcodes).UsePropertyAccessMode(PropertyAccessMode.Field);
             b.HasOne<Account>().WithMany().HasForeignKey(i => i.IncomeAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(i => i.InventoryAssetAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(i => i.CostAccountId).OnDelete(DeleteBehavior.Restrict);

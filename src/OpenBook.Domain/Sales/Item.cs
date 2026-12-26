@@ -58,6 +58,7 @@ public sealed class Item
     private readonly List<QuantityBreak> _quantityBreaks = [];
     private readonly List<ItemComponent> _components = [];
     private readonly List<ItemUnit> _units = [];
+    private readonly List<ItemBarcode> _otherBarcodes = [];
 
     private Item() => Name = string.Empty;
 
@@ -221,7 +222,7 @@ public sealed class Item
     public ItemDetails Details() => new(
         Name, Type, IncomeAccountId, Rate, Description, Taxable, InventoryAssetAccountId, CostAccountId, ReorderPoint, PurchaseCost,
         CostMethod, Tracking, Barcode, AutoBuild, SellShort, PreferredVendorId, ReorderQuantity, LeadTimeDays, Category, Weight, Volume,
-        Unit ?? "", PackUnit ?? "", PackSize, Units, MinimumOrder, SellsInWholePacks);
+        Unit ?? "", PackUnit ?? "", PackSize, Units, MinimumOrder, SellsInWholePacks, OtherBarcodes);
 
     /// <summary>Replaces the components. The service checks what they are (no bundles in bundles, assemblies take tracked items, no cycles).</summary>
     public void SetComponents(IEnumerable<(Guid ItemId, decimal Quantity)> components)
@@ -306,6 +307,120 @@ public sealed class Item
             : _units.First(u => u.Name == name).Price ?? decimal.Round(Rate * factor, SalesLine.Precision, MidpointRounding.AwayFromZero);
     }
 
+    public const int MaxOtherBarcodes = 20;
+
+    /// <summary>Codes besides <see cref="Barcode"/> and the units' own that a scan finds this item by (L25), in order.</summary>
+    public IReadOnlyList<ItemBarcode> OtherBarcodes => [.. _otherBarcodes.OrderBy(b => b.Code, StringComparer.Ordinal)];
+
+    /// <summary>Every code a scan finds this item by, with the unit each is for.</summary>
+    public IReadOnlyList<ItemCode> Codes =>
+    [
+        .. Barcode is { } own ? new[] { new ItemCode(own, null) } : [],
+        .. Units.Where(u => u.Barcode is not null).Select(u => new ItemCode(u.Barcode!, u.Name)),
+        .. OtherBarcodes.Select(b => new ItemCode(b.Code, b.Unit)),
+    ];
+
+    /// <summary>This item's code matching what was scanned: the very same text first, else another way of writing it (<see cref="Barcodes"/>).</summary>
+    public ItemCode? FindCode(string? scanned) =>
+        string.IsNullOrWhiteSpace(scanned) ? null
+        : Codes.FirstOrDefault(c => string.Equals(c.Code, scanned.Trim(), StringComparison.OrdinalIgnoreCase)) ?? Codes.FirstOrDefault(c => Barcodes.Same(c.Code, scanned));
+
+    /// <summary>Whether one of these is a code of the item, as written (ignoring case). No list is built: it runs over every item.</summary>
+    public bool HasAnyCode(IReadOnlyList<string> forms)
+    {
+        ArgumentNullException.ThrowIfNull(forms);
+        foreach (var form in forms)
+        {
+            if (string.Equals(Barcode, form, StringComparison.OrdinalIgnoreCase)
+                || _units.Exists(u => string.Equals(u.Barcode, form, StringComparison.OrdinalIgnoreCase))
+                || _otherBarcodes.Exists(b => string.Equals(b.Code, form, StringComparison.OrdinalIgnoreCase)))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether this is a code for a single one of the item: a case's code on someone's file would count one for twelve.</summary>
+    public bool HasBaseCode(string? code) => FindCode(code) is { Unit: null };
+
+    private void SetOtherBarcodes(IEnumerable<ItemBarcode> barcodes)
+    {
+        var list = new List<ItemBarcode>();
+        foreach (var barcode in barcodes)
+        {
+            var code = NormalizeBarcode(barcode.Code) ?? throw new DomainException("item.barcode_required", "Enter each barcode, or leave its row out.");
+            // The items spreadsheet writes them as "code; code = case".
+            if (code.Contains(';', StringComparison.Ordinal) || code.Contains('=', StringComparison.Ordinal))
+                throw new DomainException("item.barcode_invalid", "Another barcode can't have a semicolon or an equals sign in it.");
+            // The unit in its own spelling, none for the base unit; one the item doesn't have is refused in CheckCodes.
+            var unit = barcode.Unit?.Trim() is { Length: > 0 } name && !string.Equals(name, Unit, StringComparison.OrdinalIgnoreCase) ? name : null;
+            list.Add(new ItemBarcode(code, _units.Find(u => string.Equals(u.Name, unit, StringComparison.OrdinalIgnoreCase))?.Name ?? unit));
+        }
+
+        if (list.Count > MaxOtherBarcodes)
+            throw new DomainException("item.too_many_barcodes", $"An item can have at most {MaxOtherBarcodes} other barcodes.");
+        // One that stays keeps its place in the table; only what changed is written.
+        _otherBarcodes.RemoveAll(b => !list.Contains(b));
+        _otherBarcodes.AddRange(list.Where(b => !_otherBarcodes.Contains(b)));
+        if (list.Count != _otherBarcodes.Count)
+            throw new DomainException("item.barcode_taken", $"A barcode is listed twice on {Name}.");
+    }
+
+    /// <summary>
+    /// One code, one meaning: no code twice on the item, nor (for a code it didn't have <paramref name="before"/>) another
+    /// way of writing one it has. Each other barcode's unit must still be the item's.
+    /// </summary>
+    private void CheckCodes(IReadOnlyList<ItemCode> before)
+    {
+        if (_otherBarcodes.FirstOrDefault(b => b.Unit is { } unit && _units.All(u => !string.Equals(u.Name, unit, StringComparison.OrdinalIgnoreCase))) is { } orphan)
+            throw new DomainException("item.barcode_unit", $"The barcode {orphan.Code} is for a {orphan.Unit}, which isn't one of {Name}'s units. Add the unit, or change the barcode under Other barcodes first.");
+        var codes = Codes;
+        for (var i = 0; i < codes.Count; i++)
+        {
+            for (var j = i + 1; j < codes.Count; j++)
+            {
+                if (string.Equals(codes[i].Code, codes[j].Code, StringComparison.OrdinalIgnoreCase)
+                    || (Barcodes.Same(codes[i].Code, codes[j].Code) && !(Had(codes[i]) && Had(codes[j]))))
+                    throw new DomainException("item.barcode_taken", $"The barcode {codes[j].Code} is already used by {Name}.");
+            }
+        }
+
+        bool Had(ItemCode code) => before.Any(b => string.Equals(b.Code, code.Code, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Merging duplicates: takes the codes of <paramref name="merged"/>, so what's printed on the shelf still finds the item
+    /// kept. Its unit codes come along when this item has the same unit; the rest stay behind, with the item put away.
+    /// </summary>
+    public void TakeCodesOf(Item merged)
+    {
+        ArgumentNullException.ThrowIfNull(merged);
+        foreach (var code in merged.Codes)
+        {
+            var unit = code.Unit is null ? null : _units.FirstOrDefault(u => string.Equals(u.Name, code.Unit, StringComparison.OrdinalIgnoreCase));
+            if (code.Unit is not null && unit?.Factor != merged.UnitFor(code.Unit).Factor)
+                continue;
+            var listed = !code.Code.Contains(';', StringComparison.Ordinal) && !code.Code.Contains('=', StringComparison.Ordinal);
+            if (code.Unit is null && Barcode is null)
+                Barcode = code.Code;
+            else if (listed && _otherBarcodes.Count < MaxOtherBarcodes)
+                _otherBarcodes.Add(new ItemBarcode(code.Code, unit?.Name));
+            else
+                continue;
+            merged.DropCode(code.Code);
+        }
+    }
+
+    private void DropCode(string code)
+    {
+        if (Barcode == code)
+            Barcode = null;
+        _otherBarcodes.RemoveAll(b => b.Code == code);
+        var units = _units.Select(u => u.Barcode == code ? u with { Barcode = null } : u).ToList();
+        _units.Clear();
+        _units.AddRange(units);
+    }
+
     /// <summary>The unit whose barcode this is, or null.</summary>
     public ItemUnit? UnitByBarcode(string? barcode) =>
         string.IsNullOrWhiteSpace(barcode) ? null : _units.FirstOrDefault(u => string.Equals(u.Barcode, barcode.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -331,6 +446,7 @@ public sealed class Item
     {
         ArgumentNullException.ThrowIfNull(details);
         EnsureRetainageKept(details);
+        var codes = Codes;
         Name = NormalizeName(details.Name);
         Type = Enum.IsDefined(details.Type) ? details.Type : throw new DomainException("item.type_invalid", $"Unknown item type {details.Type}.");
         Description = Text.Optional(details.Description, 1000, "item.description_too_long", "Description");
@@ -348,6 +464,9 @@ public sealed class Item
             SetUnits(details.Units);
         else if (_units.Any(u => string.Equals(u.Name, Unit, StringComparison.OrdinalIgnoreCase)))
             throw new DomainException("item.unit_duplicate", $"{Name} already has a unit called \"{Unit}\".");
+        if (details.OtherBarcodes is not null)
+            SetOtherBarcodes(details.OtherBarcodes);
+        CheckCodes(codes);
         if (details.PackUnit is not null)
         {
             PackUnit = Text.Optional(details.PackUnit, MaxUnitLength, "item.unit_too_long", "Pack");
@@ -537,4 +656,6 @@ public sealed record ItemDetails(
     IReadOnlyList<ItemUnit>? Units = null,
     // L17 W4: the least ordered at once, in base units (null leaves it, 0 clears it), and whether it sells only in whole packs (null leaves it).
     decimal? MinimumOrder = null,
-    bool? SellsInWholePacks = null);
+    bool? SellsInWholePacks = null,
+    // L25: other codes the item goes by; null leaves them as they are, an empty list removes them.
+    IReadOnlyList<ItemBarcode>? OtherBarcodes = null);

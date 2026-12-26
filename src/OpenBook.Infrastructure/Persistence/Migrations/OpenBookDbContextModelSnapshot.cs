@@ -15724,6 +15724,30 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasForeignKey("ItemId");
                         });
 
+                    b.OwnsMany("OpenBook.Domain.Sales.ItemBarcode", "OtherBarcodes", b1 =>
+                        {
+                            b1.Property<Guid>("ItemId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Code")
+                                .HasMaxLength(50)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Unit")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
+
+                            b1.HasKey("ItemId", "Code");
+
+                            b1.HasIndex("Code")
+                                .IsUnique();
+
+                            b1.ToTable("ItemBarcodes", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ItemId");
+                        });
+
                     b.OwnsMany("OpenBook.Domain.Sales.ItemComponent", "Components", b1 =>
                         {
                             b1.Property<Guid>("ItemId")
@@ -15785,6 +15809,8 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Components");
+
+                    b.Navigation("OtherBarcodes");
 
                     b.Navigation("QuantityBreaks");
 

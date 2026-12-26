@@ -1,0 +1,17 @@
+[
+  {
+    "name": "zxing-wasm",
+    "version": "3.1.9",
+    "use": "Reads barcodes from the camera on the Scan page (the reader only, without the writer and its zint part)",
+    "licence": "MIT AND Apache-2.0",
+    "licenceNote": "zxing-wasm is MIT; zxing-cpp, compiled into the .wasm, is Apache-2.0. Read 2026-12-26.",
+    "purl": "pkg:npm/zxing-wasm@3.1.9",
+    "source": "https://registry.npmjs.org/zxing-wasm/-/zxing-wasm-3.1.9.tgz",
+    "folder": "src/OpenBook.Web/wwwroot/zxing",
+    "files": [
+      { "name": "zxing-reader.js", "from": "package/dist/iife/reader/index.js", "sha256": "456a27a109cfc6019695f19de634e8aac9e92b0b984757036de467a3c4f31057" },
+      { "name": "zxing_reader.wasm", "from": "package/dist/reader/zxing_reader.wasm", "sha256": "98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1" }
+    ],
+    "licenceFiles": [ "LICENSE-MIT.txt", "LICENSE-Apache-2.0.txt" ]
+  }
+]

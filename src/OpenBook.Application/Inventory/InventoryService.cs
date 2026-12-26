@@ -124,7 +124,7 @@ public sealed class InventoryService(
     /// <summary>Stock on hand by place and lot: every tracked item, or one. Value is each slice's share of its layer's remaining cost.</summary>
     public async Task<IReadOnlyList<StockAt>> StockByPlaceAsync(Guid? itemId = null, DateOnly? asOf = null, CancellationToken ct = default)
     {
-        var items = (await sales.ListItemsAsync(ct)).Where(i => i.IsInventory && (itemId is null || i.Id == itemId)).ToDictionary(i => i.Id);
+        var items = (itemId is { } one ? (await sales.GetItemsAsync([one], ct)).Values : (IEnumerable<Item>)await sales.ListItemsAsync(ct)).Where(i => i.IsInventory).ToDictionary(i => i.Id);
         var movements = (await store.ListMovementsAsync(itemId, ct)).Where(m => items.ContainsKey(m.ItemId) && (asOf is null || m.Date <= asOf)).ToList();
         var result = new List<StockAt>();
         foreach (var group in movements.GroupBy(m => m.ItemId))

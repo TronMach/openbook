@@ -176,7 +176,7 @@
             ? _all.ToList()
             : _all.Where(i => i.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase)
                 || (i.Description?.Contains(q, StringComparison.CurrentCultureIgnoreCase) ?? false)
-                || string.Equals(i.Barcode, q, StringComparison.OrdinalIgnoreCase)).ToList();
+                || i.FindCode(q) is not null).ToList();
         // The chosen one, else the first in the list, so the page always shows something.
         _selected = (Id is { } id ? _all.FirstOrDefault(i => i.Id == id) : null) ?? _shown.FirstOrDefault();
         var chosen = _selected?.Id is { } chosenId ? _shown.Select(x => x.Id).ToList().IndexOf(chosenId) : -1;

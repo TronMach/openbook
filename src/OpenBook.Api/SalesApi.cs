@@ -68,7 +68,7 @@ public sealed record ItemResponse(
         if (OpenBook.Application.Companies.AuthClaims.HidesCost(user))
             response = response with { PurchaseCost = null };
         if (OpenBook.Application.Companies.AuthClaims.HidesListPrice(user))
-            response = response with { Rate = null, QuantityBreaks = null };
+            response = response with { Rate = null, QuantityBreaks = null, Units = [.. response.Units.Select(u => u with { Price = null })] };
         return response;
     }
 
@@ -77,7 +77,7 @@ public sealed record ItemResponse(
         i.QuantityBreaks.Select(b => new QuantityBreakDto(b.FromQuantity, b.Kind, b.Value)).ToList(), i.CostMethod, i.Components.ToList(), i.Tracking, i.Barcode, i.AutoBuild, i.SellShort)
     {
         PreferredVendorId = i.PreferredVendorId, ReorderQuantity = i.ReorderQuantity, LeadTimeDays = i.LeadTimeDays,
-        Unit = i.Unit, PackUnit = i.PackUnit, PackSize = i.PackSize, VariantOfId = i.VariantOfId, VariantOptions = i.VariantOptions, Units = i.Units,
+        Unit = i.Unit, PackUnit = i.PackUnit, PackSize = i.PackSize, VariantOfId = i.VariantOfId, VariantOptions = i.VariantOptions, Units = i.Units, OtherBarcodes = i.OtherBarcodes,
         MinimumOrder = i.MinimumOrder, SellsInWholePacks = i.SellsInWholePacks,
     };
 
@@ -93,6 +93,9 @@ public sealed record ItemResponse(
 
     /// <summary>Other units it's sold or bought in (L17 W3): name, base units in one, own price (null: base price × that), barcode.</summary>
     public IReadOnlyList<ItemUnit> Units { get; init; } = [];
+
+    /// <summary>Other codes a scan finds it by (L25), each with the unit it's printed on (null: a single one).</summary>
+    public IReadOnlyList<ItemBarcode> OtherBarcodes { get; init; } = [];
     public Guid? VariantOfId { get; init; }
     public string? VariantOptions { get; init; }
 }
