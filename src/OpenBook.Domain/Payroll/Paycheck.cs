@@ -644,6 +644,26 @@ public sealed class PayrollSettings
     public string? EfileSignerTitle { get; private set; }
     public string? EfileSignerPhone { get; private set; }
 
+    /// <summary>The six-digit number the IRS gives an authorized e-file provider; each submission's number starts with it.</summary>
+    public string? EfileEfin { get; private set; }
+
+    /// <summary>The five-digit number of the one who sends returns to the IRS (a transmitter); needed only for the file its web page takes.</summary>
+    public string? EfileEtin { get; private set; }
+
+    /// <summary>How many submission packages were made: the last seven digits of the newest one's number.</summary>
+    public int EfileSubmissions { get; private set; }
+
+    public void SetTransmitter(string? efin, string? etin)
+    {
+        var provider = Text.Optional(efin, 6, "payroll.efin", "EFIN");
+        EfileEfin = provider is null || MefPackage.IsEfin(provider) ? provider : throw new DomainException("payroll.efin", "An EFIN is six digits, from the IRS's e-file application.");
+        var transmitter = Text.Optional(etin, 5, "payroll.etin", "ETIN");
+        EfileEtin = transmitter is null || MefPackage.IsEtin(transmitter) ? transmitter : throw new DomainException("payroll.etin", "An ETIN is five digits, from the IRS's e-file application.");
+    }
+
+    /// <summary>The next package's count; never used twice, so no two submissions share a number.</summary>
+    public int NextSubmission() => ++EfileSubmissions;
+
     public void SetEfileDetails(string? nameControl, string? softwareId, string? signerName, string? signerTitle, string? signerPhone)
     {
         var control = Text.Optional(nameControl, 4, "payroll.name_control_too_long", "Name control")?.ToUpperInvariant();
