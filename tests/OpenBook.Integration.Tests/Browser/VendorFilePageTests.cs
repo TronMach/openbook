@@ -73,6 +73,8 @@ public sealed class VendorFilePageTests(BrowserApp app)
 
     private static async Task Accessible(IPage p)
     {
+        // A page just gone to shows its heading before its style sheet is in, and every link is then a line of plain text.
+        await p.WaitForLoadStateAsync(LoadState.Load);
         var axe = await p.RunAxe(new AxeRunOptions { RunOnly = new RunOnlyOptions { Type = "tag", Values = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
         Assert.True(axe.Violations.Length == 0, string.Join(Environment.NewLine, axe.Violations.Select(v => $"{v.Id}: {string.Join(" | ", v.Nodes.Select(n => n.Html))}")));
         Assert.True(await p.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"), "The page scrolls sideways at 375px.");
