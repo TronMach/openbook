@@ -52,9 +52,12 @@ public sealed class ScanLotPageTests(BrowserApp app)
         await p.SetViewportSizeAsync(375, 800);
         await p.GotoAsync($"/inventory/receive/{session.Id}", new() { WaitUntil = WaitUntilState.NetworkIdle });
 
-        // The next product is scanned before the question shows.
+        // The next product is scanned before the question shows: the first answer is held back until it has been.
+        var scanned = new TaskCompletionSource();
+        await p.RouteAsync("**/scan", async route => { await scanned.Task; await route.ContinueAsync(); });
         await ScanAsync(p, "SL1-PAINT");
         await ScanAsync(p, "SL1-LID");
+        scanned.SetResult();
         var number = p.GetByLabel("Lot number");
         await Assertions.Expect(number).ToBeFocusedAsync();
         await Accessible(p);
