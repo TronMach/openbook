@@ -21,9 +21,10 @@ public sealed class CheckPages : ICheckPages
         PdfSharp.Pdf.PdfDocument source;
         try
         {
+            UploadedPdf.CheckTables(content);
             source = PdfReader.Open(new MemoryStream(content), PdfDocumentOpenMode.Import);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException and not PdfTooLargeException)
         {
             // Damaged or locked: read as it is, a check to type if Claude can't read it either.
             return [content];
@@ -61,7 +62,7 @@ public sealed class CheckPages : ICheckPages
         ArgumentNullException.ThrowIfNull(pdf);
         try
         {
-            using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+            using var document = UploadedPdf.Open(pdf);
             if (document.NumberOfPages < 1)
                 return null;
             var image = document.GetPage(1).GetImages()
@@ -73,7 +74,7 @@ public sealed class CheckPages : ICheckPages
             var raw = image.RawMemory.Span;
             if (raw.Length > 3 && raw[0] == 0xFF && raw[1] == 0xD8 && raw[2] == 0xFF)
                 return (raw.ToArray(), "image/jpeg");
-            return image.TryGetPng(out var png) ? (png, "image/png") : null;
+            return document.Picture(() => image.TryGetPng(out var drawn) ? drawn : null) is { } png ? (png, "image/png") : null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {

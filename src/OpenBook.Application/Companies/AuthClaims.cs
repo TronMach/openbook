@@ -69,7 +69,11 @@ public static class AuthClaims
         && (!user.HasClaim(Scoped, "true") || user.HasClaim(Scope, $"{area}:read") || user.HasClaim(Scope, $"{area}:write"));
 
     /// <summary>Whether the user may read a record of this kind (by its audit entity type): its area, <see cref="RecordAreas.Of"/>. What's kept with a record (files, notes) follows this.</summary>
-    public static bool MayReadRecord(ClaimsPrincipal user, string? entityType) => MayRead(user, RecordAreas.Of(entityType ?? string.Empty));
+    public static bool MayReadRecord(ClaimsPrincipal user, string? entityType) =>
+        RecordAreas.Of(entityType ?? string.Empty) is var area && (area == "payroll" ? SeesPayroll(user) : MayRead(user, area));
+
+    /// <summary>Whether the user may see what people are paid: accountant level in payroll, as the payroll pages themselves ask.</summary>
+    public static bool SeesPayroll(ClaimsPrincipal user) => LevelIn(user, "payroll") >= UserRole.Accountant && MayRead(user, "payroll");
 
     public static bool HasPermissionSet(ClaimsPrincipal user) => user?.HasClaim(c => c.Type == PermissionSet) == true;
 

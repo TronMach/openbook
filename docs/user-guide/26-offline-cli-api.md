@@ -52,6 +52,8 @@ Lists of invoices, payments, sales receipts, bills and bill payments return ever
 
 Administrators can have OpenBook tell another system whenever something changes, for example to update a CRM when an invoice is paid. **Settings → Webhooks → Add webhook**: the **address** to call and the **events**, comma-separated (`*` for everything, or patterns like `invoice.*`, `*.voided`, `payment.created`). Each call is signed with a secret so the receiver can check it came from OpenBook. Failed calls are retried for several hours; the delivery log shows each attempt, with **Send again** and **Send a test event**.
 
+**Payroll isn't part of everything.** Employees, paychecks, pay runs, payroll payments and filings, and the journal entries payroll posts show what each person is paid, so `*` and patterns like `*.voided` leave them out. A program that should hear of them needs them named, beside `*` or on their own: `*, employee.*, paycheck.*, pay_run.*`, and `journal_entry.*` for the entries (a program that copies your whole journal needs that one, or the paychecks will be missing from it). A webhook you added for `*` before this change stops getting payroll until you name it.
+
 Webhook addresses must be on the internet: OpenBook won't call addresses on the server's own network (such as `localhost`, `192.168.…` or `10.…`), so a webhook can't be used to reach machines that aren't meant to be public. If you do want to call a system on your own network, whoever runs the OpenBook server can allow it with the `OpenBook:Outbound:AllowPrivateNetworks` setting.
 
 ## The command-line tool

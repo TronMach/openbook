@@ -40,7 +40,7 @@ internal sealed class ImapMailboxReader : IMailboxReader
                 foreach (var summary in found.Where(s => s.UniqueId.Id > last).OrderBy(s => s.UniqueId.Id).Take(max))
                     messages.Add(summary.Size > MaxMessageBytes
                         ? new MailboxMessage(summary.UniqueId.Id, null, null, [], $"a message over {MaxMessageBytes / 1024 / 1024} MB wasn't read.")
-                        : MailboxFiles.Read(summary.UniqueId.Id, await folder.GetMessageAsync(summary.UniqueId, ct)));
+                        : await MailboxFiles.ReadAsync(summary.UniqueId.Id, () => folder.GetMessageAsync(summary.UniqueId, ct)));
             }
 
             await client.DisconnectAsync(quit: true, ct);
@@ -71,6 +71,23 @@ public static class MailboxFiles
     private const int MinPictureBytes = 20_000;
 
     private static readonly HashSet<string> Pictures = new(StringComparer.OrdinalIgnoreCase) { ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff" };
+
+    /// <summary>
+    /// A message, once <paramref name="download"/> has it. One so badly put together that it can't be read is passed over
+    /// with a note: stopping at it would stop at it at every check, and nothing after it would ever come in.
+    /// </summary>
+    public static async Task<MailboxMessage> ReadAsync(long uid, Func<Task<MimeMessage>> download)
+    {
+        ArgumentNullException.ThrowIfNull(download);
+        try
+        {
+            return Read(uid, await download());
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or IndexOutOfRangeException)
+        {
+            return new MailboxMessage(uid, null, null, [], "a damaged message couldn't be read, so it was passed over. It's still in the mailbox.");
+        }
+    }
 
     public static MailboxMessage Read(long uid, MimeMessage message)
     {

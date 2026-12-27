@@ -55,7 +55,11 @@
         }
         <div class="card">
             <h2>Record as an expense</h2>
-            @if (_receipt.Text is null)
+            @if (_receipt.Text == OpenBook.Application.Documents.DocumentTextNotes.TooLarge)
+            {
+                <p class="alert notice" role="status">@_receipt.Text.Trim('[', ']')</p>
+            }
+            else if (_receipt.Text is null)
             {
                 <p class="muted">Nothing could be read from this file; fill in the details from the receipt below.</p>
             }
@@ -129,7 +133,7 @@
 
     <Attachments EntityType="receipt" EntityId="_receipt.Id" />
 
-    @if (_receipt.Text is { } text)
+    @if (_receipt.Text is { } text && text != OpenBook.Application.Documents.DocumentTextNotes.TooLarge)
     {
         <details class="card" style="margin-top: 1rem">
             <summary>Text read from the receipt</summary>

@@ -320,7 +320,7 @@ public sealed class EmailService(
         }
 
         var composed = EmailFormatter.Compose(Look(design, company), subject, body, buttons);
-        await TransportAsync(Message(to, cc, bcc, composed, attachments), ct);
+        await TransportAsync(Message(source.Kind, to, cc, bcc, composed, attachments), ct);
 
         // Only once it's gone: a failed send leaves nothing behind (not even the link).
         var toText = EmailAddresses.Join(to)!;
@@ -366,7 +366,7 @@ public sealed class EmailService(
         var composed = EmailFormatter.Compose(Look(design, company), subject, Body(draft), []);
         var settings = await GetSettingsAsync(ct);
         var from = settings.IsConfigured ? settings.FromAddress : null;
-        var content = await writer.WriteDraftAsync(settings.FromName, from, Message(to, cc, bcc, composed, attachments), ct);
+        var content = await writer.WriteDraftAsync(settings.FromName, from, Message(source.Kind, to, cc, bcc, composed, attachments), ct);
         return new EmailDraftFile(DraftFileName(context.FileName), content);
     }
 
@@ -390,7 +390,10 @@ public sealed class EmailService(
         var provider = Source(source.Kind);
         var context = await provider.ContextAsync(source, ct);
         Recipients(draft with { To = string.IsNullOrWhiteSpace(draft.To) ? settings.FromAddress! : draft.To });
-        var me = await companies.FindUserAsync(User.NormalizeUsername(user.Actor), ct) is { Email: { } email } ? email : settings.FromAddress!;
+        var me = await companies.FindUserAsync(User.NormalizeUsername(user.Actor), ct) is { Email: { } email } ? email
+            : IsPay(source.Kind) ? throw new DomainException("email.test_needs_own_address",
+                "A test of this email holds someone's pay, so it goes only to your own email address, and your user doesn't have one. An administrator can add it on Settings > Users and invitations.")
+            : settings.FromAddress!;
         var design = await DesignAsync(context, draft.DesignId, ct);
         var company = await companies.GetRequiredCompanyAsync(ct);
         var pdf = Delivery(source.Kind, context, draft, await LinkBaseAsync(settings, ct), []);
@@ -407,7 +410,7 @@ public sealed class EmailService(
         if (context.PayOnline)
             buttons.Add(new EmailButton("Pay now", PreviewLink));
         var composed = EmailFormatter.Compose(Look(design, company), "[Test] " + Subject(draft, context), Body(draft), buttons);
-        await TransportAsync(Message([me], [], [], composed, attachments), ct);
+        await TransportAsync(Message(source.Kind, [me], [], [], composed, attachments), ct);
         return me;
     }
 
@@ -504,7 +507,7 @@ public sealed class EmailService(
         var body = EmailTemplates.Fill(wording.Body, values);
         var composed = EmailFormatter.Compose(Look(design, company), subject, body, button is null ? [] : [button]);
         var address = EmailSettings.Address(to, "To") ?? throw new DomainException("email.to_required", "Enter the address to send to.");
-        await TransportAsync(Message([address], [], [], composed, attachments), ct);
+        await TransportAsync(Message(kind, [address], [], [], composed, attachments), ct);
 
         // An invitation's link signs someone up, and an automatic payment link opens the customer's account: they go in the
         // email and nowhere else (the history is in backups and exports).
@@ -538,6 +541,9 @@ public sealed class EmailService(
 
     // ---- History, links, customers ----
 
+    /// <summary>How many of the newest emails, and of the newest texts, the log looks through for ones the reader may see.</summary>
+    public const int RecentLooked = 300;
+
     /// <summary>The emails sent about a record, newest first, with their links.</summary>
     public async Task<IReadOnlyList<SentEmailEntry>> HistoryAsync(string entityType, Guid entityId, CancellationToken ct = default)
     {
@@ -551,15 +557,34 @@ public sealed class EmailService(
     /// The latest emails and texts sent about anything, newest first, at most <paramref name="take"/> of them together
     /// (the communications center's log). Reads only.
     /// </summary>
-    public async Task<IReadOnlyList<SentMessage>> RecentAsync(int take = 50, CancellationToken ct = default)
+    /// <param name="take">How many to answer.</param>
+    /// <param name="mayRead">
+    /// Whether the reader may open a record (by its audit entity type and id): messages about others are left out, and
+    /// older ones take their place, back to the newest <see cref="RecentLooked"/>.
+    /// </param>
+    /// <param name="ct">Cancels the read.</param>
+    public async Task<IReadOnlyList<SentMessage>> RecentAsync(int take, Func<string, Guid, Task<bool>> mayRead, CancellationToken ct = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
-        var emails = await store.ListRecentSentAsync(take, ct);
-        var texts = await store.ListRecentSentTextsAsync(take, ct);
-        return [.. emails.Select(e => new SentMessage(e.SentAt, false, e.Kind, e.To, e.Subject, e.EntityType, e.EntityId, e.SentBy))
+        ArgumentNullException.ThrowIfNull(mayRead);
+        var emails = await store.ListRecentSentAsync(RecentLooked, ct);
+        var texts = await store.ListRecentSentTextsAsync(RecentLooked, ct);
+        var recent = new List<SentMessage>();
+        var allowed = new Dictionary<(string, Guid), bool>();
+        foreach (var message in emails.Select(e => new SentMessage(e.SentAt, false, e.Kind, e.To, e.Subject, e.EntityType, e.EntityId, e.SentBy))
             .Concat(texts.Select(t => new SentMessage(t.SentAt, true, t.Kind, t.To, Short(t.Body), t.EntityType, t.EntityId, t.SentBy)))
-            .OrderByDescending(m => m.SentAt)
-            .Take(take)];
+            .OrderByDescending(m => m.SentAt))
+        {
+            if (!allowed.TryGetValue((message.EntityType, message.EntityId), out var may))
+                allowed[(message.EntityType, message.EntityId)] = may = await mayRead(message.EntityType, message.EntityId);
+            if (!may)
+                continue;
+            recent.Add(message);
+            if (recent.Count == take)
+                break;
+        }
+
+        return recent;
 
         static string Short(string body)
         {
@@ -682,12 +707,16 @@ public sealed class EmailService(
         return settings.IsConfigured ? settings : throw new DomainException("email.not_configured", "Set up email in Settings before sending.");
     }
 
+    /// <summary>Emails holding what someone is paid: no copy goes to the company's "Send a copy to" address, nor a test to its from address.</summary>
+    private static bool IsPay(EmailKind kind) => kind is EmailKind.PayStub or EmailKind.W2Copy;
+
     private static EmailMessage Message(
-        IReadOnlyList<string> to, IReadOnlyList<string> cc, IReadOnlyList<string> bcc, ComposedEmail composed, IReadOnlyList<EmailAttachment> attachments) =>
+        EmailKind kind, IReadOnlyList<string> to, IReadOnlyList<string> cc, IReadOnlyList<string> bcc, ComposedEmail composed, IReadOnlyList<EmailAttachment> attachments) =>
         new(string.Join(", ", to), composed.Subject, composed.Text, attachments)
         {
             Cc = cc,
             Bcc = bcc,
+            NoCompanyCopy = IsPay(kind),
             HtmlBody = composed.Html,
             InlineImages = composed.Images,
         };

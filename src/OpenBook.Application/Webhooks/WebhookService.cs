@@ -3,7 +3,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using OpenBook.Application.Companies;
 using OpenBook.Application.Forms;
+using OpenBook.Application.Ledger;
 using OpenBook.Domain.Auditing;
 using OpenBook.Domain.Common;
 using OpenBook.Domain.Webhooks;
@@ -208,7 +210,7 @@ public sealed class WebhookDispatcher(IWebhookStore store, IWebhookSender sender
             foreach (var record in settled)
             {
                 var type = EventType(record);
-                if (tracked.Matches(type))
+                if (IsPayroll(record) ? tracked.MatchesByName(type) : tracked.Matches(type))
                 {
                     var id = Guid.CreateVersion7();
                     store.Add(WebhookDelivery.Create(id, tracked.Id, type, record.Id, Payload(id, type, record), now));
@@ -279,6 +281,29 @@ public sealed class WebhookDispatcher(IWebhookStore store, IWebhookSender sender
         }
 
         return due.Count;
+    }
+
+    /// <summary>
+    /// Whether a change shows what people are paid: payroll's own records, and the journal entries payroll posts (their
+    /// memo names the employee). Those go only to webhooks that name them, never along with everything else.
+    /// </summary>
+    private static bool IsPayroll(AuditRecord record) =>
+        RecordAreas.PayrollTypes.Contains(record.EntityType)
+        || (record.EntityType == PostingEngine.EntityType && (record.After ?? record.Before) is { } entry && FromPayroll(entry));
+
+    private static bool FromPayroll(string entry)
+    {
+        try
+        {
+            using var snapshot = JsonDocument.Parse(entry);
+            return snapshot.RootElement.ValueKind == JsonValueKind.Object
+                && snapshot.RootElement.TryGetProperty("Source", out var source) && source.ValueKind == JsonValueKind.String
+                && source.GetString()!.StartsWith("payroll.", StringComparison.Ordinal);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     /// <summary>"invoice.created", "journal_entry.voided", "company.closed_period_override".</summary>

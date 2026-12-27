@@ -52,7 +52,7 @@
 
     @if (_figures is not null)
     {
-        <WorkflowHome F="_figures" User="HttpContext.User" Edition="_company.Edition" Stock="_company.KeepsStock" Payroll="_company.UsesPayroll" />
+        <WorkflowHome Figures="_figures" User="HttpContext.User" Edition="_company.Edition" Stock="_company.KeepsStock" Payroll="_company.UsesPayroll" />
     }
 
     <TodoList User="HttpContext.User" Company="_company" BesideWorkflow="@(_figures is not null)" Figures="_figures" />

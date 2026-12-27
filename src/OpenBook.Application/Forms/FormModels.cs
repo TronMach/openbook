@@ -289,6 +289,9 @@ public sealed record EmailMessage(
     public IReadOnlyList<string> Cc { get; init; } = [];
     public IReadOnlyList<string> Bcc { get; init; } = [];
 
+    /// <summary>For its recipients alone: the company's "Send a copy to" address gets none (pay stubs and W-2s, which hold someone's pay).</summary>
+    public bool NoCompanyCopy { get; init; }
+
     /// <summary>The HTML part; null for plain-text messages.</summary>
     public string? HtmlBody { get; init; }
 

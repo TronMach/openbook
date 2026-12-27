@@ -136,13 +136,15 @@
         Add(waitingPayouts, L["Channel payouts waiting to be posted"], "/sales/channels", L["Their sales and fees aren't in the books until they are"]);
         Add(await Get<OpenBook.Application.Settlements.SettlementService>().CountWaitingAsync(),
             L["Carrier settlements waiting to be posted"], "/settlements", L["Their pay and charges aren't in the books until they are"]);
-        var notices = await Get<OnlinePaymentService>().NoticesAsync(openOnly: true);
+        // These are kept by invoice or payment, not by customer: someone limited to their own customers counts theirs alone.
+        var customers = Get<ICustomerFilter>();
+        var notices = await InReachAsync(await Get<OnlinePaymentService>().NoticesAsync(openOnly: true), n => customers.InReachAsync("invoice", n.InvoiceId));
         if (notices.Count > 0)
             Add(notices.Count, L["Refunds and disputes made at your payment provider"], $"/sales/invoices/{notices[0].InvoiceId}#online", L["On invoices paid online: record them in the books"], urgent: true);
         var declined = await Get<OnlinePaymentService>().GivenUpAsync();
         if (declined.Count > 0)
             Add(declined.Count, L["Invoices whose saved card keeps being declined"], $"/sales/invoices/{declined[0].Id}#online", L["Ask the customer for another card, or to pay another way"], urgent: true);
-        var refundsWaiting = await Get<OnlineRefundService>().PendingAsync();
+        var refundsWaiting = await InReachAsync(await Get<OnlineRefundService>().PendingAsync(), r => customers.InReachAsync("payment", r.CustomerPaymentId));
         if (refundsWaiting.Count > 0)
             Add(refundsWaiting.Count, L["Online refunds still waiting"], $"/sales/payments/{refundsWaiting[0].CustomerPaymentId}#refunds", L["Your payment provider gave no answer, or the books couldn't take them"], urgent: true);
         foreach (var account in banking)
@@ -284,6 +286,18 @@
             || string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(schedule.FolderPath.Trim())),
                 Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)),
                 OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
+
+    private static async Task<List<T>> InReachAsync<T>(IReadOnlyList<T> all, Func<T, Task<bool>> inReach)
+    {
+        var reached = new List<T>();
+        foreach (var one in all)
+        {
+            if (await inReach(one))
+                reached.Add(one);
+        }
+
+        return reached;
+    }
 
     private T Get<T>() where T : notnull => Services.GetRequiredService<T>();
 

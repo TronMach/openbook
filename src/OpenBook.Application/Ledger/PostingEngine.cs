@@ -46,7 +46,7 @@ public sealed class PostingEngine(
     Banking.IBankingStore bank,
     IUnitOfWork unitOfWork)
 {
-    private const string EntityType = "journal_entry";
+    internal const string EntityType = "journal_entry";
 
     /// <summary>
     /// What entries voided in this scope carried. A correction voids an entry and posts its replacement: what the
@@ -321,7 +321,7 @@ public sealed class PostingEngine(
             store.Add(new EntryTag(entry.Id, tagId));
     }
 
-    public Task<JournalEntry?> GetAsync(Guid entryId, CancellationToken ct = default) => store.GetEntryAsync(entryId, ct);
+    public Task<JournalEntry?> GetAsync(Guid entryId, CancellationToken ct = default) => store.GetEntryToShowAsync(entryId, ct);
 
     public Task<Guid?> FindReversalIdAsync(Guid entryId, CancellationToken ct = default) => store.FindReversalIdAsync(entryId, ct);
 

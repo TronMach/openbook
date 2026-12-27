@@ -5,7 +5,6 @@ using System.IO.Compression;
 using OpenBook.Application.Settlements;
 using OpenBook.Domain.Common;
 using PdfSharp.Pdf.IO;
-using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
 
 namespace OpenBook.Infrastructure.Documents;
@@ -29,10 +28,10 @@ public sealed class StatementPages(string? tesseractPath) : IStatementPages
         ArgumentNullException.ThrowIfNull(content);
         if (!IsPdf(fileName))
             return [new StatementPage(1, null, null)];
-        return Opened(content, document => (IReadOnlyList<StatementPage>)[.. document.GetPages().Take(SettlementCaptureService.MaxPages + 1).Select(p =>
+        return Opened(content, document => (IReadOnlyList<StatementPage>)[.. document.GetPages(SettlementCaptureService.MaxPages + 1).Select(p =>
         {
             var text = string.Join(' ', p.GetWords().Take(14).Select(w => w.Text));
-            return new StatementPage(p.Number, text.Length > 0 ? TextCleaning.Clean(text) : null, text.Length == 0 && Picture(p) is { } picture ? picture.Shrunk(480).ToPng() : null);
+            return new StatementPage(p.Number, text.Length > 0 ? TextCleaning.Clean(text) : null, text.Length == 0 && Picture(document, p) is { } picture ? picture.Shrunk(480).ToPng() : null);
         })]);
     }
 
@@ -44,6 +43,7 @@ public sealed class StatementPages(string? tesseractPath) : IStatementPages
             return content;
         try
         {
+            UploadedPdf.CheckTables(content);
             using var input = new MemoryStream(content);
             using var source = PdfReader.Open(input, PdfDocumentOpenMode.Import);
             using var chosen = new PdfSharp.Pdf.PdfDocument();
@@ -53,7 +53,7 @@ public sealed class StatementPages(string? tesseractPath) : IStatementPages
             chosen.Save(output, closeStream: false);
             return output.ToArray();
         }
-        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException and not PdfTooLargeException)
         {
             // Never the whole file instead: the pages left out may be somebody else's pay.
             throw new DomainException("settlement.cannot_split", "The pages can't be taken out of this PDF, so none of it is read. Print the pages you want to a new PDF and use that.");
@@ -73,12 +73,12 @@ public sealed class StatementPages(string? tesseractPath) : IStatementPages
         {
             var words = new List<StatementWord>();
             var images = new List<(int Page, byte[] Png)>();
-            foreach (var page in document.GetPages().Where(p => pages.Contains(p.Number)))
+            foreach (var page in pages.Distinct().Where(n => n >= 1 && n <= document.NumberOfPages).Order().Select(document.GetPage))
             {
                 var own = page.GetWords().Select(w => new StatementWord(page.Number, TextCleaning.Clean(w.Text), 100,
                     w.BoundingBox.Left, page.Height - w.BoundingBox.Top, w.BoundingBox.Width, Math.Max(w.BoundingBox.Height, 1))).ToList();
                 words.AddRange(own);
-                if (own.Count == 0 && Picture(page) is { } picture)
+                if (own.Count == 0 && Picture(document, page) is { } picture)
                     images.Add((page.Number, picture.Enlarged().ToPng()));
             }
 
@@ -99,11 +99,11 @@ public sealed class StatementPages(string? tesseractPath) : IStatementPages
 
     private static bool IsPdf(string fileName) => Path.GetExtension(fileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase);
 
-    private static T Opened<T>(byte[] content, Func<PdfDocument, T> read)
+    private static T Opened<T>(byte[] content, Func<UploadedPdf, T> read)
     {
         try
         {
-            using var document = PdfDocument.Open(content);
+            using var document = UploadedPdf.Open(content);
             return read(document);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException and not DomainException)
@@ -113,8 +113,8 @@ public sealed class StatementPages(string? tesseractPath) : IStatementPages
     }
 
     /// <summary>The picture a scanned page is made of: its biggest image, as shades of gray.</summary>
-    private static Gray? Picture(Page page) =>
-        page.GetImages().OrderByDescending(i => (long)i.WidthInSamples * i.HeightInSamples).Select(Gray.From).FirstOrDefault(g => g is not null);
+    private static Gray? Picture(UploadedPdf document, Page page) =>
+        page.GetImages().OrderByDescending(i => (long)i.WidthInSamples * i.HeightInSamples).Select(i => document.Picture(() => Gray.From(i))).FirstOrDefault(g => g is not null);
 
     private async Task<IReadOnlyList<StatementWord>?> OcrAsync(byte[] picture, string extension, int page, CancellationToken ct)
     {

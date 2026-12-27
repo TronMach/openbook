@@ -1,6 +1,7 @@
 @page "/settings/communications"
 @inject SettingsCatalog Settings
 @inject EmailService Email
+@inject ICustomerFilter Customers
 
 @* The communications center (2026-12-21): everything about what goes out to customers and vendors in one place — how
    email and texts are sent, how invoices and statements look, what each message says, reminders, and a log of what went.
@@ -66,7 +67,12 @@
         }
         else
         {
-            <p class="muted">@L["The latest {0} emails and texts. Each document also lists its own under Email history.", _sent.Count]</p>
+            <p class="muted">@L["The latest {0} emails and texts. Each document also lists its own under Email history.", _sent.Count]
+                @if (AuthClaims.HasPermissionSet(HttpContext.User))
+                {
+                    <text>@L["Only those about records you can open are listed."]</text>
+                }
+            </p>
             <div class="table-wrap">
                 <table class="data">
                     <thead><tr><th>@L["Sent"]</th><th>@L["How"]</th><th>@L["What"]</th><th>@L["To"]</th><th>@L["Subject or message"]</th><th>@L["By"]</th></tr></thead>
@@ -116,6 +122,11 @@
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 
+    // The log names who got what, so it follows access as each document's own history does: the record's area, and for
+    // someone limited to their own customers, theirs alone.
+    private async Task<bool> MayReadAsync(string entityType, Guid entityId) =>
+        AuthClaims.MayReadRecord(HttpContext.User, entityType) && await Customers.InReachAsync(entityType, entityId, HttpContext.RequestAborted);
+
     protected override async Task OnInitializedAsync()
     {
         var entries = (await Settings.BuildAsync(HttpContext.User)).SelectMany(s => s.Entries).ToList();
@@ -140,6 +151,6 @@
 
         if (HttpContext.User.CanReach("/settings/email-templates"))
             _wording = await Email.TemplatesAsync(HttpContext.RequestAborted);
-        _sent = await Email.RecentAsync(LogSize, HttpContext.RequestAborted);
+        _sent = await Email.RecentAsync(LogSize, MayReadAsync, HttpContext.RequestAborted);
     }
 }

@@ -2,6 +2,7 @@
 @using OpenBook.Application.Reporting
 @using System.ComponentModel.DataAnnotations
 @inject PostingEngine Engine
+@inject OpenBook.Application.Payroll.IPayrollSight Sight
 @inject AccountService AccountService
 @inject CompanySettingsService Settings
 @inject NavigationManager Navigation
@@ -15,7 +16,7 @@
 
 @if (_entry is null)
 {
-    <div class="card"><p>That journal entry doesn't exist. <a href="/journal">Back to the journal</a>.</p></div>
+    <div class="card"><p>That journal entry doesn't exist@(Sight.HidesPay ? ", or it's payroll's and needs payroll access" : ""). <a href="/journal">Back to the journal</a>.</p></div>
     return;
 }
 
