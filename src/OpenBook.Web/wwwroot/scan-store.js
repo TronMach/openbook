@@ -33,6 +33,8 @@
             Promise.resolve(work(t.objectStore(store), r => { result = r; })).catch(reject);
             t.oncomplete = () => { db.close(); resolve(result); };
             t.onerror = () => { db.close(); reject(t.error); };
+            // A full phone gives up without an error.
+            t.onabort = () => { db.close(); reject(t.error || new Error('not kept')); };
         });
     }
 
@@ -65,9 +67,10 @@
     // Waiting, or what the server needs to know first: Lot, Choose, Refused.
     let last = 0;
 
-    async function add(scan, id) {
+    // user: who's scanning, when the page knows; else whoever the lists were kept for.
+    async function add(scan, id, user) {
         last = Math.max(Date.now(), last + 1);
-        const row = { id: id || crypto.randomUUID(), order: last, user: await getMeta('me') || null, status: 'Waiting', scan: { at: new Date().toISOString(), ...scan } };
+        const row = { id: id || crypto.randomUUID(), order: last, user: user || await getMeta('me') || null, status: 'Waiting', scan: { at: new Date().toISOString(), ...scan } };
         await put(row);
         return row;
     }
@@ -141,10 +144,11 @@
         return got;
     }
 
-    // Sends what's waiting and freshens the lists. Answers with { sent: the scans that went, problems: how many didn't }, or { wiped } when this phone's access was removed.
-    async function send(always) {
+    // Sends what's waiting and freshens the lists. Answers with { sent: the scans that went, problems: how many didn't, others: how many
+    // are someone else's }, or { wiped } when this phone's access was removed. user: who's signed in, when the page knows.
+    async function send(always, user) {
         const rows = await all();
-        if (!always && !rows.some(r => r.status === 'Waiting') && Date.now() - (await getMeta('listsAt') || 0) < FRESH) return { sent: [], problems: 0 };
+        if (!always && (!user || user === await getMeta('me')) && !rows.some(r => r.status === 'Waiting') && Date.now() - (await getMeta('listsAt') || 0) < FRESH) return { sent: [], problems: 0, others: 0 };
         try {
             let id = await device();
             let got;
@@ -172,7 +176,7 @@
                     else { problems++; await put({ ...row, status: answer.status, message: answer.message, choices: answer.choices }); }
                 }
             }
-            return { sent, problems };
+            return { sent, problems, others: rows.filter(r => r.status === 'Waiting').length - mine.length };
         } catch (e) {
             if (e.removed || e.signedOut && await revoked()) { await wipe(); return { wiped: true }; }
             throw e;
@@ -180,9 +184,9 @@
     }
 
     // One tab at a time. The server would count a scan once anyway; this saves the work.
-    const sync = always => navigator.locks
-        ? navigator.locks.request('openbook-scan-sync', { ifAvailable: true }, lock => lock ? send(always) : { busy: true })
-        : send(always);
+    const sync = (always, user) => navigator.locks
+        ? navigator.locks.request('openbook-scan-sync', { ifAvailable: true }, lock => lock ? send(always, user) : { busy: true })
+        : send(always, user);
 
     window.openBookScanStore = { add, put, all, remove, lists, sync };
 })();

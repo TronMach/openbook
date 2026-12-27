@@ -260,7 +260,9 @@ public sealed class PurchaseOrderService(
         var others = bills.Where(b => b.PurchaseOrderId == order.Id && b.Status == DocumentStatus.Posted && b.Id != bill.Id).ToList();
         foreach (var line in order.Lines.Where(l => l.IsItem))
         {
+            // Goods that came without their lot or serial numbers waited for a bill: they counted on none.
             var outOfStock = order.Received.GetValueOrDefault(line.LineNumber) - order.InStock(line.LineNumber).Quantity
+                - order.Receipts.Where(r => r.LineNumber == line.LineNumber && !r.IsVoided).Sum(r => r.WaitsForBill)
                 - others.SelectMany(b => b.SourceLines).Where(s => s.LineNumber == line.LineNumber).Sum(s => s.Quantity - s.AccruedQuantity);
             var now = bill.SourceLines.Where(s => s.LineNumber == line.LineNumber).Sum(s => s.Quantity - s.AccruedQuantity);
             var after = (lines ?? []).Where(s => s.LineNumber == line.LineNumber).Sum(s => s.Quantity - s.AccruedQuantity);
@@ -341,13 +343,20 @@ public sealed class PurchaseOrderService(
         var picks = bill.SourceLines.OrderBy(s => s.LineNumber)
             .Select(s => lines[s.LineNumber].IsItem
                 ? new BillOrderLine(s.LineNumber, s.Quantity, s.Quantity == 0m ? 0m : decimal.Round(s.Amount / s.Quantity, 4, MidpointRounding.AwayFromZero),
-                    bill.Lines.FirstOrDefault(l => l.ItemId is not null && l.ItemId == lines[s.LineNumber].ItemId)?.Lots)
+                    order.Lines.Count(l => l.ItemId == lines[s.LineNumber].ItemId) == 1 ? LotsOf(bill, lines[s.LineNumber]) : null)
                 : new BillOrderLine(s.LineNumber, 1m, s.Amount))
             .ToList();
         var settings = await store.GetPurchasingSettingsAsync(ct) ?? PurchasingSettings.Create();
         var fromOrder = bill.LinesFromOrder ?? (picks.Count == 0 ? 0 : (await PlanBillAsync(order, progress, settings, picks, extra: null, ct)).Drafts.Count);
         var extra = bill.Lines.OrderBy(l => l.LineNumber).Skip(fromOrder).Select(l => l.ToDraft()).ToList();
         return new BillFromOrderParts(order, progress.Lines, picks, extra);
+    }
+
+    // The numbers on the bill for an order line, which may take several lines of the bill (IntoStock).
+    private static string? LotsOf(Bill bill, PurchaseOrderLine line)
+    {
+        var texts = bill.Lines.OrderBy(l => l.LineNumber).Take(bill.LinesFromOrder ?? int.MaxValue).Where(l => l.ItemId is not null && l.ItemId == line.ItemId && l.Lots is not null).Select(l => l.Lots!).ToList();
+        return texts.Count == 0 ? null : string.Join("; ", texts);
     }
 
     /// <summary>
@@ -387,8 +396,11 @@ public sealed class PurchaseOrderService(
                 var (inStock, inStockValue) = order.InStock(line.LineNumber);
                 var outOfStock = Math.Max(0m, status.Received - inStock - status.BilledIntoStock);
                 var accruedQuantity = Math.Min(pick.Quantity - Math.Min(pick.Quantity, outOfStock), Math.Max(0m, inStock - status.BilledFromStock));
+                var item = order.IsDropShip ? null : tracked.GetValueOrDefault(line.ItemId!.Value);
+                if (item is not null)
+                    accruedQuantity = AccruedByLot(order, line, item, pick, accruedQuantity, Math.Max(0m, inStock - status.BilledFromStock), name);
                 var accruedAmount = 0m;
-                var lots = tracked.TryGetValue(line.ItemId!.Value, out var item) && !order.IsDropShip ? LotsToBill(order, progress, line, item, pick, pick.Quantity - accruedQuantity) : pick.Lots;
+                var lots = item is null ? pick.Lots : LotsToBill(order, progress, line, item, pick, pick.Quantity - accruedQuantity);
                 if (accruedQuantity > 0m)
                 {
                     accruedAmount = accruedQuantity == inStock - status.BilledFromStock
@@ -400,13 +412,13 @@ public sealed class PurchaseOrderService(
                     if (accruedBilled != accruedAmount)
                         drafts.Add(new Domain.Purchases.BillLineDraft((await PriceVarianceAsync(ct)).Id, accruedBilled - accruedAmount, $"{line.Description}: price difference"));
                     if (pick.Quantity > accruedQuantity)
-                        drafts.Add(new Domain.Purchases.BillLineDraft(Guid.Empty, amount - accruedBilled, line.Description, line.ItemId, pick.Quantity - accruedQuantity, Lots: lots,
-                            Unit: line.UnitName, UnitFactor: line.UnitFactor));
+                        drafts.AddRange(IntoStock(line, item, amount - accruedBilled, pick.Quantity - accruedQuantity, lots));
                 }
+                else if (order.IsDropShip)
+                    // Its goods went to the customer (L17 W4): cost of goods sold, no stock.
+                    drafts.Add(new Domain.Purchases.BillLineDraft(Guid.Empty, amount, line.Description, line.ItemId, pick.Quantity, Unit: line.UnitName, UnitFactor: line.UnitFactor, DropShip: true));
                 else
-                    // A drop-ship order's goods went to its customer (L17 W4): cost of goods sold, no stock.
-                    drafts.Add(new Domain.Purchases.BillLineDraft(Guid.Empty, amount, line.Description, line.ItemId, pick.Quantity, Lots: order.IsDropShip ? null : lots,
-                        Unit: line.UnitName, UnitFactor: line.UnitFactor, DropShip: order.IsDropShip));
+                    drafts.AddRange(IntoStock(line, item, amount, pick.Quantity, lots));
                 sources.Add(new BillSourceLine(line.LineNumber, pick.Quantity, amount, accruedQuantity, accruedAmount));
 
                 var billed = status.BilledQuantity + pick.Quantity;
@@ -438,6 +450,60 @@ public sealed class PurchaseOrderService(
             (l.Line.IsItem ? l.BilledQuantity : l.BilledAmount) + sources.Where(s => s.LineNumber == l.Line.LineNumber).Sum(s => l.Line.IsItem ? s.Quantity : s.Amount)
             >= (l.Line.IsItem ? l.Line.Quantity : l.Line.Amount));
         return (drafts, new BillSource(order.Id, sources, exceptions, completes, fromOrder));
+    }
+
+    /// <summary>What a bill line brings into stock: one line, or as many as it takes to hold a long list of lots or serial numbers.</summary>
+    private static List<Domain.Purchases.BillLineDraft> IntoStock(PurchaseOrderLine line, Domain.Sales.Item? item, decimal amount, decimal quantity, string? lots)
+    {
+        Domain.Purchases.BillLineDraft Draft(decimal cost, decimal units, string? of) =>
+            new(Guid.Empty, cost, line.Description, line.ItemId, units, Lots: of, Unit: line.UnitName, UnitFactor: line.UnitFactor);
+        var all = item is null ? [] : LotText.Read(lots, item.Tracking);
+        var parts = item is null ? [] : LotText.Lines(all, item.Tracking).Select(l => (Lots: LotText.FormatAll(l, item.Tracking), Units: l.Sum(x => x.Quantity) / line.UnitFactor)).ToList();
+        // One line when it fits, or when it's the person's own text, which is checked with the bill.
+        if (parts.Count < 2 || parts.Any(p => decimal.Round(p.Units, 4) != p.Units) || parts.Sum(p => p.Units) != quantity)
+            return [Draft(amount, quantity, lots)];
+        var drafts = new List<Domain.Purchases.BillLineDraft>();
+        var left = amount;
+        foreach (var (of, units) in parts)
+        {
+            var cost = drafts.Count == parts.Count - 1 ? left : decimal.Round(amount * units / quantity, 2, MidpointRounding.AwayFromZero);
+            drafts.Add(Draft(cost, units, of));
+            left -= cost;
+        }
+
+        return drafts;
+    }
+
+    /// <summary>
+    /// How much of what's billed came into stock with a delivery already. Goods still out of stock are billed first, but the
+    /// numbers typed for everything billed say which ones they are: those already in stock mustn't come in again, and
+    /// others mustn't be dropped.
+    /// </summary>
+    /// <param name="accrued">What it would be without them.</param>
+    /// <param name="unbilled">What came into stock with deliveries and no bill has covered.</param>
+    private static decimal AccruedByLot(PurchaseOrder order, PurchaseOrderLine line, Domain.Sales.Item item, BillOrderLine pick, decimal accrued, decimal unbilled, string name)
+    {
+        if (unbilled == 0m || string.IsNullOrWhiteSpace(pick.Lots))
+            return accrued;
+        IReadOnlyList<(string Lot, decimal Quantity)> typed;
+        try
+        {
+            typed = LotText.Parse(pick.Lots, item.Tracking, pick.Quantity * line.UnitFactor, item.Name);
+        }
+        catch (DomainException)
+        {
+            return accrued;     // Only for what the bill itself brings in (LotsToBill).
+        }
+
+        var here = order.Receipts.Where(r => r.LineNumber == line.LineNumber && !r.IsVoided && r.InStock).SelectMany(r => LotText.Read(r.Lots, item.Tracking)).ToList();
+        if (typed.Count == 0 || here.Count == 0)
+            return accrued;
+        var known = Math.Min(unbilled, (typed.Sum(t => t.Quantity) - LotText.Less(typed, here).Sum(t => t.Quantity)) / line.UnitFactor);
+        if (decimal.Round(known, 4) != known)
+            return accrued;
+        return known >= accrued ? known
+            : throw new DomainException("purchaseorder.lots_not_delivered",
+                $"{name}: the delivery already in stock came with other numbers ({LotText.Format(here, item.Tracking)}). Leave the lots or serial numbers blank to bill that one, or correct the delivery first.");
     }
 
     /// <summary>The lots or serial numbers that arrived on a line and aren't in stock yet, from a delivery or a bill: a bill brings them in.</summary>
@@ -543,9 +609,14 @@ public sealed class PurchaseOrderService(
             var needed = status.Received - status.BilledIntoStock - order.InStock(line.Key).Quantity;
             foreach (var row in line)
             {
-                if (item is not null && lotsWithBill && row.Lots is null)
-                    continue;
                 var units = Math.Min(row.Quantity, Math.Max(0m, needed));
+                if (item is not null && lotsWithBill && row.Lots is null)
+                {
+                    order.LeaveForBill(row.Id, units);
+                    needed -= units;
+                    continue;
+                }
+
                 if (units == 0m)
                     continue;
                 if (units < row.Quantity)

@@ -83,6 +83,9 @@ public sealed class ScanSessions(IScanStore store, ItemService items, IUnitOfWor
         {
             if (label?.Weight is not null)
                 throw new DomainException("scan.weight_unknown", $"No product has the barcode {reading.Code} yet. Put it on a product, then scan this label again, so its weight counts.");
+            // How many are inside is in single ones, and a scan nothing knew counts in the unit the code turns out to be on.
+            if (label is { Count: not null, Contents: false })
+                throw new DomainException("scan.weight_unknown", $"No product has the barcode {reading.Code} yet. Put it on a product, then scan this label again, so the count on it is right.");
             return ScanEntry.Create(command.Id, session.Id, reading.Code, null, null, 1m, command.Quantity * (label?.Count ?? 1m), user.Actor, at, label?.Lot, label?.Serial, label?.ExpiresOn);
         }
 
@@ -92,7 +95,7 @@ public sealed class ScanSessions(IScanStore store, ItemService items, IUnitOfWor
         if (tracking == ItemTracking.None)
             return ScanEntry.Create(command.Id, session.Id, reading.Code, match.Item.Id, unit, factor, quantity, user.Actor, at);
 
-        var number = Number(command.Lot, tracking) ?? label?.NumberFor(tracking);
+        var number = await NumberAsync(command, match, ct) ?? label?.NumberFor(tracking);
         if (string.IsNullOrWhiteSpace(number))
             return lotOptional && command.WithoutLot
                 ? ScanEntry.Create(command.Id, session.Id, reading.Code, match.Item.Id, unit, factor, quantity, user.Actor, at, expiresOn: label?.ExpiresOn)
@@ -117,9 +120,18 @@ public sealed class ScanSessions(IScanStore store, ItemService items, IUnitOfWor
     internal static bool SameNumber(string? a, string? b) => string.Equals(a?.Trim() ?? "", b?.Trim() ?? "", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A number typed or scanned when asked for it; it may be a label of its own ("(10)A-1").</summary>
-    private string? Number(string? typed, ItemTracking tracking) =>
-        string.IsNullOrWhiteSpace(typed) ? null
-        : Gs1.Read(typed, CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone))?.NumberFor(tracking) ?? typed;
+    private async Task<string?> NumberAsync(AddScanCommand command, CodeMatch match, CancellationToken ct)
+    {
+        var typed = command.Lot;
+        if (string.IsNullOrWhiteSpace(typed))
+            return null;
+        if (Gs1.Read(typed, CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone)) is not { } label)
+            return typed;
+        // The next carton's label: its lot isn't this product's.
+        if (label.Product is { } product && (await items.FindCodeAsync(product, ct)).All(f => f.Item.Id != match.Item.Id))
+            throw new DomainException("scan.lot_is_product", $"That's the label of another product, or its barcode ({product}) isn't on {match.Item.Name} yet. {match.Item.Name} wasn't added: scan it again.");
+        return label.NumberFor(match.Item.Tracking) ?? throw new ScanLotNeededException(match, command.Code);
+    }
 
     /// <summary>A correction to what was scanned of a product, of one lot or serial number when it goes by them. The same number again only says when.</summary>
     internal ScanEntry Correction(ScanSession session, Guid entryId, Item item, string? unit, decimal factor, decimal was, decimal now, string? number)
@@ -145,7 +157,14 @@ public sealed class ScanSessions(IScanStore store, ItemService items, IUnitOfWor
     {
         var found = unknown.FirstOrDefault(u => string.Equals(u.Code, code?.Trim(), StringComparison.OrdinalIgnoreCase))
             ?? throw new DomainException("scan.code_settled", "That code isn't on the list any more.");
-        await AddAsync(ScanEntry.Create(entryId, session.Id, found.Code, null, null, 1m, -found.Quantity, user.Actor, clock.UtcNow), ct);
+        // Lot by lot: a product given the code later is counted by them.
+        var id = entryId;
+        foreach (var lot in (await store.ListEntriesAsync(session.Id, ct)).Where(e => e.ItemId is null && string.Equals(e.Code, found.Code, StringComparison.OrdinalIgnoreCase))
+            .GroupBy(e => (Lot: e.Lot?.ToUpperInvariant(), Serial: e.Serial?.ToUpperInvariant())).Where(g => g.Sum(e => e.Quantity) != 0m).ToList())
+        {
+            await AddAsync(ScanEntry.Create(id, session.Id, found.Code, null, null, 1m, -lot.Sum(e => e.Quantity), user.Actor, clock.UtcNow, lot.First().Lot, lot.First().Serial), ct);
+            id = Guid.CreateVersion7();
+        }
     }
 
     /// <summary>Base units by product. A code nothing had when it was scanned counts for the product that has it now, when <paramref name="takes"/> says it may.</summary>

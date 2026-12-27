@@ -36,6 +36,13 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                 table: "PurchaseOrderReceipts",
                 type: "TEXT",
                 nullable: true);
+
+            migrationBuilder.AddColumn<long>(
+                name: "WaitsForBillTenThousandths",
+                table: "PurchaseOrderReceipts",
+                type: "INTEGER",
+                nullable: false,
+                defaultValue: 0L);
         }
 
         /// <inheritdoc />
@@ -55,6 +62,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
             migrationBuilder.DropColumn(
                 name: "Lots",
+                table: "PurchaseOrderReceipts");
+
+            migrationBuilder.DropColumn(
+                name: "WaitsForBillTenThousandths",
                 table: "PurchaseOrderReceipts");
         }
     }

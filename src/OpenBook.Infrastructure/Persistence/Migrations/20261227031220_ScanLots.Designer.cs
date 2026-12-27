@@ -14342,6 +14342,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("ValueMinor");
 
+                            b1.Property<long>("WaitsForBill")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("WaitsForBillTenThousandths");
+
                             b1.HasKey("Id");
 
                             b1.HasIndex("JournalEntryId");

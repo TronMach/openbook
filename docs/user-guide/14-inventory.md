@@ -310,7 +310,7 @@ If you can't open the invoice, select **Ready to invoice**: the order appears un
 
 - A bundle is picked by its parts. Only whole sets are invoiced, and only whole cases of a line ordered in cases; the page says what's left over.
 - Services on the order go on the invoice with the first goods picked. Lines [shipped by the vendor](09-more-sales.md#drop-shipping) aren't picked or filled in.
-- For products with lot or serial numbers, the page says which lot to take and asks which you took; the invoice then lists those. It says when the books don't have the lot in that warehouse, and when a lot picked has expired. Parts of a bundle aren't asked about: they take the oldest.
+- For products with lot or serial numbers, the page says which lot to take and asks which you took; the invoice then lists those. It says when the books don't have the lot in that warehouse, and when a lot picked has expired. Parts of a bundle aren't asked about: they take the oldest. An invoice line holds up to 1,000 characters of numbers; for more, invoice the order in parts.
 
 To scan products straight onto an invoice, sales receipt or estimate, see [Scanning products onto a sale](04-sales.md#scanning-products-onto-a-sale).
 

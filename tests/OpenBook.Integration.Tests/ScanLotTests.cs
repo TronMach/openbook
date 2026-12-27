@@ -170,6 +170,96 @@ public sealed class ScanLotTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_numbers_on_a_bill_say_which_delivery_it_is_for()
+    {
+        var order = await Buy(Line(_paint, 10m, 3m), Line(_drill, 2m, 50m));
+        await Receive(order, new ReceiveLine(1, 5m), new ReceiveLine(2, 1m));
+        await Receive(order, new ReceiveLine(1, 5m, "D-2 x 5"), new ReceiveLine(2, 1m, "S2"));
+        // The second delivery's bill comes first: its goods are in stock already.
+        await BillFor(order, new BillOrderLine(1, 5m, Lots: "D-2 x 5"), new BillOrderLine(2, 1m, Lots: "S2"));
+        Assert.Equal(("D-2 x 5", "S2 x 1", 0m), (await Stock(_paint), await Stock(_drill), await NotBilled()));
+        await BillFor(order, new BillOrderLine(1, 5m, Lots: "D-1 x 5"), new BillOrderLine(2, 1m, Lots: "S1"));
+        Assert.Equal(("D-1 x 5; D-2 x 5", "S1 x 1; S2 x 1", 0m), (await Stock(_paint), await Stock(_drill), await NotBilled()));
+        await BooksAreRight();
+
+        // Other numbers than those that came with the delivery aren't dropped without a word.
+        var other = await Buy(Line(_paint, 4m, 3m));
+        await Receive(other, new ReceiveLine(1, 4m, "E-5 x 4"));
+        Assert.Equal("purchaseorder.lots_not_delivered", await Refused(() => BillFor(other, new BillOrderLine(1, 4m, Lots: "E-6 x 4"))));
+        await BillFor(other, new BillOrderLine(1, 4m, Lots: "e-5 x 4"));
+        Assert.Equal(("D-1 x 5; D-2 x 5; E-5 x 4", 0m), (await Stock(_paint), await NotBilled()));
+        await BooksAreRight();
+    }
+
+    [Fact]
+    public async Task A_bill_that_brought_in_goods_delivered_without_numbers_can_be_changed_and_voided()
+    {
+        var order = await Buy(Line(_drill, 6m, 50m));
+        await Receive(order, new ReceiveLine(1, 4m));
+        var bill = await BillFor(order, new BillOrderLine(1, 4m, Lots: "S1, S2, S3, S4"));
+        await In<PurchaseOrderService, Bill>(s => s.ChangeBillAsync(bill.Id, new ChangeBillFromOrderCommand(Mar5, [new BillOrderLine(1, 3m, Lots: "S1, S2, S3")], "One wasn't billed")));
+        Assert.Equal("S1 x 1; S2 x 1; S3 x 1", await Stock(_drill));
+        await In<BillService, Bill>(s => s.VoidAsync(bill.Id, "Entered twice"));
+        Assert.Equal(("", 0m), (await Stock(_drill), await NotBilled()));
+        await BooksAreRight();
+
+        // Billed ahead, a delivery does count on the bill, with or without its numbers.
+        var next = await Buy(Line(_drill, 6m, 50m));
+        var ahead = await BillFor(next, new BillOrderLine(1, 2m, Lots: "S5, S6"));
+        await Receive(next, new ReceiveLine(1, 2m));
+        Assert.Equal("purchaseorder.delivery_counted_on", await Refused(() => In<BillService, Bill>(s => s.VoidAsync(ahead.Id, "Entered twice"))));
+        // Goods that waited for a bill of their own leave that as it is.
+        await Receive(next, new ReceiveLine(1, 3m));
+        var own = await BillFor(next, new BillOrderLine(1, 3m, Lots: "S7, S8, S9"));
+        await In<BillService, Bill>(s => s.VoidAsync(own.Id, "Entered twice"));
+        Assert.Equal("S5 x 1; S6 x 1", await Stock(_drill));
+        Assert.Equal("purchaseorder.delivery_counted_on", await Refused(() => In<BillService, Bill>(s => s.VoidAsync(ahead.Id, "Entered twice"))));
+        await BooksAreRight();
+    }
+
+    [Fact]
+    public async Task A_bill_takes_as_many_lines_as_a_long_list_of_serial_numbers_needs()
+    {
+        await In<BillApprovalService, PurchasingSettings>(s => s.SaveSettingsAsync(new PurchasingSettingsCommand(null, 0m, false, false, ReceiveIntoStock: false)));
+        var serials = Enumerable.Range(1, 150).Select(n => $"DRILL-SN-{n:0000}").ToList();
+        var order = await Buy(Line(_drill, 150m, 1.01m));
+        await Receive(order, new ReceiveLine(1, 150m, string.Join(", ", serials)));
+        var bill = await BillFor(order, new BillOrderLine(1, 150m));
+        Assert.Equal((3, 150m, 151.50m), (bill.Lines.Count, bill.Lines.Sum(l => l.Quantity), bill.Total));
+        Assert.Equal(serials, (await In<InventoryService, List<string?>>(async s => [.. (await s.StockByPlaceAsync(_drill.Id)).Where(p => p.Quantity != 0m).Select(p => p.Lot)])).Order(StringComparer.Ordinal));
+        // And it can be corrected as it stands.
+        var parts = await In<PurchaseOrderService, BillFromOrderParts>(s => s.BillPartsAsync(bill.Id));
+        await In<PurchaseOrderService, Bill>(s => s.ChangeBillAsync(bill.Id, new ChangeBillFromOrderCommand(new DateOnly(2026, 3, 6), parts.Picks, "Dated wrong")));
+        Assert.Equal(150m, await In<InventoryService, decimal>(async s => (await s.StockByPlaceAsync(_drill.Id)).Sum(p => p.Quantity)));
+        await BooksAreRight();
+    }
+
+    [Fact]
+    public async Task Another_products_label_is_no_lot_and_an_unknown_label_is_taken_off_lot_by_lot()
+    {
+        const string next = "05012345678900";
+        var count = await In<ScanStockService, ScanSession>(s => s.StartAsync(new StartStockScanCommand(ScanPurpose.Count)));
+        Assert.Equal("scan.lot_is_product", await Refused(() => Shelf(count, Scan("PAINT-CASE", $"(01){next}(10)X-1"))));
+        Assert.Equal("scan.lot_is_product", await Refused(() => Shelf(count, Scan("PAINT-CASE", $"(01){next}"))));
+        Assert.Equal("scan.lot_needed", await Refused(() => Shelf(count, Scan(Gtin, $"(01){Gtin}"))));
+        await Shelf(count, Scan(Gtin, $"(01){Gtin}(10)X-1"));
+        Assert.Equal(1m, (await Counted(count))!.RowOf(_paint.Id, "X-1")!.Scanned);
+
+        // How many are inside is in single ones: not kept for a code that may turn out to be a case's.
+        Assert.Equal("scan.weight_unknown", await Refused(() => Shelf(count, Scan($"(01){next}(30)24"))));
+        await Shelf(count, Scan($"(01){next}(10)A-1"), Scan($"(01){next}(10)B-2"));
+        await In<ScanStockService, bool>(async s => { await s.RemoveUnknownAsync(count.Id, Guid.NewGuid(), Assert.Single((await s.GetAsync(count.Id))!.Unknown).Code); return true; });
+        Assert.Empty((await Counted(count))!.Unknown);
+        await Shelf(count, Scan($"(01){next}(10)A-1"));
+        var tape = await Create("Tape", next, ItemTracking.Lot);
+        var view = (await Counted(count))!;
+        Assert.Equal((1m, "A-1"), (view.RowOf(tape.Id, "A-1")!.Scanned, Assert.Single(view.Rows, r => r.Item.Id == tape.Id).Lot));
+        await Done(count);
+        Assert.Equal("A-1 x 1", await Stock(tape));
+        await BooksAreRight();
+    }
+
+    [Fact]
     public async Task Landed_cost_is_spread_over_the_lots_a_delivery_brought_in()
     {
         var freight = await _db.CreateAccount("Freight", AccountType.Expense, "6100");

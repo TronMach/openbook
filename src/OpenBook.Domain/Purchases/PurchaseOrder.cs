@@ -114,6 +114,14 @@ public sealed class PurchaseOrderReceipt
 
     public bool InStock => StockSourceId is not null;
 
+    /// <summary>
+    /// How much of it was left out of stock because its lot or serial numbers weren't given, for a bill to bring in. (What's left out
+    /// because a bill had brought it in already isn't counted here.)
+    /// </summary>
+    public decimal WaitsForBill { get; private set; }
+
+    internal void LeaveForBill(decimal quantity) => WaitsForBill = quantity;
+
     internal void Void() => IsVoided = true;
 
     internal void Posted(Guid stockSourceId, Guid? entryId, decimal value) => (StockSourceId, JournalEntryId, Value) = (stockSourceId, entryId, value);
@@ -316,6 +324,9 @@ public sealed class PurchaseOrder
         foreach (var row in _receipts.Where(r => r.ReceiptNumber == receiptNumber && !r.IsVoided && values.ContainsKey(r.Id)))
             row.Posted(stockSourceId, entryId, values[row.Id]);
     }
+
+    /// <summary>Records that so much of a row waits for the bill to bring it into stock.</summary>
+    public void LeaveForBill(Guid rowId, decimal quantity) => _receipts.Single(r => r.Id == rowId).LeaveForBill(quantity);
 
     /// <summary>Units and value of a line that went into stock on receipt (deliveries not taken back).</summary>
     public (decimal Quantity, decimal Value) InStock(int lineNumber) =>

@@ -3799,6 +3799,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
                 r.HasKey(x => x.Id);
                 r.Property(x => x.Id).ValueGeneratedNever();
                 r.Property(x => x.Quantity).HasColumnName("QuantityTenThousandths").HasConversion(TenThousandths);
+                r.Property(x => x.WaitsForBill).HasColumnName("WaitsForBillTenThousandths").HasConversion(TenThousandths);
                 r.Property(x => x.Note).HasMaxLength(500);
                 r.Property(x => x.Value).HasColumnName("ValueMinor").HasConversion(MinorUnits);
                 r.HasOne<JournalEntry>().WithMany().HasForeignKey(x => x.JournalEntryId).OnDelete(DeleteBehavior.Restrict);

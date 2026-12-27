@@ -14390,6 +14390,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                                 .HasColumnType("bigint")
                                 .HasColumnName("ValueMinor");
 
+                            b1.Property<long>("WaitsForBill")
+                                .HasColumnType("bigint")
+                                .HasColumnName("WaitsForBillTenThousandths");
+
                             b1.HasKey("Id");
 
                             b1.HasIndex("JournalEntryId");

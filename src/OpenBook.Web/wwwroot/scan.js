@@ -60,23 +60,27 @@
     // server adds only once, whether or not the first try reached it.
     const waiting = [];
     let sending = false;
+    let leaving = false;        // what's waiting is being taken along to the offline page
     let held = false;           // a product's number is asked for, and scans made before the question showed wait for the answer
 
     function send(form) {
         const one = { url: form.action, body: new FormData(form), page: location.pathname, at: new Date().toISOString() };
-        // The answer goes ahead of what was scanned meanwhile.
-        if (form.closest('[data-scan-ask]')) waiting.splice(sending ? 1 : 0, 0, one);
+        // The answer goes ahead of what was scanned meanwhile, and what a scanner types next is the next product.
+        if (form.closest('[data-scan-ask]')) {
+            waiting.splice(sending ? 1 : 0, 0, one);
+            if (!camera) { $('#scan-code')?.focus(); $('#scan-code')?.select(); }
+        }
         else waiting.push(one);
         held = false;
         pump();
     }
 
     async function pump() {
-        if (sending) return;
+        if (sending || leaving) return;
         sending = true;
         unsent(false);
         let tries = 0;
-        while (waiting.length && !held) {
+        while (waiting.length && !held && !leaving) {
             const one = waiting[0];
             let saved = false;
             try {
@@ -89,11 +93,17 @@
                     answer(page);
                 }
             } catch { /* no connection */ }
-            if (saved) { waiting.splice(waiting.indexOf(one), 1); tries = 0; }
+            if (saved) { done(one); tries = 0; }
             else if (++tries > 1) { unsent(true); signal(false); break; }
             else await new Promise(done => setTimeout(done, 700));
         }
         sending = false;
+    }
+
+    // Only that one: it may have been moved to the offline page meanwhile.
+    function done(one) {
+        const at = waiting.indexOf(one);
+        if (at >= 0) waiting.splice(at, 1);
     }
 
     function unsent(on) {
@@ -125,22 +135,28 @@
     async function goOffline() {
         const kept = await loadStore();
         let list = '';
-        while (waiting.length) {
-            const { body, at } = waiting[0];
-            list = listOf(waiting[0]);
-            await kept.add({ sessionId: list, at, code: body.get('code'), itemId: body.get('item') || undefined, unit: body.get('unit') || undefined, lot: body.get('lot') || undefined,
-                withoutLot: body.get('withoutLot') === 'true' || undefined }, body.get('entry'));
-            waiting.shift();
-        }
+        leaving = true;
+        try {
+            while (waiting.length) {
+                const one = waiting[0], { body, at } = one;
+                list = listOf(one);
+                await kept.add({ sessionId: list, at, code: body.get('code'), itemId: body.get('item') || undefined, unit: body.get('unit') || undefined, lot: body.get('lot') || undefined,
+                    withoutLot: body.get('withoutLot') === 'true' || undefined }, body.get('entry'), signedIn());
+                done(one);
+            }
+        } finally { leaving = false; }
         location.href = `/scan-offline.html?session=${list}`;
     }
+
+    // Who the page was drawn for: a phone may have been someone else's before.
+    const signedIn = () => $('[data-scan-user]')?.dataset.scanUser;
 
     // A phone that keeps the lists freshens them while there's a connection, and sends what it still holds.
     function freshen() {
         if (window.openBookScanTake) return;
         try { if (!localStorage.getItem('openbook-scan-ready') || !navigator.onLine) return; } catch { return; }
         loadStore().then(async kept => {
-            await kept.sync(false);
+            await kept.sync(false, signedIn());
             const left = $('[data-scan-left]');
             if (left) left.hidden = !(await kept.all()).some(row => row.status !== 'Waiting');
         }).catch(() => { });
@@ -364,6 +380,7 @@
         if (camera && !camera.video.isConnected) stop();
         const panel = $('[data-scan-camera]');
         freshen();
+        if (!numberBox()) held = false;     // moved on without answering
         if (waiting.length) pump();         // left by a page moved on from while there was no connection
         if (!panel) return;
         const possible = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;

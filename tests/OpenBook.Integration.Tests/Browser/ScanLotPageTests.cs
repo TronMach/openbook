@@ -63,7 +63,9 @@ public sealed class ScanLotPageTests(BrowserApp app)
         await number.PressAsync("Backspace");
         await number.PressAsync("Enter");
         await Assertions.Expect(p.Locator("#scan-result")).ToContainTextAsync("SL1 lid");
-        await ScanAsync(p, "SL1-PAINT");
+        // A scanner only types: the next product goes in the barcode's box without anyone choosing it.
+        await p.Keyboard.TypeAsync("SL1-PAINT");
+        await p.Keyboard.PressAsync("Enter");
         await p.GetByRole(AriaRole.Button, new() { Name = "A-1", Exact = true }).ClickAsync();
         await Assertions.Expect(p.GetByLabel("How many SL1 paint A-1")).ToHaveValueAsync("2");
         await ScanAsync(p, "SL1-PAINT");
@@ -113,7 +115,8 @@ public sealed class ScanLotPageTests(BrowserApp app)
         await number.FillAsync("B-2");
         await number.PressAsync("Enter");
         await Assertions.Expect(p.Locator("#waiting")).ToHaveTextAsync("4 waiting to send");
-        await ScanAsync(p, "SL2-OTHER");
+        await p.Keyboard.TypeAsync("SL2-OTHER");
+        await p.Keyboard.PressAsync("Enter");
         await Assertions.Expect(p.Locator("#rows")).ToContainTextAsync("SL2-OTHER");
         await p.GetByRole(AriaRole.Button, new() { Name = "Take it off: SL2-OTHER" }).ClickAsync();
         await Assertions.Expect(p.Locator("#waiting")).ToHaveTextAsync("4 waiting to send");

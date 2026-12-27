@@ -102,6 +102,8 @@
 
     async function keep(one, more, tell = true) {
         const session = $('session').value;
+        // A scanner types the next product into the barcode's box again.
+        if ($('ask').contains(document.activeElement) && cameraOff()) { $('scan-code').focus(); $('scan-code').select(); }
         clearAsk();
         const scan = { sessionId: session, code: one.code, itemId: one.itemId, unit: one.itemId ? one.unit || undefined : undefined, ...more };
         // Names are kept with the scan: the lists may have changed by the time it's shown again.
@@ -134,6 +136,8 @@
         b.addEventListener('click', press);
         return b;
     }
+
+    const cameraOff = () => document.querySelector('[data-scan-view]').hidden;
 
     function clearAsk() { asked = null; $('ask').replaceChildren(); }
 
@@ -173,22 +177,34 @@
         say(one.product.name, false, serial ? 'Goes by serial number: scan or type the one on it.' : 'Goes by lot: scan or type the lot number on it.');
         asked = one;
         const card = element('div', 'card');
-        const form = numberForm(serial, 'scan-lot', lot => keep(one, { lot }));
-        form.querySelector('input').setAttribute('data-scan-lot', '');
+        const form = numberForm(serial, 'scan-lot', lot => {
+            // The next product's own label or barcode, scanned here instead: it isn't this one's number.
+            const said = label(lot);
+            const product = said?.product || (retail(lot) ? lot : null);
+            if (product && (said ? !find(product).some(f => f.product === one.product) : find(product).length)) {
+                say(`That's another product's barcode, not a ${serial ? 'serial' : 'lot'} number. Scan the number on ${one.product.name}.`, false);
+                input.focus();
+                input.select();
+                return;
+            }
+            keep(one, { lot });
+        });
+        const input = form.querySelector('input');
+        input.setAttribute('data-scan-lot', '');
         card.append(form);
         if (purpose() === 'Receive') card.append(button('Add it without a number', () => keep(one, { withoutLot: true })));
         $('ask').replaceChildren(card);
-        form.querySelector('input').focus();
+        if (cameraOff()) input.focus();
     }
 
     // ---- Sending ----
 
     let telling = 0;
 
-    async function sync(always = false) {
+    async function sync(always = false, ask = always) {
         if (!navigator.onLine) return draw();
         try {
-            const answer = await store.sync(always);
+            const answer = await store.sync(ask);
             if (answer.wiped) {
                 [lists, rows] = [null, []];
                 index();
@@ -200,7 +216,8 @@
                     const names = sent.get(row.scan.sessionId) || sent.set(row.scan.sessionId, new Map()).get(row.scan.sessionId);
                     names.set(row.scan.name, (names.get(row.scan.name) || 0) + 1);
                 }
-                if (answer.problems) message(answer.problems === 1 ? 'One scan needs you, below.' : `${answer.problems} scans need you, below.`, true);
+                if (answer.others) message(`${answer.others === 1 ? 'One scan was' : `${answer.others} scans were`} made by someone else on this device, and wait until they sign in here.`, true);
+                else if (answer.problems) message(answer.problems === 1 ? 'One scan needs you, below.' : `${answer.problems} scans need you, below.`, true);
                 else if (answer.sent.length) message(answer.sent.length === 1 ? 'Sent.' : `Sent ${answer.sent.length} scans.`);
                 else if (always || !$('message').hidden) message(always ? 'Everything is sent.' : null);
             }
@@ -229,7 +246,7 @@
     const purpose = () => lists?.sessions.find(s => s.id === $('session').value)?.purpose;
 
     // The list asked for: in the address of a scanning page opened without a connection, or in the link that led here.
-    const wanted = new URLSearchParams(location.search).get('session') || /[0-9a-f]{8}-[0-9a-f-]{27}/i.exec(location.pathname)?.[0];
+    let wanted = new URLSearchParams(location.search).get('session') || /[0-9a-f]{8}-[0-9a-f-]{27}/i.exec(location.pathname)?.[0];
 
     function fillSessions() {
         const select = $('session');
@@ -239,6 +256,7 @@
         if (chosen && !options.some(o => o.value === chosen)) options.unshift(new Option('The list you were on', chosen));
         select.replaceChildren(new Option(options.length ? 'None: only look products up' : 'None: start one in OpenBook first', ''), ...options);
         select.value = chosen;
+        wanted = null;      // only to begin with: "None" chosen by hand stays
     }
 
     async function draw() {
@@ -292,7 +310,8 @@
         window.addEventListener('online', () => sync());
         window.addEventListener('offline', draw);
         setInterval(() => sync(), 60000);
-        sync();
+        // Asks who's signed in, however fresh the lists are: the phone may have been someone else's.
+        sync(false, true);
     }
 
     // One at a time, in the order scanned.
