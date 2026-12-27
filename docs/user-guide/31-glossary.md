@@ -200,6 +200,8 @@ The accounting words and OpenBook's own names used in this guide and on the page
 
 **Location**: an optional label on a whole transaction, for stores, offices or regions; you can rename the word. See [Classes, locations and tags](17-classes-locations-tags.md).
 
+**GS1 barcode**: a barcode on a case or package that holds the product's number and often its lot, expiry date and how many are inside. See [Scanning](14-inventory.md#scanning-looking-a-product-up).
+
 **Lot and serial numbers**: a lot is a batch, often with an expiry date; a serial number is one unit. Tracked items name them when received and sold. See [Inventory](14-inventory.md).
 
 ## M

@@ -78,8 +78,9 @@ public sealed class PurchaseOrderReceipt
 {
     private PurchaseOrderReceipt() { }
 
-    internal PurchaseOrderReceipt(Guid id, int receiptNumber, DateOnly date, int lineNumber, decimal quantity, string? note)
+    internal PurchaseOrderReceipt(Guid id, int receiptNumber, DateOnly date, int lineNumber, decimal quantity, string? note, string? lots)
     {
+        Lots = lots;
         Id = id;
         ReceiptNumber = receiptNumber;
         Date = date;
@@ -96,6 +97,9 @@ public sealed class PurchaseOrderReceipt
     public string? Note { get; private set; }
     public bool IsVoided { get; private set; }
 
+    /// <summary>The lots or serial numbers that arrived (<see cref="Inventory.LotText"/>, in base units), when they were given with the delivery.</summary>
+    public string? Lots { get; private set; }
+
     /// <summary>
     /// Set when the delivery went into stock (purchasing setting <see cref="PurchasingSettings.ReceiveIntoStock"/>): the
     /// id its stock movements and journal entry carry (shared by every row of the delivery).
@@ -110,11 +114,19 @@ public sealed class PurchaseOrderReceipt
 
     public bool InStock => StockSourceId is not null;
 
+    /// <summary>
+    /// How much of it was left out of stock because its lot or serial numbers weren't given, for a bill to bring in. (What's left out
+    /// because a bill had brought it in already isn't counted here.)
+    /// </summary>
+    public decimal WaitsForBill { get; private set; }
+
+    internal void LeaveForBill(decimal quantity) => WaitsForBill = quantity;
+
     internal void Void() => IsVoided = true;
 
     internal void Posted(Guid stockSourceId, Guid? entryId, decimal value) => (StockSourceId, JournalEntryId, Value) = (stockSourceId, entryId, value);
 
-    internal void Keep(decimal quantity) => Quantity = quantity;
+    internal void Keep(decimal quantity, string? lots) => (Quantity, Lots) = (quantity, lots);
 }
 
 /// <summary>
@@ -162,6 +174,11 @@ public sealed class PurchaseOrder
     public Guid? SalesOrderId { get; private set; }
 
     public bool IsDropShip => DropShipCustomerId is not null;
+
+    /// <summary>Made from goods scanned as they arrived (L25 I2), so its costs come from our own records, not from the vendor.</summary>
+    public bool MadeFromScan { get; private set; }
+
+    public void MarkMadeFromScan() => MadeFromScan = true;
 
     /// <summary>
     /// Ships the order to a customer (or, with null, to you again), with the address to ship to. Only before anything is
@@ -255,7 +272,11 @@ public sealed class PurchaseOrder
     /// Records goods arriving: quantities per item line, up to what's still to come. A closed order takes them too: it
     /// closes when everything is billed, and goods can arrive after their bill.
     /// </summary>
-    public int Receive(DateOnly date, IReadOnlyList<(int LineNumber, decimal Quantity)> quantities, string? note)
+    public int Receive(DateOnly date, IReadOnlyList<(int LineNumber, decimal Quantity)> quantities, string? note) =>
+        Receive(date, [.. (quantities ?? throw new ArgumentNullException(nameof(quantities))).Select(q => (q.LineNumber, q.Quantity, (string?)null))], note);
+
+    /// <param name="quantities">In each line's unit; with the lots or serial numbers, when they're known.</param>
+    public int Receive(DateOnly date, IReadOnlyList<(int LineNumber, decimal Quantity, string? Lots)> quantities, string? note)
     {
         ArgumentNullException.ThrowIfNull(quantities);
         if (Status == PurchaseOrderStatus.Cancelled)
@@ -266,7 +287,7 @@ public sealed class PurchaseOrder
         if (picked.Count == 0)
             throw new DomainException("purchaseorder.nothing_received", "Enter what arrived.");
         var received = Received;
-        foreach (var (lineNumber, quantity) in picked)
+        foreach (var (lineNumber, quantity, _) in picked)
         {
             var line = _lines.FirstOrDefault(l => l.LineNumber == lineNumber && l.IsItem)
                 ?? throw new DomainException("purchaseorder.line_invalid", $"Line {lineNumber} isn't an item line of this order.");
@@ -279,8 +300,8 @@ public sealed class PurchaseOrder
 
         var receiptNumber = _receipts.Count == 0 ? 1 : _receipts.Max(r => r.ReceiptNumber) + 1;
         var text = Text.Optional(note, 500, "purchaseorder.note_too_long", "Note");
-        foreach (var (lineNumber, quantity) in picked)
-            _receipts.Add(new PurchaseOrderReceipt(Guid.CreateVersion7(), receiptNumber, date, lineNumber, quantity, text));
+        foreach (var (lineNumber, quantity, lots) in picked)
+            _receipts.Add(new PurchaseOrderReceipt(Guid.CreateVersion7(), receiptNumber, date, lineNumber, quantity, text, lots));
         return receiptNumber;
     }
 
@@ -288,11 +309,12 @@ public sealed class PurchaseOrder
     /// Divides a delivery row: it keeps <paramref name="quantity"/> and a new row of the delivery holds the rest, for
     /// units that don't go into stock with the others because a bill already brought them in.
     /// </summary>
-    public void SplitReceipt(Guid rowId, decimal quantity)
+    /// <param name="lots">The lots of what it keeps, and <paramref name="restLots"/> of the rest.</param>
+    public void SplitReceipt(Guid rowId, decimal quantity, string? lots = null, string? restLots = null)
     {
         var row = _receipts.Single(r => r.Id == rowId);
-        _receipts.Add(new PurchaseOrderReceipt(Guid.CreateVersion7(), row.ReceiptNumber, row.Date, row.LineNumber, row.Quantity - quantity, row.Note));
-        row.Keep(quantity);
+        _receipts.Add(new PurchaseOrderReceipt(Guid.CreateVersion7(), row.ReceiptNumber, row.Date, row.LineNumber, row.Quantity - quantity, row.Note, restLots));
+        row.Keep(quantity, lots);
     }
 
     /// <summary>Records that the rows of delivery <paramref name="receiptNumber"/> in <paramref name="values"/> went into stock, with their values.</summary>
@@ -302,6 +324,9 @@ public sealed class PurchaseOrder
         foreach (var row in _receipts.Where(r => r.ReceiptNumber == receiptNumber && !r.IsVoided && values.ContainsKey(r.Id)))
             row.Posted(stockSourceId, entryId, values[row.Id]);
     }
+
+    /// <summary>Records that so much of a row waits for the bill to bring it into stock.</summary>
+    public void LeaveForBill(Guid rowId, decimal quantity) => _receipts.Single(r => r.Id == rowId).LeaveForBill(quantity);
 
     /// <summary>Units and value of a line that went into stock on receipt (deliveries not taken back).</summary>
     public (decimal Quantity, decimal Value) InStock(int lineNumber) =>

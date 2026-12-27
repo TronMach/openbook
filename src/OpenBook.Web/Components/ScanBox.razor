@@ -1,0 +1,27 @@
+@* The code box, the camera and the notice about scans not saved yet, on every page scans are added to a list (L25). *@
+<div class="card">
+    <PostForm Action="@Action" data-enhance="false" data-scan-form="true" data-scan-send="true">
+        <AntiforgeryToken />
+        <input type="hidden" name="entry" value="@Guid.CreateVersion7()" />
+        <div class="field">
+            <label for="scan-code">@L["Barcode"]</label>
+            <div class="scan-box">
+                <input id="scan-code" name="code" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" required aria-describedby="scan-hint" />
+                <button type="submit">@L["Add"]</button>
+            </div>
+            <span class="hint" id="scan-hint">@Hint</span>
+        </div>
+    </PostForm>
+    <ScanCamera />
+    <ScanLeft />
+    <div class="scan-unsent" role="alert" data-scan-unsent hidden>
+        <span>@L["Scans not saved yet:"] <strong data-scan-waiting></strong>. @L["Check the connection. They're kept while this page is open."]</span>
+        <button type="button" data-scan-again>@L["Try again"]</button>
+        <button type="button" class="secondary" data-scan-offline hidden>@L["Go on without a connection"]</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Action { get; set; } = "";
+    [Parameter, EditorRequired] public string Hint { get; set; } = "";
+}

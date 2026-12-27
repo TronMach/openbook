@@ -67,7 +67,7 @@
                         @foreach (var line in _lines)
                         {
                             <tr @key="line">
-                                <td><SearchSelect Options="_itemOptions" @bind-Value="line.ItemId" @bind-Value:after="() => ItemChanged(line)" EmptyText="(category line)" Placeholder="Find an item…" AriaLabel="Inventory item" OpenOnFocus="false" /></td>
+                                <td><SearchSelect Options="_itemOptions" @bind-Value="line.ItemId" @bind-Value:after="() => ItemChanged(line)" UnitScanned="unit => UnitScanned(line, unit)" EmptyText="(category line)" Placeholder="Find an item…" AriaLabel="Inventory item" OpenOnFocus="false" /></td>
                                 <td>
                                     @if (line.ItemId is null)
                                     {
@@ -288,6 +288,15 @@
         var after = item.UnitFor(line.Unit).Factor;
         if (line.UnitCost is { } cost)
             line.UnitCost = decimal.Round(cost / before * after, 4, MidpointRounding.AwayFromZero);
+    }
+
+    // A scanned code says which unit it's printed on, so a case's puts the line in cases (L25).
+    private void UnitScanned(LineModel line, string? unit)
+    {
+        if (line.Unit == unit || _items.FirstOrDefault(i => i.Id == line.ItemId) is not { } item)
+            return;
+        SetUnit(line, item, new ChangeEventArgs { Value = unit });
+        Edited();
     }
 
     private void ItemChanged(LineModel line)

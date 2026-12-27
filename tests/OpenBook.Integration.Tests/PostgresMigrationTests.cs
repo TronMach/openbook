@@ -19,7 +19,7 @@ public sealed class PostgresMigrationTests
     [PostgresFact]
     public async Task A_database_holding_a_row_in_every_table_upgrades_with_every_row_kept()
     {
-        foreach (var from in new[] { "20261024220049_Notes", "20261031153437_ConcurrencyVersions", "20261106164906_CompanyRegion" })
+        foreach (var from in new[] { "20261024220049_Notes", "20261031153437_ConcurrencyVersions", "20261106164906_CompanyRegion", "20261226232547_VendorFiles", "20261226234457_ScanStock" })
         {
             // Not "openbook_test_": LedgerDatabase drops leftovers with that prefix when a run starts.
             var database = $"openbook_pgtest_{Guid.NewGuid():N}";

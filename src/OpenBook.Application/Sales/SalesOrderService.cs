@@ -33,7 +33,9 @@ public sealed record InvoiceFromSourceCommand(
     // own (ItemService.ShippingItemAsync). Estimates ignore them.
     string? ShipVia = null,
     string? TrackingNumber = null,
-    decimal? ShippingCharge = null);
+    decimal? ShippingCharge = null,
+    // The lots or serial numbers taken for a sales order's lines, by line number, when they're known (picked by scanning, L25 I6).
+    IReadOnlyDictionary<int, string>? Lots = null);
 
 /// <summary>A sales order or estimate with what's been invoiced of it so far.</summary>
 /// <param name="Remaining">By line number: what's left of each item line (and amount discount, 1 or 0).</param>
@@ -115,7 +117,7 @@ public sealed class SalesOrderService(ISalesStore store, SalesLineBuilder lineBu
         order.EnsureCanGoOut();
         var progress = await ProgressAsync(order, ct);
         var picks = Picks(order.Lines, progress.Remaining, command);
-        var (drafts, sources, completes) = PartialInvoicing.Build(order.Lines, progress.Remaining, picks, PartialInvoicing.Billed(order.Lines, progress.Invoices));
+        var (drafts, sources, completes) = PartialInvoicing.Build(order.Lines, progress.Remaining, picks, PartialInvoicing.Billed(order.Lines, progress.Invoices), command.Lots);
         var memo = order.CustomerReference is null ? order.Memo : $"Your PO {order.CustomerReference}" + (order.Memo is null ? "" : $"\n{order.Memo}");
         Invoice.Shipping(command.ShipVia, command.TrackingNumber);
         if (command.ShippingCharge is { } charge && charge != 0m)

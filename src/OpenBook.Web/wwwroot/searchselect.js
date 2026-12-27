@@ -68,7 +68,8 @@
         value: o.value,
         label: o.text.replace(/\s+/g, ' ').trim(),
         group: o.parentElement instanceof HTMLOptGroupElement ? o.parentElement.label : null,
-        haystack: fold([o.text, o.dataset.keywords].filter(Boolean).join(' '))
+        haystack: fold([o.text, o.dataset.keywords].filter(Boolean).join(' ')),
+        codes: o.dataset.keywords ? fold(o.dataset.keywords).split(' ') : []
     }));
 
     // Read once per list, however many rows share it.
@@ -82,7 +83,10 @@
         const typed = fold(query.trim());
         if (typed.length === 0) return options.slice(0, maxShown);
         const words = typed.split(' ').filter(Boolean);
+        // A code scanned in full comes first (retail codes are kept with 14 digits: PickerOptions.CodeWords).
+        const code = /^\d{12,14}$/.test(typed) ? typed.padStart(14, '0') : typed;
         const rank = o => {
+            if (o.codes.includes(typed) || o.codes.includes(code)) return -1;
             const label = fold(o.label);
             if (label.startsWith(typed)) return 0;
             return label.split(/[ :\-(/]+/).some(part => part.startsWith(words[0])) ? 1 : 2;
@@ -228,4 +232,6 @@
     else enhanceAll();
     if (window.Blazor && typeof window.Blazor.addEventListener === 'function')
         window.Blazor.addEventListener('enhancedload', enhanceAll);
+    // A script put new content on the page (scan.js).
+    document.addEventListener('ob:content', enhanceAll);
 })();

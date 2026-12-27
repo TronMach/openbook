@@ -40,11 +40,15 @@ public sealed record InventoryAdjustmentResponse(
 
 public sealed record VoidInventoryAdjustmentRequest(string Reason);
 
+/// <param name="Now">What the phone's clock says as it sends them.</param>
+public sealed record OfflineScansRequest(Guid? DeviceId, DateTimeOffset Now, IReadOnlyList<OfflineScan>? Scans);
+
 internal static class InventoryApi
 {
     public static void MapInventoryApi(this RouteGroupBuilder api)
     {
         var inventory = api.MapGroup("/inventory");
+        MapOfflineScanning(inventory);
 
         inventory.MapGet("/stock", async (DateOnly? asOf, InventoryService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
             (await s.StockAsync(asOf, ct)).Select(l => StockLevelResponse.From(l, user)));
@@ -153,6 +157,10 @@ internal static class InventoryApi
         inventory.MapGet("/lots/{lot}", async (string lot, InventoryService s, CancellationToken ct) => await s.LotHistoryAsync(lot, ct));
         inventory.MapGet("/items/barcode/{code}", async (string code, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
             await s.FindByBarcodeAsync(code, ct) is { } item ? Results.Ok(ItemResponse.From(item, user)) : Results.NotFound());
+        // What a scan is (L25): the unit the code is printed on too. In the query, since a code may hold a slash. Several when
+        // items share a retail code written differently; an empty list when no item has it.
+        inventory.MapGet("/scan", async (string code, ItemService s, System.Security.Claims.ClaimsPrincipal user, CancellationToken ct) =>
+            (await s.FindCodeAsync(code, ct)).Select(m => new { m.Code, m.Unit, m.Factor, Item = ItemResponse.From(m.Item, user) }));
 
         inventory.MapPut("/items/{id:guid}/lots/{lot}/expiry", async (Guid id, string lot, LotExpiryRequest r, InventoryService s, CancellationToken ct) =>
             await s.SetLotExpiryAsync(id, lot, r.ExpiresOn, ct));
@@ -184,5 +192,46 @@ internal static class InventoryApi
         });
         inventory.MapPost("/landed-costs/{id:guid}/void", async (Guid id, VoidInventoryAdjustmentRequest r, LandedCostService s, CancellationToken ct) =>
             await s.VoidAsync(id, r.Reason, ct));
+    }
+
+    /// <summary>
+    /// Scanning without a connection (L25 I6). A phone is a capture device (<see cref="CaptureApi"/>), registered here so
+    /// that inventory access is enough; one whose access was removed gets 410, its signal to clear what it holds.
+    /// </summary>
+    private static void MapOfflineScanning(RouteGroupBuilder inventory)
+    {
+        inventory.MapPost("/scan/devices", async (RegisterDeviceRequest r, System.Security.Claims.ClaimsPrincipal user, OpenBook.Application.Capture.CaptureService devices, CancellationToken ct) =>
+        {
+            var device = await devices.RegisterDeviceAsync(CaptureApi.UserId(user), r.Name ?? "This device", OpenBook.Application.Companies.AuthService.SessionIdOf(user), ct);
+            return Results.Created($"/api/capture/devices/{device.Id}", CaptureDeviceResponse.From(device));
+        });
+
+        inventory.MapGet("/scan/lists", async (Guid? device, System.Security.Claims.ClaimsPrincipal user, OpenBook.Application.Capture.CaptureService devices, ScanOfflineService s, CancellationToken ct) =>
+        {
+            try
+            {
+                if (device is { } id)
+                    await devices.CheckDeviceAsync(CaptureApi.UserId(user), id, OpenBook.Application.Companies.AuthService.SessionIdOf(user), ct);
+                return Results.Ok((await s.ListsAsync(ct)) with { Me = user.Identity?.Name });
+            }
+            catch (DomainException ex) when (ex.Code is "capture.device_revoked" or "capture.device_other_user")
+            {
+                return CaptureApi.DeviceRefused(ex);
+            }
+        });
+
+        inventory.MapPost("/scan/entries", async (OfflineScansRequest r, System.Security.Claims.ClaimsPrincipal user, OpenBook.Application.Capture.CaptureService devices, ScanOfflineService s, CancellationToken ct) =>
+        {
+            try
+            {
+                if (r.DeviceId is { } id)
+                    await devices.CheckDeviceAsync(CaptureApi.UserId(user), id, OpenBook.Application.Companies.AuthService.SessionIdOf(user), ct);
+                return Results.Ok(await s.AddAsync(r.Scans ?? [], r.Now, ct));
+            }
+            catch (DomainException ex) when (ex.Code is "capture.device_revoked" or "capture.device_other_user")
+            {
+                return CaptureApi.DeviceRefused(ex);
+            }
+        });
     }
 }

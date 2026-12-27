@@ -128,14 +128,16 @@ public sealed class StockReservations(ISalesStore sales, SalesOrderService order
     /// newer one and what's short is backordered. A bundle line ships as many whole sets' worth as all its parts allow;
     /// services and non-inventory items always can. Works whatever <see cref="Domain.Companies.Company.ReservesStockForOrders"/> says.
     /// </summary>
-    public async Task<IReadOnlyList<OrderShipping>> ShippingAsync(CancellationToken ct = default)
+    /// <param name="onlyFor">Only what this order's answer rests on: it and the older orders that share its stock.</param>
+    public async Task<IReadOnlyList<OrderShipping>> ShippingAsync(Guid? onlyFor = null, CancellationToken ct = default)
     {
         var items = (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Id);
         var free = (await inventory.StockByPlaceAsync(null, null, ct))
             .GroupBy(s => (s.Item.Id, s.Place.WarehouseId)).ToDictionary(g => g.Key, g => Math.Max(0m, g.Sum(s => s.Quantity)));
         var result = new List<OrderShipping>();
         // An order waiting for a discount approval (L22 S6) can't be invoiced, so it isn't shipped or picked, nor served stock first.
-        foreach (var order in (await sales.ListOpenSalesOrdersAsync(ct)).Where(o => o.CanGoOut).OrderBy(o => o.Date).ThenBy(o => o.Number, StringComparer.OrdinalIgnoreCase))
+        var open = (await sales.ListOpenSalesOrdersAsync(ct)).Where(o => o.CanGoOut).OrderBy(o => o.Date).ThenBy(o => o.Number, StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (var order in onlyFor is { } one ? Before(one, open, items) : open)
         {
             var progress = await orders.ProgressAsync(order, ct);
             var lines = new List<ShipLine>();
@@ -172,6 +174,33 @@ public sealed class StockReservations(ISalesStore sales, SalesOrderService order
     }
 
     /// <summary>
+    /// The order and the older ones that can change what's left for it, oldest first: those taking the same stock, and those
+    /// taking stock that decides how much of it they take (a bundle short of one part leaves the others).
+    /// </summary>
+    private static List<SalesOrder> Before(Guid orderId, List<SalesOrder> open, IReadOnlyDictionary<Guid, Item> items)
+    {
+        var at = open.FindIndex(o => o.Id == orderId);
+        if (at < 0)
+            return [];
+        var chosen = new List<SalesOrder>();
+        var taken = new HashSet<Guid>();
+        for (var i = at; i >= 0; i--)
+        {
+            if (open[i].WarehouseId != open[at].WarehouseId)
+                continue;
+            var parts = new Dictionary<Guid, decimal>();
+            foreach (var line in open[i].Lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && !l.DropShip))
+                Add(parts, items, line.ItemId!.Value, line.UnitFactor);
+            if (i != at && !parts.Keys.Any(taken.Contains))
+                continue;
+            taken.UnionWith(parts.Keys);
+            chosen.Insert(0, open[i]);
+        }
+
+        return chosen;
+    }
+
+    /// <summary>
     /// What to pick for <paramref name="orderIds"/> (every open order that can ship something when empty), oldest order
     /// first: each line's quantity that can ship now (<see cref="ShippingAsync"/>), its tracked items (a bundle's parts)
     /// taken from the order's warehouse bin by bin in name order, oldest lot first, as a sale takes them. Orders
@@ -180,7 +209,7 @@ public sealed class StockReservations(ISalesStore sales, SalesOrderService order
     public async Task<PickList> PickListAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(orderIds);
-        var orders = (await ShippingAsync(ct))
+        var orders = (await ShippingAsync(orderIds.Count == 1 ? orderIds.First() : null, ct))
             .Where(o => orderIds.Count == 0 ? o.Status != ShipStatus.Waiting : orderIds.Contains(o.Order.Id)).ToList();
         var items = (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Id);
         var name = await warehouses.NamerAsync(ct);

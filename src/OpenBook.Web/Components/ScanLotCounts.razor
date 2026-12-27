@@ -1,0 +1,55 @@
+@using OpenBook.Application.Inventory
+@using OpenBook.Domain.Inventory
+
+@* What was scanned of a product lot by lot, each with its count to correct (L25 I6), in single ones. A serial number is there or it isn't. *@
+<ul class="scan-lots">
+    @foreach (var lot in Lots.Where(l => l.Quantity != 0m))
+    {
+        <li>
+            <span class="scan-lot">
+                @(lot.Number ?? (Item.Tracking == ItemTracking.Serial ? L["No serial number"] : L["No lot number"]))
+                @if (lot.ExpiresOn is { } expires)
+                {
+                    <span class="muted">@L["expires {0}", Labels.Date(expires)]</span>
+                }
+            </span>
+            @if (!Editable)
+            {
+                <span>@Number(lot.Quantity)</span>
+            }
+            else
+            {
+                <PostForm Action="@Action" data-enhance="false" data-scan-send="true">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="entry" value="@Guid.CreateVersion7()" />
+                    <input type="hidden" name="item" value="@Item.Id" />
+                    <input type="hidden" name="lot" value="@lot.Number" />
+                    <input type="hidden" name="was" value="@Plain(lot.Quantity)" />
+                    @if (Item.Tracking == ItemTracking.Serial && lot.Number is not null)
+                    {
+                        <input type="hidden" name="quantity" value="0" />
+                        <button type="submit" class="link" aria-label="@L["Take it off: {0}", lot.Number]">@L["Take it off"]</button>
+                    }
+                    else
+                    {
+                        <div class="scan-set">
+                            <input name="quantity" class="amount" inputmode="decimal" autocomplete="off" value="@Plain(lot.Quantity)" aria-label="@L["How many {0}", $"{Item.Name} {lot.Number}".Trim()]" />
+                            <button type="submit" class="secondary" aria-label="@L["Set the count of {0}", $"{Item.Name} {lot.Number}".Trim()]">@L["Set"]</button>
+                        </div>
+                    }
+                </PostForm>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public string Action { get; set; } = "";
+    [Parameter, EditorRequired] public Item Item { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<ScannedLot> Lots { get; set; } = [];
+    [Parameter] public bool Editable { get; set; }
+
+    private static string Plain(decimal quantity) => quantity.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string Number(decimal quantity) => quantity.ToString("#,0.####", System.Globalization.CultureInfo.CurrentCulture);
+}

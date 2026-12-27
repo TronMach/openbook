@@ -93,6 +93,8 @@ public sealed class MigrationTests : IAsyncLifetime
     [InlineData("20261023221550_SalesTax")]
     [InlineData("20261031153426_ConcurrencyVersions")]
     [InlineData("20261106164846_CompanyRegion")]
+    [InlineData("20261226232547_VendorFiles")]
+    [InlineData("20261226234457_ScanStock")]
     public async Task A_file_holding_a_row_in_every_table_upgrades_with_every_row_kept(string from)
     {
         await _db.GetService<IMigrator>().MigrateAsync(from);

@@ -5,7 +5,8 @@
 .DESCRIPTION
     Reads every *.deps.json in the publish folder (the app, the desktop shell and the QuickBooks export helper), so the
     list is what the installer actually holds: each NuGet package with its version and the licence expression from its
-    .nuspec, the .NET runtime packs it was published with, and the fonts shipped for printed forms. OpenBook's own
+    .nuspec, the .NET runtime packs it was published with, the fonts shipped for printed forms, and
+    the browser files from other projects (tools/browser-files.json). OpenBook's own
     projects are the subject of the list, not entries in it. The release workflow attaches the file to each release.
     Needs the packages in the NuGet cache (restore or publish first).
 
@@ -91,6 +92,13 @@ if (Test-Path $fonts) {
             type = 'file'; 'bom-ref' = $ref; name = "$($font.family) (font for printed forms)"
             licenses = @(@{ expression = 'OFL-1.1' })
         }
+    }
+}
+
+foreach ($entry in (Get-Content (Join-Path $PSScriptRoot 'browser-files.json') -Raw -Encoding UTF8 | ConvertFrom-Json)) {
+    $components[$entry.purl] = [ordered]@{
+        type = 'library'; 'bom-ref' = $entry.purl; name = $entry.name; version = $entry.version; purl = $entry.purl
+        licenses = @(@{ expression = $entry.licence })
     }
 }
 

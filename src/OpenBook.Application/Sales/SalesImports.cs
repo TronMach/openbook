@@ -253,7 +253,7 @@ public sealed class ItemImportService(ISalesStore store, ItemService items, Acco
 
         var known = await store.ListItemsAsync(ct);
         var existing = known.Select(i => i.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var barcodes = known.Select(i => i.Barcode).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var barcodes = known.SelectMany(i => i.Codes).Select(c => Barcodes.Key(c.Code)).ToHashSet();
         var stocked = new Dictionary<Guid, ItemDetails>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var created = new List<Item>();
@@ -298,7 +298,7 @@ public sealed class ItemImportService(ISalesStore store, ItemService items, Acco
                 if (itemName is not null && !seen.Add(itemName.Trim()))
                     throw new DomainException("import.duplicate_row", "This item appears more than once in the file.");
 
-                if (details.Barcode is { } code && !barcodes.Add(code))
+                if (details.Barcode is { } code && !barcodes.Add(Barcodes.Key(code)))
                     throw new DomainException("import.barcode_taken", $"Another item has the barcode {code}.");
 
                 // Checked with stand-ins for the stock accounts, which are made when the import runs.

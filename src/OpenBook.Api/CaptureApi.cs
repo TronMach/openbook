@@ -79,13 +79,13 @@ public static class CaptureApi
     }
 
     /// <summary>What a device may enter is what its person (or limited key) may enter in each area, not just "capture".</summary>
-    private static IResult DeviceRefused(DomainException ex) => Results.Json(new { code = ex.Code, message = ex.Message },
+    internal static IResult DeviceRefused(DomainException ex) => Results.Json(new { code = ex.Code, message = ex.Message },
         statusCode: ex.Code == "capture.device_revoked" ? StatusCodes.Status410Gone : StatusCodes.Status409Conflict);
 
     private static Func<OpenBook.Domain.Capture.CaptureKind, bool> MayEnter(ClaimsPrincipal principal) =>
         kind => AuthClaims.MayWrite(principal, CaptureService.AreaOf(kind));
 
 
-    private static Guid UserId(ClaimsPrincipal principal) =>
+    internal static Guid UserId(ClaimsPrincipal principal) =>
         Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : throw new UnauthorizedAccessException();
 }

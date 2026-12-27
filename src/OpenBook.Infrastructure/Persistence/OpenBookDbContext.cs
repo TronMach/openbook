@@ -146,6 +146,8 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
     public DbSet<ReturnAuthorization> ReturnAuthorizations => Set<ReturnAuthorization>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<ScanSession> ScanSessions => Set<ScanSession>();
+    public DbSet<ScanEntry> ScanEntries => Set<ScanEntry>();
     public DbSet<OnlinePaymentSettings> OnlinePaymentSettings => Set<OnlinePaymentSettings>();
     public DbSet<PaymentLink> PaymentLinks => Set<PaymentLink>();
     public DbSet<PortalAccess> PortalAccess => Set<PortalAccess>();
@@ -157,6 +159,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     public DbSet<OpenBook.Domain.Documents.BillsMailboxProgress> BillsMailboxProgress => Set<OpenBook.Domain.Documents.BillsMailboxProgress>();
     public DbSet<OpenBook.Domain.Documents.CapturedDocument> CapturedDocuments => Set<OpenBook.Domain.Documents.CapturedDocument>();
     public DbSet<OpenBook.Domain.Documents.DocumentItemCode> DocumentItemCodes => Set<OpenBook.Domain.Documents.DocumentItemCode>();
+    public DbSet<OpenBook.Domain.Documents.VendorFileLayout> VendorFileLayouts => Set<OpenBook.Domain.Documents.VendorFileLayout>();
     public DbSet<CustomerItem> CustomerItems => Set<CustomerItem>();
     public DbSet<OpenBook.Domain.Documents.DocumentReadingSettings> DocumentReadingSettings => Set<OpenBook.Domain.Documents.DocumentReadingSettings>();
     public DbSet<OpenBook.Domain.Common.HashKey> HashKeys => Set<OpenBook.Domain.Common.HashKey>();
@@ -294,7 +297,7 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
         typeof(Invoice), typeof(CreditMemo), typeof(CustomerPayment), typeof(SalesReceipt), typeof(Estimate), typeof(SalesOrder), typeof(Retainer),
         typeof(PaymentLink), typeof(ScheduledEmail), typeof(RecurringInvoice), typeof(OnlineRefund), typeof(SavedCard), typeof(CardCharge),
         typeof(OpenBook.Domain.Drafts.DocumentDraft),
-        typeof(Bill), typeof(BillPayment), typeof(VendorCredit), typeof(VendorDeposit), typeof(ReceiptCapture), typeof(PurchaseOrder), typeof(RecurringBill), typeof(RecurringExpense),
+        typeof(Bill), typeof(BillPayment), typeof(VendorCredit), typeof(VendorDeposit), typeof(ReceiptCapture), typeof(PurchaseOrder), typeof(ScanSession), typeof(RecurringBill), typeof(RecurringExpense),
         typeof(BankFeedItem), typeof(RecurringEntry), typeof(Reconciliation),
         typeof(Domain.Nonprofit.Donation), typeof(Domain.Nonprofit.Pledge), typeof(Domain.Nonprofit.Grant), typeof(Domain.Nonprofit.RecurringGift),
         typeof(Domain.Nonprofit.DonationCheckout),
@@ -2882,6 +2885,17 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
                 u.HasIndex(x => x.Barcode).IsUnique();
             });
             b.Navigation(i => i.Units).UsePropertyAccessMode(PropertyAccessMode.Field);
+            b.Ignore(i => i.Codes);
+            b.OwnsMany(i => i.OtherBarcodes, c =>
+            {
+                c.ToTable("ItemBarcodes");
+                c.WithOwner().HasForeignKey("ItemId");
+                c.HasKey("ItemId", nameof(ItemBarcode.Code));
+                c.Property(x => x.Code).HasMaxLength(50);
+                c.Property(x => x.Unit).HasMaxLength(Item.MaxUnitLength);
+                c.HasIndex(x => x.Code).IsUnique();
+            });
+            b.Navigation(i => i.OtherBarcodes).UsePropertyAccessMode(PropertyAccessMode.Field);
             b.HasOne<Account>().WithMany().HasForeignKey(i => i.IncomeAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(i => i.InventoryAssetAccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Account>().WithMany().HasForeignKey(i => i.CostAccountId).OnDelete(DeleteBehavior.Restrict);
@@ -3515,9 +3529,20 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
                 l.Property(x => x.Quantity).HasColumnName("QuantityTenThousandths").HasConversion(NullableTenThousandths);
                 l.Property(x => x.UnitPrice).HasColumnName("UnitPriceTenThousandths").HasConversion(NullableTenThousandths);
                 l.Property(x => x.Amount).HasColumnName("AmountMinor").HasConversion(NullableMinorUnits);
+                l.Property(x => x.Unit).HasMaxLength(Item.MaxUnitLength);
+                l.Property(x => x.Barcode).HasMaxLength(50);
                 l.HasOne<Item>().WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Restrict);
             });
             b.Navigation(d => d.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<OpenBook.Domain.Documents.VendorFileLayout>(b =>
+        {
+            b.ToTable("VendorFileLayouts");
+            b.HasKey(l => l.Id);
+            b.Property(l => l.Shape).HasMaxLength(OpenBook.Domain.Documents.VendorFileLayout.MaxShape);
+            b.Ignore(l => l.Columns);
+            b.HasOne<Vendor>().WithMany().HasForeignKey(l => l.VendorId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<CustomerItem>(b =>
@@ -3774,11 +3799,48 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
                 r.HasKey(x => x.Id);
                 r.Property(x => x.Id).ValueGeneratedNever();
                 r.Property(x => x.Quantity).HasColumnName("QuantityTenThousandths").HasConversion(TenThousandths);
+                r.Property(x => x.WaitsForBill).HasColumnName("WaitsForBillTenThousandths").HasConversion(TenThousandths);
                 r.Property(x => x.Note).HasMaxLength(500);
                 r.Property(x => x.Value).HasColumnName("ValueMinor").HasConversion(MinorUnits);
                 r.HasOne<JournalEntry>().WithMany().HasForeignKey(x => x.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
             });
             b.Navigation(o => o.Receipts).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        // Scanning sessions (L25 I2): not books. Entries are rows of their own, so two phones adding at once don't conflict.
+        modelBuilder.Entity<ScanSession>(b =>
+        {
+            b.ToTable("ScanSessions");
+            b.HasKey(s => s.Id);
+            b.Property(s => s.Id).ValueGeneratedNever();
+            b.Property(s => s.Purpose).HasConversion<string>().HasMaxLength(20);
+            b.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(s => s.StartedBy).HasMaxLength(100);
+            b.Property(s => s.EndedBy).HasMaxLength(100);
+            b.Property(s => s.Category).HasMaxLength(100);
+            b.Ignore(s => s.From);
+            b.Ignore(s => s.To);
+            b.HasIndex(s => s.Status);
+            b.HasOne<Vendor>().WithMany().HasForeignKey(s => s.VendorId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<PurchaseOrder>().WithMany().HasForeignKey(s => s.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<PurchaseOrder>().WithMany().HasForeignKey(s => s.MadeOrderId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ScanEntry>(b =>
+        {
+            b.ToTable("ScanEntries");
+            b.HasKey(e => e.Id);
+            b.Property(e => e.Id).ValueGeneratedNever();
+            b.Property(e => e.Code).HasMaxLength(50);
+            b.Property(e => e.Unit).HasMaxLength(Item.MaxUnitLength);
+            b.Property(e => e.Factor).HasColumnName("FactorTenThousandths").HasConversion(TenThousandths);
+            b.Property(e => e.Quantity).HasColumnName("QuantityTenThousandths").HasConversion(TenThousandths);
+            b.Property(e => e.By).HasMaxLength(100);
+            b.Property(e => e.Lot).HasMaxLength(LotText.MaxLotLength);
+            b.Property(e => e.Serial).HasMaxLength(LotText.MaxLotLength);
+            b.HasIndex(e => e.SessionId);
+            b.HasOne<ScanSession>().WithMany().HasForeignKey(e => e.SessionId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Item>().WithMany().HasForeignKey(e => e.ItemId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PurchasingSettings>(b =>

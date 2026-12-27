@@ -1,0 +1,226 @@
+@page "/inventory/picking/{Id:guid}"
+@using OpenBook.Application.Inventory
+@inject ScanPickService Picks
+@inject ItemService Items
+
+@* A sales order being picked (L25 I5). Drawn again after each scan by scan.js, as on a delivery. What's still to take is on
+   top, in the warehouse's place order. No price, whoever looks. *@
+<PageTitle>@L["Pick by scanning"] · OpenBook</PageTitle>
+
+@if (_view is not { } view)
+{
+    <div class="card"><p>@L["That list isn't here any more."] <a href="/inventory/picking">@L["Pick by scanning"]</a></p></div>
+    return;
+}
+
+<div class="wide scan">
+    <div class="toolbar">
+        <h1>@L["Picking order {0}", view.Order.Number]</h1>
+        <ActionLink Class="button secondary" Href="/inventory/picking">@L["All orders to pick"]</ActionLink>
+    </div>
+    <p class="muted">@view.CustomerName</p>
+    @if (_scanning)
+    {
+        <ScanBox Action="@At("scan")" Hint="@L["Each scan ticks off one, or a whole case when the code is on a case."]" />
+    }
+    <div class="visually-hidden" role="status" data-scan-said></div>
+
+    <div id="scan-result" data-outcome="@Outcome" data-said="@Said">
+        @if (Error is not null)
+        {
+            <div class="alert error" role="alert">@Error</div>
+        }
+        <ScanSeveral Action="@At("scan")" Code="@Several" Found="_several" />
+        @if (_asking)
+        {
+            <ScanLot Action="@At("scan")" Code="@LotFor" ItemId="LotItem" Unit="@LotUnit" Known="_lots" />
+        }
+        @if (_last is { } last)
+        {
+            <div class="card">
+                <h2 class="scan-name">@last.Item.Name</h2>
+                @if (ReceiveScan.NumberSaid(last.Item, view.Last, L) is { } number)
+                {
+                    <p>@number</p>
+                }
+                <p class="scan-count">@OfWanted(last)@(last.Done ? " ✓" : "")</p>
+            </div>
+        }
+
+        @if (view.Session.Status == ScanSessionStatus.Done)
+        {
+            <div class="alert success" role="status">@L["Picked and invoiced."] <ActionLink Href="@($"/sales/invoices/{view.Session.MadeId}")">@L["See the invoice"]</ActionLink></div>
+        }
+        else if (view.Session.Status == ScanSessionStatus.Dropped)
+        {
+            <div class="alert notice" role="status">@L["Dropped: put back what was picked. Nothing was changed."]</div>
+        }
+        else if (!view.CanInvoice)
+        {
+            <div class="alert notice" role="status">@L["This order can't be invoiced any more: it's closed, cancelled or waiting for approval. Put back what was picked, then drop this pick."]</div>
+        }
+        else if (view.AnyPicked && !view.SomeUnpicked)
+        {
+            <div class="alert success" role="status">@L["Everything in stock for this order is picked."]</div>
+        }
+
+        @foreach (var lot in view.Expired)
+        {
+            <div class="alert error" role="alert">@L["Lot {0} of {1} expired on {2}. Take another unless you mean to send this one.", lot.Lot, lot.Item.Name, Labels.Date(lot.ExpiresOn)]</div>
+        }
+
+        @if (_rows.Count > 0)
+        {
+            <h2>@L["Products"]</h2>
+            <table class="data">
+                <thead><tr><th>@L["Product"]</th><th class="num">@L["Picked"]</th></tr></thead>
+                <tbody>
+                    @foreach (var row in _rows)
+                    {
+                        <tr>
+                            <td>
+                                @if (row.Done && _open)
+                                {
+                                    <span aria-hidden="true">✓ </span>
+                                }
+                                @row.Item.Name
+                                @foreach (var place in row.Places)
+                                {
+                                    <br /><span class="muted">@place.Name@(place.Lot is { } lot ? $" ({lot})" : "") × @ReceiveScan.Number(place.Quantity)</span>
+                                }
+                                @if (_open && Note(row) is { } note)
+                                {
+                                    <br /><span class="muted">@note</span>
+                                }
+                            </td>
+                            <td class="num">
+                                @if (row.Lots.Count > 0)
+                                {
+                                    @(_open ? OfWanted(row) : StockScan.Quantity(row.Item, row.Picked))
+                                    <ScanLotCounts Action="@At("count")" Item="row.Item" Lots="row.Lots" Editable="_scanning" />
+                                }
+                                else if (_scanning)
+                                {
+                                    <PostForm Action="@At("count")" data-enhance="false" data-scan-send="true">
+                                        <AntiforgeryToken />
+                                        <input type="hidden" name="entry" value="@Guid.CreateVersion7()" />
+                                        <input type="hidden" name="item" value="@row.Item.Id" />
+                                        <input type="hidden" name="was" value="@Plain(row.Picked)" />
+                                        <div class="scan-set">
+                                            <input name="quantity" class="amount" inputmode="decimal" autocomplete="off" value="@Plain(row.Picked)" aria-label="@L["How many {0}", row.Item.Name]" />
+                                            <button type="submit" class="secondary" aria-label="@L["Set the count of {0}", row.Item.Name]">@L["Set"]</button>
+                                        </div>
+                                    </PostForm>
+                                    <span class="muted">@L["of {0}", StockScan.Quantity(row.Item, row.Wanted)]</span>
+                                }
+                                else
+                                {
+                                    @(_open ? OfWanted(row) : StockScan.Quantity(row.Item, row.Picked))
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        @if (view.Session.IsActive)
+        {
+            @if (view.CanInvoice)
+            {
+                <div class="actions" style="margin-top: 1rem">
+                    <ActionLink Class="button" Href="@InvoiceHref(view)">@L["Invoice what's picked"]</ActionLink>
+                </div>
+                @if (view.SomeUnpicked)
+                {
+                    <p class="hint">@L["What isn't picked stays on the order as a backorder."]</p>
+                }
+            }
+            @if (_scanning && view.CanInvoice)
+            {
+                <PostForm Action="@At("ready")" data-enhance="false">
+                    <AntiforgeryToken />
+                    <div class="actions"><button type="submit" class="secondary">@L["Ready to invoice"]</button></div>
+                    <p class="hint">@L["For someone else to invoice: it goes on the home page of people with access to sales."]</p>
+                </PostForm>
+            }
+            else if (view.Session.Status == ScanSessionStatus.Ready)
+            {
+                <PostForm Action="@At("go-on")" data-enhance="false">
+                    <AntiforgeryToken />
+                    <div class="actions"><button type="submit" class="secondary">@L["Go on scanning"]</button></div>
+                </PostForm>
+            }
+            <PostForm Action="@At("drop")" data-enhance="false">
+                <AntiforgeryToken />
+                <div class="actions"><button type="submit" class="secondary" data-confirm="@L["Drop this pick? What was scanned is thrown away and the order stays as it was."]">@L["Drop this pick"]</button></div>
+            </PostForm>
+        }
+    </div>
+</div>
+
+@code {
+    private PickView? _view;
+    private IReadOnlyList<CodeMatch> _several = [];
+    private IReadOnlyList<PickProduct> _rows = [];
+    private PickProduct? _last;
+    private bool _open;
+    private bool _scanning;
+    private bool _asking;
+    private IReadOnlyList<string> _lots = [];
+
+    [Parameter] public Guid Id { get; set; }
+
+    /// <summary>The scan just made.</summary>
+    [SupplyParameterFromQuery] private Guid? Last { get; set; }
+
+    /// <summary>A code several products on the order have, to choose from.</summary>
+    [SupplyParameterFromQuery] private string? Several { get; set; }
+
+    /// <summary>A code whose product goes by lot or serial number, and which product: its number is asked for.</summary>
+    [SupplyParameterFromQuery] private string? LotFor { get; set; }
+    [SupplyParameterFromQuery] private Guid? LotItem { get; set; }
+    [SupplyParameterFromQuery] private string? LotUnit { get; set; }
+
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _view = await Picks.GetAsync(Id, Last);
+        if (_view is null)
+            return;
+        _open = _view.Session.IsActive && _view.CanInvoice;
+        _scanning = _open && _view.Session.Status == ScanSessionStatus.Open;
+        // Still to take first; then what's picked; what isn't in stock last.
+        _rows = [.. _view.Products.OrderBy(p => p.Done ? 1 : p.InStock == 0m ? 2 : 0)];
+        if (!_scanning)
+            return;
+        if (Several is { } code)
+            _several = [.. (await Items.ReadCodeAsync(code)).Found.Where(m => m.Item.IsBundle || _view.Products.Any(p => p.Item.Id == m.Item.Id))];
+        _asking = LotFor is not null && LotItem is not null;
+        // The lots the pick list says to take first, less what's been picked of them.
+        if (_asking && _view.Products.FirstOrDefault(p => p.Item.Id == LotItem) is { } asked)
+            _lots = [.. asked.Places.Where(p => p.Lot is not null).GroupBy(p => p.Lot!, StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Sum(p => p.Quantity) > asked.Lots.Where(l => string.Equals(l.Number, g.Key, StringComparison.OrdinalIgnoreCase)).Sum(l => l.Quantity)).Select(g => g.Key).Take(12)];
+        // A set's own code ticks off its parts, so there's no single product to show.
+        if (_view.Last?.ItemId is { } id)
+            _last = _view.Products.FirstOrDefault(p => p.Item.Id == id);
+    }
+
+    internal static string InvoiceHref(PickView view) => $"/sales/orders/{view.Order.Id}?picked={view.Session.Id}#invoice";
+
+    private string Outcome => Error is not null ? "error" : _several.Count > 0 ? "several" : _asking ? "lot" : _view!.Last is not null ? "found" : "";
+
+    private string? Said => _last is { } row ? $"{row.Item.Name}, {OfWanted(row)}" : null;
+
+    private string OfWanted(PickProduct row) => L["{0} of {1}", ReceiveScan.Number(row.Picked), StockScan.Quantity(row.Item, row.Wanted)];
+
+    private string? Note(PickProduct row) =>
+        row.Left == 0m ? L["Not needed for this order any more: put it back"].Value
+        : row.Backordered > 0m && row.Picked <= row.InStock ? L["{0} more ordered, not in stock for it", ReceiveScan.Number(row.Backordered)].Value
+        : null;
+
+    private string At(string action) => $"/inventory/picking/{Id}/{action}";
+
+    private static string Plain(decimal quantity) => quantity.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+}

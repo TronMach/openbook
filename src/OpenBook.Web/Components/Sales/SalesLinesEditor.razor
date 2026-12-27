@@ -5,6 +5,10 @@
 @using OpenBook.Domain.CustomFields
 @inject Operations Ops
 
+@if (Scan)
+{
+    <ScanLines Add="AddScannedAsync" />
+}
 <div class="table-wrap">
     <table class="data entry">
         <thead>
@@ -63,7 +67,7 @@
                     {
                         <td>
                             <div class="item-pick">
-                                <SearchSelect Options="ItemOptions" Value="line.ItemId" OnChange="e => PickItem(line, e)" ItemAdded="ItemCallback" EmptyText="(note only)" Placeholder="Find a product or service…" AriaLabel="Product or service" OpenOnFocus="false" />
+                                <SearchSelect Options="ItemOptions" Value="line.ItemId" OnChange="e => PickItem(line, e)" UnitScanned="unit => UnitScanned(line, unit)" ItemAdded="ItemCallback" EmptyText="(note only)" Placeholder="Find a product or service…" AriaLabel="Product or service" OpenOnFocus="false" />
                                 @if (line.ItemId is { } editId && OnItemChanged.HasDelegate)
                                 {
                                     var canChange = _user?.CanPost($"/items/{editId}") ?? false;
@@ -654,6 +658,72 @@
         line.PriceSource = null;
         return Changed();
     }
+
+    /// <summary>
+    /// Lets products be scanned onto the document (L25 I5): new invoices, sales receipts and estimates.
+    /// </summary>
+    [Parameter]
+    public bool Scan { get; set; }
+
+    /// <summary>
+    /// One more of the scanned product, or a line for it as picking it makes, so prices, tax and fields are the form's own.
+    /// A line that isn't simply so many of the product (its lots chosen, or drop shipped) gets a line beside it. A GS1 label
+    /// adds what it says is in the case, or its weight, and its lot or serial number goes on the line (L25 I6).
+    /// </summary>
+    private async Task<string?> AddScannedAsync(CodeReading reading, CodeMatch match)
+    {
+        if (Items.FirstOrDefault(i => i.Id == match.Item.Id) is not { IsActive: true } item)
+            return null;
+        var (counted, factor, each) = reading.Counts(match);
+        var unit = item.Units.FirstOrDefault(u => u.Name == counted)?.Name;
+        var number = reading.Label?.NumberFor(item.Tracking);
+        // Its lots go together on a line of their own, away from one left to take the oldest.
+        var line = Lines.FirstOrDefault(l => !l.IsDiscount && l.ItemId == item.Id && l.Unit == unit
+            && !l.DropShip && !l.WriteOff && string.IsNullOrWhiteSpace(l.Lots) == number is null && l.Quantity is null or > 0m);
+        if (number is not null)
+        {
+            number = LotText.One(number, item.Tracking, item.Name);
+            var lots = LotText.Read(line?.Lots, item.Tracking).ToList();
+            if (item.Tracking == ItemTracking.Serial && (each * factor != 1m || lots.Exists(l => string.Equals(l.Lot, number, StringComparison.OrdinalIgnoreCase))))
+                throw new DomainException("scan.serial_twice", each * factor != 1m ? L["{0} goes by serial number: scan each one's own.", item.Name].Value : L["{0} {1} is on this document already.", item.Name, number].Value);
+            // Lots typed another way than ours can't be added to: this one gets its own line.
+            if (line is not null && lots.Sum(l => l.Quantity) != (line.Quantity ?? 0m) * factor)
+                (line, lots) = (null, []);
+            lots.Add((number, each * factor));
+            number = LotText.FormatAll(lots, item.Tracking);
+        }
+
+        if (line is not null)
+        {
+            line.Quantity = (line.Quantity ?? 0m) + each;
+            line.Lots = number ?? line.Lots;
+            await Changed();
+        }
+        else
+        {
+            // Above the blank line waiting at the end, and complete before anything is waited for: the next scan may come meanwhile.
+            line = new SalesLineModel();
+            Lines.Insert(Lines.Count > 0 && LineGrid.IsWaiting(Lines, Lines[^1], IsBlank) ? Lines.Count - 1 : Lines.Count, line);
+            var picked = PickItem(line, new ChangeEventArgs { Value = item.Id.ToString() });
+            if (unit is not null)
+                line.Unit = unit;
+            await picked;
+            if (unit is not null)
+                await SetUnit(line, item, new ChangeEventArgs { Value = unit });
+            line.Lots = number ?? line.Lots;
+            if (each != 1m)
+                line.Quantity = each;
+            if (number is not null || each != 1m)
+                await Changed();
+        }
+
+        var count = $"{Labels.Quantity(line.Quantity ?? 0m)} {line.Unit ?? item.Unit}".Trim();
+        return $"{item.Name} × {count}";
+    }
+
+    // A scanned code says which unit it's printed on, so a case's puts the line in cases (L25).
+    private Task UnitScanned(SalesLineModel line, string? unit) =>
+        line.Unit == unit || Items.FirstOrDefault(i => i.Id == line.ItemId) is not { } item ? Task.CompletedTask : SetUnit(line, item, new ChangeEventArgs { Value = unit });
 
     private Task SetTaxable(SalesLineModel line, ChangeEventArgs e)
     {

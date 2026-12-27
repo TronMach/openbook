@@ -14,6 +14,7 @@ Paper and PDFs arrive all day: vendors' invoices, customers' purchase orders, pa
 
 By default everything is read **on your own server**; nothing leaves it.
 
+- **CSV and Excel files** from a vendor are read by their columns: see [A vendor's CSV or Excel file](#a-vendors-csv-or-excel-file).
 - **PDFs** with text in them (most PDFs made by accounting software) and **text files** are read directly.
 - **Photos and scans** need an OCR program, Tesseract, installed on the server and configured by whoever runs it. Without it, photos are kept but not read, and you fill in the details yourself.
 
@@ -44,7 +45,7 @@ Open it from the inbox to see the file beside what was read:
 - **Vendor** or **customer**: matched by name. If the document names someone not on your list, it says so; choose the right one.
 - The **number** (invoice number, their PO number, slip number), **dates**, **subtotal**, **tax**, **shipping** and **total**.
 - **Our purchase order**: on vendor documents, the PO number they quote is matched to yours, ignoring prefixes ("PO-1004" finds 1004).
-- **Lines**, each with code, description, quantity, unit price and amount, and the **item** it was matched to: by barcode, name, the PO's line, or a code you taught it before.
+- **Lines**, each with code, description, quantity, unit (on vendor documents), unit price and amount, and the **item** it was matched to: by barcode, name, the PO's line, or a code you taught it before.
 
 Correct anything wrong and **Save**. If the lines don't add up to the total, OpenBook warns you to look for a missed or misread line. When the document is made into a bill, order or receipt, OpenBook remembers the item on each coded line as that vendor's or customer's product code, so next time it matches by itself (lines you removed, and documents you dismiss, teach it nothing). The vendor's or customer's page lists what it has learned under **Their product codes**; **Forget** one that points at the wrong item.
 
@@ -53,6 +54,33 @@ Before you enter it, the page warns when the document may already be in the book
 Documents waiting to be checked and receipts waiting to be recorded are listed on the home page's to-do list.
 
 **Read again** (with Claude or on the server) replaces the fields, including your corrections. **Dismiss** removes a document from the inbox; **Put it back in the inbox** restores it.
+
+### A vendor's CSV or Excel file
+
+Many vendors send orders, invoices, packing lists or price lists as a spreadsheet. Upload the file to the inbox like any other document (.csv or .xlsx; save an old .xls as .xlsx first). OpenBook reads it on your own server, one line per product, up to 200 products in a file. Split a longer one and upload the parts.
+
+The first time, OpenBook asks you to **Choose the columns**:
+
+1. Check that **The headings are** on the right row. If not, choose the row and **Show with these headings**. Choose **Nowhere: the first row is a product** for a file without headings.
+2. Choose the **Vendor**.
+3. Say which column is the **Vendor's code**, **Barcode**, **Description**, **Quantity**, **Unit (each, case)**, **Cost of one** and **Line total**. Leave what the file doesn't have as **Not in the file**. Packing slips don't ask for costs.
+4. **Read the file**. This replaces the document's lines; the number, dates and totals you typed stay.
+
+With a vendor chosen, OpenBook remembers the columns. Their next file with the same headings is read by itself and is put on that vendor. If two vendors' files have the same headings, it can't tell whose the file is and asks again. **Change the columns** on the document's page corrects a choice.
+
+Totals, rows without a product and rows with a quantity of zero are left out, and the page says how many. It also says which rows have a figure it couldn't read. If a spreadsheet cut a barcode short (it shows as 1.23E+11), the barcode is left out: set that column to text in the spreadsheet and save it again.
+
+**Units.** When the file says **CS**, **case**, **BX** and so on, the line keeps that unit, and OpenBook works out how many single ones it is from the product's own [other units](14-inventory.md). If the product has no such unit, the line says so and can't be entered until you add the unit on the product or clear it on the line. A case is never counted as a single one.
+
+### Making products from the lines
+
+When a vendor's document has lines for products you don't have in OpenBook, its page shows **Lines without a product**. Choose the product on the line if you have it under another name. For new ones, **Make products…** lists them to check:
+
+- **For all of them**: the **Type**, **Category**, where **Sales go to**, what **A single one is called**, whether to charge sales tax, and a **Markup on cost (%)** that sets each selling price. Without a markup, prices are left at zero to enter later.
+- For each: untick it if you don't want it, and check the **Name**, **Barcode** and **Cost**.
+- **How many in one** case, for a line bought by the case. Fill it in to count stock in single ones: OpenBook works out the cost of one and adds the case as a unit. Leave it blank to count the product by the case.
+
+**Make these products** makes them all together, or none if one is refused (a name or barcode that's already used, say). They're put on their lines, with the document's vendor as their preferred vendor. You need access to the Sales area, where products are kept.
 
 ## Checks from customers
 

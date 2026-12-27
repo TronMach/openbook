@@ -1,0 +1,31 @@
+@using OpenBook.Application.Inventory
+
+@* Scanned codes no product has (L25), each to be put on a product or taken off the list. *@
+@if (Codes.Count > 0)
+{
+    <h2>@L["Barcodes no product has"]</h2>
+    <ul class="todo-list">
+        @foreach (var missing in Codes)
+        {
+            <li>
+                <strong>@missing.Code</strong> <span class="badge">@missing.Quantity.ToString("#,0.####", System.Globalization.CultureInfo.CurrentCulture)</span>
+                <ActionLink Href="@($"/inventory/scan?code={Uri.EscapeDataString(missing.Code)}")">@(missing.Several ? L["More than one product has it"] : L["Put it on a product"])</ActionLink>
+                @if (CanRemove)
+                {
+                    <PostForm Action="@Action" data-enhance="false" data-scan-send="true" class="inline">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="entry" value="@Guid.CreateVersion7()" />
+                        <input type="hidden" name="code" value="@missing.Code" />
+                        <button type="submit" class="link" aria-label="@L["Take it off: {0}", missing.Code]">@L["Take it off"]</button>
+                    </PostForm>
+                }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Action { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<UnknownCode> Codes { get; set; } = [];
+    [Parameter] public bool CanRemove { get; set; }
+}

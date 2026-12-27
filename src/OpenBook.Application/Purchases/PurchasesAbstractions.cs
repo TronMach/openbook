@@ -17,6 +17,9 @@ public sealed record PayableDocuments(
     IReadOnlyList<VendorRefund> Refunds,
     IReadOnlyCollection<Guid>? BillsDatedLater = null);
 
+/// <summary>What a bill charged for an item; <paramref name="Quantity"/> in base units.</summary>
+public sealed record ItemBillCost(Guid ItemId, Guid VendorId, DateOnly Date, decimal Amount, decimal Quantity);
+
 public interface IPurchasesStore
 {
     /// <summary>Tracked.</summary>
@@ -152,6 +155,9 @@ public interface IPurchasesStore
     Task<bool> AnyPurchaseOrdersAsync(CancellationToken ct);
 
     Task<int> CountNewReceiptsAsync(CancellationToken ct);
+
+    /// <summary>What posted bills charged for these items: a line's amount and base units (above zero), in no order.</summary>
+    Task<IReadOnlyList<ItemBillCost>> ListBillCostsAsync(IReadOnlyCollection<Guid> itemIds, CancellationToken ct);
 
     /// <summary>Bills with a line for the item dated from <paramref name="since"/> (null: all): headings (number = the bill's reference) and that item's lines added up.</summary>
     Task<IReadOnlyList<ItemDocumentRow<DocumentStatus>>> ListBillsWithItemAsync(Guid itemId, DateOnly? since, CancellationToken ct);

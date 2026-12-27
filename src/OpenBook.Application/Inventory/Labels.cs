@@ -117,6 +117,15 @@ public sealed class LabelService(ISalesStore sales, ICompanyStore companies, ILa
         return renderer.Render(labels);
     }
 
+    /// <summary>A label for each warehouse and bin (L25 I4), at most a full print run of them.</summary>
+    public byte[] RenderPlaces(IReadOnlyList<NamedPlace> places)
+    {
+        ArgumentNullException.ThrowIfNull(places);
+        if (places.Count > MaxLabels)
+            throw new DomainException("label.too_many", $"Print at most {MaxLabels} labels at a time.");
+        return renderer.Render([.. places.Select(p => new ItemLabel(p.Name, null, p.Code))]);
+    }
+
     /// <summary>The company's currency, not the region of whoever prints; other currencies print the number alone.</summary>
     private static string Symbol(string currency) => currency switch
     {

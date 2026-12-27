@@ -237,9 +237,10 @@ public static class PartialInvoicing
     /// The invoice's drafts and source lines for the item quantities picked (item lines not picked are left out),
     /// and whether the source is then fully invoiced.
     /// </summary>
+    /// <param name="lots">The lots or serial numbers taken for a line, when they're known (<see cref="Inventory.LotText"/>).</param>
     public static (IReadOnlyList<SalesLineDraft> Drafts, IReadOnlyList<InvoiceSourceLine> Sources, bool Completes) Build(
         IReadOnlyList<SalesLine> lines, IReadOnlyDictionary<int, decimal> remaining, IReadOnlyList<InvoiceSourceLine> picks,
-        IReadOnlyDictionary<int, decimal>? billed = null)
+        IReadOnlyDictionary<int, decimal>? billed = null, IReadOnlyDictionary<int, string>? lots = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(remaining);
@@ -276,7 +277,7 @@ public static class PartialInvoicing
                     // Each invoice rounds to the cent: the one that clears a line charges what's left of it, so they add up.
                     if (quantity == remaining.GetValueOrDefault(line.LineNumber) && billed?.GetValueOrDefault(line.LineNumber) is { } charged and not 0m)
                         draft = draft with { Rate = decimal.Round((line.Amount - charged) / quantity, SalesLine.Precision, MidpointRounding.AwayFromZero), PriceSource = draft.PriceSource ?? "Balance of the line" };
-                    drafts.Add(draft with { Quantity = quantity, Lots = quantity == line.Quantity ? draft.Lots : null });
+                    drafts.Add(draft with { Quantity = quantity, Lots = lots?.GetValueOrDefault(line.LineNumber) ?? (quantity == line.Quantity ? draft.Lots : null) });
                     sources.Add(new InvoiceSourceLine(line.LineNumber, quantity));
                     itemsAbove = true;
                     break;

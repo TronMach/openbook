@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Scan without a connection · OpenBook</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1f6f5c" />
+    <link rel="icon" type="image/png" href="/icons/favicon-32.png" />
+    <link rel="stylesheet" href="/app.css" />
+    <style>
+        .offline-scan { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+        .offline-scan .status { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+        .offline-scan select { width: 100%; }
+        .offline-scan ul { list-style: none; padding: 0; }
+        .offline-scan ul.rows li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; padding: 0.4rem 0; border-top: 1px solid var(--border); }
+        .offline-scan li.problem { display: block; }
+    </style>
+</head>
+<body>
+    <main class="offline-scan scan">
+        <h1>Scan without a connection</h1>
+        <p class="muted">Go on with a list you started in OpenBook. What you scan waits on this device and is added to the list when the connection is back. Starting and finishing a list need a connection.</p>
+
+        <div class="card status">
+            <span id="online"></span>
+            <span id="waiting" class="badge"></span>
+            <button type="button" id="sync" class="secondary">Send now</button>
+            <a id="open" href="/inventory/scan">Open OpenBook</a>
+        </div>
+        <div id="message" class="alert" role="status" hidden></div>
+
+        <div class="card">
+            <div class="field">
+                <label for="session">List</label>
+                <select id="session"></select>
+            </div>
+            <form data-scan-form action="/scan-offline.html">
+                <div class="field">
+                    <label for="scan-code">Barcode</label>
+                    <div class="scan-box">
+                        <input id="scan-code" name="code" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" required />
+                        <button type="submit">Add</button>
+                    </div>
+                </div>
+            </form>
+            <div data-scan-camera hidden data-reader="/zxing/zxing-reader.js" data-wasm="/zxing/zxing_reader.wasm"
+                 data-refused="The camera isn't allowed for this page. Allow it in the browser's settings for this address, then start it again."
+                 data-missing="No camera was found. Type the number, or use a barcode scanner."
+                 data-failed="The camera couldn't be started. Close other apps using it, then try again.">
+                <div class="actions">
+                    <button type="button" data-scan-start>Use the camera</button>
+                    <button type="button" class="secondary" data-scan-stop hidden>Stop the camera</button>
+                    <button type="button" class="secondary" data-scan-light hidden aria-pressed="false">Light</button>
+                </div>
+                <div class="scan-view" hidden data-scan-view>
+                    <video muted playsinline aria-label="Camera"></video>
+                    <div class="scan-frame" aria-hidden="true"></div>
+                </div>
+                <p role="alert" data-scan-error hidden></p>
+            </div>
+            <p class="muted" data-scan-insecure hidden>The camera only works when OpenBook is opened at an https address. A barcode scanner and typing work here.</p>
+        </div>
+
+        <div id="answer" role="status"></div>
+        <div id="ask"></div>
+
+        <section id="problems" hidden>
+            <h2>Needs you</h2>
+            <ul class="rows" id="problem-rows"></ul>
+        </section>
+
+        <section id="unsent" hidden>
+            <h2>Waiting on this device</h2>
+            <ul class="rows" id="rows"></ul>
+        </section>
+        <p class="hint">What this device keeps is encrypted: the products' names and barcodes, the lists being scanned, and scans not sent yet. No prices, costs or stock.</p>
+    </main>
+    <script src="/scan-store.js"></script>
+    <script src="/scan-offline.js"></script>
+    <script src="/scan.js"></script>
+</body>
+</html>

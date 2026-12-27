@@ -91,6 +91,31 @@ public sealed class FuzzTests
         new("channel-orders", b => { ChannelOrderReports.Read(ChannelKind.Amazon, Text(b)); ChannelOrderReports.Read(ChannelKind.Etsy, Text(b)); ChannelOrderReports.Read(ChannelKind.Shopify, Text(b)); },
             Seeds.AmazonOrders, Seeds.EtsyOrders, Seeds.ShopifyOrders),
         new("channel-returns", b => ChannelOrderReports.ReadReturns(Text(b)), Seeds.Returns),
+        new("vendor-file", b =>
+        {
+            var records = VendorFile.Records(b);
+            foreach (var hasHeader in new[] { true, false })
+            {
+                var table = VendorFile.Look(records, hasHeader: hasHeader);
+                var columns = hasHeader ? VendorFile.Guess(table) : new VendorFileColumns(0, 1, 2, 3, 4, 5, 6);
+                if (columns.Code is null && columns.Barcode is null && columns.Description is null)
+                    continue;
+                // What's read has to fit the document, whatever the figures say.
+                var read = VendorFile.Lines(table, columns, DocumentKind.VendorInvoice);
+                CapturedDocument.Create(DocumentKind.VendorInvoice, "a.csv", DateTimeOffset.UnixEpoch, "test")
+                    .Read(null, DocumentReadMethods.Columns, null, DocumentFields.Empty with { Lines = read.Lines });
+            }
+        }, Seeds.VendorFile) { Binary = [Seeds.Workbook()] },
+        new("gs1-label", b =>
+        {
+            // A label (L25 I6): its numbers have to fit where a scan keeps them.
+            if (OpenBook.Domain.Inventory.Gs1.Read(Text(b), new DateOnly(2026, 12, 27)) is not { } label)
+                return;
+            var number = label.Lot ?? label.Serial;
+            OpenBook.Domain.Inventory.ScanEntry.Create(Guid.NewGuid(), Guid.NewGuid(), label.Product ?? "code", null, null, 1m, label.Count ?? 1m, "test", DateTimeOffset.UnixEpoch, label.Lot, label.Serial, label.ExpiresOn);
+            if (number is { Length: > 20 } || label.Weight is <= 0m)
+                throw new InvalidOperationException("a number that isn't on any label");
+        }, Seeds.Gs1Bracketed, Seeds.Gs1Plain),
         new("document-text", b => { foreach (var kind in Enum.GetValues<DocumentKind>()) DocumentParser.Parse(Text(b), kind, ["Paper Co", "Acme"], "Browser Test Co"); }, Seeds.VendorInvoice),
         new("receipt-text", b => ReceiptParser.Parse(Text(b), ["Corner Cafe", "Paper Co"]), Seeds.Receipt),
         new("claude-answer", b => ClaudeDocumentReader.Parse(Text(b)), Seeds.ClaudeAnswer),

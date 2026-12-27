@@ -86,6 +86,9 @@ public interface ISalesStore
     Task<IReadOnlyList<CustomerItem>> ListCustomerItemsAsync(Guid? customerId, CancellationToken ct);
 
     Task<IReadOnlyList<Item>> ListItemsAsync(CancellationToken ct);
+
+    /// <summary>Items with one of these codes, ignoring case: their own, a unit's or another barcode (L25). For a scan, which can't read the whole list.</summary>
+    Task<IReadOnlyList<Item>> ListItemsByCodeAsync(IReadOnlyCollection<string> codes, CancellationToken ct);
     Task<IReadOnlyDictionary<Guid, Item>> GetItemsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 
     /// <summary>Tracked, with lines.</summary>

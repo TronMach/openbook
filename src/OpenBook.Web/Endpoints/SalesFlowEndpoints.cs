@@ -17,22 +17,28 @@ public static class SalesFlowEndpoints
         // Fields: mode (rest/percent/lines), percent, qty:{lineNumber}, date.
         // A shipment from the order: the usual choices, or (mode "ready") what's in stock for it now, the rest left as a
         // backorder; with how it went, its tracking number and the shipping charged (shipVia, tracking, shipping).
+        // From a pick (L25 I5) also picked (its id) and seen (its scans when the form was opened); the pick is finished with it.
         app.MapPost("/sales/orders/{id:guid}/invoice", async (Guid id, IFormCollection form, SalesOrderService orders, OpenBook.Application.Inventory.StockReservations stock,
+            OpenBook.Application.Inventory.ScanPickService picks,
             ClosedPeriodOverride closing, CancellationToken ct) =>
         {
             closing.Password = Password(form);
+            Guid? pick = Guid.TryParse(form["picked"], out var pickId) ? pickId : null;
             return await ToInvoice($"/sales/orders/{id}", async () =>
             {
                 var command = form["mode"] == "ready" && !Typed(form)
                     ? new InvoiceFromSourceCommand(Date(form["date"]) ?? Today(),
-                        (await stock.ShippingAsync(ct)).FirstOrDefault(o => o.Order.Id == id)?.ReadyLines is { Count: > 0 } ready ? ready
+                        (await stock.ShippingAsync(id, ct)).FirstOrDefault(o => o.Order.Id == id)?.ReadyLines is { Count: > 0 } ready ? ready
                             : throw new DomainException("salesorder.nothing_in_stock", "Nothing this order still needs is in stock for it yet."))
                     : InvoiceCommand(form);
-                return await orders.InvoiceAsync(id, command with
+                command = command with
                 {
                     ShipVia = form["shipVia"], TrackingNumber = form["tracking"], ShippingCharge = FormNumbers.Amount(form["shipping"]),
-                }, ct);
-            });
+                };
+                return pick is { } picked
+                    ? await picks.InvoiceAsync(picked, id, int.TryParse(form["seen"], NumberStyles.None, CultureInfo.InvariantCulture, out var seen) ? seen : -1, command, ct)
+                    : await orders.InvoiceAsync(id, command, ct);
+            }, pick is { } from ? $"picked={from}&" : "");
         }).RequireAuthorization();
 
         // Shipping details recorded on an invoice after it's made. Fields: shipVia, tracking.
@@ -252,13 +258,15 @@ public static class SalesFlowEndpoints
                             : throw new DomainException("invoice.quantity_invalid", $"'{text}' isn't a quantity.")));
                 }
 
-                return new InvoiceFromSourceCommand(date, lines);
+                return new InvoiceFromSourceCommand(date, lines, Lots: form.Where(f => f.Key.StartsWith("lots:", StringComparison.Ordinal) && f.Value.ToString().Trim().Length > 0)
+                    .Select(f => (Line: int.TryParse(f.Key[5..], NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0, Lots: f.Value.ToString().Trim()))
+                    .Where(l => l.Line > 0).ToDictionary(l => l.Line, l => l.Lots));
             default:
                 return new InvoiceFromSourceCommand(date);
         }
     }
 
-    private static async Task<IResult> ToInvoice(string page, Func<Task<Invoice>> create)
+    private static async Task<IResult> ToInvoice(string page, Func<Task<Invoice>> create, string query = "")
     {
         try
         {
@@ -267,7 +275,7 @@ public static class SalesFlowEndpoints
         catch (DomainException ex)
         {
             var password = ClosedPeriod.NeedsPassword(ex) ? "&password=true" : "";
-            return Results.Redirect($"{page}?error={Uri.EscapeDataString(ex.Message)}{password}#invoice");
+            return Results.Redirect($"{page}?{query}error={Uri.EscapeDataString(ex.Message)}{password}#invoice");
         }
     }
 

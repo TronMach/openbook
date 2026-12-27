@@ -43,6 +43,12 @@ public static class DocumentReadMethods
 
     /// <summary>Sent to Claude (Anthropic's API) to read.</summary>
     public const string Claude = "claude";
+
+    /// <summary>A vendor's CSV or Excel file (L25 I3), by the columns someone chose for that vendor's files.</summary>
+    public const string Columns = "columns";
+
+    /// <summary>The same, by columns worked out from the headings, which nobody has checked yet.</summary>
+    public const string Headings = "headings";
 }
 
 public static class DocumentKinds
@@ -76,7 +82,7 @@ public static class DocumentKinds
 }
 
 /// <summary>One line as read from a document; every field may be missing.</summary>
-public sealed record DocumentLineFields(string? Description, string? Sku, decimal? Quantity, decimal? UnitPrice, decimal? Amount);
+public sealed record DocumentLineFields(string? Description, string? Sku, decimal? Quantity, decimal? UnitPrice, decimal? Amount, string? Unit = null, string? Barcode = null);
 
 /// <summary>
 /// What was read from a document: who it's from (<see cref="Party"/>, the name as printed), its own number, dates, the
@@ -102,7 +108,7 @@ public sealed class CapturedDocumentLine
 {
     private CapturedDocumentLine() { }
 
-    internal CapturedDocumentLine(int lineNumber, string? description, string? sku, decimal? quantity, decimal? unitPrice, decimal? amount, Guid? itemId)
+    internal CapturedDocumentLine(int lineNumber, string? description, string? sku, decimal? quantity, decimal? unitPrice, decimal? amount, Guid? itemId, string? unit, string? barcode)
     {
         LineNumber = lineNumber;
         Description = description;
@@ -111,6 +117,8 @@ public sealed class CapturedDocumentLine
         UnitPrice = unitPrice;
         Amount = amount;
         ItemId = itemId;
+        Unit = unit;
+        Barcode = barcode;
     }
 
     public int LineNumber { get; private set; }
@@ -123,6 +131,14 @@ public sealed class CapturedDocumentLine
     public decimal? UnitPrice { get; private set; }
     public decimal? Amount { get; private set; }
     public Guid? ItemId { get; private set; }
+
+    /// <summary>What the quantity counts, as the sender writes it ("CS"); null when it doesn't say. See <see cref="DocumentUnits"/>.</summary>
+    public string? Unit { get; private set; }
+
+    /// <summary>The product's barcode, when the file has one beside the sender's own code.</summary>
+    public string? Barcode { get; private set; }
+
+    internal void MatchTo(Guid itemId) => ItemId = itemId;
 }
 
 /// <summary>
@@ -349,7 +365,7 @@ public sealed class CapturedDocument
         ReadNote = note is null ? null : note.Length > 1000 ? note[..1000] : note;
         Apply(new DocumentReview(fields.Party, null, null, fields.Number, fields.Date, fields.DueDate, fields.OrderReference, null,
             fields.Subtotal, fields.Tax, fields.Shipping, fields.Total,
-            fields.Lines.Select(l => new DocumentReviewLine(l.Description, l.Sku, l.Quantity, l.UnitPrice, l.Amount, null)).ToList()), lenient: true);
+            fields.Lines.Select(l => new DocumentReviewLine(l.Description, l.Sku, l.Quantity, l.UnitPrice, l.Amount, null, l.Unit, l.Barcode)).ToList()), lenient: true);
     }
 
     /// <summary>
@@ -449,6 +465,16 @@ public sealed class CapturedDocument
         DoneAt = now.ToUniversalTime();
     }
 
+    /// <summary>Puts items on lines by line number, leaving everything else as it is (products made from the lines, L25 I3).</summary>
+    public void MatchLines(IReadOnlyDictionary<int, Guid> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        EnsureNew();
+        foreach (var line in _lines)
+            if (items.TryGetValue(line.LineNumber, out var itemId))
+                line.MatchTo(itemId);
+    }
+
     public void Dismiss(DateTimeOffset now)
     {
         EnsureNew();
@@ -476,7 +502,8 @@ public sealed class CapturedDocument
         if (!DocumentKinds.IsFromVendor(Kind) && (review.VendorId is not null || review.PurchaseOrderId is not null))
             throw new DomainException("document.party_kind", "This document comes from a customer.");
         // Blank rows don't count (the form sends spares), and what a reading finds past the limit is left out rather than losing the file.
-        static bool Blank(DocumentReviewLine l) => string.IsNullOrWhiteSpace(l.Description) && string.IsNullOrWhiteSpace(l.Sku) && l.Quantity is null && l.UnitPrice is null && l.Amount is null && l.ItemId is null;
+        static bool Blank(DocumentReviewLine l) => string.IsNullOrWhiteSpace(l.Description) && string.IsNullOrWhiteSpace(l.Sku) && l.Quantity is null && l.UnitPrice is null && l.Amount is null && l.ItemId is null
+            && string.IsNullOrWhiteSpace(l.Barcode);
         var filled = DocumentKinds.HasLines(Kind) ? review.Lines.Where(l => !Blank(l)).ToList() : [];
         if (filled.Count > MaxLines && !lenient)
             throw new DomainException("document.too_many_lines", $"A document can have at most {MaxLines} lines.");
@@ -502,9 +529,11 @@ public sealed class CapturedDocument
             var quantity = Quantity(line.Quantity, lenient);
             var price = Rate(line.UnitPrice, lenient);
             var amount = Amount(line.Amount, lenient);
-            if (description is null && sku is null && quantity is null && price is null && amount is null && line.ItemId is null)
+            var unit = Field(line.Unit, Sales.Item.MaxUnitLength, "document.unit_too_long", "Unit", lenient);
+            var barcode = Field(line.Barcode, 50, "document.barcode_too_long", "Barcode", lenient);
+            if (description is null && sku is null && quantity is null && price is null && amount is null && line.ItemId is null && barcode is null)
                 continue;
-            _lines.Add(new CapturedDocumentLine(_lines.Count + 1, description, sku, quantity, price, amount, line.ItemId));
+            _lines.Add(new CapturedDocumentLine(_lines.Count + 1, description, sku, quantity, price, amount, line.ItemId, unit, barcode));
         }
     }
 
@@ -565,7 +594,7 @@ public sealed class CapturedDocument
     }
 }
 
-public sealed record DocumentReviewLine(string? Description, string? Sku, decimal? Quantity, decimal? UnitPrice, decimal? Amount, Guid? ItemId);
+public sealed record DocumentReviewLine(string? Description, string? Sku, decimal? Quantity, decimal? UnitPrice, decimal? Amount, Guid? ItemId, string? Unit = null, string? Barcode = null);
 
 /// <summary>A document's fields as checked: the sender chosen from the vendors or customers, the purchase order, and lines with items.</summary>
 public sealed record DocumentReview(

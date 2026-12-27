@@ -50,6 +50,7 @@ public class BrowserApp : IAsyncLifetime
     private WebApplicationFactory<Program>? _app;
     private IPlaywright? _playwright;
     private IBrowser? _browser;
+    private IBrowser? _withCamera;
 
     /// <summary>The browser to drive, or null when there's none (or browser tests are switched off).</summary>
     public static string? Channel { get; } = FindChannel();
@@ -97,6 +98,8 @@ public class BrowserApp : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        if (_withCamera is not null)
+            await _withCamera.DisposeAsync();
         if (_browser is not null)
             await _browser.DisposeAsync();
         _playwright?.Dispose();
@@ -109,9 +112,11 @@ public class BrowserApp : IAsyncLifetime
     }
 
     /// <summary>A new browser context and page, not signed in. <paramref name="test"/> names what a failure leaves behind.</summary>
-    public async Task<BrowserPage> OpenAsync([CallerMemberName] string test = "")
+    public Task<BrowserPage> OpenAsync([CallerMemberName] string test = "") => OpenAsync(_browser!, test);
+
+    private async Task<BrowserPage> OpenAsync(IBrowser browser, string test)
     {
-        var context = await _browser!.NewContextAsync(new BrowserNewContextOptions
+        var context = await browser.NewContextAsync(new BrowserNewContextOptions
         {
             BaseURL = Address,
             ViewportSize = new ViewportSize { Width = 1280, Height = 900 },
@@ -121,9 +126,21 @@ public class BrowserApp : IAsyncLifetime
     }
 
     /// <summary>A new page signed in as the owner, through the real sign-in form.</summary>
-    public async Task<BrowserPage> SignedInAsync([CallerMemberName] string test = "")
+    public async Task<BrowserPage> SignedInAsync([CallerMemberName] string test = "") => await SignInAsync(await OpenAsync(test));
+
+    /// <summary>A signed-in page in a second browser whose camera, already allowed, plays <paramref name="video"/> (a .y4m) over and over. One test uses it.</summary>
+    public async Task<BrowserPage> SignedInWithCameraAsync(string video, [CallerMemberName] string test = "")
     {
-        var page = await OpenAsync(test);
+        _withCamera ??= await _playwright!.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
+        {
+            Channel = Channel, Headless = true,
+            Args = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", $"--use-file-for-fake-video-capture={video}"],
+        });
+        return await SignInAsync(await OpenAsync(_withCamera, test));
+    }
+
+    private static async Task<BrowserPage> SignInAsync(BrowserPage page)
+    {
         // The first request of a run can wait on a cold app and a busy machine (two suites at once): longer than a click.
         await page.Page.GotoAsync("/login", new() { Timeout = 120_000 });
         await page.Page.Locator("#username").FillAsync(Username);
