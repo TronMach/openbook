@@ -4,6 +4,7 @@ Developer notes moved out of `CLAUDE.md` (index there). Read this file before ch
 
 ## Current rules at a glance
 
+- **Reading entries for someone** goes through `PostingEngine.GetAsync`/`ListAsync` or the store's line reads, which hide paychecks from people without payroll access (`IPayrollSight`, `payroll.md`). `ILedgerStore.GetEntryAsync` is for code that posts, voids or checks.
 - Account types and classes, `ChartOfAccounts` rules (5 levels, no delete, no A/R or A/P type change once posted), chart CSV import, `ReportBasis`/`EntryBasis`: "Chart of accounts and reporting".
 - Closing date and password (`EnsureOpen`, `ClosedPeriodOverride`, `ClosedPeriodPassword`), `CloseBooksService`, voiding journal sources, recurring schedules (`Recurrence.Rebase`), auto-reversals, opening balances, starter charts, audit log query, `JournalLinesEditor`: "Ledger hardening (V1.1)".
 - Classes, locations and tags beside the ledger (`LineSegments`, `EntryTags`), never in it; `SegmentService` reclassify, `SegmentFilter` reports, segments on documents, templates and imports: "Segments (L1)".

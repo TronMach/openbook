@@ -1,5 +1,6 @@
 @page "/journal"
 @inject PostingEngine Engine
+@inject OpenBook.Application.Payroll.IPayrollSight Sight
 @inject AccountService AccountService
 @inject CompanySettingsService Settings
 
@@ -24,6 +25,11 @@
         <ActionLink Class="button secondary" Href="/journal/import">Import</ActionLink>
         <ActionLink Class="button" Href="/journal/new">New entry</ActionLink>
     </div>
+
+    @if (Sight.HidesPay && _payroll)
+    {
+        <p class="muted">Payroll's entries aren't in this list: they show what each person is paid, and you don't have payroll access. The account registers and reports have them together, one line for each pay day.</p>
+    }
 
     @if (_entries.Count == 0)
     {
@@ -86,6 +92,7 @@
 
     private IReadOnlyList<JournalEntry> _entries = [];
     private ChartOfAccounts _chart = new([]);
+    private bool _payroll;
     private bool _useNumbers;
     private int _total;
     private int _skip;
@@ -103,7 +110,8 @@
     {
         Page = Math.Max(Page, 1);
         _skip = (Page - 1) * PageSize;
-        _useNumbers = (await Settings.GetAsync()).UseAccountNumbers;
+        var company = await Settings.GetAsync();
+        (_useNumbers, _payroll) = (company.UseAccountNumbers, company.UsesPayroll);
         _chart = await AccountService.GetChartAsync();
         (_entries, _total) = await Engine.ListAsync(new JournalEntryFilter(From, To, _skip, PageSize));
     }

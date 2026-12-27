@@ -353,6 +353,9 @@
   <data name="a copy of your books every day, kept somewhere safe" xml:space="preserve">
     <value>a copy of your books every day, kept somewhere safe</value>
   </data>
+  <data name="A copy or an export of everything still needs the admin role." xml:space="preserve">
+    <value>A copy or an export of everything still needs the admin role.</value>
+  </data>
   <data name="A CSV with an Item (or Request) column, and Owner, Due and Notes columns if it has them. Items already on the list are skipped." xml:space="preserve">
     <value>A CSV with an Item (or Request) column, and Owner, Due and Notes columns if it has them. Items already on the list are skipped.</value>
   </data>
@@ -979,6 +982,9 @@
   </data>
   <data name="Already there: {0}." xml:space="preserve">
     <value>Already there: {0}.</value>
+  </data>
+  <data name="Also company settings and the audit log. The journal and the accounts hold every entry, whatever area it came from, except paychecks: those need Payroll." xml:space="preserve">
+    <value>Also company settings and the audit log. The journal and the accounts hold every entry, whatever area it came from, except paychecks: those need Payroll.</value>
   </data>
   <data name="also sign out my other sessions" xml:space="preserve">
     <value>also sign out my other sessions</value>
@@ -3283,6 +3289,9 @@
   </data>
   <data name="Employees' W-2 copies (PDF)" xml:space="preserve">
     <value>Employees' W-2 copies (PDF)</value>
+  </data>
+  <data name="Employees, pay, tax forms and direct deposit, for the accountant level only." xml:space="preserve">
+    <value>Employees, pay, tax forms and direct deposit, for the accountant level only.</value>
   </data>
   <data name="Employer ID (EIN)" xml:space="preserve">
     <value>Employer ID (EIN)</value>
@@ -6920,6 +6929,9 @@
   <data name="Only their own customers" xml:space="preserve">
     <value>Only their own customers</value>
   </data>
+  <data name="Only those about records you can open are listed." xml:space="preserve">
+    <value>Only those about records you can open are listed.</value>
+  </data>
   <data name="Only used for rows with no dates of their own. For totals of a quarter, give the quarter's first and last day and its last payday, so they go on the right 941." xml:space="preserve">
     <value>Only used for rows with no dates of their own. For totals of a quarter, give the quarter's first and last day and its last payday, so they go on the right 941.</value>
   </data>
@@ -7651,6 +7663,9 @@
   </data>
   <data name="Paychecks paid from this day earn and use hours." xml:space="preserve">
     <value>Paychecks paid from this day earn and use hours.</value>
+  </data>
+  <data name="Paychecks show in the bank account they're paid from: the check number and the amount, without a name." xml:space="preserve">
+    <value>Paychecks show in the bank account they're paid from: the check number and the amount, without a name.</value>
   </data>
   <data name="Paychecks take no FUTA and no Form 940 is due. Other nonprofits owe it. Paychecks already approved keep theirs." xml:space="preserve">
     <value>Paychecks take no FUTA and no Form 940 is due. Other nonprofits owe it. Paychecks already approved keep theirs.</value>
@@ -8792,6 +8807,9 @@
   <data name="Reports" xml:space="preserve">
     <value>Reports</value>
   </data>
+  <data name="Reports and exports cover the whole business, whatever other areas a set has. Without Payroll, a pay day's paychecks are one line." xml:space="preserve">
+    <value>Reports and exports cover the whole business, whatever other areas a set has. Without Payroll, a pay day's paychecks are one line.</value>
+  </data>
   <data name="Reports and import formats added to OpenBook." xml:space="preserve">
     <value>Reports and import formats added to OpenBook.</value>
   </data>
@@ -9875,6 +9893,9 @@
   <data name="Standard (day-to-day work)" xml:space="preserve">
     <value>Standard (day-to-day work)</value>
   </data>
+  <data name="Standard (opens nothing here)" xml:space="preserve">
+    <value>Standard (opens nothing here)</value>
+  </data>
   <data name="Star any report on its own page (☆ Star on Reports) to add it here." xml:space="preserve">
     <value>Star any report on its own page (☆ Star on Reports) to add it here.</value>
   </data>
@@ -10402,6 +10423,9 @@
   </data>
   <data name="That receipt doesn't exist." xml:space="preserve">
     <value>That receipt doesn't exist.</value>
+  </data>
+  <data name="That report couldn't be starred." xml:space="preserve">
+    <value>That report couldn't be starred.</value>
   </data>
   <data name="That return doesn't exist, isn't open, or goods have come back on it already." xml:space="preserve">
     <value>That return doesn't exist, isn't open, or goods have come back on it already.</value>
@@ -11810,6 +11834,9 @@
   <data name="Up to {0} MB. Its users come with it: sign in with one of them." xml:space="preserve">
     <value>Up to {0} MB. Its users come with it: sign in with one of them.</value>
   </data>
+  <data name="Up to {0} reports can be starred. Take a star off one first." xml:space="preserve">
+    <value>Up to {0} reports can be starred. Take a star off one first.</value>
+  </data>
   <data name="Upload a scan or photo of each check a customer or donor sent you. OpenBook reads the payer, the check number, the date, the amount in figures and in words, the memo, the bank and the numbers along the bottom, and you check them before receiving the payment." xml:space="preserve">
     <value>Upload a scan or photo of each check a customer or donor sent you. OpenBook reads the payer, the check number, the date, the amount in figures and in words, the memo, the bank and the numbers along the bottom, and you check them before receiving the payment.</value>
   </data>
@@ -11989,6 +12016,9 @@
   </data>
   <data name="View only" xml:space="preserve">
     <value>View only</value>
+  </data>
+  <data name="View only (opens nothing here)" xml:space="preserve">
+    <value>View only (opens nothing here)</value>
   </data>
   <data name="VIN" xml:space="preserve">
     <value>VIN</value>

@@ -16,6 +16,7 @@ using OpenBook.Application.Notes;
 using OpenBook.Application.Projects;
 using OpenBook.Application.Sales;
 using OpenBook.Domain.Companies;
+using OpenBook.Domain.Email;
 using OpenBook.Domain.Projects;
 using OpenBook.Infrastructure.Persistence;
 using OpenBook.Web.Security;
@@ -247,5 +248,144 @@ public sealed partial class SalespersonAccessGapsTests(SalespersonGapsFixture fi
         await UserWithSetAsync("buyer", new() { ["sales"] = UserRole.Standard, ["purchases"] = UserRole.ViewOnly });
         var buyer = await SignInAsync("buyer");
         Assert.Contains(vendor, Regex.Unescape(await buyer.GetStringAsync("/api/print/queue")), StringComparison.Ordinal);
+    }
+
+    // What Home can print of the business, by the page each comes from.
+    private static readonly (string Page, string Figure)[] HomeFigures =
+    [
+        ("/sales", "on open invoices"),
+        ("/sales", "invoices to collect"),
+        ("/banking", @"\d+ to deposit"),
+        ("/purchases", "you owe<"),
+        ("/purchases", "due within a week<"),
+        ("/items", @"\d+ items"),
+    ];
+
+    /// <summary>Home, in both views, for a person with each area at each level: a figure is there only for someone who can open its page.</summary>
+    [Fact]
+    public async Task Home_shows_a_figure_only_to_someone_who_can_open_the_page_it_comes_from()
+    {
+        // One of each: an unpaid bill, an open and overdue invoice, a payment to deposit; the totals are the owner's to see.
+        var owner = await SignInAsync("owner");
+        var figures = await In(sp => sp.GetRequiredService<HomeWorkflowService>().FiguresAsync(Application.CompanyTime.Today));
+        Assert.True(figures is { OpenInvoices: > 0, BillsOpen: > 0, ActiveItems: > 1 }, figures.ToString());
+        var whole = await owner.GetStringAsync("/");
+        Assert.Contains("you owe<", whole, StringComparison.Ordinal);
+        Assert.Contains("on open invoices", whole, StringComparison.Ordinal);
+        Assert.Contains("invoices to collect", whole, StringComparison.Ordinal);
+
+        var people = ApiScopes.Areas.Keys.SelectMany(a => new[] { UserRole.ViewOnly, UserRole.Standard, UserRole.Accountant }, (a, level) => (Name: $"{a}-{level}", Levels: new Dictionary<string, UserRole> { [a] = level }, Scope: CustomerScope.All))
+            .Append(("everything", ApiScopes.Areas.Keys.ToDictionary(a => a, _ => UserRole.Accountant), CustomerScope.All))
+            .Append(("sales-own", new() { ["sales"] = UserRole.Standard }, CustomerScope.Own))
+            .Append(("purchases-and-own", new() { ["sales"] = UserRole.Standard, ["purchases"] = UserRole.Standard }, CustomerScope.Own));
+        var wrong = new List<string>();
+        var seen = new HashSet<string>();
+        foreach (var (name, levels, scope) in people)
+        {
+            await UserWithSetAsync("home-" + name, levels, scope);
+            var browser = await SignInAsync("home-" + name);
+            foreach (var view in new[] { ViewMode.Full, ViewMode.Simple })
+            {
+                var user = "home-" + name;
+                await In(async sp =>
+                {
+                    var db = sp.GetRequiredService<OpenBookDbContext>();
+                    if (await db.ViewPreferences.SingleOrDefaultAsync(v => v.Username == user) is { } own)
+                        own.Set(view);
+                    else
+                        db.ViewPreferences.Add(ViewPreference.Create(user, view));
+                    return await db.SaveChangesAsync();
+                });
+                var home = await browser.GetStringAsync("/");
+                // Whatever Home links to must open, or it told of something it shouldn't.
+                foreach (Match todo in Regex.Matches(home, "<li class=\"(urgent)?\">\\s*<a href=\"([^\"]+)\""))
+                {
+                    var href = WebUtility.HtmlDecode(todo.Groups[2].Value).Split('#')[0];
+                    if (await Refuses(browser, href))
+                        wrong.Add($"{user} ({view}): to do {href}");
+                }
+
+                foreach (var (page, figure) in HomeFigures.Where(f => Regex.IsMatch(home, f.Figure)))
+                {
+                    seen.Add(figure);
+                    if (await Refuses(browser, page))
+                        wrong.Add($"{user} ({view}): {Regex.Match(home, "[^<>]*" + figure).Value.Trim()}");
+                }
+
+                foreach (var (page, amount) in new[] { ("/sales", figures.OwedToYou), ("/purchases", figures.AllYouOwe), ("/banking", figures.ToDeposit) })
+                {
+                    if (amount != 0m && home.Contains(amount.ToString("N2", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal) && (scope == CustomerScope.Own && page == "/sales" || await Refuses(browser, page)))
+                        wrong.Add($"{user} ({view}): {amount:N2} of {page}");
+                }
+            }
+        }
+
+        output.WriteLine($"Figures met: {string.Join(" | ", seen)}");
+        Assert.True(wrong.Count == 0, string.Join('\n', wrong));
+        Assert.Contains("on open invoices", seen);
+        Assert.Contains("you owe<", seen);
+    }
+
+    private static async Task<bool> Refuses(HttpClient browser, string page)
+    {
+        using var response = await browser.GetAsync(page);
+        return response.Headers.Location?.OriginalString.Contains("/access-denied", StringComparison.Ordinal) == true || response.StatusCode == HttpStatusCode.NotFound;
+    }
+
+    [Fact]
+    public async Task What_was_sent_lately_and_what_waits_to_be_sent_follow_the_readers_areas_and_customers()
+    {
+        var (_, _, own, other) = await RepAsync("sentrep");
+        var (ownInvoice, otherInvoice) = await In(async sp =>
+        {
+            var service = sp.GetRequiredService<InvoiceService>();
+            var items = await sp.GetRequiredService<OpenBookDbContext>().Items.AsNoTracking().ToListAsync();
+            var line = new Domain.Sales.SalesLineDraft(items.First(i => i.IsActive && !i.IsInventory).Id, null, 1m, 100m);
+            var today = Application.CompanyTime.Today;
+            return ((await service.CreateAsync(new CreateInvoiceCommand(own.Id, today, [line]))).Id, (await service.CreateAsync(new CreateInvoiceCommand(other.Id, today, [line]))).Id);
+        });
+        await In(async sp =>
+        {
+            var db = sp.GetRequiredService<OpenBookDbContext>();
+            var now = DateTimeOffset.UtcNow;
+            void Sent(EmailKind kind, string type, Guid id, string to) => db.SentEmails.Add(SentEmail.Create(kind, type, id, now, "owner", to, null, null, "Subject", "Body", null, null, null));
+            Sent(EmailKind.Invoice, "invoice", ownInvoice, "own@customer.test");
+            Sent(EmailKind.Invoice, "invoice", otherInvoice, "other@customer.test");
+            Sent(EmailKind.PurchaseOrder, "purchase_order", Guid.CreateVersion7(), "order@vendor.test");
+            Sent(EmailKind.W2Copy, "employee", Guid.CreateVersion7(), "someone@staff.test");
+            foreach (var (invoice, to) in new[] { (ownInvoice, "waiting-own@customer.test"), (otherInvoice, "waiting-other@customer.test") })
+            {
+                var waiting = Domain.Sales.ScheduledEmail.Create(invoice, to, "Subject", "Body", now.AddDays(3), now, "owner", null, null, null);
+                db.ScheduledEmails.Add(waiting);
+            }
+
+            return await db.SaveChangesAsync();
+        });
+
+        async Task<string> Center(HttpClient browser) => await browser.GetStringAsync("/settings/communications");
+        var all = await Center(await SignInAsync("owner"));
+        foreach (var to in new[] { "own@customer.test", "other@customer.test", "order@vendor.test", "someone@staff.test" })
+            Assert.Contains(to, all, StringComparison.Ordinal);
+
+        await UserWithSetAsync("sentbooks", new() { ["ledger"] = UserRole.Accountant, ["purchases"] = UserRole.ViewOnly });
+        var books = await Center(await SignInAsync("sentbooks"));
+        Assert.Contains("order@vendor.test", books, StringComparison.Ordinal);
+        Assert.DoesNotContain("@customer.test", books, StringComparison.Ordinal);
+        Assert.DoesNotContain("someone@staff.test", books, StringComparison.Ordinal);
+
+        // The same salesperson, now also looking after the company's settings.
+        var set = await In(sp => sp.GetRequiredService<PermissionSetService>().CreateAsync("Sent rep", null,
+            new Dictionary<string, UserRole> { ["ledger"] = UserRole.Accountant, ["sales"] = UserRole.Standard }, CustomerScope.Own));
+        await In(async sp => await sp.GetRequiredService<UserService>().AssignPermissionSetAsync((await sp.GetRequiredService<OpenBookDbContext>().Users.SingleAsync(u => u.Username == "sentrep")).Id, set.Id));
+        var rep = await SignInAsync("sentrep");
+        var theirs = await Center(rep);
+        Assert.Contains("own@customer.test", theirs, StringComparison.Ordinal);
+        Assert.DoesNotContain("other@customer.test", theirs, StringComparison.Ordinal);
+        Assert.DoesNotContain("order@vendor.test", theirs, StringComparison.Ordinal);
+        foreach (var list in new[] { await rep.GetStringAsync("/sales/scheduled-emails"), await rep.GetStringAsync("/api/sales/scheduled-emails") })
+        {
+            Assert.Contains("waiting-own@customer.test", list, StringComparison.Ordinal);
+            Assert.DoesNotContain("waiting-other@customer.test", list, StringComparison.Ordinal);
+        }
     }
 }

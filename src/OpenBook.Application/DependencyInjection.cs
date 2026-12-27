@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.TryAddSingleton<OpenBook.Application.Plugins.PluginRegistry>();
         services.AddScoped<ClosedPeriodOverride>();
         services.AddScoped<PostingEngine>();
+        services.AddScoped<Payroll.PayrollReaders>();
         services.AddScoped<TrialBalanceQuery>();
         services.AddScoped<BooksCheckService>();
         services.AddScoped<CloseBooksService>();

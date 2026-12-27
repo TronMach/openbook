@@ -72,7 +72,7 @@ public static class AccountEndpoints
             }
             catch (DomainException ex)
             {
-                return Results.Redirect(back + (back.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "starError=" + Uri.EscapeDataString(ex.Message));
+                return Results.Redirect(back + (back.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "starError=" + Uri.EscapeDataString(ex.Code));
             }
         }).RequireAuthorization();
 

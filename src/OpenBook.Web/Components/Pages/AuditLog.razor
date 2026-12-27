@@ -138,6 +138,9 @@
     /// <summary>The page, the newest 100 changes first.</summary>
     [SupplyParameterFromQuery(Name = "page")] private int PageNumber { get; set; }
 
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
     private int Skip => (PageNumber - 1) * PageSize;
 
     protected override async Task OnParametersSetAsync()
@@ -150,7 +153,8 @@
             From,
             To,
             Skip,
-            PageSize));
+            PageSize,
+            AuthClaims.SeesPayroll(HttpContext.User)));
     }
 
     private static string TypeName(string entityType) => entityType switch

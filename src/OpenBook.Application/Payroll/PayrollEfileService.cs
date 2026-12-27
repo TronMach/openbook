@@ -119,6 +119,7 @@ public sealed class PayrollEfileService(
     /// <param name="refund">Line 15b: send an overpayment back rather than apply it to the next return.</param>
     public async Task<(string FileName, byte[] Content)> File941Async(int year, int quarter, bool refund, CancellationToken ct = default)
     {
+        await quarters.EnsureOnAsync(ct);
         var (report, filer, signer) = await Quarter(year, quarter, ct);
         if (report.Paychecks == 0)
             throw new DomainException("efile.empty", "No paychecks were paid this quarter.");
@@ -131,6 +132,7 @@ public sealed class PayrollEfileService(
     /// <summary>The year's 940 as e-file data; the download is recorded.</summary>
     public async Task<(string FileName, byte[] Content)> File940Async(int year, bool refund, CancellationToken ct = default)
     {
+        await quarters.EnsureOnAsync(ct);
         var (report, filer, signer) = await Year(year, ct);
         if (report.Paychecks == 0)
             throw new DomainException("efile.empty", "No paychecks were paid this year.");

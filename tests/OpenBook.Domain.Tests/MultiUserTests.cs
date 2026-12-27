@@ -67,6 +67,19 @@ public class MultiUserTests
     }
 
     [Theory]
+    [InlineData("*", "*", false)]
+    [InlineData("*.created", "*.created", false)]
+    [InlineData("*, invoice.created, *.voided", "*,invoice.created", false)]
+    [InlineData("paycheck.*, *", "*,paycheck.*", true)]
+    [InlineData("paycheck.created", "paycheck.created", true)]
+    public void Webhook_patterns_beside_everything_are_kept_when_they_name_a_kind_of_record(string events, string kept, bool named)
+    {
+        var subscription = WebhookSubscription.Create("https://example.com/hook", events, null, "secret", 0, Now);
+        Assert.Equal(kept, subscription.Events);
+        Assert.Equal(named, subscription.MatchesByName("paycheck.created"));
+    }
+
+    [Theory]
     [InlineData("ftp://example.com", "webhook.url_invalid")]
     [InlineData("/relative", "webhook.url_invalid")]
     [InlineData("https://user:pw@example.com/hook", "webhook.url_credentials")]

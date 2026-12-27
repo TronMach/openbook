@@ -68,6 +68,11 @@ public sealed class WebhookSubscription
 
     public bool Matches(string eventType) => Events.Split(',').Any(p => Matches(p, eventType));
 
+    /// <summary>Whether a pattern names the event's kind of record ("paycheck.*"), rather than taking it with everything else ("*", "*.voided").</summary>
+    public bool MatchesByName(string eventType) => Events.Split(',').Any(p => NamesRecords(p) && Matches(p, eventType));
+
+    private static bool NamesRecords(string pattern) => Split(pattern).Item1 != "*";
+
     private static bool Matches(string pattern, string eventType)
     {
         if (pattern == "*")
@@ -95,7 +100,10 @@ public sealed class WebhookSubscription
         return uri.AbsoluteUri;
     }
 
-    /// <summary>Lower-case, de-duplicated patterns; empty means every event.</summary>
+    /// <summary>
+    /// Lower-case, de-duplicated patterns; empty means every event. Beside "*", patterns that name a kind of record are
+    /// kept: payroll's events are sent only when named (<see cref="MatchesByName"/>).
+    /// </summary>
     public static IReadOnlyList<string> NormalizeEvents(string? events)
     {
         var patterns = (events ?? string.Empty)
@@ -114,7 +122,7 @@ public sealed class WebhookSubscription
                 throw new DomainException("webhook.event_invalid", $"'{p}' isn't an event pattern. Use forms like invoice.created, invoice.* or *.voided.");
         }
 
-        return patterns.Contains("*") ? ["*"] : patterns;
+        return patterns.Contains("*") ? ["*", .. patterns.Where(NamesRecords)] : patterns;
     }
 }
 

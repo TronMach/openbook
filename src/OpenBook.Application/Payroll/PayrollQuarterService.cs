@@ -631,6 +631,7 @@ public sealed partial class PayrollQuarterService(
     /// </summary>
     public async Task<(string FileName, byte[] Content)> Dol4FileAsync(int year, int quarter, CancellationToken ct = default)
     {
+        await EnsureOnAsync(ct);
         var report = await QuarterAsync(year, quarter, ct);
         if (report.Unemployment.Rows.Count == 0)
             throw new DomainException("dol4.empty", "No Georgia wages were paid this quarter.");
@@ -657,6 +658,7 @@ public sealed partial class PayrollQuarterService(
     /// <summary>Form 941 for the quarter, filled from the IRS's fillable PDF, with Schedule B for a semiweekly depositor.</summary>
     public async Task<(string FileName, byte[] Content)> Form941PdfAsync(int year, int quarter, CancellationToken ct = default)
     {
+        await EnsureOnAsync(ct);
         if (!forms.Has941For(year))
             throw new DomainException("form941.no_form", $"This version of OpenBook doesn't have the IRS's Form 941 for {year} yet. Update OpenBook, or copy the figures from this page onto the form.");
         var report = await QuarterAsync(year, quarter, ct);
@@ -808,7 +810,8 @@ public sealed partial class PayrollQuarterService(
 
     private async Task<bool> IsOnAsync(CancellationToken ct) => (await companies.GetCompanyAsync(ct))?.UsesPayroll == true;
 
-    private async Task EnsureOnAsync(CancellationToken ct)
+    /// <summary>Refuses with <c>payroll.off</c> while payroll is off: it changes nothing then, and makes no file or form (its pages still show the records).</summary>
+    internal async Task EnsureOnAsync(CancellationToken ct)
     {
         if (!await IsOnAsync(ct))
             throw new DomainException("payroll.off", "Payroll is turned off. Turn it on from Payroll in the menu first.");

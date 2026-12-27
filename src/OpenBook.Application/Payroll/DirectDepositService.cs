@@ -370,6 +370,7 @@ public sealed class DirectDepositService(
     /// <summary>The file itself, to upload to the bank; each download is in the audit log, since it holds account numbers.</summary>
     public async Task<(string Name, string Text)> DownloadAsync(Guid batchId, CancellationToken ct = default)
     {
+        await payroll.EnsureOnAsync(ct);
         var batch = await store.GetBankFileForChangeAsync(batchId, ct) ?? throw new EntityNotFoundException(FileEntity, batchId);
         if (batch.WithdrawnAt is not null)
             throw new DomainException("ach.withdrawn", "This file was withdrawn, so it isn't to be sent. Make a new file.");

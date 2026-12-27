@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using OpenBook.Application;
+using OpenBook.Application.Payroll;
 using OpenBook.Domain.Accounts;
 using OpenBook.Domain.Auditing;
 using OpenBook.Domain.Banking;
 using OpenBook.Domain.Ledger;
+using OpenBook.Domain.Payroll;
 using OpenBook.Domain.Segments;
 
 namespace OpenBook.Infrastructure.Persistence;
@@ -25,12 +27,58 @@ internal sealed class EfLedgerStore(OpenBookDbContext db) : ILedgerStore
     public Task<JournalEntry?> GetEntryAsync(Guid id, CancellationToken ct) =>
         db.JournalEntries.Include(e => e.Lines).SingleOrDefaultAsync(e => e.Id == id, ct);
 
+    public async Task<JournalEntry?> GetEntryToShowAsync(Guid id, CancellationToken ct) =>
+        await GetEntryAsync(id, ct) is { } entry && !(db.HidesPay && HiddenPay.Is(entry.Source)) ? entry : null;
+
+    /// <summary>Entries someone may read: without the paychecks' when pay is hidden.</summary>
+    private IQueryable<JournalEntry> Shown => db.HidesPay ? db.JournalEntries.Where(e => e.Source != Paycheck.Source) : db.JournalEntries;
+
+    /// <summary>
+    /// The lines as someone without payroll access sees them: a pay day's paychecks as one line for each account (and class,
+    /// location and tags, which reports filter by), under the first of their entries' ids. Every sum by account, date,
+    /// class, location and tag is as before.
+    /// </summary>
+    private async Task<IReadOnlyList<LedgerLine>> ShownAsync(List<LedgerLine> lines, CancellationToken ct)
+    {
+        if (!db.HidesPay || !lines.Any(l => HiddenPay.Is(l.Source)))
+            return lines;
+        var tags = (await (from t in db.EntryTags join e in db.JournalEntries on t.JournalEntryId equals e.Id where e.Source == Paycheck.Source select new { t.JournalEntryId, t.TagId })
+            .ToListAsync(ct)).ToLookup(t => t.JournalEntryId, t => t.TagId);
+        var tagged = lines.Where(l => HiddenPay.Is(l.Source)).Select(l => l.JournalEntryId).Distinct().ToDictionary(id => id, id => string.Join(',', tags[id].Order()));
+        var days = lines.Where(l => HiddenPay.Is(l.Source)).GroupBy(l => (l.Date, Tags: tagged[l.JournalEntryId]))
+            .ToDictionary(g => g.Key, g => (First: g.MinBy(l => l.EntryNumber)!, Paychecks: g.Select(l => l.SourceId ?? l.JournalEntryId).Distinct().Count()));
+        var shown = new List<LedgerLine>(lines.Count);
+        var folded = new Dictionary<(DateOnly, string, Guid, Guid?, Guid?, EntryBasis), int>();
+        foreach (var line in lines)
+        {
+            if (!HiddenPay.Is(line.Source))
+            {
+                shown.Add(line);
+                continue;
+            }
+
+            var mark = tagged[line.JournalEntryId];
+            var key = (line.Date, mark, line.AccountId, line.ClassId, line.LocationId, line.Basis);
+            if (folded.TryGetValue(key, out var at))
+            {
+                shown[at] = shown[at] with { Amount = shown[at].Amount + line.Amount };
+                continue;
+            }
+
+            var (first, paychecks) = days[(line.Date, mark)];
+            folded[key] = shown.Count;
+            shown.Add(line with { JournalLineId = Guid.Empty, JournalEntryId = first.JournalEntryId, EntryNumber = first.EntryNumber, LineMemo = null, EntryMemo = HiddenPay.Memo(paychecks), SourceId = null });
+        }
+
+        return shown;
+    }
+
     public async Task<IReadOnlyList<JournalEntry>> GetEntriesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         if (ids.Count == 0)
             return [];
         var wanted = ids.Distinct().ToList();
-        return await db.JournalEntries.AsNoTracking().Include(e => e.Lines).Where(e => wanted.Contains(e.Id)).ToListAsync(ct);
+        return await Shown.AsNoTracking().Include(e => e.Lines).Where(e => wanted.Contains(e.Id)).ToListAsync(ct);
     }
 
     public Task<Guid?> FindReversalIdAsync(Guid originalEntryId, CancellationToken ct) =>
@@ -38,7 +86,7 @@ internal sealed class EfLedgerStore(OpenBookDbContext db) : ILedgerStore
 
     public async Task<(IReadOnlyList<JournalEntry> Entries, int Total)> ListEntriesAsync(JournalEntryFilter filter, CancellationToken ct)
     {
-        var query = db.JournalEntries.AsNoTracking();
+        var query = Shown.AsNoTracking();
         if (filter.From is { } from)
             query = query.Where(e => e.Date >= from);
         if (filter.To is { } to)
@@ -156,7 +204,7 @@ internal sealed class EfLedgerStore(OpenBookDbContext db) : ILedgerStore
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<LedgerLine>> GetLinesAsync(DateOnly? fromDate, DateOnly toDate, CancellationToken ct) =>
-        await (
+        await ShownAsync(await (
             from l in db.Set<JournalLine>()
             join e in db.JournalEntries on EF.Property<Guid>(l, "JournalEntryId") equals e.Id
             from s in db.LineSegments.Where(s => s.JournalLineId == l.Id).DefaultIfEmpty()
@@ -165,12 +213,12 @@ internal sealed class EfLedgerStore(OpenBookDbContext db) : ILedgerStore
             select new LedgerLine(l.Id, e.Id, e.Number, e.Date, l.AccountId, l.Amount, l.Memo, e.Memo, e.Source, e.SourceId, e.Basis,
                 s == null ? null : s.ClassId, s == null ? null : s.LocationId, l.LineNumber))
             .AsNoTracking()
-            .ToListAsync(ct);
+            .ToListAsync(ct), ct);
 
     public async Task<IReadOnlyList<LedgerLine>> GetAccountLinesAsync(IReadOnlyCollection<Guid> accountIds, DateOnly fromDate, DateOnly toDate, CancellationToken ct)
     {
         var ids = accountIds.Distinct().ToList();
-        return await (
+        return await ShownAsync(await (
             from l in db.Set<JournalLine>()
             join e in db.JournalEntries on EF.Property<Guid>(l, "JournalEntryId") equals e.Id
             from s in db.LineSegments.Where(s => s.JournalLineId == l.Id).DefaultIfEmpty()
@@ -179,7 +227,7 @@ internal sealed class EfLedgerStore(OpenBookDbContext db) : ILedgerStore
             select new LedgerLine(l.Id, e.Id, e.Number, e.Date, l.AccountId, l.Amount, l.Memo, e.Memo, e.Source, e.SourceId, e.Basis,
                 s == null ? null : s.ClassId, s == null ? null : s.LocationId, l.LineNumber))
             .AsNoTracking()
-            .ToListAsync(ct);
+            .ToListAsync(ct), ct);
     }
 
     public async Task<IReadOnlyList<LedgerLine>> GetLinesByIdAsync(IReadOnlyCollection<Guid> lineIds, CancellationToken ct)
@@ -187,11 +235,12 @@ internal sealed class EfLedgerStore(OpenBookDbContext db) : ILedgerStore
         if (lineIds.Count == 0)
             return [];
         var ids = lineIds.Distinct().ToList();
+        var hidden = db.HidesPay;
         return await (
             from l in db.Set<JournalLine>()
             join e in db.JournalEntries on EF.Property<Guid>(l, "JournalEntryId") equals e.Id
             from s in db.LineSegments.Where(s => s.JournalLineId == l.Id).DefaultIfEmpty()
-            where ids.Contains(l.Id)
+            where ids.Contains(l.Id) && !(hidden && e.Source == Paycheck.Source)
             orderby e.Date, e.Number, l.LineNumber
             select new LedgerLine(l.Id, e.Id, e.Number, e.Date, l.AccountId, l.Amount, l.Memo, e.Memo, e.Source, e.SourceId, e.Basis,
                 s == null ? null : s.ClassId, s == null ? null : s.LocationId, l.LineNumber))
@@ -225,12 +274,22 @@ internal sealed class EfLedgerStore(OpenBookDbContext db) : ILedgerStore
         db.RecurringEntries.SingleOrDefaultAsync(r => r.Id == id, ct);
 
     public async Task<(IReadOnlyList<AuditRecord> Page, int Total)> PageAuditAsync(
-        string? entityType, Guid? entityId, string? actor, Func<DateTimeOffset, bool>? occurredOn, int skip, int take, CancellationToken ct)
+        string? entityType, Guid? entityId, string? actor, Func<DateTimeOffset, bool>? occurredOn, int skip, int take,
+        IReadOnlyCollection<string> leftOut, CancellationToken ct)
     {
         var matching = db.AuditRecords.AsNoTracking()
             .Where(r => (entityType == null || r.EntityType == entityType)
                 && (entityId == null || r.EntityId == entityId)
                 && (actor == null || r.Actor == actor));
+        if (leftOut.Count > 0)
+        {
+            var types = leftOut.ToArray();
+            matching = matching.Where(r => !types.Contains(r.EntityType));
+            // The entries paychecks posted say as much: their records name the person and every amount.
+            if (types.Contains(PayrollService.PaycheckEntity))
+                matching = matching.Where(r => r.EntityType != "journal_entry" || !db.JournalEntries.Any(e => e.Id == r.EntityId && e.Source == Paycheck.Source));
+        }
+
         if (occurredOn is null)
         {
             var total = await matching.CountAsync(ct);
@@ -246,8 +305,8 @@ internal sealed class EfLedgerStore(OpenBookDbContext db) : ILedgerStore
         return ([.. rows.OrderByDescending(r => r.Id)], ids.Count);
     }
 
-    public async Task<(IReadOnlyList<string> EntityTypes, IReadOnlyList<string> Actors)> AuditChoicesAsync(CancellationToken ct) =>
-        ((await db.AuditRecords.Select(r => r.EntityType).Distinct().ToListAsync(ct)).Order().ToList(),
+    public async Task<(IReadOnlyList<string> EntityTypes, IReadOnlyList<string> Actors)> AuditChoicesAsync(IReadOnlyCollection<string> leftOut, CancellationToken ct) =>
+        ((await db.AuditRecords.Select(r => r.EntityType).Distinct().ToListAsync(ct)).Where(t => !leftOut.Contains(t)).Order().ToList(),
          (await db.AuditRecords.Select(r => r.Actor).Distinct().ToListAsync(ct)).Order().ToList());
 
     // Ordered by the sequential id: SQLite can't ORDER BY the DateTimeOffset timestamp.

@@ -1,8 +1,10 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using OpenBook.Application.Accounts;
 using OpenBook.Application.Auditing;
+using OpenBook.Application.Companies;
 using OpenBook.Application.Ledger;
 using OpenBook.Application;
 using OpenBook.Domain.Ledger;
@@ -70,7 +72,7 @@ internal static class LedgerToolsApi
             dryRun == true ? await t.PreviewAsync(key, ct) : await t.ApplyAsync(key, ct));
 
         api.MapGet("/audit", async (string? entityType, Guid? entityId, string? actor, DateOnly? from, DateOnly? to, int? skip, int? take,
-            AuditLogQuery q, CancellationToken ct) =>
-            await q.QueryAsync(new AuditFilter(entityType, entityId, actor, from, to, skip ?? 0, take ?? 100), ct));
+            ClaimsPrincipal user, AuditLogQuery q, CancellationToken ct) =>
+            await q.QueryAsync(new AuditFilter(entityType, entityId, actor, from, to, skip ?? 0, take ?? 100, AuthClaims.SeesPayroll(user)), ct));
     }
 }

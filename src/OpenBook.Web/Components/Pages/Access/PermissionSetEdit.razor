@@ -45,13 +45,27 @@
                     @foreach (var (key, area) in ApiScopes.Areas)
                     {
                         var current = Level(key);
+                        // Every payroll page asks for accountant level: a lower one would open nothing, so it's offered only where a set has it already.
+                        var onlyAccountant = key == "payroll";
                         <tr>
-                            <td><label for="@($"level-{key}")">@area.Label</label></td>
                             <td>
-                                <select id="@($"level-{key}")" name="@($"level:{key}")">
+                                <label for="@($"level-{key}")">@area.Label</label>
+                                @if (Shows(key) is { } shows)
+                                {
+                                    <p class="hint" id="@($"shows-{key}")">@shows</p>
+                                }
+                            </td>
+                            <td>
+                                <select id="@($"level-{key}")" name="@($"level:{key}")" aria-describedby="@(Shows(key) is null ? null : $"shows-{key}")">
                                     <option value="" selected="@(current is null)">@L["None"]</option>
-                                    <option value="ViewOnly" selected="@(current == UserRole.ViewOnly)">@L["View only"]</option>
-                                    <option value="Standard" selected="@(current == UserRole.Standard)">@L["Standard (day-to-day work)"]</option>
+                                    @if (!onlyAccountant || current == UserRole.ViewOnly)
+                                    {
+                                        <option value="ViewOnly" selected="@(current == UserRole.ViewOnly)">@(onlyAccountant ? L["View only (opens nothing here)"] : L["View only"])</option>
+                                    }
+                                    @if (!onlyAccountant || current == UserRole.Standard)
+                                    {
+                                        <option value="Standard" selected="@(current == UserRole.Standard)">@(onlyAccountant ? L["Standard (opens nothing here)"] : L["Standard (day-to-day work)"])</option>
+                                    }
                                     <option value="Accountant" selected="@(current == UserRole.Accountant)">@L["Accountant (settings and the books themselves)"]</option>
                                 </select>
                             </td>
@@ -133,6 +147,17 @@
         if (Id is { } id)
             _set = await Sets.GetAsync(id);
     }
+
+    /// <summary>What an area shows that its name doesn't say, where leaving another area out isn't enough to keep it from someone.</summary>
+    private string? Shows(string area) => area switch
+    {
+        "ledger" => L["Also company settings and the audit log. The journal and the accounts hold every entry, whatever area it came from, except paychecks: those need Payroll."].Value,
+        "banking" => L["Paychecks show in the bank account they're paid from: the check number and the amount, without a name."].Value,
+        "payroll" => L["Employees, pay, tax forms and direct deposit, for the accountant level only."].Value,
+        "reports" => L["Reports and exports cover the whole business, whatever other areas a set has. Without Payroll, a pay day's paychecks are one line."].Value,
+        "data" => L["A copy or an export of everything still needs the admin role."].Value,
+        _ => null,
+    };
 
     private UserRole? Level(string area)
     {

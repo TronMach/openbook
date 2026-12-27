@@ -88,6 +88,9 @@ public interface ILedgerStore
     Task<DateOnly?> FirstPostingDateAsync(Guid accountId, CancellationToken ct);
     Task<JournalEntry?> GetEntryAsync(Guid id, CancellationToken ct);
 
+    /// <summary>The entry to show someone: as <see cref="GetEntryAsync"/>, but null for a paycheck's when pay is hidden (<see cref="Payroll.IPayrollSight"/>).</summary>
+    Task<JournalEntry?> GetEntryToShowAsync(Guid id, CancellationToken ct);
+
     /// <summary>These entries (those that exist), untracked, with lines: one query for a list of ids.</summary>
     Task<IReadOnlyList<JournalEntry>> GetEntriesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
     Task<Guid?> FindReversalIdAsync(Guid originalEntryId, CancellationToken ct);
@@ -159,12 +162,14 @@ public interface ILedgerStore
     /// <summary>
     /// One page of the audit records matching the filters, newest first, with how many match. <paramref name="occurredOn"/>
     /// (optional) is tested on each matching record's time, read without its snapshots, so a date filter doesn't load the whole log.
+    /// <paramref name="leftOut"/> are entity types never answered, whatever the filters ask for.
     /// </summary>
     Task<(IReadOnlyList<AuditRecord> Page, int Total)> PageAuditAsync(
-        string? entityType, Guid? entityId, string? actor, Func<DateTimeOffset, bool>? occurredOn, int skip, int take, CancellationToken ct);
+        string? entityType, Guid? entityId, string? actor, Func<DateTimeOffset, bool>? occurredOn, int skip, int take,
+        IReadOnlyCollection<string> leftOut, CancellationToken ct);
 
-    /// <summary>Every entity type and actor in the audit log, for the filter's choices.</summary>
-    Task<(IReadOnlyList<string> EntityTypes, IReadOnlyList<string> Actors)> AuditChoicesAsync(CancellationToken ct);
+    /// <summary>Every entity type (but <paramref name="leftOut"/>) and actor in the audit log, for the filter's choices.</summary>
+    Task<(IReadOnlyList<string> EntityTypes, IReadOnlyList<string> Actors)> AuditChoicesAsync(IReadOnlyCollection<string> leftOut, CancellationToken ct);
 
     /// <summary>Classes, locations and tags, tracked.</summary>
     Task<IReadOnlyList<Segment>> ListSegmentsAsync(CancellationToken ct);

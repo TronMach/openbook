@@ -112,8 +112,8 @@
             <div class="row">
                 <div class="field">
                     <label for="events">Events</label>
-                    <InputText id="events" @bind-Value="Input.Events" placeholder="*" />
-                    <span class="hint">Comma-separated: <code>*</code> for everything, or <code>invoice.*</code>, <code>*.voided</code>, <code>payment.created</code>.</span>
+                    <InputText id="events" @bind-Value="Input.Events" placeholder="*" aria-describedby="events-hint" />
+                    <span class="hint" id="events-hint">Comma-separated: <code>*</code> for everything, or <code>invoice.*</code>, <code>*.voided</code>, <code>payment.created</code>. Payroll isn't in everything, because it shows what each person is paid: to send it, name it as well, as in <code>*, paycheck.*, employee.*, pay_run.*</code>.</span>
                 </div>
                 <div class="field">
                     <label for="description">Description <span class="muted">(optional)</span></label>

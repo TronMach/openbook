@@ -27,7 +27,7 @@ namespace OpenBook.Infrastructure.Persistence;
 /// fires the database's balance check (see <see cref="SqliteLedgerTriggers"/>): SQLite has no deferred
 /// constraints, so this is how the DB verifies a whole entry rather than one line at a time.
 /// </summary>
-public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> options) : DbContext(options), OpenBook.Application.Sales.ICustomerFilter
+public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> options) : DbContext(options), OpenBook.Application.Sales.ICustomerFilter, OpenBook.Application.Payroll.IPayrollSight
 {
     internal const string IsSealed = nameof(IsSealed);
 
@@ -39,6 +39,22 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
     private readonly List<Guid> _reachableCustomers = [];
 
     public bool CustomersLimited => _customersLimited;
+
+    public bool HidesPay { get; private set; }
+
+    public void Hide() => HidesPay = true;
+
+    public IDisposable See(bool pay)
+    {
+        var before = HidesPay;
+        HidesPay = !pay;
+        return new Restore(() => HidesPay = before);
+    }
+
+    private sealed class Restore(Action undo) : IDisposable
+    {
+        public void Dispose() => undo();
+    }
 
     public void Limit(IEnumerable<Guid> reachable)
     {

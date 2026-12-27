@@ -114,6 +114,52 @@ public sealed class BillsMailboxTests : IAsyncLifetime
         Assert.All(audit, a => Assert.DoesNotContain("app-password", a, StringComparison.Ordinal));
     }
 
+    private sealed class StopsReading : Application.Purchases.IReceiptTextExtractor
+    {
+        public bool CanReadImages => false;
+
+        public Task<string?> ExtractAsync(string fileName, byte[] content, CancellationToken ct) => throw new InvalidOperationException("It stopped here.");
+    }
+
+    [Fact]
+    public async Task A_bill_the_reading_fails_on_is_kept_unread_and_the_next_check_goes_on_after_it()
+    {
+        await Connect();
+        await Check();
+        // As when the server ran out of memory in the middle: the file is in the inbox already, and isn't read again.
+        Box.Messages.Add(new MailboxMessage(1, "ana@paper.example", "Stops", [Bill("1")]));
+        Box.Messages.Add(new MailboxMessage(2, "ana@paper.example", "Next", [Bill("2")]));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _db.InScope(sp =>
+        {
+            var documents = ActivatorUtilities.CreateInstance<DocumentCaptureService>(sp, new StopsReading());
+            return ActivatorUtilities.CreateInstance<BillsMailboxService>(sp, documents).CheckAsync();
+        }));
+        var kept = Assert.Single(await Documents());
+        Assert.Equal(("1.txt", null), (kept.FileName, kept.Number));
+
+        var check = await Check();
+        Assert.Equal((1, 1), (check.Documents, check.Duplicates));
+        Assert.Equal(["1.txt", "2.txt"], (await Documents()).Select(d => d.FileName).Order());
+        Assert.Equal(0, (await Check()).Messages);
+    }
+
+    [Fact]
+    public async Task A_message_too_damaged_to_read_is_passed_over_with_a_note()
+    {
+        var read = await MailboxFiles.ReadAsync(12, () => throw new FormatException("Failed to parse message headers."));
+        Assert.Equal((12L, null, 0), (read.Uid, read.From, read.Files.Count));
+        Assert.Contains("passed over", read.Note, StringComparison.Ordinal);
+        await Assert.ThrowsAsync<IOException>(() => MailboxFiles.ReadAsync(12, () => throw new IOException("The connection was lost.")));
+
+        // The messages after it still come in, and the page says one was passed over.
+        await Connect();
+        await Check();
+        Box.Messages.Add(new MailboxMessage(1, null, null, [], read.Note));
+        Box.Messages.Add(new MailboxMessage(2, "ana@paper.example", "Next", [Bill("2")]));
+        Assert.Equal(1, (await Check()).Documents);
+        Assert.Contains("passed over", (await Mailbox(s => s.ProgressAsync())).LastError, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_messages_bills_are_taken_and_its_signature_pictures_left()
     {

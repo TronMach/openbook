@@ -12,7 +12,7 @@ namespace OpenBook.Web.Security;
 /// audit records name the right person. A circuit also outlives the request whose cookie was checked, so each
 /// operation checks the session itself: sign-outs, deactivation, role changes and ended access bite here too.
 /// </summary>
-internal sealed partial class Operations(IServiceScopeFactory scopes, CircuitUser circuitUser, ILogger<Operations> logger)
+internal sealed partial class Operations(IServiceScopeFactory scopes, CircuitUser circuitUser, IHttpContextAccessor http, ILogger<Operations> logger)
 {
     public const string SignedOutCode = "auth.session_ended";
 
@@ -29,6 +29,9 @@ internal sealed partial class Operations(IServiceScopeFactory scopes, CircuitUse
             await using var scope = scopes.CreateAsyncScope();
             scope.ServiceProvider.GetRequiredService<CircuitUser>().Principal = circuitUser.Principal;
             scope.ServiceProvider.GetRequiredService<ClosedPeriodOverride>().Password = closingPassword;
+            // While a page is first drawn the person comes from the request instead of the circuit.
+            if (!((circuitUser.Principal ?? http.HttpContext?.User) is { } person && AuthClaims.SeesPayroll(person)))
+                scope.ServiceProvider.GetRequiredService<OpenBook.Application.Payroll.IPayrollSight>().Hide();
             try
             {
                 // Worked out again each action: a customer handed to someone else moves at once. Also when a page

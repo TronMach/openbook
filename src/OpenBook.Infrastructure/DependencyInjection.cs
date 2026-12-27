@@ -76,6 +76,7 @@ public static partial class DependencyInjection
         services.AddSingleton<IJobLeases, EfJobLeases>();
         services.AddSingleton<IIdempotencyStore, EfIdempotencyStore>();
         services.AddScoped<ICompanyStore, EfCompanyStore>();
+        services.AddScoped<OpenBook.Application.Payroll.IPayrollSight>(sp => sp.GetRequiredService<OpenBookDbContext>());
         services.AddScoped<OpenBook.Application.Sales.ICustomerFilter>(sp => sp.GetRequiredService<OpenBookDbContext>());
         services.AddScoped<IBankingStore, EfBankingStore>();
         services.AddScoped<ISalesStore, EfSalesStore>();

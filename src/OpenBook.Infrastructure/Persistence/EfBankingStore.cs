@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using OpenBook.Application;
 using OpenBook.Application.Banking;
+using OpenBook.Application.Payroll;
+using OpenBook.Domain.Accounts;
 using OpenBook.Domain.Auditing;
 using OpenBook.Domain.Banking;
 using OpenBook.Domain.Ledger;
@@ -10,14 +12,47 @@ namespace OpenBook.Infrastructure.Persistence;
 internal sealed class EfBankingStore(OpenBookDbContext db) : IBankingStore
 {
     public async Task<IReadOnlyList<AccountLine>> GetAccountLinesAsync(Guid accountId, CancellationToken ct) =>
-        await (
+        await ShownAsync(accountId, await (
             from l in db.Set<JournalLine>()
             join e in db.JournalEntries on EF.Property<Guid>(l, "JournalEntryId") equals e.Id
             where l.AccountId == accountId
             orderby e.Date, e.Number, l.LineNumber
             select new AccountLine(l.Id, e.Id, e.Number, e.Date, l.Amount, l.Memo, e.Memo, e.Source, e.SourceId, e.Status, e.Kind, e.PostedAt, e.VoidedAt))
             .AsNoTracking()
-            .ToListAsync(ct);
+            .ToListAsync(ct), ct);
+
+    /// <summary>
+    /// The lines as someone without payroll access sees them. A bank account's paychecks stay apart, with their check
+    /// numbers and no name, because the bank's statement has each of them to tick or match; on any other account a pay
+    /// day's are one line.
+    /// </summary>
+    private async Task<IReadOnlyList<AccountLine>> ShownAsync(Guid accountId, List<AccountLine> lines, CancellationToken ct)
+    {
+        if (!db.HidesPay || !lines.Any(l => HiddenPay.Is(l.Source)))
+            return lines;
+        if (await db.Accounts.AnyAsync(a => a.Id == accountId && (a.Type == AccountType.Bank || a.Type == AccountType.CreditCard), ct))
+        {
+            var numbers = await db.Paychecks.AsNoTracking().Where(p => p.BankAccountId == accountId && p.CheckNumber != null).ToDictionaryAsync(p => p.Id, p => p.CheckNumber, ct);
+            return [.. lines.Select(l => HiddenPay.Is(l.Source)
+                ? l with { LineMemo = null, EntryMemo = HiddenPay.BankMemo(l.SourceId is { } id ? numbers.GetValueOrDefault(id) : null), SourceId = null } : l)];
+        }
+
+        var days = lines.Where(l => HiddenPay.Is(l.Source)).GroupBy(l => l.Date).ToDictionary(g => g.Key, g => (AccountLine?)(g.First() with
+        {
+            Amount = g.Sum(l => l.Amount), LineMemo = null, EntryMemo = HiddenPay.Memo(g.Select(l => l.SourceId ?? l.JournalEntryId).Distinct().Count()), SourceId = null,
+            JournalLineId = Guid.Empty,
+        }));
+        var shown = new List<AccountLine>(lines.Count);
+        foreach (var line in lines)
+        {
+            if (!HiddenPay.Is(line.Source))
+                shown.Add(line);
+            else if (days.Remove(line.Date, out var day))
+                shown.Add(day!);
+        }
+
+        return shown;
+    }
 
 #pragma warning disable CA1304, CA1311, CA1862 // Translated to SQL lower(): the culture overloads these rules suggest don't translate.
     public async Task<IReadOnlyList<BankTransaction>> SearchAsync(DocumentSearch search, CancellationToken ct)
@@ -48,10 +83,13 @@ internal sealed class EfBankingStore(OpenBookDbContext db) : IBankingStore
     public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> GetCounterpartAccountsAsync(Guid accountId, CancellationToken ct)
     {
         // A join, from the account's own lines: as a Contains it checked every line of the books against them, 90 seconds on three years.
+        // A garnishment's account beside a paycheck would say whose pay has one.
+        var hidden = db.HidesPay;
         var rows = await (
             from mine in db.Set<JournalLine>()
             join other in db.Set<JournalLine>() on EF.Property<Guid>(mine, "JournalEntryId") equals EF.Property<Guid>(other, "JournalEntryId")
-            where mine.AccountId == accountId && other.AccountId != accountId
+            join e in db.JournalEntries on EF.Property<Guid>(mine, "JournalEntryId") equals e.Id
+            where mine.AccountId == accountId && other.AccountId != accountId && !(hidden && e.Source == Domain.Payroll.Paycheck.Source)
             select new { EntryId = EF.Property<Guid>(other, "JournalEntryId"), other.AccountId })
             .ToListAsync(ct);
         return rows.GroupBy(r => r.EntryId).ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.Select(r => r.AccountId).Distinct().ToList());
