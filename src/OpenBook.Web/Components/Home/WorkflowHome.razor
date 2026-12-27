@@ -103,8 +103,12 @@
 </div>
 
 @code {
+    /// <summary>The whole business's figures; each is drawn only for someone who can open the page it comes from.</summary>
     [Parameter, EditorRequired]
-    public WorkflowFigures F { get; set; } = default!;
+    public WorkflowFigures Figures { get; set; } = default!;
+
+    // What the reader may see of them: a step in an area they can't open says what it's for, as if nothing were there yet.
+    private WorkflowFigures F { get; set; } = default!;
 
     [Parameter, EditorRequired]
     public ClaimsPrincipal User { get; set; } = default!;
@@ -119,6 +123,21 @@
     /// <summary>Whether payroll is on: Run payroll then, Set up payroll before.</summary>
     [Parameter]
     public bool Payroll { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        F = Figures;
+        if (!User.CanReach("/sales"))
+            F = F with { EstimatesUsed = false, OpenEstimates = 0, InvoicesUsed = false, OpenInvoices = 0, OverdueInvoices = 0, OwedToYou = 0m, PaymentsUsed = false, SalesReceiptsUsed = false };
+        if (!User.CanReach("/banking"))
+            F = F with { DepositsUsed = false, PaymentsToDeposit = 0, ToDeposit = 0m };
+        if (!User.CanReach("/purchases/orders"))
+            F = F with { OrdersUsed = false, OpenOrders = 0, OrdersToReceive = 0 };
+        if (!User.CanReach("/purchases"))
+            F = F with { BillsUsed = false, BillsOpen = 0, BillsToPay = 0, BillsDueSoon = 0, YouOwe = 0m, AllYouOwe = 0m };
+        if (!User.CanReach("/items"))
+            F = F with { ActiveItems = 0, StockItems = 0 };
+    }
 
     // One step: the box starts the work; "see them" lists what's waiting. A step the person can't reach shows as plain text.
     private RenderFragment Step(string area, string href, string title, string status, string? list = null, bool alert = false) => @<text>

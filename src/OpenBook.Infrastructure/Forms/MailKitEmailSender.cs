@@ -73,7 +73,7 @@ internal sealed class MailKitEmailSender(OpenBookStorage storage) : IEmailSender
     }
 
     private static MimeMessage Build(EmailSettings settings, EmailMessage message) =>
-        Build(settings.FromName, settings.FromAddress ?? throw new InvalidOperationException("No from address is set."), settings.BccAddress, message);
+        Build(settings.FromName, settings.FromAddress ?? throw new InvalidOperationException("No from address is set."), message.NoCompanyCopy ? null : settings.BccAddress, message);
 
     private static MimeMessage Build(string? fromName, string? from, string? alwaysBcc, EmailMessage message)
     {

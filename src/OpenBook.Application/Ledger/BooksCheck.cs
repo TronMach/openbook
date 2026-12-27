@@ -52,6 +52,7 @@ public sealed class BooksCheckService(
     DepositService deposits,
     InventoryService inventory,
     ICompanyStore companies,
+    Payroll.IPayrollSight sight,
     IClock clock,
     SalesTax.ISalesTaxStore salesTax,
     Inventory.IInventoryStore stock,
@@ -91,6 +92,8 @@ public sealed class BooksCheckService(
 
     public async Task<BooksCheckReport> RunAsync(CancellationToken ct = default)
     {
+        // Every line as it stands: paychecks folded together for someone without payroll wouldn't balance entry by entry.
+        using var everything = sight.See(pay: true);
         // One moment of the books: someone saving between two reads isn't a problem to report.
         await using var snapshot = await unitOfWork.BeginSnapshotAsync(ct);
         var data = await LoadAsync(ct);

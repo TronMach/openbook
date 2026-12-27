@@ -165,6 +165,9 @@ public sealed record CheckCopy(string Where, CapturedDocument? SetAside, Capture
 public static class DocumentTextNotes
 {
     public const string PagesLeftOut = "[OpenBook read only the first pages:";
+
+    /// <summary>In place of the text of a PDF that unpacks to too much: nothing was read from it.</summary>
+    public const string TooLarge = "[OpenBook didn't read this PDF: it unpacks to far more than a bill or receipt holds. Open it only if you know who sent it, and type it in from there, or print the pages you need to a new PDF and upload that.]";
 }
 
 /// <summary>A vendor's or customer's product code learned from their documents.</summary>
@@ -927,7 +930,11 @@ public sealed class DocumentCaptureService(
         if (method is null)
         {
             text = await extractor.ExtractAsync(document.FileName, bytes, ct);
-            if (text is null)
+            if (text == DocumentTextNotes.TooLarge)
+            {
+                (text, note) = (null, DocumentTextNotes.TooLarge.Trim('[', ']'));
+            }
+            else if (text is null)
             {
                 var image = Images.Contains(Path.GetExtension(document.FileName));
                 note ??= image && !extractor.CanReadImages

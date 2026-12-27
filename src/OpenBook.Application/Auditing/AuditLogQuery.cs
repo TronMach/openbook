@@ -1,8 +1,10 @@
 using System.Text.Json;
+using OpenBook.Application.Companies;
 using OpenBook.Domain.Auditing;
 
 namespace OpenBook.Application.Auditing;
 
+/// <param name="WithPayroll">Whether payroll's records (<see cref="RecordAreas.PayrollTypes"/>) are among them: only for someone who may see them. Left out unless asked for.</param>
 public sealed record AuditFilter(
     string? EntityType = null,
     Guid? EntityId = null,
@@ -10,7 +12,8 @@ public sealed record AuditFilter(
     DateOnly? From = null,
     DateOnly? To = null,
     int Skip = 0,
-    int Take = 100);
+    int Take = 100,
+    bool WithPayroll = false);
 
 /// <summary>One field that changed: values are JSON text, null when absent on that side.</summary>
 public sealed record AuditChange(string Field, string? Before, string? After);
@@ -31,9 +34,10 @@ public sealed class AuditLogQuery(ILedgerStore store)
             var day = CompanyTime.TodayAt(at, CompanyTime.Zone);
             return (filter.From is null || day >= filter.From) && (filter.To is null || day <= filter.To);
         };
+        var leftOut = filter.WithPayroll ? [] : RecordAreas.PayrollTypes;
         var (rows, total) = await store.PageAuditAsync(filter.EntityType, filter.EntityId, filter.Actor, when,
-            Math.Max(0, filter.Skip), Math.Clamp(filter.Take, 1, 500), ct);
-        var (entityTypes, actors) = await store.AuditChoicesAsync(ct);
+            Math.Max(0, filter.Skip), Math.Clamp(filter.Take, 1, 500), leftOut, ct);
+        var (entityTypes, actors) = await store.AuditChoicesAsync(leftOut, ct);
         return new AuditPage([.. rows.Select(r => new AuditEntry(r, Changes(r.Before, r.After)))], total, entityTypes, actors);
     }
 

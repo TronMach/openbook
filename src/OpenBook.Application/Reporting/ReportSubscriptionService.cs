@@ -15,7 +15,8 @@ public sealed record SubscriptionRun(ReportSubscription Subscription, string Rep
 /// <see cref="SendDueAsync"/>; each send is recorded on the subscription and audited as <see cref="AuditAction.Emailed"/>.
 /// </summary>
 public sealed class ReportSubscriptionService(
-    IReportingStore store, ReportCatalog catalog, IReportExporter exporter, EmailService email, Companies.ICompanyStore companies, IClock clock, ICurrentUser user)
+    IReportingStore store, ReportCatalog catalog, IReportExporter exporter, EmailService email, Companies.ICompanyStore companies, Payroll.IPayrollSight sight,
+    Payroll.PayrollReaders readers, IClock clock, ICurrentUser user)
 {
     public const string EntityType = "report_subscription";
 
@@ -99,7 +100,10 @@ public sealed class ReportSubscriptionService(
         {
             if (saved is null)
                 throw new DomainException("subscription.report_missing", "The saved report no longer exists.");
-            var file = await RenderAsync(saved, subscription.Format, ct);
+            // The job reads everything, and the report goes out in the name of whoever set it up: it shows what they may see.
+            EmailAttachment file;
+            using (sight.See(pay: await readers.SeesPayAsync(subscription.CreatedBy, ct)))
+                file = await RenderAsync(saved, subscription.Format, ct);
             var company = (await companies.GetRequiredCompanyAsync(ct)).Name;
             foreach (var to in recipients)
             {

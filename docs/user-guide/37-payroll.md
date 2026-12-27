@@ -22,9 +22,17 @@ Payroll keeps your employees in OpenBook and works out each paycheck: federal in
 
 Payroll is off until you turn it on. Open **Payroll** (accountant or admin): the page says in three short points what payroll works out, what you still do yourself and which states it calculates, with **Turn on payroll**. **Payroll** is in the menu even while it's off (its menu offers **Set up payroll**), and setup's **I pay employees** turns it on for you.
 
-Only accountants and admins see payroll, because it shows what each person is paid and their Social Security number. Standard and view-only users don't see it at all. In a permission set it's the **Payroll** area.
+Only accountants and admins see payroll, because it shows what each person is paid and their Social Security number. Standard and view-only users can't open any payroll page. In a permission set it's the **Payroll** area, which works at the **Accountant** level.
 
-To turn it off again, use **Payroll → Payroll settings → Turn off payroll**. Employees and paychecks stay as they are.
+**What everyone else sees in the books:** each approved paycheck is an entry in your books, and people without payroll access don't see it. The journal leaves payroll's entries out and says so. Account registers, the general ledger and the other reports have one line for each pay day and account, such as **Payroll, 4 paychecks**, so every balance and total is right for everybody. A bank account's register and its reconciliation keep each paycheck apart, because the bank statement does: the check number and the amount, without a name. A report sent on a schedule shows what the person who set it up may see.
+
+Three things to know:
+
+- With one paycheck on a pay day, its line is that person's pay, without the name. With one employee, wages on the profit and loss are that person's pay.
+- Whoever reconciles the bank account sees each net amount. To keep those apart too, pay people from a bank account of its own, or by direct deposit, which the bank shows as one amount.
+- A backup and the full data export hold everything. Only admins can make them.
+
+To turn it off again, use **Payroll → Payroll settings → Turn off payroll**. Employees and paychecks stay as they are, and their pages still open. The forms and files (941, 940, W-2s, DOL-4, G-1003, the bank's direct deposit files and the e-file data) stop until you turn payroll on again.
 
 ## Employees
 
@@ -388,7 +396,7 @@ A **pay stub** shows the paycheck's earnings (hours, rate and amount), each tax 
 
 - **Print pay stubs** on an approved run gives every employee's stub, one a page. A paycheck's own page has **Pay stub (PDF)**.
 - **Email pay stubs** on an approved run emails each employee who has an email address their own stub, attached. Those without one are listed so you can print theirs. Nothing is emailed until you press it, and a stub emailed in the last hour isn't sent again. A paycheck's own page has **Email pay stub**, where you can change the message before it goes.
-- The message's wording is **Settings → Email messages → Pay stub**. Pay stubs are only ever attached: never a link.
+- The message's wording is **Settings → Email messages → Pay stub**. Pay stubs are only ever attached: never a link. They go to the employee alone: the address in **Settings → Email → Send a copy to** gets no copy of pay stubs and W-2s. **Send a test** sends one to your own email address, so your user needs one.
 
 ## Employees seeing their own pay
 

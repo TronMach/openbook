@@ -289,6 +289,7 @@ public sealed class PayrollYearService(
     /// </summary>
     public async Task<(string FileName, byte[] Content)> G1003FileAsync(int year, CancellationToken ct = default)
     {
+        await EnsureOnAsync(ct);
         var report = await YearAsync(year, ct);
         var id = Efw2.GeorgiaWithholdingId(report.Settings.GeorgiaWithholdingId)
             ?? throw new DomainException("g1003.no_id", "Add your Georgia withholding number in Payroll settings first, as seven digits and two letters.");
@@ -304,6 +305,7 @@ public sealed class PayrollYearService(
     /// <summary>Form 940 for the year, filled from the IRS's fillable PDF.</summary>
     public async Task<(string FileName, byte[] Content)> Form940PdfAsync(int year, CancellationToken ct = default)
     {
+        await EnsureOnAsync(ct);
         if (!forms.Has940For(year))
             throw new DomainException("form940.no_form", $"This version of OpenBook doesn't have the IRS's Form 940 for {year} yet. Update OpenBook, or copy the figures from this page onto the form.");
         var report = await YearAsync(year, ct);
@@ -320,6 +322,7 @@ public sealed class PayrollYearService(
 
     public async Task<(string FileName, byte[] Content)> W2CopiesAsync(int year, Guid? employeeId = null, CancellationToken ct = default)
     {
+        await EnsureOnAsync(ct);
         if (!forms.HasW2For(year))
             throw new DomainException("formw2.no_form", $"This version of OpenBook doesn't have the IRS's Form W-2 for {year} yet. Update OpenBook.");
         var report = await YearAsync(year, ct);

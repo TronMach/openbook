@@ -184,6 +184,7 @@ internal sealed class DataExporter(OpenBookDbContext db, IUnitOfWork unitOfWork,
         md.AppendLine("## Conventions");
         md.AppendLine();
         md.AppendLine("- CSV is UTF-8 with a header row; empty means null.");
+        md.AppendLine("- Texts are exactly what was typed, by customers and donors too. A spreadsheet program reads one that starts with `=`, `+`, `-` or `@` as a formula: import the files with their columns set to text rather than opening them by double-clicking. (Reports and lists exported from OpenBook's pages guard against this.)");
         md.AppendLine("- Ids are GUIDs. A column that refers to another table says so below.");
         md.AppendLine("- Columns ending `Minor` are money in **cents** (integer): 12345 is 123.45 in the company's home currency.");
         md.AppendLine("- Columns ending `TenThousandths` are quantities, rates or percentages × 10,000: 15000 is 1.5.");

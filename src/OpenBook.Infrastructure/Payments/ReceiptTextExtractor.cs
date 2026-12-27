@@ -1,7 +1,8 @@
 using System.Diagnostics;
 using System.Text;
+using OpenBook.Application.Documents;
 using OpenBook.Application.Purchases;
-using UglyToad.PdfPig;
+using OpenBook.Infrastructure.Documents;
 
 namespace OpenBook.Infrastructure.Payments;
 
@@ -41,9 +42,9 @@ public sealed class ReceiptTextExtractor(string? tesseractPath) : IReceiptTextEx
     {
         try
         {
-            using var document = PdfDocument.Open(content);
+            using var document = UploadedPdf.Open(content);
             var text = new StringBuilder();
-            foreach (var page in document.GetPages().Take(MaxPages))
+            foreach (var page in document.GetPages(MaxPages))
             {
                 // Lines as they sit on the page: words grouped by their baseline, left to right.
                 foreach (var line in page.GetWords().GroupBy(w => Math.Round(w.BoundingBox.Bottom)).OrderByDescending(g => g.Key))
@@ -53,6 +54,10 @@ public sealed class ReceiptTextExtractor(string? tesseractPath) : IReceiptTextEx
             if (document.NumberOfPages > MaxPages)
                 text.Append(PagesLeftOut).Append(FormattableString.Invariant($" {MaxPages} of {document.NumberOfPages}]")).AppendLine();
             return text.Length == 0 ? null : Readable(text.ToString());
+        }
+        catch (PdfTooLargeException)
+        {
+            return DocumentTextNotes.TooLarge;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

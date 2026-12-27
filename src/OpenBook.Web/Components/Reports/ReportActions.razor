@@ -57,7 +57,13 @@
         var all = ReportParameters.Parse(uri.Query);
         _saved = all.Get("saved");
         _saveError = all.Get("saveError");
-        _starError = all.Get("starError");
+        // The address says which refusal; the words are ours, so a link can't put its own on the page.
+        _starError = all.Get("starError") switch
+        {
+            null => null,
+            "reports.star_limit" => L["Up to {0} reports can be starred. Take a star off one first.", OpenBook.Domain.Companies.ViewPreference.MaxStarred].Value,
+            _ => L["That report couldn't be starred."].Value,
+        };
         _query = WithoutMessages(uri.Query);
         _here = uri.AbsolutePath + (_query.Length > 0 ? "?" + _query : "");
         _starred = (await Views.StarredReportsAsync()).Contains(Key);

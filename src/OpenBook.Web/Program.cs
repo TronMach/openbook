@@ -386,6 +386,7 @@ async Task<int> ServeAsync(CancellationToken stopping)
             }));
             app.UseAuthorization();
             app.UseMiddleware<AccessMiddleware>();
+            app.UseMiddleware<PayrollSightMiddleware>();
             app.UseMiddleware<CustomerScopeMiddleware>();
             // API writes with an Idempotency-Key answer a repeat with the first response (after access is decided).
             app.UseMiddleware<IdempotencyMiddleware>();

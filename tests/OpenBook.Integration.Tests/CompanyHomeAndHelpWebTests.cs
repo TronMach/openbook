@@ -264,7 +264,7 @@ public sealed partial class SimpleViewWebTests
 
         await using (var scope = _app.Services.CreateAsyncScope())
         {
-            var recent = await scope.ServiceProvider.GetRequiredService<EmailService>().RecentAsync(1);
+            var recent = await scope.ServiceProvider.GetRequiredService<EmailService>().RecentAsync(1, (_, _) => Task.FromResult(true));
             Assert.True(Assert.Single(recent).IsText);
         }
     }

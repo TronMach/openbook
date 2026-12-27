@@ -53,7 +53,7 @@ public sealed class ReceiptService(
         var bytes = await attachments.GetContentAsync(file.Id, ct) ?? [];
         var text = await extractor.ExtractAsync(fileName, bytes, ct);
         var vendors = await store.ListVendorsAsync(ct);
-        var fields = ReceiptParser.Parse(text, vendors.Where(v => v.IsActive).Select(v => v.DisplayName));
+        var fields = ReceiptParser.Parse(text == Documents.DocumentTextNotes.TooLarge ? null : text, vendors.Where(v => v.IsActive).Select(v => v.DisplayName));
         var vendor = fields.Vendor is { } name ? vendors.FirstOrDefault(v => v.IsActive && string.Equals(v.DisplayName, name, StringComparison.OrdinalIgnoreCase)) : null;
         capture.Read(text, fields, vendor?.Id);
         await store.SaveChangesAsync(ct);

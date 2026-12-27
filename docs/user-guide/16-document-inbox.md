@@ -179,7 +179,7 @@ Take the checks to the bank as usual: OpenBook doesn't send pictures of checks t
 
 ## Bills by email
 
-Vendors can send their invoices straight to OpenBook, or you can forward them. Give OpenBook a mailbox of its own, such as bills@your-company; then an administrator fills in **Settings → Bills by email**: the IMAP server, user name and password (for Gmail an app password; for Microsoft 365 or Outlook.com choose **Microsoft's sign-in** and follow the steps on the page), and ticks **Read bills from this mailbox**.
+Vendors can send their invoices straight to OpenBook, or you can forward them. Give OpenBook a mailbox of its own, such as bills@your-company; then an administrator fills in **Settings → Bills by email**: the IMAP server, user name and password (for Gmail an app password; for Microsoft 365 or Outlook.com choose **Microsoft's sign-in** and follow the steps on the page), and ticks **Read bills from this mailbox**. A message too damaged to read is passed over and stays in the mailbox; until the next check, the page says so.
 
 Every 10 minutes the PDFs, scans and photos in new messages go into the document inbox as vendor invoices, read and matched like an upload, marked with who emailed them. Nothing is posted: each waits for someone to check it. Mail already in the mailbox when it's connected is left alone, the same file twice is taken once, small pictures (logos in signatures) are left out, and OpenBook only reads the mailbox, so messages stay where they are. **Check now** looks straight away.
 

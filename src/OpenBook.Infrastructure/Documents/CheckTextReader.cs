@@ -3,7 +3,6 @@ using System.Text;
 using OpenBook.Application.Documents;
 using OpenBook.Domain.Common;
 using OpenBook.Domain.Documents;
-using UglyToad.PdfPig;
 
 namespace OpenBook.Infrastructure.Documents;
 
@@ -61,7 +60,7 @@ public sealed class CheckTextReader(string? tesseractPath, string? micrTrainedDa
     {
         try
         {
-            using var document = PdfDocument.Open(content);
+            using var document = UploadedPdf.Open(content);
             if (document.NumberOfPages < 1)
                 return (null, null);
             var page = document.GetPage(1);
@@ -69,7 +68,7 @@ public sealed class CheckTextReader(string? tesseractPath, string? micrTrainedDa
             foreach (var line in page.GetWords().GroupBy(w => Math.Round(w.BoundingBox.Bottom)).OrderByDescending(g => g.Key))
                 text.AppendLine(string.Join(' ', line.OrderBy(w => w.BoundingBox.Left).Select(w => w.Text)));
             var gray = page.GetImages().OrderByDescending(i => (long)i.WidthInSamples * i.HeightInSamples)
-                .Select(StatementPages.Gray.From).FirstOrDefault(g => g is not null);
+                .Select(i => document.Picture(() => StatementPages.Gray.From(i))).FirstOrDefault(g => g is not null);
             return (text.Length == 0 ? null : TextCleaning.Clean(text.ToString()), gray is null ? null : (gray.Enlarged().ToPng(), ".png"));
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
