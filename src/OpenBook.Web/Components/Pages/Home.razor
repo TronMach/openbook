@@ -14,7 +14,7 @@
 @if (_company is not null)
 {
     @* Home is the company's own page (2026-12-21), the same in both views since the first-look review of that day: the
-       company and its figures, the day's work as steps (money in, money out, banking, payroll), what's waiting and the
+       company and its figures, the centers (2026-12-27), the day's work as steps (money in, money out, banking, payroll), what's waiting and the
        getting-started list, then the company card, switching company and help. *@
     <div class="wide">
     <div class="company-head">
@@ -43,6 +43,11 @@
             }
             <div class="home-more-figures"><a href="/dashboard">@L["See more figures"]</a></div>
         </div>
+    }
+
+    @if (_view is not null)
+    {
+        <HomeCenters User="HttpContext.User" View="_view" />
     }
 
     @if (_figures is not null)
@@ -142,6 +147,7 @@
 
 @code {
     private OpenBook.Domain.Companies.Company? _company;
+    private ViewState? _view;
     private bool _keyboardCard;
 
     /// <summary>"Work faster with the keyboard": a few keys and a link to all of them, until the person puts it away.</summary>
@@ -191,8 +197,8 @@
         _company = await Companies.GetCompanyAsync(HttpContext.RequestAborted);
         if (_company is null)
             return;
-        var view = await Views.CurrentAsync(HttpContext.RequestAborted);
-        _keyboardCard = view.ShortcutsCard;
+        _view = await Views.CurrentAsync(HttpContext.RequestAborted);
+        _keyboardCard = _view.ShortcutsCard;
         if (HttpContext.User.CanReach("/sales") || HttpContext.User.CanReach("/purchases"))
             _figures = await Workflow.FiguresAsync(CompanyTime.Today, HttpContext.RequestAborted);
         await LoadCompanyCardAsync();

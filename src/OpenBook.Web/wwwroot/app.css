@@ -1071,6 +1071,26 @@ button.small, .button.small { padding: 0.2rem 0.6rem; font-size: 0.85rem; min-he
 .company-head h1 { margin: 0; }
 .company-head p { margin: 0.15rem 0 0; }
 .company-logo { max-height: 4rem; max-width: 10rem; object-fit: contain; }
+/* Home's centers: as many beside each other as fit, two on a phone. */
+.home-centers { margin-bottom: 1rem; }
+.home-centers h2 { font-size: 1rem; margin: 0 0 0.5rem; }
+.home-centers ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: 0.5rem; }
+.home-centers a {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    height: 100%;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+}
+.home-centers a:hover, .home-centers a:focus { border-color: var(--accent); }
+.home-centers .area-icon { flex: none; color: var(--accent); }
+.home-centers span { min-width: 0; overflow-wrap: anywhere; }
 .home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
 .home-cards .card { margin: 0; }
 .home-cards h2 { font-size: 1.1rem; margin-top: 0; }

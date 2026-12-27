@@ -1,6 +1,7 @@
 using OpenBook.Domain.Companies;
 using Microsoft.Extensions.Localization;
 using OpenBook.Web.Localization;
+using OpenBook.Web.Security;
 
 namespace OpenBook.Web.Components;
 
@@ -357,6 +358,21 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
         }),
         ("/vendors/center", L["Vendor Center"]),
         ("/items/center", L["Item Center"]));
+
+    /// <summary>
+    /// What Home lists under Centers (2026-12-27), of those the person can open: the centers above, the menu's areas that
+    /// have no center of that name and start from their own page (stock, banking, payroll…), then the communications
+    /// center. Sales and purchases aren't repeated: the customers' and vendors' centers are the same work.
+    /// </summary>
+    public IReadOnlyList<PageLink> HomeCenters(System.Security.Claims.ClaimsPrincipal user, OpenBook.Application.Companies.ViewState view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        return [.. Centers(view.Edition).Links.OfType<PageLink>()
+            .Concat(Editions.Menu(view.Edition, view.Settlements, view.Dispatch, view.Payroll, view.Stock)
+                .Where(href => href is not ("/" or "/customers" or "/sales" or "/purchases")).Select(href => new PageLink(href, AreaLabel(href, view.Edition)!)))
+            .Append(new PageLink("/settings/communications", L["Communications center"]))
+            .Where(page => user.CanReach(page.Href))];
+    }
 
     /// <summary>Every group of pages for the edition: its menu's drop-downs, then the centers.</summary>
     public IReadOnlyList<PageGroup> Groups(Edition edition, bool settlements = false, bool dispatch = false, bool payroll = false) =>
