@@ -1,0 +1,138 @@
+@inherits OrderedComponent
+@inject IJSRuntime JS
+
+@* Adding lines to a sale by scanning (L25 I5), on interactive forms: scan.js hands each code over through the hidden box,
+   so a scanner's quick codes all arrive, in order. Closed until it's wanted; the camera and code box are the scanning pages'. *@
+<details class="scan scan-lines" data-scan-lines>
+    <summary>@L["Scan"]</summary>
+    <div class="field">
+        <label for="scan-code">@L["Barcode"]</label>
+        <div class="scan-box">
+            <input id="scan-code" data-scan-live maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-describedby="scan-hint" />
+            <button type="button" data-scan-add>@L["Add"]</button>
+        </div>
+        <input type="hidden" data-scan-code @onchange="ScannedAsync" />
+        <span class="hint" id="scan-hint">@L["Each scan adds a line, or one more to the line that's already there."]</span>
+    </div>
+    <ScanCamera />
+    <div role="status">
+        @if (_said is not null)
+        {
+            <p><strong>@_said</strong></p>
+        }
+    </div>
+    <div role="alert">
+        @if (_problem is not null)
+        {
+            <p class="alert error">@_problem</p>
+        }
+    </div>
+    @if (_several.Count > 0)
+    {
+        <p>@L["More than one product has the barcode {0}, written differently.", _code ?? ""] @L["Which one is it?"]</p>
+        <div class="actions">
+            @foreach (var one in _several)
+            {
+                <button type="button" class="secondary" @onclick="() => ChooseAsync(one)">@one.Item.Name@(one.Unit is null ? "" : $" ({one.Unit})")</button>
+            }
+            <button type="button" class="secondary" @onclick="() => ChooseAsync(null)">@L["None of these"]</button>
+        </div>
+    }
+</details>
+
+@code {
+    [Inject] private Operations Ops { get; set; } = default!;
+
+    /// <summary>Adds the product to the document; answers with what to say about it, or null when it can't be sold here.</summary>
+    [Parameter, EditorRequired] public Func<CodeMatch, Task<string?>> Add { get; set; } = default!;
+
+    private IReadOnlyList<CodeMatch> _several = [];
+    private string? _code;
+    private string? _said;
+    private string? _problem;
+
+    // Codes come faster than answers, and answers can overtake each other: they're worked through one at a time, in the
+    // order scanned, so what's said last is about the last scan. They wait while someone is choosing between products.
+    private readonly Queue<string> _codes = new();
+    private bool _working;
+
+    private Task ScannedAsync(ChangeEventArgs e)
+    {
+        if ((e.Value as string)?.Trim() is not { Length: > 0 } code)
+            return Task.CompletedTask;
+        _codes.Enqueue(code);
+        return WorkAsync();
+    }
+
+    private async Task WorkAsync()
+    {
+        if (_working)
+            return;
+        _working = true;
+        try
+        {
+            while (_several.Count == 0 && _codes.TryDequeue(out var code))
+            {
+                try
+                {
+                    await LookUpAsync(code);
+                }
+                catch (DomainException ex)
+                {
+                    (_said, _problem) = (null, ex.Message);
+                    await SoundAsync(false);
+                }
+
+                StateHasChanged();
+            }
+        }
+        finally
+        {
+            _working = false;
+        }
+    }
+
+    private async Task LookUpAsync(string code)
+    {
+        var found = await Ops.RunAsync(sp => sp.GetRequiredService<ItemService>().FindCodeAsync(code));
+        if (found.Count == 1)
+        {
+            await AddAsync(found[0]);
+            return;
+        }
+
+        (_code, _several, _said) = (code, found, null);
+        _problem = found.Count == 0 ? L["No product has the barcode {0}, so nothing was added.", code].Value : null;
+        await SoundAsync(false);
+    }
+
+    private async Task ChooseAsync(CodeMatch? match)
+    {
+        // A second click of the same choice.
+        if (_several.Count == 0)
+            return;
+        _several = [];
+        if (match is not null)
+            await AddAsync(match);
+        await WorkAsync();
+    }
+
+    private async Task AddAsync(CodeMatch match)
+    {
+        _said = await Add(match);
+        _problem = _said is null ? L["{0} can't be sold: it's inactive.", match.Item.Name].Value : null;
+        await SoundAsync(_said is not null);
+    }
+
+    private async Task SoundAsync(bool found)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("openBookScan.signal", found);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is gone; there's nobody to tell.
+        }
+    }
+}

@@ -132,6 +132,10 @@ If the connection drops while you're typing (a laptop asleep, the server restart
 
 If the customer has billable expenses, time or mileage waiting to be invoiced, they're listed on the form: tick the ones to add.
 
+### Scanning products onto a sale
+
+On a new invoice, sales receipt or estimate, open **Scan** above the lines and scan with the camera, a barcode scanner or by typing the number. Each scan adds a line, or one more to the line that's already there; a barcode on a case adds a case on a line of its own. Prices, tax and discounts work as when you choose the product yourself, so a customer's own prices apply once the customer is chosen. A barcode no product has adds nothing, and the page says so.
+
 ### Sending it
 
 The invoice page has **PDF** (open or print it) and **Email**. Email opens the message beside a live preview of what the customer will see: change the wording, add copies, choose the design, send a test to yourself, then send it now or schedule it with **Send later**. See [Email](29-email.md). Before the first email, an administrator sets up **Settings → Email**: choose **Send with an SMTP server** and fill in your email provider's server details (the page lists them for Gmail and Microsoft 365; Gmail needs an *app password*), or **Save to a folder instead of sending** to try things out (nothing reaches the customer; each message is saved as an `.eml` file in the `mail` folder beside the company file, on OpenBook Desktop `Documents\OpenBook\mail`, and the page names the folder). **Send test** checks it works.

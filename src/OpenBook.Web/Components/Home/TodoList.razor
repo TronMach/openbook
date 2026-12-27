@@ -111,6 +111,10 @@
         var scanned = await Get<ScanReceivingService>().ListReadyAsync();
         if (scanned.Count > 0)
             Add(scanned.Count, L["Scanned deliveries to check"], $"/purchases/scanned/{scanned[0].Id}", L["Nothing is received until someone finishes them"]);
+        // Orders picked by someone who can't invoice them (L25 I5).
+        var picked = (await Get<ScanPickService>().ListAsync()).Where(p => p.Session.Status == OpenBook.Domain.Inventory.ScanSessionStatus.Ready).ToList();
+        if (picked.Count > 0)
+            Add(picked.Count, L["Picked orders to invoice"], $"/sales/orders/{picked[0].Order.Id}?picked={picked[0].Session.Id}#invoice", L["Their stock leaves when the invoice is made"]);
         // Discounts past a salesperson's limit (L22 S6): the approvers see what waits, the salesperson what came back to them.
         var prices = await Get<PriceApprovalService>().ListAsync();
         Add(prices.Count(i => i.Approval == PriceApproval.Pending), L["Quotes and orders waiting for approval"], "/sales/approvals", L["Priced past a salesperson's discount limit"]);

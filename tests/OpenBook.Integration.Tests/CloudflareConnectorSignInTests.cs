@@ -58,7 +58,7 @@ public sealed class CloudflareConnectorSignInTests : IDisposable
 
     private bool SignInLeftBehind => Directory.EnumerateFileSystemEntries(_folder, "cloudflare-sign-in-*").Any() || _cloudflared.Homes.Any(Directory.Exists);
 
-    [Fact]
+    [AdministratorFact]
     public async Task The_web_name_typed_in_gets_an_address_to_the_public_port_and_the_sign_in_is_deleted()
     {
         var status = Setup().Status();
@@ -89,7 +89,7 @@ public sealed class CloudflareConnectorSignInTests : IDisposable
         Assert.Equal(("https://pay.example.com", "example.com", true), (Setup().Status().Address, Setup().Status().Domain, Setup().Status().Connected));
     }
 
-    [Fact]
+    [AdministratorFact]
     public async Task Staff_get_the_outside_port_and_their_own_name()
     {
         var outcome = await Connect(staff: true, name: "links", staffName: "office");
@@ -112,7 +112,7 @@ public sealed class CloudflareConnectorSignInTests : IDisposable
         Assert.Empty(_cloudflared.Commands);
     }
 
-    [Fact]
+    [AdministratorFact]
     public async Task Another_web_name_chosen_at_cloudflare_stops_before_anything_is_made()
     {
         _cloudflared.ChosenZone = OtherZone;
@@ -127,7 +127,7 @@ public sealed class CloudflareConnectorSignInTests : IDisposable
         Assert.Null(OutsideState.Read(Install()));
     }
 
-    [Fact]
+    [AdministratorFact]
     public async Task Where_the_sign_in_cant_read_the_domain_a_name_made_on_another_one_is_said()
     {
         _cloudflared.ChosenZone = OtherZone;
@@ -140,7 +140,7 @@ public sealed class CloudflareConnectorSignInTests : IDisposable
         Assert.Null(OutsideState.Read(Install())!.Cloudflare!.Record);
     }
 
-    [Fact]
+    [AdministratorFact]
     public async Task A_name_someone_else_uses_is_left_alone()
     {
         _cloudflare.Records["pay.example.com"] = "192.0.2.1";
@@ -161,7 +161,7 @@ public sealed class CloudflareConnectorSignInTests : IDisposable
         Assert.DoesNotContain(_cloudflared.Commands, c => c.Contains("--overwrite-dns", StringComparison.Ordinal));
     }
 
-    [Fact]
+    [AdministratorFact]
     public async Task Running_it_again_keeps_the_tunnel_and_the_address_and_can_add_staff()
     {
         Assert.True((await Connect()).Done);
@@ -178,7 +178,7 @@ public sealed class CloudflareConnectorSignInTests : IDisposable
         Assert.Contains("move them to other.com", (await Connect(domain: "other.com")).Message, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [AdministratorFact]
     public async Task Stopping_takes_away_the_address_the_tunnel_and_the_connector()
     {
         Assert.True((await Connect()).Done);
@@ -194,7 +194,7 @@ public sealed class CloudflareConnectorSignInTests : IDisposable
         Assert.False(SignInLeftBehind);
     }
 
-    [Fact]
+    [AdministratorFact]
     public async Task What_the_sign_in_cant_remove_is_left_to_the_person_with_its_name()
     {
         _cloudflare.Records["other.example.com"] = "192.0.2.1";
@@ -209,7 +209,7 @@ public sealed class CloudflareConnectorSignInTests : IDisposable
         Assert.Empty(_cloudflared.Tunnels);
     }
 
-    [Fact]
+    [AdministratorFact]
     public async Task Stopping_with_another_web_name_chosen_changes_nothing()
     {
         Assert.True((await Connect()).Done);
@@ -222,7 +222,7 @@ public sealed class CloudflareConnectorSignInTests : IDisposable
         Assert.Single(_cloudflared.Tunnels);
     }
 
-    [Fact]
+    [AdministratorFact]
     public async Task No_sign_in_in_time_changes_nothing()
     {
         _cloudflared.SignIn = false;

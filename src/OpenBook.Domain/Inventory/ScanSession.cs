@@ -16,6 +16,9 @@ public enum ScanPurpose
 
     /// <summary>Goods damaged, used or thrown away.</summary>
     TakeOut,
+
+    /// <summary>Picking a sales order's goods off the shelves (L25 I5).</summary>
+    Pick,
 }
 
 public enum ScanSessionStatus
@@ -52,13 +55,16 @@ public sealed class ScanSession
     /// <summary>The purchase order the goods were ordered on; null when they came without one.</summary>
     public Guid? PurchaseOrderId { get; private set; }
 
+    /// <summary>The sales order being picked.</summary>
+    public Guid? SalesOrderId { get; private set; }
+
     /// <summary>The packing slip in the document inbox it was started from; marked done when the session is finished.</summary>
     public Guid? DocumentId { get; private set; }
 
     /// <summary>Whose goods are arriving; null for the other purposes.</summary>
     public Guid? VendorId { get; private set; }
 
-    /// <summary>Where arriving goods go when there's no order to say so, the warehouse counted, or where goods leave; null for the default warehouse.</summary>
+    /// <summary>Where arriving goods go when there's no order to say so, the warehouse counted or picked in, or where goods leave; null for the default warehouse.</summary>
     public Guid? WarehouseId { get; private set; }
 
     /// <summary>The bin goods leave; null when they aren't in one.</summary>
@@ -85,7 +91,7 @@ public sealed class ScanSession
     /// <summary>The order made for what wasn't on <see cref="PurchaseOrderId"/>, or for everything when there was none.</summary>
     public Guid? MadeOrderId { get; private set; }
 
-    /// <summary>The adjustment or transfer it was finished into; null for a count that matched the books.</summary>
+    /// <summary>The adjustment, transfer or (for a picked order) invoice it was finished into; null for a count that matched the books.</summary>
     public Guid? MadeId { get; private set; }
 
     public StockPlace From => new(WarehouseId, BinId);
@@ -129,13 +135,24 @@ public sealed class ScanSession
         StartedAt = now.ToUniversalTime(),
     };
 
+    public static ScanSession StartPicking(Guid id, Guid salesOrderId, Guid? warehouseId, string by, DateTimeOffset now) => new()
+    {
+        Id = id,
+        Purpose = ScanPurpose.Pick,
+        SalesOrderId = salesOrderId,
+        WarehouseId = warehouseId,
+        FromChosen = true,
+        StartedBy = by,
+        StartedAt = now.ToUniversalTime(),
+    };
+
     public void MoveTo(StockPlace place) => SetPlaces(null, place);
 
     /// <summary>Where goods leave and go; null leaves one as it is.</summary>
     public void SetPlaces(StockPlace? from, StockPlace? to)
     {
         EnsureActive();
-        if (Purpose is ScanPurpose.Receive or ScanPurpose.Count || (to is not null && Purpose != ScanPurpose.Move))
+        if (Purpose is ScanPurpose.Receive or ScanPurpose.Count or ScanPurpose.Pick || (to is not null && Purpose != ScanPurpose.Move))
             throw new DomainException("scan.no_place", "Places are only chosen for goods that are moved or taken out.");
         var (leaves, goes) = (from ?? (FromChosen ? From : (StockPlace?)null), to ?? (ToChosen ? To : (StockPlace?)null));
         if (leaves is { } a && goes is { } b && a == b)
@@ -153,13 +170,13 @@ public sealed class ScanSession
         DocumentId ??= documentId;
     }
 
-    private string Noun => Purpose switch { ScanPurpose.Receive => "delivery", ScanPurpose.Count => "count", ScanPurpose.Move => "move", _ => "list" };
+    private string Noun => Purpose switch { ScanPurpose.Receive => "delivery", ScanPurpose.Count => "count", ScanPurpose.Move => "move", ScanPurpose.Pick => "pick", _ => "list" };
 
     public void EnsureScanning()
     {
         EnsureActive();
         if (Status == ScanSessionStatus.Ready)
-            throw new DomainException("scan.ready", $"This {Noun} is marked ready to check. Choose Go on scanning to add to it.");
+            throw new DomainException("scan.ready", $"This {Noun} is marked ready{(Purpose == ScanPurpose.Pick ? "" : " to check")}. Choose Go on scanning to add to it.");
     }
 
     public void EnsureActive()

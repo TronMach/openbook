@@ -96,6 +96,7 @@ public static class ScanEndpoints
         }).RequireAuthorization();
 
         MapStock(app);
+        MapPicking(app);
         return app;
     }
 
@@ -104,7 +105,8 @@ public static class ScanEndpoints
     {
         // The page for any session, whatever it's for (the audit log's links).
         app.MapGet("/inventory/scan-sessions/{id:guid}", async (Guid id, ScanSessions sessions, CancellationToken ct) =>
-            Results.Redirect(await sessions.GetAsync(id, ct) is { } session && ScanStockService.Handles(session.Purpose) ? $"/inventory/scanning/{id}" : $"/inventory/receive/{id}")).RequireAuthorization();
+            Results.Redirect(await sessions.GetAsync(id, ct) is not { } session ? $"{Receiving}/{id}"
+                : session.Purpose == ScanPurpose.Pick ? $"{Picking}/{id}" : ScanStockService.Handles(session.Purpose) ? $"{Stock}/{id}" : $"{Receiving}/{id}")).RequireAuthorization();
 
         // Fields: purpose (count, move or takeout), from (a warehouse or bin) and category.
         app.MapPost("/inventory/scanning/start", async (IFormCollection form, ScanStockService scans, CancellationToken ct) =>
@@ -196,6 +198,62 @@ public static class ScanEndpoints
         }).RequireAuthorization();
     }
 
+    /// <summary>
+    /// Picking a sales order by scanning (L25 I5), in the inventory area; its invoice is made on the order's own page, with
+    /// the pick's id in the form (<c>/sales/orders/{id}/invoice</c>).
+    /// </summary>
+    private static void MapPicking(IEndpointRouteBuilder app)
+    {
+        // Field: order.
+        app.MapPost("/inventory/picking/start", async (IFormCollection form, ScanPickService picks, CancellationToken ct) =>
+        {
+            try
+            {
+                var order = Id(form["order"]) ?? throw new DomainException("scan.order_required", "Choose the sales order to pick.");
+                return Results.Redirect($"{Picking}/{(await picks.StartAsync(order, ct)).Id}");
+            }
+            catch (DomainException ex)
+            {
+                return Results.Redirect($"{Picking}?error={Uri.EscapeDataString(ex.Message)}");
+            }
+        }).RequireAuthorization();
+
+        // Fields: entry, code; item and unit once the product is chosen from several with the code.
+        app.MapPost("/inventory/picking/{id:guid}/scan", async (Guid id, IFormCollection form, ScanPickService picks, CancellationToken ct) =>
+        {
+            var entry = Id(form["entry"]) ?? Guid.CreateVersion7();
+            var code = form["code"].ToString().Trim();
+            return await Back(id, async () =>
+            {
+                var several = await picks.AddAsync(id, new AddScanCommand(entry, code, 1m, Id(form["item"]), form["unit"].ToString() is { Length: > 0 } unit ? unit : null), ct);
+                return several.Count > 0 ? $"several={Uri.EscapeDataString(code)}" : $"last={entry}";
+            }, Picking);
+        }).RequireAuthorization();
+
+        // Fields: entry, item, was (the count the person saw) and quantity (what it should be), in single ones.
+        app.MapPost("/inventory/picking/{id:guid}/count", async (Guid id, IFormCollection form, ScanPickService picks, CancellationToken ct) =>
+        {
+            var entry = Id(form["entry"]) ?? Guid.CreateVersion7();
+            return await Back(id, async () =>
+            {
+                if (Id(form["item"]) is not { } item || FormNumbers.Number(form["was"]) is not { } was || FormNumbers.Number(form["quantity"]) is not { } quantity)
+                    throw new DomainException("scan.quantity_invalid", "Enter how many there are, or 0 for none.");
+                await picks.ChangeCountAsync(id, entry, item, was, quantity, ct);
+                return $"last={entry}";
+            }, Picking);
+        }).RequireAuthorization();
+
+        app.MapPost("/inventory/picking/{id:guid}/ready", async (Guid id, IFormCollection _, ScanPickService picks, CancellationToken ct) =>
+            await Back(id, async () => { await picks.MarkReadyAsync(id, ct); return ""; }, Picking)).RequireAuthorization();
+
+        app.MapPost("/inventory/picking/{id:guid}/go-on", async (Guid id, IFormCollection _, ScanPickService picks, CancellationToken ct) =>
+            await Back(id, async () => { await picks.GoOnAsync(id, ct); return ""; }, Picking)).RequireAuthorization();
+
+        app.MapPost("/inventory/picking/{id:guid}/drop", async (Guid id, IFormCollection _, ScanPickService picks, CancellationToken ct) =>
+            await Back(id, async () => { await picks.DropAsync(id, ct); return ""; }, Picking)).RequireAuthorization();
+    }
+
+    private const string Picking = "/inventory/picking";
     private const string Receiving = "/inventory/receive";
     private const string Stock = "/inventory/scanning";
 

@@ -1,6 +1,6 @@
 // The Scan page (/inventory/scan, L25): the camera, and looking a code up without leaving the page. A lookup fetches the
 // page itself for ?code=… and puts its #scan-result in place, so the server draws every answer once, and the page works the
-// same without this script. On a delivery being scanned (/inventory/receive/{id}) a scan is posted instead, one after the
+// same without this script. On a sale's form (data-scan-live) a code is handed to the form's own circuit. On a delivery being scanned (/inventory/receive/{id}) a scan is posted instead, one after the
 // other, and the answer put in place the same way. The barcode reader (zxing, about 1 MB, from this server) is loaded when the camera is first used.
 (() => {
     const formats = ['EAN13', 'EAN8', 'UPCA', 'UPCE', 'Code128', 'Code39', 'ITF', 'Codabar', 'QRCode', 'DataMatrix'];
@@ -91,6 +91,30 @@
         const hex = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
         return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
     };
+
+    // On an interactive form (a new invoice, say): the form listens to a hidden box of its own, so every code is told, the same
+    // one twice too, without the server's drawing getting in the way of the next one being typed.
+    function tell(box, code) {
+        const hidden = box.closest('[data-scan-lines]')?.querySelector('[data-scan-code]');
+        if (!hidden || !code) return;
+        hidden.value = code;
+        hidden.dispatchEvent(new Event('change', { bubbles: true }));
+        box.select();
+    }
+
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || e.isComposing || !(e.target instanceof HTMLInputElement) || !e.target.matches('[data-scan-live]')) return;
+        e.preventDefault();
+        tell(e.target, e.target.value.trim());
+    });
+
+    // Opened: the camera is offered and a scanner's box is ready, as when a scanning page opens. Closed: the camera is let go.
+    document.addEventListener('toggle', e => {
+        if (!(e.target instanceof Element) || !e.target.matches('[data-scan-lines]')) return;
+        if (!e.target.open) { stop(); return; }
+        begin();
+        if (window.matchMedia('(pointer: fine)').matches) $('#scan-code').select();
+    }, true);
 
     function take(form, code) {
         if (form.method !== 'post') { lookUp(code); return; }
@@ -223,7 +247,10 @@
                         taken = code;
                         seen = now;
                         const box = $('#scan-code');
-                        if (box?.form) {
+                        if (box?.matches('[data-scan-live]')) {
+                            box.value = code;
+                            tell(box, code);
+                        } else if (box?.form) {
                             box.value = code;
                             take(box.form, code);
                         }
@@ -240,9 +267,10 @@
     const printed = found => found.symbology === 'EANUPC' && /^0\d{12}$/.test(found.text) ? found.text.slice(1) : found.text.trim();
 
     document.addEventListener('click', async e => {
-        const button = e.target instanceof Element ? e.target.closest('[data-scan-start], [data-scan-stop], [data-scan-light], [data-scan-again]') : null;
+        const button = e.target instanceof Element ? e.target.closest('[data-scan-start], [data-scan-stop], [data-scan-light], [data-scan-again], [data-scan-add]') : null;
         if (!button) return;
         if (button.matches('[data-scan-again]')) pump();
+        else if (button.matches('[data-scan-add]')) { const box = $('#scan-code'); tell(box, box.value.trim()); }
         else if (button.matches('[data-scan-start]')) start(button.closest('[data-scan-camera]'));
         else if (button.matches('[data-scan-stop]')) stop();
         else if (camera) {
@@ -268,6 +296,8 @@
         // Ready for a barcode scanner, which types; on a phone this would only bring the keyboard up.
         if (window.matchMedia('(pointer: fine)').matches && document.activeElement === document.body) $('#scan-code').select();
     }
+
+    window.openBookScan = { signal };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', begin);
     else begin();
