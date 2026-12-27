@@ -105,6 +105,17 @@ public sealed class ScanPageTests(BrowserApp app)
             await BrowserTests.PickAsync(p, item, "tile-case", "Scan tile");
             var unit = p.Locator("select.unit").First;
             await Assertions.Expect(unit).ToHaveValueAsync("case", new() { Timeout = 20_000 });
+            // A choice sends the cursor on to the quantity, up to a second later (linegrid.js): going back to the box before
+            // that would have it taken away, and the list closed, in the middle of the next code.
+            try
+            {
+                await Assertions.Expect(p.Locator("[data-after-pick]:focus")).ToHaveCountAsync(1, new() { Timeout = 2000 });
+            }
+            catch (PlaywrightException)
+            {
+                // It stays where it is when the server took longer than that.
+            }
+
             // The single's own code, on the same line, puts it back.
             await BrowserTests.OpenPickerAsync(p, item);
             await item.FillAsync("TILE-1");

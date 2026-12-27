@@ -326,7 +326,17 @@ public sealed class FormFlowTests(BrowserApp app)
         {
             var send = p.Locator("#sync");
             if (await send.IsEnabledAsync())
-                await send.ClickAsync();
+            {
+                try
+                {
+                    await send.ClickAsync(new() { Timeout = 2000 });
+                }
+                catch (Exception ex) when (ex is TimeoutException or PlaywrightException)
+                {
+                    // The page's own send began, or finished, in between: the button waits with it.
+                }
+            }
+
             await Task.Delay(500);
             check = await Db(db => db.CapturedDocuments.AsNoTracking().SingleOrDefaultAsync(d => d.FileName == $"check-{tag}.png"));
         }
