@@ -1,0 +1,79 @@
+@page "/inventory/picking"
+@using OpenBook.Application.Inventory
+@inject ScanPickService Picks
+
+@* Choosing the sales order to pick by scanning (L25 I5), oldest first, as stock goes to them. *@
+<PageTitle>@L["Pick by scanning"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Pick by scanning"]</h1>
+        <ActionLink Class="button secondary" Href="/inventory">@L["Inventory"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/sales/orders/pick">@L["Pick list"]</ActionLink>
+    </div>
+    <p class="muted">@L["Scan the products as you take them off the shelves. OpenBook ticks them off, refuses what isn't on the order, and fills in the order's invoice with what was picked."]</p>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+
+    @if (_going.Count > 0)
+    {
+        <div class="card">
+            <h2>@L["Being picked"]</h2>
+            <ul class="todo-list">
+                @foreach (var one in _going)
+                {
+                    <li>
+                        <a href="/inventory/picking/@one.Session.Id">@one.Order.Number · @one.CustomerName</a>
+                        @if (one.Session.Status == ScanSessionStatus.Ready)
+                        {
+                            <span class="badge">@L["Ready to invoice"]</span>
+                        }
+                        <span class="muted">@L["Started by {0}, {1}", one.Session.StartedBy, one.Session.StartedAt.InCompanyTime().ToString("g")]</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+
+    <div class="card">
+        <h2>@L["Orders to pick"]</h2>
+        @if (_orders.Count == 0)
+        {
+            <p class="muted">@L["No open sales order has anything in stock to pick."]</p>
+        }
+        else
+        {
+            <PostForm Action="/inventory/picking/start" data-enhance="false">
+                <AntiforgeryToken />
+                <div class="field">
+                    <label for="pick-order">@L["Sales order"]</label>
+                    <select id="pick-order" name="order" data-search required>
+                        <option value="">@L["Choose…"]</option>
+                        @foreach (var (shipping, customer) in _orders)
+                        {
+                            <option value="@shipping.Order.Id">@shipping.Order.Number · @customer · @Labels.Date(shipping.Order.Date)@(shipping.Status == ShipStatus.Part ? " · " + L["part of it"] : "")</option>
+                        }
+                    </select>
+                    <span class="hint">@L["The oldest order is first: stock goes to it first."]</span>
+                </div>
+                <div class="actions"><button type="submit">@L["Start picking"]</button></div>
+            </PostForm>
+        }
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<PickSummary> _going = [];
+    private IReadOnlyList<(OrderShipping Shipping, string CustomerName)> _orders = [];
+
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _going = await Picks.ListAsync();
+        _orders = [.. (await Picks.OrdersToPickAsync()).Where(o => _going.All(g => g.Order.Id != o.Shipping.Order.Id))];
+    }
+}

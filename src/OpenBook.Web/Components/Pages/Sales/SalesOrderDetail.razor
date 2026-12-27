@@ -7,6 +7,7 @@
 @inject ItemService ItemService
 @inject OpenBook.Application.Purchases.DropShipService DropShip
 @inject VendorService VendorService
+@inject OpenBook.Application.Inventory.ScanPickService Picks
 
 <PageTitle>Sales order @(_order?.Number) · OpenBook</PageTitle>
 
@@ -30,6 +31,18 @@
         @if (_order.Status == SalesOrderStatus.Open)
         {
             <a class="button secondary" href="@($"/sales/orders/pick?order={_order.Id}")">@L["Pick list"]</a>
+            @if (_going is { } going)
+            {
+                <ActionLink Class="button secondary" Href="@($"/inventory/picking/{going.Id}")">@L["Being picked"]</ActionLink>
+            }
+            else if (_shipping?.Status is OpenBook.Application.Inventory.ShipStatus.Ready or OpenBook.Application.Inventory.ShipStatus.Part)
+            {
+                <PostForm Action="/inventory/picking/start" data-enhance="false" class="inline">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="order" value="@_order.Id" />
+                    <button type="submit" class="secondary">@L["Pick by scanning"]</button>
+                </PostForm>
+            }
         }
         @if (_order.Status == SalesOrderStatus.Open && !_progress.Started)
         {
@@ -75,7 +88,7 @@
         @if (_order.CanGoOut)
         {
             <PartialInvoiceForm Lines="_order.Lines" Progress="_progress" Action="@($"/sales/orders/{_order.Id}/invoice")" AllowPercent="true" Title="@L["Ship and invoice"].Value" Password="Password"
-                                Shipping="_shipping" Hint="@L["Each shipment is an invoice: its stock leaves with it, and what's left stays on the order. Priced as on the order; an amount discount goes on the first invoice, percent discounts and notes on each one, and tax is worked out on each invoice. Print the invoice with a packing slip design to go in the box."].Value" />
+                                Shipping="_shipping" Picked="_picked" Hint="@L["Each shipment is an invoice: its stock leaves with it, and what's left stays on the order. Priced as on the order; an amount discount goes on the first invoice, percent discounts and notes on each one, and tax is worked out on each invoice. Print the invoice with a packing slip design to go in the box."].Value" />
         }
 
         @if (_dropShip is { ToOrder.Count: > 0 } needs)
@@ -178,6 +191,10 @@
     // What stock lets it ship now, oldest orders served first; null once nothing is left to deliver.
     private OpenBook.Application.Inventory.OrderShipping? _shipping;
 
+    // L25 I5: the order's pick going on, and the one this page was opened to invoice.
+    private OpenBook.Domain.Inventory.ScanSession? _going;
+    private OpenBook.Application.Inventory.PickView? _picked;
+
     // What each item line still has to deliver; the order's own held stock is its to take.
     private IEnumerable<(Guid ItemId, decimal Quantity)> StillToDeliver =>
         _order!.Lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null && !l.DropShip && _progress!.Remaining.GetValueOrDefault(l.LineNumber) > 0m)
@@ -187,6 +204,7 @@
     [SupplyParameterFromQuery] private string? Error { get; set; }
     [SupplyParameterFromQuery] private string? Done { get; set; }
     [SupplyParameterFromQuery] private bool Password { get; set; }
+    [SupplyParameterFromQuery] private Guid? Picked { get; set; }
     [SupplyParameterFromQuery] private int DropShipped { get; set; }
 
     // L17 W4: the order's drop-ship lines still to buy and the purchase orders made for them; null without drop-ship lines.
@@ -219,7 +237,13 @@
         _company = await Settings.GetAsync();
         _progress = await Orders.ProgressAsync(Id);
         if (_order.Status == SalesOrderStatus.Open)
-            _shipping = (await Reservations.ShippingAsync()).FirstOrDefault(o => o.Order.Id == _order.Id);
+        {
+            _shipping = (await Reservations.ShippingAsync(_order.Id)).FirstOrDefault(o => o.Order.Id == _order.Id);
+            _going = await Picks.GoingAsync(_order.Id);
+            if (Picked is { } pick && pick == _going?.Id)
+                _picked = await Picks.GetAsync(pick);
+        }
+
         if (_order.Lines.Any(l => l.DropShip))
         {
             _dropShip = await DropShip.StatusAsync(_order.Id);

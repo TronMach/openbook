@@ -147,6 +147,13 @@ Total: about 20–35 M tokens. I1 and I2 come first: together they make stock li
 
 ## I5 Pick and sell (M)
 
+**Built 2026-12-26.** Rules in `inventory.md`. What differs from the plan below:
+
+- One pick is of one order; a pick list of several orders has a button for each.
+- Unlike deliveries and counts, a code no product has isn't kept on the list: it's refused, since the goods go back on the shelf.
+- Lot and serial items can be picked (the page says which lot), but the invoice takes the oldest as before, until I6.
+- **Scan** is on new invoices and receipts, and on new and changed estimates; not on corrections of posted documents, sales orders or credit memos.
+
 - **Pick:** open a pick list on the phone, in its place order. Scanning ticks lines off and refuses the wrong product in words. Finishing opens the order's invoice form with the picked quantities filled in; a short pick stays on backorder as now.
 - **Sell:** on an invoice, sales receipt or estimate, **Scan** adds a line, or one more of a line already there. Prices, tax and discounts come from the form's own rules.
 - Limits on salespeople (own customers, hidden prices) hold as on the pages these open from; add cases for them.

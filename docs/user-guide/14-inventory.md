@@ -249,7 +249,7 @@ Enter the date the goods came and select **Receive these goods**. When there was
 
 **When stock goes up.** Usually with the vendor's bill. To have goods in stock as soon as a delivery is finished, an accountant turns on receiving into stock in the approval settings ([Receiving goods](15-purchase-orders.md#receiving-goods)). Products with lot or serial numbers always come in with the bill, where the numbers are entered.
 
-**For someone who only works in the warehouse**, make a permission set with *standard* in inventory and nothing else, and tick **Hide what items cost** ([Users](08-users-and-backups.md)). They can scan deliveries and never see a cost.
+**For someone who only works in the warehouse**, make a permission set with *standard* in inventory and nothing else, and tick **Hide what items cost** ([Users](08-users-and-backups.md)). They can scan deliveries and pick orders, and never see a cost or a price on those pages.
 
 ## Counting and moving by scanning
 
@@ -283,6 +283,30 @@ Select **Start moving**, then scan the label of the place the goods leave, the g
 ### Damaged or used
 
 Under **Damaged or used**, choose where the goods are **Taken from** if you have several places, select **Start scanning** and scan them. On the check page enter a **Reason**, choose another **Adjustment account** if it isn't shrinkage (an office supplies expense, say), and select **Take these out of stock**. It makes one inventory adjustment.
+
+## Picking orders by scanning
+
+Scan an order's goods as you take them off the shelves. OpenBook ticks them off, refuses what isn't on the order, and fills in the invoice with what was picked. Nothing leaves stock until the invoice is made. Picking needs the *standard* role in inventory; the invoice needs it in sales.
+
+Start in one of these places:
+
+- **Inventory → Pick by scanning**: choose the **Sales order** (the oldest is first) and select **Start picking**.
+- On the sales order, or beside it on the [pick list](09-more-sales.md#shipping-orders-and-backorders), select **Pick by scanning**.
+
+Starting an order someone is already picking joins them, so two people can share it.
+
+1. The products are listed in the order of their bins, each with where to take it and how many. The next to pick are on top.
+2. **Scan** each one with the camera, a barcode scanner or by typing. Each scan ticks off one, or a whole case when the barcode is on a case. For many of the same, type the number and select **Set**.
+3. A product that isn't on the order, one more than it needs, and a barcode no product has are refused with a message and a different sound, and aren't counted. Put them back.
+4. **Invoice what's picked** opens the order at **Ship and invoice** with the picked quantities filled in. Check them, add the shipment details, and select **Create invoice**. What wasn't picked stays on the order as a backorder.
+
+If you can't open the invoice, select **Ready to invoice**: the order appears under **To do** on the home page of people with access to sales. **Go on scanning** opens it again. **Drop this pick** throws the scans away.
+
+- A bundle is picked by its parts. Only whole sets are invoiced, and only whole cases of a line ordered in cases; the page says what's left over.
+- Services on the order go on the invoice with the first goods picked. Lines [shipped by the vendor](09-more-sales.md#drop-shipping) aren't picked or filled in.
+- For products with lot or serial numbers, the page says which lot to take, but a scan doesn't record it: the invoice takes the oldest, as it does without scanning.
+
+To scan products straight onto an invoice, sales receipt or estimate, see [Scanning products onto a sale](04-sales.md#scanning-products-onto-a-sale).
 
 ## Barcode labels
 

@@ -273,6 +273,7 @@ public static class DependencyInjection
         services.AddScoped<OpenBook.Application.Inventory.ScanSessions>();
         services.AddScoped<OpenBook.Application.Inventory.ScanReceivingService>();
         services.AddScoped<OpenBook.Application.Inventory.ScanStockService>();
+        services.AddScoped<OpenBook.Application.Inventory.ScanPickService>();
         return services;
     }
 }

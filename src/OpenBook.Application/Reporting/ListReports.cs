@@ -380,7 +380,7 @@ public sealed class ListReports(
         var names = await customers.FullNamesAsync(ct);
         var today = CompanyTime.Today;
         var rows = new List<ReportTableRow>();
-        foreach (var order in await reservations.ShippingAsync(ct))
+        foreach (var order in await reservations.ShippingAsync(ct: ct))
         {
             foreach (var line in order.Lines.Where(l => l.Backordered > 0m))
             {

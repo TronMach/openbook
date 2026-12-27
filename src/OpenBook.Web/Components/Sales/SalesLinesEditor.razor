@@ -5,6 +5,10 @@
 @using OpenBook.Domain.CustomFields
 @inject Operations Ops
 
+@if (Scan)
+{
+    <ScanLines Add="AddScannedAsync" />
+}
 <div class="table-wrap">
     <table class="data entry">
         <thead>
@@ -653,6 +657,45 @@
         line.AutoPrice = _context is not null;
         line.PriceSource = null;
         return Changed();
+    }
+
+    /// <summary>
+    /// Lets products be scanned onto the document (L25 I5): new invoices, sales receipts and estimates.
+    /// </summary>
+    [Parameter]
+    public bool Scan { get; set; }
+
+    /// <summary>
+    /// One more of the scanned product, or a line for it as picking it makes, so prices, tax and fields are the form's own.
+    /// A line that isn't simply so many of the product (its lots chosen, or drop shipped) gets a line beside it.
+    /// </summary>
+    private async Task<string?> AddScannedAsync(CodeMatch match)
+    {
+        if (Items.FirstOrDefault(i => i.Id == match.Item.Id) is not { IsActive: true } item)
+            return null;
+        var unit = item.Units.FirstOrDefault(u => u.Name == match.Unit)?.Name;
+        var line = Lines.FirstOrDefault(l => !l.IsDiscount && l.ItemId == item.Id && l.Unit == unit
+            && !l.DropShip && !l.WriteOff && string.IsNullOrWhiteSpace(l.Lots) && l.Quantity is null or > 0m);
+        if (line is not null)
+        {
+            line.Quantity = (line.Quantity ?? 0m) + 1m;
+            await Changed();
+        }
+        else
+        {
+            // Above the blank line waiting at the end, and complete before anything is waited for: the next scan may come meanwhile.
+            line = new SalesLineModel();
+            Lines.Insert(Lines.Count > 0 && LineGrid.IsWaiting(Lines, Lines[^1], IsBlank) ? Lines.Count - 1 : Lines.Count, line);
+            var picked = PickItem(line, new ChangeEventArgs { Value = item.Id.ToString() });
+            if (unit is not null)
+                line.Unit = unit;
+            await picked;
+            if (unit is not null)
+                await SetUnit(line, item, new ChangeEventArgs { Value = unit });
+        }
+
+        var count = $"{Labels.Quantity(line.Quantity ?? 0m)} {line.Unit ?? item.Unit}".Trim();
+        return $"{item.Name} × {count}";
     }
 
     // A scanned code says which unit it's printed on, so a case's puts the line in cases (L25).

@@ -109,6 +109,7 @@ public sealed class ScanSessions(IScanStore store, ItemService items, IUnitOfWor
         Purpose = s.Purpose.ToString(),
         Status = s.Status.ToString(),
         s.PurchaseOrderId,
+        s.SalesOrderId,
         s.DocumentId,
         s.VendorId,
         s.WarehouseId,

@@ -854,6 +854,10 @@ public sealed class AccessRulesTests
     [InlineData("/inventory/scanning/0190a7a2-0000-7000-8000-000000000000/scan", "POST", UserRole.Standard)]
     [InlineData("/inventory/scanning/0190a7a2-0000-7000-8000-000000000000/places", "POST", UserRole.Standard)]
     [InlineData("/inventory/scanning/0190a7a2-0000-7000-8000-000000000000/finish", "POST", UserRole.Standard)]
+    [InlineData("/inventory/picking", "GET", UserRole.ViewOnly)]
+    [InlineData("/inventory/picking/start", "POST", UserRole.Standard)]
+    [InlineData("/inventory/picking/0190a7a2-0000-7000-8000-000000000000/scan", "POST", UserRole.Standard)]
+    [InlineData("/inventory/picking/0190a7a2-0000-7000-8000-000000000000/drop", "POST", UserRole.Standard)]
     [InlineData("/purchases/scanned/0190a7a2-0000-7000-8000-000000000000", "GET", UserRole.ViewOnly)]
     [InlineData("/purchases/scanned/0190a7a2-0000-7000-8000-000000000000/finish", "POST", UserRole.Standard)]
     [InlineData("/items/0190a7a2-0000-7000-8000-000000000000/barcodes", "POST", UserRole.Standard)]
@@ -966,6 +970,12 @@ public sealed class AccessRulesTests
         // A count or a move is the warehouse's own from start to finish.
         Assert.True(AccessRules.Allows(warehouse, "/inventory/scanning/x/finish", "POST", out _));
         Assert.False(AccessRules.Allows(buyer, "/inventory/scanning/x/finish", "POST", out _));
+        // An order is picked by the warehouse and invoiced by someone with sales.
+        var seller = Principal(UserRole.Standard, new Dictionary<string, UserRole> { ["sales"] = UserRole.Standard });
+        Assert.True(AccessRules.Allows(warehouse, "/inventory/picking/x/scan", "POST", out _));
+        Assert.False(AccessRules.Allows(warehouse, "/sales/orders/x/invoice", "POST", out _));
+        Assert.False(AccessRules.Allows(seller, "/inventory/picking/x/scan", "POST", out _));
+        Assert.True(AccessRules.Allows(seller, "/sales/orders/x/invoice", "POST", out _));
     }
 
     [Fact]
