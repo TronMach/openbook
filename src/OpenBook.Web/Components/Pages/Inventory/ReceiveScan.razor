@@ -1,0 +1,267 @@
+@page "/inventory/receive/{Id:guid}"
+@using OpenBook.Application.Inventory
+@inject ScanReceivingService Scans
+@inject ItemService Items
+
+@* A delivery being scanned (L25 I2). scan.js posts each scan and puts this page's #scan-result in place; without script
+   each scan is an ordinary form post. Items and quantities only: no cost or price, whoever looks. *@
+<PageTitle>@L["Receive by scanning"] · OpenBook</PageTitle>
+
+@if (_view is not { } view)
+{
+    <div class="card"><p>@L["That delivery isn't here any more."] <a href="/inventory/receive">@L["Receive by scanning"]</a></p></div>
+    return;
+}
+
+<div class="wide scan">
+    <div class="toolbar">
+        <h1>@L["Receiving from {0}", view.Vendor.DisplayName]</h1>
+        <ActionLink Class="button secondary" Href="/inventory/receive">@L["All deliveries"]</ActionLink>
+    </div>
+    <p>
+        @if (view.Order is { } order)
+        {
+            @L["Against purchase order {0}.", order.Number]
+        }
+        else
+        {
+            @L["No order: one is made from what you scan."]
+        }
+        @if (view.Slip is { } slip)
+        {
+            <text> </text>@L["Packing slip {0}.", slip.Number ?? slip.FileName]
+        }
+    </p>
+
+    @if (view.Session.Status == ScanSessionStatus.Open)
+    {
+        @if (view.StockNow && view.Tracked.Count > 0)
+        {
+            <p class="alert notice">@L["{0}: scan the label with the lot or serial number, or type the number when you're asked. Without it, these come into stock with the vendor's bill.", string.Join(", ", view.Tracked.Select(i => i.Name))]</p>
+        }
+        <ScanBox Action="@At("scan")" Hint="@L["Each scan adds one, or one case when the code is on a case. For a full box, scan one and type the count in the list."]" />
+    }
+    <div class="visually-hidden" role="status" data-scan-said></div>
+
+    <div id="scan-result" data-outcome="@Outcome" data-said="@Said">
+        @if (Error is not null)
+        {
+            <div class="alert error" role="alert">@Error</div>
+        }
+        <ScanSeveral Action="@At("scan")" Code="@Several" Found="_several" />
+        @if (_asking)
+        {
+            <ScanLot Action="@At("scan")" Code="@LotFor" ItemId="LotItem" Unit="@LotUnit" Known="_lots" MayGoWithout="true" />
+        }
+        @if (_last is { } last)
+        {
+            <div class="card">
+                <h2 class="scan-name">@last.Item.Name</h2>
+                @if (NumberSaid(last.Item, view.Last, L) is { } number)
+                {
+                    <p>@number</p>
+                }
+                <p class="scan-count">@(last.OnOrder ? L["{0} of {1}", Number(last.Count), Quantity(last, last.Expected)] : Quantity(last, last.Scanned))</p>
+                @if (Note(last) is { } note)
+                {
+                    <p class="alert notice">@note</p>
+                }
+            </div>
+        }
+        else if (view.Last is { ItemId: null, Quantity: > 0m } unread && view.Unknown.FirstOrDefault(u => Same(u.Code, unread.Code)) is not null)
+        {
+            <div class="card">
+                <h2>@L["No product has this barcode"]</h2>
+                <p class="scan-count">@unread.Code</p>
+                <p>@L["It's on the list below. Go on scanning, and settle it before the delivery is finished."]</p>
+            </div>
+        }
+
+        @switch (view.Session.Status)
+        {
+            case ScanSessionStatus.Ready:
+                <div class="alert notice" role="status">@L["Ready to check: someone with access to purchases finishes it."]</div>
+                break;
+            case ScanSessionStatus.Done:
+                <div class="alert success" role="status">@L["Received."]</div>
+                break;
+            case ScanSessionStatus.Dropped:
+                <div class="alert notice" role="status">@L["Dropped: nothing was received."]</div>
+                break;
+        }
+
+        <ScanUnknown Action="@At("unknown/remove")" Codes="view.Unknown" CanRemove="_scanning" />
+
+        @if (_rows.Count > 0)
+        {
+            <h2>@L["Products"]</h2>
+            <table class="data">
+                <thead>
+                    <tr>
+                        <th>@L["Product"]</th>
+                        @if (_expects)
+                        {
+                            <th class="num">@L["To come"]</th>
+                        }
+                        @if (view.Slip is not null)
+                        {
+                            <th class="num">@L["On the slip"]</th>
+                        }
+                        <th class="num">@L["Scanned"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _rows)
+                    {
+                        <tr>
+                            <td>
+                                @row.Item.Name
+                                @if (_expects && Note(row) is { } about)
+                                {
+                                    <br /><span class="muted">@about</span>
+                                }
+                            </td>
+                            @if (_expects)
+                            {
+                                <td class="num">@Quantity(row, row.Expected)</td>
+                            }
+                            @if (view.Slip is not null)
+                            {
+                                <td class="num">@Quantity(row, row.OnSlip ?? 0m)</td>
+                            }
+                            <td class="num">
+                                @if (row.Lots.Count > 0)
+                                {
+                                    @Quantity(row, row.Scanned)
+                                    <ScanLotCounts Action="@At("count")" Item="row.Item" Lots="row.Lots" Editable="_scanning" />
+                                }
+                                else if (_scanning)
+                                {
+                                    <PostForm Action="@At("count")" data-enhance="false" data-scan-send="true">
+                                        <AntiforgeryToken />
+                                        <input type="hidden" name="entry" value="@Guid.CreateVersion7()" />
+                                        <input type="hidden" name="item" value="@row.Item.Id" />
+                                        <input type="hidden" name="unit" value="@row.CountUnit" />
+                                        <input type="hidden" name="was" value="@Plain(row.Count)" />
+                                        <div class="scan-set">
+                                            <input name="quantity" class="amount" inputmode="decimal" autocomplete="off" value="@Plain(row.Count)" aria-label="@L["How many {0}", Named(row)]" />
+                                            <button type="submit" class="secondary" aria-label="@L["Set the count of {0}", row.Item.Name]">@L["Set"]</button>
+                                        </div>
+                                    </PostForm>
+                                }
+                                else
+                                {
+                                    @Quantity(row, row.Scanned)
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        @if (view.Session.IsActive)
+        {
+            <div class="actions" style="margin-top: 1rem">
+                <ActionLink Class="button" Href="@($"/purchases/scanned/{Id}")">@L["Check and finish"]</ActionLink>
+            </div>
+            @if (_scanning)
+            {
+                <PostForm Action="@At("ready")" data-enhance="false">
+                    <AntiforgeryToken />
+                    <div class="actions"><button type="submit" class="secondary">@L["Ready to check"]</button></div>
+                    <p class="hint">@L["For someone else to finish: it goes on the home page of people with access to purchases."]</p>
+                </PostForm>
+            }
+            else
+            {
+                <PostForm Action="@At("go-on")" data-enhance="false">
+                    <AntiforgeryToken />
+                    <div class="actions"><button type="submit" class="secondary">@L["Go on scanning"]</button></div>
+                </PostForm>
+            }
+            <PostForm Action="@At("drop")" data-enhance="false">
+                <AntiforgeryToken />
+                <div class="actions"><button type="submit" class="secondary" data-confirm="@L["Drop this delivery? What was scanned is thrown away and nothing is received."]">@L["Drop this delivery"]</button></div>
+            </PostForm>
+        }
+    </div>
+</div>
+
+@code {
+    private ReceivingView? _view;
+    private IReadOnlyList<CodeMatch> _several = [];
+    private IReadOnlyList<ScannedRow> _rows = [];
+    private ScannedRow? _last;
+    private bool _scanning;
+    private bool _asking;
+    private IReadOnlyList<string> _lots = [];
+    private bool _expects;
+
+    [Parameter] public Guid Id { get; set; }
+
+    /// <summary>The scan just made.</summary>
+    [SupplyParameterFromQuery] private Guid? Last { get; set; }
+
+    /// <summary>A code several products have, to choose from.</summary>
+    [SupplyParameterFromQuery] private string? Several { get; set; }
+
+    /// <summary>A code whose product goes by lot or serial number, and which product: its number is asked for.</summary>
+    [SupplyParameterFromQuery] private string? LotFor { get; set; }
+    [SupplyParameterFromQuery] private Guid? LotItem { get; set; }
+    [SupplyParameterFromQuery] private string? LotUnit { get; set; }
+
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _view = await Scans.GetAsync(Id, Last);
+        if (_view is null)
+            return;
+        _scanning = _view.Session.Status == ScanSessionStatus.Open;
+        // Once it's finished the order has taken the goods, so what was still to come isn't there to compare with.
+        _expects = _view.Order is not null && _view.Session.IsActive;
+        _rows = _view.Session.IsActive ? _view.Rows : [.. _view.Rows.Where(r => r.Scanned != 0m)];
+        if (_scanning && Several is { } code)
+            _several = (await Items.ReadCodeAsync(code)).Found;
+        _asking = _scanning && LotFor is not null && LotItem is not null;
+        // Lots scanned already on this delivery: the next box is likely of the same.
+        if (_asking)
+            _lots = [.. (_view.RowOf(LotItem)?.Lots ?? []).Where(l => l.Number is not null && l.Quantity > 0m && _view.RowOf(LotItem)!.Item.Tracking == OpenBook.Domain.Inventory.ItemTracking.Lot).Select(l => l.Number!).TakeLast(6)];
+        // A code settled since it was scanned is a product's by now.
+        if (_scanning && _view.Last is { } last)
+            _last = _view.RowOf(last.ItemId ?? (_view.Unknown.Any(u => Same(u.Code, last.Code)) ? null : (await Items.FindCodeAsync(last.Code)).FirstOrDefault()?.Item.Id));
+    }
+
+    // What scan.js sounds: found, or something to look at.
+    private string Outcome => Error is not null ? "error" : _several.Count > 0 ? "several" : _asking ? "lot"
+        : _last is { } row ? _view!.Order is not null && row.Extra > 0m && !row.NotWhole ? "extra" : "found"
+        : _view!.Last is { ItemId: null, Quantity: > 0m } ? "unknown" : "";
+
+    private string? Said => _last is { } row ? $"{row.Item.Name}, {Quantity(row, row.Scanned)}. {(_expects ? Note(row) : null)}".Trim() : Outcome == "unknown" ? L["No product has this barcode"].Value : null;
+
+    private string? Note(ScannedRow row) =>
+        !_expects ? null
+        : !row.OnOrder ? L["Not on the order"].Value
+        : row.NotWhole ? L["{0} isn't an exact part of a {1}: choose what to do with the rest when you finish", Number(row.Extra), _view!.Order!.Lines.First(l => l.ItemId == row.Item.Id).UnitName ?? ""].Value
+        : row.Extra > 0m ? L["{0} more than ordered", Quantity(row, row.Extra)].Value
+        : row.Missing > 0m ? L["{0} still to scan", Quantity(row, row.Missing)].Value : L["All here"].Value;
+
+    private string At(string action) => $"/inventory/receive/{Id}/{action}";
+
+    /// <summary>The lot or serial number just scanned, in words.</summary>
+    internal static string? NumberSaid(Item item, ScanEntry? entry, Microsoft.Extensions.Localization.IStringLocalizer L) => entry?.NumberFor(item.Tracking) is not { } number ? null
+        : (item.Tracking == OpenBook.Domain.Inventory.ItemTracking.Serial ? L["Serial number {0}", number].Value : L["Lot {0}", number].Value)
+            + (entry.ExpiresOn is { } on ? $" · {L["expires {0}", Labels.Date(on)]}" : "");
+
+    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    private static string Plain(decimal quantity) => quantity.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+
+    internal static string Number(decimal quantity) => quantity.ToString("#,0.####", System.Globalization.CultureInfo.CurrentCulture);
+
+    internal static string Quantity(ScannedRow row, decimal units) =>
+        (row.CountUnit ?? row.Item.Unit) is { } unit ? $"{Number(units / row.CountFactor)} {unit}" : Number(units / row.CountFactor);
+
+    private static string Named(ScannedRow row) => row.CountUnit is { } unit ? $"{row.Item.Name} ({unit})" : row.Item.Name;
+}

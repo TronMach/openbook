@@ -21,7 +21,7 @@ If you sell goods you keep in stock, make them **inventory** items. OpenBook the
 - **Minimum order** and **Sold only in whole packs** (below).
 - **Costing**: **FIFO (first in, first out)**, or **Weighted average**, which costs every sale at the average of what's on hand.
 - **Lot or serial numbers**: none, lots, or serial numbers (below).
-- **Barcode**: scanning it into any item picker chooses the item.
+- **Barcode**: scanning it into any item picker chooses the item, and [the Scan page](#scanning-looking-a-product-up) looks it up.
 - **Selling more than is on hand**: follow the company's setting, or always or never allow it for this item (below).
 
 Once stock has moved, the type, asset account, costing and lot/serial setting are fixed, so the history stays consistent.
@@ -41,7 +41,7 @@ An item's **Unit** (such as "each") is its *base unit*: stock, cost and quantity
 - **Unit**: its name, such as "case" or "box".
 - **How many**: how many base units are in one, such as 12. It can be less than one, such as a "half" of 0.5.
 - **Price** (optional): the price of one. Blank charges the item's price times how many are in it, so a case of 12 at 1.00 each is 12.00. A lower case price gives a case discount.
-- **Barcode** (optional): scanning it into an item picker finds the item. No two items or units can share a barcode.
+- **Barcode** (optional): scanning it into an item picker on a sales or purchase line finds the item and puts the line in that unit. No two items or units can share a barcode.
 
 On invoices, sales receipts, estimates, sales orders and credit memos, and on purchase orders, bills and vendor credits, a line for such an item has a unit choice beside its quantity. The quantity and price (or cost) are then per that unit: "2 case at 11.00" is 22.00 and takes 24 each from stock. Picking a unit puts in its price; automatic prices (price levels, quantity breaks and price rules) move a unit's price by the same share as the item's, and quantity breaks count base units across the document's lines. Documents and printed forms show the unit beside the line, for example "Widget (case of 12 each)", with the unit's barcode in the SKU column.
 
@@ -105,6 +105,8 @@ For a full stock count, **Inventory → Count sheet** prints the **Physical inve
 
 Then **Inventory → Count stock**: choose the warehouse (when there's more than one), the **count date** and the **adjustment account**, and enter what was counted for each item; leave an item blank to skip it. **Record the count** makes one inventory adjustment for the differences between the counts and the books on that date: stock found comes in at the item's purchase cost, stock missing goes out at its cost. If everything matched, nothing is posted. Items with lot or serial numbers are counted on an ordinary adjustment, lot by lot.
 
+To count with a phone or a barcode scanner instead, see [Counting and moving by scanning](#counting-and-moving-by-scanning).
+
 ## Items spreadsheet
 
 To change many items at once, or keep a list outside OpenBook, use **Inventory → Items spreadsheet** (`/inventory/items/import`).
@@ -112,6 +114,7 @@ To change many items at once, or keep a list outside OpenBook, use **Inventory �
 **Download items.csv** gives one row per product or service, inactive ones too. Each row has:
 
 - **Item ID** and **Item** (the name), then **Type**, **Active**, **Description**, **Category** and **Barcode**.
+- **Other barcodes**, separated by semicolons. One printed on a unit has the unit after an equals sign: `5012345678900; 15012345678907 = case`.
 - Pricing: **Price**, **Purchase cost**, **Quantity breaks** (written like `10: 5%; 50: 8.00`, meaning 5% off from 10 units and 8.00 each from 50), and a **Price level:** column for each per-item price level.
 - **Taxable**, the accounts (full name or number), **Cost method**, **Tracking**, **Preferred vendor**, the reorder settings, **Weight** and **Volume** per unit, and **Unit**, **Pack** and **Pack size** (a blank cell clears them; a blank **Pack** clears the size too), **Whole packs only** (Yes or No) and **Minimum order** (blank for none).
 - **On hand** in the warehouse you choose.
@@ -121,7 +124,7 @@ Change it in a spreadsheet, add rows for new items (leave their Item ID blank, a
 
 - Rows match items by Item ID, so a changed name renames the item. Without an ID they match by name.
 - A column you delete changes nothing.
-- A blank cell keeps the type, active, price, purchase cost, taxable, accounts, cost method and tracking, and clears everything else (description, category, barcode, vendor, reorder settings, quantity breaks, level prices, custom fields).
+- A blank cell keeps the type, active, price, purchase cost, taxable, accounts, cost method and tracking, and clears everything else (description, category, barcode, other barcodes, vendor, reorder settings, quantity breaks, level prices, custom fields).
 - A changed **On hand** becomes one inventory adjustment dated **Stock changes dated**, against **Inventory Shrinkage** or, for starting stock, **Opening Balance Equity**, by what the cell was changed by: 10 changed to 12 adds two. A blank On hand leaves stock alone. Items with lot or serial numbers are adjusted lot by lot instead.
 - Price rules aren't in the file: they cover many items and live under **Pricing**.
 - A column OpenBook doesn't have is listed under **Columns OpenBook doesn't have**: tick it to make an item custom field (text) of that name and fill it in from the file. Making custom fields needs the accountant role. One file can make at most 100.
@@ -155,11 +158,13 @@ Once you have two warehouses, invoices, receipts, credit memos and bills get a *
 
 **Transfer** moves stock between warehouses and bins. It doesn't change its cost and posts nothing. The item's page shows stock by warehouse, bin and lot.
 
+**Print place labels** on the Warehouses page prints a sheet with a barcode for every warehouse and bin in use. Stick them on the shelves to [move goods by scanning](#moving-goods). A label stays right when you rename the bin.
+
 ## Lots and serial numbers
 
 For items tracked by **lot** (batches, with expiry dates) or **serial number** (one per unit):
 
-- **Receiving** (bills, adjustments, builds) must name them. Write lots as `A-1 x 3; B-2 x 2`, or one lot alone for the whole line; serials as `S1, S2, S3`.
+- **Receiving** (deliveries, bills, adjustments, builds) must name them. Write lots as `A-1 x 3; B-2 x 2`, or one lot alone for the whole line; serials as `S1, S2, S3`.
 - **Selling**: name the lots or serials on the line, or leave them blank to take the oldest. The ones actually used are kept on the line and printed on the invoice.
 - A warehouse or bin with stock in it can't be made inactive: transfer the stock out first.
 - **Expiry dates** for lots are set on the item's page. Automatic picks take the soonest-expiring lot first and skip expired ones. The Inventory page lists lots expiring soon.
@@ -191,6 +196,139 @@ Freight, duty and customs charges are part of what stock cost you. **Inventory �
 5. **Post landed cost**.
 
 The part for stock on hand on the landed cost's date raises its cost; the part for stock already sold by then goes to cost of goods sold. A sale dated before a landed cost isn't charged any of it. If stock that was on hand then has since been sold, the cost stays with what's left of that delivery and goes to cost of goods sold as it sells.
+
+## Scanning: looking a product up
+
+**Inventory → Scan** tells you what a barcode is and what you have of it. There are three ways to give it a code:
+
+- **Use the camera** (phones, tablets and computers with a camera): allow the camera when the browser asks, then hold the bars inside the frame. The page beeps and, on phones that can, buzzes: once when the product is found, twice when it isn't. **Light** turns the phone's light on where the phone allows it. **Stop the camera** when you're done; it also stops when you leave the page or lock the phone.
+- **A barcode scanner** connected by USB or Bluetooth: scan while the **Barcode** box is selected.
+- **Typing** the number under the bars, then **Look up**.
+
+A code on a case can say more than the product: many food, medicine and supply cases carry a **GS1** barcode or square code with the lot, the expiry date and how many are inside. OpenBook reads those too, and shows the lot, when it expires and how much of it you have.
+
+The answer shows the quantity on hand (by warehouse and bin when you use them), what's held for sales orders, what's on purchase orders and the reorder point. A case's barcode also says how many are in it. Costs and prices aren't shown.
+
+**When no product has the barcode**, choose what it is (both need the *standard* role):
+
+- **It's a product we have**: find the product, select **Continue**, say whether the barcode is printed on a single one or on one of its units, and select **Add the barcode**.
+- **New product** opens a new product with the barcode filled in, and comes back to the Scan page once it's saved.
+
+**The camera needs an https address.** Browsers only allow a camera on a secure page, so at an address like `http://192.168.1.20:5080` the page says so and offers the other two ways. [Reaching OpenBook from outside](08-users-and-backups.md#reaching-openbook-from-outside) gives it an https address, which works in the office too.
+
+### Other barcodes
+
+A product can have up to 20 more codes, such as another maker's or an old one still on the shelf. They're under **Other barcodes** on the product's page, each with what it's **printed on** (a single one, or one of its units). The Scan page adds them for you. Merging two items moves the barcodes to the one you keep.
+
+The same retail code can be written with 12, 13 or 14 digits (scanners differ in the zeros they put in front). OpenBook treats those as one code. If two of your products already have the same code written differently, the Scan page asks which one you mean.
+
+## Receiving by scanning
+
+Scan a delivery as you unpack it instead of typing what came. Nothing is received while you scan: the list collects what you scanned until someone checks it and finishes it. Scanning needs the *standard* role in inventory, and finishing needs it in purchases.
+
+**Start** in one of three ways:
+
+- On the purchase order, under **Receive goods**, select **Receive by scanning**.
+- On a packing slip in the [document inbox](16-document-inbox.md) that has its purchase order chosen, select **Receive by scanning**. The list then also shows what the slip says. A vendor's packing list sent as a [CSV or Excel file](16-document-inbox.md#a-vendors-csv-or-excel-file) works the same way.
+- **Inventory → Receive by scanning**: choose the purchase order, or under **Without an order** the vendor (and the warehouse, if you have several), then **Start scanning**.
+
+Starting an order someone is already scanning joins them, so two phones can work on one delivery without counting it twice.
+
+**Scan** with the camera, a barcode scanner or by typing, as on [the Scan page](#scanning-looking-a-product-up). Each scan adds one, or one case when the barcode is on a case. For a full box, scan one, type the count beside the product and select **Set**. The list shows what's **To come** and what's **Scanned**, and says when something is more than ordered or not on the order. If the connection drops, the page keeps the scans that weren't saved: select **Try again** before you leave the page, or **Go on without a connection** ([below](#scanning-without-a-connection)).
+
+**Products with lot or serial numbers** ask for the number: scan or type it, or choose one you've scanned before. When the case's own barcode holds the lot, nothing is asked, and its expiry date is filled in if the lot has none yet. Each lot's count is listed under the product, with **Set** to correct it; a serial number has **Take it off**. If the number can't be read, **Add it without a number**: it's then entered on the vendor's bill.
+
+**A barcode no product has** goes on the list under **Barcodes no product has**, so you can go on scanning. Before the delivery can be finished, **Put it on a product** or **Take it off**.
+
+**Finish** with **Check and finish**. If you can't open that, select **Ready to check**: the delivery appears under **To do** on the home page of people with access to purchases. **Go on scanning** opens it again. **Drop this delivery** throws the scans away.
+
+The check page shows what's missing, which stays on the order as still to come. For anything the order doesn't cover, choose:
+
+- **Keep it**: it goes on a new purchase order for the same vendor, received with this delivery.
+- **Leave it out**: it's going back, or doesn't count.
+
+This also comes up when single ones don't make an exact part of the unit ordered, such as 7 from a case of 12. OpenBook receives the whole cases on the order and asks what to do with the 7, rather than rounding them.
+
+For products with lot or serial numbers, the check page lists the numbers scanned, to correct if one was misread. They have to be there for everything received; clear the box to enter them on the bill instead.
+
+Enter the date the goods came and select **Receive these goods**. When there was no order, OpenBook makes one from the scan, so the vendor's bill has something to match. An order made this way says **Made from scanning, check the costs**: its costs come from the vendor's last bill, another vendor's, or the product's purchase cost, so compare them with the bill. When nothing says what a product costs, the page asks for it.
+
+**When stock goes up.** Usually with the vendor's bill. To have goods in stock as soon as a delivery is finished, an accountant turns on receiving into stock in the approval settings ([Receiving goods](15-purchase-orders.md#receiving-goods)). Products with lot or serial numbers received without their numbers come in with the bill, where the numbers are entered.
+
+**For someone who only works in the warehouse**, make a permission set with *standard* in inventory and nothing else, and tick **Hide what items cost** ([Users](08-users-and-backups.md)). They can scan deliveries and pick orders, and never see a cost or a price on those pages.
+
+## Counting and moving by scanning
+
+**Inventory → Count and move by scanning** counts stock, moves it, or takes out what's damaged or used, with the camera, a barcode scanner or typing. Choose what you're doing first, then scan. Nothing changes in stock until you select **Check and finish** and confirm. All of it needs the *standard* role in inventory.
+
+As with deliveries, each scan adds one, or a whole case when the barcode is on a case; type a number beside the product and select **Set** to correct it. A barcode no product has goes on the list, to be put on a product or taken off before you finish. **Drop this list** throws the scans away. Lists not finished are at the top of the page, and anyone with access can go on with them.
+
+Products with lot or serial numbers ask for the number, as on a delivery, and are counted, moved and taken out lot by lot. A count finds which lot is short, and lists lots nobody scanned.
+
+### Counting
+
+1. Under **Count**, choose the **Warehouse** if you have several, and under **Products** one category or **All of them**, then **Start counting**. Starting a count that's already going on joins it, so several phones can count together.
+2. Scan what's on the shelves. The page doesn't say what the books hold, so nobody counts to match.
+3. **Check and finish** shows each product's **Difference**, what was **Counted** and what's there **By the books**, and what the difference is worth to people who may see costs.
+4. **Record this count** makes one inventory adjustment for the differences. If everything matched, nothing is posted.
+
+**Selling can go on while you count.** Each count is compared with what the books held when that product was last scanned, so a sale entered afterwards doesn't matter. Products bought, sold or moved since they were first scanned are marked **Moved during the count**. Look at those again: goods already off the shelf but not invoiced yet look missing. If you recount one and find the same number, select **Set** anyway, which says it was counted now.
+
+A product marked **Adjusted since it was scanned** has had its quantity corrected some other way in the meantime. Count it again before you finish, or it would be corrected twice.
+
+**Products nobody scanned are left as they are**, and listed under **Not scanned**. Tick **None left** only for those you looked for and didn't find: that sets them to zero. A product whose count you set to 0 goes back to this list too, so a mistaken scan never empties a shelf.
+
+A count covers the whole warehouse. When the books have a product in several bins, the check page names them, so you can see whether one was forgotten.
+
+### Moving goods
+
+You need at least two places: another warehouse, or a bin ([Warehouses and bins](#warehouses-and-bins)). Print the labels there first.
+
+Select **Start moving**, then scan the label of the place the goods leave, the goods, and the label of the place they go to. Without labels, open **Choose the places without scanning**. The check page says when you scanned more than the books have there. **Move these goods** makes one transfer.
+
+### Damaged or used
+
+Under **Damaged or used**, choose where the goods are **Taken from** if you have several places, select **Start scanning** and scan them. On the check page enter a **Reason**, choose another **Adjustment account** if it isn't shrinkage (an office supplies expense, say), and select **Take these out of stock**. It makes one inventory adjustment.
+
+## Picking orders by scanning
+
+Scan an order's goods as you take them off the shelves. OpenBook ticks them off, refuses what isn't on the order, and fills in the invoice with what was picked. Nothing leaves stock until the invoice is made. Picking needs the *standard* role in inventory; the invoice needs it in sales.
+
+Start in one of these places:
+
+- **Inventory → Pick by scanning**: choose the **Sales order** (the oldest is first) and select **Start picking**.
+- On the sales order, or beside it on the [pick list](09-more-sales.md#shipping-orders-and-backorders), select **Pick by scanning**.
+
+Starting an order someone is already picking joins them, so two people can share it.
+
+1. The products are listed in the order of their bins, each with where to take it and how many. The next to pick are on top.
+2. **Scan** each one with the camera, a barcode scanner or by typing. Each scan ticks off one, or a whole case when the barcode is on a case. For many of the same, type the number and select **Set**.
+3. A product that isn't on the order, one more than it needs, and a barcode no product has are refused with a message and a different sound, and aren't counted. Put them back.
+4. **Invoice what's picked** opens the order at **Ship and invoice** with the picked quantities filled in. Check them, add the shipment details, and select **Create invoice**. What wasn't picked stays on the order as a backorder.
+
+If you can't open the invoice, select **Ready to invoice**: the order appears under **To do** on the home page of people with access to sales. **Go on scanning** opens it again. **Drop this pick** throws the scans away.
+
+- A bundle is picked by its parts. Only whole sets are invoiced, and only whole cases of a line ordered in cases; the page says what's left over.
+- Services on the order go on the invoice with the first goods picked. Lines [shipped by the vendor](09-more-sales.md#drop-shipping) aren't picked or filled in.
+- For products with lot or serial numbers, the page says which lot to take and asks which you took; the invoice then lists those. It says when the books don't have the lot in that warehouse, and when a lot picked has expired. Parts of a bundle aren't asked about: they take the oldest. An invoice line holds up to 1,000 characters of numbers; for more, invoice the order in parts.
+
+To scan products straight onto an invoice, sales receipt or estimate, see [Scanning products onto a sale](04-sales.md#scanning-products-onto-a-sale).
+
+## Scanning without a connection
+
+Where the connection comes and goes, a phone can keep what you scan and send it later.
+
+**Get the phone ready** once, while it has a connection: open **Inventory → Scan** and select **Scan without a connection**. It keeps the names and barcodes of your products, the names of warehouses and bins, and the lists being scanned, encrypted. It keeps no prices, costs or stock. It's kept up to date whenever you use OpenBook on that phone.
+
+**When the connection is lost** while you're scanning, select **Go on without a connection**: the scans not saved yet come along. Opening a scanning page with no connection brings you to the same place. Then:
+
+1. Under **List**, choose the delivery, count, move or order you were on.
+2. Scan as usual. Each product is named, and one with lot or serial numbers asks for its number. A barcode the phone doesn't know is kept and looked up later. **Take it off** removes a scan not sent yet.
+3. When the connection is back, the scans are added to the list by themselves, or select **Send now**. Each counts once, however often it's sent.
+
+Scans that couldn't be added are listed under **Needs you** with the reason: a lot number to enter, one of several products to choose, or a product that isn't on the order.
+
+Starting a list and finishing it need a connection. The page needs an https address, as the camera does. A phone that's lost or replaced is on the **Capture** page with the others, under a name starting with "Scanning on": **Remove access** clears what it holds ([Lost phones](26-offline-cli-api.md#lost-phones)).
 
 ## Barcode labels
 

@@ -621,6 +621,10 @@ public sealed class AccessRulesTests
     [InlineData("/documents", "GET", UserRole.ViewOnly)]
     [InlineData("/documents/upload", "POST", UserRole.Standard)]
     [InlineData("/documents/0190a7a2-0000-7000-8000-000000000000/check", "POST", UserRole.Standard)]
+    [InlineData("/documents/0190a7a2-0000-7000-8000-000000000000/columns", "POST", UserRole.Standard)]
+    [InlineData("/api/documents/0190a7a2-0000-7000-8000-000000000000/columns", "POST", UserRole.Standard)]
+    [InlineData("/documents/0190a7a2-0000-7000-8000-000000000000/products", "POST", UserRole.Standard)]
+    [InlineData("/api/documents/0190a7a2-0000-7000-8000-000000000000/products", "POST", UserRole.Standard)]
     [InlineData("/api/documents/0190a7a2-0000-7000-8000-000000000000/check", "PUT", UserRole.Standard)]
     [InlineData("/documents/0190a7a2-0000-7000-8000-000000000000/check/payer", "POST", UserRole.Standard)]
     [InlineData("/api/documents/0190a7a2-0000-7000-8000-000000000000/check/payer", "PUT", UserRole.Standard)]
@@ -838,6 +842,26 @@ public sealed class AccessRulesTests
     [InlineData("/items/0190a7a2-0000-7000-8000-000000000000/variants", "POST", UserRole.Standard)]
     [InlineData("/api/inventory/items/0190a7a2-0000-7000-8000-000000000000/variants", "POST", UserRole.Standard)]
     [InlineData("/api/items/batch", "POST", UserRole.Standard)]
+    [InlineData("/inventory/scan", "GET", UserRole.ViewOnly)]
+    [InlineData("/api/inventory/scan", "GET", UserRole.ViewOnly)]
+    [InlineData("/inventory/receive", "GET", UserRole.ViewOnly)]
+    [InlineData("/inventory/receive/start", "POST", UserRole.Standard)]
+    [InlineData("/inventory/receive/0190a7a2-0000-7000-8000-000000000000/scan", "POST", UserRole.Standard)]
+    [InlineData("/inventory/scanning", "GET", UserRole.ViewOnly)]
+    [InlineData("/inventory/scanning/0190a7a2-0000-7000-8000-000000000000/check", "GET", UserRole.ViewOnly)]
+    [InlineData("/inventory/warehouses/labels", "GET", UserRole.ViewOnly)]
+    [InlineData("/inventory/scanning/start", "POST", UserRole.Standard)]
+    [InlineData("/inventory/scanning/0190a7a2-0000-7000-8000-000000000000/scan", "POST", UserRole.Standard)]
+    [InlineData("/inventory/scanning/0190a7a2-0000-7000-8000-000000000000/places", "POST", UserRole.Standard)]
+    [InlineData("/inventory/scanning/0190a7a2-0000-7000-8000-000000000000/finish", "POST", UserRole.Standard)]
+    [InlineData("/inventory/picking", "GET", UserRole.ViewOnly)]
+    [InlineData("/inventory/picking/start", "POST", UserRole.Standard)]
+    [InlineData("/inventory/picking/0190a7a2-0000-7000-8000-000000000000/scan", "POST", UserRole.Standard)]
+    [InlineData("/inventory/picking/0190a7a2-0000-7000-8000-000000000000/drop", "POST", UserRole.Standard)]
+    [InlineData("/purchases/scanned/0190a7a2-0000-7000-8000-000000000000", "GET", UserRole.ViewOnly)]
+    [InlineData("/purchases/scanned/0190a7a2-0000-7000-8000-000000000000/finish", "POST", UserRole.Standard)]
+    [InlineData("/items/0190a7a2-0000-7000-8000-000000000000/barcodes", "POST", UserRole.Standard)]
+    [InlineData("/items/0190a7a2-0000-7000-8000-000000000000/barcodes/add", "POST", UserRole.Standard)]
     [InlineData("/inventory/items/import", "GET", UserRole.Standard)]
     [InlineData("/help/feedback/send", "POST", UserRole.ViewOnly)]
     [InlineData("/api/inventory/items/file", "GET", UserRole.ViewOnly)]
@@ -864,6 +888,10 @@ public sealed class AccessRulesTests
     [InlineData("/documents/abc", "documents")]
     [InlineData("/documents/abc/review", "documents")]
     [InlineData("/documents/abc/check", "documents")]
+    [InlineData("/documents/abc/columns", "documents")]
+    [InlineData("/documents/abc/new-products", "documents")]
+    [InlineData("/documents/abc/products", "sales")]
+    [InlineData("/api/documents/abc/products", "sales")]
     [InlineData("/api/documents/abc/check", "documents")]
     [InlineData("/documents/abc/check/payer", "documents")]
     [InlineData("/api/documents/abc/check/suggestion", "documents")]
@@ -927,6 +955,32 @@ public sealed class AccessRulesTests
     [InlineData("/documents", true)]
     public void Scanned_checks_are_closed_to_someone_limited_to_their_own_customers(string path, bool open) =>
         Assert.Equal(open, AccessRules.OpenToOwnCustomers(new PathString(path)));
+
+    [Fact]
+    public void Someone_with_inventory_only_scans_a_delivery_and_someone_with_purchases_finishes_it()
+    {
+        var warehouse = Principal(UserRole.Standard, new Dictionary<string, UserRole> { ["inventory"] = UserRole.Standard });
+        var buyer = Principal(UserRole.Standard, new Dictionary<string, UserRole> { ["purchases"] = UserRole.Standard });
+        Assert.True(AccessRules.Allows(warehouse, "/inventory/receive/x/scan", "POST", out _));
+        Assert.True(AccessRules.Allows(warehouse, "/inventory/receive/x/ready", "POST", out _));
+        Assert.False(AccessRules.Allows(warehouse, "/purchases/scanned/x/finish", "POST", out _));
+        Assert.True(AccessRules.Allows(buyer, "/purchases/scanned/x", "GET", out _));
+        Assert.True(AccessRules.Allows(buyer, "/purchases/scanned/x/finish", "POST", out _));
+        Assert.False(AccessRules.Allows(buyer, "/inventory/receive/x/scan", "POST", out _));
+        // A count or a move is the warehouse's own from start to finish.
+        Assert.True(AccessRules.Allows(warehouse, "/inventory/scanning/x/finish", "POST", out _));
+        Assert.False(AccessRules.Allows(buyer, "/inventory/scanning/x/finish", "POST", out _));
+        // An order is picked by the warehouse and invoiced by someone with sales.
+        var seller = Principal(UserRole.Standard, new Dictionary<string, UserRole> { ["sales"] = UserRole.Standard });
+        Assert.True(AccessRules.Allows(warehouse, "/inventory/picking/x/scan", "POST", out _));
+        Assert.False(AccessRules.Allows(warehouse, "/sales/orders/x/invoice", "POST", out _));
+        Assert.False(AccessRules.Allows(seller, "/inventory/picking/x/scan", "POST", out _));
+        Assert.True(AccessRules.Allows(seller, "/sales/orders/x/invoice", "POST", out _));
+        // What a phone sends once its connection is back goes by the same area.
+        Assert.True(AccessRules.Allows(warehouse, "/api/inventory/scan/entries", "POST", out _));
+        Assert.False(AccessRules.Allows(buyer, "/api/inventory/scan/entries", "POST", out _));
+        Assert.False(AccessRules.Allows(Principal(UserRole.ViewOnly), "/api/inventory/scan/entries", "POST", out _));
+    }
 
     [Fact]
     public void A_permission_set_can_open_the_connection_of_interactive_pages()

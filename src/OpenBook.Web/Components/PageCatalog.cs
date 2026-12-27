@@ -1,6 +1,7 @@
 using OpenBook.Domain.Companies;
 using Microsoft.Extensions.Localization;
 using OpenBook.Web.Localization;
+using OpenBook.Web.Security;
 
 namespace OpenBook.Web.Components;
 
@@ -163,6 +164,10 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
             ("/banking/petty-cash", L["Petty cash"])),
         "/inventory" => Group(AreaIcons.Box, L["Inventory"],
             ("/inventory", L["Stock levels"]),
+            ("/inventory/scan", L["Scan"]),
+            ("/inventory/receive", L["Receive by scanning"]),
+            ("/inventory/picking", L["Pick by scanning"]),
+            ("/inventory/scanning", L["Count and move by scanning"]),
             ("/items/center", L["Products and services"]),
             null,
             ("/inventory/adjustments/new", L["Adjust quantities"]),
@@ -279,6 +284,10 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
             ("/items/center", L["Products and services"]),
             ("/items/new", L["New product or service"]),
             ("/inventory", L["Stock levels"]),
+            ("/inventory/scan", L["Scan"]),
+            ("/inventory/receive", L["Receive by scanning"]),
+            ("/inventory/picking", L["Pick by scanning"]),
+            ("/inventory/scanning", L["Count and move by scanning"]),
             ("/inventory/adjustments/new", L["Adjust quantities"]),
             ("/inventory/builds/new", L["Build an assembly"]),
             ("/pricing", L["Pricing"])),
@@ -349,6 +358,21 @@ public sealed class PageCatalog(IStringLocalizer<SharedResource> L)
         }),
         ("/vendors/center", L["Vendor Center"]),
         ("/items/center", L["Item Center"]));
+
+    /// <summary>
+    /// What Home lists under Centers (2026-12-27), of those the person can open: the centers above, the menu's areas that
+    /// have no center of that name and start from their own page (stock, banking, payroll…), then the communications
+    /// center. Sales and purchases aren't repeated: the customers' and vendors' centers are the same work.
+    /// </summary>
+    public IReadOnlyList<PageLink> HomeCenters(System.Security.Claims.ClaimsPrincipal user, OpenBook.Application.Companies.ViewState view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        return [.. Centers(view.Edition).Links.OfType<PageLink>()
+            .Concat(Editions.Menu(view.Edition, view.Settlements, view.Dispatch, view.Payroll, view.Stock)
+                .Where(href => href is not ("/" or "/customers" or "/sales" or "/purchases")).Select(href => new PageLink(href, AreaLabel(href, view.Edition)!)))
+            .Append(new PageLink("/settings/communications", L["Communications center"]))
+            .Where(page => user.CanReach(page.Href))];
+    }
 
     /// <summary>Every group of pages for the edition: its menu's drop-downs, then the centers.</summary>
     public IReadOnlyList<PageGroup> Groups(Edition edition, bool settlements = false, bool dispatch = false, bool payroll = false) =>

@@ -1,0 +1,221 @@
+@page "/inventory/scanning/{Id:guid}/check"
+@using OpenBook.Application.Inventory
+@inject ScanStockService Scans
+@inject AccountService AccountService
+
+@* Checking what was counted, moved or taken out, and finishing it (L25 I4). Worth is shown only to people who may see costs. On a phone the
+   tables scroll sideways in their own box (tabindex, so a keyboard can too), the difference staying in sight. *@
+<PageTitle>@L["Check what was scanned"] · OpenBook</PageTitle>
+
+@if (_view is not { } view)
+{
+    <div class="card"><p>@L["That list isn't here any more."] <a href="/inventory/scanning">@L["Count and move by scanning"]</a></p></div>
+    return;
+}
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@Heading(view)</h1>
+        <ActionLink Class="button secondary" Href="@($"/inventory/scanning/{Id}")">@(view.Session.IsActive ? L["Back to scanning"] : L["What was scanned"])</ActionLink>
+    </div>
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+
+    @if (!view.Session.IsActive)
+    {
+        <div class="alert notice" role="status">@(view.Session.Status == ScanSessionStatus.Done ? L["This is already finished."] : L["Dropped: nothing was changed."])</div>
+    }
+    else
+    {
+        @if (view.Unknown.Count > 0)
+        {
+            <div class="alert error" role="alert">
+                @L["No product has these barcodes yet: {0}. Put each on a product, or take it off the list.", string.Join(", ", view.Unknown.Select(u => u.Code))]
+                <ActionLink Href="@($"/inventory/scanning/{Id}")">@L["Open the list"]</ActionLink>
+            </div>
+        }
+        <PostForm Action="@($"/inventory/scanning/{Id}/finish")" data-enhance="false" class="card">
+            <AntiforgeryToken />
+            <input type="hidden" name="seen" value="@view.Entries" />
+            @if (_counting)
+            {
+                @CountTable(view)
+            }
+            else
+            {
+                <dl class="facts">
+                    <dt>@L["From"]</dt><dd>@(view.From ?? L["Not chosen yet"].Value)</dd>
+                    @if (view.Session.Purpose == ScanPurpose.Move)
+                    {
+                        <dt>@L["To"]</dt><dd>@(view.To ?? L["Not chosen yet"].Value)</dd>
+                    }
+                </dl>
+                <table class="data" tabindex="0">
+                    <thead><tr><th>@L["Product"]</th><th class="num">@L["Scanned"]</th><th class="num">@L["There by the books"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in view.Rows)
+                        {
+                            <tr>
+                                <td>@row.Item.Name @LotOf(row.Lot) @if (row.Scanned > row.Books) { <span class="badge warn">@L["More than the books have there"]</span> }</td>
+                                <td class="num">@StockScan.Quantity(row.Item, row.Scanned)</td>
+                                <td class="num">@StockScan.Quantity(row.Item, row.Books)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+
+            <div class="field">
+                <label for="scan-date">@L["Date"]</label>
+                <input id="scan-date" type="date" name="date" value="@_today" max="@_today" required />
+            </div>
+            @if (view.Session.Purpose == ScanPurpose.TakeOut)
+            {
+                <div class="field">
+                    <label for="scan-reason">@L["Reason"]</label>
+                    <input id="scan-reason" name="reason" maxlength="500" required placeholder="@L["Damaged in the store room"]" />
+                </div>
+            }
+            @if (view.Session.Purpose != ScanPurpose.Move)
+            {
+                <div class="field">
+                    <label for="scan-account">@L["Adjustment account"]</label>
+                    <select id="scan-account" name="accountId" data-search>
+                        <option value="">@L["Inventory Shrinkage (the usual)"]</option>
+                        @foreach (var account in _accounts)
+                        {
+                            <option value="@account.Id">@_chart.FullName(account.Id)</option>
+                        }
+                    </select>
+                </div>
+            }
+            <ClosedPeriodPassword Visible="Password" Interactive="false" />
+            <div class="actions"><button type="submit">@(_counting ? L["Record this count"] : view.Session.Purpose == ScanPurpose.Move ? L["Move these goods"] : L["Take these out of stock"])</button></div>
+        </PostForm>
+    }
+</div>
+
+@code {
+    private StockScanView? _view;
+    private ChartOfAccounts _chart = new([]);
+    private List<Account> _accounts = [];
+    private bool _hideCost;
+    private bool _counting;
+    private string _today = "";
+
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+    [SupplyParameterFromQuery] private bool Password { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _view = await Scans.GetAsync(Id, check: true);
+        if (_view is null)
+            return;
+        _counting = _view.Session.Purpose == ScanPurpose.Count;
+        _hideCost = await AuthState.HidesCostAsync();
+        _today = CompanyTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        _chart = await AccountService.GetChartAsync();
+        _accounts = [.. _chart.Ordered(includeInactive: false).Select(x => x.Account).Where(a => a.Type.ClassOf() is AccountClass.Expense or AccountClass.Equity)];
+    }
+
+    private string Heading(StockScanView view) => view.Session.Purpose switch
+    {
+        ScanPurpose.Count => L["Check the count of {0}", view.From ?? ""],
+        ScanPurpose.Move => L["Check the move"],
+        _ => L["Check what's taken out"],
+    };
+
+    private static RenderFragment? LotOf(string? lot) => lot is null ? null : @<span class="muted">@lot</span>;
+
+    private static string Signed(Item item, decimal quantity) => (quantity > 0m ? "+" : "") + StockScan.Quantity(item, quantity);
+
+    private RenderFragment CountTable(StockScanView view) =>
+        @<text>
+            @if (view.Rows.Count > 0)
+            {
+                <table class="data" tabindex="0">
+                    <thead>
+                        <tr>
+                            <th>@L["Product"]</th><th class="num">@L["Difference"]</th><th class="num">@L["Counted"]</th><th class="num">@L["By the books"]</th>
+                            @if (!_hideCost)
+                            {
+                                <th class="num">@L["Worth about"]</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in view.Rows)
+                        {
+                            <tr>
+                                <td>
+                                    @row.Item.Name @LotOf(row.Lot)
+                                    @if (row.Adjusted)
+                                    {
+                                        <br /><span class="badge warn">@L["Adjusted since it was scanned: count it again"]</span>
+                                    }
+                                    else if (row.Moved)
+                                    {
+                                        <br /><span class="badge warn">@L["Moved during the count"]</span>
+                                    }
+                                    @if (row.Bins.Count > 0)
+                                    {
+                                        <br /><span class="muted">@L["The books have it in: {0}", string.Join(", ", row.Bins)]</span>
+                                    }
+                                </td>
+                                <td class="num">@(row.Difference == 0m ? L["None"].Value : Signed(row.Item, row.Difference))</td>
+                                <td class="num">@StockScan.Quantity(row.Item, row.Scanned)</td>
+                                <td class="num">@StockScan.Quantity(row.Item, row.Books)</td>
+                                @if (!_hideCost)
+                                {
+                                    <td class="num">@(row.Difference == 0m ? "" : Labels.Amount(row.Value))</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="muted">@L["Each count is compared with what the books held when the product was last scanned, so sales entered since don't matter."]</p>
+                @if (view.Rows.Any(r => r.Moved && !r.Adjusted))
+                {
+                    <p class="alert notice">@L["Some products were bought, sold or moved in the books during the count. Goods off the shelf but not invoiced yet look missing, and goods delivered but not entered yet look found. Look at those again before you finish."]</p>
+                }
+            }
+            else
+            {
+                <p>@L["Nothing has been counted yet."]</p>
+            }
+            @if (view.Unscanned.Count > 0)
+            {
+                <h2>@L["Not scanned"]</h2>
+                <p>@L["The books have these here, and nobody scanned them. They're left as they are. Tick one only if you looked and there are none: that sets it to zero."]</p>
+                <table class="data" tabindex="0">
+                    <thead>
+                        <tr>
+                            <th><label class="check"><input type="checkbox" data-check-all /> <span>@L["None left"]</span></label></th><th>@L["Product"]</th><th class="num">@L["By the books"]</th>
+                            @if (!_hideCost)
+                            {
+                                <th class="num">@L["Worth about"]</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var left in view.Unscanned)
+                        {
+                            <tr>
+                                <td><input type="checkbox" name="none" value="@($"{left.Item.Id}:{left.Held.ToString(System.Globalization.CultureInfo.InvariantCulture)}:{left.Lot}")" aria-label="@L["None left of {0}", $"{left.Item.Name} {left.Lot}".Trim()]" /></td>
+                                <td>@left.Item.Name @LotOf(left.Lot)</td>
+                                <td class="num">@StockScan.Quantity(left.Item, left.Held)</td>
+                                @if (!_hideCost)
+                                {
+                                    <td class="num">@Labels.Amount(left.Value)</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </text>;
+}

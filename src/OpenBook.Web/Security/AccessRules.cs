@@ -362,6 +362,11 @@ public static class AccessRules
             return false;
         if (AuthClaims.HidesListPrice(user) && !OpenWithListPriceHidden(path))
             return false;
+        // A phone that scans without a connection is registered with inventory access alone (L25), so its owner can take that away
+        // again if it's lost: the page lists their own phones, and the endpoint takes only those.
+        if ((path.Equals("/capture", StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments("/capture/devices", StringComparison.OrdinalIgnoreCase))
+            && LevelIn(user, "inventory") >= UserRole.Standard)
+            return true;
         return AreaOf(path) is { } area
             ? LevelIn(user, area) is { } level && level >= needed
             : needed == UserRole.ViewOnly;

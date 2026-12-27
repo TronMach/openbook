@@ -90,6 +90,7 @@ public static class Links
         "vendor_return" => $"/purchases/returns/{id}",
         "purchase_order" => $"/purchases/orders/{id}",
         "receipt" => $"/purchases/receipts/{id}",
+        "scan_session" => $"/inventory/scan-sessions/{id}",
         "captured_document" => $"/documents/{id}",
         "document_reading_settings" => "/settings/document-reading",
         "bills_mailbox" => "/settings/bills-mailbox",

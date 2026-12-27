@@ -2967,6 +2967,48 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.ToTable("DocumentReadingSettings", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Documents.VendorFileLayout", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("AmountColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("BarcodeColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CodeColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CostColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("DescriptionColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("QuantityColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Shape")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int?>("UnitColumn")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId");
+
+                    b.ToTable("VendorFileLayouts", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Drafts.DocumentDraft", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3595,6 +3637,149 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasIndex("WarehouseId");
 
                     b.ToTable("PendingBuilds", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Inventory.ScanEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("By")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date");
+
+                    b.Property<long>("Factor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("FactorTenThousandths");
+
+                    b.Property<Guid?>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Lot")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<long>("Quantity")
+                        .HasColumnType("bigint")
+                        .HasColumnName("QuantityTenThousandths");
+
+                    b.Property<string>("Serial")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("SessionId");
+
+                    b.ToTable("ScanEntries", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Inventory.ScanSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BinId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EndedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("FromChosen")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("MadeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("MadeOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PurchaseOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("SalesOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("StartedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("ToBinId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("ToChosen")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("ToWarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("VendorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("WarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MadeOrderId");
+
+                    b.HasIndex("PurchaseOrderId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("VendorId");
+
+                    b.ToTable("ScanSessions", (string)null);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Inventory.StockTransfer", b =>
@@ -6770,6 +6955,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
 
                     b.Property<Guid?>("LocationId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("MadeFromScan")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Memo")
                         .HasMaxLength(1000)
@@ -11949,6 +12137,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                                 .HasColumnType("bigint")
                                 .HasColumnName("AmountMinor");
 
+                            b1.Property<string>("Barcode")
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)");
+
                             b1.Property<string>("Description")
                                 .HasMaxLength(500)
                                 .HasColumnType("character varying(500)");
@@ -11963,6 +12155,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<string>("Sku")
                                 .HasMaxLength(50)
                                 .HasColumnType("character varying(50)");
+
+                            b1.Property<string>("Unit")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
 
                             b1.Property<long?>("UnitPrice")
                                 .HasColumnType("bigint")
@@ -12000,6 +12196,15 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasOne("OpenBook.Domain.Sales.Item", null)
                         .WithMany()
                         .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Documents.VendorFileLayout", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Purchases.Vendor", null)
+                        .WithMany()
+                        .HasForeignKey("VendorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -12307,6 +12512,38 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasOne("OpenBook.Domain.Inventory.Warehouse", null)
                         .WithMany()
                         .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Inventory.ScanEntry", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Sales.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Inventory.ScanSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Inventory.ScanSession", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Purchases.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("MadeOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Purchases.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Purchases.Vendor", null)
+                        .WithMany()
+                        .HasForeignKey("VendorId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -14129,6 +14366,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<int>("LineNumber")
                                 .HasColumnType("integer");
 
+                            b1.Property<string>("Lots")
+                                .HasColumnType("text");
+
                             b1.Property<string>("Note")
                                 .HasMaxLength(500)
                                 .HasColumnType("character varying(500)");
@@ -14149,6 +14389,10 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                             b1.Property<long>("Value")
                                 .HasColumnType("bigint")
                                 .HasColumnName("ValueMinor");
+
+                            b1.Property<long>("WaitsForBill")
+                                .HasColumnType("bigint")
+                                .HasColumnName("WaitsForBillTenThousandths");
 
                             b1.HasKey("Id");
 
@@ -15797,6 +16041,30 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                                 .HasForeignKey("ItemId");
                         });
 
+                    b.OwnsMany("OpenBook.Domain.Sales.ItemBarcode", "OtherBarcodes", b1 =>
+                        {
+                            b1.Property<Guid>("ItemId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Code")
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)");
+
+                            b1.Property<string>("Unit")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
+                            b1.HasKey("ItemId", "Code");
+
+                            b1.HasIndex("Code")
+                                .IsUnique();
+
+                            b1.ToTable("ItemBarcodes", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ItemId");
+                        });
+
                     b.OwnsMany("OpenBook.Domain.Sales.ItemComponent", "Components", b1 =>
                         {
                             b1.Property<Guid>("ItemId")
@@ -15858,6 +16126,8 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         });
 
                     b.Navigation("Components");
+
+                    b.Navigation("OtherBarcodes");
 
                     b.Navigation("QuantityBreaks");
 

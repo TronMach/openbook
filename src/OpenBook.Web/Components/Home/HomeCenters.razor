@@ -1,0 +1,24 @@
+@using System.Security.Claims
+
+@* Each center on Home (2026-12-27): one tap to customers, vendors, items, stock, banking, payroll, messages and the rest,
+   only those this person can open and this company uses (PageCatalog.HomeCenters). *@
+@if (new PageCatalog(L).HomeCenters(User, View) is { Count: > 0 } centers)
+{
+    <nav class="home-centers" aria-labelledby="home-centers-title">
+        <h2 id="home-centers-title">@L["Centers"]</h2>
+        <ul>
+            @foreach (var center in centers)
+            {
+                <li><a href="@center.Href">@if (View.Icons) { @AreaIcons.Svg(AreaIcons.ForPage(center.Href), 20) }<span>@center.Label</span></a></li>
+            }
+        </ul>
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public ClaimsPrincipal User { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public ViewState View { get; set; } = default!;
+}

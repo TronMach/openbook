@@ -78,7 +78,7 @@ Every line on an invoice that charges something names a *product or service* (an
 **Variants**: for a product that comes in sizes or colours, open it and fill in **Variants** at the bottom of its page: each option's name (**Size**) and its values separated by commas (**S, M, L**), up to three options. **Make variants** adds a product for each combination you don't have yet, such as "T-shirt - M / Red", with the original's details, price and quantity breaks (not its barcode); each then has its own stock and can be changed on its own. The original's page lists its variants, and a variant's page links back. **Reports → Sales by style** adds each product's variants up under it. Bundles and assemblies don't take variants, and a product that has variants can't be merged into another.
 
 **Gift cards**: add an other current liability account such as "Gift Cards Outstanding" and a service item "Gift card" on it (not taxable). Selling a card (on a sales receipt or invoice) credits that account: it's money you owe in goods, not income. When the card is spent, add the same item to that sale with a quantity of **-1** at the card's value: it comes off the total and off what you owe. A card can pay for all of it: the receipt or invoice then comes to 0.00, with nothing to deposit or collect. The account's register shows what's outstanding. Cards sold through a sales channel's payouts aren't split out yet. Type the card's number in the line's description each time ("Gift card 0001", "0001 redeemed"): **Reports → Gift card balances** then shows each card's sales, redemptions and what's left on it as of a date (tick **detail** to include used-up cards).
-- **Barcode** (optional): scanning it into any item picker chooses the item.
+- **Barcode** (optional): scanning it into any item picker chooses the item. It can have [more than one](14-inventory.md#other-barcodes).
 - **Taxable**: whether sales tax applies.
 
 Items can be imported from a CSV file or an Excel workbook (.xlsx) too, and **Inventory → Items spreadsheet** takes either back with your changes.
@@ -131,6 +131,10 @@ An *invoice* records a sale the customer will pay for later. It increases what t
 If the connection drops while you're typing (a laptop asleep, the server restarted), nothing is lost: what you've typed is kept as a draft on the server, and the new form offers it with **Continue it** or **Start fresh** (see [Unfinished documents](02-finding-your-way.md#unfinished-documents-drafts)).
 
 If the customer has billable expenses, time or mileage waiting to be invoiced, they're listed on the form: tick the ones to add.
+
+### Scanning products onto a sale
+
+On a new invoice, sales receipt or estimate, open **Scan** above the lines and scan with the camera, a barcode scanner or by typing the number. Each scan adds a line, or one more to the line that's already there; a barcode on a case adds a case on a line of its own. Prices, tax and discounts work as when you choose the product yourself, so a customer's own prices apply once the customer is chosen. A barcode no product has adds nothing, and the page says so.
 
 ### Sending it
 

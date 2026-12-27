@@ -14,6 +14,10 @@
 <div class="wide">
     <div class="toolbar">
         <h1>Inventory</h1>
+        <ActionLink Class="button secondary" Href="/inventory/scan">@L["Scan"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/inventory/receive">@L["Receive by scanning"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/inventory/picking">@L["Pick by scanning"]</ActionLink>
+        <ActionLink Class="button secondary" Href="/inventory/scanning">@L["Count and move by scanning"]</ActionLink>
         <ActionLink Class="button secondary" Href="/inventory/count">Count stock</ActionLink>
         <ActionLink Class="button secondary" Href="/inventory/opening-stock">Import stock on hand</ActionLink>
         <ActionLink Class="button" Href="/inventory/adjustments/new">Adjust quantities</ActionLink>
@@ -361,7 +365,7 @@
         _hideCost = await AuthState.HidesCostAsync();
         _stock = (await Inventory.StockAsync()).Where(s => s.Item.IsActive || s.Quantity != 0m).ToList();
         _q = ListPaging.Query(Query);
-        _shownStock = _stock.Where(s => ListPaging.Matches(_q, s.Item.Name, s.Item.Barcode, s.Item.Category)).ToList();
+        _shownStock = _stock.Where(s => ListPaging.Matches(_q, s.Item.Name, PickerOptions.CodeWords(s.Item), s.Item.Category)).ToList();
         _stockPage = ListPaging.Page(_shownStock, PageNumber);
         _adjustments = await Adjustments.ListAsync();
         _builds = await Builds.ListAsync();

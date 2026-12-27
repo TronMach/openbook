@@ -45,13 +45,15 @@ When your role or permission set doesn't allow something, its button or link sti
 
 **Home** is your company's own page, the same in both views. Under the company's name (with its logo, when your usual form design has one), the edition, fiscal year and currency, it starts with two totals: **Customers owe you** (what's left on unpaid invoices less credits and payments not yet used, the same total as the A/R aging report it opens) and **You owe vendors** (bills that can be paid; it opens **Pay bills**). They show only to people who can see the dashboard; **See more figures** opens the dashboard.
 
-For people who work with customers or vendors, the work comes next, drawn as steps in two columns (money in from customers, money out to vendors, then banking, payroll and the company), with **To do** and **Getting started** beside it; see [The simple view](28-simple-view.md#the-home-page). Three cards follow:
+**Centers** comes next: one tap to the Customer, Vendor and Item Centers, then Inventory, Banking, Payroll, Projects, Reports and Accounting, and the Communications center (how email, texts and forms go out). It shows only those you have access to and your company uses. In the nonprofit and professional services editions the first one is the Donor or Client Center.
+
+For people who work with customers or vendors, the work follows, drawn as steps in two columns (money in from customers, money out to vendors, then banking, payroll and the company), with **To do** and **Getting started** beside it; see [The simple view](28-simple-view.md#the-home-page). Three cards follow:
 
 - **Your company:** the legal name and structure, the fiscal year, and how the broad settings stand now, as **Settings** states them: **Sales tax**, **Email**, **Users and invitations**, **Backups** and **Closing date**. Each opens its page; only the ones you can open are listed. **Company details** and **All settings** are under them.
 - **Switch company** (OpenBook Desktop and OpenBook Server for Windows, for admins): which company is open, and a short form to open another. Choose the company, type your password and select **Back up and open**: the open company is backed up, closed for everyone signed in, and the other opens. **Start a new company, or see them all** opens **Settings → Companies** (see [Several companies](35-companies.md)).
 - **Help and guide:** the user guide, its **Getting started** chapter, the keyboard shortcuts, **Use with an AI** and **Send feedback**.
 
-Below the cards, **To do** lists what's waiting, each line linking to where it's done: overdue invoices, payments to deposit, bills due within a week, bills waiting for approval, bank lines to review, accounts to reconcile (not reconciled through the end of last month), estimates waiting for an answer, purchase orders still to receive, items to reorder, documents to check, receipts to record, figures in the books that don't agree and, for nonprofits, gifts not yet thanked. Only what you can act on is listed.
+Below the cards, **To do** lists what's waiting, each line linking to where it's done: overdue invoices, payments to deposit, bills due within a week, bills waiting for approval, scanned deliveries to check, bank lines to review, accounts to reconcile (not reconciled through the end of last month), estimates waiting for an answer, purchase orders still to receive, items to reorder, documents to check, receipts to record, figures in the books that don't agree and, for nonprofits, gifts not yet thanked. Only what you can act on is listed.
 
 Under it, **Getting started** checks off the first steps as you do them: setting your sales tax rate (first, when you charge sales tax), setting up the chart of accounts, your bank and card accounts (Checking, Savings and a credit card are made for you: rename them or add your own), your employees (when you pay employees), a customer and your products and services, the first invoice, email, reconciling and scheduled backups. It goes away once every step is done; its chapter stays under **Help and guide**.
 
@@ -133,7 +135,7 @@ Lists of records and documents (products and services, customers, vendors, the S
 
 Wherever you pick a customer, vendor, product or account, the field is a search box: type any part of the name, use the arrow keys to move through the matches and Enter to pick one. Every word you type has to match, in any order, ignoring capitals and accents, so `office sup` finds "Supplies:Office". Accounts can also be found by number. Esc closes the list and leaves you in the box; Tab goes on to the next one.
 
-Products can be found by barcode too: scan into the product field and press Enter.
+Products can be found by barcode too: scan into the product field and press Enter. A case's barcode puts the line in cases. To look a product up with your phone's camera, use [Inventory → Scan](14-inventory.md#scanning-looking-a-product-up).
 
 ## When a save is refused
 

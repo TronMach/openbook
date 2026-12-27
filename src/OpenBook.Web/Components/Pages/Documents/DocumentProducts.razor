@@ -1,0 +1,159 @@
+@page "/documents/{Id:guid}/new-products"
+@using OpenBook.Application.Documents
+@using OpenBook.Domain.Documents
+@inject DocumentCaptureService DocumentService
+@inject DocumentProductService Products
+@inject ItemService Items
+
+@* New products from a vendor's document (L25 I3): the list to check, then all made at once. *@
+<PageTitle>@L["Make products"] · OpenBook</PageTitle>
+
+@if (_document is not { } document || _products.Count == 0)
+{
+    <div class="card"><p>@(_problem ?? L["Every line has a product."].Value) <a href="@(_document is null ? "/documents" : $"/documents/{Id}")">@L["Back to the document"]</a></p></div>
+}
+else
+{
+    <div class="wide">
+        <div class="toolbar">
+            <h1>@L["Make products"]</h1>
+            <ActionLink Class="button secondary" Href="@($"/documents/{Id}")">@L["Back to the document"]</ActionLink>
+        </div>
+        <p class="muted">@L["From {0}. Check the names, barcodes and costs, and untick any you don't want. They're made together, or not at all.", document.FileName]</p>
+        @if (Error is not null)
+        {
+            <div class="alert error" role="alert">@Error</div>
+        }
+
+        <PostForm Action="@($"/documents/{Id}/products")" data-enhance="false">
+            <AntiforgeryToken />
+            <div class="card">
+                <h2>@L["For all of them"]</h2>
+                <div class="row">
+                    <div class="field">
+                        <label for="type">@L["Type"]</label>
+                        <select id="type" name="type">
+                            <option value="Inventory">@L["Product in stock"]</option>
+                            <option value="NonInventory">@L["Product not counted in stock"]</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="category">@L["Category"]</label>
+                        <input id="category" name="category" maxlength="100" list="categories" />
+                        <datalist id="categories">@foreach (var category in _categories) { <option value="@category"></option> }</datalist>
+                    </div>
+                    <div class="field">
+                        <label for="incomeAccountId">@L["Sales go to"]</label>
+                        <select id="incomeAccountId" name="incomeAccountId">
+                            @foreach (var account in _income)
+                            {
+                                <option value="@account.Id">@account.Name</option>
+                            }
+                            @if (_income.Count == 0)
+                            {
+                                <option value="">@L["A new Sales account"]</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="unit">@L["A single one is called"]</label>
+                        <input id="unit" name="unit" maxlength="@Item.MaxUnitLength" placeholder="@L["each"]" />
+                    </div>
+                    <div class="field">
+                        <label for="markup">@L["Markup on cost (%)"]</label>
+                        <input id="markup" name="markup" class="amount" inputmode="decimal" aria-describedby="markup-hint" />
+                        <span class="hint" id="markup-hint">@L["Sets each selling price. Blank leaves the prices to enter later."]</span>
+                    </div>
+                </div>
+                <label class="check"><input type="checkbox" name="taxable" value="true" checked /> <span>@L["Charge sales tax on them"]</span></label>
+            </div>
+
+            <div class="table-wrap">
+                <table class="data">
+                    <thead>
+                        <tr>
+                            <th>@L["Make"]</th><th>@L["Name"]</th><th>@L["Vendor's code"]</th><th>@L["Barcode"]</th><th class="num">@L["Cost"]</th>
+                            @if (_units)
+                            {
+                                <th>@L["How many in one"]</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var product in _products)
+                        {
+                            <tr>
+                                <td><input type="checkbox" name="make" value="@product.Line" checked aria-label="@L["Make {0}", product.Name]" /></td>
+                                <td><input name="name:@product.Line" maxlength="100" value="@product.Name" style="min-width: 14rem" aria-label="@L["Name, line {0}", product.Line]" /></td>
+                                <td>@product.Code</td>
+                                <td><input name="barcode:@product.Line" maxlength="50" value="@product.Barcode" style="width: 10rem" aria-label="@L["Barcode, line {0}", product.Line]" /></td>
+                                <td class="num">
+                                    <input name="cost:@product.Line" class="amount" style="width: 6rem" inputmode="decimal" value="@Plain(product.Cost)" aria-label="@L["Cost, line {0}", product.Line]" />
+                                    @if (product.Unit is { } unit)
+                                    {
+                                        <div class="hint">@L["for one {0}", unit]</div>
+                                    }
+                                </td>
+                                @if (_units)
+                                {
+                                    <td>
+                                        @if (product.Unit is { } holds)
+                                        {
+                                            <input name="per:@product.Line" class="amount" style="width: 5rem" inputmode="decimal" aria-label="@L["How many in one {0}, line {1}", holds, product.Line]" />
+                                            <div class="hint">@L["in one {0}", holds]</div>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (_units)
+            {
+                <p class="hint">@L["Fill in how many are in a case to count stock in single ones: the cost of one is worked out, and the case is added as a unit. Left blank, the product is counted by the case."]</p>
+            }
+            <div class="actions"><button type="submit">@L["Make these products"]</button></div>
+        </PostForm>
+    </div>
+}
+
+@code {
+    private CapturedDocument? _document;
+    private IReadOnlyList<NewProduct> _products = [];
+    private IReadOnlyList<Account> _income = [];
+    private List<string> _categories = [];
+    private bool _units;
+    private string? _problem;
+
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _document = await DocumentService.GetAsync(Id);
+        if (_document is null)
+        {
+            _problem = L["That document doesn't exist."];
+            return;
+        }
+
+        try
+        {
+            _products = await Products.ProposeAsync(Id);
+        }
+        catch (DomainException ex)
+        {
+            _problem = ex.Message;
+            return;
+        }
+
+        _units = _products.Any(p => p.Unit is not null);
+        _income = await Items.IncomeAccountsAsync();
+        _categories = [.. (await Items.ListAsync()).Select(i => i.Category).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    private static string? Plain(decimal? value) => value?.ToString("0.00##", System.Globalization.CultureInfo.InvariantCulture);
+}

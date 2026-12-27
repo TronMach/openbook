@@ -107,6 +107,7 @@ public sealed class MergeService(ISalesStore sales, IPurchasesStore purchases, I
         {
             merged.Deactivate();
             merged.Rename(Merged(merged.Name, names));
+            kept.TakeCodesOf(merged);
         }, ct);
     }
 

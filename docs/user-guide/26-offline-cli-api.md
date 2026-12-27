@@ -17,6 +17,8 @@ Entries wait on the device (encrypted) under **On this device**, and are sent wh
 
 The capture page keeps a copy of your customer, service, account and vendor lists for the forms, but never balances.
 
+To scan products without a connection, see [Scanning without a connection](14-inventory.md#scanning-without-a-connection).
+
 ### When something can't be entered
 
 On OpenBook's **Capture** page (`/capture`), entries that need attention are listed with the reason, for example a closed period, an inactive customer, a photo too large to keep or a check photographed twice. Fix the cause, then **Try again**, or **Dismiss** it.

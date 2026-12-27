@@ -2960,6 +2960,48 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.ToTable("DocumentReadingSettings", (string)null);
                 });
 
+            modelBuilder.Entity("OpenBook.Domain.Documents.VendorFileLayout", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("AmountColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("BarcodeColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CodeColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CostColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("DescriptionColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("QuantityColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Shape")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("UnitColumn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId");
+
+                    b.ToTable("VendorFileLayouts", (string)null);
+                });
+
             modelBuilder.Entity("OpenBook.Domain.Drafts.DocumentDraft", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3588,6 +3630,149 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasIndex("WarehouseId");
 
                     b.ToTable("PendingBuilds", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Inventory.ScanEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("By")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Factor")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("FactorTenThousandths");
+
+                    b.Property<Guid?>("ItemId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Lot")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Quantity")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("QuantityTenThousandths");
+
+                    b.Property<string>("Serial")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("SessionId");
+
+                    b.ToTable("ScanEntries", (string)null);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Inventory.ScanSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("BinId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EndedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("FromChosen")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("MadeId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("MadeOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PurchaseOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("SalesOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StartedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ToBinId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ToChosen")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("ToWarehouseId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("VendorId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("WarehouseId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MadeOrderId");
+
+                    b.HasIndex("PurchaseOrderId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("VendorId");
+
+                    b.ToTable("ScanSessions", (string)null);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Inventory.StockTransfer", b =>
@@ -6763,6 +6948,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("LocationId")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("MadeFromScan")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Memo")
                         .HasMaxLength(1000)
@@ -11932,6 +12120,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("AmountMinor");
 
+                            b1.Property<string>("Barcode")
+                                .HasMaxLength(50)
+                                .HasColumnType("TEXT");
+
                             b1.Property<string>("Description")
                                 .HasMaxLength(500)
                                 .HasColumnType("TEXT");
@@ -11945,6 +12137,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                             b1.Property<string>("Sku")
                                 .HasMaxLength(50)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Unit")
+                                .HasMaxLength(20)
                                 .HasColumnType("TEXT");
 
                             b1.Property<long?>("UnitPrice")
@@ -11983,6 +12179,15 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasOne("OpenBook.Domain.Sales.Item", null)
                         .WithMany()
                         .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Documents.VendorFileLayout", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Purchases.Vendor", null)
+                        .WithMany()
+                        .HasForeignKey("VendorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -12284,6 +12489,38 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.HasOne("OpenBook.Domain.Inventory.Warehouse", null)
                         .WithMany()
                         .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Inventory.ScanEntry", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Sales.Item", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Inventory.ScanSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OpenBook.Domain.Inventory.ScanSession", b =>
+                {
+                    b.HasOne("OpenBook.Domain.Purchases.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("MadeOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Purchases.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OpenBook.Domain.Purchases.Vendor", null)
+                        .WithMany()
+                        .HasForeignKey("VendorId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -14078,6 +14315,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<int>("LineNumber")
                                 .HasColumnType("INTEGER");
 
+                            b1.Property<string>("Lots")
+                                .HasColumnType("TEXT");
+
                             b1.Property<string>("Note")
                                 .HasMaxLength(500)
                                 .HasColumnType("TEXT");
@@ -14098,6 +14338,10 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                             b1.Property<long>("Value")
                                 .HasColumnType("INTEGER")
                                 .HasColumnName("ValueMinor");
+
+                            b1.Property<long>("WaitsForBill")
+                                .HasColumnType("INTEGER")
+                                .HasColumnName("WaitsForBillTenThousandths");
 
                             b1.HasKey("Id");
 
@@ -15724,6 +15968,30 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                                 .HasForeignKey("ItemId");
                         });
 
+                    b.OwnsMany("OpenBook.Domain.Sales.ItemBarcode", "OtherBarcodes", b1 =>
+                        {
+                            b1.Property<Guid>("ItemId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Code")
+                                .HasMaxLength(50)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("Unit")
+                                .HasMaxLength(20)
+                                .HasColumnType("TEXT");
+
+                            b1.HasKey("ItemId", "Code");
+
+                            b1.HasIndex("Code")
+                                .IsUnique();
+
+                            b1.ToTable("ItemBarcodes", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ItemId");
+                        });
+
                     b.OwnsMany("OpenBook.Domain.Sales.ItemComponent", "Components", b1 =>
                         {
                             b1.Property<Guid>("ItemId")
@@ -15785,6 +16053,8 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Components");
+
+                    b.Navigation("OtherBarcodes");
 
                     b.Navigation("QuantityBreaks");
 

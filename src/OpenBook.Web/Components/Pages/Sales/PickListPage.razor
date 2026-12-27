@@ -76,7 +76,17 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="no-print"><a href="/sales/orders/@order.Order.Id#invoice">@L["Ship and invoice it"]</a></p>
+                <div class="actions no-print">
+                    @if (order.Status != ShipStatus.Waiting && order.Order.Status == SalesOrderStatus.Open)
+                    {
+                        <PostForm Action="/inventory/picking/start" data-enhance="false" class="inline">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="order" value="@order.Order.Id" />
+                            <button type="submit" class="secondary" aria-label="@L["Pick by scanning: order {0}", order.Order.Number]">@L["Pick by scanning"]</button>
+                        </PostForm>
+                    }
+                    <a href="/sales/orders/@order.Order.Id#invoice">@L["Ship and invoice it"]</a>
+                </div>
             </div>
         }
     }

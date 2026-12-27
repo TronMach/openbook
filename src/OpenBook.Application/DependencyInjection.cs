@@ -87,6 +87,7 @@ public static class DependencyInjection
         services.AddScoped<CustomerPortalService>();
         services.AddScoped<ReceiptService>();
         services.AddScoped<OpenBook.Application.Documents.DocumentCaptureService>();
+        services.AddScoped<OpenBook.Application.Documents.DocumentProductService>();
         services.AddScoped<OpenBook.Application.Documents.CheckMatchService>();
         services.AddScoped<OpenBook.Application.Documents.CheckStackService>();
         services.AddScoped<OpenBook.Application.Documents.CheckCopies>();
@@ -269,6 +270,11 @@ public static class DependencyInjection
         services.AddScoped<AccountantPackageService>();
         services.AddScoped<OpenBook.Application.Capture.CaptureService>();
         services.AddScoped<OpenBook.Application.Drafts.DraftService>();
+        services.AddScoped<OpenBook.Application.Inventory.ScanSessions>();
+        services.AddScoped<OpenBook.Application.Inventory.ScanReceivingService>();
+        services.AddScoped<OpenBook.Application.Inventory.ScanStockService>();
+        services.AddScoped<OpenBook.Application.Inventory.ScanPickService>();
+        services.AddScoped<OpenBook.Application.Inventory.ScanOfflineService>();
         return services;
     }
 }

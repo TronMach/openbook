@@ -1,0 +1,25 @@
+@* Choosing between products that have the scanned code, written differently (L25). *@
+@if (Found.Count > 0)
+{
+    <div class="card">
+        <h2>@L["Which one is it?"]</h2>
+        <p>@L["More than one product has the barcode {0}, written differently.", Code ?? ""]</p>
+        @foreach (var one in Found)
+        {
+            <PostForm Action="@Action" data-enhance="false" data-scan-send="true">
+                <AntiforgeryToken />
+                <input type="hidden" name="entry" value="@Guid.CreateVersion7()" />
+                <input type="hidden" name="code" value="@Code" />
+                <input type="hidden" name="item" value="@one.Item.Id" />
+                <input type="hidden" name="unit" value="@one.Unit" />
+                <div class="actions"><button type="submit" class="secondary">@one.Item.Name@(one.Unit is null ? "" : $" ({one.Unit})")</button></div>
+            </PostForm>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Action { get; set; } = "";
+    [Parameter] public string? Code { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<OpenBook.Application.Sales.CodeMatch> Found { get; set; } = [];
+}

@@ -1,22 +1,40 @@
 @* Invoices part of a sales order or estimate: everything left, a percentage of every line, or chosen quantities.
    Posts mode (rest/percent/lines), percent, qty:{lineNumber}, date and ClosingPassword to Action. For a sales order's
+   shipment from a pick (Picked set) the quantities are filled in, with fewer columns so they fit a phone. For a sales order's
    shipment (Shipping set) also mode "ready" (what's in stock for it now), shipVia, tracking and shipping. *@
 
 <div class="card no-print" id="invoice">
     <h2>@Title</h2>
+    @if (Picked is not null)
+    {
+        <div class="alert notice" role="status">
+            @L["The quantities picked by scanning are filled in. Check them, then create the invoice."]
+            @if (Picked.SomeUnpicked)
+            {
+                <br />@L["Not everything in stock was picked: what's left stays on the order as a backorder."]
+            }
+            @foreach (var (item, quantity) in Picked.LeftOver)
+            {
+                <br />@L["Picked but not filled in, because it isn't a whole case or set, or isn't needed any more: {0} × {1}.", item.Name, Labels.Quantity(quantity)]
+            }
+        </div>
+    }
     <div class="table-wrap">
         <table class="data">
-            <thead><tr><th>Line</th><th class="num">Ordered</th><th class="num">Invoiced</th><th class="num">Left</th>@if (Shipping is not null) { <th class="num">@L["In stock for it"]</th> }<th class="num">Invoice now</th></tr></thead>
+            <thead><tr><th>Line</th>@if (Picked is null) { <th class="num">Ordered</th><th class="num">Invoiced</th> }<th class="num">Left</th>@if (Shipping is not null && Picked is null) { <th class="num">@L["In stock for it"]</th> }<th class="num">Invoice now</th></tr></thead>
             <tbody>
                 @foreach (var line in Lines.Where(l => l.Kind == SalesLineKind.Item && l.ItemId is not null).OrderBy(l => l.LineNumber))
                 {
                     var left = Progress.Remaining.GetValueOrDefault(line.LineNumber);
                     <tr class="@(left == 0m ? "inactive" : null)">
                         <td>@line.Description@if (line.UnitLabel() is { } unit) { <span class="muted"> (@unit)</span> }</td>
-                        <td class="num">@Labels.Quantity(line.Quantity)</td>
-                        <td class="num">@Labels.Quantity(Progress.Invoiced.GetValueOrDefault(line.LineNumber))</td>
+                        @if (Picked is null)
+                        {
+                            <td class="num">@Labels.Quantity(line.Quantity)</td>
+                            <td class="num">@Labels.Quantity(Progress.Invoiced.GetValueOrDefault(line.LineNumber))</td>
+                        }
                         <td class="num">@Labels.Quantity(left)</td>
-                        @if (Shipping is not null)
+                        @if (Shipping is not null && Picked is null)
                         {
                             <td class="num">@(Shipping.Lines.FirstOrDefault(s => s.Line.LineNumber == line.LineNumber) is { } ship ? Labels.Quantity(ship.CanShip) : "")</td>
                         }
@@ -24,7 +42,12 @@
                             @if (left != 0m)
                             {
                                 <input form="@FormId" name="qty:@line.LineNumber" class="amount" inputmode="decimal" aria-label="Quantity to invoice now"
-                                       placeholder="@left.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" />
+                                       placeholder="@left.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)"
+                                       value="@(Picked?.Lines.TryGetValue(line.LineNumber, out var picked) == true ? picked.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) : null)" />
+                                @if (Picked?.Numbers.TryGetValue(line.LineNumber, out var numbers) == true)
+                                {
+                                    <input form="@FormId" name="lots:@line.LineNumber" class="lots" aria-label="@L["Lots or serial numbers of {0}", line.Description ?? ""]" value="@numbers" />
+                                }
                             }
                         </td>
                     </tr>
@@ -34,6 +57,14 @@
     </div>
     <PostForm id="@FormId" Action="@Action" data-enhance="false">
         <AntiforgeryToken />
+        @if (Picked is not null)
+        {
+            <input type="hidden" name="mode" value="lines" />
+            <input type="hidden" name="picked" value="@Picked.Session.Id" />
+            <input type="hidden" name="seen" value="@Picked.Entries" />
+        }
+        else
+        {
         <fieldset>
             <legend>Invoice</legend>
             @if (Shipping is not null)
@@ -50,6 +81,7 @@
             }
             <label class="check"><input type="radio" name="mode" value="lines" /> <span>The quantities entered above</span></label>
         </fieldset>
+        }
         <div class="row">
             <div class="field">
                 <label for="partial-date">Invoice date</label>
@@ -106,6 +138,9 @@
 
     /// <summary>A sales order's stock for its shipment (StockReservations.ShippingAsync); null for an estimate.</summary>
     [Parameter] public OpenBook.Application.Inventory.OrderShipping? Shipping { get; set; }
+
+    /// <summary>The order's pick being invoiced (L25 I5): its quantities are filled in, and it's finished with the invoice.</summary>
+    [Parameter] public OpenBook.Application.Inventory.PickView? Picked { get; set; }
 
     [Parameter]
     public string Hint { get; set; } =

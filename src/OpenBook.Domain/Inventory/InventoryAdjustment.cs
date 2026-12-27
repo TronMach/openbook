@@ -96,7 +96,8 @@ public sealed class InventoryAdjustment
                 throw new DomainException("inventory.cost_invalid", $"Line {index}: the unit cost must be zero or more, with up to 4 decimal places.");
         }
 
-        if (drafts.GroupBy(d => (d.ItemId, d.Place ?? StockPlace.Default)).Any(g => g.Count() > 1))
+        // Lines that each name their own lots are clear about what they change (a scanned count's found and missing lots).
+        if (drafts.GroupBy(d => (d.ItemId, d.Place ?? StockPlace.Default)).Any(g => g.Count() > 1 && (g.Any(d => string.IsNullOrWhiteSpace(d.Lots)) || g.DistinctBy(d => d.Lots).Count() < g.Count())))
             throw new DomainException("inventory.adjustment_duplicate_item", "Each item can appear only once per warehouse and bin in an adjustment.");
     }
 

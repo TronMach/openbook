@@ -12,6 +12,13 @@ namespace OpenBook.Web.Components.Search;
 /// <param name="Price">Shown at the right and not searched (an item's price for the document's customer).</param>
 public sealed record PickerOption(Guid Id, string Label, string? Detail = null, string? Group = null, string? Keywords = null, string? Price = null)
 {
+    /// <summary>What a scanner may read off it, with the unit each is for (L25): an exact one comes first and picks its unit.</summary>
+    public IReadOnlyList<ItemCode> Codes { get; init; } = [];
+
+    /// <summary>The code typed or scanned in full, or null.</summary>
+    internal ItemCode? CodeFor(string typed) =>
+        Codes.FirstOrDefault(c => string.Equals(c.Code, typed, StringComparison.OrdinalIgnoreCase)) ?? Codes.FirstOrDefault(c => Barcodes.Same(c.Code, typed));
+
     internal string Haystack { get; } = string.Join(' ', new[] { Label, Detail, Keywords }.Where(s => !string.IsNullOrEmpty(s)));
 }
 
@@ -73,7 +80,8 @@ public static class PickerOptions
         return options
             .Select((option, index) => (option, index))
             .Where(x => words.All(w => compare.IndexOf(x.option.Haystack, w, loose) >= 0))
-            .OrderBy(x => compare.IsPrefix(x.option.Label, typed, loose) ? 0
+            .OrderBy(x => x.option.Codes.Count > 0 && x.option.CodeFor(typed) is not null ? -1
+                : compare.IsPrefix(x.option.Label, typed, loose) ? 0
                 : x.option.Label.Split([' ', ':', '-', '(', '/'], StringSplitOptions.RemoveEmptyEntries).Any(part => compare.IsPrefix(part, words[0], loose)) ? 1
                 : 2)
             .ThenBy(x => x.index)
@@ -101,12 +109,22 @@ public static class PickerOptions
 
     /// <summary>
     /// Items with the price each would start at on the line (<paramref name="price"/> null for none shown). Scanning a unit's
-    /// barcode (a case) finds the item too; the line's unit is then chosen beside its quantity.
+    /// barcode (a case) finds the item too, and <c>SearchSelect.UnitScanned</c> puts the line in that unit.
     /// </summary>
     public static IReadOnlyList<PickerOption> Items(IEnumerable<Item> items, Func<Item, decimal?>? price) =>
         items.Select(i => new PickerOption(i.Id, i.Name, i.Description is { } d && d != i.Name ? d : null,
-            Keywords: string.Join(' ', new[] { i.Barcode }.Concat(i.Units.Select(u => u.Barcode)).OfType<string>()) is { Length: > 0 } codes ? codes : null,
-            Price: price?.Invoke(i) is { } p ? Labels.Price(p) : null)).ToList();
+            Keywords: CodeWords(i),
+            Price: price?.Invoke(i) is { } p ? Labels.Price(p) : null) { Codes = i.Codes }).ToList();
+
+    /// <summary>
+    /// An item's codes to search in, null for none. A retail code is given its 14 digits, which hold the 12 and 13 digit
+    /// ways of writing it, so a scan finds it however it was entered (<see cref="Barcodes"/>).
+    /// </summary>
+    public static string? CodeWords(Item item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.Codes is { Count: > 0 } codes ? string.Join(' ', codes.Select(c => Barcodes.IsRetail(c.Code) ? Barcodes.Key(c.Code) : c.Code)) : null;
+    }
 
     /// <summary>
     /// Accounts grouped by class, named as the chart shows them (with numbers when the company uses them). The account's

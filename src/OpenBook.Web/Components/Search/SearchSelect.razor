@@ -121,6 +121,13 @@
     [Parameter]
     public EventCallback<OpenBook.Domain.Accounts.Account> CategoryAdded { get; set; }
 
+    /// <summary>
+    /// After a choice made by scanning (or typing) one of its codes in full: the unit the code is printed on, null for a
+    /// single one (L25). Comes after <see cref="ValueChanged"/> and <see cref="OnChange"/>, and for the item already chosen too.
+    /// </summary>
+    [Parameter]
+    public EventCallback<string?> UnitScanned { get; set; }
+
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
 
@@ -247,14 +254,19 @@
 
     private async Task PickAsync(PickerOption? option)
     {
+        var code = UnitScanned.HasDelegate && _query.Length > 0 ? option?.CodeFor(_query) : null;
         _open = false;
         _query = string.Empty;
         _text = option?.Label ?? string.Empty;
         _shownValue = option?.Id;
-        if (option?.Id == Value)
-            return;
-        await ValueChanged.InvokeAsync(option?.Id);
-        await OnChange.InvokeAsync(new ChangeEventArgs { Value = option?.Id.ToString() ?? string.Empty });
+        if (option?.Id != Value)
+        {
+            await ValueChanged.InvokeAsync(option?.Id);
+            await OnChange.InvokeAsync(new ChangeEventArgs { Value = option?.Id.ToString() ?? string.Empty });
+        }
+
+        if (code is not null)
+            await UnitScanned.InvokeAsync(code.Unit);
     }
 
     private async Task LeaveAsync()

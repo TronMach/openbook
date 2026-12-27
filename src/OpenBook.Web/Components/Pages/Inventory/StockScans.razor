@@ -1,0 +1,135 @@
+@page "/inventory/scanning"
+@using OpenBook.Application.Inventory
+@inject ScanStockService Scans
+@inject WarehouseService Warehouses
+@inject ItemService Items
+
+@* Choosing what the scanning is for before anything is scanned (L25 I4). *@
+<PageTitle>@L["Count and move by scanning"] · OpenBook</PageTitle>
+
+<div class="wide">
+    <div class="toolbar">
+        <h1>@L["Count and move by scanning"]</h1>
+        <ActionLink Class="button secondary" Href="/inventory">@L["Inventory"]</ActionLink>
+    </div>
+    <p class="muted">@L["Nothing changes in stock until you check what was scanned and finish."]</p>
+
+    @if (Error is not null)
+    {
+        <div class="alert error" role="alert">@Error</div>
+    }
+
+    @if (_going.Count > 0)
+    {
+        <div class="card">
+            <h2>@L["Not finished yet"]</h2>
+            <ul class="todo-list">
+                @foreach (var one in _going)
+                {
+                    <li>
+                        <a href="/inventory/scanning/@one.Session.Id">@Title(one)</a>
+                        <span class="muted">@L["Started by {0}, {1}", one.Session.StartedBy, one.Session.StartedAt.InCompanyTime().ToString("g")]</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+
+    <div class="card">
+        <h2>@L["Count"]</h2>
+        <p class="muted">@L["Scan what's on the shelves. Several phones can count together, and selling can go on."]</p>
+        <PostForm Action="/inventory/scanning/start" data-enhance="false">
+            <AntiforgeryToken />
+            <input type="hidden" name="purpose" value="count" />
+            @if (_warehouses.Count > 1)
+            {
+                <div class="field">
+                    <label for="count-warehouse">@L["Warehouse"]</label>
+                    <select id="count-warehouse" name="from">
+                        @foreach (var warehouse in _warehouses)
+                        {
+                            <option value="@warehouse.Id">@warehouse.Name</option>
+                        }
+                    </select>
+                </div>
+            }
+            @if (_categories.Count > 0)
+            {
+                <div class="field">
+                    <label for="count-category">@L["Products"]</label>
+                    <select id="count-category" name="category">
+                        <option value="">@L["All of them"]</option>
+                        @foreach (var category in _categories)
+                        {
+                            <option value="@category">@L["Only {0}", category]</option>
+                        }
+                    </select>
+                </div>
+            }
+            <div class="actions"><button type="submit">@L["Start counting"]</button></div>
+        </PostForm>
+    </div>
+
+    <div class="card">
+        <h2>@L["Move"]</h2>
+        @if (_places.Count < 2)
+        {
+            <p class="muted">@L["There's only one place so far. Add bins or another warehouse to move goods between."] <ActionLink Href="/inventory/warehouses">@L["Warehouses and bins"]</ActionLink></p>
+        }
+        else
+        {
+            <p class="muted">@L["Scan the label of the place the goods leave, then the goods, then the place they go to."] <ActionLink Href="/inventory/warehouses">@L["Print the labels"]</ActionLink></p>
+            <PostForm Action="/inventory/scanning/start" data-enhance="false">
+                <AntiforgeryToken />
+                <input type="hidden" name="purpose" value="move" />
+                <div class="actions"><button type="submit">@L["Start moving"]</button></div>
+            </PostForm>
+        }
+    </div>
+
+    <div class="card">
+        <h2>@L["Damaged or used"]</h2>
+        <p class="muted">@L["Scan goods that are broken, thrown away or used by the business, to take them out of stock."]</p>
+        <PostForm Action="/inventory/scanning/start" data-enhance="false">
+            <AntiforgeryToken />
+            <input type="hidden" name="purpose" value="takeout" />
+            @if (_places.Count > 1)
+            {
+                <div class="field">
+                    <label for="take-place">@L["Taken from"]</label>
+                    <select id="take-place" name="from" data-search>
+                        @foreach (var place in _places)
+                        {
+                            <option value="@place.Id">@place.Name</option>
+                        }
+                    </select>
+                </div>
+            }
+            <div class="actions"><button type="submit">@L["Start scanning"]</button></div>
+        </PostForm>
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<StockScanSummary> _going = [];
+    private IReadOnlyList<Warehouse> _warehouses = [];
+    private IReadOnlyList<NamedPlace> _places = [];
+    private List<string> _categories = [];
+
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _going = await Scans.ListAsync();
+        _warehouses = await Warehouses.ListAsync();
+        _places = await Scans.PlacesAsync();
+        _categories = [.. (await Items.ListAsync()).Where(i => i.IsInventory).Select(i => i.Category).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    private string Title(StockScanSummary one) => one.Session.Purpose switch
+    {
+        ScanPurpose.Count => one.Session.Category is { } category ? L["Count of {0}, only {1}", one.From ?? "", category] : L["Count of {0}", one.From ?? ""],
+        ScanPurpose.Move => one.From is { } from ? one.To is { } to ? L["Move from {0} to {1}", from, to] : L["Move from {0}", from] : L["Move"],
+        _ => L["Damaged or used, from {0}", one.From ?? ""],
+    };
+}

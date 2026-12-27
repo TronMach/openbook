@@ -1,4 +1,5 @@
 using OpenBook.Domain.Sales;
+using OpenBook.Web.Components.Search;
 
 namespace OpenBook.Web.Components;
 
@@ -9,7 +10,7 @@ namespace OpenBook.Web.Components;
 public static class ItemListFilter
 {
     public static IReadOnlyList<Item> Apply(IEnumerable<Item> items, ItemType? type, string? query) =>
-        items.Where(i => (type is null || i.Type == type) && ListPaging.Matches(query, i.Name, i.Barcode, i.Description, i.Category)).ToList();
+        items.Where(i => (type is null || i.Type == type) && ListPaging.Matches(query, i.Name, PickerOptions.CodeWords(i), i.Description, i.Category)).ToList();
 
     /// <summary>A type's name from a form or address; blank or unknown is every type.</summary>
     public static ItemType? TypeOf(string? text) =>
