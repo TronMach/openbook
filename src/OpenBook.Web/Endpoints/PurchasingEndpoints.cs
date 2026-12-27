@@ -64,14 +64,14 @@ public static class PurchasingEndpoints
             }
         }).RequireAuthorization();
 
-        // Fields: qty:{lineNumber}, date, note.
+        // Fields: qty:{lineNumber}, lots:{lineNumber}, date, note. Lots left blank are entered on the bill.
         app.MapPost("/purchases/orders/{id:guid}/receive", async (Guid id, IFormCollection form, PurchaseOrderService orders, ClosedPeriodOverride closing, CancellationToken ct) =>
         {
             closing.Password = form["ClosingPassword"].ToString() is { Length: > 0 } p ? p : null;
             return await Back($"/purchases/orders/{id}", async () =>
             {
-                var lines = Numbered(form, "qty:").Select(x => new ReceiveLine(x.Line, x.Value)).ToList();
-                await orders.ReceiveAsync(id, new ReceiveGoodsCommand(Date(form["date"]) ?? Today(), lines, form["note"]), ct);
+                var lines = Numbered(form, "qty:").Select(x => new ReceiveLine(x.Line, x.Value, form[$"lots:{x.Line}"].ToString() is { Length: > 0 } lots ? lots : null)).ToList();
+                await orders.ReceiveAsync(id, new ReceiveGoodsCommand(Date(form["date"]) ?? Today(), lines, form["note"], LotsWithBill: true), ct);
                 return "done=received";
             });
         }).RequireAuthorization();

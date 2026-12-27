@@ -3,6 +3,9 @@ namespace OpenBook.Integration.Tests.Fuzz;
 /// <summary>Valid samples of each format the fuzzer damages: most from the readers' own tests.</summary>
 internal static class Seeds
 {
+    public const string Gs1Bracketed = "(01)09506000134352(17)270331(3103)001250(30)6(10)A-1";
+    public const string Gs1Plain = "]C1020950600013435237241727033110A-1\u001d21S-9";
+
     /// <summary>The IRS portal's blank 1099-NEC template: a heading with a comma and a line break inside, then an example row.</summary>
     public const string IrisTemplate = "Form Type,Tax Year*,Payer TIN Type*,Payer Taxpayer ID Number*,Payer Name Type*,Payer Business or Entity Name Line 1,Payer Country*,"
         + "Payer Address Line 1*,Payer City/Town*,Payer State/Province/Territory*,\"Payer ZIP/Postal\nCode*\",Recipient TIN Type,Recipient Taxpayer ID Number,Recipient Name Type*,"

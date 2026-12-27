@@ -47,6 +47,8 @@ public sealed class StockScanPageTests(BrowserApp app)
         await p.Locator("#count-category").SelectOptionAsync("SC1 shelf", new() { Force = true });
         await p.GetByRole(AriaRole.Button, new() { Name = "Start counting" }).ClickAsync();
         await Assertions.Expect(p.Locator("h1")).ToContainTextAsync("only SC1 shelf");
+        // Loaded, scripts and all: until then a scan is posted as an ordinary form, which opens the page again.
+        await p.WaitForLoadStateAsync(LoadState.Load);
         await p.EvaluateAsync("() => { window.stayed = true; }");
         foreach (var code in new[] { "SC1-JAR", "SC1-JAR", "SC1-JAR", "SC1-NOBODY" })
             await ScanAsync(p, code);

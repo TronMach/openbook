@@ -66,7 +66,7 @@ public sealed class ScanStockTests : IAsyncLifetime
     private async Task<ScanSession> Finish(ScanSession session, string? reason = null, Dictionary<Guid, decimal>? none = null)
     {
         var seen = (await View(session)).Entries;
-        return await In<ScanStockService, ScanSession>(s => s.FinishAsync(session.Id, new FinishStockScanCommand(Today, seen, Reason: reason, SetToNone: none)));
+        return await In<ScanStockService, ScanSession>(s => s.FinishAsync(session.Id, new FinishStockScanCommand(Today, seen, Reason: reason, SetToNone: none?.Select(n => new NoneLeft(n.Key, n.Value)).ToList())));
     }
 
     private Task<decimal> OnHand(Item item, StockPlace? place = null) =>
@@ -200,7 +200,7 @@ public sealed class ScanStockTests : IAsyncLifetime
         await Create("Serial", "SER-1", tracking: ItemTracking.Serial);
         await Create("Advice", "ADV-1", type: ItemType.Service);
         var session = await Start(ScanPurpose.Count);
-        Assert.Equal("scan.tracked", await Refused(() => Scan(session, "SER-1")));
+        Assert.Equal("scan.lot_needed", await Refused(() => Scan(session, "SER-1")));
         Assert.Equal("scan.not_stocked", await Refused(() => Scan(session, "ADV-1")));
         Assert.Equal("scan.place_unknown", await Refused(() => Scan(session, "OBP:0000000000000000")));
         await Scan(session, "NEW-1", "NEW-1", "NOPE");

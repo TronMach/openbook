@@ -241,7 +241,7 @@
             if (form) { e.preventDefault(); if (!e.repeat) { if (next) next.click(); else form.requestSubmit(); } return; }
             // An interactive form has no form element, just its save button, which may be waiting for the field
             // being typed in: leaving the field sends its value, and the button comes alive once that's back.
-            const save = () => document.querySelector('.actions button:not(.secondary):not(.link)');
+            const save = () => [...document.querySelectorAll('.actions button:not(.secondary):not(.link)')].find(b => !b.closest('[data-scan-camera]'));
             if (save()) {
                 e.preventDefault();
                 if (e.repeat) return;

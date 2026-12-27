@@ -42,14 +42,20 @@ public sealed record StartReceivingCommand(Guid? PurchaseOrderId = null, Guid? D
 /// <param name="Id">Made by the device for this one scan: sent again, it adds nothing.</param>
 /// <param name="ItemId">The product chosen when several have the code; null to look the code up.</param>
 /// <param name="Unit">With <paramref name="ItemId"/>, the unit the code is on; null for a single one.</param>
-public sealed record AddScanCommand(Guid Id, string Code, decimal Quantity = 1m, Guid? ItemId = null, string? Unit = null);
+/// <param name="Lot">The lot or serial number, typed or scanned when the code doesn't say it.</param>
+/// <param name="WithoutLot">The person doesn't have the number: a delivery takes the goods anyway, to be numbered later.</param>
+/// <param name="At">When it was scanned, if that was earlier: without a connection.</param>
+public sealed record AddScanCommand(
+    Guid Id, string Code, decimal Quantity = 1m, Guid? ItemId = null, string? Unit = null, string? Lot = null, bool WithoutLot = false, DateTimeOffset? At = null);
 
 /// <summary>What's to be done with goods the order doesn't cover: kept on a new order, or left out (they're going back).</summary>
 /// <param name="Cost">What one <see cref="ScannedRow.CountUnit"/> costs, for an item we've no cost for.</param>
 public sealed record ExtraChoice(Guid ItemId, bool? Keep, decimal? Cost = null);
 
 /// <param name="Seen">How many entries the session had when the person checked it: more since then has to be looked at first.</param>
-public sealed record FinishReceivingCommand(DateOnly Date, int Seen, IReadOnlyList<ExtraChoice> Extras);
+/// <param name="Lots">By product, the lots or serial numbers received as the person checked them ("A-1 x 3; B-2 x 2"), in base units; blank leaves
+/// them for the bill. A product not here takes what was scanned.</param>
+public sealed record FinishReceivingCommand(DateOnly Date, int Seen, IReadOnlyList<ExtraChoice> Extras, IReadOnlyDictionary<Guid, string?>? Lots = null);
 
 /// <summary>One product of a delivery: what's expected and what's been scanned, in base units.</summary>
 /// <param name="Unit">The unit it's ordered in (null: single ones, or several lines in different units); <paramref name="Factor"/> is its size.</param>
@@ -57,8 +63,16 @@ public sealed record FinishReceivingCommand(DateOnly Date, int Seen, IReadOnlyLi
 /// <param name="OnSlip">What the packing slip says came, when there's one.</param>
 /// <param name="Extra">Scanned units the order doesn't take: more than ordered, not on it, or not an exact part of the unit ordered.</param>
 /// <param name="KnownCost">What a base unit costs by the order, the last bill, or the item; null when nothing says.</param>
-public sealed record ScannedRow(Item Item, string? Unit, decimal Factor, bool OnOrder, decimal Expected, decimal? OnSlip, decimal Scanned, decimal Extra, decimal? KnownCost)
+/// <param name="Lots">What was scanned lot by lot, or serial by serial, for a product that goes by them.</param>
+public sealed record ScannedRow(
+    Item Item, string? Unit, decimal Factor, bool OnOrder, decimal Expected, decimal? OnSlip, decimal Scanned, decimal Extra, decimal? KnownCost, IReadOnlyList<ScannedLot> Lots)
 {
+    /// <summary>Scanned without the lot or serial number it goes by.</summary>
+    public decimal WithoutLot => Lots.Where(l => l.Number is null).Sum(l => l.Quantity);
+
+    /// <summary>The numbers scanned, as a person can check and correct them.</summary>
+    public string? LotText => Domain.Inventory.LotText.FormatAll(Lots.Where(l => l.Number is not null && l.Quantity > 0m).Select(l => (l.Number!, l.Quantity)), Item.Tracking);
+
     /// <summary>The unit counts of this product are typed in: the order's, unless what's scanned isn't an exact number of them.</summary>
     public string? CountUnit => IsExact(Scanned, Factor) && IsExact(Extra, Factor) ? Unit : null;
 
@@ -82,7 +96,7 @@ public sealed record UnknownCode(string Code, decimal Quantity, bool Several);
 /// <param name="Lines">What the order takes, line by line, when the session is finished.</param>
 /// <param name="Entries">How many scans and corrections it's made of.</param>
 /// <param name="StockNow">Finishing puts the goods in stock; otherwise the bill does.</param>
-/// <param name="Tracked">Products here with lot or serial numbers, which come into stock with the bill either way.</param>
+/// <param name="Tracked">Products here that go by lot or serial number. Without the numbers they come into stock with the bill either way.</param>
 public sealed record ReceivingView(
     ScanSession Session, PurchaseOrder? Order, PurchaseOrder? MadeOrder, Vendor Vendor, CapturedDocument? Slip, IReadOnlyList<ScannedRow> Rows, IReadOnlyList<UnknownCode> Unknown,
     IReadOnlyList<ReceiveLine> Lines, int Entries, ScanEntry? Last, bool StockNow, IReadOnlyList<Item> Tracked)
@@ -103,7 +117,7 @@ public sealed record ReceivingSummary(ScanSession Session, string VendorName, st
 /// </summary>
 public sealed class ScanReceivingService(
     IScanStore store, ScanSessions entries, IPurchasesStore purchases, IDocumentStore documents, ISalesStore sales, ItemService items, PurchaseOrderService orders, DocumentConversionService conversions,
-    WarehouseService warehouses, IUnitOfWork unitOfWork, IClock clock, ICurrentUser user)
+    WarehouseService warehouses, InventoryService inventory, IUnitOfWork unitOfWork, IClock clock, ICurrentUser user)
 {
     public const string EntityType = ScanSessions.EntityType;
 
@@ -208,7 +222,8 @@ public sealed class ScanReceivingService(
 
     /// <summary>
     /// Adds a scan. A code no product has is kept as it is, for someone to settle. When several products have it, nothing is
-    /// added and they're returned to choose from.
+    /// added and they're returned to choose from; when the product goes by lot or serial number and neither the label nor
+    /// the person says which, <see cref="ScanLotNeededException"/>.
     /// </summary>
     public async Task<IReadOnlyList<CodeMatch>> AddAsync(Guid sessionId, AddScanCommand command, CancellationToken ct = default)
     {
@@ -224,12 +239,13 @@ public sealed class ScanReceivingService(
 
         if (PlaceCodes.Is(command.Code))
             throw new DomainException("scan.place_in_delivery", "That's the label of a bin or warehouse, not of a product. Scan the goods that arrived.");
-        var found = await entries.FindAsync(command, ct);
-        if (found.Count > 1)
-            return found;
-        if (found.Count == 1)
-            EnsureStocked(found[0].Item);
-        await entries.AddAsync(sessionId, command, found.Count == 1 ? found[0] : null, ct);
+        var reading = await entries.ReadAsync(command, ct);
+        if (reading.Found.Count > 1)
+            return reading.Found;
+        var match = reading.Found.Count == 1 ? reading.Found[0] : null;
+        if (match is not null)
+            EnsureStocked(match.Item);
+        await entries.AddAsync(await entries.EntryAsync(session, command, reading, match, lotOptional: true, ct), ct);
         await turn.CommitAsync(ct);
         return [];
     }
@@ -238,7 +254,8 @@ public sealed class ScanReceivingService(
     /// A count typed over what's been scanned of a product. <paramref name="was"/> is what the person saw: only the
     /// difference is added, so scans made meanwhile on another phone still count.
     /// </summary>
-    public async Task ChangeCountAsync(Guid sessionId, Guid entryId, Guid itemId, string? unit, decimal was, decimal now, CancellationToken ct = default)
+    /// <param name="lot">The lot or serial number whose count it is; null for what was scanned without one.</param>
+    public async Task ChangeCountAsync(Guid sessionId, Guid entryId, Guid itemId, string? unit, decimal was, decimal now, string? lot = null, CancellationToken ct = default)
     {
         if (now < 0m)
             throw new DomainException("scan.quantity_invalid", "Enter a quantity of zero or more.");
@@ -250,10 +267,11 @@ public sealed class ScanReceivingService(
         var item = await items.GetAsync(itemId, ct) ?? throw new EntityNotFoundException("item", itemId);
         EnsureStocked(item);
         var (name, factor) = item.UnitFor(unit);
-        var view = await ViewAsync(session, null, ct);
-        if ((view.RowOf(itemId)?.Scanned ?? 0m) + (now - was) * factor < 0m)
+        var row = (await ViewAsync(session, null, ct)).RowOf(itemId);
+        var scanned = item.Tracking == ItemTracking.None ? row?.Scanned ?? 0m : (row?.Lots ?? []).Where(l => ScanSessions.SameNumber(l.Number, lot)).Sum(l => l.Quantity);
+        if (scanned + (now - was) * factor < 0m)
             throw new DomainException("scan.below_zero", $"The count of {item.Name} has changed since. Look at it again, then correct it.");
-        await entries.AddAsync(ScanEntry.Create(entryId, sessionId, ScanSessions.Typed, itemId, name, factor, now - was, user.Actor, clock.UtcNow), ct);
+        await entries.AddAsync(entries.Correction(session, entryId, item, name, factor, was, now, lot), ct);
         await turn.CommitAsync(ct);
     }
 
@@ -321,16 +339,44 @@ public sealed class ScanReceivingService(
         if (view.Lines.Count == 0 && drafts.Count == 0)
             throw new DomainException("scan.nothing_to_receive", "There's nothing to receive. Scan what arrived, or drop this delivery.");
 
+        // Lots go to the order's lines first, then to the new order's, in the order they were scanned.
+        var numbers = new Dictionary<Guid, List<(string Lot, decimal Quantity)>>();
+        foreach (var row in view.Rows.Where(r => r.Item.Tracking != ItemTracking.None))
+        {
+            var kept = view.Lines.Join(view.Order?.Lines ?? [], l => l.LineNumber, o => o.LineNumber, (l, o) => (o.ItemId, Units: l.Quantity * o.UnitFactor)).Where(l => l.ItemId == row.Item.Id).Sum(l => l.Units)
+                + (drafts.Exists(d => d.ItemId == row.Item.Id) ? row.Extra : 0m);
+            if (kept > 0m)
+                numbers[row.Item.Id] = [.. LotsReceived(row, kept, command.Lots)];
+        }
+
+        string? LotsFor(Guid? itemId, decimal units, ItemTracking tracking)
+        {
+            if (itemId is not { } id || !numbers.TryGetValue(id, out var left) || left.Count == 0)
+                return null;
+            (var taken, numbers[id]) = LotText.Take(left, units);
+            return LotText.FormatAll(taken, tracking);
+        }
+
+        var tracking = view.Rows.ToDictionary(r => r.Item.Id, r => r.Item.Tracking);
+        List<ReceiveLine> WithLots(PurchaseOrder on, IEnumerable<ReceiveLine> lines) => [.. lines.Select(l =>
+        {
+            var line = on.Lines.First(o => o.LineNumber == l.LineNumber);
+            return l with { Lots = LotsFor(line.ItemId, l.Quantity * line.UnitFactor, line.ItemId is { } itemId ? tracking.GetValueOrDefault(itemId) : ItemTracking.None) };
+        })];
+
         var note = view.Slip?.Number is { } number ? $"Scanned, packing slip {number}" : "Scanned";
         if (view.Order is { } order && view.Lines.Count > 0)
-            await orders.ReceiveAsync(order.Id, new ReceiveGoodsCommand(command.Date, view.Lines, note, LotsWithBill: true), ct);
+            await orders.ReceiveAsync(order.Id, new ReceiveGoodsCommand(command.Date, WithLots(order, view.Lines), note, LotsWithBill: true), ct);
         PurchaseOrder? made = null;
         if (drafts.Count > 0)
         {
             made = await orders.CreateFromScanAsync(new SavePurchaseOrderCommand(VendorOf(session), command.Date, drafts,
                 WarehouseId: view.Order is { } from ? from.WarehouseId : session.WarehouseId, LocationId: view.Order?.LocationId), ct);
-            await orders.ReceiveAsync(made.Id, new ReceiveGoodsCommand(command.Date, made.Lines.Select(l => new ReceiveLine(l.LineNumber, l.Quantity)).ToList(), note, LotsWithBill: true), ct);
+            await orders.ReceiveAsync(made.Id, new ReceiveGoodsCommand(command.Date, WithLots(made, made.Lines.OrderBy(l => l.LineNumber).Select(l => new ReceiveLine(l.LineNumber, l.Quantity))), note, LotsWithBill: true), ct);
         }
+
+        foreach (var row in view.Rows.Where(r => r.Item.Tracking == ItemTracking.Lot && numbers.ContainsKey(r.Item.Id)))
+            await inventory.LearnExpiriesAsync(row.Item, row.Lots, ct);
 
         if (session.DocumentId is { } slipId)
             await conversions.FinishScannedAsync(slipId, view.Lines.Count > 0 ? view.Order!.Id : made!.Id, ct);
@@ -341,6 +387,16 @@ public sealed class ScanReceivingService(
         await store.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
         return session;
+    }
+
+    /// <summary>The lots or serial numbers of what's received of a product, adding up to <paramref name="kept"/>; none when they're left for the bill.</summary>
+    private static IReadOnlyList<(string Lot, decimal Quantity)> LotsReceived(ScannedRow row, decimal kept, IReadOnlyDictionary<Guid, string?>? typed)
+    {
+        if (typed?.TryGetValue(row.Item.Id, out var text) == true)
+            return LotText.Parse(text, row.Item.Tracking, kept, row.Item.Name);
+        var named = row.Lots.Where(l => l.Number is not null && l.Quantity > 0m).Select(l => (l.Number!, l.Quantity)).ToList();
+        return named.Count == 0 || named.Sum(l => l.Quantity) == kept ? named
+            : throw new DomainException("scan.lots_left", $"{row.Item.Name}: the numbers scanned are for {named.Sum(l => l.Quantity):0.####} of the {kept:0.####} received. Say which they are, or leave them all for the bill.");
     }
 
     /// <summary>Clears sessions dropped more than <see cref="ScanSession.DroppedKept"/> ago (the hourly job).</summary>
@@ -392,7 +448,8 @@ public sealed class ScanReceivingService(
             var slipFactor = lines.Count > 0 ? lines[0].Line.UnitFactor : 1m;
             rows.Add(new ScannedRow(item, unit, factor, lines.Count > 0, lines.Sum(l => l.Left * l.Line.UnitFactor),
                 // A slip's line that names its unit is in that; any other counts as the order does.
-                onSlip is null ? null : onSlip.GetValueOrDefault(id, []).Sum(l => l.Quantity!.Value * (l.Unit is not null && DocumentUnits.Find(item, l.Unit) is { } u ? u.Factor : slipFactor)), scanned, left, costs.GetValueOrDefault(id)));
+                onSlip is null ? null : onSlip.GetValueOrDefault(id, []).Sum(l => l.Quantity!.Value * (l.Unit is not null && DocumentUnits.Find(item, l.Unit) is { } u ? u.Factor : slipFactor)), scanned, left, costs.GetValueOrDefault(id),
+                counted.GetValueOrDefault(id)?.Lots(item.Tracking) ?? []));
         }
 
         var last = lastId is null ? null : scans.FirstOrDefault(e => e.Id == lastId);

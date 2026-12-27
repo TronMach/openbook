@@ -37,7 +37,7 @@
     {
         @if (view.StockNow && view.Tracked.Count > 0)
         {
-            <p class="alert notice">@L["{0}: lot and serial numbers are entered on the bill, so these come into stock with it, not when you finish here.", string.Join(", ", view.Tracked.Select(i => i.Name))]</p>
+            <p class="alert notice">@L["{0}: scan the label with the lot or serial number, or type the number when you're asked. Without it, these come into stock with the vendor's bill.", string.Join(", ", view.Tracked.Select(i => i.Name))]</p>
         }
         <ScanBox Action="@At("scan")" Hint="@L["Each scan adds one, or one case when the code is on a case. For a full box, scan one and type the count in the list."]" />
     }
@@ -49,10 +49,18 @@
             <div class="alert error" role="alert">@Error</div>
         }
         <ScanSeveral Action="@At("scan")" Code="@Several" Found="_several" />
+        @if (_asking)
+        {
+            <ScanLot Action="@At("scan")" Code="@LotFor" ItemId="LotItem" Unit="@LotUnit" Known="_lots" MayGoWithout="true" />
+        }
         @if (_last is { } last)
         {
             <div class="card">
                 <h2 class="scan-name">@last.Item.Name</h2>
+                @if (NumberSaid(last.Item, view.Last, L) is { } number)
+                {
+                    <p>@number</p>
+                }
                 <p class="scan-count">@(last.OnOrder ? L["{0} of {1}", Number(last.Count), Quantity(last, last.Expected)] : Quantity(last, last.Scanned))</p>
                 @if (Note(last) is { } note)
                 {
@@ -122,7 +130,12 @@
                                 <td class="num">@Quantity(row, row.OnSlip ?? 0m)</td>
                             }
                             <td class="num">
-                                @if (_scanning)
+                                @if (row.Lots.Count > 0)
+                                {
+                                    @Quantity(row, row.Scanned)
+                                    <ScanLotCounts Action="@At("count")" Item="row.Item" Lots="row.Lots" Editable="_scanning" />
+                                }
+                                else if (_scanning)
                                 {
                                     <PostForm Action="@At("count")" data-enhance="false" data-scan-send="true">
                                         <AntiforgeryToken />
@@ -181,6 +194,8 @@
     private IReadOnlyList<ScannedRow> _rows = [];
     private ScannedRow? _last;
     private bool _scanning;
+    private bool _asking;
+    private IReadOnlyList<string> _lots = [];
     private bool _expects;
 
     [Parameter] public Guid Id { get; set; }
@@ -190,6 +205,11 @@
 
     /// <summary>A code several products have, to choose from.</summary>
     [SupplyParameterFromQuery] private string? Several { get; set; }
+
+    /// <summary>A code whose product goes by lot or serial number, and which product: its number is asked for.</summary>
+    [SupplyParameterFromQuery] private string? LotFor { get; set; }
+    [SupplyParameterFromQuery] private Guid? LotItem { get; set; }
+    [SupplyParameterFromQuery] private string? LotUnit { get; set; }
 
     [SupplyParameterFromQuery] private string? Error { get; set; }
 
@@ -203,14 +223,18 @@
         _expects = _view.Order is not null && _view.Session.IsActive;
         _rows = _view.Session.IsActive ? _view.Rows : [.. _view.Rows.Where(r => r.Scanned != 0m)];
         if (_scanning && Several is { } code)
-            _several = await Items.FindCodeAsync(code);
+            _several = (await Items.ReadCodeAsync(code)).Found;
+        _asking = _scanning && LotFor is not null && LotItem is not null;
+        // Lots scanned already on this delivery: the next box is likely of the same.
+        if (_asking)
+            _lots = [.. (_view.RowOf(LotItem)?.Lots ?? []).Where(l => l.Number is not null && l.Quantity > 0m && _view.RowOf(LotItem)!.Item.Tracking == OpenBook.Domain.Inventory.ItemTracking.Lot).Select(l => l.Number!).TakeLast(6)];
         // A code settled since it was scanned is a product's by now.
         if (_scanning && _view.Last is { } last)
             _last = _view.RowOf(last.ItemId ?? (_view.Unknown.Any(u => Same(u.Code, last.Code)) ? null : (await Items.FindCodeAsync(last.Code)).FirstOrDefault()?.Item.Id));
     }
 
     // What scan.js sounds: found, or something to look at.
-    private string Outcome => Error is not null ? "error" : _several.Count > 0 ? "several"
+    private string Outcome => Error is not null ? "error" : _several.Count > 0 ? "several" : _asking ? "lot"
         : _last is { } row ? _view!.Order is not null && row.Extra > 0m && !row.NotWhole ? "extra" : "found"
         : _view!.Last is { ItemId: null, Quantity: > 0m } ? "unknown" : "";
 
@@ -224,6 +248,11 @@
         : row.Missing > 0m ? L["{0} still to scan", Quantity(row, row.Missing)].Value : L["All here"].Value;
 
     private string At(string action) => $"/inventory/receive/{Id}/{action}";
+
+    /// <summary>The lot or serial number just scanned, in words.</summary>
+    internal static string? NumberSaid(Item item, ScanEntry? entry, Microsoft.Extensions.Localization.IStringLocalizer L) => entry?.NumberFor(item.Tracking) is not { } number ? null
+        : (item.Tracking == OpenBook.Domain.Inventory.ItemTracking.Serial ? L["Serial number {0}", number].Value : L["Lot {0}", number].Value)
+            + (entry.ExpiresOn is { } on ? $" · {L["expires {0}", Labels.Date(on)]}" : "");
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 

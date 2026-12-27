@@ -61,6 +61,8 @@ public sealed class PickScanPageTests(BrowserApp app)
         await p.GetByRole(AriaRole.Button, new() { Name = "Start picking" }).ClickAsync();
         await Assertions.Expect(p.Locator("h1")).ToHaveTextAsync($"Picking order {order.Number}");
 
+        // Loaded, scripts and all: until then a scan is posted as an ordinary form, which opens the page again.
+        await p.WaitForLoadStateAsync(LoadState.Load);
         await p.EvaluateAsync("() => { window.stayed = true; }");
         foreach (var code in new[] { "PK1-JAR", "PK1-JAR", "PK1-LID" })
             await ScanAsync(p, code);

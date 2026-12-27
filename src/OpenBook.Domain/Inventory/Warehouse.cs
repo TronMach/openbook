@@ -150,17 +150,107 @@ public static class LotText
         return result;
     }
 
-    /// <summary>The canonical text for lots used: "A-100 x 3; B-200 x 2", or serials "SN1, SN2".</summary>
-    public static string? Format(IEnumerable<(string Lot, decimal Quantity)> lots, ItemTracking tracking)
+    /// <summary>The canonical text for lots used: "A-100 x 3; B-200 x 2", or serials "SN1, SN2", cut to fit a document's line.</summary>
+    public static string? Format(IEnumerable<(string Lot, decimal Quantity)> lots, ItemTracking tracking) =>
+        FormatAll(lots, tracking) is { Length: > MaxListLength } text ? text[..(MaxListLength - 3)] + "..." : FormatAll(lots, tracking);
+
+    /// <summary>The same, however long.</summary>
+    public static string? FormatAll(IEnumerable<(string Lot, decimal Quantity)> lots, ItemTracking tracking)
     {
         ArgumentNullException.ThrowIfNull(lots);
         var merged = lots.GroupBy(l => l.Lot, StringComparer.OrdinalIgnoreCase).Select(g => (Lot: g.Key, Quantity: g.Sum(l => l.Quantity))).ToList();
         if (tracking == ItemTracking.None || merged.Count == 0)
             return null;
-        var text = tracking == ItemTracking.Serial
+        return tracking == ItemTracking.Serial
             ? string.Join(", ", merged.Select(l => l.Lot))
             : string.Join("; ", merged.Select(l => FormattableString.Invariant($"{l.Lot} x {l.Quantity:0.####}")));
-        return text.Length > MaxListLength ? text[..(MaxListLength - 3)] + "..." : text;
+    }
+
+    /// <summary>The lots in a text <see cref="Format"/> made. Nothing is checked, and one cut off at the end is left out.</summary>
+    public static IReadOnlyList<(string Lot, decimal Quantity)> Read(string? text, ItemTracking tracking)
+    {
+        if (tracking == ItemTracking.None || string.IsNullOrWhiteSpace(text))
+            return [];
+        var parts = text.Split(tracking == ItemTracking.Serial ? ',' : ';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (text.Length == MaxListLength && text.EndsWith("...", StringComparison.Ordinal))
+            parts = parts[..^1];
+        if (tracking == ItemTracking.Serial)
+            return [.. parts.Select(p => (p, 1m))];
+        var result = new List<(string, decimal)>();
+        foreach (var part in parts)
+            if (part.LastIndexOf(" x ", StringComparison.Ordinal) is > 0 and var at
+                && decimal.TryParse(part[(at + 3)..], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var quantity))
+                result.Add((part[..at], quantity));
+        return result;
+    }
+
+    /// <summary>The first <paramref name="quantity"/> of the lots, in order, and what's left of them.</summary>
+    public static (List<(string Lot, decimal Quantity)> Taken, List<(string Lot, decimal Quantity)> Left) Take(IEnumerable<(string Lot, decimal Quantity)> lots, decimal quantity)
+    {
+        ArgumentNullException.ThrowIfNull(lots);
+        var (taken, rest) = (new List<(string, decimal)>(), new List<(string, decimal)>());
+        foreach (var (lot, held) in lots)
+        {
+            var take = Math.Clamp(quantity, 0m, held);
+            quantity -= take;
+            if (take > 0m)
+                taken.Add((lot, take));
+            if (held > take)
+                rest.Add((lot, held - take));
+        }
+
+        return (taken, rest);
+    }
+
+    /// <summary>The lots less those of <paramref name="gone"/> with the same number, never below none.</summary>
+    public static List<(string Lot, decimal Quantity)> Less(IEnumerable<(string Lot, decimal Quantity)> lots, IEnumerable<(string Lot, decimal Quantity)> gone)
+    {
+        ArgumentNullException.ThrowIfNull(lots);
+        ArgumentNullException.ThrowIfNull(gone);
+        var off = gone.GroupBy(g => g.Lot, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity), StringComparer.OrdinalIgnoreCase);
+        var left = new List<(string, decimal)>();
+        foreach (var (lot, quantity) in lots)
+        {
+            var take = Math.Min(quantity, off.GetValueOrDefault(lot));
+            if (take > 0m)
+                off[lot] -= take;
+            if (quantity > take)
+                left.Add((lot, quantity - take));
+        }
+
+        return left;
+    }
+
+    /// <summary>The lots in as many lists as it takes for each to fit a document's line: a list cut short would lose which lots they were.</summary>
+    public static IEnumerable<List<(string Lot, decimal Quantity)>> Lines(IEnumerable<(string Lot, decimal Quantity)> lots, ItemTracking tracking)
+    {
+        ArgumentNullException.ThrowIfNull(lots);
+        var line = new List<(string Lot, decimal Quantity)>();
+        var length = 0;
+        foreach (var lot in lots)
+        {
+            var more = FormatAll([lot], tracking)!.Length + 2;
+            if (line.Count > 0 && length + more >= MaxListLength)
+            {
+                yield return line;
+                (line, length) = ([], 0);
+            }
+
+            line.Add(lot);
+            length += more;
+        }
+
+        if (line.Count > 0)
+            yield return line;
+    }
+
+    /// <summary>A lot or serial number read off a label or typed on its own, checked: it can't hold what separates numbers in a list.</summary>
+    public static string One(string? number, ItemTracking tracking, string itemName)
+    {
+        var text = Check(number?.Trim() ?? "", itemName);
+        if (text.Any(c => char.IsControl(c) || c == ';' || (c == ',' && tracking == ItemTracking.Serial)))
+            throw new DomainException("lot.separator", $"{itemName}: a number can't have a {(tracking == ItemTracking.Serial ? "comma or " : "")}semicolon in it. Type it without.");
+        return text;
     }
 
     private static string Check(string lot, string itemName)

@@ -58,7 +58,7 @@
                         @foreach (var row in view.Rows)
                         {
                             <tr>
-                                <td>@row.Item.Name @if (row.Scanned > row.Books) { <span class="badge warn">@L["More than the books have there"]</span> }</td>
+                                <td>@row.Item.Name @LotOf(row.Lot) @if (row.Scanned > row.Books) { <span class="badge warn">@L["More than the books have there"]</span> }</td>
                                 <td class="num">@StockScan.Quantity(row.Item, row.Scanned)</td>
                                 <td class="num">@StockScan.Quantity(row.Item, row.Books)</td>
                             </tr>
@@ -129,6 +129,8 @@
         _ => L["Check what's taken out"],
     };
 
+    private static RenderFragment? LotOf(string? lot) => lot is null ? null : @<span class="muted">@lot</span>;
+
     private static string Signed(Item item, decimal quantity) => (quantity > 0m ? "+" : "") + StockScan.Quantity(item, quantity);
 
     private RenderFragment CountTable(StockScanView view) =>
@@ -150,7 +152,7 @@
                         {
                             <tr>
                                 <td>
-                                    @row.Item.Name
+                                    @row.Item.Name @LotOf(row.Lot)
                                     @if (row.Adjusted)
                                     {
                                         <br /><span class="badge warn">@L["Adjusted since it was scanned: count it again"]</span>
@@ -203,8 +205,8 @@
                         @foreach (var left in view.Unscanned)
                         {
                             <tr>
-                                <td><input type="checkbox" name="none" value="@($"{left.Item.Id}:{left.Held.ToString(System.Globalization.CultureInfo.InvariantCulture)}")" aria-label="@L["None left of {0}", left.Item.Name]" /></td>
-                                <td>@left.Item.Name</td>
+                                <td><input type="checkbox" name="none" value="@($"{left.Item.Id}:{left.Held.ToString(System.Globalization.CultureInfo.InvariantCulture)}:{left.Lot}")" aria-label="@L["None left of {0}", $"{left.Item.Name} {left.Lot}".Trim()]" /></td>
+                                <td>@left.Item.Name @LotOf(left.Lot)</td>
                                 <td class="num">@StockScan.Quantity(left.Item, left.Held)</td>
                                 @if (!_hideCost)
                                 {
@@ -214,10 +216,6 @@
                         }
                     </tbody>
                 </table>
-            }
-            @if (view.TrackedLeftOut > 0)
-            {
-                <p class="muted">@L["Products with lot or serial numbers aren't in this count: {0}. Count them lot by lot with Adjust quantities.", view.TrackedLeftOut]</p>
             }
         </text>;
 }

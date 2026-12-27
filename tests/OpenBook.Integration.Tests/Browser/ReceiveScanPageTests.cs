@@ -46,6 +46,8 @@ public sealed class ReceiveScanPageTests(BrowserApp app)
         await p.GotoAsync($"/purchases/orders/{order.Id}", new() { WaitUntil = WaitUntilState.NetworkIdle });
         await p.GetByRole(AriaRole.Button, new() { Name = "Receive by scanning" }).ClickAsync();
         await Assertions.Expect(p.GetByRole(AriaRole.Heading, new() { Name = "Receiving from RS1 Supply" })).ToBeVisibleAsync();
+        // Loaded, scripts and all: until then a scan is posted as an ordinary form, which opens the page again.
+        await p.WaitForLoadStateAsync(LoadState.Load);
         await p.EvaluateAsync("() => { window.stayed = true; }");
 
         // One after the other, quicker than the server answers: all count, and the double-submit guard lets them by.

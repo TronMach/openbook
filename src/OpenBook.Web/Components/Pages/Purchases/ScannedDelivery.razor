@@ -131,6 +131,22 @@
                 <p class="muted">@L["The new order's costs come from this order, the last bill, or the product. Check them against the vendor's bill."]</p>
             }
 
+            @foreach (var row in view.Tracked.Select(i => view.RowOf(i.Id)).OfType<ScannedRow>().Where(r => r.Scanned > 0m))
+            {
+                <div class="field">
+                    <label for="lots-@row.Item.Id">@(row.Item.Tracking == OpenBook.Domain.Inventory.ItemTracking.Serial ? L["Serial numbers of {0}", row.Item.Name] : L["Lots of {0}", row.Item.Name])</label>
+                    <textarea id="lots-@row.Item.Id" name="lots:@row.Item.Id" rows="2" spellcheck="false" aria-describedby="lots-hint-@row.Item.Id"
+                              placeholder="@(row.Item.Tracking == OpenBook.Domain.Inventory.ItemTracking.Serial ? "S-1, S-2" : "A-1 x 3; B-2 x 2")">@row.LotText</textarea>
+                    <span class="hint" id="lots-hint-@row.Item.Id">
+                        @L["As scanned, counted in single ones. They have to add up to what you receive, so take out any that are going back. Leave it blank to enter them on the vendor's bill instead."]
+                        @if (row.WithoutLot > 0m)
+                        {
+                            <strong>@L["{0} scanned without a number: add theirs, or clear the box.", ReceiveScan.Number(row.WithoutLot)]</strong>
+                        }
+                    </span>
+                </div>
+            }
+
             <div class="field">
                 <label for="received-on">@L["Received on"]</label>
                 <input id="received-on" type="date" name="date" value="@CompanyTime.Today.ToString("yyyy-MM-dd")" required />
@@ -141,7 +157,7 @@
                 <p>@L["Finishing puts these goods in stock now."]
                     @if (view.Tracked.Count > 0)
                     {
-                        <text> </text>@L["Except {0}: they have lot or serial numbers, so they come in with the bill.", string.Join(", ", view.Tracked.Select(i => i.Name))]
+                        <text> </text>@L["Goods whose lot or serial numbers you leave blank come in with the vendor's bill."]
                     }
                 </p>
             }

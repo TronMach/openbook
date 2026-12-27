@@ -1,11 +1,14 @@
 // The Scan page (/inventory/scan, L25): the camera, and looking a code up without leaving the page. A lookup fetches the
 // page itself for ?code=… and puts its #scan-result in place, so the server draws every answer once, and the page works the
-// same without this script. On a sale's form (data-scan-live) a code is handed to the form's own circuit. On a delivery being scanned (/inventory/receive/{id}) a scan is posted instead, one after the
-// other, and the answer put in place the same way. The barcode reader (zxing, about 1 MB, from this server) is loaded when the camera is first used.
+// same without this script. On a sale's form (data-scan-live) a code is handed to the form's own circuit.
+// On a list being scanned (/inventory/receive/{id}, say) a scan is posted instead, one after the other, and the answer put in
+// place the same way. The page for scanning without a connection takes its codes itself (openBookScanTake, scan-offline.js). The barcode reader (zxing, about 1 MB, from this server) is loaded when the camera is first used.
 (() => {
     const formats = ['EAN13', 'EAN8', 'UPCA', 'UPCE', 'Code128', 'Code39', 'ITF', 'Codabar', 'QRCode', 'DataMatrix'];
     const readEvery = 100;      // ms between reads
     const quietFor = 1000;      // a code still in view is the same scan until it's been away this long
+    // Only while it shows: errors.js and typed.js take the page's first box of this kind for what's the matter with a save.
+    const ERROR = 'alert error';
     const $ = selector => document.querySelector(selector);
 
     let camera = null;          // { stream, video, timer }
@@ -38,8 +41,16 @@
         document.dispatchEvent(new CustomEvent('ob:content'));
         if (result.dataset.outcome) signal(result.dataset.outcome === 'found');
         if (camera) result.scrollIntoView({ block: 'nearest' });
+        // A lot or serial number is asked for: a scanner types it there. The camera's codes go there by themselves (take).
+        const number = numberBox();
+        if (number && !camera) number.focus();
         return true;
     }
+
+    const numberBox = () => $('[data-scan-ask] [data-scan-lot]');
+
+    // The camera read the number asked for, not the next product: neither a retail barcode nor a GS1 label with a product (01, 02).
+    const isNumber = (code, found) => found.symbology !== 'EANUPC' && !/^(\d{14}$|\(0[12]\)|0[12]\d{14}|\](C1|e0|d2|Q3)0[12])/.test(code);
 
     const lookUp = code => look(`/inventory/scan?code=${encodeURIComponent(code)}`);
 
@@ -49,9 +60,14 @@
     // server adds only once, whether or not the first try reached it.
     const waiting = [];
     let sending = false;
+    let held = false;           // a product's number is asked for, and scans made before the question showed wait for the answer
 
     function send(form) {
-        waiting.push({ url: form.action, body: new FormData(form), page: location.pathname });
+        const one = { url: form.action, body: new FormData(form), page: location.pathname, at: new Date().toISOString() };
+        // The answer goes ahead of what was scanned meanwhile.
+        if (form.closest('[data-scan-ask]')) waiting.splice(sending ? 1 : 0, 0, one);
+        else waiting.push(one);
+        held = false;
         pump();
     }
 
@@ -60,16 +76,20 @@
         sending = true;
         unsent(false);
         let tries = 0;
-        while (waiting.length) {
+        while (waiting.length && !held) {
+            const one = waiting[0];
             let saved = false;
             try {
-                const response = await fetch(waiting[0].url, { method: 'POST', body: waiting[0].body, headers: { Accept: 'text/html' }, credentials: 'same-origin' });
+                const response = await fetch(one.url, { method: 'POST', body: one.body, headers: { Accept: 'text/html' }, credentials: 'same-origin' });
                 const page = response.ok ? new DOMParser().parseFromString(await response.text(), 'text/html') : null;
                 // Saved once the delivery's page answers. Drawn only while that delivery is still the one open.
                 saved = !!page?.getElementById('scan-result');
-                if (saved && waiting[0].page === location.pathname) answer(page);
+                if (saved && one.page === location.pathname) {
+                    held = !!page.querySelector('[data-scan-ask]') && waiting.length > 1;
+                    answer(page);
+                }
             } catch { /* no connection */ }
-            if (saved) { waiting.shift(); tries = 0; }
+            if (saved) { waiting.splice(waiting.indexOf(one), 1); tries = 0; }
             else if (++tries > 1) { unsent(true); signal(false); break; }
             else await new Promise(done => setTimeout(done, 700));
         }
@@ -80,7 +100,50 @@
         const box = $('[data-scan-unsent]');
         if (!box) return;
         box.hidden = !on;
-        if (on) box.querySelector('[data-scan-waiting]').textContent = String(waiting.length);
+        box.className = `scan-unsent ${on ? ERROR : ''}`;
+        if (!on) return;
+        box.querySelector('[data-scan-waiting]').textContent = String(waiting.length);
+        const offline = box.querySelector('[data-scan-offline]');
+        if (offline) offline.hidden = !navigator.serviceWorker?.controller || !window.crypto?.subtle || !waiting.every(one => listOf(one) && one.body.get('code'));
+    }
+
+    // ---- Without a connection (scan-offline.html) ----
+
+    const listOf = one => /\/inventory\/(?:receive|scanning|picking)\/([0-9a-f-]{36})\/scan$/i.exec(one.url)?.[1];
+
+    let store = null;
+
+    const loadStore = () => store ??= new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = '/scan-store.js';
+        script.onload = () => resolve(window.openBookScanStore);
+        script.onerror = reject;
+        document.head.appendChild(script);
+    }).catch(error => { store = null; throw error; });
+
+    // Takes the scans not saved yet along to the page that keeps them. Their ids go with them, so one that did get through counts once.
+    async function goOffline() {
+        const kept = await loadStore();
+        let list = '';
+        while (waiting.length) {
+            const { body, at } = waiting[0];
+            list = listOf(waiting[0]);
+            await kept.add({ sessionId: list, at, code: body.get('code'), itemId: body.get('item') || undefined, unit: body.get('unit') || undefined, lot: body.get('lot') || undefined,
+                withoutLot: body.get('withoutLot') === 'true' || undefined }, body.get('entry'));
+            waiting.shift();
+        }
+        location.href = `/scan-offline.html?session=${list}`;
+    }
+
+    // A phone that keeps the lists freshens them while there's a connection, and sends what it still holds.
+    function freshen() {
+        if (window.openBookScanTake) return;
+        try { if (!localStorage.getItem('openbook-scan-ready') || !navigator.onLine) return; } catch { return; }
+        loadStore().then(async kept => {
+            await kept.sync(false);
+            const left = $('[data-scan-left]');
+            if (left) left.hidden = !(await kept.all()).some(row => row.status !== 'Waiting');
+        }).catch(() => { });
     }
 
     // crypto.randomUUID is only there at https addresses.
@@ -103,6 +166,12 @@
     }
 
     document.addEventListener('keydown', e => {
+        // What a scanner types between two fields of a GS1 label can't be seen or typed into a box: shown as a sign for it.
+        if (e.ctrlKey && !e.altKey && e.code === 'BracketRight' && e.target instanceof HTMLInputElement && e.target.matches('#scan-code, [data-scan-lot]')) {
+            e.preventDefault();
+            e.target.setRangeText('\u241d', e.target.selectionStart, e.target.selectionEnd, 'end');
+            return;
+        }
         if (e.key !== 'Enter' || e.isComposing || !(e.target instanceof HTMLInputElement) || !e.target.matches('[data-scan-live]')) return;
         e.preventDefault();
         tell(e.target, e.target.value.trim());
@@ -117,6 +186,7 @@
     }, true);
 
     function take(form, code) {
+        if (window.openBookScanTake) { window.openBookScanTake(code); return; }
         if (form.method !== 'post') { lookUp(code); return; }
         form.elements.namedItem('entry').value = newId();
         send(form);
@@ -170,6 +240,7 @@
     function fail(panel, text) {
         const box = panel.querySelector('[data-scan-error]');
         box.textContent = text ?? '';
+        box.className = text ? ERROR : '';
         box.hidden = !text;
     }
 
@@ -246,8 +317,11 @@
                     else if (code && code === last) {
                         taken = code;
                         seen = now;
-                        const box = $('#scan-code');
-                        if (box?.matches('[data-scan-live]')) {
+                        const box = $('#scan-code'), number = numberBox();
+                        if (number && isNumber(code, found)) {
+                            number.value = code;
+                            number.form.requestSubmit();
+                        } else if (box?.matches('[data-scan-live]')) {
                             box.value = code;
                             tell(box, code);
                         } else if (box?.form) {
@@ -267,9 +341,10 @@
     const printed = found => found.symbology === 'EANUPC' && /^0\d{12}$/.test(found.text) ? found.text.slice(1) : found.text.trim();
 
     document.addEventListener('click', async e => {
-        const button = e.target instanceof Element ? e.target.closest('[data-scan-start], [data-scan-stop], [data-scan-light], [data-scan-again], [data-scan-add]') : null;
+        const button = e.target instanceof Element ? e.target.closest('[data-scan-start], [data-scan-stop], [data-scan-light], [data-scan-again], [data-scan-add], [data-scan-offline]') : null;
         if (!button) return;
         if (button.matches('[data-scan-again]')) pump();
+        else if (button.matches('[data-scan-offline]')) goOffline().catch(() => { button.hidden = true; });
         else if (button.matches('[data-scan-add]')) { const box = $('#scan-code'); tell(box, box.value.trim()); }
         else if (button.matches('[data-scan-start]')) start(button.closest('[data-scan-camera]'));
         else if (button.matches('[data-scan-stop]')) stop();
@@ -288,6 +363,7 @@
     function begin() {
         if (camera && !camera.video.isConnected) stop();
         const panel = $('[data-scan-camera]');
+        freshen();
         if (waiting.length) pump();         // left by a page moved on from while there was no connection
         if (!panel) return;
         const possible = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;

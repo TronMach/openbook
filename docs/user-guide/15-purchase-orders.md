@@ -16,7 +16,7 @@ A *purchase order* (PO) is what you send a vendor to order goods or services. It
 
 ### Receiving goods
 
-When a delivery arrives, use **Receive goods** on the PO: enter what arrived on each line, the **date** and a **note** (a packing slip number, say), then **Record receipt**. A delivery recorded by mistake can be taken back with **Take back**. To scan the barcodes instead of typing, select **Receive by scanning** ([Receiving by scanning](14-inventory.md#receiving-by-scanning)).
+When a delivery arrives, use **Receive goods** on the PO: enter what arrived on each line, the **date** and a **note** (a packing slip number, say), then **Record receipt**. For a product with lot or serial numbers, enter them in **Lots or serial numbers** (`A-1 x 3; B-2 x 2`, counted in single ones), or leave the box blank to enter them on the bill. A delivery recorded by mistake can be taken back with **Take back**. To scan the barcodes instead of typing, select **Receive by scanning** ([Receiving by scanning](14-inventory.md#receiving-by-scanning)).
 
 By default, receiving only records what arrived, to check the bill against; the stock enters the books when the bill is entered. If you want stock available to sell as soon as it arrives, an accountant can turn on receiving into stock in the approval settings (below). Received goods are then posted at the order's cost against "Received Not Billed", and the bill clears that account later, with any price difference going to "Purchase Price Variance".
 
@@ -24,7 +24,7 @@ With receiving into stock on, a delivery doesn't count units a bill has already 
 
 ### Billing from the PO
 
-When the vendor's bill comes, use **Enter the vendor's bill** on the PO. For items tracked by lot or serial number, enter what arrived in **Lots or serial numbers**. Enter **their invoice number** and the **bill date**. By default the bill covers what's been received and not yet billed (or everything left, if nothing was received); change the quantities and costs to match the vendor's bill. **Enter bill**.
+When the vendor's bill comes, use **Enter the vendor's bill** on the PO. For items tracked by lot or serial number, enter what arrived in **Lots or serial numbers**; leave it blank when the delivery already has them. Enter **their invoice number** and the **bill date**. By default the bill covers what's been received and not yet billed (or everything left, if nothing was received); change the quantities and costs to match the vendor's bill. **Enter bill**.
 
 The PO tracks what's been ordered, received and billed, and closes when everything is billed. **Cancel the rest of the order** if the vendor can't supply it. Voiding a bill puts its quantities back on the PO.
 

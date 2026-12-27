@@ -186,7 +186,7 @@ public sealed class DocumentConversionService(
         if (receive.Count == 0)
             throw new DomainException("document.no_lines", "Enter the quantities received.");
         var note = document.Number is { } number ? $"Packing slip {number}" : "Packing slip";
-        await orders.ReceiveAsync(order.Id, new ReceiveGoodsCommand(date ?? document.Date ?? Today(), receive, note), ct);
+        await orders.ReceiveAsync(order.Id, new ReceiveGoodsCommand(date ?? document.Date ?? Today(), receive, note, LotsWithBill: true), ct);
         await FinishAsync(document, "purchase_order", order.Id, ct);
         await transaction.CommitAsync(ct);
         return (await purchases.GetPurchaseOrderAsync(order.Id, ct))!;

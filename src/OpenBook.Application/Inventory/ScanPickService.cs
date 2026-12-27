@@ -13,7 +13,8 @@ public sealed record PickPlace(string Name, string? Lot, decimal Quantity);
 /// <param name="Left">What the order still has to deliver.</param>
 /// <param name="InStock">How much of that the pick list gives it now; the rest is backordered.</param>
 /// <param name="Places">Where to take it from, in the warehouse's place order; empty for products no stock is kept of.</param>
-public sealed record PickProduct(Item Item, decimal Left, decimal InStock, decimal Picked, IReadOnlyList<PickPlace> Places)
+/// <param name="Lots">What was picked lot by lot, or serial by serial, for a product that goes by them.</param>
+public sealed record PickProduct(Item Item, decimal Left, decimal InStock, decimal Picked, IReadOnlyList<PickPlace> Places, IReadOnlyList<ScannedLot> Lots)
 {
     /// <summary>What to pick now: what's in stock for the order, or everything left once more than that has been picked.</summary>
     public decimal Wanted => Picked > InStock ? Left : InStock;
@@ -27,9 +28,12 @@ public sealed record PickProduct(Item Item, decimal Left, decimal InStock, decim
 /// <param name="Lines">What's picked by the order's line numbers, in each line's unit, for its invoice.</param>
 /// <param name="LeftOver">Picked, but not enough for a whole case or set of the line it's for, or no longer wanted.</param>
 /// <param name="CanInvoice">The order is still open and approved.</param>
+/// <param name="Numbers">The lots or serial numbers picked for the order's lines, by line number, for its invoice.</param>
+/// <param name="Expired">Lots picked whose expiry date has passed.</param>
 public sealed record PickView(
     ScanSession Session, SalesOrder Order, string CustomerName, IReadOnlyList<PickProduct> Products, IReadOnlyDictionary<int, decimal> Lines,
-    IReadOnlyList<(Item Item, decimal Quantity)> LeftOver, int Entries, ScanEntry? Last, bool CanInvoice)
+    IReadOnlyList<(Item Item, decimal Quantity)> LeftOver, int Entries, ScanEntry? Last, bool CanInvoice,
+    IReadOnlyDictionary<int, string> Numbers, IReadOnlyList<ExpiringLot> Expired)
 {
     public bool AnyPicked => Products.Any(p => p.Picked > 0m);
 
@@ -47,7 +51,7 @@ public sealed record PickSummary(ScanSession Session, SalesOrder Order, string C
 /// An order the person can't reach (their own customers only, L22) isn't found here either.
 /// </summary>
 public sealed class ScanPickService(
-    IScanStore store, ScanSessions sessions, ISalesStore sales, SalesOrderService orders, StockReservations stock, IUnitOfWork unitOfWork, IClock clock, ICurrentUser user)
+    IScanStore store, ScanSessions sessions, ISalesStore sales, SalesOrderService orders, StockReservations stock, IInventoryStore inventory, IUnitOfWork unitOfWork, IClock clock, ICurrentUser user)
 {
     private static bool Handles(ScanPurpose purpose) => purpose == ScanPurpose.Pick;
 
@@ -118,20 +122,25 @@ public sealed class ScanPickService(
         EnsureOpen(order);
         if (PlaceCodes.Is(command.Code))
             throw new DomainException("scan.place_in_pick", "That's the label of a bin or warehouse, not of a product. Scan the products you take.");
-        var found = await sessions.FindAsync(command, ct);
-        if (found.Count == 0)
-            throw new DomainException("scan.code_unknown", $"No product has the barcode {command.Code}, so it wasn't counted. Check that it's the right product.");
+        var reading = await sessions.ReadAsync(command, ct);
+        var found = reading.Found;
+        if (found.Count == 0 && reading.Label is not { Product: null })
+            throw new DomainException("scan.code_unknown", $"No product has the barcode {reading.Code}, so it wasn't counted. Check that it's the right product.");
         var items = (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Id);
         var wanted = await WantedAsync(order, items, ct);
         // Of several products written with the same code, only those on the order can be meant.
         var here = found.Where(m => Parts(m.Item, 1m, items) is { Count: > 0 } p && p.Keys.All(wanted.ContainsKey)).ToList();
-        if (here.Count == 0)
+        if (here.Count == 0 && found.Count > 0)
             throw new DomainException("scan.not_on_order", $"{found[0].Item.Name} isn't on sales order {order.Number}, or none of it is left to pick. Put it back.");
         if (here.Count > 1)
             return here;
-        var match = here[0];
-        var picked = await PickedAsync(sessionId, items, ct);
-        foreach (var (part, quantity) in Parts(match.Item, match.Factor * command.Quantity, items))
+        var match = here.Count == 0 ? null : here[0];
+        // A product only sold here as part of a set takes the oldest lots, as sets do, so nobody is asked for one.
+        var asked = match is null || match.Item.Tracking == ItemTracking.None || order.Lines.Any(l => IsItem(l) && l.ItemId == match.Item.Id);
+        var entry = await sessions.EntryAsync(session, asked ? command : command with { WithoutLot = true }, reading, match, lotOptional: !asked, ct);
+        var entries = await store.ListEntriesAsync(sessionId, ct);
+        var picked = Picked(entries, items);
+        foreach (var (part, quantity) in Parts(match!.Item, entry.BaseQuantity, items))
         {
             var left = wanted[part] - picked.GetValueOrDefault(part);
             if (quantity <= left)
@@ -142,16 +151,31 @@ public sealed class ScanPickService(
                 : $"That's {Number(quantity)} of {name}, and the order only needs {Number(left)} more. Scan single ones, or type the count.");
         }
 
-        await sessions.AddAsync(sessionId, command, match, ct);
+        await EnsureLotHereAsync(order, match.Item, entry, entries, ct);
+        await sessions.AddAsync(entry, ct);
         await turn.CommitAsync(ct);
         return [];
+    }
+
+    /// <summary>The invoice will take the lot picked, so the books have to have it in the order's warehouse: said now, while it's in someone's hand.</summary>
+    private async Task EnsureLotHereAsync(SalesOrder order, Item item, ScanEntry entry, IReadOnlyList<ScanEntry> entries, CancellationToken ct)
+    {
+        if (!item.IsInventory || entry.NumberFor(item.Tracking) is not { } number)
+            return;
+        var held = (await inventory.ListMovementsAsync(item.Id, ct)).Where(m => m.WarehouseId == order.WarehouseId && ScanSessions.SameNumber(m.Lot, number)).Sum(m => m.Quantity);
+        var all = entries.Where(e => e.ItemId == item.Id && ScanSessions.SameNumber(e.NumberFor(item.Tracking), number)).Sum(e => e.BaseQuantity) + entry.BaseQuantity;
+        if (all > held)
+            throw new DomainException("scan.lot_short", held <= 0m
+                ? $"The books don't have {InventoryService.Describe(item.Tracking)} {number} of {item.Name} in this warehouse, so it can't be invoiced. Check the number, or take another."
+                : $"The books have {Number(held)} of {InventoryService.Describe(item.Tracking)} {number} of {item.Name} in this warehouse, and this makes {Number(all)}. Take the rest from another.");
     }
 
     /// <summary>
     /// A count typed over what's been picked of a product, in base units. <paramref name="was"/> is what the person saw: only
     /// the difference is added, so scans made meanwhile on another phone still count.
     /// </summary>
-    public async Task ChangeCountAsync(Guid sessionId, Guid entryId, Guid itemId, decimal was, decimal now, CancellationToken ct = default)
+    /// <param name="lot">The lot or serial number whose count it is, for a product that goes by them.</param>
+    public async Task ChangeCountAsync(Guid sessionId, Guid entryId, Guid itemId, decimal was, decimal now, string? lot = null, CancellationToken ct = default)
     {
         if (now < 0m)
             throw new DomainException("scan.quantity_invalid", "Enter a quantity of zero or more.");
@@ -164,12 +188,20 @@ public sealed class ScanPickService(
         var items = (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Id);
         var item = items.GetValueOrDefault(itemId) ?? throw new EntityNotFoundException("item", itemId);
         var left = (await WantedAsync(order, items, ct)).GetValueOrDefault(itemId);
-        var after = (await PickedAsync(sessionId, items, ct)).GetValueOrDefault(itemId) + now - was;
-        if (after < 0m)
+        var entries = await store.ListEntriesAsync(sessionId, ct);
+        var after = Picked(entries, items).GetValueOrDefault(itemId) + now - was;
+        var ofLot = item.Tracking == ItemTracking.None ? after
+            : entries.Where(e => e.ItemId == itemId && ScanSessions.SameNumber(e.NumberFor(item.Tracking), lot)).Sum(e => e.BaseQuantity) + now - was;
+        if (after < 0m || ofLot < 0m)
             throw new DomainException("scan.below_zero", $"The count of {item.Name} has changed since. Look at it again, then correct it.");
         if (now > was && after > left)
             throw new DomainException("scan.enough_picked", $"The order only needs {Number(left)} of {item.Name}.");
-        await sessions.AddAsync(ScanEntry.Create(entryId, sessionId, ScanSessions.Typed, itemId, null, 1m, now - was, user.Actor, clock.UtcNow), ct);
+        if (now > was && item.Tracking != ItemTracking.None && string.IsNullOrWhiteSpace(lot) && order.Lines.Any(l => IsItem(l) && l.ItemId == itemId))
+            throw new ScanLotNeededException(new CodeMatch(item, null, 1m, item.Barcode ?? item.Name), item.Barcode ?? item.Name);
+        var entry = sessions.Correction(session, entryId, item, null, 1m, was, now, lot);
+        if (now > was)
+            await EnsureLotHereAsync(order, item, entry, entries, ct);
+        await sessions.AddAsync(entry, ct);
         await turn.CommitAsync(ct);
     }
 
@@ -211,6 +243,11 @@ public sealed class ScanPickService(
         var items = (await sales.ListItemsAsync(ct)).ToDictionary(i => i.Id);
         var entries = await store.ListEntriesAsync(session.Id, ct);
         var picked = Picked(entries, items);
+        // What was scanned of the product itself; as part of a set it has no number.
+        var lots = entries.Where(e => e.ItemId is { } id && items.GetValueOrDefault(id) is { Tracking: not ItemTracking.None }).GroupBy(e => e.ItemId!.Value)
+            .ToDictionary(g => g.Key, g => new Tallied(0m, [], default, default, [.. g.Select(e => (e, e.BaseQuantity))]).Lots(items[g.Key].Tracking));
+        IReadOnlyList<ScannedLot> LotsOf(Guid id) => [.. lots.GetValueOrDefault(id, []).Where(l => l.Quantity != 0m)];
+        var numbers = new Dictionary<int, string>();
         var products = new List<PickProduct>();
         var (lines, leftOver) = (new Dictionary<int, decimal>(), new List<(Item, decimal)>());
         var open = order.Status == SalesOrderStatus.Open && order.CanGoOut;
@@ -223,19 +260,60 @@ public sealed class ScanPickService(
                 .Select(p => new PickPlace(p.Key.Place, p.Key.Lot, p.Sum(r => r.Quantity))).ToList());
             // Products no stock is kept of are on no shelf the books know, and can always go.
             foreach (var (id, left) in wanted)
-                products.Add(new PickProduct(items[id], left, items[id].IsInventory ? places.GetValueOrDefault(id)?.Sum(p => p.Quantity) ?? 0m : left, picked.GetValueOrDefault(id), places.GetValueOrDefault(id) ?? []));
+                products.Add(new PickProduct(items[id], left, items[id].IsInventory ? places.GetValueOrDefault(id)?.Sum(p => p.Quantity) ?? 0m : left, picked.GetValueOrDefault(id), places.GetValueOrDefault(id) ?? [], LotsOf(id)));
             (lines, var over) = Allocate(order, remaining, items, picked);
+            foreach (var (lineNumber, text) in Numbers(order, lines, items, LotsOf))
+                numbers[lineNumber] = text;
             leftOver.AddRange(over.Where(o => items.ContainsKey(o.Key)).Select(o => (items[o.Key], o.Value)));
-            products.AddRange(picked.Where(p => p.Value != 0m && !wanted.ContainsKey(p.Key)).Select(p => new PickProduct(items[p.Key], 0m, 0m, p.Value, [])));
+            products.AddRange(picked.Where(p => p.Value != 0m && !wanted.ContainsKey(p.Key)).Select(p => new PickProduct(items[p.Key], 0m, 0m, p.Value, [], LotsOf(p.Key))));
         }
         else
         {
-            products.AddRange(picked.Where(p => p.Value != 0m).Select(p => new PickProduct(items[p.Key], 0m, 0m, p.Value, [])));
+            products.AddRange(picked.Where(p => p.Value != 0m).Select(p => new PickProduct(items[p.Key], 0m, 0m, p.Value, [], LotsOf(p.Key))));
         }
 
         return new PickView(session, order, await NameAsync(order, ct),
             [.. products.OrderBy(p => p.Places.Count == 0).ThenBy(p => (p.Places.Count == 0 ? null : p.Places[0].Name), StringComparer.CurrentCultureIgnoreCase).ThenBy(p => p.Item.Name, StringComparer.CurrentCultureIgnoreCase)],
-            lines, leftOver, entries.Count, lastId is null ? null : entries.FirstOrDefault(e => e.Id == lastId), open);
+            lines, leftOver, entries.Count, lastId is null ? null : entries.FirstOrDefault(e => e.Id == lastId), open, numbers,
+            session.IsActive ? await ExpiredAsync(products, ct) : []);
+    }
+
+    /// <summary>
+    /// The lots or serial numbers for each of the order's own lines, in the order they were picked, while they name all of what
+    /// the line takes. Sets take the oldest, as always: there's no place on their line for a part's lots.
+    /// </summary>
+    private static Dictionary<int, string> Numbers(SalesOrder order, Dictionary<int, decimal> lines, Dictionary<Guid, Item> items, Func<Guid, IReadOnlyList<ScannedLot>> lotsOf)
+    {
+        var numbers = new Dictionary<int, string>();
+        var free = new Dictionary<Guid, List<(string Lot, decimal Quantity)>>();
+        foreach (var line in order.Lines.Where(l => IsItem(l) && lines.ContainsKey(l.LineNumber)).OrderBy(l => l.LineNumber))
+        {
+            if (items.GetValueOrDefault(line.ItemId!.Value) is not { IsInventory: true } item || item.Tracking == ItemTracking.None)
+                continue;
+            var left = free.TryGetValue(item.Id, out var some) ? some : [.. lotsOf(item.Id).Where(l => l.Number is not null).Select(l => (l.Number!, l.Quantity))];
+            var units = lines[line.LineNumber] * line.UnitFactor;
+            var (taken, rest) = LotText.Take(left, units);
+            free[item.Id] = rest;
+            if (taken.Sum(t => t.Quantity) == units)
+                numbers[line.LineNumber] = LotText.FormatAll(taken, item.Tracking)!;
+        }
+
+        return numbers;
+    }
+
+    private async Task<IReadOnlyList<ExpiringLot>> ExpiredAsync(List<PickProduct> products, CancellationToken ct)
+    {
+        var today = CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone);
+        var expired = new List<ExpiringLot>();
+        foreach (var product in products.Where(p => p.Item.Tracking == ItemTracking.Lot && p.Lots.Count > 0))
+        {
+            var details = await inventory.ListLotDetailsAsync(product.Item.Id, ct);
+            foreach (var lot in product.Lots)
+                if ((details.FirstOrDefault(d => ScanSessions.SameNumber(d.Lot, lot.Number))?.ExpiresOn ?? lot.ExpiresOn) is { } on && on < today)
+                    expired.Add(new ExpiringLot(product.Item, lot.Number!, on, lot.Quantity));
+        }
+
+        return expired;
     }
 
     /// <summary>
@@ -296,9 +374,6 @@ public sealed class ScanPickService(
                     wanted[part] = wanted.GetValueOrDefault(part) + left * per;
         return wanted;
     }
-
-    private async Task<Dictionary<Guid, decimal>> PickedAsync(Guid sessionId, Dictionary<Guid, Item> items, CancellationToken ct) =>
-        Picked(await store.ListEntriesAsync(sessionId, ct), items);
 
     private static Dictionary<Guid, decimal> Picked(IReadOnlyList<ScanEntry> entries, Dictionary<Guid, Item> items)
     {

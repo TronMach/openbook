@@ -258,7 +258,9 @@ public static class SalesFlowEndpoints
                             : throw new DomainException("invoice.quantity_invalid", $"'{text}' isn't a quantity.")));
                 }
 
-                return new InvoiceFromSourceCommand(date, lines);
+                return new InvoiceFromSourceCommand(date, lines, Lots: form.Where(f => f.Key.StartsWith("lots:", StringComparison.Ordinal) && f.Value.ToString().Trim().Length > 0)
+                    .Select(f => (Line: int.TryParse(f.Key[5..], NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0, Lots: f.Value.ToString().Trim()))
+                    .Where(l => l.Line > 0).ToDictionary(l => l.Line, l => l.Lots));
             default:
                 return new InvoiceFromSourceCommand(date);
         }

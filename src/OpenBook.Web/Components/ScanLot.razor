@@ -1,0 +1,79 @@
+@using OpenBook.Application.Inventory
+@using OpenBook.Domain.Inventory
+@inject ItemService Items
+
+@* Asking for the lot or serial number of a product just scanned, when its barcode doesn't say (L25 I6). Nothing is on the list
+   until it's given. scan.js puts the cursor in the box, so a scanner can read the number off the goods. *@
+@if (_item is { } item)
+{
+    var serial = item.Tracking == ItemTracking.Serial;
+    <div class="card" data-scan-ask>
+        <h2 class="scan-name">@item.Name</h2>
+        <PostForm Action="@Action" data-enhance="false" data-scan-send="true">
+            @Hidden
+            <div class="field">
+                <label for="scan-lot">@(serial ? L["Serial number"] : L["Lot number"])</label>
+                <div class="scan-box">
+                    <input id="scan-lot" name="lot" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="send" required data-scan-lot aria-describedby="scan-lot-hint" />
+                    <button type="submit">@L["Add"]</button>
+                </div>
+                <span class="hint" id="scan-lot-hint">@(serial ? L["Scan or type the serial number on this one."] : L["Scan or type the lot number printed on it."])</span>
+            </div>
+        </PostForm>
+        @if (Known.Count > 0)
+        {
+            <p id="scan-lot-known">@(serial ? L["Or choose one the books have:"] : L["Or choose a lot:"])</p>
+            <div class="actions" role="group" aria-labelledby="scan-lot-known">
+                @foreach (var number in Known)
+                {
+                    <PostForm Action="@Action" data-enhance="false" data-scan-send="true">
+                        @Hidden
+                        <input type="hidden" name="lot" value="@number" />
+                        <button type="submit" class="secondary">@number</button>
+                    </PostForm>
+                }
+            </div>
+        }
+        @if (MayGoWithout)
+        {
+            <PostForm Action="@Action" data-enhance="false" data-scan-send="true">
+                @Hidden
+                <input type="hidden" name="withoutLot" value="true" />
+                <div class="actions"><button type="submit" class="secondary">@L["Add it without a number"]</button></div>
+                <p class="hint">@L["The number is then entered on the vendor's bill, and the goods come into stock with it."]</p>
+            </PostForm>
+        }
+    </div>
+}
+
+@code {
+    private Item? _item;
+
+    [Parameter, EditorRequired] public string Action { get; set; } = "";
+
+    /// <summary>The code that was scanned, sent again with the number.</summary>
+    [Parameter] public string? Code { get; set; }
+    [Parameter] public Guid? ItemId { get; set; }
+    [Parameter] public string? Unit { get; set; }
+
+    /// <summary>Numbers to offer.</summary>
+    [Parameter] public IReadOnlyList<string> Known { get; set; } = [];
+
+    /// <summary>A delivery takes goods without their numbers.</summary>
+    [Parameter] public bool MayGoWithout { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Code is not null && ItemId is { } id && await Items.GetAsync(id) is { Tracking: not ItemTracking.None } item)
+            _item = item;
+    }
+
+    private RenderFragment Hidden =>
+        @<text>
+            <AntiforgeryToken />
+            <input type="hidden" name="entry" value="@Guid.CreateVersion7()" />
+            <input type="hidden" name="code" value="@Code" />
+            <input type="hidden" name="item" value="@ItemId" />
+            <input type="hidden" name="unit" value="@Unit" />
+        </text>;
+}

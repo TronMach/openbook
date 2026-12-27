@@ -30,14 +30,14 @@ public static class ScanEndpoints
             }
         }).RequireAuthorization();
 
-        // Fields: entry, code; item and unit once the product is chosen from several with the code.
+        // Fields: entry, code; item and unit once the product is chosen from several with the code; lot once it's asked for, or withoutLot.
         app.MapPost("/inventory/receive/{id:guid}/scan", async (Guid id, IFormCollection form, ScanReceivingService scans, CancellationToken ct) =>
         {
             var entry = Id(form["entry"]) ?? Guid.CreateVersion7();
             var code = form["code"].ToString().Trim();
             return await Back(id, async () =>
             {
-                var several = await scans.AddAsync(id, new AddScanCommand(entry, code, 1m, Id(form["item"]), form["unit"].ToString() is { Length: > 0 } unit ? unit : null), ct);
+                var several = await scans.AddAsync(id, Scanned(form, entry, code), ct);
                 return several.Count > 0 ? $"several={Uri.EscapeDataString(code)}" : $"last={entry}";
             });
         }).RequireAuthorization();
@@ -50,7 +50,7 @@ public static class ScanEndpoints
             {
                 if (Id(form["item"]) is not { } item || FormNumbers.Number(form["was"]) is not { } was || FormNumbers.Number(form["quantity"]) is not { } quantity)
                     throw new DomainException("scan.quantity_invalid", "Enter how many there are, or 0 for none.");
-                await scans.ChangeCountAsync(id, entry, item, form["unit"].ToString() is { Length: > 0 } unit ? unit : null, was, quantity, ct);
+                await scans.ChangeCountAsync(id, entry, item, form["unit"].ToString() is { Length: > 0 } unit ? unit : null, was, quantity, form["lot"], ct);
                 return $"last={entry}";
             });
         }).RequireAuthorization();
@@ -71,7 +71,7 @@ public static class ScanEndpoints
         app.MapPost("/inventory/receive/{id:guid}/drop", async (Guid id, IFormCollection _, ScanReceivingService scans, CancellationToken ct) =>
             await Back(id, async () => { await scans.DropAsync(id, ct); return ""; })).RequireAuthorization();
 
-        // Fields: date, seen, and for goods the order doesn't cover keep:{item} (yes or no) and cost:{item}.
+        // Fields: date, seen, lots:{item} for what goes by lot or serial number, and for goods the order doesn't cover keep:{item} (yes or no) and cost:{item}.
         app.MapPost("/purchases/scanned/{id:guid}/finish", async (Guid id, IFormCollection form, HttpContext http, ScanReceivingService scans, ClosedPeriodOverride closing, CancellationToken ct) =>
         {
             closing.Password = form["ClosingPassword"].ToString() is { Length: > 0 } p ? p : null;
@@ -85,7 +85,9 @@ public static class ScanEndpoints
                     .Select(k => Id(k[5..])).OfType<Guid>().Distinct()
                     .Select(item => new ExtraChoice(item, form[$"keep:{item}"].ToString() switch { "yes" => true, "no" => false, _ => null }, hidden ? null : FormNumbers.Number(form[$"cost:{item}"])))
                     .ToList();
-                await scans.FinishAsync(id, new FinishReceivingCommand(date, int.TryParse(form["seen"], NumberStyles.None, CultureInfo.InvariantCulture, out var seen) ? seen : -1, extras), ct);
+                var lots = form.Keys.Where(k => k.StartsWith("lots:", StringComparison.Ordinal)).Select(k => (Item: Id(k[5..]), Lots: form[k].ToString()))
+                    .Where(l => l.Item is not null).ToDictionary(l => l.Item!.Value, l => (string?)l.Lots);
+                await scans.FinishAsync(id, new FinishReceivingCommand(date, int.TryParse(form["seen"], NumberStyles.None, CultureInfo.InvariantCulture, out var seen) ? seen : -1, extras, lots), ct);
                 return Results.Redirect($"/purchases/scanned/{id}");
             }
             catch (DomainException ex)
@@ -130,7 +132,7 @@ public static class ScanEndpoints
             var code = form["code"].ToString().Trim();
             return await Back(id, async () =>
             {
-                var answer = await scans.AddAsync(id, new AddScanCommand(entry, code, 1m, Id(form["item"]), form["unit"].ToString() is { Length: > 0 } unit ? unit : null), ct);
+                var answer = await scans.AddAsync(id, Scanned(form, entry, code), ct);
                 return answer.Several.Count > 0 ? $"several={Uri.EscapeDataString(code)}" : answer.Place is not null ? "place=true" : $"last={entry}";
             }, Stock);
         }).RequireAuthorization();
@@ -143,7 +145,7 @@ public static class ScanEndpoints
             {
                 if (Id(form["item"]) is not { } item || FormNumbers.Number(form["was"]) is not { } was || FormNumbers.Number(form["quantity"]) is not { } quantity)
                     throw new DomainException("scan.quantity_invalid", "Enter how many there are, or 0 for none.");
-                await scans.ChangeCountAsync(id, entry, item, was, quantity, ct);
+                await scans.ChangeCountAsync(id, entry, item, was, quantity, form["lot"], ct);
                 return $"last={entry}";
             }, Stock);
         }).RequireAuthorization();
@@ -162,7 +164,7 @@ public static class ScanEndpoints
         app.MapPost("/inventory/scanning/{id:guid}/drop", async (Guid id, IFormCollection _, ScanStockService scans, CancellationToken ct) =>
             await Back(id, async () => { await scans.DropAsync(id, ct); return ""; }, Stock)).RequireAuthorization();
 
-        // Fields: date, seen, accountId, reason, and for a count none (repeated, "item:held") for products to set to zero.
+        // Fields: date, seen, accountId, reason, and for a count none (repeated, "item:held:lot") for products to set to zero.
         app.MapPost("/inventory/scanning/{id:guid}/finish", async (Guid id, IFormCollection form, ScanStockService scans, ClosedPeriodOverride closing, CancellationToken ct) =>
         {
             closing.Password = form["ClosingPassword"].ToString() is { Length: > 0 } p ? p : null;
@@ -170,11 +172,11 @@ public static class ScanEndpoints
             {
                 var date = DateOnly.TryParseExact(form["date"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d
                     : throw new DomainException("scan.date_required", "Enter the date.");
-                var none = new Dictionary<Guid, decimal>();
+                var none = new List<NoneLeft>();
                 foreach (var value in form["none"])
                 {
-                    if (value?.Split(':') is [var item, var held] && Id(item) is { } itemId && decimal.TryParse(held, NumberStyles.Number, CultureInfo.InvariantCulture, out var quantity))
-                        none[itemId] = quantity;
+                    if (value?.Split(':', 3) is [var item, var held, .. var lot] && Id(item) is { } itemId && decimal.TryParse(held, NumberStyles.Number, CultureInfo.InvariantCulture, out var quantity))
+                        none.Add(new NoneLeft(itemId, quantity, lot is [{ Length: > 0 } number] ? number : null));
                 }
 
                 await scans.FinishAsync(id, new FinishStockScanCommand(date, int.TryParse(form["seen"], NumberStyles.None, CultureInfo.InvariantCulture, out var seen) ? seen : -1,
@@ -225,7 +227,7 @@ public static class ScanEndpoints
             var code = form["code"].ToString().Trim();
             return await Back(id, async () =>
             {
-                var several = await picks.AddAsync(id, new AddScanCommand(entry, code, 1m, Id(form["item"]), form["unit"].ToString() is { Length: > 0 } unit ? unit : null), ct);
+                var several = await picks.AddAsync(id, Scanned(form, entry, code), ct);
                 return several.Count > 0 ? $"several={Uri.EscapeDataString(code)}" : $"last={entry}";
             }, Picking);
         }).RequireAuthorization();
@@ -238,7 +240,7 @@ public static class ScanEndpoints
             {
                 if (Id(form["item"]) is not { } item || FormNumbers.Number(form["was"]) is not { } was || FormNumbers.Number(form["quantity"]) is not { } quantity)
                     throw new DomainException("scan.quantity_invalid", "Enter how many there are, or 0 for none.");
-                await picks.ChangeCountAsync(id, entry, item, was, quantity, ct);
+                await picks.ChangeCountAsync(id, entry, item, was, quantity, form["lot"], ct);
                 return $"last={entry}";
             }, Picking);
         }).RequireAuthorization();
@@ -253,6 +255,11 @@ public static class ScanEndpoints
             await Back(id, async () => { await picks.DropAsync(id, ct); return ""; }, Picking)).RequireAuthorization();
     }
 
+    private static AddScanCommand Scanned(IFormCollection form, Guid entry, string code) =>
+        new(entry, code, 1m, Id(form["item"]), Text(form["unit"]), Text(form["lot"]), form["withoutLot"] == "true");
+
+    private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
     private const string Picking = "/inventory/picking";
     private const string Receiving = "/inventory/receive";
     private const string Stock = "/inventory/scanning";
@@ -262,6 +269,10 @@ public static class ScanEndpoints
         try
         {
             return Results.Redirect($"{pages}/{id}?{await change()}".TrimEnd('?'));
+        }
+        catch (ScanLotNeededException ex)
+        {
+            return Results.Redirect($"{pages}/{id}?lotfor={Uri.EscapeDataString(ex.Scanned)}&lotitem={ex.Match.Item.Id}&lotunit={Uri.EscapeDataString(ex.Match.Unit ?? "")}");
         }
         catch (DomainException ex)
         {

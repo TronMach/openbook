@@ -30,6 +30,10 @@
             <div class="alert error" role="alert">@Error</div>
         }
         <ScanSeveral Action="@At("scan")" Code="@Several" Found="_several" />
+        @if (_asking)
+        {
+            <ScanLot Action="@At("scan")" Code="@LotFor" ItemId="LotItem" Unit="@LotUnit" Known="_lots" />
+        }
         @if (Place)
         {
             <div class="card">
@@ -40,6 +44,10 @@
         {
             <div class="card">
                 <h2 class="scan-name">@last.Item.Name</h2>
+                @if (ReceiveScan.NumberSaid(last.Item, view.Last, L) is { } number)
+                {
+                    <p>@number</p>
+                }
                 <p class="scan-count">@Quantity(last.Item, last.Scanned)</p>
             </div>
         }
@@ -88,7 +96,17 @@
                     @foreach (var row in view.Rows)
                     {
                         <tr>
-                            <td>@row.Item.Name</td>
+                            <td>
+                                @row.Item.Name
+                                @if (row.Lot is { } lot)
+                                {
+                                    <br /><span class="muted">@lot@(row.ExpiresOn is { } on ? $" · {L["expires {0}", Labels.Date(on)]}" : "")</span>
+                                }
+                                else if (row.Item.Tracking != OpenBook.Domain.Inventory.ItemTracking.None)
+                                {
+                                    <br /><span class="badge warn">@L["No number: set it to 0 and scan it again"]</span>
+                                }
+                            </td>
                             <td class="num">
                                 @if (_scanning)
                                 {
@@ -96,10 +114,11 @@
                                         <AntiforgeryToken />
                                         <input type="hidden" name="entry" value="@Guid.CreateVersion7()" />
                                         <input type="hidden" name="item" value="@row.Item.Id" />
+                                        <input type="hidden" name="lot" value="@row.Lot" />
                                         <input type="hidden" name="was" value="@Plain(row.Scanned)" />
                                         <div class="scan-set">
-                                            <input name="quantity" class="amount" inputmode="decimal" autocomplete="off" value="@Plain(row.Scanned)" aria-label="@L["How many {0}", row.Item.Name]" />
-                                            <button type="submit" class="secondary" aria-label="@L["Set the count of {0}", row.Item.Name]">@L["Set"]</button>
+                                            <input name="quantity" class="amount" inputmode="decimal" autocomplete="off" value="@Plain(row.Scanned)" aria-label="@L["How many {0}", $"{row.Item.Name} {row.Lot}".Trim()]" />
+                                            <button type="submit" class="secondary" aria-label="@L["Set the count of {0}", $"{row.Item.Name} {row.Lot}".Trim()]">@L["Set"]</button>
                                         </div>
                                     </PostForm>
                                 }
@@ -149,6 +168,8 @@
     private StockScanRow? _last;
     private string? _unread;
     private bool _scanning;
+    private bool _asking;
+    private IReadOnlyList<string> _lots = [];
 
     [Parameter] public Guid Id { get; set; }
 
@@ -160,6 +181,11 @@
 
     /// <summary>A place's label was just scanned.</summary>
     [SupplyParameterFromQuery] private bool Place { get; set; }
+
+    /// <summary>A code whose product goes by lot or serial number, and which product: its number is asked for.</summary>
+    [SupplyParameterFromQuery] private string? LotFor { get; set; }
+    [SupplyParameterFromQuery] private Guid? LotItem { get; set; }
+    [SupplyParameterFromQuery] private string? LotUnit { get; set; }
 
     [SupplyParameterFromQuery] private string? Error { get; set; }
 
@@ -177,18 +203,25 @@
         if (!_counting)
             _places = await Scans.PlacesAsync();
         if (Several is { } code)
-            _several = await Items.FindCodeAsync(code);
+            _several = (await Items.ReadCodeAsync(code)).Found;
+        _asking = LotFor is not null && LotItem is not null;
+        // Someone counting isn't shown which lots the books have, or they'd tend to find just those.
+        if (_asking && LotItem is { } asked)
+            _lots = await Scans.LotsToOfferAsync(_view, asked);
         if (_view.Last is { } last)
         {
             // A code settled since it was scanned is a product's by now.
             var waiting = last.ItemId is null && _view.Unknown.Any(u => string.Equals(u.Code, last.Code, StringComparison.OrdinalIgnoreCase));
-            _last = waiting ? null : _view.RowOf(last.ItemId ?? (await Items.FindCodeAsync(last.Code)).FirstOrDefault()?.Item.Id);
+            _last = waiting ? null : Row(last, last.ItemId ?? (await Items.FindCodeAsync(last.Code)).FirstOrDefault()?.Item.Id);
             _unread = waiting && last.Quantity > 0m ? last.Code : null;
         }
     }
 
+    private StockScanRow? Row(ScanEntry last, Guid? itemId) =>
+        _view!.RowOf(itemId) is not { } first ? null : first.Item.Tracking == OpenBook.Domain.Inventory.ItemTracking.None ? first : _view.RowOf(itemId, last.NumberFor(first.Item.Tracking) ?? "");
+
     // What scan.js sounds: found, or something to look at.
-    private string Outcome => Error is not null ? "error" : _several.Count > 0 ? "several" : _last is not null || Place ? "found" : _unread is not null ? "unknown" : "";
+    private string Outcome => Error is not null ? "error" : _several.Count > 0 ? "several" : _asking ? "lot" : _last is not null || Place ? "found" : _unread is not null ? "unknown" : "";
 
     private string? Said => Place ? PlaceSaid : _last is { } row ? $"{row.Item.Name}, {Quantity(row.Item, row.Scanned)}" : _unread is not null ? L["No product has this barcode"].Value : null;
 

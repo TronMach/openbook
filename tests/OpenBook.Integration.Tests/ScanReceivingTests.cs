@@ -247,7 +247,10 @@ public sealed class ScanReceivingTests : IAsyncLifetime
 
         var session = await Start(order.Id);
         Assert.Equal(["Paint"], (await View(session)).Tracked.Select(i => i.Name));
-        await Scan(session, "PAINT-1", "PAINT-1", "BOWL-1");
+        // Scanned without the number on them, because it isn't known yet.
+        for (var n = 0; n < 2; n++)
+            await In<ScanReceivingService, IReadOnlyList<CodeMatch>>(s => s.AddAsync(session.Id, new AddScanCommand(Guid.NewGuid(), "PAINT-1", WithoutLot: true)));
+        await Scan(session, "BOWL-1");
         await Finish(session);
         Assert.Equal((2m, 0m, 1m), ((await Order(order.Id)).Received[1], await OnHand(paint), await OnHand(_bowl)));
 

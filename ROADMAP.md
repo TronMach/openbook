@@ -127,7 +127,7 @@ Employees and paychecks for a small business: OpenBook works out federal and Geo
 
 ### Live inventory by barcode (L25, planned 2026-12-25; I1 to I5 built 2026-12-26, the trial on real phones still to do)
 
-Stock kept right by scanning with a phone's camera or a scanner: the vendor's paperwork or the purchase order says what should arrive, the scan confirms what did, and nothing posts until a person finishes. Plan, sizes and decisions in `docs/dev/barcode-inventory-plan.md`: I1 a trial on real phones, code rules (UPC and EAN forms, several codes per item) and the Scan page; I2 receiving, with or without an order; I3 products from vendor invoices and files; I4 counting and moving; I5 picking and selling; I6 lots from GS1 codes and scanning without a connection. About 20–35 M tokens. I6 not started.
+Stock kept right by scanning with a phone's camera or a scanner: the vendor's paperwork or the purchase order says what should arrive, the scan confirms what did, and nothing posts until a person finishes. Plan, sizes and decisions in `docs/dev/barcode-inventory-plan.md`: I1 a trial on real phones, code rules (UPC and EAN forms, several codes per item) and the Scan page; I2 receiving, with or without an order; I3 products from vendor invoices and files; I4 counting and moving; I5 picking and selling; I6 lots from GS1 codes and scanning without a connection. About 20–35 M tokens. Built, I1 to I6, 2026-12-26 to 12-27, all but the trial on real phones; the rules are in the area files the plan names.
 
 ### Wholesale and retail editions (L17 and L18, decided 2026-11-29)
 

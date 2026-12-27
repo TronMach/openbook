@@ -8,10 +8,34 @@ using OpenBook.Domain.Sales;
 
 namespace OpenBook.Application.Inventory;
 
+/// <summary>What was scanned of one lot, or one serial number, of a product, in base units.</summary>
+/// <param name="Number">Null for what was scanned without one.</param>
+/// <param name="ExpiresOn">The date on its labels, the soonest when they differ.</param>
+public sealed record ScannedLot(string? Number, decimal Quantity, DateTimeOffset First, DateTimeOffset Last, DateOnly? ExpiresOn);
+
 /// <summary>What was scanned of one product, in base units.</summary>
 /// <param name="Units">The units it was scanned in, with their sizes.</param>
 /// <param name="First">When it was first scanned, and last scanned or typed.</param>
-internal sealed record Tallied(decimal Quantity, HashSet<(string? Name, decimal Factor)> Units, DateTimeOffset First, DateTimeOffset Last);
+internal sealed record Tallied(decimal Quantity, HashSet<(string? Name, decimal Factor)> Units, DateTimeOffset First, DateTimeOffset Last, List<(ScanEntry Entry, decimal Quantity)> Scans)
+{
+    /// <summary>Lot by lot (or serial by serial), in the order first scanned; nothing for a product tracked by neither.</summary>
+    public IReadOnlyList<ScannedLot> Lots(ItemTracking tracking) => tracking == ItemTracking.None ? [] :
+        [.. Scans.GroupBy(s => s.Entry.NumberFor(tracking) ?? "", StringComparer.OrdinalIgnoreCase)
+            .Select(g => new ScannedLot(g.Key.Length == 0 ? null : g.Key, g.Sum(s => s.Quantity), g.Min(s => s.Entry.At), g.Max(s => s.Entry.At), g.Min(s => s.Entry.ExpiresOn)))
+            .OrderBy(l => l.First)];
+}
+
+/// <summary>A product goes by lot or serial number, and the code scanned doesn't say which: it has to be asked.</summary>
+public sealed class ScanLotNeededException(CodeMatch match, string code)
+    : DomainException("scan.lot_needed", match.Item.Tracking == ItemTracking.Serial
+        ? $"{match.Item.Name} goes by serial number. Scan or type the number on this one."
+        : $"{match.Item.Name} goes by lot. Scan or type the lot number on it.")
+{
+    public CodeMatch Match { get; } = match;
+
+    /// <summary>The product's code, as it was read.</summary>
+    public string Scanned { get; } = code;
+}
 
 /// <summary>What every kind of scanning session (L25) does alike: finding one, adding entries once, adding them up, and its audit records.</summary>
 public sealed class ScanSessions(IScanStore store, ItemService items, IUnitOfWork unitOfWork, IClock clock, ICurrentUser user)
@@ -31,18 +55,82 @@ public sealed class ScanSessions(IScanStore store, ItemService items, IUnitOfWor
         await store.GetEntryAsync(entryId, ct) is { } entry
         && (entry.SessionId == sessionId ? true : throw new DomainException("scan.id_used", "That scan belongs to another list."));
 
-    /// <summary>The products with the code, or the one chosen from several.</summary>
-    internal async Task<IReadOnlyList<CodeMatch>> FindAsync(AddScanCommand command, CancellationToken ct)
+    /// <summary>What the code says, with the one product chosen when several have it.</summary>
+    internal async Task<CodeReading> ReadAsync(AddScanCommand command, CancellationToken ct)
     {
+        var reading = await items.ReadCodeAsync(command.Code, ct);
         if (command.ItemId is not { } itemId)
-            return await items.FindCodeAsync(command.Code, ct);
+            return reading;
         var chosen = await items.GetAsync(itemId, ct) ?? throw new EntityNotFoundException("item", itemId);
         var (unit, factor) = chosen.UnitFor(command.Unit);
-        return [new CodeMatch(chosen, unit, factor, command.Code)];
+        return reading with { Found = [new CodeMatch(chosen, unit, factor, reading.Code)] };
     }
 
-    internal Task AddAsync(Guid sessionId, AddScanCommand command, CodeMatch? match, CancellationToken ct) =>
-        AddAsync(ScanEntry.Create(command.Id, sessionId, command.Code, match?.Item.Id, match?.Unit, match?.Factor ?? 1m, command.Quantity, user.Actor, clock.UtcNow), ct);
+    /// <summary>
+    /// The entry a scan makes. A product that goes by lot or serial number needs its number, from the label or typed
+    /// (<see cref="ScanLotNeededException"/>), unless <paramref name="lotOptional"/> and the person said they don't have it.
+    /// </summary>
+    /// <param name="match">Null when no product has the code: what the label says is kept for when one does.</param>
+    internal async Task<ScanEntry> EntryAsync(ScanSession session, AddScanCommand command, CodeReading reading, CodeMatch? match, bool lotOptional, CancellationToken ct)
+    {
+        var label = reading.Label;
+        if (label is { Product: null })
+            throw new DomainException("scan.lot_alone", "That code holds a lot or serial number, not a product. Scan the product's barcode first; you're then asked for the number.");
+        // When it was scanned, by the server's clock: a phone without a connection sends it later (never from before the list was started).
+        var now = clock.UtcNow;
+        var at = command.At is { } then ? then < session.StartedAt ? session.StartedAt : then > now ? now : then : now;
+        if (match is null)
+        {
+            if (label?.Weight is not null)
+                throw new DomainException("scan.weight_unknown", $"No product has the barcode {reading.Code} yet. Put it on a product, then scan this label again, so its weight counts.");
+            return ScanEntry.Create(command.Id, session.Id, reading.Code, null, null, 1m, command.Quantity * (label?.Count ?? 1m), user.Actor, at, label?.Lot, label?.Serial, label?.ExpiresOn);
+        }
+
+        var (unit, factor, each) = reading.Counts(match);
+        var quantity = command.Quantity * each;
+        var tracking = match.Item.Tracking;
+        if (tracking == ItemTracking.None)
+            return ScanEntry.Create(command.Id, session.Id, reading.Code, match.Item.Id, unit, factor, quantity, user.Actor, at);
+
+        var number = Number(command.Lot, tracking) ?? label?.NumberFor(tracking);
+        if (string.IsNullOrWhiteSpace(number))
+            return lotOptional && command.WithoutLot
+                ? ScanEntry.Create(command.Id, session.Id, reading.Code, match.Item.Id, unit, factor, quantity, user.Actor, at, expiresOn: label?.ExpiresOn)
+                : throw new ScanLotNeededException(match, command.Code);
+        number = LotText.One(number, tracking, match.Item.Name);
+        // The product again, or the next one, scanned into the box that asks for this one's number.
+        if (command.Lot is not null && await items.FindCodeAsync(number, ct) is [var other, ..] && (other.Item.Id == match.Item.Id || Barcodes.IsRetail(number)))
+            throw new DomainException("scan.lot_is_product", $"{number} is the barcode of {other.Item.Name}, not a {(tracking == ItemTracking.Lot ? "lot" : "serial")} number. {match.Item.Name} wasn't added: scan it again.");
+        if (tracking == ItemTracking.Serial)
+        {
+            if (quantity * factor != 1m)
+                throw new DomainException("scan.serial_one", $"{match.Item.Name} goes by serial number, one for each. This code is for {quantity * factor:0.####} of them: scan each one's own.");
+            if ((await store.ListEntriesAsync(session.Id, ct)).Where(e => e.ItemId == match.Item.Id && string.Equals(e.Serial, number, StringComparison.OrdinalIgnoreCase)).Sum(e => e.BaseQuantity) > 0m)
+                throw new DomainException("scan.serial_twice", $"{match.Item.Name} {number} is on the list already.");
+        }
+
+        return ScanEntry.Create(command.Id, session.Id, reading.Code, match.Item.Id, unit, factor, quantity, user.Actor, at,
+            tracking == ItemTracking.Lot ? number : null, tracking == ItemTracking.Serial ? number : null, label?.ExpiresOn);
+    }
+
+    /// <summary>The same lot or serial number; blank and null both say there's none.</summary>
+    internal static bool SameNumber(string? a, string? b) => string.Equals(a?.Trim() ?? "", b?.Trim() ?? "", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A number typed or scanned when asked for it; it may be a label of its own ("(10)A-1").</summary>
+    private string? Number(string? typed, ItemTracking tracking) =>
+        string.IsNullOrWhiteSpace(typed) ? null
+        : Gs1.Read(typed, CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone))?.NumberFor(tracking) ?? typed;
+
+    /// <summary>A correction to what was scanned of a product, of one lot or serial number when it goes by them. The same number again only says when.</summary>
+    internal ScanEntry Correction(ScanSession session, Guid entryId, Item item, string? unit, decimal factor, decimal was, decimal now, string? number)
+    {
+        number = item.Tracking == ItemTracking.None || string.IsNullOrWhiteSpace(number) ? null : LotText.One(number, item.Tracking, item.Name);
+        if (item.Tracking == ItemTracking.Serial && number is not null && now * factor is not (0m or 1m))
+            throw new DomainException("scan.serial_one", $"{item.Name} goes by serial number: there's one of {number}, or none.");
+        var (lot, serial) = item.Tracking == ItemTracking.Lot ? (number, (string?)null) : (null, number);
+        return now == was ? ScanEntry.Again(entryId, session.Id, Typed, item.Id, user.Actor, clock.UtcNow, lot, serial)
+            : ScanEntry.Create(entryId, session.Id, Typed, item.Id, unit, factor, now - was, user.Actor, clock.UtcNow, lot, serial);
+    }
 
     internal async Task AddAsync(ScanEntry entry, CancellationToken ct)
     {
@@ -64,15 +152,16 @@ public sealed class ScanSessions(IScanStore store, ItemService items, IUnitOfWor
     internal async Task<(Dictionary<Guid, Tallied> Counted, List<UnknownCode> Unknown)> TallyAsync(IReadOnlyList<ScanEntry> entries, Func<Item, bool> takes, CancellationToken ct)
     {
         var counted = new Dictionary<Guid, Tallied>();
-        void Count(Guid itemId, string? unit, decimal factor, decimal quantity, DateTimeOffset first, DateTimeOffset last)
+        void Count(Guid itemId, string? unit, decimal factor, ScanEntry entry)
         {
-            var so = counted.GetValueOrDefault(itemId) ?? new Tallied(0m, [], first, last);
+            var so = counted.GetValueOrDefault(itemId) ?? new Tallied(0m, [], entry.At, entry.At, []);
             so.Units.Add((unit, factor));
-            counted[itemId] = so with { Quantity = so.Quantity + quantity * factor, First = first < so.First ? first : so.First, Last = last > so.Last ? last : so.Last };
+            so.Scans.Add((entry, entry.Quantity * factor));
+            counted[itemId] = so with { Quantity = so.Quantity + entry.Quantity * factor, First = entry.At < so.First ? entry.At : so.First, Last = entry.At > so.Last ? entry.At : so.Last };
         }
 
         foreach (var entry in entries.Where(e => e.ItemId is not null))
-            Count(entry.ItemId!.Value, entry.Unit, entry.Factor, entry.Quantity, entry.At, entry.At);
+            Count(entry.ItemId!.Value, entry.Unit, entry.Factor, entry);
         var unknown = new List<UnknownCode>();
         foreach (var group in entries.Where(e => e.ItemId is null).GroupBy(e => e.Code, StringComparer.OrdinalIgnoreCase))
         {
@@ -81,7 +170,8 @@ public sealed class ScanSessions(IScanStore store, ItemService items, IUnitOfWor
                 continue;
             var found = await items.FindCodeAsync(group.Key, ct);
             if (found is [var match] && takes(match.Item))
-                Count(match.Item.Id, match.Unit, match.Factor, quantity, group.Min(e => e.At), group.Max(e => e.At));
+                foreach (var entry in group)
+                    Count(match.Item.Id, match.Unit, match.Factor, entry);
             else
                 unknown.Add(new UnknownCode(group.Key, quantity, found.Count > 1));
         }

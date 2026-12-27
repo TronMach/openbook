@@ -161,6 +161,8 @@ Total: about 20–35 M tokens. I1 and I2 come first: together they make stock li
 
 ## I6 GS1 codes and no connection (M–L)
 
+Built 2026-12-27; the rules are in `inventory.md` (Lots, serials and GS1 labels), `purchases.md` (Lots on deliveries) and `platform.md` (Offline scanning). Different from the plan: the page for scanning without a connection is one of its own, not the Scan page, which draws its answers on the server. Not tried on a real phone yet.
+
 - **GS1:** a pure parser of application identifiers (01 product, 10 lot, 17 expiry, 21 serial, 30 and 37 count, 310n weight), fuzzed. One scan of a case then gives the product, lot and expiry.
 - **Lots on deliveries:** `ReceiveLine` takes lot text, so `ReceiveIntoStock` no longer refuses lot and serial items, and counts can be made lot by lot. This changes a posting path: test voiding, partial bills and landed costs with it.
 - **No connection:** the Scan page keeps a sealed list of codes, names and units, and queues entries, following the capture page's rules (`platform.md`, Offline capture). Because every entry already has its own id, only the queue is new. Finishing always needs a connection. Move this up if the warehouse's connection is poor: with Cloudflare even phones in the building go through the office's internet.

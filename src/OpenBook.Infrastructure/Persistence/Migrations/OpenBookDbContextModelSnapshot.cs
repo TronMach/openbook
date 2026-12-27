@@ -3650,6 +3650,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("Factor")
                         .HasColumnType("INTEGER")
                         .HasColumnName("FactorTenThousandths");
@@ -3657,9 +3660,17 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ItemId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Lot")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("Quantity")
                         .HasColumnType("INTEGER")
                         .HasColumnName("QuantityTenThousandths");
+
+                    b.Property<string>("Serial")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
 
                     b.Property<Guid>("SessionId")
                         .HasColumnType("TEXT");
@@ -14303,6 +14314,9 @@ namespace OpenBook.Infrastructure.Persistence.Migrations
 
                             b1.Property<int>("LineNumber")
                                 .HasColumnType("INTEGER");
+
+                            b1.Property<string>("Lots")
+                                .HasColumnType("TEXT");
 
                             b1.Property<string>("Note")
                                 .HasMaxLength(500)

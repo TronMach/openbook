@@ -18,16 +18,23 @@ public sealed record StockScanAnswer(IReadOnlyList<CodeMatch> Several, string? P
 /// <param name="Seen">How many entries the session had when the person checked it: more since then has to be looked at first.</param>
 /// <param name="AccountId">For a count or goods taken out: null for "Inventory Shrinkage".</param>
 /// <param name="Reason">Why goods were taken out.</param>
-/// <param name="SetToNone">For a count: products nobody scanned that are to be set to none, each with what the books held when the person chose it.</param>
-public sealed record FinishStockScanCommand(DateOnly Date, int Seen, Guid? AccountId = null, string? Reason = null, IReadOnlyDictionary<Guid, decimal>? SetToNone = null);
+/// <param name="SetToNone">For a count: what nobody scanned that is to be set to none.</param>
+public sealed record FinishStockScanCommand(DateOnly Date, int Seen, Guid? AccountId = null, string? Reason = null, IReadOnlyList<NoneLeft>? SetToNone = null);
 
-/// <summary>One product of a session, in base units. What the books hold is only worked out for checking.</summary>
+/// <summary>A product nobody scanned (or a lot or serial number of it), looked for and not there.</summary>
+/// <param name="Held">What the books held when the person chose it.</param>
+public sealed record NoneLeft(Guid ItemId, decimal Held, string? Lot = null);
+
+/// <summary>One product of a session, or one lot or serial number of it, in base units. What the books hold is only worked out for checking.</summary>
 /// <param name="Books">For a count, what the warehouse held in the books when the product was last scanned; otherwise what's in the books at the place now.</param>
 /// <param name="Moved">Counting: stock was recorded in or out since the product was first scanned.</param>
 /// <param name="Adjusted">Counting: its quantity was adjusted since it was last scanned (another count, say), so this count would correct it twice.</param>
 /// <param name="Bins">Counting: the places in the warehouse the books have it, when there's more than one.</param>
 /// <param name="UnitValue">About what one is worth.</param>
-public sealed record StockScanRow(Item Item, decimal Scanned, decimal Books, bool Moved, bool Adjusted, IReadOnlyList<string> Bins, decimal UnitValue)
+/// <param name="Lot">The lot or serial number, for a product that goes by them.</param>
+/// <param name="ExpiresOn">The date on the lot's labels.</param>
+public sealed record StockScanRow(
+    Item Item, decimal Scanned, decimal Books, bool Moved, bool Adjusted, IReadOnlyList<string> Bins, decimal UnitValue, string? Lot = null, DateOnly? ExpiresOn = null)
 {
     /// <summary>Counting: found (above zero) or missing.</summary>
     public decimal Difference => Scanned - Books;
@@ -35,17 +42,18 @@ public sealed record StockScanRow(Item Item, decimal Scanned, decimal Books, boo
     public decimal Value => decimal.Round(Difference * UnitValue, 2, MidpointRounding.AwayFromZero);
 }
 
-/// <summary>A product the books have in the counted warehouse that nobody scanned.</summary>
-public sealed record UnscannedItem(Item Item, decimal Held, decimal Value);
+/// <summary>A product (or a lot or serial number of it) the books have in the counted warehouse that nobody scanned.</summary>
+public sealed record UnscannedItem(Item Item, decimal Held, decimal Value, string? Lot = null);
 
 /// <param name="From">The warehouse counted, or where goods leave; null until a move's is chosen.</param>
 /// <param name="Unscanned">Only for checking a count.</param>
-/// <param name="TrackedLeftOut">Products with lot or serial numbers in the counted area, which a scanned count leaves alone.</param>
 public sealed record StockScanView(
     ScanSession Session, string? From, string? To, IReadOnlyList<StockScanRow> Rows, IReadOnlyList<UnknownCode> Unknown, int Entries, ScanEntry? Last,
-    IReadOnlyList<UnscannedItem> Unscanned, int TrackedLeftOut)
+    IReadOnlyList<UnscannedItem> Unscanned)
 {
-    public StockScanRow? RowOf(Guid? itemId) => itemId is { } id ? Rows.FirstOrDefault(r => r.Item.Id == id) : null;
+    /// <param name="lot">The lot or serial number, for a product that goes by them; null for its first row.</param>
+    public StockScanRow? RowOf(Guid? itemId, string? lot = null) =>
+        itemId is { } id ? Rows.FirstOrDefault(r => r.Item.Id == id && (lot is null || ScanSessions.SameNumber(r.Lot, lot))) : null;
 }
 
 /// <summary>A session in a list.</summary>
@@ -58,7 +66,7 @@ public sealed record StockScanSummary(ScanSession Session, string? From, string?
 /// </summary>
 public sealed class ScanStockService(
     IScanStore store, ScanSessions sessions, IInventoryStore inventory, ISalesStore sales, ItemService items, WarehouseService warehouses,
-    InventoryAdjustmentService adjustments, StockTransferService transfers, IUnitOfWork unitOfWork, IClock clock, ICurrentUser user)
+    InventoryAdjustmentService adjustments, StockTransferService transfers, InventoryService inventoryService, IUnitOfWork unitOfWork, IClock clock, ICurrentUser user)
 {
     /// <summary>Whether this service, not <see cref="ScanReceivingService"/>, looks after sessions of the purpose.</summary>
     public static bool Handles(ScanPurpose purpose) => purpose is ScanPurpose.Count or ScanPurpose.Move or ScanPurpose.TakeOut;
@@ -116,7 +124,8 @@ public sealed class ScanStockService(
 
     /// <summary>
     /// Adds a scan. A place's label says where goods leave or go instead. A code no product has is kept, for someone to
-    /// settle; when several products have it, nothing is added and they're returned to choose from.
+    /// settle; when several products have it, nothing is added and they're returned to choose from. A product that goes by lot
+    /// or serial number needs its number (<see cref="ScanLotNeededException"/>).
     /// </summary>
     public async Task<StockScanAnswer> AddAsync(Guid sessionId, AddScanCommand command, CancellationToken ct = default)
     {
@@ -140,14 +149,30 @@ public sealed class ScanStockService(
 
         if (session.Purpose == ScanPurpose.Move && !session.FromChosen)
             throw new DomainException("scan.from_first", "First scan the label of the bin or warehouse the goods leave, or choose it below.");
-        var found = await sessions.FindAsync(command, ct);
-        if (found.Count > 1)
-            return new StockScanAnswer(found);
-        if (found.Count == 1)
-            EnsureTakes(session, found[0].Item);
-        await sessions.AddAsync(sessionId, command, found.Count == 1 ? found[0] : null, ct);
+        var reading = await sessions.ReadAsync(command, ct);
+        if (reading.Found.Count > 1)
+            return new StockScanAnswer(reading.Found);
+        var match = reading.Found.Count == 1 ? reading.Found[0] : null;
+        if (match is not null)
+            EnsureTakes(session, match.Item);
+        await sessions.AddAsync(await sessions.EntryAsync(session, command, reading, match, lotOptional: false, ct), ct);
         await turn.CommitAsync(ct);
         return new StockScanAnswer([]);
+    }
+
+    /// <summary>
+    /// The lots or serial numbers to offer when a product's is asked for: the lots scanned before in this session, and for goods
+    /// leaving a place, those the books have there. Not the books' in a count, whoever asks.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> LotsToOfferAsync(StockScanView view, Guid itemId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        var scanned = view.Rows.Where(r => r.Item.Id == itemId && r.Lot is not null).ToList();
+        if (view.Session.Purpose == ScanPurpose.Count)
+            return [.. scanned.Where(r => r.Item.Tracking == ItemTracking.Lot).Select(r => r.Lot!).Take(6)];
+        return [.. (await inventoryService.StockByPlaceAsync(itemId, ct: ct))
+            .Where(s => s.Place == view.Session.From && s.Lot is not null && !(s.Item.Tracking == ItemTracking.Serial && scanned.Exists(r => ScanSessions.SameNumber(r.Lot, s.Lot))))
+            .OrderBy(s => s.Received).Select(s => s.Lot!).Distinct(StringComparer.OrdinalIgnoreCase).Take(12)];
     }
 
     /// <summary>
@@ -155,7 +180,8 @@ public sealed class ScanStockService(
     /// the difference is added, so scans made meanwhile on another phone still count. In a count, the same number again says
     /// the product was looked at again now.
     /// </summary>
-    public async Task ChangeCountAsync(Guid sessionId, Guid entryId, Guid itemId, decimal was, decimal now, CancellationToken ct = default)
+    /// <param name="lot">The lot or serial number whose count it is, for a product that goes by them.</param>
+    public async Task ChangeCountAsync(Guid sessionId, Guid entryId, Guid itemId, decimal was, decimal now, string? lot = null, CancellationToken ct = default)
     {
         if (now < 0m)
             throw new DomainException("scan.quantity_invalid", "Enter a quantity of zero or more.");
@@ -168,12 +194,13 @@ public sealed class ScanStockService(
             return;
         var item = await items.GetAsync(itemId, ct) ?? throw new EntityNotFoundException("item", itemId);
         EnsureTakes(session, item);
-        var scanned = (await ViewAsync(session, null, check: false, ct)).RowOf(itemId)?.Scanned ?? 0m;
+        // What was scanned before anyone knew the product goes by lot can only be taken off the list, to be scanned again.
+        if (item.Tracking != ItemTracking.None && string.IsNullOrWhiteSpace(lot) && now >= was)
+            throw new ScanLotNeededException(new CodeMatch(item, null, 1m, item.Barcode ?? item.Name), item.Barcode ?? item.Name);
+        var scanned = (await ViewAsync(session, null, check: false, ct)).RowOf(itemId, lot ?? "")?.Scanned ?? 0m;
         if (scanned + now - was < 0m)
             throw new DomainException("scan.below_zero", $"The count of {item.Name} has changed since. Look at it again, then correct it.");
-        await sessions.AddAsync(now == was
-            ? ScanEntry.Again(entryId, sessionId, ScanSessions.Typed, itemId, user.Actor, clock.UtcNow)
-            : ScanEntry.Create(entryId, sessionId, ScanSessions.Typed, itemId, null, 1m, now - was, user.Actor, clock.UtcNow), ct);
+        await sessions.AddAsync(sessions.Correction(session, entryId, item, null, 1m, was, now, lot), ct);
         await turn.CommitAsync(ct);
     }
 
@@ -219,6 +246,8 @@ public sealed class ScanStockService(
             throw Changed();
         if (view.Unknown.Count > 0)
             throw new DomainException("scan.unknown_left", $"No product has the barcode {view.Unknown[0].Code}. Put it on a product, or take it off the list.");
+        if (view.Rows.FirstOrDefault(r => r.Item.Tracking != ItemTracking.None && r.Lot is null) is { } nameless)
+            throw new DomainException("scan.lots_left", $"Some of the {nameless.Item.Name} was scanned without its {InventoryService.Describe(nameless.Item.Tracking)}. Set that count to 0, then scan it again with the number.");
         var made = session.Purpose switch
         {
             ScanPurpose.Count => await CountAsync(session, view, command, ct),
@@ -228,7 +257,7 @@ public sealed class ScanStockService(
 
         var before = ScanSessions.Snapshot(session);
         session.FinishStock(made, user.Actor, clock.UtcNow);
-        store.Add(sessions.Audit(AuditAction.Updated, session, before, view.Rows.Select(r => new { ItemId = r.Item.Id, r.Scanned })));
+        store.Add(sessions.Audit(AuditAction.Updated, session, before, view.Rows.Select(r => new { ItemId = r.Item.Id, r.Lot, r.Scanned })));
         await store.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
         return session;
@@ -236,22 +265,36 @@ public sealed class ScanStockService(
 
     private async Task<Guid?> CountAsync(ScanSession session, StockScanView view, FinishStockScanCommand command, CancellationToken ct)
     {
-        var none = command.SetToNone ?? new Dictionary<Guid, decimal>();
+        var none = command.SetToNone ?? [];
         if (view.Rows.Count == 0 && none.Count == 0)
             throw new DomainException("scan.empty", "Nothing has been counted yet.");
         if (view.Rows.FirstOrDefault(r => r.Adjusted) is { } twice)
-            throw new DomainException("scan.adjusted_since", $"The quantity of {twice.Item.Name} was adjusted after it was scanned here, so this count would correct it twice. Go back, count it again and choose Set.");
-        var changes = view.Rows.Select(r => (ItemId: r.Item.Id, Change: r.Difference)).ToList();
-        var unscanned = view.Unscanned.ToDictionary(u => u.Item.Id);
-        foreach (var (itemId, seen) in none)
+            throw new DomainException("scan.adjusted_since", $"The quantity of {Named(twice.Item, twice.Lot)} was adjusted after it was scanned here, so this count would correct it twice. Go back, count it again and choose Set.");
+        var changes = view.Rows.Select(r => (r.Item, r.Lot, Change: r.Difference)).ToList();
+        foreach (var chosen in none)
         {
-            if (!unscanned.TryGetValue(itemId, out var left) || left.Held != seen)
+            var left = view.Unscanned.FirstOrDefault(u => u.Item.Id == chosen.ItemId && ScanSessions.SameNumber(u.Lot, chosen.Lot));
+            if (left is null || left.Held != chosen.Held || changes.Exists(c => c.Item.Id == left.Item.Id && ScanSessions.SameNumber(c.Lot, left.Lot)))
                 throw Changed();
-            changes.Add((itemId, -left.Held));
+            changes.Add((left.Item, left.Lot, -left.Held));
         }
 
+        await LearnExpiriesAsync(view, ct);
         return (await adjustments.RecordCountAsync(command.Date, new StockPlace(session.WarehouseId, null), changes, command.AccountId, "Scanned count", ct))?.Id;
     }
+
+    /// <summary>The expiry dates on the labels of lots counted, for those the books have no date for.</summary>
+    private async Task LearnExpiriesAsync(StockScanView view, CancellationToken ct)
+    {
+        foreach (var rows in view.Rows.Where(r => r.Lot is not null && r.ExpiresOn is not null).GroupBy(r => r.Item.Id))
+            await inventoryService.LearnExpiriesAsync(rows.First().Item, [.. rows.Select(r => new ScannedLot(r.Lot, r.Scanned, default, default, r.ExpiresOn))], ct);
+    }
+
+    /// <summary>A document's lines for what was scanned: one a product, or as many as it takes to name all its lots.</summary>
+    private static IEnumerable<(Guid ItemId, decimal Quantity, string? Lots)> Lines(StockScanView view) =>
+        view.Rows.GroupBy(r => r.Item.Id).SelectMany(g => g.First().Item is var item && item.Tracking == ItemTracking.None
+            ? [(item.Id, g.Sum(r => r.Scanned), (string?)null)]
+            : LotText.Lines(g.Select(r => (r.Lot!, r.Scanned)), item.Tracking).Select(l => (item.Id, l.Sum(x => x.Quantity), LotText.FormatAll(l, item.Tracking))));
 
     private async Task<Guid?> MoveAsync(ScanSession session, StockScanView view, FinishStockScanCommand command, CancellationToken ct)
     {
@@ -260,7 +303,7 @@ public sealed class ScanStockService(
         if (view.Rows.Count == 0)
             throw new DomainException("scan.empty", "Nothing has been scanned yet.");
         return (await transfers.CreateAsync(new CreateStockTransferCommand(command.Date,
-            [.. view.Rows.Select(r => new StockTransferLineDraft(r.Item.Id, r.Scanned, session.From, session.To))], "Scanned"), ct)).Id;
+            [.. Lines(view).Select(l => new StockTransferLineDraft(l.ItemId, l.Quantity, session.From, session.To, l.Lots))], "Scanned"), ct)).Id;
     }
 
     private async Task<Guid?> TakeOutAsync(ScanSession session, StockScanView view, FinishStockScanCommand command, CancellationToken ct)
@@ -270,7 +313,7 @@ public sealed class ScanStockService(
         if (string.IsNullOrWhiteSpace(command.Reason))
             throw new DomainException("scan.reason_required", "Say why these are taken out of stock, such as damaged or used in the office.");
         return (await adjustments.CreateAsync(new CreateInventoryAdjustmentCommand(command.Date,
-            [.. view.Rows.Select(r => new InventoryAdjustmentLineDraft(r.Item.Id, -r.Scanned, null, session.From))], command.AccountId, "Scanned", command.Reason.Trim()), ct)).Id;
+            [.. Lines(view).Select(l => new InventoryAdjustmentLineDraft(l.ItemId, -l.Quantity, null, session.From, l.Lots))], command.AccountId, "Scanned", command.Reason.Trim()), ct)).Id;
     }
 
     // ---- What's been scanned ----
@@ -280,51 +323,56 @@ public sealed class ScanStockService(
         var entries = await store.ListEntriesAsync(session.Id, ct);
         var (counted, unknown) = await sessions.TallyAsync(entries, item => Refusal(session, item) is null, ct);
         var name = await warehouses.NamerAsync(ct);
-        var scanned = counted.Where(c => c.Value.Quantity != 0m).ToDictionary(c => c.Key, c => c.Value);
         var last = lastId is null ? null : entries.FirstOrDefault(e => e.Id == lastId);
-        var rows = new List<StockScanRow>();
+        // One row a product, or a lot or serial number of it.
+        var products = await sales.GetItemsAsync([.. counted.Keys], ct);
+        var scanned = products.Values.SelectMany(i => i.Tracking == ItemTracking.None
+                ? [(Item: i, Lot: new ScannedLot(null, counted[i.Id].Quantity, counted[i.Id].First, counted[i.Id].Last, null))]
+                : counted[i.Id].Lots(i.Tracking).Select(l => (Item: i, Lot: l)))
+            .Where(s => s.Lot.Quantity != 0m).ToList();
+        var rows = new List<(StockScanRow Row, DateTimeOffset Last)>();
         var unscanned = new List<UnscannedItem>();
-        var tracked = 0;
         if (!check || !session.IsActive)
         {
-            rows.AddRange((await sales.GetItemsAsync([.. scanned.Keys], ct)).Values.Select(i => new StockScanRow(i, scanned[i.Id].Quantity, 0m, false, false, [], 0m)));
+            rows.AddRange(scanned.Select(s => (new StockScanRow(s.Item, s.Lot.Quantity, 0m, false, false, [], 0m, s.Lot.Number, s.Lot.ExpiresOn), s.Lot.Last)));
         }
         else
         {
             var today = Today;
             var counting = session.Purpose == ScanPurpose.Count;
-            var all = (await sales.ListItemsAsync(ct)).Where(i => i.IsInventory).ToList();
             var movements = (await inventory.ListMovementsAsync(null, ct)).Where(m => m.Date <= today).ToLookup(m => m.ItemId);
-            foreach (var item in all)
+            foreach (var item in (await sales.ListItemsAsync(ct)).Where(i => i.IsInventory))
             {
                 var (quantity, cost) = (movements[item.Id].Sum(m => m.Quantity), movements[item.Id].Sum(m => m.Cost));
                 var worth = quantity > 0m && cost > 0m ? cost / quantity : item.PurchaseCost;
-                var here = movements[item.Id].Where(m => m.Place.WarehouseId == session.WarehouseId && (counting || m.Place.BinId == session.BinId)).ToList();
-                var held = here.Sum(m => m.Quantity);
-                if (scanned.TryGetValue(item.Id, out var tally))
+                var place = movements[item.Id].Where(m => m.Place.WarehouseId == session.WarehouseId && (counting || m.Place.BinId == session.BinId)).ToList();
+                var mine = scanned.Where(s => s.Item.Id == item.Id).ToList();
+                foreach (var (_, lot) in mine)
                 {
+                    var here = item.Tracking == ItemTracking.None ? place : place.Where(m => ScanSessions.SameNumber(m.Lot, lot.Number)).ToList();
                     var bins = here.GroupBy(m => m.Place).Select(g => (g.Key, Left: g.Sum(m => m.Quantity))).Where(b => b.Left != 0m).ToList();
-                    rows.Add(new StockScanRow(item, tally.Quantity,
+                    rows.Add((new StockScanRow(item, lot.Quantity,
                         // Selling goes on during a count: it's compared with what the books held when the product was last scanned.
-                        counting ? here.Where(m => m.CreatedAt <= tally.Last).Sum(m => m.Quantity) : held,
-                        counting && here.Exists(m => m.Quantity != 0m && m.CreatedAt > tally.First),
-                        counting && here.Exists(m => m.Quantity != 0m && m.CreatedAt > tally.Last && m.SourceType == InventorySources.Adjustment),
-                        counting && bins.Count > 1 ? [.. bins.Select(b => name(b.Key)).Order(StringComparer.CurrentCultureIgnoreCase)] : [], worth));
+                        counting ? here.Where(m => m.CreatedAt <= lot.Last).Sum(m => m.Quantity) : here.Sum(m => m.Quantity),
+                        counting && here.Exists(m => m.Quantity != 0m && m.CreatedAt > lot.First),
+                        counting && here.Exists(m => m.Quantity != 0m && m.CreatedAt > lot.Last && m.SourceType == InventorySources.Adjustment),
+                        counting && bins.Count > 1 ? [.. bins.Select(b => name(b.Key)).Order(StringComparer.CurrentCultureIgnoreCase)] : [], worth, lot.Number, lot.ExpiresOn), lot.Last));
                 }
-                else if (counting && held != 0m && item.IsActive && InCategory(session, item))
-                {
-                    if (item.Tracking == ItemTracking.None)
-                        unscanned.Add(new UnscannedItem(item, held, decimal.Round(held * worth, 2, MidpointRounding.AwayFromZero)));
-                    else
-                        tracked++;
-                }
+
+                if (!counting || !item.IsActive || !InCategory(session, item) || (item.Tracking == ItemTracking.None && mine.Count > 0))
+                    continue;
+                foreach (var held in place.GroupBy(m => item.Tracking == ItemTracking.None ? "" : m.Lot ?? "", StringComparer.OrdinalIgnoreCase).Select(g => (Lot: g.Key, Quantity: g.Sum(m => m.Quantity)))
+                    .Where(h => h.Quantity != 0m && !mine.Exists(s => ScanSessions.SameNumber(s.Lot.Number, h.Lot))))
+                    unscanned.Add(new UnscannedItem(item, held.Quantity, decimal.Round(held.Quantity * worth, 2, MidpointRounding.AwayFromZero), held.Lot.Length == 0 ? null : held.Lot));
             }
         }
 
         // The last scanned on top while scanning; by name for checking.
-        rows = check ? [.. rows.OrderBy(r => r.Item.Name, StringComparer.CurrentCultureIgnoreCase)] : [.. rows.OrderByDescending(r => scanned[r.Item.Id].Last)];
-        return new StockScanView(session, From(session, name), To(session, name), rows, unknown, entries.Count, last,
-            [.. unscanned.OrderBy(u => u.Item.Name, StringComparer.CurrentCultureIgnoreCase)], tracked);
+        rows = check
+            ? [.. rows.OrderBy(r => r.Row.Item.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Row.Lot, StringComparer.CurrentCultureIgnoreCase)]
+            : [.. rows.OrderByDescending(r => r.Last)];
+        return new StockScanView(session, From(session, name), To(session, name), [.. rows.Select(r => r.Row)], unknown, entries.Count, last,
+            [.. unscanned.OrderBy(u => u.Item.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.Lot, StringComparer.CurrentCultureIgnoreCase)]);
     }
 
     // ---- Places ----
@@ -372,9 +420,10 @@ public sealed class ScanStockService(
     private static DomainException? Refusal(ScanSession session, Item item) =>
         !item.IsInventory ? new DomainException("scan.not_stocked", $"OpenBook doesn't keep stock of {item.Name}.")
         : !item.IsActive ? new DomainException("inventory.item_inactive", $"{item.Name} is inactive.")
-        : item.Tracking != ItemTracking.None ? new DomainException("scan.tracked", $"{item.Name} has lot or serial numbers, which a scan doesn't say yet. {(session.Purpose == ScanPurpose.Move ? "Move it with Transfer stock" : "Use Adjust quantities")}, lot by lot.")
         : !InCategory(session, item) ? new DomainException("scan.other_category", $"{item.Name} isn't in {session.Category}, which is all this count is for.")
         : null;
+
+    private static string Named(Item item, string? lot) => lot is null ? item.Name : $"{item.Name} {lot}";
 
     private static DomainException Changed() => new("scan.changed", "Something has changed since you opened this page. Check it again, then finish.");
 

@@ -4,6 +4,7 @@ using OpenBook.Application.Inventory;
 using OpenBook.Domain.Accounts;
 using OpenBook.Domain.Auditing;
 using OpenBook.Domain.Common;
+using OpenBook.Domain.Inventory;
 using OpenBook.Domain.Sales;
 
 namespace OpenBook.Application.Sales;
@@ -16,6 +17,37 @@ public sealed record VariantOption(string Name, IReadOnlyList<string> Values);
 /// <param name="Factor">How many base units that is.</param>
 /// <param name="Code">The code as the item has it.</param>
 public sealed record CodeMatch(Item Item, string? Unit, decimal Factor, string Code);
+
+/// <summary>What a scanned code says (<see cref="ItemService.ReadCodeAsync"/>): the products it may be, and what a GS1 label adds.</summary>
+/// <param name="Code">The code to look for: the product number on a GS1 label, else the code as read.</param>
+/// <param name="Label">Null for an ordinary barcode. Without a product number it only holds a lot, say.</param>
+public sealed record CodeReading(string Code, IReadOnlyList<CodeMatch> Found, Gs1Label? Label = null)
+{
+    private static readonly string[] Kilograms = ["kg", "kgs", "kilo", "kilos", "kilogram", "kilograms"];
+    private static readonly string[] Pounds = ["lb", "lbs", "pound", "pounds"];
+
+    /// <summary>
+    /// What one scan counts of the product: one of the unit the code is on, or as many as the label says are in it, or
+    /// its weight when the product is kept by weight.
+    /// </summary>
+    public (string? Unit, decimal Factor, decimal Quantity) Counts(CodeMatch match)
+    {
+        ArgumentNullException.ThrowIfNull(match);
+        if (Label?.Count is { } count)
+            // So many of the product number inside; or so many single ones in a pack whose count varies.
+            return Label.Contents ? (match.Unit, match.Factor, count) : (null, 1m, count);
+        if (Label?.Weight is { } weight)
+        {
+            var names = Label.InPounds ? Pounds : Kilograms;
+            if (names.Contains(match.Item.Unit, StringComparer.OrdinalIgnoreCase))
+                return (null, 1m, weight);
+            if (match.Item.Units.FirstOrDefault(u => names.Contains(u.Name, StringComparer.OrdinalIgnoreCase)) is { } unit)
+                return (null, 1m, decimal.Round(weight * unit.Factor, 4, MidpointRounding.AwayFromZero));
+        }
+
+        return (match.Unit, match.Factor, 1m);
+    }
+}
 
 /// <summary>Products and services.</summary>
 public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore purchases, AccountService accounts, IInventoryStore inventory, InventoryAccounts inventoryAccounts, IClock clock, ICurrentUser user,
@@ -59,6 +91,19 @@ public sealed class ItemService(ISalesStore store, Purchases.IPurchasesStore pur
             .OrderByDescending(m => m.Item.IsActive).ThenBy(m => m.Item.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
         return matches.FirstOrDefault(m => string.Equals(m.Code, code, StringComparison.OrdinalIgnoreCase)) is { } exact ? [exact] : matches;
+    }
+
+    /// <summary>
+    /// What a scanned code is, GS1 labels included (L25 I6): one on a case may hold the product, its lot and its expiry date.
+    /// A product that has the whole text as its barcode comes first.
+    /// </summary>
+    public async Task<CodeReading> ReadCodeAsync(string? scanned, CancellationToken ct = default)
+    {
+        var code = scanned?.Trim() ?? "";
+        if (await FindCodeAsync(code, ct) is { Count: > 0 } found)
+            return new CodeReading(code, found);
+        return Gs1.Read(code, CompanyTime.TodayAt(clock.UtcNow, CompanyTime.Zone)) is not { } label ? new CodeReading(code, [])
+            : label.Product is null ? new CodeReading(code, [], label) : new CodeReading(label.Product, await FindCodeAsync(label.Product, ct), label);
     }
 
     /// <summary>

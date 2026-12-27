@@ -106,6 +106,16 @@ public sealed class FuzzTests
                     .Read(null, DocumentReadMethods.Columns, null, DocumentFields.Empty with { Lines = read.Lines });
             }
         }, Seeds.VendorFile) { Binary = [Seeds.Workbook()] },
+        new("gs1-label", b =>
+        {
+            // A label (L25 I6): its numbers have to fit where a scan keeps them.
+            if (OpenBook.Domain.Inventory.Gs1.Read(Text(b), new DateOnly(2026, 12, 27)) is not { } label)
+                return;
+            var number = label.Lot ?? label.Serial;
+            OpenBook.Domain.Inventory.ScanEntry.Create(Guid.NewGuid(), Guid.NewGuid(), label.Product ?? "code", null, null, 1m, label.Count ?? 1m, "test", DateTimeOffset.UnixEpoch, label.Lot, label.Serial, label.ExpiresOn);
+            if (number is { Length: > 20 } || label.Weight is <= 0m)
+                throw new InvalidOperationException("a number that isn't on any label");
+        }, Seeds.Gs1Bracketed, Seeds.Gs1Plain),
         new("document-text", b => { foreach (var kind in Enum.GetValues<DocumentKind>()) DocumentParser.Parse(Text(b), kind, ["Paper Co", "Acme"], "Browser Test Co"); }, Seeds.VendorInvoice),
         new("receipt-text", b => ReceiptParser.Parse(Text(b), ["Corner Cafe", "Paper Co"]), Seeds.Receipt),
         new("claude-answer", b => ClaudeDocumentReader.Parse(Text(b)), Seeds.ClaudeAnswer),

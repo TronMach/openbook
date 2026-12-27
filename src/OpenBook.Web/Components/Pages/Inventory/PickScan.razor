@@ -31,10 +31,18 @@
             <div class="alert error" role="alert">@Error</div>
         }
         <ScanSeveral Action="@At("scan")" Code="@Several" Found="_several" />
+        @if (_asking)
+        {
+            <ScanLot Action="@At("scan")" Code="@LotFor" ItemId="LotItem" Unit="@LotUnit" Known="_lots" />
+        }
         @if (_last is { } last)
         {
             <div class="card">
                 <h2 class="scan-name">@last.Item.Name</h2>
+                @if (ReceiveScan.NumberSaid(last.Item, view.Last, L) is { } number)
+                {
+                    <p>@number</p>
+                }
                 <p class="scan-count">@OfWanted(last)@(last.Done ? " ✓" : "")</p>
             </div>
         }
@@ -54,6 +62,11 @@
         else if (view.AnyPicked && !view.SomeUnpicked)
         {
             <div class="alert success" role="status">@L["Everything in stock for this order is picked."]</div>
+        }
+
+        @foreach (var lot in view.Expired)
+        {
+            <div class="alert error" role="alert">@L["Lot {0} of {1} expired on {2}. Take another unless you mean to send this one.", lot.Lot, lot.Item.Name, Labels.Date(lot.ExpiresOn)]</div>
         }
 
         @if (_rows.Count > 0)
@@ -81,7 +94,12 @@
                                 }
                             </td>
                             <td class="num">
-                                @if (_scanning)
+                                @if (row.Lots.Count > 0)
+                                {
+                                    @(_open ? OfWanted(row) : StockScan.Quantity(row.Item, row.Picked))
+                                    <ScanLotCounts Action="@At("count")" Item="row.Item" Lots="row.Lots" Editable="_scanning" />
+                                }
+                                else if (_scanning)
                                 {
                                     <PostForm Action="@At("count")" data-enhance="false" data-scan-send="true">
                                         <AntiforgeryToken />
@@ -148,6 +166,8 @@
     private PickProduct? _last;
     private bool _open;
     private bool _scanning;
+    private bool _asking;
+    private IReadOnlyList<string> _lots = [];
 
     [Parameter] public Guid Id { get; set; }
 
@@ -156,6 +176,11 @@
 
     /// <summary>A code several products on the order have, to choose from.</summary>
     [SupplyParameterFromQuery] private string? Several { get; set; }
+
+    /// <summary>A code whose product goes by lot or serial number, and which product: its number is asked for.</summary>
+    [SupplyParameterFromQuery] private string? LotFor { get; set; }
+    [SupplyParameterFromQuery] private Guid? LotItem { get; set; }
+    [SupplyParameterFromQuery] private string? LotUnit { get; set; }
 
     [SupplyParameterFromQuery] private string? Error { get; set; }
 
@@ -171,7 +196,12 @@
         if (!_scanning)
             return;
         if (Several is { } code)
-            _several = [.. (await Items.FindCodeAsync(code)).Where(m => m.Item.IsBundle || _view.Products.Any(p => p.Item.Id == m.Item.Id))];
+            _several = [.. (await Items.ReadCodeAsync(code)).Found.Where(m => m.Item.IsBundle || _view.Products.Any(p => p.Item.Id == m.Item.Id))];
+        _asking = LotFor is not null && LotItem is not null;
+        // The lots the pick list says to take first, less what's been picked of them.
+        if (_asking && _view.Products.FirstOrDefault(p => p.Item.Id == LotItem) is { } asked)
+            _lots = [.. asked.Places.Where(p => p.Lot is not null).GroupBy(p => p.Lot!, StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Sum(p => p.Quantity) > asked.Lots.Where(l => string.Equals(l.Number, g.Key, StringComparison.OrdinalIgnoreCase)).Sum(l => l.Quantity)).Select(g => g.Key).Take(12)];
         // A set's own code ticks off its parts, so there's no single product to show.
         if (_view.Last?.ItemId is { } id)
             _last = _view.Products.FirstOrDefault(p => p.Item.Id == id);
@@ -179,7 +209,7 @@
 
     internal static string InvoiceHref(PickView view) => $"/sales/orders/{view.Order.Id}?picked={view.Session.Id}#invoice";
 
-    private string Outcome => Error is not null ? "error" : _several.Count > 0 ? "several" : _view!.Last is not null ? "found" : "";
+    private string Outcome => Error is not null ? "error" : _several.Count > 0 ? "several" : _asking ? "lot" : _view!.Last is not null ? "found" : "";
 
     private string? Said => _last is { } row ? $"{row.Item.Name}, {OfWanted(row)}" : null;
 

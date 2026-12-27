@@ -189,6 +189,29 @@ public sealed class InventoryService(
         return detail;
     }
 
+    /// <summary>
+    /// Keeps the expiry dates read off lots' labels (L25 I6), staged with the rest of the save. A date the books have already
+    /// stays: a person may have typed it. The lots may not be in stock yet, when they come in with the bill.
+    /// </summary>
+    internal async Task LearnExpiriesAsync(Item item, IReadOnlyList<ScannedLot> lots, CancellationToken ct)
+    {
+        var dated = lots.Where(l => l.Number is not null && l.ExpiresOn is not null && l.Quantity > 0m).ToList();
+        if (item.Tracking != ItemTracking.Lot || dated.Count == 0)
+            return;
+        var known = await store.ListLotDetailsAsync(item.Id, ct);
+        foreach (var lot in dated)
+        {
+            var detail = known.FirstOrDefault(d => string.Equals(d.Lot, lot.Number, StringComparison.OrdinalIgnoreCase));
+            if (detail?.ExpiresOn is not null)
+                continue;
+            if (detail is null)
+                store.Add(detail = LotDetail.For(item.Id, lot.Number!));
+            detail.Expire(lot.ExpiresOn);
+            store.Add(AuditRecord.Create(clock.UtcNow, user.Actor, AuditAction.Updated, "item", item.Id,
+                JsonSerializer.Serialize(new { detail.Lot, ExpiresOn = (DateOnly?)null }), JsonSerializer.Serialize(new { detail.Lot, detail.ExpiresOn })));
+        }
+    }
+
     /// <summary>Lots on hand that expire on or before <paramref name="through"/> (expired ones too), soonest first.</summary>
     public async Task<IReadOnlyList<ExpiringLot>> ExpiringAsync(DateOnly through, CancellationToken ct = default)
     {

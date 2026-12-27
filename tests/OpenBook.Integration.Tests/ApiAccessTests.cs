@@ -976,6 +976,10 @@ public sealed class AccessRulesTests
         Assert.False(AccessRules.Allows(warehouse, "/sales/orders/x/invoice", "POST", out _));
         Assert.False(AccessRules.Allows(seller, "/inventory/picking/x/scan", "POST", out _));
         Assert.True(AccessRules.Allows(seller, "/sales/orders/x/invoice", "POST", out _));
+        // What a phone sends once its connection is back goes by the same area.
+        Assert.True(AccessRules.Allows(warehouse, "/api/inventory/scan/entries", "POST", out _));
+        Assert.False(AccessRules.Allows(buyer, "/api/inventory/scan/entries", "POST", out _));
+        Assert.False(AccessRules.Allows(Principal(UserRole.ViewOnly), "/api/inventory/scan/entries", "POST", out _));
     }
 
     [Fact]

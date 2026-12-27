@@ -6,16 +6,18 @@
         <div class="field">
             <label for="scan-code">@L["Barcode"]</label>
             <div class="scan-box">
-                <input id="scan-code" name="code" maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" required aria-describedby="scan-hint" />
+                <input id="scan-code" name="code" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" required aria-describedby="scan-hint" />
                 <button type="submit">@L["Add"]</button>
             </div>
             <span class="hint" id="scan-hint">@Hint</span>
         </div>
     </PostForm>
     <ScanCamera />
-    <div class="alert error scan-unsent" role="alert" data-scan-unsent hidden>
+    <ScanLeft />
+    <div class="scan-unsent" role="alert" data-scan-unsent hidden>
         <span>@L["Scans not saved yet:"] <strong data-scan-waiting></strong>. @L["Check the connection. They're kept while this page is open."]</span>
         <button type="button" data-scan-again>@L["Try again"]</button>
+        <button type="button" class="secondary" data-scan-offline hidden>@L["Go on without a connection"]</button>
     </div>
 </div>
 

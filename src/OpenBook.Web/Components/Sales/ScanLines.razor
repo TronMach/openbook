@@ -8,7 +8,7 @@
     <div class="field">
         <label for="scan-code">@L["Barcode"]</label>
         <div class="scan-box">
-            <input id="scan-code" data-scan-live maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-describedby="scan-hint" />
+            <input id="scan-code" data-scan-live maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-describedby="scan-hint" />
             <button type="button" data-scan-add>@L["Add"]</button>
         </div>
         <input type="hidden" data-scan-code @onchange="ScannedAsync" />
@@ -44,9 +44,10 @@
     [Inject] private Operations Ops { get; set; } = default!;
 
     /// <summary>Adds the product to the document; answers with what to say about it, or null when it can't be sold here.</summary>
-    [Parameter, EditorRequired] public Func<CodeMatch, Task<string?>> Add { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<CodeReading, CodeMatch, Task<string?>> Add { get; set; } = default!;
 
     private IReadOnlyList<CodeMatch> _several = [];
+    private CodeReading? _reading;
     private string? _code;
     private string? _said;
     private string? _problem;
@@ -94,15 +95,16 @@
 
     private async Task LookUpAsync(string code)
     {
-        var found = await Ops.RunAsync(sp => sp.GetRequiredService<ItemService>().FindCodeAsync(code));
+        _reading = await Ops.RunAsync(sp => sp.GetRequiredService<ItemService>().ReadCodeAsync(code));
+        var found = _reading.Found;
         if (found.Count == 1)
         {
             await AddAsync(found[0]);
             return;
         }
 
-        (_code, _several, _said) = (code, found, null);
-        _problem = found.Count == 0 ? L["No product has the barcode {0}, so nothing was added.", code].Value : null;
+        (_code, _several, _said) = (_reading.Code, found, null);
+        _problem = found.Count == 0 ? L["No product has the barcode {0}, so nothing was added.", _reading.Code].Value : null;
         await SoundAsync(false);
     }
 
@@ -119,7 +121,7 @@
 
     private async Task AddAsync(CodeMatch match)
     {
-        _said = await Add(match);
+        _said = await Add(_reading!, match);
         _problem = _said is null ? L["{0} can't be sold: it's inactive.", match.Item.Name].Value : null;
         await SoundAsync(_said is not null);
     }

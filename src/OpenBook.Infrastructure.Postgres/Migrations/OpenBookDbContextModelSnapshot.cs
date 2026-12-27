@@ -3657,6 +3657,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date");
+
                     b.Property<long>("Factor")
                         .HasColumnType("bigint")
                         .HasColumnName("FactorTenThousandths");
@@ -3664,9 +3667,17 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<Guid?>("ItemId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Lot")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<long>("Quantity")
                         .HasColumnType("bigint")
                         .HasColumnName("QuantityTenThousandths");
+
+                    b.Property<string>("Serial")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<Guid>("SessionId")
                         .HasColumnType("uuid");
@@ -14354,6 +14365,9 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
 
                             b1.Property<int>("LineNumber")
                                 .HasColumnType("integer");
+
+                            b1.Property<string>("Lots")
+                                .HasColumnType("text");
 
                             b1.Property<string>("Note")
                                 .HasMaxLength(500)

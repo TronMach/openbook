@@ -44,6 +44,10 @@
                                 <input form="@FormId" name="qty:@line.LineNumber" class="amount" inputmode="decimal" aria-label="Quantity to invoice now"
                                        placeholder="@left.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)"
                                        value="@(Picked?.Lines.TryGetValue(line.LineNumber, out var picked) == true ? picked.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) : null)" />
+                                @if (Picked?.Numbers.TryGetValue(line.LineNumber, out var numbers) == true)
+                                {
+                                    <input form="@FormId" name="lots:@line.LineNumber" class="lots" aria-label="@L["Lots or serial numbers of {0}", line.Description ?? ""]" value="@numbers" />
+                                }
                             }
                         </td>
                     </tr>

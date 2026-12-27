@@ -260,15 +260,27 @@ public sealed class ScanEntry
 
     public decimal BaseQuantity => Quantity * Factor;
 
+    /// <summary>The lot and serial number on the label or typed for it, as they were when nobody knew yet which of the two the product goes by.</summary>
+    public string? Lot { get; private set; }
+    public string? Serial { get; private set; }
+
+    /// <summary>The expiry date on the label.</summary>
+    public DateOnly? ExpiresOn { get; private set; }
+
+    /// <summary>Which of a product's goods it counts, for one tracked this way.</summary>
+    public string? NumberFor(ItemTracking tracking) => tracking switch { ItemTracking.Lot => Lot, ItemTracking.Serial => Serial, _ => null };
+
     /// <summary>A count looked at again and found the same: it says nothing new but when.</summary>
-    public static ScanEntry Again(Guid id, Guid sessionId, string code, Guid itemId, string by, DateTimeOffset now)
+    public static ScanEntry Again(Guid id, Guid sessionId, string code, Guid itemId, string by, DateTimeOffset now, string? lot = null, string? serial = null)
     {
-        var entry = Create(id, sessionId, code, itemId, null, 1m, 1m, by, now);
+        var entry = Create(id, sessionId, code, itemId, null, 1m, 1m, by, now, lot, serial);
         entry.Quantity = 0m;
         return entry;
     }
 
-    public static ScanEntry Create(Guid id, Guid sessionId, string code, Guid? itemId, string? unit, decimal factor, decimal quantity, string by, DateTimeOffset now)
+    public static ScanEntry Create(
+        Guid id, Guid sessionId, string code, Guid? itemId, string? unit, decimal factor, decimal quantity, string by, DateTimeOffset now,
+        string? lot = null, string? serial = null, DateOnly? expiresOn = null)
     {
         if (id == Guid.Empty)
             throw new DomainException("scan.id_required", "Give the scan an id of its own.");
@@ -286,6 +298,9 @@ public sealed class ScanEntry
             Quantity = quantity,
             By = by,
             At = now.ToUniversalTime(),
+            Lot = Text.Optional(lot, LotText.MaxLotLength, "lot.too_long", "Lot number"),
+            Serial = Text.Optional(serial, LotText.MaxLotLength, "lot.too_long", "Serial number"),
+            ExpiresOn = expiresOn,
         };
     }
 }

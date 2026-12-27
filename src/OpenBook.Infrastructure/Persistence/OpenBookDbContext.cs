@@ -3835,6 +3835,8 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(e => e.Factor).HasColumnName("FactorTenThousandths").HasConversion(TenThousandths);
             b.Property(e => e.Quantity).HasColumnName("QuantityTenThousandths").HasConversion(TenThousandths);
             b.Property(e => e.By).HasMaxLength(100);
+            b.Property(e => e.Lot).HasMaxLength(LotText.MaxLotLength);
+            b.Property(e => e.Serial).HasMaxLength(LotText.MaxLotLength);
             b.HasIndex(e => e.SessionId);
             b.HasOne<ScanSession>().WithMany().HasForeignKey(e => e.SessionId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne<Item>().WithMany().HasForeignKey(e => e.ItemId).OnDelete(DeleteBehavior.Restrict);
