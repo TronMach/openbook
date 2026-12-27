@@ -39,25 +39,7 @@
         {
             <p class="alert notice">@L["{0}: lot and serial numbers are entered on the bill, so these come into stock with it, not when you finish here.", string.Join(", ", view.Tracked.Select(i => i.Name))]</p>
         }
-        <div class="card">
-            <PostForm Action="@At("scan")" data-enhance="false" data-scan-form="true" data-scan-send="true">
-                <AntiforgeryToken />
-                <input type="hidden" name="entry" value="@Guid.CreateVersion7()" />
-                <div class="field">
-                    <label for="scan-code">@L["Barcode"]</label>
-                    <div class="scan-box">
-                        <input id="scan-code" name="code" maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" required aria-describedby="scan-hint" />
-                        <button type="submit">@L["Add"]</button>
-                    </div>
-                    <span class="hint" id="scan-hint">@L["Each scan adds one, or one case when the code is on a case. For a full box, scan one and type the count in the list."]</span>
-                </div>
-            </PostForm>
-            <ScanCamera />
-            <div class="alert error scan-unsent" role="alert" data-scan-unsent hidden>
-                <span>@L["Scans not saved yet:"] <strong data-scan-waiting></strong>. @L["Check the connection. They're kept while this page is open."]</span>
-                <button type="button" data-scan-again>@L["Try again"]</button>
-            </div>
-        </div>
+        <ScanBox Action="@At("scan")" Hint="@L["Each scan adds one, or one case when the code is on a case. For a full box, scan one and type the count in the list."]" />
     }
     <div class="visually-hidden" role="status" data-scan-said></div>
 
@@ -66,24 +48,7 @@
         {
             <div class="alert error" role="alert">@Error</div>
         }
-        @if (_several.Count > 0)
-        {
-            <div class="card">
-                <h2>@L["Which one is it?"]</h2>
-                <p>@L["More than one product has the barcode {0}, written differently.", Several!]</p>
-                @foreach (var one in _several)
-                {
-                    <PostForm Action="@At("scan")" data-enhance="false" data-scan-send="true">
-                        <AntiforgeryToken />
-                        <input type="hidden" name="entry" value="@Guid.CreateVersion7()" />
-                        <input type="hidden" name="code" value="@Several" />
-                        <input type="hidden" name="item" value="@one.Item.Id" />
-                        <input type="hidden" name="unit" value="@one.Unit" />
-                        <div class="actions"><button type="submit" class="secondary">@one.Item.Name@(one.Unit is null ? "" : $" ({one.Unit})")</button></div>
-                    </PostForm>
-                }
-            </div>
-        }
+        <ScanSeveral Action="@At("scan")" Code="@Several" Found="_several" />
         @if (_last is { } last)
         {
             <div class="card">
@@ -117,28 +82,7 @@
                 break;
         }
 
-        @if (view.Unknown.Count > 0)
-        {
-            <h2>@L["Barcodes no product has"]</h2>
-            <ul class="todo-list">
-                @foreach (var missing in view.Unknown)
-                {
-                    <li>
-                        <strong>@missing.Code</strong> <span class="badge">@Number(missing.Quantity)</span>
-                        <ActionLink Href="@($"/inventory/scan?code={Uri.EscapeDataString(missing.Code)}")">@(missing.Several ? L["More than one product has it"] : L["Put it on a product"])</ActionLink>
-                        @if (_scanning)
-                        {
-                            <PostForm Action="@At("unknown/remove")" data-enhance="false" data-scan-send="true" class="inline">
-                                <AntiforgeryToken />
-                                <input type="hidden" name="entry" value="@Guid.CreateVersion7()" />
-                                <input type="hidden" name="code" value="@missing.Code" />
-                                <button type="submit" class="link" aria-label="@L["Take it off: {0}", missing.Code]">@L["Take it off"]</button>
-                            </PostForm>
-                        }
-                    </li>
-                }
-            </ul>
-        }
+        <ScanUnknown Action="@At("unknown/remove")" Codes="view.Unknown" CanRemove="_scanning" />
 
         @if (_rows.Count > 0)
         {

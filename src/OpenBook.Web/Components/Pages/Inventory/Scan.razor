@@ -6,6 +6,7 @@
 @inject StockReservations Reservations
 @inject ReorderService Reorder
 @inject WarehouseService Warehouses
+@inject ScanStockService Stock
 
 @* Scan and look up (L25 I1). The whole answer is drawn here for ?code=…; scan.js only fetches this same page and puts its
    #scan-result in place, so the page works without the camera and without script. No cost or price is shown. *@
@@ -43,7 +44,14 @@
                 <div class="alert success" role="status">@L["Added the barcode to {0}.", _match.Item.Name]</div>
             }
 
-            @if (_match is { } match)
+            @if (_place is { } placeName)
+            {
+                <div class="card">
+                    <h2 class="scan-name">@placeName</h2>
+                    <p>@L["This is the label of a place, not of a product. Use it to move goods."] <ActionLink Href="/inventory/scanning">@L["Move by scanning"]</ActionLink></p>
+                </div>
+            }
+            else if (_match is { } match)
             {
                 <div class="card">
                     <h2 class="scan-name"><a href="/items/@match.Item.Id">@match.Item.Name</a></h2>
@@ -153,6 +161,7 @@
 
 @code {
     private string? _code;
+    private string? _place;
     private CodeMatch? _match;
     private IReadOnlyList<CodeMatch> _several = [];
     private IReadOnlyList<Item> _choices = [];
@@ -171,13 +180,19 @@
     [SupplyParameterFromQuery] private string? Added { get; set; }
 
     // What scan.js sounds: found, unknown, or several to choose from.
-    private string Outcome => _match is not null ? "found" : _several.Count > 0 ? "several" : _code is not null ? "unknown" : "";
+    private string Outcome => _match is not null || _place is not null ? "found" : _several.Count > 0 ? "several" : _code is not null ? "unknown" : "";
 
     protected override async Task OnInitializedAsync()
     {
         _code = Code?.Trim() is { Length: > 0 and <= 50 } code ? code : null;
         if (_code is null)
             return;
+        if (PlaceCodes.Is(_code))
+        {
+            _place = (await Stock.PlacesAsync()).FirstOrDefault(p => string.Equals(p.Code, _code, StringComparison.OrdinalIgnoreCase))?.Name ?? L["A warehouse or bin that isn't in use here"].Value;
+            return;
+        }
+
         var found = await Items.FindCodeAsync(_code);
         if (found.Count > 1)
             _several = found;

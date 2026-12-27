@@ -270,7 +270,9 @@ public static class DependencyInjection
         services.AddScoped<AccountantPackageService>();
         services.AddScoped<OpenBook.Application.Capture.CaptureService>();
         services.AddScoped<OpenBook.Application.Drafts.DraftService>();
+        services.AddScoped<OpenBook.Application.Inventory.ScanSessions>();
         services.AddScoped<OpenBook.Application.Inventory.ScanReceivingService>();
+        services.AddScoped<OpenBook.Application.Inventory.ScanStockService>();
         return services;
     }
 }

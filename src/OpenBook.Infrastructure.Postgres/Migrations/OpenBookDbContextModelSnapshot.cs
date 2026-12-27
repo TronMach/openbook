@@ -3689,6 +3689,13 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("BinId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<Guid?>("DocumentId")
                         .HasColumnType("uuid");
 
@@ -3698,6 +3705,12 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.Property<string>("EndedBy")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("FromChosen")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("MadeId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("MadeOrderId")
                         .HasColumnType("uuid");
@@ -3723,7 +3736,16 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
-                    b.Property<Guid>("VendorId")
+                    b.Property<Guid?>("ToBinId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("ToChosen")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("ToWarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("VendorId")
                         .HasColumnType("uuid");
 
                     b.Property<int>("Version")
@@ -12508,8 +12530,7 @@ namespace OpenBook.Infrastructure.Postgres.Migrations
                     b.HasOne("OpenBook.Domain.Purchases.Vendor", null)
                         .WithMany()
                         .HasForeignKey("VendorId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("OpenBook.Domain.Inventory.StockTransfer", b =>

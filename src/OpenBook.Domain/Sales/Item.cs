@@ -607,7 +607,10 @@ public sealed class Item
             throw new DomainException("item.cost_account_inactive", $"'{account.Name}' is inactive.");
     }
 
-    /// <summary>Trimmed; printable characters only, up to 50; null when blank.</summary>
+    /// <summary>What codes on bins and warehouses start with (L25 I4), so no product's may.</summary>
+    public const string PlaceCodePrefix = "OBP:";
+
+    /// <summary>Trimmed; printable characters only, up to 50, and not a place's code; null when blank.</summary>
     public static string? NormalizeBarcode(string? barcode)
     {
         var code = barcode?.Trim();
@@ -615,6 +618,8 @@ public sealed class Item
             return null;
         if (code.Length > 50 || code.Any(c => c < ' ' || c > '~'))
             throw new DomainException("item.barcode_invalid", "A barcode is up to 50 plain characters (letters, digits and symbols).");
+        if (code.StartsWith(PlaceCodePrefix, StringComparison.OrdinalIgnoreCase))
+            throw new DomainException("item.barcode_place", $"Codes starting {PlaceCodePrefix} are for the labels of bins and warehouses. Give the product another barcode.");
         return code;
     }
 
