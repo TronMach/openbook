@@ -3816,6 +3816,9 @@ public sealed class OpenBookDbContext(DbContextOptions<OpenBookDbContext> option
             b.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
             b.Property(s => s.StartedBy).HasMaxLength(100);
             b.Property(s => s.EndedBy).HasMaxLength(100);
+            b.Property(s => s.Category).HasMaxLength(100);
+            b.Ignore(s => s.From);
+            b.Ignore(s => s.To);
             b.HasIndex(s => s.Status);
             b.HasOne<Vendor>().WithMany().HasForeignKey(s => s.VendorId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<PurchaseOrder>().WithMany().HasForeignKey(s => s.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);

@@ -7,6 +7,15 @@ public enum ScanPurpose
 {
     /// <summary>Goods arriving from a vendor.</summary>
     Receive,
+
+    /// <summary>Counting what's in a warehouse (L25 I4).</summary>
+    Count,
+
+    /// <summary>Moving goods from one bin or warehouse to another.</summary>
+    Move,
+
+    /// <summary>Goods damaged, used or thrown away.</summary>
+    TakeOut,
 }
 
 public enum ScanSessionStatus
@@ -46,10 +55,25 @@ public sealed class ScanSession
     /// <summary>The packing slip in the document inbox it was started from; marked done when the session is finished.</summary>
     public Guid? DocumentId { get; private set; }
 
-    public Guid VendorId { get; private set; }
+    /// <summary>Whose goods are arriving; null for the other purposes.</summary>
+    public Guid? VendorId { get; private set; }
 
-    /// <summary>Where the goods go when there's no order to say so; null for the default warehouse.</summary>
+    /// <summary>Where arriving goods go when there's no order to say so, the warehouse counted, or where goods leave; null for the default warehouse.</summary>
     public Guid? WarehouseId { get; private set; }
+
+    /// <summary>The bin goods leave; null when they aren't in one.</summary>
+    public Guid? BinId { get; private set; }
+
+    /// <summary>Whether it's known where goods leave: a null <see cref="WarehouseId"/> is the default warehouse, not "unknown".</summary>
+    public bool FromChosen { get; private set; }
+
+    /// <summary>Where moved goods go, once <see cref="ToChosen"/>.</summary>
+    public Guid? ToWarehouseId { get; private set; }
+    public Guid? ToBinId { get; private set; }
+    public bool ToChosen { get; private set; }
+
+    /// <summary>The one category being counted; null for everything.</summary>
+    public string? Category { get; private set; }
 
     public DateTimeOffset StartedAt { get; private set; }
     public string StartedBy { get; private set; }
@@ -60,6 +84,12 @@ public sealed class ScanSession
 
     /// <summary>The order made for what wasn't on <see cref="PurchaseOrderId"/>, or for everything when there was none.</summary>
     public Guid? MadeOrderId { get; private set; }
+
+    /// <summary>The adjustment or transfer it was finished into; null for a count that matched the books.</summary>
+    public Guid? MadeId { get; private set; }
+
+    public StockPlace From => new(WarehouseId, BinId);
+    public StockPlace To => new(ToWarehouseId, ToBinId);
 
     public bool IsActive => Status is ScanSessionStatus.Open or ScanSessionStatus.Ready;
 
@@ -76,6 +106,46 @@ public sealed class ScanSession
         StartedAt = now.ToUniversalTime(),
     };
 
+    public static ScanSession StartCounting(Guid id, Guid? warehouseId, string? category, string by, DateTimeOffset now) => new()
+    {
+        Id = id,
+        Purpose = ScanPurpose.Count,
+        WarehouseId = warehouseId,
+        FromChosen = true,
+        Category = Text.Optional(category, 100, "scan.category_too_long", "Category"),
+        StartedBy = by,
+        StartedAt = now.ToUniversalTime(),
+    };
+
+    /// <summary>Moving goods or taking them out; <paramref name="from"/> is null until it's known where they leave.</summary>
+    public static ScanSession StartTaking(Guid id, ScanPurpose purpose, StockPlace? from, string by, DateTimeOffset now) => new()
+    {
+        Id = id,
+        Purpose = purpose,
+        WarehouseId = from?.WarehouseId,
+        BinId = from?.BinId,
+        FromChosen = from is not null,
+        StartedBy = by,
+        StartedAt = now.ToUniversalTime(),
+    };
+
+    public void MoveTo(StockPlace place) => SetPlaces(null, place);
+
+    /// <summary>Where goods leave and go; null leaves one as it is.</summary>
+    public void SetPlaces(StockPlace? from, StockPlace? to)
+    {
+        EnsureActive();
+        if (Purpose is ScanPurpose.Receive or ScanPurpose.Count || (to is not null && Purpose != ScanPurpose.Move))
+            throw new DomainException("scan.no_place", "Places are only chosen for goods that are moved or taken out.");
+        var (leaves, goes) = (from ?? (FromChosen ? From : (StockPlace?)null), to ?? (ToChosen ? To : (StockPlace?)null));
+        if (leaves is { } a && goes is { } b && a == b)
+            throw new DomainException("transfer.same_place", "The goods are already there. Choose a different warehouse or bin.");
+        if (from is { } f)
+            (WarehouseId, BinId, FromChosen) = (f.WarehouseId, f.BinId, true);
+        if (to is { } t)
+            (ToWarehouseId, ToBinId, ToChosen) = (t.WarehouseId, t.BinId, true);
+    }
+
     /// <summary>The packing slip that came with goods already being scanned.</summary>
     public void WithSlip(Guid documentId)
     {
@@ -83,19 +153,21 @@ public sealed class ScanSession
         DocumentId ??= documentId;
     }
 
+    private string Noun => Purpose switch { ScanPurpose.Receive => "delivery", ScanPurpose.Count => "count", ScanPurpose.Move => "move", _ => "list" };
+
     public void EnsureScanning()
     {
         EnsureActive();
         if (Status == ScanSessionStatus.Ready)
-            throw new DomainException("scan.ready", "This delivery is marked ready to check. Choose Go on scanning to add to it.");
+            throw new DomainException("scan.ready", $"This {Noun} is marked ready to check. Choose Go on scanning to add to it.");
     }
 
     public void EnsureActive()
     {
         if (Status == ScanSessionStatus.Done)
-            throw new DomainException("scan.done", "This delivery has already been finished.");
+            throw new DomainException("scan.done", $"This {Noun} has already been finished.");
         if (Status == ScanSessionStatus.Dropped)
-            throw new DomainException("scan.dropped", "This delivery's scanning was dropped.");
+            throw new DomainException("scan.dropped", $"This {Noun} was dropped.");
     }
 
     public void MarkReady()
@@ -114,6 +186,13 @@ public sealed class ScanSession
     {
         EnsureActive();
         MadeOrderId = madeOrderId;
+        End(ScanSessionStatus.Done, by, now);
+    }
+
+    public void FinishStock(Guid? madeId, string by, DateTimeOffset now)
+    {
+        EnsureActive();
+        MadeId = madeId;
         End(ScanSessionStatus.Done, by, now);
     }
 
@@ -163,6 +242,14 @@ public sealed class ScanEntry
     public DateTimeOffset At { get; private set; }
 
     public decimal BaseQuantity => Quantity * Factor;
+
+    /// <summary>A count looked at again and found the same: it says nothing new but when.</summary>
+    public static ScanEntry Again(Guid id, Guid sessionId, string code, Guid itemId, string by, DateTimeOffset now)
+    {
+        var entry = Create(id, sessionId, code, itemId, null, 1m, 1m, by, now);
+        entry.Quantity = 0m;
+        return entry;
+    }
 
     public static ScanEntry Create(Guid id, Guid sessionId, string code, Guid? itemId, string? unit, decimal factor, decimal quantity, string by, DateTimeOffset now)
     {

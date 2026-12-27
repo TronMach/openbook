@@ -1,0 +1,231 @@
+@page "/inventory/scanning/{Id:guid}"
+@using OpenBook.Application.Inventory
+@inject ScanStockService Scans
+@inject ItemService Items
+
+@* A count, a move or goods taken out, being scanned (L25 I4). Drawn again after each scan by scan.js, as on a delivery. What
+   the books hold isn't shown to someone counting, or they'd tend to find just that. No cost or price, whoever looks. *@
+<PageTitle>@L["Count and move by scanning"] · OpenBook</PageTitle>
+
+@if (_view is not { } view)
+{
+    <div class="card"><p>@L["That list isn't here any more."] <a href="/inventory/scanning">@L["Count and move by scanning"]</a></p></div>
+    return;
+}
+
+<div class="wide scan">
+    <div class="toolbar">
+        <h1>@Heading(view)</h1>
+        <ActionLink Class="button secondary" Href="/inventory/scanning">@L["All lists"]</ActionLink>
+    </div>
+    @if (_scanning)
+    {
+        <ScanBox Action="@At("scan")" Hint="@Hint" />
+    }
+    <div class="visually-hidden" role="status" data-scan-said></div>
+
+    <div id="scan-result" data-outcome="@Outcome" data-said="@Said">
+        @if (Error is not null)
+        {
+            <div class="alert error" role="alert">@Error</div>
+        }
+        <ScanSeveral Action="@At("scan")" Code="@Several" Found="_several" />
+        @if (Place)
+        {
+            <div class="card">
+                <h2 class="scan-name">@PlaceSaid</h2>
+            </div>
+        }
+        else if (_last is { } last)
+        {
+            <div class="card">
+                <h2 class="scan-name">@last.Item.Name</h2>
+                <p class="scan-count">@Quantity(last.Item, last.Scanned)</p>
+            </div>
+        }
+        else if (_unread is { } unread)
+        {
+            <div class="card">
+                <h2>@L["No product has this barcode"]</h2>
+                <p class="scan-count">@unread</p>
+                <p>@L["It's on the list below. Go on scanning, and settle it before you finish."]</p>
+            </div>
+        }
+
+        @if (_moving)
+        {
+            <dl class="facts">
+                <dt>@L["From"]</dt><dd>@(view.From ?? L["Not chosen yet"].Value)</dd>
+                <dt>@L["To"]</dt><dd>@(view.To ?? L["Not chosen yet"].Value)</dd>
+            </dl>
+        }
+        @if (view.Session.Status == ScanSessionStatus.Done)
+        {
+            <div class="alert success" role="status">
+                @if (Made(view.Session) is { } made)
+                {
+                    <text>@L["Finished."] <a href="@made">@(_moving ? L["See the transfer"] : L["See the adjustment"])</a></text>
+                }
+                else
+                {
+                    @L["Finished. Everything counted matched the books, so nothing was changed."]
+                }
+            </div>
+        }
+        else if (view.Session.Status == ScanSessionStatus.Dropped)
+        {
+            <div class="alert notice" role="status">@L["Dropped: nothing was changed."]</div>
+        }
+
+        <ScanUnknown Action="@At("unknown/remove")" Codes="view.Unknown" CanRemove="_scanning" />
+
+        @if (view.Rows.Count > 0)
+        {
+            <h2>@L["Products"]</h2>
+            <table class="data">
+                <thead><tr><th>@L["Product"]</th><th class="num">@(_counting ? L["Counted"] : L["Scanned"])</th></tr></thead>
+                <tbody>
+                    @foreach (var row in view.Rows)
+                    {
+                        <tr>
+                            <td>@row.Item.Name</td>
+                            <td class="num">
+                                @if (_scanning)
+                                {
+                                    <PostForm Action="@At("count")" data-enhance="false" data-scan-send="true">
+                                        <AntiforgeryToken />
+                                        <input type="hidden" name="entry" value="@Guid.CreateVersion7()" />
+                                        <input type="hidden" name="item" value="@row.Item.Id" />
+                                        <input type="hidden" name="was" value="@Plain(row.Scanned)" />
+                                        <div class="scan-set">
+                                            <input name="quantity" class="amount" inputmode="decimal" autocomplete="off" value="@Plain(row.Scanned)" aria-label="@L["How many {0}", row.Item.Name]" />
+                                            <button type="submit" class="secondary" aria-label="@L["Set the count of {0}", row.Item.Name]">@L["Set"]</button>
+                                        </div>
+                                    </PostForm>
+                                }
+                                else
+                                {
+                                    @Quantity(row.Item, row.Scanned)
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        @if (_scanning)
+        {
+            <div class="actions" style="margin-top: 1rem">
+                <ActionLink Class="button" Href="@($"/inventory/scanning/{Id}/check")">@L["Check and finish"]</ActionLink>
+            </div>
+            @if (!_counting && _places.Count > 1)
+            {
+                <details>
+                    <summary>@(_moving ? L["Choose the places without scanning"] : L["Taken from another place"])</summary>
+                    <PostForm Action="@At("places")" data-enhance="false">
+                        <AntiforgeryToken />
+                        @Pick("from", _moving ? L["From"].Value : L["Taken from"].Value, view.Session.FromChosen ? view.Session.From : null)
+                        @if (_moving)
+                        {
+                            @Pick("to", L["To"].Value, view.Session.ToChosen ? view.Session.To : null)
+                        }
+                        <div class="actions"><button type="submit" class="secondary">@L["Use these places"]</button></div>
+                    </PostForm>
+                </details>
+            }
+            <PostForm Action="@At("drop")" data-enhance="false">
+                <AntiforgeryToken />
+                <div class="actions"><button type="submit" class="secondary" data-confirm="@L["Drop this list? What was scanned is thrown away and nothing changes in stock."]">@L["Drop this list"]</button></div>
+            </PostForm>
+        }
+    </div>
+</div>
+
+@code {
+    private StockScanView? _view;
+    private IReadOnlyList<CodeMatch> _several = [];
+    private IReadOnlyList<NamedPlace> _places = [];
+    private StockScanRow? _last;
+    private string? _unread;
+    private bool _scanning;
+
+    [Parameter] public Guid Id { get; set; }
+
+    /// <summary>The scan just made.</summary>
+    [SupplyParameterFromQuery] private Guid? Last { get; set; }
+
+    /// <summary>A code several products have, to choose from.</summary>
+    [SupplyParameterFromQuery] private string? Several { get; set; }
+
+    /// <summary>A place's label was just scanned.</summary>
+    [SupplyParameterFromQuery] private bool Place { get; set; }
+
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    private bool _counting => _view!.Session.Purpose == ScanPurpose.Count;
+    private bool _moving => _view!.Session.Purpose == ScanPurpose.Move;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _view = await Scans.GetAsync(Id, Last);
+        if (_view is null)
+            return;
+        _scanning = _view.Session.Status == ScanSessionStatus.Open;
+        if (!_scanning)
+            return;
+        if (!_counting)
+            _places = await Scans.PlacesAsync();
+        if (Several is { } code)
+            _several = await Items.FindCodeAsync(code);
+        if (_view.Last is { } last)
+        {
+            // A code settled since it was scanned is a product's by now.
+            var waiting = last.ItemId is null && _view.Unknown.Any(u => string.Equals(u.Code, last.Code, StringComparison.OrdinalIgnoreCase));
+            _last = waiting ? null : _view.RowOf(last.ItemId ?? (await Items.FindCodeAsync(last.Code)).FirstOrDefault()?.Item.Id);
+            _unread = waiting && last.Quantity > 0m ? last.Code : null;
+        }
+    }
+
+    // What scan.js sounds: found, or something to look at.
+    private string Outcome => Error is not null ? "error" : _several.Count > 0 ? "several" : _last is not null || Place ? "found" : _unread is not null ? "unknown" : "";
+
+    private string? Said => Place ? PlaceSaid : _last is { } row ? $"{row.Item.Name}, {Quantity(row.Item, row.Scanned)}" : _unread is not null ? L["No product has this barcode"].Value : null;
+
+    private string PlaceSaid => _view!.To is { } to ? L["Going to {0}", to] : L["Taken from {0}", _view.From ?? ""];
+
+    private string Hint => _view!.Session.Purpose switch
+    {
+        ScanPurpose.Count => L["Each scan adds one, or a whole case when the code is on a case. For a full shelf, scan one and type the count in the list."],
+        ScanPurpose.Move => L["First the label of the place the goods leave, then the goods, then the label of the place they go to."],
+        _ => L["Each scan takes one out, or a whole case when the code is on a case."],
+    };
+
+    private string Heading(StockScanView view) => view.Session.Purpose switch
+    {
+        ScanPurpose.Count => view.Session.Category is { } category ? L["Counting {0}, only {1}", view.From ?? "", category] : L["Counting {0}", view.From ?? ""],
+        ScanPurpose.Move => L["Moving goods"],
+        _ => L["Damaged or used, from {0}", view.From ?? ""],
+    };
+
+    private RenderFragment Pick(string name, string label, StockPlace? chosen) =>
+        @<div class="field">
+            <label for="place-@name">@label</label>
+            <select id="place-@name" name="@name" data-search>
+                <option value="">@L["Not chosen yet"]</option>
+                @foreach (var place in _places)
+                {
+                    <option value="@place.Id" selected="@(chosen == place.Place)">@place.Name</option>
+                }
+            </select>
+        </div>;
+
+    private string At(string action) => $"/inventory/scanning/{Id}/{action}";
+
+    internal static string? Made(ScanSession session) => session.MadeId is not { } id ? null
+        : session.Purpose == ScanPurpose.Move ? $"/inventory/transfers/{id}" : $"/inventory/adjustments/{id}";
+
+    private static string Plain(decimal quantity) => quantity.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+
+    internal static string Quantity(Item item, decimal quantity) => item.Unit is { } unit ? $"{ReceiveScan.Number(quantity)} {unit}" : ReceiveScan.Number(quantity);
+}

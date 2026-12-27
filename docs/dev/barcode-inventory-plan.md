@@ -125,6 +125,14 @@ Total: about 20–35 M tokens. I1 and I2 come first: together they make stock li
 
 ## I4 Count and move (M–L)
 
+**Built 2026-12-26.** Rules in `inventory.md`. What differs from the plan below:
+
+- Someone counting isn't shown what the books hold until the check page, so nobody counts to match.
+- A product whose quantity was adjusted after it was scanned has to be counted again before the count can finish; otherwise the two would each correct it.
+- Entries still have no bin: a move or a list of damaged goods is from one place, kept on the session.
+- Place codes are the end of the bin's or warehouse's id, not a column of their own.
+- Lot and serial items are refused, in counts, moves and damaged goods alike, until I6.
+
 **Count.**
 
 - Choose a warehouse, optionally one category, and scan. Several phones can count into one session. A scan adds one, or type the quantity.

@@ -847,6 +847,13 @@ public sealed class AccessRulesTests
     [InlineData("/inventory/receive", "GET", UserRole.ViewOnly)]
     [InlineData("/inventory/receive/start", "POST", UserRole.Standard)]
     [InlineData("/inventory/receive/0190a7a2-0000-7000-8000-000000000000/scan", "POST", UserRole.Standard)]
+    [InlineData("/inventory/scanning", "GET", UserRole.ViewOnly)]
+    [InlineData("/inventory/scanning/0190a7a2-0000-7000-8000-000000000000/check", "GET", UserRole.ViewOnly)]
+    [InlineData("/inventory/warehouses/labels", "GET", UserRole.ViewOnly)]
+    [InlineData("/inventory/scanning/start", "POST", UserRole.Standard)]
+    [InlineData("/inventory/scanning/0190a7a2-0000-7000-8000-000000000000/scan", "POST", UserRole.Standard)]
+    [InlineData("/inventory/scanning/0190a7a2-0000-7000-8000-000000000000/places", "POST", UserRole.Standard)]
+    [InlineData("/inventory/scanning/0190a7a2-0000-7000-8000-000000000000/finish", "POST", UserRole.Standard)]
     [InlineData("/purchases/scanned/0190a7a2-0000-7000-8000-000000000000", "GET", UserRole.ViewOnly)]
     [InlineData("/purchases/scanned/0190a7a2-0000-7000-8000-000000000000/finish", "POST", UserRole.Standard)]
     [InlineData("/items/0190a7a2-0000-7000-8000-000000000000/barcodes", "POST", UserRole.Standard)]
@@ -956,6 +963,9 @@ public sealed class AccessRulesTests
         Assert.True(AccessRules.Allows(buyer, "/purchases/scanned/x", "GET", out _));
         Assert.True(AccessRules.Allows(buyer, "/purchases/scanned/x/finish", "POST", out _));
         Assert.False(AccessRules.Allows(buyer, "/inventory/receive/x/scan", "POST", out _));
+        // A count or a move is the warehouse's own from start to finish.
+        Assert.True(AccessRules.Allows(warehouse, "/inventory/scanning/x/finish", "POST", out _));
+        Assert.False(AccessRules.Allows(buyer, "/inventory/scanning/x/finish", "POST", out _));
     }
 
     [Fact]

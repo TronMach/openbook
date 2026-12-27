@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using OpenBook.Application.Documents;
 using OpenBook.Application.Purchases;
 using OpenBook.Application.Sales;
@@ -103,18 +102,17 @@ public sealed record ReceivingSummary(ScanSession Session, string VendorName, st
 /// bill later matches an order as usual and nothing here writes stock or journal lines itself.
 /// </summary>
 public sealed class ScanReceivingService(
-    IScanStore store, IPurchasesStore purchases, IDocumentStore documents, ISalesStore sales, ItemService items, PurchaseOrderService orders, DocumentConversionService conversions,
+    IScanStore store, ScanSessions entries, IPurchasesStore purchases, IDocumentStore documents, ISalesStore sales, ItemService items, PurchaseOrderService orders, DocumentConversionService conversions,
     WarehouseService warehouses, IUnitOfWork unitOfWork, IClock clock, ICurrentUser user)
 {
-    public const string EntityType = "scan_session";
+    public const string EntityType = ScanSessions.EntityType;
 
-    /// <summary>What a typed correction is kept under when the session has no scan of the product to name.</summary>
-    private const string Typed = "typed";
+    private static bool Handles(ScanPurpose purpose) => purpose == ScanPurpose.Receive;
 
     /// <summary>Deliveries being scanned or waiting to be checked, newest first.</summary>
     public async Task<IReadOnlyList<ReceivingSummary>> ListAsync(CancellationToken ct = default)
     {
-        var sessions = await store.ListActiveAsync(ct);
+        var sessions = (await store.ListActiveAsync(ct)).Where(s => Handles(s.Purpose)).ToList();
         if (sessions.Count == 0)
             return [];
         var vendors = (await purchases.ListVendorsAsync(ct)).ToDictionary(v => v.Id, v => v.DisplayName);
@@ -122,7 +120,7 @@ public sealed class ScanReceivingService(
         foreach (var session in sessions)
         {
             var order = session.PurchaseOrderId is { } orderId ? await purchases.GetPurchaseOrderAsync(orderId, ct) : null;
-            list.Add(new ReceivingSummary(session, vendors.GetValueOrDefault(session.VendorId, ""), order?.Number, await store.CountEntriesAsync(session.Id, ct)));
+            list.Add(new ReceivingSummary(session, vendors.GetValueOrDefault(VendorOf(session), ""), order?.Number, await store.CountEntriesAsync(session.Id, ct)));
         }
 
         return list;
@@ -130,7 +128,7 @@ public sealed class ScanReceivingService(
 
     /// <summary>Those waiting for someone to check and finish them (the home page), without reading what's in them.</summary>
     public async Task<IReadOnlyList<ScanSession>> ListReadyAsync(CancellationToken ct = default) =>
-        (await store.ListActiveAsync(ct)).Where(s => s.Status == ScanSessionStatus.Ready).ToList();
+        (await store.ListActiveAsync(ct)).Where(s => Handles(s.Purpose) && s.Status == ScanSessionStatus.Ready).ToList();
 
     /// <summary>Orders with goods still to come here, for choosing one: newest first.</summary>
     public async Task<IReadOnlyList<(PurchaseOrder Order, string VendorName)>> OrdersToReceiveAsync(CancellationToken ct = default)
@@ -175,9 +173,9 @@ public sealed class ScanReceivingService(
             {
                 if (command.DocumentId is { } slip && going.DocumentId is null)
                 {
-                    var before = Snapshot(going);
+                    var before = ScanSessions.Snapshot(going);
                     going.WithSlip(slip);
-                    store.Add(Audit(AuditAction.Updated, going, before));
+                    store.Add(entries.Audit(AuditAction.Updated, going, before));
                     await store.SaveChangesAsync(ct);
                     await turn.CommitAsync(ct);
                 }
@@ -198,7 +196,7 @@ public sealed class ScanReceivingService(
 
         var session = ScanSession.StartReceiving(Guid.CreateVersion7(), vendorId, orderId, command.DocumentId, warehouseId, user.Actor, clock.UtcNow);
         store.Add(session);
-        store.Add(Audit(AuditAction.Created, session, null));
+        store.Add(entries.Audit(AuditAction.Created, session, null));
         await store.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
         return session;
@@ -206,7 +204,7 @@ public sealed class ScanReceivingService(
 
     /// <param name="lastId">The entry to answer about: the scan just made.</param>
     public async Task<ReceivingView?> GetAsync(Guid id, Guid? lastId = null, CancellationToken ct = default) =>
-        await store.GetAsync(id, ct) is { } session ? await ViewAsync(session, lastId, ct) : null;
+        await store.GetAsync(id, ct) is { } session && Handles(session.Purpose) ? await ViewAsync(session, lastId, ct) : null;
 
     /// <summary>
     /// Adds a scan. A code no product has is kept as it is, for someone to settle. When several products have it, nothing is
@@ -219,29 +217,19 @@ public sealed class ScanReceivingService(
             throw new DomainException("scan.quantity_invalid", "Enter a quantity above zero.");
         // In turn with finishing the session, so nothing is added to one that's just been received.
         await using var turn = await unitOfWork.BeginTurnAsync(ct);
-        if (await AlreadyAddedAsync(sessionId, command.Id, ct))
+        if (await entries.AlreadyAddedAsync(sessionId, command.Id, ct))
             return [];
         var session = await SessionAsync(sessionId, ct);
         session.EnsureScanning();
 
-        CodeMatch? match = null;
-        if (command.ItemId is { } itemId)
-        {
-            var chosen = await items.GetAsync(itemId, ct) ?? throw new EntityNotFoundException("item", itemId);
-            var (unit, factor) = chosen.UnitFor(command.Unit);
-            match = new CodeMatch(chosen, unit, factor, command.Code);
-        }
-        else
-        {
-            var found = await items.FindCodeAsync(command.Code, ct);
-            if (found.Count > 1)
-                return found;
-            match = found.Count == 1 ? found[0] : null;
-        }
-
-        if (match is not null)
-            EnsureStocked(match.Item);
-        await AddEntryAsync(ScanEntry.Create(command.Id, sessionId, command.Code, match?.Item.Id, match?.Unit, match?.Factor ?? 1m, command.Quantity, user.Actor, clock.UtcNow), ct);
+        if (PlaceCodes.Is(command.Code))
+            throw new DomainException("scan.place_in_delivery", "That's the label of a bin or warehouse, not of a product. Scan the goods that arrived.");
+        var found = await entries.FindAsync(command, ct);
+        if (found.Count > 1)
+            return found;
+        if (found.Count == 1)
+            EnsureStocked(found[0].Item);
+        await entries.AddAsync(sessionId, command, found.Count == 1 ? found[0] : null, ct);
         await turn.CommitAsync(ct);
         return [];
     }
@@ -255,7 +243,7 @@ public sealed class ScanReceivingService(
         if (now < 0m)
             throw new DomainException("scan.quantity_invalid", "Enter a quantity of zero or more.");
         await using var turn = await unitOfWork.BeginTurnAsync(ct);
-        if (now == was || await AlreadyAddedAsync(sessionId, entryId, ct))
+        if (now == was || await entries.AlreadyAddedAsync(sessionId, entryId, ct))
             return;
         var session = await SessionAsync(sessionId, ct);
         session.EnsureScanning();
@@ -265,7 +253,7 @@ public sealed class ScanReceivingService(
         var view = await ViewAsync(session, null, ct);
         if ((view.RowOf(itemId)?.Scanned ?? 0m) + (now - was) * factor < 0m)
             throw new DomainException("scan.below_zero", $"The count of {item.Name} has changed since. Look at it again, then correct it.");
-        await AddEntryAsync(ScanEntry.Create(entryId, sessionId, Typed, itemId, name, factor, now - was, user.Actor, clock.UtcNow), ct);
+        await entries.AddAsync(ScanEntry.Create(entryId, sessionId, ScanSessions.Typed, itemId, name, factor, now - was, user.Actor, clock.UtcNow), ct);
         await turn.CommitAsync(ct);
     }
 
@@ -273,30 +261,28 @@ public sealed class ScanReceivingService(
     public async Task RemoveUnknownAsync(Guid sessionId, Guid entryId, string code, CancellationToken ct = default)
     {
         await using var turn = await unitOfWork.BeginTurnAsync(ct);
-        if (await AlreadyAddedAsync(sessionId, entryId, ct))
+        if (await entries.AlreadyAddedAsync(sessionId, entryId, ct))
             return;
         var session = await SessionAsync(sessionId, ct);
         session.EnsureScanning();
-        var unknown = (await ViewAsync(session, null, ct)).Unknown.FirstOrDefault(u => string.Equals(u.Code, code?.Trim(), StringComparison.OrdinalIgnoreCase))
-            ?? throw new DomainException("scan.code_settled", "That code isn't on the list any more.");
-        await AddEntryAsync(ScanEntry.Create(entryId, sessionId, unknown.Code, null, null, 1m, -unknown.Quantity, user.Actor, clock.UtcNow), ct);
+        await entries.RemoveUnknownAsync(session, entryId, code, (await ViewAsync(session, null, ct)).Unknown, ct);
         await turn.CommitAsync(ct);
     }
 
-    public Task MarkReadyAsync(Guid id, CancellationToken ct = default) => ChangeAsync(id, async session =>
+    public Task MarkReadyAsync(Guid id, CancellationToken ct = default) => entries.ChangeAsync(id, Handles, async session =>
     {
         if (await store.CountEntriesAsync(id, ct) == 0)
             throw new DomainException("scan.empty", "Nothing has been scanned yet.");
         session.MarkReady();
     }, ct);
 
-    public Task GoOnAsync(Guid id, CancellationToken ct = default) => ChangeAsync(id, session =>
+    public Task GoOnAsync(Guid id, CancellationToken ct = default) => entries.ChangeAsync(id, Handles, session =>
     {
         session.GoOn();
         return Task.CompletedTask;
     }, ct);
 
-    public Task DropAsync(Guid id, CancellationToken ct = default) => ChangeAsync(id, session =>
+    public Task DropAsync(Guid id, CancellationToken ct = default) => entries.ChangeAsync(id, Handles, session =>
     {
         session.Drop(user.Actor, clock.UtcNow);
         return Task.CompletedTask;
@@ -341,7 +327,7 @@ public sealed class ScanReceivingService(
         PurchaseOrder? made = null;
         if (drafts.Count > 0)
         {
-            made = await orders.CreateFromScanAsync(new SavePurchaseOrderCommand(session.VendorId, command.Date, drafts,
+            made = await orders.CreateFromScanAsync(new SavePurchaseOrderCommand(VendorOf(session), command.Date, drafts,
                 WarehouseId: view.Order is { } from ? from.WarehouseId : session.WarehouseId, LocationId: view.Order?.LocationId), ct);
             await orders.ReceiveAsync(made.Id, new ReceiveGoodsCommand(command.Date, made.Lines.Select(l => new ReceiveLine(l.LineNumber, l.Quantity)).ToList(), note, LotsWithBill: true), ct);
         }
@@ -349,9 +335,9 @@ public sealed class ScanReceivingService(
         if (session.DocumentId is { } slipId)
             await conversions.FinishScannedAsync(slipId, view.Lines.Count > 0 ? view.Order!.Id : made!.Id, ct);
 
-        var before = Snapshot(session);
+        var before = ScanSessions.Snapshot(session);
         session.Finish(made?.Id, user.Actor, clock.UtcNow);
-        store.Add(Audit(AuditAction.Updated, session, before, view.Rows.Where(r => r.Scanned != 0m).Select(r => new { ItemId = r.Item.Id, r.Scanned })));
+        store.Add(entries.Audit(AuditAction.Updated, session, before, view.Rows.Where(r => r.Scanned != 0m).Select(r => new { ItemId = r.Item.Id, r.Scanned })));
         await store.SaveChangesAsync(ct);
         await turn.CommitAsync(ct);
         return session;
@@ -364,13 +350,13 @@ public sealed class ScanReceivingService(
 
     private async Task<ReceivingView> ViewAsync(ScanSession session, Guid? lastId, CancellationToken ct)
     {
-        var vendor = await purchases.GetVendorAsync(session.VendorId, ct) ?? throw new EntityNotFoundException("vendor", session.VendorId);
+        var vendor = await purchases.GetVendorAsync(VendorOf(session), ct) ?? throw new EntityNotFoundException("vendor", VendorOf(session));
         var order = session.PurchaseOrderId is { } orderId ? await purchases.GetPurchaseOrderAsync(orderId, ct) : null;
         var made = session.MadeOrderId is { } madeId ? await purchases.GetPurchaseOrderAsync(madeId, ct) : null;
         var slip = session.DocumentId is { } documentId ? await documents.GetDocumentAsync(documentId, ct) : null;
-        var entries = await store.ListEntriesAsync(session.Id, ct);
+        var scans = await store.ListEntriesAsync(session.Id, ct);
 
-        var (counted, unknown, units) = await CountAsync(entries, ct);
+        var (counted, unknown) = await entries.TallyAsync(scans, i => i.IsInventory && !i.IsAssembly, ct);
         var orderLines = (order?.Lines ?? []).Where(l => l.IsItem).ToList();
         var ids = counted.Keys.Union(orderLines.Select(l => l.ItemId!.Value)).ToList();
         var products = await sales.GetItemsAsync(ids, ct);
@@ -379,13 +365,13 @@ public sealed class ScanReceivingService(
         var received = order?.Received ?? new Dictionary<int, decimal>();
         var receive = new List<ReceiveLine>();
         var rows = new List<ScannedRow>();
-        var costs = await KnownCostsAsync(session.VendorId, products, orderLines, ct);
+        var costs = await KnownCostsAsync(vendor.Id, products, orderLines, ct);
         foreach (var id in ids)
         {
             if (!products.TryGetValue(id, out var item))
                 continue;
             var lines = orderLines.Where(l => l.ItemId == id).Select(l => (Line: l, Left: Math.Max(0m, l.Quantity - received.GetValueOrDefault(l.LineNumber)))).ToList();
-            var scanned = counted.GetValueOrDefault(id);
+            var scanned = counted.GetValueOrDefault(id)?.Quantity ?? 0m;
             var left = Math.Max(0m, scanned);
             foreach (var (line, toCome) in lines)
             {
@@ -399,7 +385,7 @@ public sealed class ScanReceivingService(
             // In the unit it's ordered in; without an order, in the one it was scanned in.
             var (unit, factor) = lines.Count > 0
                 ? lines.Select(l => (l.Line.UnitName, l.Line.UnitFactor)).Distinct().ToList() is [var one] ? one : (null, 1m)
-                : units.GetValueOrDefault(id) is { Count: 1 } only ? only.First() : (null, 1m);
+                : counted.GetValueOrDefault(id)?.Units is { Count: 1 } only ? only.First() : (null, 1m);
             // Typed counts name the unit, so it has to be one the item still has, at the size it was ordered in.
             if (unit is not null && !item.Units.Any(u => u.Factor == factor && string.Equals(u.Name, unit, StringComparison.OrdinalIgnoreCase)))
                 (unit, factor) = (null, 1m);
@@ -409,8 +395,8 @@ public sealed class ScanReceivingService(
                 onSlip is null ? null : onSlip.GetValueOrDefault(id, []).Sum(l => l.Quantity!.Value * (l.Unit is not null && DocumentUnits.Find(item, l.Unit) is { } u ? u.Factor : slipFactor)), scanned, left, costs.GetValueOrDefault(id)));
         }
 
-        var last = lastId is null ? null : entries.FirstOrDefault(e => e.Id == lastId);
-        return new ReceivingView(session, order, made, vendor, slip, rows.Where(r => r.OnOrder || r.Scanned != 0m).ToList(), unknown, receive, entries.Count, last,
+        var last = lastId is null ? null : scans.FirstOrDefault(e => e.Id == lastId);
+        return new ReceivingView(session, order, made, vendor, slip, rows.Where(r => r.OnOrder || r.Scanned != 0m).ToList(), unknown, receive, scans.Count, last,
             (await purchases.GetPurchasingSettingsAsync(ct))?.ReceiveIntoStock == true, rows.Where(r => r.Item.Tracking != ItemTracking.None).Select(r => r.Item).ToList());
     }
 
@@ -423,37 +409,6 @@ public sealed class ScanReceivingService(
         if (units >= toCome * factor)
             return toCome;
         return ScannedRow.IsExact(units, factor) ? units / factor : Math.Floor(units / factor);
-    }
-
-    /// <summary>Base units by product. A code nothing had when it was scanned counts for the product that has it now.</summary>
-    private async Task<(Dictionary<Guid, decimal> Counted, List<UnknownCode> Unknown, Dictionary<Guid, HashSet<(string?, decimal)>> Units)> CountAsync(IReadOnlyList<ScanEntry> entries, CancellationToken ct)
-    {
-        var counted = new Dictionary<Guid, decimal>();
-        var units = new Dictionary<Guid, HashSet<(string?, decimal)>>();
-        void Count(Guid itemId, string? unit, decimal factor, decimal quantity)
-        {
-            counted[itemId] = counted.GetValueOrDefault(itemId) + quantity * factor;
-            if (!units.TryGetValue(itemId, out var used))
-                units[itemId] = used = [];
-            used.Add((unit, factor));
-        }
-
-        foreach (var entry in entries.Where(e => e.ItemId is not null))
-            Count(entry.ItemId!.Value, entry.Unit, entry.Factor, entry.Quantity);
-        var unknown = new List<UnknownCode>();
-        foreach (var group in entries.Where(e => e.ItemId is null).GroupBy(e => e.Code, StringComparer.OrdinalIgnoreCase))
-        {
-            var quantity = group.Sum(e => e.Quantity);
-            if (quantity == 0m)
-                continue;
-            var found = await items.FindCodeAsync(group.Key, ct);
-            if (found is [{ Item: { IsInventory: true, IsAssembly: false } item } match])
-                Count(item.Id, match.Unit, match.Factor, quantity);
-            else
-                unknown.Add(new UnknownCode(group.Key, quantity, found.Count > 1));
-        }
-
-        return (counted, unknown, units);
     }
 
     /// <summary>What a base unit costs: by the order, else this vendor's last bill, else anyone's, else the item's purchase cost.</summary>
@@ -474,19 +429,10 @@ public sealed class ScanReceivingService(
             throw new DomainException("scan.not_stocked", $"{item.Name} isn't a product you buy and keep in stock, so it isn't received here. It goes on the vendor's bill.");
     }
 
-    private async Task<bool> AlreadyAddedAsync(Guid sessionId, Guid entryId, CancellationToken ct) =>
-        await store.GetEntryAsync(entryId, ct) is { } entry
-        && (entry.SessionId == sessionId ? true : throw new DomainException("scan.id_used", "That scan belongs to another delivery."));
+    private Task<ScanSession> SessionAsync(Guid id, CancellationToken ct) => entries.RequiredAsync(id, Handles, ct);
 
-    private async Task AddEntryAsync(ScanEntry entry, CancellationToken ct)
-    {
-        if (await store.CountEntriesAsync(entry.SessionId, ct) >= ScanEntry.MaxEntries)
-            throw new DomainException("scan.too_many", string.Create(CultureInfo.CurrentCulture, $"One delivery takes up to {ScanEntry.MaxEntries:#,0} scans. Finish this one and start another."));
-        store.Add(entry);
-        await store.SaveChangesAsync(ct);
-    }
-
-    private async Task<ScanSession> SessionAsync(Guid id, CancellationToken ct) => await store.GetAsync(id, ct) ?? throw new EntityNotFoundException(EntityType, id);
+    /// <summary>A delivery always has one.</summary>
+    private static Guid VendorOf(ScanSession session) => session.VendorId!.Value;
 
     private async Task<CapturedDocument> OpenSlipAsync(Guid id, CancellationToken ct)
     {
@@ -495,30 +441,4 @@ public sealed class ScanReceivingService(
             throw new DomainException("document.wrong_kind", $"This is a {DocumentKinds.Label(document.Kind).ToLowerInvariant()}.");
         return document.Status == CapturedDocumentStatus.New ? document : throw new DomainException("document.done", "This document has already been dealt with.");
     }
-
-    private async Task ChangeAsync(Guid id, Func<ScanSession, Task> change, CancellationToken ct)
-    {
-        await using var turn = await unitOfWork.BeginTurnAsync(ct);
-        var session = await SessionAsync(id, ct);
-        var before = Snapshot(session);
-        await change(session);
-        store.Add(Audit(AuditAction.Updated, session, before));
-        await store.SaveChangesAsync(ct);
-        await turn.CommitAsync(ct);
-    }
-
-    private AuditRecord Audit(AuditAction action, ScanSession session, string? before, object? scanned = null) =>
-        AuditRecord.Create(clock.UtcNow, user.Actor, action, EntityType, session.Id, before, Snapshot(session, scanned));
-
-    private static string Snapshot(ScanSession s, object? scanned = null) => JsonSerializer.Serialize(new
-    {
-        Purpose = s.Purpose.ToString(),
-        Status = s.Status.ToString(),
-        s.PurchaseOrderId,
-        s.DocumentId,
-        s.VendorId,
-        s.WarehouseId,
-        s.MadeOrderId,
-        Scanned = scanned,
-    });
 }

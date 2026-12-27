@@ -105,6 +105,8 @@ For a full stock count, **Inventory → Count sheet** prints the **Physical inve
 
 Then **Inventory → Count stock**: choose the warehouse (when there's more than one), the **count date** and the **adjustment account**, and enter what was counted for each item; leave an item blank to skip it. **Record the count** makes one inventory adjustment for the differences between the counts and the books on that date: stock found comes in at the item's purchase cost, stock missing goes out at its cost. If everything matched, nothing is posted. Items with lot or serial numbers are counted on an ordinary adjustment, lot by lot.
 
+To count with a phone or a barcode scanner instead, see [Counting and moving by scanning](#counting-and-moving-by-scanning).
+
 ## Items spreadsheet
 
 To change many items at once, or keep a list outside OpenBook, use **Inventory → Items spreadsheet** (`/inventory/items/import`).
@@ -155,6 +157,8 @@ Everyone starts with one warehouse, "Main". To keep stock in several places, add
 Once you have two warehouses, invoices, receipts, credit memos and bills get a **Warehouse** field saying where the stock comes from or goes. Sales take from any bin in the warehouse; receipts arrive outside bins.
 
 **Transfer** moves stock between warehouses and bins. It doesn't change its cost and posts nothing. The item's page shows stock by warehouse, bin and lot.
+
+**Print place labels** on the Warehouses page prints a sheet with a barcode for every warehouse and bin in use. Stick them on the shelves to [move goods by scanning](#moving-goods). A label stays right when you rename the bin.
 
 ## Lots and serial numbers
 
@@ -246,6 +250,39 @@ Enter the date the goods came and select **Receive these goods**. When there was
 **When stock goes up.** Usually with the vendor's bill. To have goods in stock as soon as a delivery is finished, an accountant turns on receiving into stock in the approval settings ([Receiving goods](15-purchase-orders.md#receiving-goods)). Products with lot or serial numbers always come in with the bill, where the numbers are entered.
 
 **For someone who only works in the warehouse**, make a permission set with *standard* in inventory and nothing else, and tick **Hide what items cost** ([Users](08-users-and-backups.md)). They can scan deliveries and never see a cost.
+
+## Counting and moving by scanning
+
+**Inventory → Count and move by scanning** counts stock, moves it, or takes out what's damaged or used, with the camera, a barcode scanner or typing. Choose what you're doing first, then scan. Nothing changes in stock until you select **Check and finish** and confirm. All of it needs the *standard* role in inventory.
+
+As with deliveries, each scan adds one, or a whole case when the barcode is on a case; type a number beside the product and select **Set** to correct it. A barcode no product has goes on the list, to be put on a product or taken off before you finish. **Drop this list** throws the scans away. Lists not finished are at the top of the page, and anyone with access can go on with them.
+
+Products with lot or serial numbers can't be scanned here yet: use **Adjust quantities** or **Transfer stock**, lot by lot.
+
+### Counting
+
+1. Under **Count**, choose the **Warehouse** if you have several, and under **Products** one category or **All of them**, then **Start counting**. Starting a count that's already going on joins it, so several phones can count together.
+2. Scan what's on the shelves. The page doesn't say what the books hold, so nobody counts to match.
+3. **Check and finish** shows each product's **Difference**, what was **Counted** and what's there **By the books**, and what the difference is worth to people who may see costs.
+4. **Record this count** makes one inventory adjustment for the differences. If everything matched, nothing is posted.
+
+**Selling can go on while you count.** Each count is compared with what the books held when that product was last scanned, so a sale entered afterwards doesn't matter. Products bought, sold or moved since they were first scanned are marked **Moved during the count**. Look at those again: goods already off the shelf but not invoiced yet look missing. If you recount one and find the same number, select **Set** anyway, which says it was counted now.
+
+A product marked **Adjusted since it was scanned** has had its quantity corrected some other way in the meantime. Count it again before you finish, or it would be corrected twice.
+
+**Products nobody scanned are left as they are**, and listed under **Not scanned**. Tick **None left** only for those you looked for and didn't find: that sets them to zero. A product whose count you set to 0 goes back to this list too, so a mistaken scan never empties a shelf.
+
+A count covers the whole warehouse. When the books have a product in several bins, the check page names them, so you can see whether one was forgotten.
+
+### Moving goods
+
+You need at least two places: another warehouse, or a bin ([Warehouses and bins](#warehouses-and-bins)). Print the labels there first.
+
+Select **Start moving**, then scan the label of the place the goods leave, the goods, and the label of the place they go to. Without labels, open **Choose the places without scanning**. The check page says when you scanned more than the books have there. **Move these goods** makes one transfer.
+
+### Damaged or used
+
+Under **Damaged or used**, choose where the goods are **Taken from** if you have several places, select **Start scanning** and scan them. On the check page enter a **Reason**, choose another **Adjustment account** if it isn't shrinkage (an office supplies expense, say), and select **Take these out of stock**. It makes one inventory adjustment.
 
 ## Barcode labels
 

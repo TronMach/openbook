@@ -210,7 +210,7 @@ public sealed class InventoryAdjustmentService(
         var held = (await inventory.StockByPlaceAsync(null, command.Date, ct)).Where(s => s.Place.WarehouseId == place.WarehouseId)
             .GroupBy(s => s.Item.Id).ToDictionary(g => g.Key, g => g.Sum(s => s.Quantity));
 
-        var lines = new List<InventoryAdjustmentLineDraft>();
+        var changes = new List<(Guid ItemId, decimal Change)>();
         foreach (var count in command.Counts)
         {
             var item = InventoryService.InventoryItem(items, count.ItemId);
@@ -218,14 +218,19 @@ public sealed class InventoryAdjustmentService(
                 throw new DomainException("count.quantity_invalid", $"The count for {item.Name} must be zero or more, with up to 4 decimal places.");
             if (item.Tracking != ItemTracking.None)
                 throw new DomainException("count.tracked", $"{item.Name} has lot or serial numbers: count it on an inventory adjustment, lot by lot.");
-            var change = count.Counted - held.GetValueOrDefault(item.Id);
-            if (change != 0m)
-                lines.Add(new InventoryAdjustmentLineDraft(item.Id, change, null, place));
+            changes.Add((item.Id, count.Counted - held.GetValueOrDefault(item.Id)));
         }
 
-        if (lines.Count == 0)
-            return null;
-        return await CreateAsync(new CreateInventoryAdjustmentCommand(command.Date, lines, command.AdjustmentAccountId, command.Reference ?? "Physical count", "Physical inventory count"), ct);
+        return await RecordCountAsync(command.Date, place, changes, command.AdjustmentAccountId, command.Reference ?? "Physical count", ct);
+    }
+
+    /// <summary>One adjustment for what a count found and missed; null when it all matched.</summary>
+    internal async Task<InventoryAdjustment?> RecordCountAsync(
+        DateOnly date, StockPlace place, IReadOnlyList<(Guid ItemId, decimal Change)> changes, Guid? accountId, string reference, CancellationToken ct)
+    {
+        var lines = changes.Where(c => c.Change != 0m).Select(c => new InventoryAdjustmentLineDraft(c.ItemId, c.Change, null, place)).ToList();
+        return lines.Count == 0 ? null
+            : await CreateAsync(new CreateInventoryAdjustmentCommand(date, lines, accountId, reference, "Physical inventory count"), ct);
     }
 
     public async Task<InventoryAdjustment> VoidAsync(Guid id, string reason, CancellationToken ct = default)
