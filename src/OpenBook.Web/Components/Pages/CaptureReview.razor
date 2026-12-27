@@ -8,7 +8,10 @@
 <div class="wide">
     <div class="toolbar">
         <h1>@L["Capture"]</h1>
-        <ActionLink Class="button" Href="/capture.html">@L["Open the capture page"]</ActionLink>
+        @if (_captures)
+        {
+            <ActionLink Class="button" Href="/capture.html">@L["Open the capture page"]</ActionLink>
+        }
     </div>
     <p class="muted">
         @L["The capture page records time, mileage, expenses, receipt photos and checks from customers on a phone or laptop, even without a connection, and sends them here when it's back online. Each is entered by the same rules as the forms in OpenBook. Ones that couldn't be entered wait below."]
@@ -149,13 +152,17 @@
     private IReadOnlyList<(CaptureDraft Draft, CaptureDevice Device)> _waiting = [];
     private IReadOnlyList<(CaptureDraft Draft, CaptureDevice Device)> _noted = [];
     private IReadOnlyList<CaptureDevice> _devices = [];
+    private bool _captures;
 
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
     [SupplyParameterFromQuery] private string? Error { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
-        var userId = (await AuthState).User.GetUserId();
+        var user = (await AuthState).User;
+        // Someone who only scans stock comes here for their phones, and can't use the capture page.
+        _captures = user.CanReach("/api/capture/lists");
+        var userId = user.GetUserId();
         _waiting = await Capture.NeedingAttentionAsync(userId);
         _noted = await Capture.EnteredWithNotesAsync(userId);
         _devices = (await Capture.ListDevicesAsync(userId)).OrderByDescending(d => d.CreatedAt).ToList();

@@ -139,7 +139,8 @@ public sealed partial class PausedConnectionsTests : IAsyncLifetime
         Assert.True(_outgoing.Resume());
         Assert.True(await Eventually(() => _stripe.Intents.Count == 1), "The due invoice wasn't charged once connections were on.");
         Assert.Equal(30000L, Assert.Single(_stripe.Intents).Cents);
-        Assert.True(await Eventually(() => _email.Sent.ToList().Any(s => s.Message.Subject == $"Invoice {later.Number}")),
+        // By index: the hourly job adds to the list while this looks, which ToList can't copy.
+        Assert.True(await Eventually(() => Enumerable.Range(0, _email.Sent.Count).Any(i => _email.Sent[i].Message?.Subject == $"Invoice {later.Number}")),
             "The scheduled email didn't go once connections were on.");
     }
 
