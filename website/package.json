@@ -12,11 +12,11 @@
     "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
-    "@astrojs/starlight": "0.43.2",
-    "@fontsource-variable/source-serif-4": "5.3.1",
-    "astro": "7.4.14"
+    "@astrojs/starlight": "0.43.4",
+    "@fontsource-variable/source-serif-4": "6.0.2",
+    "astro": "7.5.4"
   },
   "devDependencies": {
-    "playwright-core": "1.65.2"
+    "playwright-core": "1.66.1"
   }
 }
