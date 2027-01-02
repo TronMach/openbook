@@ -7,7 +7,7 @@ namespace OpenBook.Integration.Tests;
 
 /// <summary>
 /// Registering a passkey from what the page posts (2026-12-17): the key is read from the passkey's own data, so a
-/// password manager in the browser (Dashlane, found by TronMach at a Cloudflare address) that answers the browser's
+/// password manager in the browser (Dashlane, found at a Cloudflare address) that answers the browser's
 /// shortcuts in its own way, or not at all, is taken like Windows Hello. No database, no browser.
 /// </summary>
 public sealed class WebAuthnTests
